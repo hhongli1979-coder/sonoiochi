@@ -22,6 +22,7 @@ from mindspore import Tensor
 from mindspore.common.api import ms_function
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
+from mindspore.ops.functional import vmap
 
 
 class SpaceToBatchNDNet(nn.Cell):
@@ -116,18 +117,55 @@ def test_space_to_batch_nd_function():
     np.testing.assert_array_equal(output.asnumpy(), expect)
 
 
+class SpaceToBatchNDTensorNet(nn.Cell):
+    def __init__(self, block_size=2):
+        super(SpaceToBatchNDTensorNet, self).__init__()
+        self.block_size = block_size
+
+    def construct(self, x):
+        return x.space_to_batch_nd(self.block_size, [[0, 0], [0, 0]])
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_space_to_batch_nd_tensor():
+    """
+    Feature: test SpaceToBatchND tensor interface.
+    Description: test tensor interface.
+    Expectation: the result match with numpy result
+    """
+    net = SpaceToBatchNDTensorNet(2)
+    input_x = Tensor(np.arange(16).reshape((1, 1, 4, 4)).astype(np.float32), mindspore.float32)
+    expect = np.array([[[[0, 2],
+                         [8, 10]]],
+                       [[[1, 3],
+                         [9, 11]]],
+                       [[[4, 6],
+                         [12, 14]]],
+                       [[[5, 7],
+                         [13, 15]]]]).astype(np.float32)
+
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    output = net(input_x)
+    assert (output.asnumpy() == expect).all()
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    output = net(input_x)
+    assert (output.asnumpy() == expect).all()
+
+
 class SpaceToBatchNDDynamicShapeNetMS(nn.Cell):
     def __init__(self, block_size, paddings, axis=0):
         super().__init__()
         self.unique = ops.Unique()
         self.gather = ops.Gather()
-        self.relu = ops.SpaceToBatchND(block_size, paddings)
+        self.space_to_batch_nd = ops.SpaceToBatchND(block_size, paddings)
         self.axis = axis
 
     def construct(self, x, indices):
         unique_indices, _ = self.unique(indices)
         x = self.gather(x, unique_indices, self.axis)
-        return self.relu(x)
+        return self.space_to_batch_nd(x)
 
 
 @pytest.mark.level0
@@ -162,3 +200,56 @@ def test_space_to_batch_nd_dynamic():
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     output = dyn_net(input_x, input_y)
     assert (output.asnumpy() == expect).all()
+
+
+def vmap_case():
+    class Net(nn.Cell):
+        def __init__(self, block_size, paddings):
+            super(Net, self).__init__()
+            self.space_to_batch_nd = ops.SpaceToBatchND(block_size, paddings)
+
+        def construct(self, a):
+            return self.space_to_batch_nd(a)
+
+    class WrapNet(nn.Cell):
+        def __init__(self, net, in_axes, out_axes):
+            super(WrapNet, self).__init__()
+            self.net = net
+            self.in_axes = in_axes
+            self.out_axes = out_axes
+
+        def construct(self, input_x):
+            return vmap(self.net, self.in_axes, self.out_axes)(input_x)
+
+    block_size = [2, 2]
+    paddings = [[0, 0], [0, 0]]
+    input_shape = (2, 3, 1, 4, 4)
+    data_np = np.arange(np.prod(input_shape)).reshape(input_shape).astype(np.float32)
+    net = Net(block_size, paddings)
+
+    # test input axis and output axis are the same
+    v_net_1 = WrapNet(Net(block_size, paddings), (0,), 0)
+    output_v = v_net_1(Tensor(data_np)).asnumpy()
+
+    for i in range(input_shape[0]):
+        assert np.allclose(output_v[i, :, :, :, :], net(Tensor(data_np[i, :, :, :, :])).asnumpy())
+
+    # test input axis and output axis are different
+    v_net_2 = WrapNet(Net(block_size, paddings), (0,), 1)
+    output_v = v_net_2(Tensor(data_np)).asnumpy()
+
+    for i in range(input_shape[0]):
+        assert np.allclose(output_v[:, i, :, :, :], net(Tensor(data_np[i, :, :, :, :])).asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_space_to_batch_nd_vmap_cpu():
+    """
+    Feature: test SpactToBatchND vmap on CPU.
+    Description: inputs with batch.
+    Expectation: the result match with expect
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    vmap_case()

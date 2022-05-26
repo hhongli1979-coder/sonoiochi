@@ -438,9 +438,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
 
   if (run_mode == device::RunMode::kUnknown) {
     auto run_mode = device_context->GetRunMode(graph);
-    if (run_mode == device::RunMode::kGraphMode) {
-      graph->set_is_executing_sink(true);
-    }
+    graph->set_run_mode(run_mode);
   }
 
   GraphId graph_id;
@@ -468,6 +466,12 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   }
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
+  for (auto &node : graph->execution_order()) {
+    if (common::AnfAlgo::IsControlOpExecInBackend(node)) {
+      graph->set_flag(kFlagsIsCutGraph, true);
+      break;
+    }
+  }
   MS_LOG(INFO) << "Status record: end compile graph. graph id: " << graph_id;
   return graph_id;
 }
@@ -488,7 +492,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   }
 
   // set executing sink true in graph mode
-  root_graph->set_is_executing_sink(true);
+  root_graph->set_run_mode(device::RunMode::kGraphMode);
   root_graph->set_is_loop_count_sink(true);
 
   // Unify the MindIR, must be before of the graph optimization.
@@ -547,7 +551,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #endif
 
   // Adjust kernel graph before run graph.
-  device_context->PreprocessBeforeRunGraph(graph);
+  device_context->PreprocessBeforeRun(graph);
 
   // Create device address for all anf nodes of graph.
   CreateDeviceAddress(graph, device_context, false);
@@ -599,11 +603,13 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
 
+  graph->set_run_mode(device::RunMode::kKernelMode);
+  graph->set_is_from_single_op(true);
   // session_ is SessionBasic, AscendUnifyMindIR has not been executed.
   device_context->UnifyMindIR(graph);
 
   // Select kernel and optimize
-  device_context->OptimizeSingleOpGraph(graph);
+  device_context->OptimizeGraph(graph);
 
   UpdateRefInfoBeforeCreateKernel(op_run_info, graph);
 
@@ -652,7 +658,7 @@ void GraphCompiler::BuildSingleOpGraphs(const std::vector<KernelGraphPtr> &graph
   device_context->CreateKernel(node_to_build);
 
   for (const auto &graph : graphs) {
-    device_context->PreprocessBeforeRunSingleOpGraph(graph);
+    device_context->PreprocessBeforeRun(graph);
     CreateKernelWorkspaceDeviceAddress(device_context, graph);
     // Need to execute after PreprocessBeforeRunSingleOpGraph
     runtime::OpRuntimeInfo::CacheGraphOpRuntimeInfo(graph);

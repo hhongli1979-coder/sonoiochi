@@ -818,6 +818,13 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     return res.astype(dtype)
 
 
+def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_LEFT"):
+    """
+    Returns a batched diagonal tensor with given batched diagonal values.
+    """
+    return F.matrix_diag(x, k, num_rows, num_cols, padding_value, align)
+
+
 def trace(x, offset=0, axis1=0, axis2=1, dtype=None):
     """
     Returns the sum along diagonals of the array.
@@ -1284,6 +1291,15 @@ def std(x, axis=None, ddof=0, keepdims=False):
     return F.tensor_pow(x_var, 0.5)
 
 
+def one_hot(self, depth, on_value, off_value, axis=-1):
+    r"""
+    Computes an one-hot tensor.
+    Refer to :func:`mindspore.ops.one_hot` for more detail.
+    """
+    check_is_int(axis, 'axis')
+    return P.OneHot(axis)(self, depth, on_value, off_value)
+
+
 def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
     """
     Return sum of array elements over a given axis.
@@ -1667,6 +1683,24 @@ def tensor_scatter_add(x, indices, updates):
     return F.tensor_scatter_add(x, indices, updates)
 
 
+def tensor_scatter_sub(x, indices, updates):
+    """
+    Creates a new tensor by subtracting the values from the positions in `x` indicated by
+    `indices`, with values from `updates`. When multiple values are given for the same
+    index, the updated result will be the sum of all values.
+    """
+    return F.tensor_scatter_sub(x, indices, updates)
+
+
+def tensor_scatter_mul(input_x, indices, updates):
+    """
+    Create a new tensor by multiplying the values from the positions in `input_x` indicated by
+    `indices`, with values from `updates`. When multiple value are given for the same index,
+    the output result will be the division of values.
+    """
+    return F.tensor_sactter_mul(input_x, indices, updates)
+
+
 def tensor_sactter_div(input_x, indices, updates):
     """
     Create a new tensor by division the values from the positions in `input_x` indicated by
@@ -1681,6 +1715,20 @@ def nonzero(x):
     Return a tensor of the positions of all non-zero values.
     """
     return F.nonzero(x)
+
+
+def diag(x):
+    """
+    Constructs a diagonal tensor with a given diagonal values.
+    """
+    return F.diag(x)
+
+
+def masked_select(x, mask):
+    """
+    Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
+    """
+    return F.masked_select(x, mask)
 
 
 def coo_to_csr(x):
@@ -1995,6 +2043,31 @@ def filter_(fun, iter_):
     return result
 
 
+def space_to_batch_nd(x, block_shape, paddings):
+    """
+    Divides spatial dimensions into blocks and combines the block size with the original batch.
+
+    Refer to :func:`mindspore.ops.space_to_batch_nd` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> block_shape = [2, 2]
+        >>> paddings = [[0, 0], [0, 0]]
+        >>> input_x = Tensor(np.array([[[[1, 2], [3, 4]]]]), mindspore.float32)
+        >>> output = input_x.space_to_batch_nd(block_shape, paddings)
+        >>> print(output)
+        [[[[1.]]]
+         [[[2.]]]
+         [[[3.]]]
+         [[[4.]]]]
+    """
+    return P.SpaceToBatchND(block_shape, paddings)(x)
+
+
 ##################
 # Sparse methods #
 ##################
@@ -2062,3 +2135,11 @@ def sparse_ndim_(x):
     Return the ndim of SparseTensor, according to its dense shape.
     """
     return F.tuple_len(x.shape)
+
+
+def gather_nd(input_x, indices):
+    r"""
+    Gathers slices from a tensor by indices.
+    Refer to :func:`mindspore.ops.gather_nd` for more detail.
+    """
+    return F.gather_nd(input_x, indices)

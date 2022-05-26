@@ -56,19 +56,6 @@ mindspore.Tensor
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
 
-    .. py:method:: cdist(input_y, p=2.0)
-
-        计算两个tensor的p-范数距离。
-
-        **参数：**
-
-        - **input_y** (tensor) - 。输入的向量。
-        - **p** (float) - P -范数距离的P值，P∈[0，∞]。默认值:2.0。
-
-        **返回：**
-
-        Tensor。p-范数距离，数据类型与输入一致。
-
     .. py:method:: argmax(axis=None)
 
         返回指定轴上最大值的索引。
@@ -201,6 +188,28 @@ mindspore.Tensor
 
         - **ValueError** - 输入Tensor和任一 `choices` 无法广播。
 
+    .. py:method:: cdist(input_y, p=2.0)
+
+        计算两个tensor的p-范数距离。
+
+        **参数：**
+
+        - **input_y** (tensor) - 。输入的向量。
+        - **p** (float) - P -范数距离的P值，P∈[0，∞]。默认值:2.0。
+
+        **返回：**
+
+        Tensor。p-范数距离，数据类型与输入一致。
+
+        **异常：**
+
+        - **TypeError** - 如果输入参数 `input_y` 不是Tensor类型。
+        - **TypeError** - 如果当前Tensor或输入参数 `input_y` 的数据类型不是float16或者float32。
+        - **TypeError** - 如果参数 `p` 不是一个float值。
+        - **ValueError** - 如果参数 `p` 是负数。
+        - **ValueError** - 如果当前Tensor的维度信息与输入参数 `input_y` 不相同。
+        - **ValueError** - 如果当前Tensor或输入参数 `input_y` 不是2维或3维。
+
     .. py:method:: clip(xmin, xmax, dtype=None)
 
         裁剪Tensor中的值。
@@ -256,6 +265,20 @@ mindspore.Tensor
         **返回：**
 
         Tensor。
+
+    .. py:method:: diag()
+
+        用给定的对角线值构造对角线张量。
+
+        假设输入Tensor维度为 :math:`[D_1,... D_k]` ，则输出是一个rank为2k的tensor，其维度为 :math:`[D_1,..., D_k, D_1,..., D_k]` ，其中 :math:`output[i_1,..., i_k, i_1,..., i_k] = self[i_1,..., i_k]` 并且其他位置的值为0。
+
+        **返回：**
+
+        Tensor，具有与输入Tensor相同的数据类型。
+
+        **异常：**
+
+        - **ValueError** - 输入Tensor的rank小于1。
 
     .. py:method:: diagonal(offset=0, axis1=0, axis2=1)
 
@@ -362,6 +385,32 @@ mindspore.Tensor
 
         与输入的张量具有相同的数据类型的Tensor。
 
+    .. py:method:: gather_nd(indices)
+
+        按索引从输入Tensor中获取切片。
+        使用给定的索引从具有指定形状的输入Tensor中搜集切片。
+        输入Tensor的shape是 :math:`(N,*)` ，其中 :math:`*` 表示任意数量的附加维度。为了表达方便，
+        将其定义为`input_x`。
+        `indices` 是一个K维的整数张量，假定它的K-1维张量中的每一个元素是输入Tensor的切片，那么有：
+
+        .. math::
+            output[(i_0, ..., i_{K-2})] = input\_x[indices[(i_0, ..., i_{K-2})]]
+        
+        `indices` 的最后一维不能超过输入Tensor的秩：
+        :math:`indices.shape[-1] <= input\_x.rank`。
+
+        **参数：**
+
+        - **indices** (Tensor) - 获取收集元素的索引张量，其数据类型包括：int32，int64。
+
+        **返回：**
+
+        Tensor，具有与输入Tensor相同的数据类型，shape维度为 :math:`indices\_shape[:-1] + input\_x\_shape[indices\_shape[-1]:]`。
+
+        **异常：**
+
+        - **ValueError** - 如果输入Tensor的shape长度小于 `indices` 的最后一个维度。
+
     .. py:method:: ger(x)
 
         计算两个Tensor的外积，即计算此Tensor 和 `x` 的外积。如果此Tensor shape为 :math:`(m,)` ，`x` shape为 :math:`(n,)` ，
@@ -447,6 +496,33 @@ mindspore.Tensor
 
         返回一个Tensor元素的长度（以字节为单位）。
 
+    .. py:method:: lerp(end, weight)
+
+        基于某个浮点数Scalar或权重Tensor的值， 计算当前Tensor和 `end` Tensor之间的线性插值。
+
+        如果参数 `weight` 是一个Tensor，那么另两个输入的维度信息可以被广播到当前Tensor。
+        如果参数 `weight` 是一个Scalar， 那么 `end` 的维度信息可以被广播到当前Tensor。
+
+        **参数：**
+
+        - **end** (Tensor) - 进行线性插值的Tensor结束点，其数据类型必须为float16或者float32。
+        - **weight** (Union[float, Tensor]) - 线性插值公式的权重参数。当为Scalar时，其数据类型为float，当为Tensor时，其数据类型为float16或者float32。
+
+        **返回：**
+
+        返回新的Tensor, 其数据类型和维度必须和输入中的当前Tensor保持一致。
+
+        **异常：**
+
+        - **TypeError** - 如果 `end` 不是Tensor。
+        - **TypeError** - 如果 `weight` 不是float类型Scalar或者Tensor。
+        - **TypeError** - 如果 `end` 的数据类型不是float16或者float32。
+        - **TypeError** - 如果 `weight` 为Tensor且 `weight` 不是float16或者float32。
+        - **TypeError** - 如果当前Tensor和 `end` 的数据类型不一致。
+        - **TypeError** - 如果 `weight` 为Tensor且 `end` 、 `weight` 和当前Tensor数据类型不一致。
+        - **ValueError** - 如果 `end` 的维度信息无法相互广播到当前Tensor。
+        - **ValueError** - 如果 `weight` 为Tensor且 `weight` 的维度信息无法广播到当前Tensor。
+
     .. py:method:: masked_fill(mask, value)
 
         根据mask矩阵，将值为True对应位置填充为value值。mask矩阵的shape必须与原Tensor相同。
@@ -465,6 +541,22 @@ mindspore.Tensor
         - **TypeError** - mask不是Tensor。
         - **TypeError** - mask不是bool类型的Tensor。
         - **TypeError** - value不是int或float类型。
+
+    .. py:method:: masked_select(mask)
+
+        返回一个一维张量，其中的内容是此张量中对应于mask张量中True位置的值。mask张量的shape与此张量的shape不需要一样，但必须符合广播规则。
+
+        **参数：**
+
+        - **mask** (Tensor[bool]) - 值为bool类型的张量。
+
+        **返回：**
+
+        一个一维张量，类型与此张量相同。
+
+        **异常：**
+
+        - **TypeError** - mask不是bool类型的Tensor。
 
     .. py:method:: max(axis=None, keepdims=False, initial=None, where=True)
 
@@ -558,9 +650,34 @@ mindspore.Tensor
 
         Tensor，维度为2，类型为int64。
 
+    .. py:method:: one_hot(depth, on_value, off_value, axis=-1)
+
+        生成一个新的one-hot类型的Tensor。 输入Tensor中的值代表位置索引，对应位置取值为 `on_value` ，而在其他所有位置取值为 `off_value` 。
+
+        .. note::
+            如果输入索引为秩 `N` ，则输出为秩 `N+1` 。新轴在 `axis` 处创建。
+
+        **参数：**
+
+        - **depth** (int) - 输入的Scalar，定义one-hot的深度。
+        - **on_value** (Tensor) - 在输入Tensor的值表示的位置索引处，用来填充输出的值。数据类型为float16或float32。
+        - **off_value** (Tensor) - 在除了输入Tensor的值表示的位置索引处之外的位置，用来填充输出的值。数据类型与 `on_value` 的相同。
+        - **axis** (int) - 指定one-hot的计算维度。例如，如果 输入索引Tensor的shape为 :math:`(N, C)` ，`axis` 为-1，
+                           则输出shape为 :math:`(N, C, D)` ，如果 `axis` 为0，则输出shape为 :math:`(D, N, C)` 。默认值：-1。
+
+        **返回：**
+
+        Tensor，one-hot类型的Tensor。shape为 :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)` 。
+
+        **异常：**
+
+        - **TypeError** - `axis` 或 `depth` 不是int。
+        - **ValueError** - `axis` 不在[-1，ndim]范围内。
+        - **ValueError** - `depth` 小于0。
+
     .. py:method:: pow(power)
 
-       计算Tensor中每个元素的 `power` 次幂。
+        计算Tensor中每个元素的 `power` 次幂。
 
         .. note::
             - Tensor和 `power` 遵循 `隐式类型转换规则 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_implicit.html>`_ ，使数据类型保持一致。
@@ -683,9 +800,38 @@ mindspore.Tensor
 
         - **ValueError** - `side` 或 `sorter` 的参数无效。
 
+    .. py:method:: select(condition, y)
+
+        根据条件判断Tensor中的元素的值，来决定输出中的相应元素是从当前Tensor（如果元素值为True）还是从 `y` （如果元素值为False）中选择。
+
+        该算法可以被定义为：
+
+        .. math::
+
+            out_i = \begin{cases}
+            tensor_i, & \text{if } condition_i \\
+            y_i, & \text{otherwise}
+            \end{cases}
+
+        **参数：**
+
+        - **condition** (Tensor[bool]) - 条件Tensor， 决定选择哪一个元素。 shape与当前的Tensor相同。
+        - **y** (Union[Tensor, int, float]) - 如果y是一个Tensor，那么shape与当前Tensor相同。如果y是int或者float， 那么将会被转化为int32或者float32类型，并且被广播为与当前Tensor相同的shape。
+
+        **返回：**
+
+        Tensor，与当前Tensor的shape相同。
+
+        **异常：**
+
+        - **TypeError** - `y` 不是Tensor、int或者float。
+        - **ValueError** - 输入的shape不相同。
+
     .. py:method:: space_to_batch_nd(block_shape, paddings)
 
         将空间维度划分为对应大小的块，然后在批次维度重排张量。
+
+        更多参考详见 :func:`mindspore.ops.space_to_batch_nd`。
 
         **参数：**
 
@@ -787,14 +933,14 @@ mindspore.Tensor
 
         **参数：**
 
-        - **full_matrices** (bool, optional) - 如果这个参数为True，则计算完整的:math:`U`和:math:`V`。否则:math:`U`和:math:`V`的shape和P有关，P是M和N的较小值, M和N是输入矩阵的行和列。默认值：False。
-        - **compute_uv** (bool, optional) - 如果这个参数为True，则计算:math:`U`和:math:`V`, 否则只计算:math:`S`。默认值：True。
+        - **full_matrices** (bool, optional) - 如果这个参数为True，则计算完整的 :math:`U` 和 :math:`V` 。否则 :math:`U` 和 :math:`V` 的shape和P有关，P是M和N的较小值, M和N是输入矩阵的行和列。默认值：False。
+        - **compute_uv** (bool, optional) - 如果这个参数为True，则计算 :math:`U` 和 :math:`V` , 否则只计算 :math:`S` 。默认值：True。
 
         **返回：**
 
-        - **s** (Tensor) - 奇异值。shape为:math:`(*, P)`。
-        - **u** (Tensor) - 左奇异向量。如果compute_uv为False，该值为空Tensor。shape为:math:`(*, M, P)`。如果full_matrices为true，则shape为:math:`(*, M, M)`。
-        - **v** (Tensor) - 右奇异向量。如果compute_uv为False，该值为空Tensor。shape为:math:`(*, P, N)`。如果full_matrices为true，则shape为:math:`(*, N, N)`。
+        - **s** (Tensor) - 奇异值。shape为 :math:`(*, P)`。
+        - **u** (Tensor) - 左奇异向量。如果compute_uv为False，该值为空Tensor。shape为 :math:`(*, M, P)` 。如果full_matrices为true，则shape为 :math:`(*, M, M)` 。
+        - **v** (Tensor) - 右奇异向量。如果compute_uv为False，该值为空Tensor。shape为 :math:`(*, P, N)` 。如果full_matrices为true，则shape为 :math:`(*, N, N)` 。
 
         **异常：**
 
@@ -853,6 +999,29 @@ mindspore.Tensor
 
         - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
         - **updates** (Tensor) - 指定与本Tensor相加操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
+
+        **返回：**
+
+        Tensor，shape和数据类型与原Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: tensor_scatter_sub(indices, updates)
+
+        根据指定的更新值和输入索引，通过减法进行运算，将结果赋值到输出Tensor中。当同一索引有不同值时，更新的结果将是所有值的总和。此操作几乎等同于使用 :class:`mindspore.ops.ScatterNdSub` ，只是更新后的结果是通过算子output返回，而不是直接原地更新input。
+
+        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape。有关更多详细信息，请参见使用用例。
+
+        .. note::
+            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误。
+
+        **参数：**
+
+        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
+        - **updates** (Tensor) - 指定与本Tensor相减操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
 
         **返回：**
 

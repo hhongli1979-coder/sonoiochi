@@ -19,6 +19,7 @@
 
 #include <string>
 #include <memory>
+#include <thread>
 #include "distributed/cluster/topology/common.h"
 #include "distributed/rpc/tcp/tcp_client.h"
 #include "distributed/cluster/topology/node_base.h"
@@ -30,7 +31,7 @@ namespace topology {
 // The ComputeGraphNode is a separate process representing a sub-graph of the distributed computation graph.
 class ComputeGraphNode : public NodeBase {
  public:
-  explicit ComputeGraphNode(const std::string &node_id) : NodeBase(node_id), authenticated_(false) {}
+  explicit ComputeGraphNode(const std::string &node_id) : NodeBase(node_id), authenticated_(false), enable_hb_(false) {}
   ~ComputeGraphNode() override = default;
 
   bool Initialize() override;
@@ -59,6 +60,12 @@ class ComputeGraphNode : public NodeBase {
   // Send the heartbeat message to the meta server node.
   bool Heartbeat();
 
+  // Call the `Reconnect` function if the input func execution failed.
+  bool ReconnectIfNeeded(std::function<bool(void)> func, const std::string &error);
+
+  // Reconnect to the meta server node.
+  bool Reconnect();
+
   // The meta server address used to synchronize metadata with other compute graph nodes.
   MetaServerAddress meta_server_addr_;
 
@@ -67,6 +74,12 @@ class ComputeGraphNode : public NodeBase {
 
   // Incidate whether this node is authenticated by meta server node.
   std::atomic<bool> authenticated_;
+
+  // The heartbeat thread from compute graph node to meta server node.
+  std::thread heartbeat_;
+
+  // Indicate whether the heartbeat thread is running.
+  bool enable_hb_;
 };
 }  // namespace topology
 }  // namespace cluster

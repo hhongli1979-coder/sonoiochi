@@ -76,6 +76,10 @@ Element-by-Element Operations
     mindspore.ops.bessel_k0e
     mindspore.ops.bessel_y0
     mindspore.ops.bessel_y1
+    mindspore.ops.bessel_i1
+    mindspore.ops.bessel_i1e
+    mindspore.ops.bessel_k1
+    mindspore.ops.bessel_k1e
     mindspore.ops.bitwise_and
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
@@ -90,6 +94,7 @@ Element-by-Element Operations
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
     mindspore.ops.invert
+    mindspore.ops.lerp
     mindspore.ops.log
     mindspore.ops.logical_and
     mindspore.ops.logical_not
@@ -214,6 +219,7 @@ Linear Algebraic Operators
     :template: classtemplate.rst
 
     mindspore.ops.matmul
+    mindspore.ops.cdist
     mindspore.ops.ger
 
 Tensor Operation Operators
@@ -253,10 +259,13 @@ Array Operation
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.diag
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
+    mindspore.ops.one_hot
+    mindspore.ops.masked_select
     mindspore.ops.nonzero
     mindspore.ops.range
     mindspore.ops.rank
@@ -266,6 +275,7 @@ Array Operation
     mindspore.ops.shape
     mindspore.ops.size
     mindspore.ops.tensor_scatter_add
+    mindspore.ops.tensor_scatter_sub
     mindspore.ops.tensor_scatter_div
     mindspore.ops.space_to_batch_nd
     mindspore.ops.tile
@@ -325,6 +335,8 @@ Parameter Operation Oprators
     mindspore.ops.assign_sub
     mindspore.ops.index_add
     mindspore.ops.scatter_min
+    mindspore.ops.scatter_nd_add
+    mindspore.ops.scatter_nd_sub
 
 .. list-table::
    :widths: 50 50

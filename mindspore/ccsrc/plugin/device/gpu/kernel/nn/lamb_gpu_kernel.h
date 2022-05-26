@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_LAMB_GPU_KERNEL_H_
 
 #include <vector>
+#include <map>
 #include <string>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
@@ -27,7 +28,7 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t INPUT_NUM = 11;
+constexpr size_t INPUT_NUM = 10;
 constexpr size_t kArgMaxDim = 7;
 constexpr float ten = 10;
 
@@ -42,7 +43,6 @@ constexpr size_t kEpsilonIndex = 6;
 constexpr size_t kWeightDecayIndex = 7;
 constexpr size_t kGlobalStepIndex = 8;
 constexpr size_t kGradIndex = 9;
-constexpr size_t kDecayFlagIndex = 10;
 
 // workspaces param index
 constexpr size_t kUpdateIndex = 0;
@@ -71,21 +71,20 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     T *variable = GetDeviceAddress<T>(inputs, kVarIndex);
     T *m = GetDeviceAddress<T>(inputs, kMIndex);
     T *v = GetDeviceAddress<T>(inputs, kVIndex);
-    T *learning_rate = GetDeviceAddress<T>(inputs, kLearningRateIndex);
+    float *learning_rate = GetDeviceAddress<float>(inputs, kLearningRateIndex);
     float *beta1 = GetDeviceAddress<float>(inputs, kBeta1Index);
     float *beta2 = GetDeviceAddress<float>(inputs, kBeta2Index);
     float *epsilon = GetDeviceAddress<float>(inputs, kEpsilonIndex);
-    T *decay = GetDeviceAddress<T>(inputs, kWeightDecayIndex);
+    float *decay = GetDeviceAddress<float>(inputs, kWeightDecayIndex);
     int32_t *global_step = GetDeviceAddress<int32_t>(inputs, kGlobalStepIndex);
     T *gradient = GetDeviceAddress<T>(inputs, kGradIndex);
-    bool *decay_flag = GetDeviceAddress<bool>(inputs, kDecayFlagIndex);
     float *update = GetDeviceAddress<float>(workspaces, kUpdateIndex);
     float *var_float = GetDeviceAddress<float>(workspaces, kVarFloatIndex);
     float *grad_float = GetDeviceAddress<float>(workspaces, kGradFloatIndex);
     float *g_hat_var = GetDeviceAddress<float>(workspaces, kGHatValIndex);
 
     ApplyLambEraly(inputs[0]->size / sizeof(T), variable, m, v, beta1, beta2, epsilon, decay, global_step, gradient,
-                   decay_flag, update, var_float, grad_float, g_hat_var, reinterpret_cast<cudaStream_t>(stream_ptr));
+                   update, var_float, grad_float, g_hat_var, reinterpret_cast<cudaStream_t>(stream_ptr));
 
     float trust_ratio{0};
     CalcTrustRatio(workspaces, var_float, grad_float, g_hat_var, stream_ptr, &trust_ratio);
@@ -104,12 +103,16 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override {
+    auto kernel_ptr = std::dynamic_pointer_cast<ops::Lamb>(base_operator);
+    kernel_name_ = kernel_ptr->name();
+    return true;
+  }
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
     if (inputs.size() != INPUT_NUM) {
       MS_LOG(EXCEPTION) << "For 'Lamb', the number of inputs should be " << INPUT_NUM << ", but got " << inputs.size();
     }
-
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::Lamb>(base_operator);
-    kernel_name_ = kernel_ptr->name();
 
     InitResource();
     InitParamSizeByType();
@@ -135,7 +138,7 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
                      CHECK_SHAPE_NULL(gradient_shape, kernel_name_, "gradient");
     if (is_null_input_) {
       InitSizeLists();
-      return true;
+      return 0;
     }
 
     InitParamSizeByShape(variable_shape, m_shape, v_shape, gradient_shape);
@@ -145,7 +148,7 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
 
     size_t input_dim = variable_shape.size();
     if (!CheckValidShape(variable_shape, output_shape, input_dim)) {
-      return true;
+      return 0;
     }
 
     InitShapeInfo(variable_shape, output_shape);
@@ -156,7 +159,7 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
       "For " + kernel_name_ + " cudnnSetReduceTensorDescriptor failed");
 
     InitSizeLists();
-    return true;
+    return 0;
   }
 
  protected:
@@ -171,7 +174,6 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     input_size_list_.push_back(decay_size_);
     input_size_list_.push_back(global_step_size_);
     input_size_list_.push_back(gradient_size_);
-    input_size_list_.push_back(decay_flag_size_);
     workspace_size_list_.push_back(update_size_);
     workspace_size_list_.push_back(var_float_size_);
     workspace_size_list_.push_back(grad_float_size_);
@@ -195,8 +197,6 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
                                         "For " + kernel_name_ + " cudnnGetTensorSizeInBytes failed.");
     workspace_size_list_.emplace_back(reduce_output_size_);
 
-    output_size_list_.push_back(0);
-    output_size_list_.push_back(0);
     output_size_list_.push_back(0);
   }
 
@@ -250,7 +250,6 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     decay_size_ = sizeof(T);
     global_step_size_ = sizeof(int32_t);
     gradient_size_ = sizeof(T);
-    decay_flag_size_ = sizeof(bool);
     update_size_ = sizeof(float);
     var_float_size_ = sizeof(float);
     grad_float_size_ = sizeof(float);
@@ -383,7 +382,6 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
   size_t decay_size_{0};
   size_t global_step_size_{0};
   size_t gradient_size_{0};
-  size_t decay_flag_size_{0};
   size_t update_size_{0};
   size_t var_float_size_{0};
   size_t grad_float_size_{0};

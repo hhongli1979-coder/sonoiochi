@@ -40,13 +40,9 @@
 #include "utils/ms_context.h"
 #include "ops/tile.h"
 #include "ops/slice.h"
-#include "ops/matrix_diag_part_v3.h"
-#include "ops/matrix_diag_v3.h"
-#include "ops/matrix_set_diag_v3.h"
 #include "ops/grad/slice_grad.h"
 #include "ops/lstm.h"
 #include "ops/stack.h"
-#include "ops/ragged_range.h"
 
 namespace mindspore {
 namespace abstract {
@@ -73,6 +69,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kGatherV2 = prim::kPrimGatherV2->name();
   static const auto &kSparseGatherV2 = prim::kPrimSparseGatherV2->name();
   static const auto &kRange = prim::kPrimRange->name();
+  static const auto &kRangeV2 = prim::kPrimRangeV2->name();
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
   static const auto &kTile = prim::kPrimTile->name();
@@ -84,8 +81,15 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kFillV2 = prim::kPrimFillV2->name();
   static const auto &kFractionalAvgPoolGrad = prim::kPrimFractionalAvgPoolGrad->name();
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
+  static const auto &kSparseSegmentMean = prim::kPrimSparseSegmentMean->name();
+  static const auto &kSegmentMax = prim::kPrimSegmentMax->name();
+  static const auto &kSegmentMin = prim::kPrimSegmentMin->name();
+  static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
   // Common dynamic shape depends.
-  static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeSet{2}},
+  static const PrimShapeDependMap dynamic_shape_depends{{kSegmentMax, ShapeSet{1}},
+                                                        {kSegmentMin, ShapeSet{1}},
+                                                        {kSegmentSum, ShapeSet{1}},
+                                                        {kUnsortedSegmentSum, ShapeSet{2}},
                                                         {kFractionalAvgPoolGrad, ShapeSet{0}},
                                                         {kUnsortedSegmentMin, ShapeSet{2}},
                                                         {kUnsortedSegmentMax, ShapeSet{2}},
@@ -97,6 +101,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kGatherV2, ShapeSet{2}},
                                                         {kSparseGatherV2, ShapeSet{2}},
                                                         {kRange, ShapeSet{0, 1, 2}},
+                                                        {kRangeV2, ShapeSet{0, 1, 2}},
                                                         {kConv2DBackpropFilter, ShapeSet{2}},
                                                         {kConv2DBackpropInput, ShapeSet{2}},
                                                         {kOneHot, ShapeSet{1, 3}},
@@ -114,7 +119,8 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kReduceSum, ShapeSet{1}},
                                                         {kTruncatedNormal, ShapeSet{0}},
                                                         {kRaggedRange, ShapeSet{0, 1, 2}},
-                                                        {kTransposeNOD, ShapeSet{1}}};
+                                                        {kTransposeNOD, ShapeSet{1}},
+                                                        {kSparseSegmentMean, ShapeSet{2}}};
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -274,6 +280,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimFusedPullWeight, R{nullptr, nullptr, true}},
     // RL Ops
     {prim::kPrimTensorArrayStack, R{InferImplTensorArrayStack, nullptr, true}},
+    {prim::kPrimKMeansCentroids, R{InferImplKMeansCentroids, nullptr, true}},
   };
   return prim_eval_implement_map;
 }

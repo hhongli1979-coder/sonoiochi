@@ -15,7 +15,21 @@
 
 """Defines math operators with functional form."""
 
+import numpy as np
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
+from ..operations.math_ops import (BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
+                                   BesselK1e)
+from ...common.tensor import Tensor
+from ..._c_expression import Tensor as Tensor_
+
+
+@constexpr
+def _make_tensor(val, dtype):
+    """Returns the tensor with value `val` and dtype `dtype`."""
+    return Tensor(val, dtype)
+
 
 #####################################
 # Public Operation Functions.
@@ -68,14 +82,18 @@ bitwise_xor_ = P.BitwiseXor()
 invert_ = P.Invert()
 erf_ = P.Erf()
 erfc_ = P.Erfc()
-bessel_j1_ = P.BesselJ1()
-bessel_j0_ = P.BesselJ0()
+bessel_j1_ = BesselJ1()
+bessel_j0_ = BesselJ0()
 bessel_i0_ = P.BesselI0()
 bessel_i0e_ = P.BesselI0e()
-bessel_k0_ = P.BesselK0()
-bessel_k0e_ = P.BesselK0e()
-bessel_y0_ = P.BesselY0()
-bessel_y1_ = P.BesselY1()
+bessel_k0_ = BesselK0()
+bessel_k0e_ = BesselK0e()
+bessel_y0_ = BesselY0()
+bessel_y1_ = BesselY1()
+bessel_i1_ = P.BesselI1()
+bessel_i1e_ = P.BesselI1e()
+bessel_k1_ = BesselK1()
+bessel_k1e_ = BesselK1e()
 equal_ = P.Equal()
 isfinite_ = P.IsFinite()
 isnan_ = P.IsNan()
@@ -84,10 +102,9 @@ maximum_ = P.Maximum()
 minimum_ = P.Minimum()
 lerp_ = P.Lerp()
 tensor_round_ = P.Round()
-bessel_y0_ = P.BesselY0()
-bessel_y1_ = P.BesselY1()
 matrix_determinant_ = P.MatrixDeterminant()
 log_matrix_determinant_ = P.LogMatrixDeterminant()
+exp2_ = P.Pow()
 
 
 #####################################
@@ -208,6 +225,34 @@ def add(x, y):
         Float32
     """
     return tensor_add(x, y)
+
+
+def exp2(x):
+    """
+    Computes the base two exponential function of input.
+
+    Calculates ``2^x``.
+
+    Args:
+        x (Tensor): Input tensor.
+
+    Returns:
+        Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+     Examples:
+        >>> x = Tensor(np.array([2, 3, 4]), mindspore.float32)
+        >>> output = ops.exp2(x)
+        >>> print(output)
+        [ 4.  8. 16.]
+    """
+
+    tensor_2 = Tensor(np.array(2.0).astype(np.float32))
+    if x.dtype == mstype.float16:
+        tensor_2 = Tensor(np.array(2.0).astype(np.float16))
+    return exp2_(tensor_2, x)
 
 
 def neg(x):
@@ -2168,24 +2213,124 @@ def minimum(x, y):
     return minimum_(x, y)
 
 
+def logaddexp(x1, x2):
+    """
+    Computes the logarithm of the sum of exponentiations of the inputs.
+
+    Calculates ``log(exp(x1) + exp(x2))``. This function is useful in statistics, where the
+    computed probability of an event may be so small that it exceeds the range of a normal
+    floating point number. In this case, the logarithm of the calculated probability is stored.
+    This function allows to add probabilities stored in this way.
+
+    Args:
+        x1 (Tensor): Input Tensor.
+        x2 (Tensor): Input Tensor. If ``x1.shape != x2.shape``, they must be broadcastable to
+            a common shape (which becomes the shape of the output).
+
+    Returns:
+        Tensor or scalar. This is a scalar if both `x1` and `x2` are scalars.
+
+    Raises:
+        TypeError: If `x1`, `x2` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([1, 2, 3]).astype(np.float16))
+        >>> x2 = Tensor(np.array(2).astype(np.float16))
+        >>> output = ops.logaddexp(x1, x2)
+        >>> print(output)
+        [2.312 2.693 3.312]
+    """
+
+    log_op = P.Log()
+    exp_op = P.Exp()
+
+    y = log_op(exp_op(x1)+exp_op(x2))
+    return y
+
+
+def logaddexp2(x1, x2):
+    """
+    Computes the logarithm of the sum of exponentiations in base of 2 of the inputs.
+
+    Calculates ``log2(2**x1 + 2**x2)``. This function is useful in machine learning when the computed
+    probability of an event may be small beyond the range of normal floating point numbers.
+    In this case, the base-2 logarithm of the calculated probability can be used instead.
+    This function allows to add probabilities stored in this way.
+
+    Args:
+        x1 (Tensor): Input tensor.
+        x2 (Tensor): Input tensor. If ``x1.shape != x2.shape``, they must be broadcastable to
+            a common shape (which becomes the shape of the output).
+
+    Returns:
+        Tensor or scalar. This is a scalar if both `x1` and `x2` are scalars.
+
+    Raises:
+        TypeError: If `x1`, `x2` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([2, 4, 8]).astype(np.float16))
+        >>> x2 = Tensor(np.array([2]).astype(np.float16))
+        >>> output = ops.logaddexp2(x1, x2)
+        >>> print(output)
+        [3. 4.32 8.02]
+    """
+
+    log_op = P.Log()
+    pow_op = P.Pow()
+    add_op = P.Add()
+
+    if not isinstance(x1, (Tensor, Tensor_)):
+        raise TypeError("The input x1 must be Tensor.")
+    if not isinstance(x2, (Tensor, Tensor_)):
+        raise TypeError("The input x2 must be Tensor.")
+
+    add_exp = add_op(pow_op(2, x1), pow_op(2, x2))
+    tensor_2 = _make_tensor(2, add_exp.dtype)
+
+    return log_op(add_exp) / log_op(tensor_2)
+
+
 def cdist(x, y, p=2.0):
     """
     Computes batched the p-norm distance between each pair of the two collections of row vectors.
 
-    Refer to :func:`mindspore.ops.cdist` for more detal
+    Args:
+        x (Tensor): Input tensor of shape :math:`(B, P, M)`.
+          Letter :math:`B` represents 0 or positive int number.
+          When :math:`B` is equal to 0, it means this dimension can be ignored,
+          i.e. shape of the tensor is :math:`(P, M)`.
+        y (Tensor): Input tensor of shape :math:`(B, R, M)`.
+        p (float): P value for the p-norm distance to calculate between each vector pair, P ∈ [0,∞]. Default: 2.0.
+
+    Returns:
+        Tensor, has the same dtype as `x`, which shape is :math:`(B, P, R)`.
+
+    Raises:
+        TypeError: If `x` or `y` is not a Tensor.
+        TypeError: If dtype of `x` or `y` is neither float16 nor float32.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If dimension of `x` is not the same as `y`.
+        ValueError: If dimension of `x` or `y` is neither 2 nor 3.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
-        >>> input_y = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-        >>> output = ops.cdist(input_x, input_y, 2.0)
+        >>> x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+        >>> y = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
+        >>> output = ops.cdist(x, y, 2.0)
         >>> print(output)
         [[[2.8284273 2.8284273]
           [1.4142137 1.4142137]]]
     """
-
     cdist_ = P.Cdist(p)
     return cdist_(x, y)
 
@@ -2202,9 +2347,9 @@ def lerp(start, end, weight):
         output_{i} = start_{i} + weight_{i} * (end_{i} - start_{i})
 
     Args:
-        start (Tensor) - The tensor with the starting points. Data type must be float16 or float32.
-        end (Tensor) - The tensor with the ending points. Data type must be float16 or float32.
-        weight (Union[float, Tensor]) – The weight for the interpolation formula. Must be a float
+        start (Tensor): The tensor with the starting points. Data type must be float16 or float32.
+        end (Tensor): The tensor with the ending points. Data type must be float16 or float32.
+        weight (Union[float, Tensor]): The weight for the interpolation formula. Must be a float
             or a scalar tensor with float16 or float32 data type.
 
     Returns:
@@ -2212,7 +2357,7 @@ def lerp(start, end, weight):
 
     Raises:
         TypeError: If `start` or `end` is not a tensor.
-        TypeError: If `weight` is neither float nor tensor.
+        TypeError: If `weight` is neither scalar(float) nor tensor.
         TypeError: If dtype of `start` or `end` is neither float16 nor float32.
         TypeError: If dtype of `weight` is neither float16 nor float32 when it is a tensor.
         TypeError: If `start` and `end` have different data types.
@@ -2233,9 +2378,117 @@ def lerp(start, end, weight):
     return lerp_(start, end, weight)
 
 
+def bessel_i1(x):
+    r"""
+    Computes the Bessel i1 function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
+        >>> output = ops.bessel_i1(x)
+        >>> print(output)
+        [-0.5651591, -0.25789431, 0.25789431, 0.5651591]
+    """
+    return bessel_i1_(x)
+
+
+def bessel_i1e(x):
+    r"""
+    Computes the Bessel i1e function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
+        >>> output = ops.bessel_i1e(x)
+        >>> print(output)
+        [-0.20791042, -0.15642083, 0.15642083, 0.20791042]
+    """
+    return bessel_i1e_(x)
+
+
+def bessel_k1(x):
+    r"""
+    Computes the Bessel k1 function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = ops.bessel_k1(x)
+        >>> print(output)
+        [1.65644112, 0.60190723, 0.13986588, 0.0124835]
+    """
+    return bessel_k1_(x)
+
+
+def bessel_k1e(x):
+    r"""
+    Computes the Bessel k1e function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = ops.bessel_k1e(x)
+        >>> print(output)
+        [2.73100971, 1.63615349, 1.03347685, 0.68157595]
+    """
+    return bessel_k1e_(x)
+
 #####################################
 # Reduction Operation Functions.
 #####################################
+
 
 def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     r"""
@@ -2288,11 +2541,13 @@ __all__ = [
     'neg',
     'tensor_lt',
     'less',
+    'logaddexp2',
     'tensor_le',
     'le',
     'lerp',
     'lp_norm',
     'tensor_gt',
+    'logaddexp',
     'gt',
     'tensor_ge',
     'ge',
@@ -2358,6 +2613,11 @@ __all__ = [
     'bessel_k0',
     'bessel_k0e',
     'bessel_y0',
-    'bessel_y1'
+    'bessel_y1',
+    'bessel_i1',
+    'bessel_i1e',
+    'bessel_k1',
+    'bessel_k1e',
+    'exp2'
 ]
 __all__.sort()

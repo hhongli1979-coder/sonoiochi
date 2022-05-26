@@ -145,11 +145,11 @@ class Ger(Primitive):
     :math:`(m, n)`. If `x1` is a Tensor of shape :math:`(*B, m)` and `x2` is a Tensor of shape :math:`(*B, n)`, then
     `output` must be a Tensor of shape :math:`(*B, m, n)`.
 
-    Notes:
+    Note:
         In Ascend, batch dimension input is not supported. Specifically, `x1` and `x2` are both required to be 1D input
         Tensors.
 
-    Refer to :func:`mindspore.ops.ger` for more detail
+    Refer to :func:`mindspore.ops.ger` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -1179,26 +1179,7 @@ class Cdist(Primitive):
     """
     Computes batched the p-norm distance between each pair of the two collections of row vectors.
 
-    Args:
-        p (float): P value for the p-norm distance to calculate between each vector pair, P ∈ [0,∞]. Default: 2.0.
-
-    Inputs:
-        - **input_x** (Tensor) - Input tensor of shape :math:`(B, P, M)`.
-          Letter :math:`B` represents 0 or positive int number.
-          When :math:`B` is equal to 0, it means this dimension can be ignored,
-          i.e. shape of the tensor is :math:`(P, M)`.
-        - **input_y** (Tensor) - Input tensor of shape :math:`(B, R, M)`.
-
-    Outputs:
-        Tensor, has the same dtype as `input_x`, which shape is :math:`(B, P, R)`.
-
-    Raises:
-        TypeError: If `input_x` or `input_y` is not a Tensor.
-        TypeError: If dtype of `input_x` or `input_y` is neither float16 nor float32.
-        TypeError: If `p` is not a float.
-        ValueError: If `p` is a negative float.
-        ValueError: If dimension of `input_x` is not the same as `input_y`.
-        ValueError: If dimension of `input_x` or `input_y` is neither 2 nor 3.
+    Refer to :func:`mindspore.ops.cdist` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -1960,7 +1941,7 @@ class Rsqrt(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Sqrt(PrimitiveWithCheck):
+class Sqrt(Primitive):
     r"""
     Returns square root of a tensor element-wise.
 
@@ -1997,18 +1978,6 @@ class Sqrt(PrimitiveWithCheck):
     def __init__(self):
         """Initialize Sqrt"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def check_dtype(self, x_type):
-        validator.check_tensor_dtype_valid("x", x_type, mstype.number_type, self.name)
-
-    def infer_value(self, x):
-        """Infer the value of input for Sqrt."""
-        if x is not None:
-            x = x.asnumpy()
-            out = np.sqrt(x)
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
 
 
 class Reciprocal(PrimitiveWithInfer):
@@ -3083,9 +3052,10 @@ class Xdivy(Primitive):
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
-          or a tensor whose data type is float16, float32 or bool.
+          or a tensor whose data type is float16, float32, float64, complex64, complex128 or bool.
         - **y** (Union[Tensor, Number, bool]) - The second input is a number,
-          or a bool when the first input is a tensor, or a tensor whose data type is float16, float32 or bool.
+          or a bool when the first input is a tensor, or a tensor whose data type is float16,
+          float32, float64, complex64, complex128 or bool.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
@@ -3093,9 +3063,13 @@ class Xdivy(Primitive):
 
     Raises:
         TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
+        TypeError: If dtype of `x` and 'y' is not in [float16, float32, float64, complex64, complex128, bool].
+        ValueError: If `x` could not be broadcast to a tensor with shape of `y`.
+        RuntimeError: If the data type of `x`, `y` conversion of Parameter is given
+                      but data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.float32)
@@ -3274,7 +3248,7 @@ class _LogicBinaryOp(_BinaryOp):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, prim_name=self.name)
 
 
-class Equal(_LogicBinaryOp):
+class Equal(Primitive):
     r"""
     Computes the equivalence between two tensors element-wise.
 
@@ -3299,17 +3273,12 @@ class Equal(_LogicBinaryOp):
         [ True  True False]
     """
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.name)
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
-    def infer_value(self, x, y):
-        if x is None or y is None:
-            return None
-        if isinstance(x, Tensor) and x.has_init:
-            x = x.init_data()
-        if isinstance(y, Tensor) and y.has_init:
-            y = y.init_data()
-        return Tensor(x.asnumpy() == y.asnumpy())
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Equal"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class ApproximateEqual(_LogicBinaryOp):
@@ -4128,7 +4097,8 @@ class NMSWithMask(PrimitiveWithInfer):
     def infer_shape(self, bboxes_shape):
         cls_name = self.name
         validator.check_equal_int(len(bboxes_shape), 2, "bboxes rank", cls_name)
-        validator.check_positive_int(bboxes_shape[0], "bboxes.shape[0]", cls_name)
+        if bboxes_shape[0] != -1:
+            validator.check_positive_int(bboxes_shape[0], "bboxes.shape[0]", cls_name)
         validator.check_equal_int(bboxes_shape[1], 5, "bboxes.shape[1]", cls_name)
         num = bboxes_shape[0]
         return bboxes_shape, (num,), (num,)
@@ -4200,7 +4170,7 @@ class Round(Primitive):
     r"""
     Returns half to even of a tensor element-wise.
 
-    Refer to :func"`mindspore.ops.round` for more detailed.
+    Refer to :func:`mindspore.ops.round` for more detailed.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4310,7 +4280,7 @@ class Atan2(_MathBinaryOp):
     """
 
 
-class SquareSumAll(PrimitiveWithInfer):
+class SquareSumAll(Primitive):
     r"""
     Returns the square sum of a tensor element-wise
 
@@ -4352,16 +4322,7 @@ class SquareSumAll(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize SquareSumAll"""
-
-    def infer_shape(self, x_shape, y_shape):
-        validator.check("x1_shape", x_shape, "x2_shape", y_shape, Rel.EQ, self.name)
-        return [], []
-
-    def infer_dtype(self, x_type, y_type):
-        valid_types = (mstype.float16, mstype.float32)
-        args = {"x1_type": x_type, "x2_type": y_type}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
-        return x_type, y_type
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output_x', 'output_y'])
 
 
 class BitwiseAnd(_BitwiseBinaryOp):
@@ -5745,6 +5706,50 @@ class Trace(Primitive):
     @prim_attr_register
     def __init__(self):
         pass
+
+
+class SparseSegmentMean(Primitive):
+    """
+    Computes the mean along sparse segments of a tensor.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor, and its rank must be greater equal than 1.
+        - **indices** (Tensor) - A 1-D Tensor, has same rank as `segment_ids`.
+        - **segment_ids** (Tensor) - A 1-D Tensor, must have the same type as `indices`.
+          Values should be sorted and can be repeated.
+
+    Outputs:
+        Tensor, with the same data type and shape as input 'x', except for dimension 0
+        which is the number of segments.
+
+    Raises:
+        TypeError: If the dtype of `x` is not one of the following dtype: float32, float64.
+        TypeError: If the dtype of `indices` and `segment_ids` are not one of the following dtype: int32, int64.
+        TypeError: If the dtype of `indices` and `segment_ids` are not the same.
+        ValueError: If the shape of `x`, 'indices' or `segment_ids` don't meet the parameter description.
+        ValueError: If the size of 'indices' and `segment_ids` are not the same.
+        RuntimeError: If the value of `indices` are out of range[0, x.shape[0]).
+        RuntimeError: If the value of `segment_ids` are not sorted or negative.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
+        >>> indices = Tensor([0, 1, 2], dtype=mindspore.int32)
+        >>> segment_ids = Tensor([1,2,2], dtype=mindspore.int32)
+        >>> sparse_segment_mean = ops.SparseSegmentMean()
+        >>> out = sparse_segment_mean(x, indices, segment_ids)
+        >>> print(out)
+        [[0. 0. 0.]
+         [0. 1. 2.]
+         [2. 4. 5.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentMean"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids'], outputs=['y'])
 
 
 class Zeta(Primitive):

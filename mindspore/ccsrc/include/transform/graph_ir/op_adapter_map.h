@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace transform {
-constexpr const char kNameCustomOp[] = "CustomOp";
+constexpr const char kNameCustomOp[] = "Custom";
 constexpr const char kNameConst[] = "Const";
 constexpr const char kNameParam[] = "parameter";
 constexpr const char kNameRandomUniform[] = "RandomUniform";
@@ -72,6 +72,7 @@ constexpr const char kNameRsqrtGrad[] = "RsqrtGrad";
 constexpr const char kNameSqrtGrad[] = "SqrtGrad";
 constexpr const char kNameReciprocalGrad[] = "ReciprocalGrad";
 constexpr const char kNameAvgPoolGrad[] = "AvgPoolGrad";
+constexpr const char kNameAvgPoolGradGe[] = "AvgPoolGradGe";
 constexpr const char kNameMaxPoolGradWithArgmax[] = "MaxPoolGradWithArgmax";
 constexpr const char kNameApplyMomentum[] = "ApplyMomentum";
 constexpr const char kNameDropoutDoMask[] = "DropoutDoMask";
@@ -352,6 +353,8 @@ constexpr const char kNameTensorArrayWrite[] = "TensorArrayWrite";
 constexpr const char kNameTensorArrayGather[] = "TensorArrayGather";
 constexpr const char kNameTensorMove[] = "TensorMove";
 constexpr const char kNameWhile[] = "While";
+constexpr const char kNameKMeansCentroids[] = "KMeansCentroids";
+constexpr const char kNameIsNan[] = "IsNan";
 
 class OpAdapterDesc;
 

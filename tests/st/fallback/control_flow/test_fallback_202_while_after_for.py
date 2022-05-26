@@ -114,9 +114,8 @@ def test_while_after_for_numpy_2():
         while Tensor(sum(x)) < Tensor(15):
             z += Tensor(15) - Tensor(sum(x))
             x = np.array([1, 2, 3, 4, 5, 6])
-        y -= 1
         return Tensor(x), Tensor(y), z
     res_x, res_y, res_z = control_flow_while_after_for()
     assert (res_x.asnumpy() == [1, 2, 3, 4, 5, 6]).all()
-    assert (res_y.asnumpy() == [1, 2, 3, 4, 3, 2, 6]).all()
-    assert (res_z.asnumpy() == [10]).all()
+    assert (res_y.asnumpy() == [1, 2, 3, 4, 3, 2]).all()
+    assert res_z == [10]

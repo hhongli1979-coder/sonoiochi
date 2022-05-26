@@ -111,6 +111,7 @@ constexpr auto kMaxSkipSize = "max_skip_size";
 constexpr auto kMaxClassesPerDetection = "max_classes_per_detection";
 constexpr auto kMaxDetections = "max_detections";
 constexpr auto kMaxNorm = "max_norm";
+constexpr auto kMaxLen = "maxlen";
 constexpr auto kMin = "min";
 constexpr auto kMinSize = "min_size";
 constexpr auto kMinSizes = "min_sizes";
@@ -264,7 +265,10 @@ constexpr auto kIsOriginalPadMode = "is_original_pad_mode";
 constexpr auto kOriginalOpName = "original_op_name";
 constexpr auto kSymmetric = "symmetric";
 constexpr auto kDstType = "dst_type";
+constexpr auto kNone = "none";
 constexpr auto kMean = "mean";
+constexpr auto kBatchMean = "batchmean";
+constexpr auto kSum = "sum";
 constexpr auto kIndices = "indices";
 constexpr auto kBegin = "begin";
 constexpr auto kSrcFormat = "src_format";
@@ -272,6 +276,7 @@ constexpr auto kDstFormat = "dst_format";
 constexpr auto kLambd = "lambd";
 constexpr auto kAffine = "affine";
 constexpr auto kNumGroups = "num_groups";
+constexpr auto kIndexing = "indexing";
 
 enum Index : size_t {
   kInputIndex0 = 0,

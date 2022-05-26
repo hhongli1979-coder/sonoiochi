@@ -529,6 +529,18 @@ bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &
   return true;
 }
 
+bool IsSameShape(const std::vector<int64_t> &shape_a, const std::vector<int64_t> &shape_b) {
+  if (shape_a.size() != shape_b.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < shape_a.size(); ++i) {
+    if (shape_a[i] != shape_b[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
                                                           const std::vector<AnfNodePtr> &input_list,
                                                           const std::vector<AnfNodePtr> &output_list) {
@@ -1071,8 +1083,7 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
     bool mis_match = false;
     for (size_t i = 0; i < input_num; ++i) {
       auto dtype = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).first;
-      auto format = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).second;
-      if (kernel_attr.GetInputAttr(i).first != dtype || kernel_attr.GetInputAttr(i).second != format) {
+      if (kernel_attr.GetInputAttr(i).first != dtype) {
         mis_match = true;
         break;
       }
@@ -1083,8 +1094,7 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
 
     for (size_t i = 0; i < output_num; ++i) {
       auto dtype = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).first;
-      auto format = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).second;
-      if (kernel_attr.GetOutputAttr(i).first != dtype || kernel_attr.GetOutputAttr(i).second != format) {
+      if (kernel_attr.GetOutputAttr(i).first != dtype) {
         mis_match = true;
         break;
       }

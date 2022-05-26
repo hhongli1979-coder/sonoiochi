@@ -230,11 +230,21 @@ bool CheckPythonIsInstance(const py::object &x, const AbstractBasePtr &cmp, cons
   if (std::find(kSparsePrimStr.begin(), kSparsePrimStr.end(), cmp->ToString()) != kSparsePrimStr.end()) {
     return false;
   }
-  auto cmp_value = cmp->BuildValue();
-  if (cmp_value == kAnyValue) {
-    return false;
+
+  py::object cmp_type;
+  if (cmp->isa<abstract::PartialAbstractClosure>()) {
+    const auto &cmp_closure_args = cmp->cast<abstract::PartialAbstractClosurePtr>()->args();
+    // CheckCmpValid ensures size of cmp_closure_args to be 1.
+    auto cmp_closure_first_input = cmp_closure_args[0];
+    cmp_type = ValueToPyData(cmp_closure_first_input->BuildValue());
+  } else {
+    auto cmp_value = cmp->BuildValue();
+    if (cmp_value == kAnyValue) {
+      return false;
+    }
+    cmp_type = ValueToPyData(cmp_value);
   }
-  py::object cmp_type = ValueToPyData(cmp_value);
+
   py::object result = is_const ? python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_PYTHON_ISINSTANCE, x, cmp_type)
                                : python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_MS_ISINSTANCE, x, cmp_type);
   return result.cast<bool>();
@@ -343,6 +353,10 @@ AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePt
   bool result = false;
 
   if (!CheckCmpValid(cmp)) {
+    auto cmp_type = cmp->BuildType();
+    MS_EXCEPTION_IF_NULL(cmp_type);
+    MS_LOG(ERROR) << "cmp: " << cmp->ToString() << ", cmp_type: " << cmp_type->ToString()
+                  << ", cmp_type_id: " << TypeIdToType(cmp_type->type_id());
     MS_EXCEPTION(TypeError) << "isinstance() arg 2 must be a type or tuple of types.";
   }
 

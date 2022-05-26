@@ -158,7 +158,7 @@ def check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=N
     prim_info = f'{prim_name}' + f'{arg_name}'
     if isinstance(arg_value, arg_type):
         if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
-            raise ValueError(f"'{prim_info}' must be a legal value, but got '{arg_value}'.")
+            raise ValueError(f"{prim_info} must be a legal value, but got '{arg_value}'.")
     else:
         raise TypeError(f"{prim_info} must be {arg_type.__name__}, but got '{type(arg_value).__name__}'")
 
@@ -491,13 +491,11 @@ class Validator:
                 hit = True
                 break
         if not hit:
-            if addition_error_info is None:
-                addition_error_info = ''
-            type_str = (type(type_).__name__ if isinstance(type_, (tuple, list)) else "") + str(type_)
             raise TypeError(f"For '{prim_name}', the type of '{arg_name}'"
                             f" must be {'one of ' if len(template_types) > 1 else ''}"
-                            f"{', '.join((str(x) for x in template_types))}, but got {type_str}"
-                            f" {addition_error_info}. The supported data types depend on the hardware that"
+                            f"{', '.join((str(x) for x in template_types))}, but got {type(type_).__name__}"
+                            f"{'' if addition_error_info is None else f' {addition_error_info}'}. "
+                            f"The supported data types depend on the hardware that"
                             f" executes the operator, for more details, please refer to the Mindspore official "
                             f"website to get more information about the data type.")
 
@@ -923,9 +921,9 @@ class Validator:
             err_msg2 = f"but got indices shape: {indices_shp[0]}, values shape: {values_shp[0]}."
             raise ValueError(err_msg1 + err_msg2)
         if values_shp[1: ] != csr_shp[2: ]:
-            raise ValueError(f"csr_tensor's shape[1: ] must be equal to  value's shape[2: ],"\
-                            f"but csr_tensor's shape[1: ] got: {values_shp[1: ]} and value's shape[2: ]"\
-                            f"got: {csr_shp[2: ]}")
+            raise ValueError(f"csr_tensor's shape[2: ] must be equal to  value's shape[1: ],"\
+                            f"but csr_tensor's shape[2: ] got: {csr_shp[2: ]} and value's shape[1: ]"\
+                            f"got: {values_shp[1: ]}")
 
     @staticmethod
     def check_csr_tensor_dtype(indptr_dtype, indices_dtype):
@@ -974,33 +972,59 @@ class Validator:
     @staticmethod
     def check_dynamic_shape(dyn_inputs, actual_inputs):
         """Check the consistency of dynamic shape tensors and actual input tensors."""
-        dyn_inputs_size = len(dyn_inputs)
-        actual_inputs_size = len(actual_inputs)
-        if dyn_inputs_size != actual_inputs_size:
-            raise ValueError(f"The number of actual input tensors must be equal to dynamic shape tensors, but got "
-                             f"actual input tensors: {actual_inputs_size}, dynamic shape tensors: {dyn_inputs_size}.")
-        for i in range(dyn_inputs_size):
-            if dyn_inputs[i].dtype is not actual_inputs[i].dtype:
-                raise TypeError(f"The element with index '{i}' of actual input tensors must have the "
-                                f"same type with '{dyn_inputs[i].dtype}', "
-                                f"but got actual input tensors type : {actual_inputs[i].dtype}, "
-                                f"dynamic shape tensors type: {dyn_inputs[i].dtype}")
-            if len(dyn_inputs[i].shape) != len(actual_inputs[i].shape):
-                raise TypeError(f"The element with index '{i}' of actual input tensors must have the "
-                                f"same dimension with '{len(dyn_inputs[i].shape)}', "
-                                f"but got actual input tensors dimension : {len(actual_inputs[i].shape)}, "
-                                f"dynamic shape tensors dimension: {len(dyn_inputs[i].shape)}")
-            check_dyn_shape_value_equal(i, dyn_inputs[i].shape, actual_inputs[i].shape)
-        return True
+        if len(dyn_inputs) != len(actual_inputs):
+            raise ValueError(f"The number of actual input tensors: {len(actual_inputs)} is not equal to the number of "
+                             f"dynamic shape tensors: {len(dyn_inputs)}.")
+        for i, dyn_elem in enumerate(dyn_inputs):
+            if dyn_elem.dtype is not actual_inputs[i].dtype:
+                raise TypeError(f"The data type of `{i}`th args in actual input tensors should be `{dyn_elem.dtype}`, "
+                                f"but got `{actual_inputs[i].dtype}`.")
+            if dyn_elem.ndim != actual_inputs[i].ndim:
+                raise ValueError(f"The dimension of `{i}`th args in actual input tensors should be `{dyn_elem.ndim}`, "
+                                 f"but got `{actual_inputs[i].ndim}`.")
+            check_dyn_shape_value_equal(i, dyn_elem.shape, actual_inputs[i].shape)
+
+    @staticmethod
+    def check_element_type_of_iterable(arg_name, arg_value, valid_types, prim_name=None):
+        """Check type of the element of a iterabel object, execpt dict."""
+        Validator.check_value_type(arg_name, arg_value, [list, tuple], prim_name)
+        type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in valid_types]
+        num_types = len(valid_types)
+        msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+        for element in arg_value:
+            if not isinstance(element, tuple(valid_types)):
+                raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}"
+                                f"{type_names if num_types > 1 else type_names[0]}, "
+                                f"but got '{element}' with type '{type(element).__name__}'.")
+
+    @staticmethod
+    def check_element_type_of_dict(arg_name, arg_value, key_types, value_types, prim_name=None):
+        """Check the type of key and value of a dict."""
+        Validator.check_value_type(arg_name, arg_value, [dict], prim_name)
+        msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+        type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in key_types]
+        num_types = len(key_types)
+        for element in arg_value.keys():
+            if not isinstance(element, tuple(key_types)):
+                raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}"
+                                f"{type_names if num_types > 1 else type_names[0]}, "
+                                f"but got '{element}' with type '{type(element).__name__}'.")
+
+        type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in value_types]
+        num_types = len(value_types)
+        for element in arg_value.values():
+            if not isinstance(element, tuple(value_types)):
+                raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}"
+                                f"{type_names if num_types > 1 else type_names[0]}, "
+                                f"but got '{element}' with type '{type(element).__name__}'.")
 
 
 def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):
     """Check the consistency of dynamic shape and actual input shape."""
     for i, x in enumerate(dyn_shape):
         if x not in (-1, actual_shape[i]):
-            raise ValueError(f"The {i}th value in shape of index '{index}' parameter must be '{x}', but got "
-                             f"'{actual_shape[i]}'.")
-    return True
+            raise ValueError(f"The {i}th shape value of `{index}`th actual input args should be `{x}`, but got "
+                             f"`{actual_shape[i]}`.")
 
 
 def check_input_format(input_param):

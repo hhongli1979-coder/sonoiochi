@@ -191,6 +191,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"swapaxes", std::string("swapaxes")},                              // P.transpose()
        {"narrow", std::string("narrow")},                                  // narrow()
        {"masked_fill", std::string("masked_fill")},                        // masked_fill()
+       {"masked_select", std::string("masked_select")},                    // masked_select()
        {"nonzero", std::string("nonzero")},                                // nonzero()
        {"expand_dims", std::string("expand_dims")},                        // P.expand_dims()
        {"squeeze", std::string("squeeze")},                                // P.squeeze()
@@ -212,11 +213,15 @@ BuiltInTypeMap &GetMethodMap() {
        {"argmin", std::string("argmin")},                                  // P.Argmax()
        {"resize", std::string("resize")},                                  // P.Reshape()
        {"select", std::string("select")},                                  // P.Select()
+       {"space_to_batch_nd", std::string("space_to_batch_nd")},            // P.SpaceToBatchND
        {"choose", std::string("choose")},                                  // P.Select()
        {"diagonal", std::string("diagonal")},                              // P.Eye()
+       {"matrix_diag", std::string("matrix_diag")},                        // matrix_diag()
        {"searchsorted", std::string("searchsorted")},                      // P.Select()
        {"take", std::string("take")},                                      // P.GatherNd()
        {"tensor_scatter_add", std::string("tensor_scatter_add")},          // P.TensorScatterAdd()
+       {"tensor_scatter_mul", std::string("tensor_scatter_mul")},          // tensor_scatter_mul()
+       {"tensor_scatter_sub", std::string("tensor_scatter_sub")},          // P.TensorScatterSub()
        {"tensor_scatter_div", std::string("tensor_scatter_div")},          // P.TensorScatterDiv()
        {"lp_norm", std::string("lp_norm")},                                // lp_norm()
        {"trace", std::string("trace")},                                    // P.Eye()
@@ -226,6 +231,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"cdist", std::string("cdist")},                                    // P.cdist
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
+       {"one_hot", std::string("one_hot")},                                // P.OneHot
+       {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
+       {"diag", std::string("diag")},                                      // P.Diag()
      }},
     {kObjectTypeRowTensorType,
      {

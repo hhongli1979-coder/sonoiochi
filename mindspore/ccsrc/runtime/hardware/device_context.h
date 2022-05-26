@@ -38,7 +38,6 @@ using mindspore::kernel::KernelMod;
 
 const size_t kDeviceContextsNumOne = 1;
 const size_t kDeviceContextsNumTwo = 2;
-enum class RunMode { kUnknown, kKernelMode, kGraphMode };
 
 struct DeviceContextKey {
   // device type name, such as 'GPU' 'Ascend' 'CPU'.
@@ -92,17 +91,12 @@ class DeviceContext {
   // Optimize the kernel graph for graph mode.
   virtual void OptimizeGraph(const KernelGraphPtr &graph) const {}
 
-  // Optimize the single operator graph for PyNative mode.
-  virtual void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {}
-
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const = 0;
 
-  // Adjust kernel graph before run graph, used in Graph Mode.
-  virtual void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {}
-  // Adjust single op kernel graph before run graph, used in PyNative Mode.
-  virtual void PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {}
+  // Adjust kernel graph before run graph.
+  virtual void PreprocessBeforeRun(const KernelGraphPtr &graph) const {}
 
   // Launch graph, device such as Ascend support the whole graph sink to the device executing.
   virtual bool LaunchGraph(const KernelGraphPtr &graph) const { return true; }
@@ -128,6 +122,9 @@ class DeviceContext {
 
   // Destroy all streams created by 'CreateStream'.
   bool DestroyAllStreams();
+
+  // Get physical stream based on logical stream id.
+  void *GetStream(size_t stream_id) const;
 
   // Get rank id for distributed training.
   // It is deprecated and will be removed in a future version

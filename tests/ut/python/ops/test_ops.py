@@ -26,7 +26,8 @@ from mindspore import ms_function
 from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue
+from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue, AdjustContrastv2, \
+                                               AdjustSaturation
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _quant_ops as Q
@@ -36,23 +37,32 @@ from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Trace
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import Tril
+from mindspore.ops.operations.array_ops import SegmentMax
+from mindspore.ops.operations.array_ops import SegmentMin
+from mindspore.ops.operations.array_ops import SegmentSum
 from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.ops.operations.random_ops import TruncatedNormal
+from mindspore.ops.operations.other_ops import SampleDistortedBoundingBoxV2
 from mindspore.ops.operations.array_ops import Triu
 from mindspore.ops.operations.array_ops import MatrixDiagV3
 from mindspore.ops.operations.array_ops import MatrixDiagPartV3
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3
 from mindspore.ops.operations.math_ops import RaggedRange
+from mindspore.ops.operations.array_ops import RangeV2
 from mindspore.ops.operations.nn_ops import FractionalMaxPool, DataFormatVecPermute
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
 from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
 from mindspore.ops.operations.nn_ops import FractionalAvgPool
 from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
+from mindspore.ops.operations.nn_ops import GridSampler2D
 from mindspore.ops.operations.nn_ops import NthElement
 from mindspore.ops.operations.nn_ops import PSROIPooling
+from mindspore.ops.operations.nn_ops import AvgPoolV1
+from mindspore.ops.operations._grad_ops import AvgPoolGradV1
 from mindspore.ops.operations.nn_ops import MaxPoolV1
 from mindspore.ops.operations._grad_ops import MaxPoolGradV1
+from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore._c_expression import security
@@ -1154,6 +1164,18 @@ class NthElementNet(nn.Cell):
         return out
 
 
+class AvgPoolGradV1Net(nn.Cell):
+    def __init__(self):
+        super(AvgPoolGradV1Net, self).__init__()
+        self.avgpool_grad_v1 = AvgPoolGradV1(kernel_size=2, strides=2, pad_mode="VALID")
+        self.to_arr = P.TupleToArray()
+        self.shape = P.Shape()
+
+    def construct(self, orig_input, grad):
+        orig_input_shape = self.to_arr(self.shape(orig_input))
+        return self.avgpool_grad_v1(orig_input_shape, grad)
+
+
 test_case_math_ops = [
     ('Cross', {
         'block': P.Cross(dim=1),
@@ -1517,6 +1539,11 @@ test_case_math_ops = [
         'block': P.CholeskyInverse(upper=False),
         'desc_inputs': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))]}),
+    ('DenseToCSRSparseMatrix', {
+        'block': DenseToCSRSparseMatrix(),
+        'desc_inputs': [Tensor(np.array([[1, 0], [0, 1]]).astype(np.float32)),
+                        Tensor(np.array([[0, 0], [1, 1]]).astype(np.int32))],
+        'skip': ['backward']}),
     ('Embedding_1', {
         'block': Embedding(vocab_size=10, embedding_size=3),
         'desc_inputs': [Tensor(np.array([0, 2, 2, 7]).astype(np.int32))],
@@ -2107,6 +2134,15 @@ test_case_nn_ops = [
         'block': P.AvgPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28]],
         'desc_bprop': [[100, 3, 14, 14]]}),
+    ('AvgPoolV1', {
+        'block': AvgPoolV1(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
+    ('AvgPoolGradV1', {
+        'block': AvgPoolGradV1Net(),
+        'desc_inputs': [[100, 3, 28, 28], [100, 3, 14, 14]],
+        'desc_bprop': [[100, 3, 28, 28]],
+        'skip': ['backward']}),
     ('AvgPool3D_1', {
         'block': P.AvgPool3D(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[10, 3, 28, 28, 28]],
@@ -2239,6 +2275,10 @@ test_case_nn_ops = [
         'block': inner.Range(1.0, 5.0),
         'desc_inputs': [Tensor(np.ones([10]).astype(np.float32))],
         'desc_bprop': [[10]]}),
+    ('RangeV2', {
+        'block': RangeV2(),
+        'desc_inputs': [Tensor(0, mstype.int32), Tensor(10, mstype.int32), Tensor(1, mstype.int32)],
+        'skip': ['backward']}),
     ('UnsortedSegmentSum', {
         'block': P.UnsortedSegmentSum(),
         'desc_const': [1280],
@@ -2644,6 +2684,11 @@ test_case_nn_ops = [
         'block': NthElementNet(),
         'desc_inputs': [Tensor(np.ones([2, 3, 4], np.float32))],
         'desc_bprop': [Tensor(np.ones([2, 3], np.float32))]}),
+    ('GridSampler2D', {
+        'block': GridSampler2D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=False),
+        'desc_inputs': [Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32)),
+                        Tensor(np.arange(-0.9, 0.9, 0.05).reshape((2, 3, 3, 2)).astype(np.float32))],
+        'desc_bprop': [Tensor(np.arange(-0.9, 0.9, 0.05).reshape((2, 2, 3, 3)).astype(np.float32))]}),
 ]
 
 test_case_array_ops = [
@@ -3079,6 +3124,24 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.random.rand(3, 8, 9), mstype.float32)],
         'desc_brop': [Tensor(np.random.rand(5, 6, 6), mstype.float32)]
     }),
+    ('SegmentMax', {
+        'block': SegmentMax(),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([0, 0, 2], mstype.int32)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
+    }),
+    ('SegmentMin', {
+        'block': SegmentMin(),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([0, 0, 2], mstype.int64)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
+    }),
+    ('SegmentSum', {
+        'block': SegmentSum(),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([0, 0, 2], mstype.int64)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
+    }),
 ]
 
 test_case_image_ops = [
@@ -3091,6 +3154,22 @@ test_case_image_ops = [
                                          [[13, 14, 15],
                                           [16, 17, 18]]]).astype(np.float32)),
                         Tensor(0.2, mstype.float32)],
+        'skip': ['backward']}),
+    ('AdjustContrastv2', {
+        'block': AdjustContrastv2(),
+        'desc_inputs': [Tensor([[[1.0, 2.0, 3.0],
+                                 [4.0, 5.0, 6.0]],
+                                [[7.0, 8.0, 9.0],
+                                 [10.0, 11.0, 12.0]]]),
+                        Tensor(0.5, mstype.float32)],
+        'skip': ['backward']}),
+    ('AdjustSaturation', {
+        'block': AdjustSaturation(),
+        'desc_inputs': [Tensor([[[1.0, 2.0, 3.0],
+                                 [4.0, 5.0, 6.0]],
+                                [[7.0, 8.0, 9.0],
+                                 [10.0, 11.0, 12.0]]]),
+                        Tensor(0.5, mstype.float32)],
         'skip': ['backward']}),
     ('NonMaxSuppressionV3', {
         'block': P.NonMaxSuppressionV3(),
@@ -3131,6 +3210,13 @@ test_case_other_ops = [
         'block': P.BoundingBoxDecode(means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0), max_shape=(768, 1280)),
         'desc_inputs': [[256, 4], [256, 4]],
         'desc_bprop': [[256, 4]],
+        'skip': ['backward']}),
+    ('SampleDistortedBoundingBoxV2', {
+        'block': SampleDistortedBoundingBoxV2(seed=1, seed2=1, aspect_ratio_range=[0.9, 1.1], area_range=[0.1, 1.0],
+                                              max_attempts=100, use_image_if_no_bounding_boxes=False),
+        'desc_inputs': (Tensor(np.array([640, 480, 3], np.int32)),
+                        Tensor(np.array([[[0.38, 0.17, 0.95, 0.40]]], np.float32)),
+                        Tensor(np.array([0.8], np.float32))),
         'skip': ['backward']}),
     ('GatherNd', {
         'block': P.GatherNd(),

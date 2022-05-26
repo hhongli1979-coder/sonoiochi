@@ -354,7 +354,11 @@ void AscendDeviceContext::UnifyMindIR(const KernelGraphPtr &graph) const {
 
 void AscendDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  AscendGraphOptimization::GetInstance().OptimizeGraph(graph);
+  if (graph->is_from_single_op()) {
+    AscendGraphOptimization::GetInstance().OptimizeSingleOpGraph(graph);
+  } else {
+    AscendGraphOptimization::GetInstance().OptimizeGraph(graph);
+  }
 }
 
 void AscendDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
@@ -412,13 +416,22 @@ void AscendDeviceContext::SetAtomicCleanToNodes(const KernelGraphPtr &graph,
   }
 }
 
+void AscendDeviceContext::PreprocessBeforeRun(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (graph->is_from_single_op()) {
+    PreprocessBeforeRunSingleOpGraph(graph);
+  } else {
+    PreprocessBeforeRunGraph(graph);
+  }
+}
+
 void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
   PROF_START(preprocess_before_run_graph);
   SetErrorManagerContext();
   try {
-    if (graph->is_executing_sink()) {
+    if (graph->is_graph_run_mode()) {
       device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
       UpdateExecOrder(graph);
       device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(graph);
@@ -592,7 +605,7 @@ bool AscendDeviceContext::ExecuteGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   const uint64_t kUSecondInSecond = 1000000;
   bool ret = false;
-  if (graph->is_executing_sink()) {
+  if (graph->is_graph_run_mode()) {
     InsertEventBeforeRunTask(graph);
 
 #if defined(_WIN32) || defined(_WIN64)
@@ -693,11 +706,6 @@ bool AscendDeviceContext::DestroyStream(void *stream) const {
     return false;
   }
   return true;
-}
-
-// kernel by kernel mode interface
-void AscendDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
-  AscendGraphOptimization::GetInstance().OptimizeSingleOpGraph(graph);
 }
 
 void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {
@@ -825,7 +833,7 @@ void *AscendDeviceContext::GetKernelStream(const CNodePtr &node) const {
     auto stream = kernel_mod->stream();
     if (stream == nullptr) {
       stream = compute_stream_;
-      MS_LOG(ERROR) << "Assign default compute stream for node " << node->fullname_with_scope();
+      MS_LOG(INFO) << "Assign default compute stream for node " << node->fullname_with_scope();
     }
     return stream;
   }
@@ -950,7 +958,7 @@ bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vec
 
 void AscendDeviceContext::InsertEventBeforeRunTask(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  if (!graph->is_executing_sink() || graph->is_dynamic_shape()) {
+  if (!graph->is_graph_run_mode() || graph->is_dynamic_shape()) {
     return;
   }
   MS_LOG(DEBUG) << "Insert event between PyNative and Graph";

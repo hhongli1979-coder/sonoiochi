@@ -33,6 +33,9 @@
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
 constexpr auto kFractionalAvgPoolGradOpName = "FractionalAvgPoolGrad";
+constexpr auto kSegmentMaxOpName = "SegmentMax";
+constexpr auto kSegmentMinOpName = "SegmentMin";
+constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kConcatOpName = "Concat";
 constexpr auto kUniqueOpName = "Unique";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
@@ -94,6 +97,7 @@ constexpr auto kTileOpName = "Tile";
 constexpr auto kScatterNdOpName = "ScatterNd";
 constexpr auto kStridedSliceAssignOpName = "StridedSliceAssign";
 constexpr auto kStridedSliceOpName = "StridedSlice";
+constexpr auto kEyeOpName = "Eye";
 constexpr auto kStridedSliceGradOpName = "StridedSliceGrad";
 constexpr auto kSparseGatherV2OpName = "SparseGatherV2";
 constexpr auto kUnsortedSegmentProdOpName = "UnsortedSegmentProd";
@@ -568,9 +572,14 @@ constexpr auto kAttrGroupRankIds = "group_rank_ids";
 constexpr auto kAttrReuseCommunication = "reuse_communication_node";
 constexpr auto kAttrPrecisionFlag = "precision_flag";
 constexpr auto kActualAbstract = "actual_abstract";
+constexpr auto kAttrZeroInfinity = "zero_infinity";
+constexpr auto kAttrBlank = "blank";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
+
+// KernelGraph Flags
+constexpr auto kFlagsIsCutGraph = "is_cut_graph";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -791,7 +800,8 @@ const std::set<std::string> kComputeDepend = {
   kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
   kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
   kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kTruncatedNormal,
-  kNonDeterministicInts,   kFractionalAvgPoolGradOpName};
+  kNonDeterministicInts,   kFractionalAvgPoolGradOpName, kSegmentMaxOpName,   kSegmentMinOpName,
+  kSegmentSumOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
