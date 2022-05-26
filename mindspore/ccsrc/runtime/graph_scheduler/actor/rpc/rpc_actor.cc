@@ -22,6 +22,8 @@ void RpcActor::SetOpcontext(OpContext<DeviceTensor> *const op_context) { op_cont
 
 void RpcActor::set_actor_route_table_proxy(const ActorRouteTableProxyPtr &proxy) { actor_route_table_proxy_ = proxy; }
 
-void RpcActor::set_inter_process_edge_name(const std::string &edge_name) { inter_process_edge_name_ = edge_name; }
+void RpcActor::set_inter_process_edge_names(const std::vector<std::string> &edge_names) {
+  inter_process_edge_names_ = edge_names;
+}
 }  // namespace runtime
 }  // namespace mindspore
