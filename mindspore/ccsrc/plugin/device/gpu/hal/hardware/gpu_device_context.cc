@@ -257,16 +257,18 @@ void GPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) con
     opt::DynamicShapeConvertPass(graph);
   }
 
-  MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
-  auto somas = std::make_shared<GPUSomas>();
-  bool ret = somas->Assign(graph.get());
-  if (ret) {
-    MS_LOG(INFO) << "Somas allocate success for graph " << graph->graph_id()
-                 << " somas size: " << graph->somas_total_mem_size();
-  } else {
-    MS_LOG(WARNING) << "Somas allocate failed for graph " << graph->graph_id();
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+    MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
+    auto somas = std::make_shared<GPUSomas>();
+    bool ret = somas->Assign(graph.get());
+    if (ret) {
+      MS_LOG(INFO) << "Somas allocate success for graph " << graph->graph_id()
+                   << " somas size: " << graph->somas_total_mem_size();
+    } else {
+      MS_LOG(WARNING) << "Somas allocate failed for graph " << graph->graph_id();
+    }
+    MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << graph->graph_id();
   }
-  MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << graph->graph_id();
 }
 
 void GPUDeviceContext::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const {

@@ -589,6 +589,7 @@ BackendPtr CreateBackend() {
         if (single_op == "1") {
           context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
           context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, true);
+          context_ptr->set_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL, kOptimizeO1);
         }
       }
     }
