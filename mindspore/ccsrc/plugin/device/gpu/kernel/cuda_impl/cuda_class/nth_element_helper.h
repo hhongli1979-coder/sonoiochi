@@ -96,6 +96,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       std::cout << "==========get n failed= " << std::endl;
       return flag;
     }
+    std::cout << "==========get n successful= " << std::endl;
     this->n_ = *input_n_ptr;
     std::cout << "==========test_n= " << *input_n_ptr << std::endl;
     flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
