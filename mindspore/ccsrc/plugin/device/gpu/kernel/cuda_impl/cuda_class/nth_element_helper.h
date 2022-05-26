@@ -44,18 +44,18 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
     this->n_ = attr_ptr_->n;
-    std::cout << "=======================" << this->n_ << std::endl;
+    std::cout << "=======================this->n= " << this->n_ << std::endl;
     constexpr int64_t INPUT_NUM = 1;
     constexpr int64_t OUTPUT_NUM = 1;
     ResetResource();
-    int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
+    int inp_flag = CalShapesSizeInBytes<T>(input_shapes.front(), INPUT_NUM, kernel_name_, "input_shapes ", &input_size_list_);
     if (inp_flag == -1) {
       return inp_flag;
     }
     input_shape_ = input_shapes[0];
     input_n_shape_ = input_shapes[1];
     int out_flag =
-      CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
+      CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
     if (out_flag == -1) {
       return out_flag;
     }
@@ -86,7 +86,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     int32_t *output_sort_indices_ptr = nullptr;
     int* test_n;
     GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &test_n);
-    std::cout << "==========test_n" << *test_n << std::endl;
+    std::cout << "==========test_n= " << *test_n << std::endl;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;

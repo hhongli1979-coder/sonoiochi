@@ -52,7 +52,8 @@ const std::vector<std::pair<KernelAttr, NthElementPtrCreatorFunc>> kernel_attr =
 
 bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  n_ = *(GetDeviceAddress<int32_t>(inputs, 1));
+  GetDeviceAddress<int32_t>(inputs, 1, kernel_name_, &&n_);
+  std::cout << "=======================kernel.cc this->n= " << this->n_ << std::endl;
   attr_ptr_->n = n_;
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
@@ -78,7 +79,7 @@ bool NthElementGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     return false;
   }
 
-  //attr_ptr_->reverse = kernel_ptr->get_reverse();
+  // attr_ptr_->reverse = kernel_ptr->get_reverse();
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
 
@@ -102,11 +103,11 @@ int NthElementGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
   std::vector<int64_t> input_n_shape = inputs.at(kIndex1)->GetShapeVector();
   std::vector<int64_t> output_shape = outputs.at(kIndex0)->GetShapeVector();
 
-  //std::vector<int64_t>::size_type dims = output_shape.size();
+  // std::vector<int64_t>::size_type dims = output_shape.size();
 
- // std::vector<int64_t> output_sort_shape = std::vector<int64_t>(output_shape);
-  //output_sort_shape.emplace_back((int64_t)n_);
-  //std::vector<int64_t> output_sort_indices_shape = std::vector<int64_t>(output_sort_shape);
+  // std::vector<int64_t> output_sort_shape = std::vector<int64_t>(output_shape);
+  // output_sort_shape.emplace_back((int64_t)n_);
+  // std::vector<int64_t> output_sort_indices_shape = std::vector<int64_t>(output_sort_shape);
   input_shapes.emplace_back(input_shape);
   input_shapes.emplace_back(input_n_shape);
   output_shapes.emplace_back(output_shape);
