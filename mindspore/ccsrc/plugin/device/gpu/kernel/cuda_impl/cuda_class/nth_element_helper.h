@@ -168,6 +168,15 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     return work_size_list_;
   }
 
+  std::vector<size_t> GetOutputSizeList() {
+    int64_t out_size = 1;
+    for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
+      out_size *= input_shape_[i];
+    }
+    output_size_list_.emplace_back(out_size * sizeof(T));
+    return output_size_list_;
+  }
+
  protected:
   int CheckKernelParam() override {
     //  int64_t dims = static_cast<int64_t>(input_shape_.size());
