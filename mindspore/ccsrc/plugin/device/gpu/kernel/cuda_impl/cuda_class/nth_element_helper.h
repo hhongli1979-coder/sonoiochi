@@ -119,7 +119,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       Cast(outer_sort_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
-      NthElement<T, int32_t>(outer_sort_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output, output_sort_indices_ptr, init_k,
+      NthElement<float32_t, int32_t>(outer_sort_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output, output_sort_indices_ptr, init_k,
                reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
