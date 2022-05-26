@@ -20,6 +20,7 @@ from numpy.testing import assert_allclose
 import PIL
 
 import mindspore.dataset as ds
+import mindspore.dataset.vision.transforms
 import mindspore.dataset.vision.c_transforms as vision
 from mindspore import log as logger
 
