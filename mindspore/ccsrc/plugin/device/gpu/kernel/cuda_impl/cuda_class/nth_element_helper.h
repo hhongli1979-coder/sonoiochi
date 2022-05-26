@@ -63,7 +63,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
     std::cout << "======================print output_size_list_=========================== " << std::endl;
     for(std::vector<int>::size_type i = 0; i != output_size_list_.size(); i++)
-    {  std::cout << v[i] << std::endl;}
+    {  std::cout << output_size_list_[i] << std::endl;}
     if (out_flag == -1) {
       return out_flag;
     }
