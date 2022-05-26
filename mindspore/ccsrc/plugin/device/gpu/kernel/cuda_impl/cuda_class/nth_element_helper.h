@@ -86,29 +86,18 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     if (is_null_input_) {
       return 0;
     }
-
-    int64_t outer_size = 1;
-    for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
-      outer_size *= input_shape_[i];
-    }
-
-    int64_t inner_size = input_shape_[input_shape_.size() - 1];
-
-    int64_t outer_sort_size = outer_size * n_;
-
     T *input_ptr = nullptr;
-    // int32_t *input_n_ptr = nullptr;
+    int32_t *input_n_ptr = nullptr;
     T *output_ptr = nullptr;
     T *output_sort_ptr = nullptr;
     int32_t *output_sort_indices_ptr = nullptr;
-    int32_t *test_n;
-    int flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &test_n);
+    int flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &input_n_ptr);
     if (flag != 0) {
       std::cout << "==========get n failed= " << std::endl;
       return flag;
     }
-    this->n_ = *test_n;
-    std::cout << "==========test_n= " << *test_n << std::endl;
+    this->n_ = *input_n_ptr;
+    std::cout << "==========test_n= " << *input_n_ptr << std::endl;
     flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
@@ -128,6 +117,14 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
+    int64_t outer_size = 1;
+    for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
+      outer_size *= input_shape_[i];
+    }
+
+    int64_t inner_size = input_shape_[input_shape_.size() - 1];
+
+    int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
       float init_k = std::numeric_limits<float>::lowest();
@@ -218,9 +215,9 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   }
 
  private:
-  int32_t n_;
+  int32_t n_{0};
   int32_t bound_;
-  bool reverse_;
+  bool reverse_{false};
   std::shared_ptr<NthElementAttr> attr_ptr_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> input_n_shape_;
