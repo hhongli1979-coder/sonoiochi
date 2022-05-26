@@ -37,7 +37,7 @@ constexpr size_t kGlobalStepIndex = 9;
 constexpr size_t kGradientIndex = 10;
 constexpr size_t kUMonadIndex = 11;
 constexpr size_t kLambInputNum = 10;
-constexpr size_t kLambInputNumWithUMonad = 11;
+constexpr size_t kLambUMonadInputNum = 11;
 constexpr size_t kLambApplyOptimizerAssignOutputNum = 3;
 constexpr size_t kLambApplyOptimizerAssignUpdateIndex = 0;
 
@@ -71,31 +71,26 @@ AnfNodePtr CreateCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input, co
   return input;
 }
 
+AnfNodePtr CreateCastAssignNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, const TypeId dst_type,
+                                const AnfNodePtr &assign_node, bool is_exist_umonad_node,
+                                const AnfNodePtr &umonad_node) {
+  auto cast_node = CreateCastNode(graph, input_node, dst_type);
+  std::vector<AnfNodePtr> new_node_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimAssign->name())),
+                                             assign_node, cast_node};
+  if (is_exist_umonad_node) {
+    new_node_inputs.emplace_back(umonad_node);
+  }
+  return CreateNodeBase(graph, new_node_inputs, cast_node);
+}
+
 AnfNodePtr CreateNodeOfBinaryOp(const FuncGraphPtr &graph, const string &op_name, const AnfNodePtr &node1,
                                 const AnfNodePtr &node2, const AnfNodePtr &node3) {
   std::vector<AnfNodePtr> new_node_inputs = {NewValueNode(std::make_shared<Primitive>(op_name)), node1, node2};
   return CreateNodeBase(graph, new_node_inputs, node3);
 }
 
-AnfNodePtr CreateUpdateStateNode(const FuncGraphPtr &graph, const bool is_need_update_state, const AnfNodePtr &node1,
-                                 const AnfNodePtr &node2) {
-  if (!is_need_update_state) {
-    return nullptr;
-  }
-
-  std::vector<AnfNodePtr> new_node_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimUpdateState->name())),
-                                             node1, node2};
-  auto update_state_node = NewCNode(new_node_inputs, graph);
-  MS_EXCEPTION_IF_NULL(update_state_node);
-
-  update_state_node->set_kernel_info(std::make_shared<device::KernelInfo>());
-  update_state_node->set_scope(node1->scope());
-  update_state_node->set_abstract(node1->abstract());
-  return update_state_node;
-}
-
-ValueNodePtr CreateValueNode(const FuncGraphPtr &graph, double value) {
-  auto tensor = std::make_shared<tensor::Tensor>(value);
+ValueNodePtr CreateValueNode(const FuncGraphPtr &graph, double value, const TypeId data_type) {
+  auto tensor = std::make_shared<tensor::Tensor>(value, TypeIdToType(data_type));
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   ValueNodePtr value_node = kernel_graph->NewValueNode(tensor->ToAbstract(), tensor);
   kernel_graph->AddValueNodeToGraph(value_node);
@@ -103,22 +98,23 @@ ValueNodePtr CreateValueNode(const FuncGraphPtr &graph, double value) {
 }
 
 AnfNodePtr CreateLambApplyOptimizerAssignNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &ori_inputs,
-                                              const AnfNodePtr &param_fp32, const AnfNodePtr &gradient_fp32,
-                                              const AnfNodePtr &new_global_step, const AnfNodePtr &weight_decay_flag,
-                                              const AnfNodePtr &sub_beta1, const AnfNodePtr &sub_beta2,
+                                              const AnfNodePtr &grad_node, const AnfNodePtr &v_node,
+                                              const AnfNodePtr &m_node, const AnfNodePtr &param_node,
+                                              const AnfNodePtr &global_step, const AnfNodePtr &sub_beta1,
+                                              const AnfNodePtr &sub_beta2, const AnfNodePtr &weight_decay_flag,
                                               const bool is_exist_umonad_node, const AnfNodePtr &update_state_node) {
   std::vector<AnfNodePtr> new_node_inputs = {
     NewValueNode(std::make_shared<Primitive>(prim::kLambApplyOptimizerAssign->name())),
-    gradient_fp32,
-    ori_inputs[kVIndex],
-    ori_inputs[kMIndex],
-    param_fp32,
+    grad_node,
+    v_node,
+    m_node,
+    param_node,
     ori_inputs[kBeta1Index],
     sub_beta1,
     ori_inputs[kBeta2Index],
     sub_beta2,
     ori_inputs[kEpsilonIndex],
-    new_global_step,
+    global_step,
     weight_decay_flag,
     ori_inputs[kWeightDecayIndex]};
 
@@ -130,14 +126,13 @@ AnfNodePtr CreateLambApplyOptimizerAssignNode(const FuncGraphPtr &graph, const s
   MS_EXCEPTION_IF_NULL(new_node);
 
   new_node->set_kernel_info(std::make_shared<device::KernelInfo>());
-  new_node->set_scope(ori_inputs[kMIndex]->scope());
+  new_node->set_scope(m_node->scope());
 
-  auto types = {common::AnfAlgo::GetOutputInferDataType(ori_inputs[kMIndex], 0),
-                common::AnfAlgo::GetOutputInferDataType(ori_inputs[kGradientIndex], 0),
-                common::AnfAlgo::GetOutputInferDataType(ori_inputs[kGradientIndex], 0)};
-  auto shapes = {common::AnfAlgo::GetOutputInferShape(ori_inputs[kMIndex], 0),
-                 common::AnfAlgo::GetOutputInferShape(ori_inputs[kGradientIndex], 0),
-                 common::AnfAlgo::GetOutputInferShape(ori_inputs[kGradientIndex], 0)};
+  auto types = {common::AnfAlgo::GetOutputInferDataType(m_node, 0),
+                common::AnfAlgo::GetOutputInferDataType(grad_node, 0),
+                common::AnfAlgo::GetOutputInferDataType(grad_node, 0)};
+  auto shapes = {common::AnfAlgo::GetOutputInferShape(m_node, 0), common::AnfAlgo::GetOutputInferShape(grad_node, 0),
+                 common::AnfAlgo::GetOutputInferShape(grad_node, 0)};
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, new_node.get());
   std::vector<AnfNodePtr> lamb_assign_outputs;
   CreateMultipleOutputsOfAnfNode(graph, new_node, kLambApplyOptimizerAssignOutputNum, &lamb_assign_outputs);
@@ -178,6 +173,63 @@ AnfNodePtr CreateLayerNormNode(const FuncGraphPtr &graph, const AnfNodePtr &inpu
   return sqrt_node;
 }
 
+AnfNodePtr CreateMakeTupleNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &node_inputs) {
+  std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<TypeId> types;
+  std::vector<std::vector<size_t>> shapes;
+
+  for (auto node : node_inputs) {
+    make_tuple_inputs.emplace_back(node);
+    types.emplace_back(common::AnfAlgo::GetOutputInferDataType(node, 0));
+    shapes.emplace_back(common::AnfAlgo::GetOutputInferShape(node, 0));
+  }
+
+  auto make_tuple_node = NewCNode(make_tuple_inputs, graph);
+  MS_EXCEPTION_IF_NULL(make_tuple_node);
+
+  make_tuple_node->set_kernel_info(std::make_shared<device::KernelInfo>());
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, make_tuple_node.get());
+
+  return make_tuple_node;
+}
+
+AnfNodePtr CreateUpdateStateNode(const FuncGraphPtr &graph, const bool is_need_update_state,
+                                 const AnfNodePtr &umonad_node, const std::vector<AnfNodePtr> &node_list) {
+  if (!is_need_update_state) {
+    return nullptr;
+  }
+
+  AnfNodePtr input_node = nullptr;
+  if (node_list.empty()) {
+    return nullptr;
+  } else if (node_list.size() == 1) {
+    input_node = node_list[0];
+  } else {
+    // For multiple load scenarios, MakeTuple needs to be executed as the input parameter of UpdateState
+    input_node = CreateMakeTupleNode(graph, node_list);
+  }
+
+  std::vector<AnfNodePtr> new_node_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimUpdateState->name())),
+                                             umonad_node, input_node};
+  auto update_state_node = NewCNode(new_node_inputs, graph);
+  MS_EXCEPTION_IF_NULL(update_state_node);
+
+  update_state_node->set_kernel_info(std::make_shared<device::KernelInfo>());
+  update_state_node->set_scope(umonad_node->scope());
+  update_state_node->set_abstract(umonad_node->abstract());
+  return update_state_node;
+}
+
+AnfNodePtr CreateLoadNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &ori_inputs, size_t node_index,
+                          bool isNeedLoad) {
+  if (isNeedLoad) {
+    return CreateNodeOfBinaryOp(graph, prim::kPrimLoad->name(), ori_inputs[node_index], ori_inputs[kUMonadIndex],
+                                ori_inputs[node_index]);
+  } else {
+    return ori_inputs[node_index];
+  }
+}
+
 AnfNodePtr CreateLambApplyWeightAssignNode(const FuncGraphPtr &graph, const AnfNodePtr &w_norm,
                                            const AnfNodePtr &g_norm, const AnfNodePtr &lr, const AnfNodePtr &update,
                                            const AnfNodePtr &param, const bool is_exist_umonad_node,
@@ -210,32 +262,15 @@ const AnfNodePtr LambFission::Process(const FuncGraphPtr &graph, const AnfNodePt
                       << trace::DumpSourceLines(lamb_cnode);
   }
 
-  bool is_exist_umonad_node = false;
   const auto ori_inputs = lamb_cnode->inputs();
-  AnfNodePtr param_node = nullptr;
-  AnfNodePtr global_step_node = nullptr;
-  AnfNodePtr update_state_load_node = nullptr;
-  if (real_input_num == kLambInputNumWithUMonad && HasAbstractUMonad(ori_inputs[kUMonadIndex])) {
-    is_exist_umonad_node = true;
+  bool is_exist_umonad_node = ((real_input_num == kLambUMonadInputNum) && HasAbstractUMonad(ori_inputs[kUMonadIndex]));
+  AnfNodePtr param_node = CreateLoadNode(graph, ori_inputs, kParamIndex, is_exist_umonad_node);
+  AnfNodePtr v_node = CreateLoadNode(graph, ori_inputs, kVIndex, is_exist_umonad_node);
+  AnfNodePtr m_node = CreateLoadNode(graph, ori_inputs, kMIndex, is_exist_umonad_node);
+  AnfNodePtr global_step_node = CreateLoadNode(graph, ori_inputs, kGlobalStepIndex, is_exist_umonad_node);
 
-    // param is a side-effect operator parameter, need load with UMonad
-    param_node = CreateNodeOfBinaryOp(graph, prim::kPrimLoad->name(), ori_inputs[kParamIndex], ori_inputs[kUMonadIndex],
-                                      ori_inputs[kParamIndex]);
-    global_step_node = CreateNodeOfBinaryOp(graph, prim::kPrimLoad->name(), ori_inputs[kGlobalStepIndex],
-                                            ori_inputs[kUMonadIndex], ori_inputs[kGlobalStepIndex]);
-
-    // For multiple load scenarios, MakeTuple needs to be executed as the input parameter of UpdateState
-    std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple), param_node, global_step_node};
-    auto make_tuple_node = NewCNode(make_tuple_inputs, graph);
-    MS_EXCEPTION_IF_NULL(make_tuple_node);
-
-    // graph mode need umonad and update-state function to keep order
-    update_state_load_node =
-      CreateUpdateStateNode(graph, is_exist_umonad_node, ori_inputs[kUMonadIndex], make_tuple_node);
-  } else {
-    param_node = ori_inputs[kParamIndex];
-    global_step_node = ori_inputs[kGlobalStepIndex];
-  }
+  std::vector<AnfNodePtr> load_inputs = {param_node, v_node, m_node, global_step_node};
+  AnfNodePtr umonad_node1 = CreateUpdateStateNode(graph, is_exist_umonad_node, ori_inputs[kUMonadIndex], load_inputs);
 
   // cast param to float32
   auto param_fp32 = CreateCastNode(graph, param_node, kNumberTypeFloat32);
@@ -243,39 +278,53 @@ const AnfNodePtr LambFission::Process(const FuncGraphPtr &graph, const AnfNodePt
   auto gradient_fp32 = CreateCastNode(graph, ori_inputs[kGradientIndex], kNumberTypeFloat32);
   // cast global stpe to float32
   auto new_global_step = CreateCastNode(graph, global_step_node, kNumberTypeFloat32);
+  // cast m to float32
+  auto m_fp32 = CreateCastNode(graph, m_node, kNumberTypeFloat32);
+  // cast v to float32
+  auto v_fp32 = CreateCastNode(graph, v_node, kNumberTypeFloat32);
 
-  // cast delay flag to float32
-  auto weight_decay_flag = CreateValueNode(graph, 1.0);
+  // create weight decay flag, the default is true. Controlled by the value of weight decay.
+  // The value of weight decay will be zero, when flag is false.
+  auto weight_decay_flag = CreateValueNode(graph, 1.0, kNumberTypeFloat32);
 
-  auto num_one = CreateValueNode(graph, 1.0);
+  auto num_one = CreateValueNode(graph, 1.0, kNumberTypeFloat32);
   // create 1-beta1
   auto sub_beta1 = CreateNodeOfBinaryOp(graph, kSubOpName, num_one, ori_inputs[kBeta1Index], ori_inputs[kBeta1Index]);
   // create 1-beta2
   auto sub_beta2 = CreateNodeOfBinaryOp(graph, kSubOpName, num_one, ori_inputs[kBeta2Index], ori_inputs[kBeta2Index]);
 
   auto update =
-    CreateLambApplyOptimizerAssignNode(graph, ori_inputs, param_fp32, gradient_fp32, new_global_step, weight_decay_flag,
-                                       sub_beta1, sub_beta2, is_exist_umonad_node, update_state_load_node);
-  auto update_state_opt_assign_node =
-    CreateUpdateStateNode(graph, is_exist_umonad_node, update_state_load_node, update);
+    CreateLambApplyOptimizerAssignNode(graph, ori_inputs, gradient_fp32, v_fp32, m_fp32, param_fp32, new_global_step,
+                                       sub_beta1, sub_beta2, weight_decay_flag, is_exist_umonad_node, umonad_node1);
+  auto umonad_node2 = CreateUpdateStateNode(graph, is_exist_umonad_node, umonad_node1, {update});
 
   // create w_norm = op_norm(param_fp32)
   auto w_norm = CreateLayerNormNode(graph, param_fp32);
   // create g_norm = op_norm(update)
   auto g_norm = CreateLayerNormNode(graph, update);
 
-  // param = op_lamb_apply_weight_assign(w_norm, g_norm, lr, update, param)
+  TypeId data_type = common::AnfAlgo::GetOutputInferDataType(ori_inputs[kParamIndex], 0);
+  auto cast_assign_v_node =
+    CreateCastAssignNode(graph, v_fp32, data_type, ori_inputs[kVIndex], is_exist_umonad_node, umonad_node2);
+  auto cast_assign_m_node =
+    CreateCastAssignNode(graph, m_fp32, data_type, ori_inputs[kMIndex], is_exist_umonad_node, umonad_node2);
+  AnfNodePtr umonad_node3 =
+    CreateUpdateStateNode(graph, is_exist_umonad_node, umonad_node2, {cast_assign_v_node, cast_assign_m_node});
+
   auto lamb_node = CreateLambApplyWeightAssignNode(graph, w_norm, g_norm, ori_inputs[kLearningRateIndex], update,
-                                                   param_node, is_exist_umonad_node, update_state_opt_assign_node);
-  auto update_state_weight_assign_node =
-    CreateUpdateStateNode(graph, is_exist_umonad_node, update_state_opt_assign_node, lamb_node);
+                                                   param_fp32, is_exist_umonad_node, umonad_node3);
+  auto umonad_node4 = CreateUpdateStateNode(graph, is_exist_umonad_node, umonad_node3, {lamb_node});
+
+  auto cast_assign_param_node =
+    CreateCastAssignNode(graph, param_fp32, data_type, ori_inputs[kParamIndex], is_exist_umonad_node, umonad_node4);
+  auto umonad_node5 = CreateUpdateStateNode(graph, is_exist_umonad_node, umonad_node4, {cast_assign_param_node});
 
   if (is_exist_umonad_node) {
-    auto depend_node =
-      CreateNodeOfBinaryOp(graph, prim::kPrimDepend->name(), lamb_node, update_state_weight_assign_node, lamb_node);
+    auto depend_node = CreateNodeOfBinaryOp(graph, prim::kPrimDepend->name(), cast_assign_param_node, umonad_node5,
+                                            cast_assign_param_node);
     return depend_node;
   }
-  return lamb_node;
+  return cast_assign_param_node;
 }
 }  // namespace opt
 }  // namespace mindspore
