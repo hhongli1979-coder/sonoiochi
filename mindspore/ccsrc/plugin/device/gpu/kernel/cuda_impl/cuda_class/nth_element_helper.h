@@ -45,10 +45,10 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
     this->n_ = attr_ptr_->n;
     std::cout << "=======================this->n= " << this->n_ << std::endl;
-    constexpr int64_t INPUT_NUM = 1;
+    constexpr int64_t INPUT_NUM = 2;
     constexpr int64_t OUTPUT_NUM = 1;
     ResetResource();
-    int inp_flag = CalShapesSizeInBytes<T>(input_shapes.front(), INPUT_NUM, kernel_name_, "input_shapes ", &input_size_list_);
+    int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ", &input_size_list_);
     if (inp_flag == -1) {
       return inp_flag;
     }
@@ -180,11 +180,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     if (input_shape_.size() < 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input size must be equal or greater than 1, "
                         << "but got " << input_shape_.size() << ".";
-      return -1;
-    }
-    if (n_ < 0 || n_ >= static_cast<int>(input_shape_.back())) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of input n must be in [0, input.shape[-1]), "
-                        << "but got " << n_ << ".";
       return -1;
     }
     return 0;
