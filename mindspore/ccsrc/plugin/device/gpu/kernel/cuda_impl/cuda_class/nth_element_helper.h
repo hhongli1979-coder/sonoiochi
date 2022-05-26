@@ -154,7 +154,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     attr_ptr_ = std::dynamic_pointer_cast<NthElementAttr>(kernel_attr);
   }
 
-  std::vector<size_t> GetWorkSizeList() override {
+  std::vector<size_t> GetWorkSizeList1() {
     int64_t out_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       out_size *= input_shape_[i];
@@ -168,7 +168,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     return work_size_list_;
   }
 
-  std::vector<size_t> GetOutputSizeList() override {
+  std::vector<size_t> GetOutputSizeList1() {
     int64_t out_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       out_size *= input_shape_[i];
