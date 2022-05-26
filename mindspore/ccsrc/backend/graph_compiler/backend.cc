@@ -441,7 +441,8 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
   SetDebuggerInit();
 #endif
   runtime::GraphScheduler::GetInstance().Initialize();
-  pynative_run_in_graph_ = device_context->GetDeviceType() != device::DeviceType::kAscend;
+  //pynative_run_in_graph_ = device_context->GetDeviceType() != device::DeviceType::kAscend;
+  pynative_run_in_graph_ = true;
 }
 
 void MindRTBackend::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
@@ -921,6 +922,7 @@ void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphC
     MS_EXCEPTION_IF_NULL(graph);
     // TODO(caifubi): Update parameter format for Ascend
     if (!graph->has_flag(kFlagGraphCompiled)) {
+      pynative::GraphAdapter::ReplaceBpropGraphParameter(graph, inputs[graph_index]);
       graph_compiler_->CompileGraphImpl(graph, graph_compiler_info.device_contexts_.front());
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
       // Clear front outputs
