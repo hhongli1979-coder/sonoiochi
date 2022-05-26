@@ -63,7 +63,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     int64_t inner_n_size = 1;
     input_size_list_.emplace_back(inner_size * sizeof(T));
     input_size_list_.emplace_back(inner_n_size * sizeof(int32_t));
-    std::cout << "==============print input_n_shape =============" << std::endl;
+    std::cout << "==============print input_size_list_ =============" << std::endl;
     for (std::vector<int>::size_type i = 0; i != input_size_list_.size(); i++) {
       std::cout << input_size_list_[i] << std::endl;
     }
