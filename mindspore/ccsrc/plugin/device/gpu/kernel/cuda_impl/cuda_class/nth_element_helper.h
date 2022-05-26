@@ -44,7 +44,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
     // std::cout << "=======================this->n= " << this->n_ << std::endl;
-    constexpr int64_t INPUT_NUM = 2;
+   // constexpr int64_t INPUT_NUM = 2;
     constexpr int64_t OUTPUT_NUM = 1;
     // constexpr int64_t WORKSPACE_NUM = 4;
     ResetResource();
