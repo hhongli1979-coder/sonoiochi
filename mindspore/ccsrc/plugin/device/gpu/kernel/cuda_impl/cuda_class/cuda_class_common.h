@@ -79,7 +79,7 @@ inline int GetDeviceAddress(const std::vector<void *> &addr_list, const size_t i
   }
   std::cout << "==========in GetDeviceAddress before " << std::endl;
   *out_ptr = reinterpret_cast<T *>(addr_list[index]);
-  std::cout << "==========in GetDeviceAddress after " << *(*out_ptr) << std::endl;
+  std::cout << "==========in GetDeviceAddress after "  << std::endl;
   return 0;
 }
 }  // namespace cukernel

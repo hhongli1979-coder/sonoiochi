@@ -105,9 +105,9 @@ int NthElementGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
   std::vector<int64_t> input_shape = inputs.at(kIndex0)->GetShapeVector();
   std::vector<int64_t> input_n_shape = inputs.at(kIndex1)->GetShapeVector();
   std::vector<int64_t> output_shape = outputs.at(kIndex0)->GetShapeVector();
-  std::cout << "==============print input_n_shape =============" << std::endl;
-  for(std::vector<int>::size_type i = 0; i != input_n_shape.size(); i++)
-  {  std::cout << input_n_shape[i] << std::endl; }
+  // std::cout << "==============print input_n_shape =============" << std::endl;
+  // for(std::vector<int>::size_type i = 0; i != input_n_shape.size(); i++)
+  // {  std::cout << input_n_shape[i] << std::endl; }
 
   // std::vector<int64_t>::size_type dims = output_shape.size();
 
