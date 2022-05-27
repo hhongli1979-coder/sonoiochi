@@ -225,7 +225,7 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   } else {
     TOPK_HELPER(1024, 128, 3, true);
   }
-  if (int(pow(n, 0.5)) == pow(n, 0.5)) {
+  if (int(pow(input[0], 0.5)) == pow(input[0], 0.5)) {
     printf("==========here is input=====");
     for (int i = 0; i < outer_size * inner_size; i++) {
       printf("=======i=%d=====value=%d", i, *(input + i));
