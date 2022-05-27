@@ -35,7 +35,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
  public:
   explicit NthElementHelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
       : GpuKernelHelperBase(kernel_name, device_id) {
-    bound_ = 0;
     reverse_ = false;
     is_null_input_ = false;
   }
@@ -48,14 +47,17 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     constexpr int64_t OUTPUT_NUM = 1;
     // constexpr int64_t WORKSPACE_NUM = 4;
     ResetResource();
+    
     input_shape_ = input_shapes[0];
     input_n_shape_ = input_shapes[1];
+    int32_t last_dim_num=input_shape_[static_cast<int64_t>(input_shape_.size() - 1)];
+    k_cut_ = last_dim_num - n_;
     int64_t out_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       out_size *= input_shape_[i];
     }
-    int64_t inner_size = out_size * input_shape_[static_cast<int64_t>(input_shape_.size() - 1)];
-    out_size *= n_;
+    int64_t inner_size = out_size * last_dim_num;
+    out_size *= k_cut_;
     // int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ",
     // &input_size_list_); if (inp_flag == -1) {
     //   return inp_flag;
@@ -158,7 +160,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     std::cout << "========== ===================before cuda " << std::endl;
     // int64_t outer_sort_size = outer_size * n_;
 
-    int32_t k_cut = inner_size - n_;
+   
     if (std::is_same<T, half>::value) {
       std::cout << "========== half==================" << std::endl;
       // remove later! urgent fix for bug: topk has incorrect output for float16
@@ -259,7 +261,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
  private:
   int32_t n_{1};
-  int32_t bound_;
+  int32_t k_cut_;
   bool reverse_{false};
   std::shared_ptr<NthElementAttr> attr_ptr_;
   std::vector<int64_t> input_shape_;
