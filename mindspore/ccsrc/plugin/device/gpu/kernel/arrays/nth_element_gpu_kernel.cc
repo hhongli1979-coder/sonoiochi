@@ -110,7 +110,7 @@ bool NthElementGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   // int32_t *n = reinterpret_cast<T *>(input_n.at(kIndex0)->addr);
   // n_ = *n;
   // attr_ptr_->n_ = n;
-  Resize(base_operator, inputs, outputs);
+  //Resize(base_operator, inputs, outputs);
   std::cout << "========== in Init/resize over==================" << std::endl;
   return true;
 }
