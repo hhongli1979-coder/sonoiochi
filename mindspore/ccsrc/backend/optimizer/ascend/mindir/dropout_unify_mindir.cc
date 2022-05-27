@@ -147,6 +147,7 @@ CNodePtr CreateDynamicShapeCNode(const FuncGraphPtr &func_graph, const AnfNodePt
   MS_EXCEPTION_IF_NULL(dynamic_shape_abstract);
   dynamic_shape_abstract->set_value_range(min_value, max_value);
   dynamic_shape->set_abstract(dynamic_shape_abstract);
+
   return dynamic_shape;
 }
 
