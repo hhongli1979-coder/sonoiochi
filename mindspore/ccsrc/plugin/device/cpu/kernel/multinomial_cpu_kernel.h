@@ -14,22 +14,24 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H_
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <vector>
 #include <random>
+#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "nnacl/base/tile_base.h"
 
 namespace mindspore {
 namespace kernel {
-class MultinomialCpuKernel : public DeprecatedNativeCpuKernelMod {
+class MultinomialCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
-  MultinomialCpuKernel() = default;
-  ~MultinomialCpuKernel() override = default;
+  MultinomialCpuKernelMod() = default;
+  ~MultinomialCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
@@ -37,18 +39,20 @@ class MultinomialCpuKernel : public DeprecatedNativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override {
-    static std::vector<KernelAttr> support_list = {
-      KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32)};
-    return support_list;
-  }
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   std::vector<size_t> input_shape_;
   int seed_{0};
   int seed2_{0};
   std::default_random_engine rng_;
+  TypeId input0_dtype_{kTypeUnknown};
+  TypeId input1_dtype_{kTypeUnknown};
+  TypeId output_dtype_{kTypeUnknown};
+  template <typename T_in, typename T_out>
+  bool MultinomialCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                          const std::vector<AddressPtr> &outputs);
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TILE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MULTINOMIAL_CPU_KERNEL_H
