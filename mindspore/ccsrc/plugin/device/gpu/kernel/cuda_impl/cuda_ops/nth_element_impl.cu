@@ -266,7 +266,7 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   } else if (k_cut <= 128) {
     TOPK_HELPER(256, 128, 2, true);
   } else {
-    TOPK_HELPER(1024, 128, 1, true);
+    TOPK_HELPER(512, 128, 2, true);
   }
   return;
 }
