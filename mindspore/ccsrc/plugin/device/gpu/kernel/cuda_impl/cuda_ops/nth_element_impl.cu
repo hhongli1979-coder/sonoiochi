@@ -28,16 +28,16 @@ const int kMaxQueue = 128;
       outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                   \
   } while (0)
 
-#define TOPK_HELPER_DOUBLE(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                       \
-  do {                                                                                                        \
+#define TOPK_HELPER_DOUBLE(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                             \
+  do {                                                                                                              \
     TopKBlock<double, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
-      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                        \
+      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                              \
   } while (0)
 
-#define TOPK_HELPER_LONG(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                          \
-  do {                                                                                                         \
+#define TOPK_HELPER_LONG(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                \
+  do {                                                                                                               \
     TopKBlock<int64_t, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
-      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                         \
+      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                               \
   } while (0)
 
 #define LEFT_INSERT_THREAD_QUEUE(_k, _v)                                                                            \
@@ -190,6 +190,7 @@ inline __device__ void TopKStep(const int &outer_size, const int &inner_size, co
 template <typename T, typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
 __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *output, S *output_index, S k_cut,
                           const T init_K, T *nth_output) {
+  printf("=======here is global====%d",thread_queue);
   constexpr int kNumWarps = threads_per_block / kWarpSize;
 
   __shared__ T shared_K[kNumWarps * warp_queue];
