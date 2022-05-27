@@ -3728,9 +3728,9 @@ class CSRTensor(CSRTensor_):
         validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'CSRTensor.mv')
         return tensor_operator_registry.get("csr_mv")(self, dense_vector)
 
-    def spmm(self, dense_vector):
+    def mm(self, dense_matrix):
         """
-        Sparse matrix-vector multiplication.
+        Sparse matrix-matrix multiplication.
 
         Args:
             dense_vector (Tensor): A dense Tensor, its shape must be (csr_tensor.shape[1], 1)
@@ -3750,12 +3750,12 @@ class CSRTensor(CSRTensor_):
             >>> dense_shape = (2, 4)
             >>> csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
             >>> dense = Tensor([[1], [1], [1], [1]], dtype=mstype.float32)
-            >>> print(csr_tensor.spmm(dense))
+            >>> print(csr_tensor.mm(dense))
             [[2.]
             [1.]]
         """
-        validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'CSRTensor.spmm')
-        return tensor_operator_registry.get("csr_spmm")(self, dense_vector)
+        validator.check_value_type('dense_matrix', dense_matrix, (Tensor_,), 'CSRTensor.mm')
+        return tensor_operator_registry.get("csr_mm")(self, dense_matrix)
 
     def sum(self, axis):
         """

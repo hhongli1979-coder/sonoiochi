@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""CSRSPMM op"""
+"""CSRMM op"""
 from mindspore.ops.op_info_register import op_info_register, AkgGpuRegOp, DataType
 
-csr_spmm_op_info = AkgGpuRegOp("CSRSPMM") \
+csr_mm_op_info = AkgGpuRegOp("CSRMM") \
     .fusion_type("OPAQUE") \
     .input(0, "indptr") \
     .input(1, "indices") \
@@ -30,7 +30,7 @@ csr_spmm_op_info = AkgGpuRegOp("CSRSPMM") \
                   DataType.F32_Default) \
     .get_op_info()
 
-@op_info_register(csr_spmm_op_info)
-def _csr_spmm_akg():
-    """CSRSPMM AutoDiff register"""
+@op_info_register(csr_mm_op_info)
+def _csr_mm_akg():
+    """CSRMM AutoDiff register"""
     return

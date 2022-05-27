@@ -345,7 +345,7 @@ size_t CountValueNum(const ValueTuplePtr &value_tuple) {
 bool IsAKGSparseOP(const AnfNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   const PrimitiveSet prims{prim::kPrimCSRReduceSum, prim::kPrimCSRMul,  prim::kPrimCSRMV,  prim::kPrimCSRGather,
-                           prim::kPrimCSR2COO,      prim::kPrimCOO2CSR, prim::kPrimCSRDiv, prim::kPrimCSRSPMM};
+                           prim::kPrimCSR2COO,      prim::kPrimCOO2CSR, prim::kPrimCSRDiv, prim::kPrimCSRMM};
   return IsOneOfPrimitiveCNode(cnode, prims);
 }
 }  // namespace mindspore

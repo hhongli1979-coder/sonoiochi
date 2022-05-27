@@ -971,13 +971,13 @@ ShapeVector ConvertToShapeVector(const AbstractTuplePtr &shape) {
   return shape_vec;
 }
 
-AbstractBasePtr InferImplCSRSPMM(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplCSRMM(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const AbstractBasePtrList &args_spec_list) {
   // Inputs: a sparse tensor and a dense tensor.
-  constexpr auto kCSRMVInputsNum = 5;
-  constexpr auto kCSRMVShapeSize = 2;
+  constexpr auto kCSRMMInputsNum = 5;
+  constexpr auto kCSRMMShapeSize = 2;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kCSRMVInputsNum);
+  CheckArgsSize(op_name, args_spec_list, kCSRMMInputsNum);
   auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto indices = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
   auto values = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
@@ -994,8 +994,8 @@ AbstractBasePtr InferImplCSRSPMM(const AnalysisEnginePtr &, const PrimitivePtr &
 
   ShapeVector sparse_shape = ConvertToShapeVector(shape);
   auto dense_shape = dense->shape()->shape();
-  if (sparse_shape.size() != kCSRMVShapeSize || dense_shape.size() != kCSRMVShapeSize) {
-    MS_EXCEPTION(ValueError) << "Currently, only support " << kCSRMVShapeSize << "-D inputs! "
+  if (sparse_shape.size() != kCSRMMShapeSize || dense_shape.size() != kCSRMMShapeSize) {
+    MS_EXCEPTION(ValueError) << "Currently, only support " << kCSRMMShapeSize << "-D inputs! "
                              << "But csr tensor has " << sparse_shape.size() << " dimensions, "
                              << "and dense tensor has " << dense_shape.size() << " dimensions, ";
   }

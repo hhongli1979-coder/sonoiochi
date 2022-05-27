@@ -347,7 +347,7 @@ def test_csr_ops():
     def test_ops_pynative_dense():
         dense1 = csr_reducesum(csr_tensor, 1)
         dense2 = csrmv(csr_tensor, dense_vector)
-        dense3 = F.csr_spmm(csr_tensor, dense_tensor)
+        dense3 = F.csr_mm(csr_tensor, dense_tensor)
         return dense1, dense2, dense3
 
 

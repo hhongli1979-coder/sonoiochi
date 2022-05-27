@@ -343,7 +343,7 @@ class CSRDiv(PrimitiveWithInfer):
                                 outputs=['output'])
 
 
-class CSRSPMM(PrimitiveWithInfer):
+class CSRMM(PrimitiveWithInfer):
     """
     Sparse matrix-vector multiplication.
 
@@ -369,7 +369,7 @@ class CSRSPMM(PrimitiveWithInfer):
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
-        ...         self.op = _csr_ops.CSRSPMM()
+        ...         self.op = _csr_ops.CSRMM()
         ...
         ...     def construct(self, indptr, indices, values, dense_shape, dense):
         ...         csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
@@ -387,7 +387,7 @@ class CSRSPMM(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """Initialize CSRSPMM"""
+        """Initialize CSRMM"""
         self.init_prim_io_names(inputs=['indptr', 'indices', 'values', 'dense_shape', 'dense'],
                                 outputs=['output'])
 
