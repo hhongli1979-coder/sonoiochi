@@ -19,7 +19,7 @@
 #include "include/cuda_fp16.h"
 
 template <typename T>
-void HistogramFixedWidthKernel(int num_samples,const T* d_samples,const T* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
+void HistogramFixedWidthKernel(int num_samples,const T *d_samples,const T *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
 
   void *d_temp_storage = NULL;
   size_t temp_storage_bytes = 0;
@@ -31,15 +31,15 @@ void HistogramFixedWidthKernel(int num_samples,const T* d_samples,const T* d_lev
 }
 
 template <typename T>
-void CalHistogramFixedWidth(int num_samples,const T* d_samples,const T* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
+void CalHistogramFixedWidth(int num_samples,const T *d_samples,const T *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
   HistogramFixedWidthKernel(num_samples,d_samples,d_levels,d_histogram,num_levels,cuda_stream);
   return;
 }
 
-template CUDA_LIB_EXPORT void CalHistogramFixedWidth<int32_t>(int num_samples,const int32_t* d_samples,const int32_t* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalHistogramFixedWidth<int32_t>(int num_samples,const int32_t *d_samples,const int32_t *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void CalHistogramFixedWidth<double>(int num_samples,const double* d_samples,const double* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalHistogramFixedWidth<double>(int num_samples,const double *d_samples,const double *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void CalHistogramFixedWidth<float>(int num_samples,const float* d_samples,const float* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalHistogramFixedWidth<float>(int num_samples,const float *d_samples,const float *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
 
-// template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int num_samples,const half* d_samples,const half* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int num_samples,const half *d_samples,const half *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
