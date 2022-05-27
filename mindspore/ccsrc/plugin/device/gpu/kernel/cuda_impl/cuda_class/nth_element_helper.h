@@ -145,7 +145,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
     std::cout << "========== GetDeviceAddress end==================" << std::endl;
     std::cout << "========== ===================n " << n_ << std::endl;
-    std::cout << "========== ===================input_n_ptr " << *input_n_ptr << std::endl;
     int64_t outer_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];
