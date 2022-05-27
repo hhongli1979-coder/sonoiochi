@@ -69,9 +69,39 @@ from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, ch
     check_random_adjust_sharpness, check_auto_augment, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_random_solarize, \
     check_soft_dvpp_decode_random_crop_resize_jpeg, FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, \
+    check_adjust_brightness
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import TensorOperation, PyTensorOperation, CompoundOperation, TypeCast
+
+class AdjustBrightness(TensorOperation):
+    r"""
+    Apply adjust brightness on input image. Input image is expected to be in [..., H, W, C] format.
+
+    Args:
+        alpha(float): Non negative real number.
+            How much to adjust the brightness. Can be any non negative number. 0 gives a black image, 1 gives the
+            original image while 2 increases the brightness by a factor of 2.
+
+    Raises:
+        TypeError: If `alpha` is not of type float.
+        ValueError: If `alpha` is less than 0.
+        RuntimeError: If given tensor shape is not  <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.AdjustBrightness(alpha=2.0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_adjust_brightness
+    def __init__(self, alpha):
+        self.alpha = alpha
+
+    def parse(self):
+        return cde.AdjustBrightnessOperation(self.alpha)
 
 
 class AdjustGamma(TensorOperation, PyTensorOperation):
