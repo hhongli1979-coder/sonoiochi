@@ -92,6 +92,9 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
+
+    std::cout<<input_range_ptr;
+
     if(input_range_ptr[0]>=input_range_ptr[1]){
       MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
       return -1;      
