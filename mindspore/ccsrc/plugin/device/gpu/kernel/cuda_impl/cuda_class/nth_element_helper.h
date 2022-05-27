@@ -54,8 +54,8 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       out_size *= input_shape_[i];
     }
-    out_size *= n_;
     int64_t inner_size = out_size * input_shape_[static_cast<int64_t>(input_shape_.size() - 1)];
+    out_size *= n_;
     // int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ",
     // &input_size_list_); if (inp_flag == -1) {
     //   return inp_flag;
@@ -116,8 +116,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     T *test_value_ptr = reinterpret_cast<T *>(test_ptr);
     std::cout << "========== nullptr *==================" << (test_value_ptr == nullptr) << std::endl;
     std::cout << "========== T *==================" << test_value_ptr << std::endl;
-    std::cout << "========== * ==================" << *test_value_ptr << std::endl;
-    std::cout << "========== T0 *==================" << test_value_ptr[0] << std::endl;
+    // std::cout << "========== T0 *==================" << test_value_ptr[0] << std::endl;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
@@ -154,6 +153,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
     // int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
+      std::cout << "========== half==================" << std::endl;
       // remove later! urgent fix for bug: topk has incorrect output for float16
       float init_k = std::numeric_limits<float>::lowest();
 

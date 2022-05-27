@@ -70,7 +70,7 @@ bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
   std::cout << "========== input_ptrs ==================" << input_ptrs[0] << std::endl;
   std::cout << "========== addr ==================" << inputs.at(kIndex0)->addr << std::endl;
   std::cout << "========== input_ptr ==================" << input_ptr << std::endl;
-  std::cout << "========== input_ptr ==================" << input_n_ptr << std::endl;
+  std::cout << "========== input_n_ptr ==================" << input_n_ptr << std::endl;
  // std::cout << "========== *input_n_ptr ==================" << *nn << std::endl;
 
   std::vector<void *> input_ptrs2;
