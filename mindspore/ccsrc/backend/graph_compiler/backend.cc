@@ -922,6 +922,7 @@ void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphC
     MS_EXCEPTION_IF_NULL(graph);
     // TODO(caifubi): Update parameter format for Ascend
     if (!graph->has_flag(kFlagGraphCompiled)) {
+      graph->set_flag(kFlagIsPynativeBpropGraph, true);
       pynative::GraphAdapter::ReplaceBpropGraphParameter(graph, inputs[graph_index]);
       graph_compiler_->CompileGraphImpl(graph, graph_compiler_info.device_contexts_.front());
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
