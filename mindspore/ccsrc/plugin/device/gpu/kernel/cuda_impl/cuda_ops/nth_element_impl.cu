@@ -205,7 +205,10 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
         threadK, threadV, &ceil_K, &ceil_V, &k_prime);
     } while (k_prime < k_cut);
   }
-  for (int i = 0; i < outer_size * k_cut; i++) {
+  for(int i=0;i<outer_size * k_cut; i++){
+    printf("=======i=%d=====value=%f",i,*(output+i));
+  }
+  for (int i = 0; i < outer_size; i++) {
       *(nth_output + i) = *(output + (i * k_cut + k_cut - 1));
   }
 }
