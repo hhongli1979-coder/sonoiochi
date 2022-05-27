@@ -780,90 +780,11 @@ class DataFrame(PlanOpMixin):
     ):
         if not isinstance(right, DataFrame):
             raise TypeError(f"Can only merge Series or DataFrame objects, a {type(right)} was passed")
-        if how == "cross":
-            if (
-                    left_index
-                    or right_index
-                    or right_on is not None
-                    or left_on is not None
-                    or on is not None
-            ):
-                raise pandas.errors.MergeError(
-                    "Can not pass on, right_on, left_on or set right_index=True or "
-                    "left_index=True"
-                )
-        elif on is None and left_on is None and right_on is None:
 
-            if left_index and right_index:
-                left_on, right_on = (), ()
-            elif left_index:
-                raise pandas.errors.MergeError("Must pass right_on or right_index=True")
-            elif right_index:
-                raise pandas.errors.MergeError("Must pass left_on or left_index=True")
-            else:
-                # use the common columns
-                left_cols = self.columns
-                right_cols = right.columns
-                common_cols = left_cols.intersection(right_cols)
-                if len(common_cols) == 0:
-                    raise pandas.errors.MergeError(
-                        "No common columns to perform merge on. "
-                        f"Merge options: left_on={left_on}, "
-                        f"right_on={right_on}, "
-                        f"left_index={left_index}, "
-                        f"right_index={right_index}"
-                    )
-                if (
-                        not left_cols.join(common_cols, how="inner").is_unique
-                        or not right_cols.join(common_cols, how="inner").is_unique
-                ):
-                    raise pandas.errors.MergeError(f"Data columns not unique: {repr(common_cols)}")
-                left_on = right_on = common_cols
-        elif on is not None:
-            if left_on is not None or right_on is not None:
-                raise pandas.errors.MergeError(
-                    'Can only pass argument "on" OR "left_on" '
-                    'and "right_on", not a combination of both.'
-                )
-            if left_index or right_index:
-                raise pandas.errors.MergeError(
-                    'Can only pass argument "on" OR "left_index" '
-                    'and "right_index", not a combination of both.'
-                )
-            left_on = right_on = on
-        elif left_on is not None:
-            if left_index:
-                raise pandas.errors.MergeError(
-                    'Can only pass argument "left_on" OR "left_index" not both.'
-                )
-            if not right_index and right_on is None:
-                raise pandas.errors.MergeError('Must pass "right_on" OR "right_index".')
-            n = len(left_on)
-            if right_index:
-                if len(left_on) != right.index.nlevels:
-                    raise ValueError(
-                        "len(left_on) must equal the number "
-                        'of levels in the index of "right"'
-                    )
-                right_on = [None] * n
-        elif right_on is not None:
-            if right_index:
-                raise pandas.errors.MergeError(
-                    'Can only pass argument "right_on" OR "right_index" not both.'
-                )
-            if not left_index and left_on is None:
-                raise pandas.errors.MergeError('Must pass "left_on" OR "left_index".')
-            n = len(right_on)
-            if left_index:
-                if len(right_on) != self.index.nlevels:
-                    raise ValueError(
-                        "len(right_on) must equal the number "
-                        'of levels in the index of "left"'
-                    )
-                left_on = [None] * n
-        if how != "cross" and len(right_on) != len(left_on):
-            raise ValueError("len(right_on) must equal len(left_on)")
+        if how not in ['inner', 'left', 'right', 'outer', 'cross']:
+            raise TypeError("Unknown type of merge test, should be in {'inner', 'left', 'right', 'outer', 'cross'}")
 
+        # Cases not supported yet
         if left_index or right_index or how in ['outer', 'cross']:
             return self._qc.default_to_pandas(
                 self,
@@ -881,6 +802,50 @@ class DataFrame(PlanOpMixin):
                 indicator=indicator,
                 validate=validate
             )
+
+        if on is None and left_on is None and right_on is None:
+            left_cols = self.columns
+            right_cols = right.columns
+            common_cols = left_cols.intersection(right_cols)
+            if len(common_cols) == 0:
+                raise pandas.errors.MergeError(
+                    "No common columns to perform merge on. "
+                    f"Merge options: left_on={left_on}, "
+                    f"right_on={right_on}, "
+                    f"left_index={left_index}, "
+                    f"right_index={right_index}"
+                )
+            if (
+                    not left_cols.join(common_cols, how="inner").is_unique
+                    or not right_cols.join(common_cols, how="inner").is_unique
+            ):
+                raise pandas.errors.MergeError(f"Data columns not unique: {repr(common_cols)}")
+            left_on = right_on = common_cols
+        elif on is not None:
+            if left_on is not None or right_on is not None:
+                raise pandas.errors.MergeError(
+                    'Can only pass argument "on" OR "left_on" '
+                    'and "right_on", not a combination of both.'
+                )
+            if left_index or right_index:
+                raise pandas.errors.MergeError(
+                    'Can only pass argument "on" OR "left_index" '
+                    'and "right_index", not a combination of both.'
+                )
+        elif left_on is not None:
+            if left_index:
+                raise pandas.errors.MergeError(
+                    'Can only pass argument "left_on" OR "left_index" not both.'
+                )
+            if not right_index and right_on is None:
+                raise pandas.errors.MergeError('Must pass "right_on" OR "right_index".')
+        elif right_on is not None:
+            if right_index:
+                raise pandas.errors.MergeError(
+                    'Can only pass argument "right_on" OR "right_index" not both.'
+                )
+            if not left_index and left_on is None:
+                raise pandas.errors.MergeError('Must pass "left_on" OR "left_index".')
 
         if on:
             if not is_list_like(on):
