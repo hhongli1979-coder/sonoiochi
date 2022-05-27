@@ -19,6 +19,7 @@
 
 #include <string>
 #include <memory>
+#include <vector>
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task.h"
 
 namespace mindspore::ge::model_runner {
@@ -39,6 +40,7 @@ class TbeTask : public TaskRepeater<TbeTaskInfo> {
   void *stream_;
   void *stub_func_;
   void *args_;
+  std::vector<void *> args_vec_;
 };
 }  // namespace mindspore::ge::model_runner
 #endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_TBE_TASK_H_

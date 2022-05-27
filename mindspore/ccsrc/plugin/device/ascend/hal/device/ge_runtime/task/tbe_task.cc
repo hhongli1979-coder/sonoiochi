@@ -49,6 +49,7 @@ TbeTask::~TbeTask() {
     args_ = nullptr;
     stub_func_ = nullptr;
     stream_ = nullptr;
+    args_vec_.clear();
   }
 }
 
@@ -67,22 +68,19 @@ void TbeTask::Distribute() {
   MS_LOG(INFO) << "TbeTask: stub_func = " << task_info_->stub_func();
 
   // Get args
-  std::vector<void *> tensor_device_addrs;
-  tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->input_data_addrs().begin(),
-                             task_info_->input_data_addrs().end());
-  tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->output_data_addrs().begin(),
-                             task_info_->output_data_addrs().end());
-  tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->workspace_addrs().begin(),
-                             task_info_->workspace_addrs().end());
-  auto args_size = static_cast<uint32_t>(tensor_device_addrs.size() * sizeof(void *));
+  args_vec_ = std::vector<void *>{};
+  args_vec_.insert(args_vec_.end(), task_info_->input_data_addrs().begin(), task_info_->input_data_addrs().end());
+  args_vec_.insert(args_vec_.end(), task_info_->output_data_addrs().begin(), task_info_->output_data_addrs().end());
+  args_vec_.insert(args_vec_.end(), task_info_->workspace_addrs().begin(), task_info_->workspace_addrs().end());
+  auto args_size = static_cast<uint32_t>(args_vec_.size() * sizeof(void *));
 
   rt_ret = rtMalloc(&args_, args_size, RT_MEMORY_HBM);
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rt api rtMalloc failed, ret: " << rt_ret << " mem size " << args_size;
   }
 
-  rt_ret = aclrtMemcpy(args_, args_size, reinterpret_cast<void *>(tensor_device_addrs.data()), args_size,
-                       ACL_MEMCPY_HOST_TO_DEVICE);
+  rt_ret =
+    aclrtMemcpy(args_, args_size, reinterpret_cast<void *>(args_vec_.data()), args_size, ACL_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rt api rtMemcpy failed, ret: " << rt_ret;
   }
@@ -90,7 +88,7 @@ void TbeTask::Distribute() {
   MS_LOG(INFO) << "DistributeTbeTask start.";
   auto dump_flag = task_info_->dump_flag() ? RT_KERNEL_DUMPFLAG : RT_KERNEL_DEFAULT;
   rtArgsEx_t args_info = {};
-  args_info.args = args_;
+  args_info.args = args_vec_.data();
   args_info.argsSize = args_size;
   rt_ret = rtKernelLaunchWithFlag(stub_func_, task_info_->block_dim(), &args_info, nullptr, stream_, dump_flag);
   if (rt_ret != RT_ERROR_NONE) {
