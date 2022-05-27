@@ -197,6 +197,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"squeeze", std::string("squeeze")},                                // P.squeeze()
        {"astype", std::string("astype")},                                  // P.cast()
        {"cumsum", std::string("cumsum")},                                  // P.cumsum()
+       {"median", std::string("median")},                                  // P.median()
        {"copy", std::string("copy")},                                      // copy()
        {"lerp", std::string("lerp")},                                      // lerp()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
