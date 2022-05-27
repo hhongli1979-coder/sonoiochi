@@ -209,11 +209,12 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 template <typename T, typename S>
 void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
                 const T init_K, T *nth_output, const int thread_queue_size, cudaStream_t stream) {
+  const int thread_queue_little_size = thread_queue_size - 1;
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER(256, 32, thread_queue_size - 1, true);
+    TOPK_HELPER(256, 32, thread_queue_little_size, true);
   } else if (k_cut <= 64) {
     TOPK_HELPER(256, 64, thread_queue_size, true);
   } else if (k_cut <= 128) {

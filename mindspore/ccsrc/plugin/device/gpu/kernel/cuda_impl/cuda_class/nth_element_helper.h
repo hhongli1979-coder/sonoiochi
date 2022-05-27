@@ -165,7 +165,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     std::cout << "========== ===================before cuda " << std::endl;
     // int64_t outer_sort_size = outer_size * n_;
 
-    int thread_queue_size = 3;
+    const int thread_queue_size = 3;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
       float init_k = std::numeric_limits<float>::lowest();
