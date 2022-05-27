@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,67 @@ class MindDataTestPipeline : public UT::DatasetOpTesting {
 };
 
 // Tests for vision C++ API A to Q TensorTransform Operations (in alphabetical order)
+
+/// Test AdjustBrightness C implementation Pipeline
+/// Description: Test function of operator when alpha is 2.0
+/// Expectation: Success
+TEST_F(MindDataTestPipeline, TestAdjustBrightness) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustBrightness.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds1, nullptr);
+  std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds2, nullptr);
+
+  auto adjustbrightness_op = vision::AdjustBrightness(2.0);
+
+  ds1 = ds1->Map({adjustbrightness_op});
+  EXPECT_NE(ds1, nullptr);
+
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  EXPECT_NE(iter1, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row1;
+  iter1->GetNextRow(&row1);
+
+  std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
+  EXPECT_NE(iter2, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row2;
+  iter2->GetNextRow(&row2);
+
+  uint64_t i = 0;
+  while (row1.size() != 0) {
+    i++;
+    auto image = row1["image"];
+    iter1->GetNextRow(&row1);
+    iter2->GetNextRow(&row2);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter1->Stop();
+  iter2->Stop();
+}
+
+/// Test AdjustBrightness C implementation with invalid ignore parameter
+/// Description: Test improper parameters for AdjustBrightness C implementation
+/// Expectation: Throw ValueError exception and TypeError exception
+TEST_F(MindDataTestPipeline, TestAdjustBrightnessParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustBrightnessParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative alpha
+  // Create objects for the tensor ops
+  auto adjustbrightness_op = vision::AdjustBrightness(-1);
+  auto ds1 = ds->Map({adjustbrightness_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustBrightness
+  EXPECT_EQ(iter1, nullptr);
+}
 
 TEST_F(MindDataTestPipeline, TestAdjustGamma3Channel) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustGamma3Channel.";
