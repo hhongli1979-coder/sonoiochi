@@ -164,7 +164,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     std::cout << "========== ===================outer_size " << outer_size << std::endl;
     std::cout << "========== ===================before cuda " << std::endl;
     // int64_t outer_sort_size = outer_size * n_;
-    bool is_8bytes = false;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
       float init_k = std::numeric_limits<float>::lowest();
@@ -189,20 +188,17 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
       NthElement<float, int32_t>(outer_size, inner_size, casted_float32_input, k_cut_, casted_float32_top_k_output,
-                                 output_sort_indices_ptr, init_k, casted_float32_nth_output, is_8bytes,
+                                 output_sort_indices_ptr, init_k, casted_float32_nth_output,
                                  reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
       Cast(outer_size, casted_float32_nth_output, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
-      if (std::is_same<T, double>::value || std::is_same<T, double>::value) {
-        is_8bytes = true;
-      }
       std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
 
       NthElement<T, int32_t>(outer_size, inner_size, input_ptr, k_cut_, output_sort_ptr, output_sort_indices_ptr,
-                             init_k, output_ptr, is_8bytes, reinterpret_cast<cudaStream_t>(cuda_stream));
+                             init_k, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
       std::cout << "========== after NthElement==================" << std::endl;
     }
 
