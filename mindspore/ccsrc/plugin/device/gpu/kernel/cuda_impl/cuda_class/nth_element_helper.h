@@ -261,7 +261,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
  private:
   int32_t n_{1};
-  int32_t k_cut_;
+  int32_t k_cut_{0};
   bool reverse_{false};
   std::shared_ptr<NthElementAttr> attr_ptr_;
   std::vector<int64_t> input_shape_;
