@@ -76,7 +76,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     std::cout << "========== ================cal===inner_size " << inner_size << std::endl;
-    std::cout << "========== ================cal===outer_size " << outer_size << std::endl;
+    std::cout << "========== ================cal===outer_size " << out_size << std::endl;
     // std::vector<std::vector<int64_t>> workspace_shapes;
     work_size_list_.emplace_back(out_size * sizeof(T));
     work_size_list_.emplace_back(out_size * sizeof(int32_t));
