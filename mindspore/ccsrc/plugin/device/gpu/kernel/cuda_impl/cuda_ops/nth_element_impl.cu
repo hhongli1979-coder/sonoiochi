@@ -226,20 +226,11 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   } else {
     TOPK_HELPER(1024, 128, 3, true);
   }
-  // if (int(pow(input[0], 0.5)) == pow(input[0], 0.5)) {
-  //   printf("==========here is input=====");
-  //   for (int i = 0; i < outer_size * inner_size; i++) {
-  //     printf("=======i=%d=====value=%d", i, *(input + i));
-  //   }
-  //   printf("==========here is output=====");
-  //   for (int i = 0; i < outer_size * k_cut; i++) {
-  //     printf("=======i=%d=====value=%d", i, *(output + i));
-  //   }
-  // }
   for (int i = 0; i < outer_size; i++) {
     printf("===index==%d",(i * k_cut + k_cut - 1))
     *(nth_output + i) = *(output + (i * k_cut + k_cut - 1));
   }
+  return;
 }
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const half *input, int32_t k_cut,
