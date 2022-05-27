@@ -8,7 +8,7 @@ mindspore.nn.Hardtanh
     按元素计算Hardtanh函数。Hardtanh函数定义为：
 
     .. math::
-        \text{HardTanh}(x) = \begin{cases}
+        \text{Hardtanh}(x) = \begin{cases}
             1, & \text{ if } x > 1; \\
             -1, & \text{ if } x < -1; \\
             x, & \text{ otherwise. }
@@ -23,7 +23,7 @@ mindspore.nn.Hardtanh
 
     **输入：**
     
-    - **x** (Tensor) - 任意维度的Tensor，数据类型为float16或float32。shape是 :math:`(N,*)` ， :math:`*` 表示任意的附加维度数。
+    - **x** (Tensor) - 任意维度的Tensor，其数据类型为float16或float32。
 
     **输出：**
     
@@ -31,7 +31,7 @@ mindspore.nn.Hardtanh
 
     **异常：**
     
-    **TypeError** - `x` 的数据类型既不是float16也不是float32。
-    **TypeError** - `min_val` 的数据类型既不是int也不是float。
-    **TypeError** - `max_val` 的数据类型既不是int也不是float。
-    **ValueError** - `max_val` 小于 `min_val` 。
+    - **TypeError** - `x` 的数据类型既不是float16也不是float32。
+    - **TypeError** - `min_val` 的数据类型既不是int也不是float。
+    - **TypeError** - `max_val` 的数据类型既不是int也不是float。
+    - **ValueError** - `max_val` 小于 `min_val` 。
