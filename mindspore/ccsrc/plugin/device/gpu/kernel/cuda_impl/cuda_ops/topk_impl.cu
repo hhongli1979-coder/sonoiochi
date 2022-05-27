@@ -222,6 +222,11 @@ void FastTopK(const int outer_size, const int inner_size, const T *input, S k_cu
   } else {
     TOPK_HELPER(1024, 128, 3, true);
   }
+  printf("=======outer_size=%d=====",i,outer_size);
+  printf("=======inner_size=%d=====",i,inner_size);
+  for(int i=0;i<outer_size * k_cut; i++){
+    printf("=======i=%d=====value=%f",i,*(output+i));
+  }
 }
 
 template CUDA_LIB_EXPORT void FastTopK(const int outer_size, const int inner_size, const half *input, int k_cut,
