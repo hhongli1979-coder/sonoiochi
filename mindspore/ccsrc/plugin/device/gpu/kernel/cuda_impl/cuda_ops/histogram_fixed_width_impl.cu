@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-
-#include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 #include <cub/cub.cuh>  
-
+#include "include/cuda_fp16.h"
 template <typename T>
 void HistogramFixedWidthKernel(int num_samples,const T* d_samples,const T* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
 
