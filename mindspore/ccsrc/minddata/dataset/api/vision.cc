@@ -20,6 +20,7 @@
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
+#include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 #include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
@@ -93,6 +94,32 @@ namespace vision {
 // CONSTRUCTORS FOR API CLASSES TO CREATE VISION TENSOR TRANSFORM OPERATIONS
 // (In alphabetical order)
 
+//AdjustContrast Transform Operation.
+struct AdjustContrast::Data {
+  Data(float alpha) : alpha_(alpha) {}
+  float alpha_;
+};
+
+AdjustContrast::AdjustContrast(float alpha) : data_(std::make_shared<Data>(alpha)) {}
+
+std::shared_ptr<TensorOperation> AdjustContrast::Parse() {
+  return std::make_shared<AdjustContrastOperation>(data_->alpha_);
+}
+
+#ifndef ENABLE_ANDROID
+// AdjustGamma Transform Operation.
+struct AdjustGamma::Data {
+  Data(float gamma, float gain) : gamma_(gamma), gain_(gain) {}
+  float gamma_;
+  float gain_;
+};
+
+AdjustGamma::AdjustGamma(float gamma, float gain) : data_(std::make_shared<Data>(gamma, gain)) {}
+
+std::shared_ptr<TensorOperation> AdjustGamma::Parse() {
+  return std::make_shared<AdjustGammaOperation>(data_->gamma_, data_->gain_);
+}
+
 // Affine Transform Operation.
 struct Affine::Data {
   Data(float_t degrees, const std::vector<float> &translation, float scale, const std::vector<float> &shear,
@@ -118,20 +145,6 @@ Affine::Affine(float_t degrees, const std::vector<float> &translation, float sca
 std::shared_ptr<TensorOperation> Affine::Parse() {
   return std::make_shared<AffineOperation>(data_->degrees_, data_->translation_, data_->scale_, data_->shear_,
                                            data_->interpolation_, data_->fill_value_);
-}
-
-#ifndef ENABLE_ANDROID
-// AdjustGamma Transform Operation.
-struct AdjustGamma::Data {
-  Data(float gamma, float gain) : gamma_(gamma), gain_(gain) {}
-  float gamma_;
-  float gain_;
-};
-
-AdjustGamma::AdjustGamma(float gamma, float gain) : data_(std::make_shared<Data>(gamma, gain)) {}
-
-std::shared_ptr<TensorOperation> AdjustGamma::Parse() {
-  return std::make_shared<AdjustGammaOperation>(data_->gamma_, data_->gain_);
 }
 
 // AutoAugment Transform Operation.
