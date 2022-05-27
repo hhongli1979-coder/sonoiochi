@@ -174,7 +174,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       if (flag != 0) {
         return flag;
       }
-      flag = GetDeviceAddress<T>(work_ptrs, 4, kernel_name_, &casted_float32_nth_output);
+      flag = GetDeviceAddress<float>(work_ptrs, 4, kernel_name_, &casted_float32_nth_output);
       if (flag != 0) {
         return flag;
       }
