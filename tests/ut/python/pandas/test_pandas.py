@@ -802,12 +802,38 @@ def test_insert():
         row,col = df.shape
         df.insert(loc=2, column="inserted", value=pandas.DataFrame(range(row)))
         return df
+    
+    def test_adding_pd_series(df):
+        pd_series = pd.Series([i for i in range(10, 16)])
+        df.insert(0, 'newcol', pd_series, True)
+        return df
+
+    def test_adding_ms_pd_series(df):
+        ms_pd_series = ms_pd.Series([i for i in range(10, 16)])
+        df.insert(0, 'newcol', ms_pd_series, True)
+        return df
+
+    def test_adding_squeezed_dataframe(df):
+        ms_pd_dataframe = ms_pd.DataFrame({'col1': [i for i in range(50, 56)]})
+        df.insert(0, 'newcol', ms_pd_dataframe, True)
+        return df
+
+    def test_repeated_adding_same_location(df):
+        for _ in range(10):
+            ms_pd_series = ms_pd.Series([i for i in range(10, 16)])
+            df.insert(0, f"newcol_{_}", ms_pd_series, True)
+        return df
 
     TESTUTIL.compare(test_insert_int, create_fn=TESTUTIL.create_df_range)
     TESTUTIL.compare(test_insert_list, create_fn=TESTUTIL.create_df_range)
     TESTUTIL.compare(test_insert_series, create_fn=TESTUTIL.create_df_range)
     ## Pandas result looks weird for this and documentation says value should be series, array or scalar)
     ##TESTUTIL.compare(test_insert_df, create_fn=TESTUTIL.create_df_range)
+
+    TESTUTIL.compare(test_adding_pd_series, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_adding_ms_pd_series, create_fn=TESTUTIL.create_df_small)
+    # TESTUTIL.compare(test_adding_squeezed_dataframe, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_repeated_adding_same_location, create_fn=TESTUTIL.create_df_small)
 
 def test_rank():
 
