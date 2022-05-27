@@ -999,10 +999,10 @@ AbstractBasePtr InferImplCSRMM(const AnalysisEnginePtr &, const PrimitivePtr &pr
                              << "But csr tensor has " << sparse_shape.size() << " dimensions, "
                              << "and dense tensor has " << dense_shape.size() << " dimensions, ";
   }
-  if (dense_shape[kIndexZero] != sparse_shape[kIndexOne] || dense_shape[kIndexOne] != 1) {
-    MS_EXCEPTION(ValueError) << "The dense_vector's shape should be (" << sparse_shape[kIndexOne] << ", 1)"
-                             << ", but its current shape is: "
-                             << "(" << dense_shape[kIndexZero] << ", " << dense_shape[kIndexOne] << ").";
+  if (dense_shape[kIndexZero] != sparse_shape[kIndexOne]) {
+    MS_EXCEPTION(ValueError) << "The dense's shape[0] should be equal to csr tensor's shape[1]"
+                             << ", but dense's shape[0] is: " << dense_shape[kIndexZero]
+                             << "and csr tensor's shape[1] is" << sparse_shape[kIndexOne];
   }
 
   ShapeVector out_shape = {sparse_shape[kIndexZero], dense_shape[kIndexOne]};

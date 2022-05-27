@@ -342,12 +342,13 @@ def test_csr_ops():
 
     dense_tensor = Tensor([[1., 1, 1, 1], [1, 1, 1, 1]], dtype=mstype.float32)
     dense_vector = Tensor([[1.], [1], [1], [1]], dtype=mstype.float32)
+    dense_matrix = Tensor([[1., 2.], [1, 2.], [1, 2.], [1., 2.]], dtype=mstype.float32)
     csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
 
     def test_ops_pynative_dense():
         dense1 = csr_reducesum(csr_tensor, 1)
         dense2 = csrmv(csr_tensor, dense_vector)
-        dense3 = F.csr_mm(csr_tensor, dense_tensor)
+        dense3 = F.csr_mm(csr_tensor, dense_matrix)
         return dense1, dense2, dense3
 
 
