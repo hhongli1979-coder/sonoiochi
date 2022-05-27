@@ -80,9 +80,11 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     // std::vector<std::vector<int64_t>> workspace_shapes;
     work_size_list_.emplace_back(out_size * sizeof(T));
     work_size_list_.emplace_back(out_size * sizeof(int32_t));
-
+    if (std::is_same<T, half>::value) {
     work_size_list_.emplace_back(inner_size * sizeof(float));
     work_size_list_.emplace_back(out_size * sizeof(float));
+    work_size_list_.emplace_back(out_size / n_ * sizeof(float));
+    }
     // int work_flag = CalShapesSizeInBytes<T>(workspace_shapes, WORKSPACE_NUM, kernel_name_, "workspace_shapes ",
     // &work_size_list_); if (work_flag == -1) {
     //   return work_flag;
@@ -163,6 +165,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       // cast to float32
       float *casted_float32_input = nullptr;
       float *casted_float32_top_k_output = nullptr;
+      float *casted_float32_nth_output = nullptr;
       flag = GetDeviceAddress<float>(work_ptrs, 2, kernel_name_, &casted_float32_input);
       if (flag != 0) {
         return flag;
@@ -171,14 +174,18 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       if (flag != 0) {
         return flag;
       }
+      flag = GetDeviceAddress<T>(work_ptrs, 4, kernel_name_, &casted_float32_nth_output);
+      if (flag != 0) {
+        return flag;
+      }
       Cast(outer_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
       NthElement<float, int32_t>(outer_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output,
-                                 output_sort_indices_ptr, init_k, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
+                                 output_sort_indices_ptr, init_k, casted_float32_nth_output, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
-      Cast(outer_size * n_, casted_float32_top_k_output, output_sort_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
+      Cast(outer_size , casted_float32_nth_output, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
       std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
