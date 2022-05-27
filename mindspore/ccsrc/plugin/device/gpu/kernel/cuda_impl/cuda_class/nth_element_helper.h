@@ -75,6 +75,8 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       return out_flag;
     }
 
+    std::cout << "========== ================cal===inner_size " << inner_size << std::endl;
+    std::cout << "========== ================cal===outer_size " << outer_size << std::endl;
     // std::vector<std::vector<int64_t>> workspace_shapes;
     work_size_list_.emplace_back(out_size * sizeof(T));
     work_size_list_.emplace_back(out_size * sizeof(int32_t));
@@ -150,7 +152,9 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     int64_t inner_size = input_shape_[input_shape_.size() - 1];
-
+    std::cout << "========== ===================inner_size " << inner_size << std::endl;
+    std::cout << "========== ===================outer_size " << outer_size << std::endl;
+    std::cout << "========== ===================before cuda " <<  std::endl;
     // int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
       std::cout << "========== half==================" << std::endl;
