@@ -229,7 +229,7 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   for (int i = 0; i < outer_size; i++) {
     printf("===index==%d",(i * k_cut + k_cut - 1));
     //*(nth_output + i) = *(output + (i * k_cut + k_cut - 1));
-    nth_output[i]=output[i * k_cut + k_cut - 1];
+    //nth_output[i]=output[i * k_cut + k_cut - 1];
   }
   return;
 }
