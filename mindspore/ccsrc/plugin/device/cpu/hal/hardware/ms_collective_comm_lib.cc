@@ -64,21 +64,21 @@ bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name
 
 bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vector<size_t> *host_hash_names) const {
   CHECK_IF_NULL(host_hash_names);
-  while (!SendHostHashName(host_hash_name)) {
-    MS_LOG(WARNING) << "Send host hash name to scheduler failed, retrying...";
-    if (finalized_.load()) {
-      return false;
+
+  bool success = false;
+  const size_t interval = 3;
+  while (!success) {
+    auto hostnames = cgn_->GetHostNames();
+    if (hostnames.size() == 0) {
+      sleep(interval);
+      continue;
     }
 
-    std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
-  }
-
-  while (!QueryHostHashNames(host_hash_names)) {
-    MS_LOG(WARNING) << "Query host hash names from scheduler failed, retrying...";
-    if (finalized_.load()) {
-      return false;
+    for (auto hostname : hostnames) {
+      size_t host_hash = std::hash<std::string>()(hostname);
+      (*host_hash_names).push_back(host_hash);
     }
-    std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
+    success = true;
   }
 
   return true;
