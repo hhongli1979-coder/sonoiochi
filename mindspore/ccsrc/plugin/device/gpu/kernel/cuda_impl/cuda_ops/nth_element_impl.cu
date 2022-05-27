@@ -190,7 +190,6 @@ inline __device__ void TopKStep(const int &outer_size, const int &inner_size, co
 template <typename T, typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
 __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *output, S *output_index, S k_cut,
                           const T init_K, T *nth_output) {
-  printf("=======here is global====%d",thread_queue);
   constexpr int kNumWarps = threads_per_block / kWarpSize;
 
   __shared__ T shared_K[kNumWarps * warp_queue];
