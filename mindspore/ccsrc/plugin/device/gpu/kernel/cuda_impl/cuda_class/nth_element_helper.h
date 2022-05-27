@@ -147,12 +147,12 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
     std::cout << "========== GetDeviceAddress end==================" << std::endl;
     std::cout << "========== ===================n " << n_ << std::endl;
-    int64_t outer_size = 1;
-    for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
+    int outer_size = 1;
+    for (int i = 0; i < input_shape_.size() - 1; i++) {
       outer_size *= input_shape_[i];
     }
 
-    int64_t inner_size = input_shape_[input_shape_.size() - 1];
+    int inner_size = input_shape_[input_shape_.size() - 1];
     std::cout << "========== ===================inner_size " << inner_size << std::endl;
     std::cout << "========== ===================outer_size " << outer_size << std::endl;
     std::cout << "========== ===================before cuda " <<  std::endl;
