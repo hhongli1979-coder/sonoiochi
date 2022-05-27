@@ -18,6 +18,7 @@ from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
 from mindspore.common._decorator import deprecated
 from mindspore.ops.primitive import constexpr
+from mindspore.ops.operations.math_ops import Median as median
 from mindspore.ops import functional as F
 from ..cell import Cell
 from ...common import dtype as mstype
@@ -33,6 +34,7 @@ __all__ = ['ReduceLogSumExp',
            'Moments',
            'MatInverse',
            'MatDet',
+           'Median',
            ]
 
 _BASE_LANCZOS_COEFF = 0.99999999999980993227684700473478
@@ -1056,3 +1058,64 @@ class MatDet(Cell):
         l_det = self.det_triangle(l)
         a_det = self.square(l_det)
         return a_det
+
+
+
+class Median(Cell):
+    """
+    Computes the median of elements of input tensor in the `axis` dimension. If `global_median` is True, computes the
+    median of all elements of tensor.
+
+    .. warning::
+        When attr `global_median` is True, the value of the second output tensor `indices` is meaningless.
+
+    Args:
+        global_median (bool): Whether the output tensor is the median of all input tensor elements or not.
+            Default: False.
+        axis (int): The dimension need to reduce. Default: 0.
+        keep_dims (bool): Whether the output tensor need to retain `axis` dimension or not. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor, whose dtype is int16, int32, int64, float32 or float64.
+
+    Outputs:
+        - **y** (Tensor) - A Tensor, Has the same dtype as the `x`. If `global_median` is true, the `y` has only one
+          element. If `keep_dims` is true, the `y` has the same shape as the `x` except the shape of `y` in dimension
+          `axis` is size 1. Otherwise, the `y` lacks `axis` dimension than input.
+        - **indices** (Tensor) - A Tensor, Has the same shape as the `y`, but dtype is int64.
+
+    Raises:
+        TypeError: If dtype of `x` is not one of the following: int16, int32, int64, float32, double.
+        TypeError: If input `x` is not a Tensor.
+        TypeError: If `global_median` is not a bool.
+        TypeError: If `axis` is not a int.
+        TypeError: If `keep_dims` is not a bool.
+        ValueError: If `axis` is not in range of [-x.dim, x.dim-1].
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> # case 1 : common median compute
+        >>> x = Tensor(np.array([[0.57, 0.11, 0.21],[0.38, 0.50, 0.57], [0.36, 0.16, 0.44]]).astype(np.float32))
+        >>> median = nn.Median(global_median=False, axis=0, keep_dims=False)
+        >>> y = median(x)
+        >>> print(y)
+        (Tensor(shape=[3], dtype=Float32, value=[0.38, 0.16, 0.44]), Tensor(shape=[3], dtype=Int64, value=[1, 2, 2]))
+        >>> # case 2 : global median compute
+        >>> x = Tensor(np.array([1, 7, 6],[5, 1, 3],[9, 17, 1]), mindspore.int32)
+        >>> median = nn.Median(x, global_median=True)
+        >>> y = median(x)
+        >>> print(y)
+        (Tensor(shape=[1], dtype=Int32, value=[5]), Tensor(shape=[1], dtype=Int64, value=[1]))
+    """
+    def __init__(self, global_median=False, axis=0, keep_dims=False):
+        """Initialize Median."""
+        super(Median, self).__init__()
+        self.global_median = global_median
+        self.axis = axis
+        self.keep_dims = keep_dims
+        self.median = median(self.global_median, self.axis, self.keep_dims)
+
+    def construct(self, x):
+        return self.median(x)
