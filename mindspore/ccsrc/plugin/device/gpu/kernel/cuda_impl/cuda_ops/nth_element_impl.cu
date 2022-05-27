@@ -175,6 +175,39 @@ inline __device__ void TopKStep(const int &outer_size, const int &inner_size, co
   __syncthreads();
 }
 
+
+template <typename T, typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
+__global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *output, S *output_index, S k_cut,
+                          const T init_K, T *nth_output) {
+  constexpr int kNumWarps = threads_per_block / kWarpSize;
+
+  __shared__ T shared_K[kNumWarps * warp_queue];
+  __shared__ S shared_V[kNumWarps * warp_queue];
+  __shared__ int watermark[1];
+  __shared__ T ceil_K;
+  __shared__ S ceil_V;
+  T threadK[thread_queue];  // NOLINT
+  S threadV[thread_queue];  // NOLINT
+
+  for (int t_idx = blockIdx.x * blockDim.x + threadIdx.x; t_idx < blockDim.x * outer_size;
+       t_idx += blockDim.x * gridDim.x) {
+    S k_prime = 0;
+    int outer_id = t_idx / blockDim.x;
+    ceil_K = -init_K;
+    ceil_V = -1;
+    watermark[0] = k_cut;
+    do {
+      TopKStep<T, S, warp_queue, thread_queue, threads_per_block, is_descend>(
+        outer_size, inner_size, input, output, output_index, k_cut, init_K, outer_id, shared_K, shared_V, watermark,
+        threadK, threadV, &ceil_K, &ceil_V, &k_prime);
+    } while (k_prime < k_cut);
+  }
+  for (int i = 0; i < outer_size; i++) {
+    nth_output[i] = output[i * k_cut + k_cut - 1];
+  }
+}
+
+
 template <>
 __global__ void TopKBlock(int outer_size, int inner_size, const double *input, double *output, int32_t *output_index,
                           int32_t k_cut, const double init_K, double *nth_output) {
@@ -219,36 +252,6 @@ __global__ void TopKBlock(int outer_size, int inner_size, const double *input, d
   }
 }
 
-template <typename T, typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
-__global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *output, S *output_index, S k_cut,
-                          const T init_K, T *nth_output) {
-  constexpr int kNumWarps = threads_per_block / kWarpSize;
-
-  __shared__ T shared_K[kNumWarps * warp_queue];
-  __shared__ S shared_V[kNumWarps * warp_queue];
-  __shared__ int watermark[1];
-  __shared__ T ceil_K;
-  __shared__ S ceil_V;
-  T threadK[thread_queue];  // NOLINT
-  S threadV[thread_queue];  // NOLINT
-
-  for (int t_idx = blockIdx.x * blockDim.x + threadIdx.x; t_idx < blockDim.x * outer_size;
-       t_idx += blockDim.x * gridDim.x) {
-    S k_prime = 0;
-    int outer_id = t_idx / blockDim.x;
-    ceil_K = -init_K;
-    ceil_V = -1;
-    watermark[0] = k_cut;
-    do {
-      TopKStep<T, S, warp_queue, thread_queue, threads_per_block, is_descend>(
-        outer_size, inner_size, input, output, output_index, k_cut, init_K, outer_id, shared_K, shared_V, watermark,
-        threadK, threadV, &ceil_K, &ceil_V, &k_prime);
-    } while (k_prime < k_cut);
-  }
-  for (int i = 0; i < outer_size; i++) {
-    nth_output[i] = output[i * k_cut + k_cut - 1];
-  }
-}
 
 template <typename T, typename S>
 void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
