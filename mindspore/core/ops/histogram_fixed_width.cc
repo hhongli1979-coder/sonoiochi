@@ -21,6 +21,8 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 
+#include <iostream>
+
 namespace mindspore {
 namespace ops {
 namespace {
@@ -59,6 +61,7 @@ TypeId HistogramFixedWidth::get_dtype() const {return GetAttr(kDType)->cast<api:
 
 
 void HistogramFixedWidth::Init(const int32_t nbins,const TypeId dtype) {
+  std::cout<<nbins;
   this->set_nbins(nbins);
   this->set_dtype(dtype);
 }
