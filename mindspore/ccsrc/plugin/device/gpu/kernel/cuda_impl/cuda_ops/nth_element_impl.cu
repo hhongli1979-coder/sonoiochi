@@ -22,10 +22,10 @@
 
 const int kMaxQueue = 128;
 
-#define TOPK_HELPER(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                  \
-  do {                                                                                                            \
-      TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
-      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                            \
+#define TOPK_HELPER(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                         \
+  do {                                                                                                   \
+    TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
+      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                   \
   } while (0)
 
 #define LEFT_INSERT_THREAD_QUEUE(_k, _v)                                                                            \
