@@ -22,9 +22,9 @@ from mindspore import Tensor
 from mindspore.ops.operations.math_ops import HistogramFixedWidth
 
 class NetHistogramFixedWidth(nn.Cell):
-  def __init__(self,nbins,dtype='int32'):
-    super(NetHistogramFixedWidth, self).__init__()
-    self.histogramfixedwidth = HistogramFixedWidth(nbins,dtype)
+  def __init__(self,nbins):
+    super().__init__()
+    self.histogramfixedwidth = HistogramFixedWidth(nbins=nbins)
     
   def construct(self, x, range):
     return self.histogramfixedwidth(x, range)
@@ -40,15 +40,16 @@ def test_histogramfixedwidth_1d():
   Expectation: the result match to numpy
   """
   context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+
   x_np = np.arange(0,10).astype(np.int32)
   range_np = np.array([0,10]).astype(np.int32)
-  except_output_np = np.array([2,2,2,2,2]).astype(np.int32)
-
   nbins=5  
+  net = NetHistogramFixedWidth(nbins)
   x_ms = Tensor(x_np)
   range_ms = Tensor(range_np)
-  net = NetHistogramFixedWidth(nbins,'int32')
   output_ms = net(x_ms,range_ms)
+  
+  except_output_np = np.array([2,2,2,2,2]).astype(np.int32)
   
   assert np.allclose(except_output_np,output_ms.asnumpy())
 
