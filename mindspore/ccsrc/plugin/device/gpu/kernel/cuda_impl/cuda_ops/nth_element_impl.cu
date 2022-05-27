@@ -213,6 +213,8 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
                 const T init_K, T *nth_output, cudaStream_t stream) {
   // auto fun_pointer = static_cast<void (*)(T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND)>(&TopKBlock);
   // int maxbytes = 65536; // 64 KB
+  printf("=======outer_size=%d=====", outer_size);
+  printf("=======inner_size=%d=====", inner_size);
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
@@ -235,9 +237,6 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   //     printf("=======i=%d=====value=%d", i, *(output + i));
   //   }
   // }
-  printf("=======outer_size=%d=====", outer_size);
-  printf("=======inner_size=%d=====", inner_size);
-
   for (int i = 0; i < outer_size; i++) {
     *(nth_output + i) = *(output + (i * k_cut + k_cut - 1));
   }
