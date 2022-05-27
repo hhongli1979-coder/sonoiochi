@@ -33,6 +33,7 @@ __all__ = ['ReduceLogSumExp',
            'Moments',
            'MatInverse',
            'MatDet',
+           'Median',
            ]
 
 _BASE_LANCZOS_COEFF = 0.99999999999980993227684700473478
@@ -1054,3 +1055,60 @@ class MatDet(Cell):
         l_det = self.det_triangle(l)
         a_det = self.square(l_det)
         return a_det
+
+
+
+class Median(Cell):
+    r"""
+    Computes the median of input tensor.
+
+    .. warning::
+        When attr `global_median` is True, the second output Tensor value is meaningless.
+
+    Args:
+        x (Tensor) - The first input is a tensor whose data type is number.
+        global_median (bool): Whether the output tensor is the global median of all input tensor elements or not.
+        axis (int): The dimension need to reduce. Default: 0.
+        keep_dims (bool): Whether the output tensor need to retain `axis` dimension or not. Default: False.
+
+    Returns:
+        y (Tensor) - Has the same dtype as the `x`.
+          If `keep_dims` is true, the output tensors have the same dimension as the `x` except in dimension
+          `axis` which are of size 1. Otherwise, the outputs tensor have 1 fewer dimension than input.
+        indices (Tensor) - Has the same shape as the `y`, but dtype is int64.
+          Not exist when global_median is True.
+
+    Raises:
+        TypeError: If dtype of `x` is not one of the following: int16, int32, int64, float32, double.
+        TypeError: If `global_median` is not a bool.
+        TypeError: If `axis` is not a int.
+        TypeError: If `keep_dims` is not a bool.
+        ValueError: If `axis` is not in range of [-x.size(), x.size()-1].
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> # case 1 : common median compute
+        >>> x = Tensor(np.array([[0.57, 0.11, 0.21],[0.38, 0.50, 0.57], [0.36, 0.16, 0.44]]).astype(np.float32))
+        >>> median = nn.Median(global_median=False, axis=0, keep_dims=False)
+        >>> y = median(x)
+        >>> print(y)
+        (Tensor(shape=[3], dtype=Float32, value=[0.38, 0.16, 0.44]), Tensor(shape=[3], dtype=Int64, value=[1, 2, 2]))
+        >>> # case 2 : global median compute
+        >>> x = Tensor(np.array([1, 7, 6],[5, 1, 3],[9, 17, 1]), mindspore.int32)
+        >>> median = nn.Median(x, global_median=True)
+        >>> y = median(x)
+        >>> print(y)
+        (Tensor(shape=[1], dtype=Int32, value=[5]), Tensor(shape=[1], dtype=Int64, value=[1]))
+    """
+    def __init__(self, global_median, axis=0, keep_dims=False):
+        """Initialize Median."""
+        super(Median, self).__init__()
+        self.global_median = global_median
+        self.axis = axis
+        self.keep_dims = keep_dims
+        self.median = P.Median(self.global_median, self.axis, self.keep_dims)
+
+    def construct(self, x):
+        return self.median(x)

@@ -156,6 +156,7 @@ __all__ = [
     'Mul',
     'MaskedFill',
     'MaskedSelect',
+    'Median',
     'Meshgrid',
     'Pow',
     'Exp',

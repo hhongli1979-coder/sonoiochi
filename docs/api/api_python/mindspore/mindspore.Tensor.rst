@@ -590,6 +590,28 @@ mindspore.Tensor
 
         与输入的张量具有相同的数据类型的Tensor。
 
+    .. py:method:: median(global_median, axis=0, keep_dims=False)
+
+        返回指定维度上的中值。
+
+        **参数：**
+
+        - **axis** (int) - 计算中值的维度。默认值：(0), 取值范围为[-ndim, ndim - 1]，"dims"表示"x"的维度长度。
+        - **keep_dims** (bool) - 表示是否减少维度，如果为True，输出将与输入保持相同的维度；如果为False，输出将减少维度。默认值：False。
+
+        **返回：**
+
+        - **y** (Tensor) - 返回指定维度上的中值，数据类型与"x"相同。
+        - **indices** (bool) - 指定中值索引。数据类型为"int64"。如果"global_median"为"True"，责不输出。
+
+        **异常：**
+
+        - **TypeError** - `x`的类型不是: int16, int32, int64, float32, double。
+        - **TypeError** - `global_median不是bool。
+        - **TypeError** - `axis`不是int。
+        - **TypeError** - `keep_dims`不是bool。
+        - **ValueError** - `axis`的范围不在[-ndim, ndim - 1]。
+
     .. py:method:: min(axis=None, keepdims=False, initial=None, where=True)
 
         返回Tensor的最小值或轴方向上的最小值。

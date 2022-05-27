@@ -551,6 +551,19 @@ def cumsum(x, axis=None, dtype=None):
     return cumsum_(x, axis)
 
 
+def median(x, global_median, axis=0, keep_dims=False):
+    r"""
+    Computes the median of input tensor.
+
+    .. warning::
+        When attr `global_median` is True, the second output Tensor value is meaningless.
+
+    """
+    check_axis_in_range_const(axis, x.ndim)
+    median_ = P.Median(global_median, axis, keep_dims)
+    return median_(x)
+
+
 def copy(x):
     """
     Returns a copy of the tensor.
