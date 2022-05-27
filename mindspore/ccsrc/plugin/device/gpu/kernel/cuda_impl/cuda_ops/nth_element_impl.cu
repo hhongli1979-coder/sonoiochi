@@ -233,21 +233,21 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
 
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const half *input, int32_t k_cut,
-                                       half *output, int *output_index, const half init_K, cudaStream_t stream);
+                                       half *output, int *output_index, const half init_K, half *nth_output, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const float *input, int32_t k_cut,
-                                       float *output, int *output_index, const float init_K, cudaStream_t stream);
+                                       float *output, int *output_index, const float init_K, float *nth_output, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int8_t *input, int32_t k_cut,
-                                       int8_t *output, int *output_index, const int8_t init_K, cudaStream_t stream);
+                                       int8_t *output, int *output_index, const int8_t init_K, int8_t *nth_output, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const uint16_t *input, int32_t k_cut,
-                                       uint16_t *output, int *output_index, const uint16_t init_K, cudaStream_t stream);
+                                       uint16_t *output, int *output_index, const uint16_t init_K, uint16_t *nth_output, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int16_t *input, int32_t k_cut,
-                                       int16_t *output, int *output_index, const int16_t init_K, cudaStream_t stream);
+                                       int16_t *output, int *output_index, const int16_t init_K, int16_t *nth_output, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const uint8_t *input, int32_t k_cut,
-                                       uint8_t *output, int *output_index, const uint8_t init_K, cudaStream_t stream);
+                                       uint8_t *output, int *output_index, const uint8_t init_K, uint8_t *nth_output, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int32_t *input, int32_t k_cut,
-                                       int32_t *output, int *output_index, const int32_t init_K, cudaStream_t stream);
+                                       int32_t *output, int *output_index, const int32_t init_K, int32_t *nth_output, cudaStream_t stream);
 
 // template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int64_t *input, int k_cut,
 //                                        int64_t *output, int *output_index, const int64_t init_K, cudaStream_t stream);
