@@ -76,6 +76,10 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       is_null_input_ = true;
       return out_flag;
     }
+    std::cout << "==============print output_size_list_ =============" << std::endl;
+    for (std::vector<int>::size_type i = 0; i != output_size_list_.size(); i++) {
+      std::cout << output_size_list_[i] << std::endl;
+    }
 
     std::cout << "========== ================cal===inner_size " << inner_size << std::endl;
     std::cout << "========== ================cal===outer_size " << out_size << std::endl;
