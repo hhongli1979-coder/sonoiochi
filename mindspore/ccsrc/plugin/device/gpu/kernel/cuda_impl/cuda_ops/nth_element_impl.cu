@@ -28,7 +28,7 @@ const int kMaxQueue = 128;
     int maxbytes = 98304;                                                                                          \
     cudaFuncSetAttribute(TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>,cudaFuncAttributeMaxDynamicSharedMemorySize, maxbytes);  \
     TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>                                                   \
-      <<<block_num_limit, BLOCK, maxbytes, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K); \
+      <<<block_num_limit, BLOCK, maxbytes, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output); \
   } while (0)
 
 #define LEFT_INSERT_THREAD_QUEUE(_k, _v)                                                                            \
@@ -180,7 +180,7 @@ inline __device__ void TopKStep(const int &outer_size, const int &inner_size, co
 
 template <typename T, typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
 __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *output, S *output_index, S k_cut,
-                          const T init_K) {
+                          const T init_K,T *nth_output) {
   constexpr int kNumWarps = threads_per_block / kWarpSize;
 
   __shared__ T shared_K[kNumWarps * warp_queue];
@@ -205,11 +205,14 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
         threadK, threadV, &ceil_K, &ceil_V, &k_prime);
     } while (k_prime < k_cut);
   }
+  for (int i = 0; i < outer_size * n_; i++) {
+      *(nth_output + i) = *(output + (i * n_ + n_ - 1));
+  }
 }
 
 template <typename T,typename S>
 void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
-              const T init_K, cudaStream_t stream) {
+              const T init_K, T *nth_output, cudaStream_t stream) {
   //auto fun_pointer = static_cast<void (*)(T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND)>(&TopKBlock); 
   //int maxbytes = 65536; // 64 KB
   int block_num_limit = outer_size < 128 ? outer_size : 128;

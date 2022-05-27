@@ -175,7 +175,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
       NthElement<float, int32_t>(outer_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output,
-                                 output_sort_indices_ptr, init_k, reinterpret_cast<cudaStream_t>(cuda_stream));
+                                 output_sort_indices_ptr, init_k, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
       Cast(outer_size * n_, casted_float32_top_k_output, output_sort_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
@@ -183,13 +183,14 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
       cudaDeviceSetCacheConfig(cudaFuncCachePreferShared);
-      NthElement<T, int32_t>(outer_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr, init_k,
+      NthElement<T, int32_t>(outer_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr, init_k, output_ptr,
                              reinterpret_cast<cudaStream_t>(cuda_stream));
       std::cout << "========== after NthElement==================" << std::endl;
     }
-    for (int i = 0; i < outer_size; i++) {
-      *(output_ptr + i) = *(output_ptr + (i * n_ + n_ - 1));
-    }
+    
+    // for (int i = 0; i < outer_size * n_; i++) {
+    //   *(output_ptr + i) = *(output_ptr + (i * n_ + n_ - 1));
+    // }
 
     // call cuda kernel
 
