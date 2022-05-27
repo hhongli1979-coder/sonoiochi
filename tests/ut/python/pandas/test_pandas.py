@@ -246,9 +246,26 @@ def test_std():
         df = df.std(axis=1)
         return df
 
+    def test_std_fn_level(df):
+        df = df.std(level=0)
+        return df
+    
+    def test_std_fn_ddof(df):
+        df = df.std(ddof=0)
+        return df
+
+    def test_std_fn_ddof_is_none(df):
+        df = df.std(ddof=None)
+        return df
+
     TESTUTIL.compare(test_std_fn_axis0, TESTUTIL.create_df_range_float)
     TESTUTIL.compare(test_std_fn_axis1, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_std_fn_level, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_std_fn_ddof, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_std_fn_ddof_is_none, TESTUTIL.create_df_range_float)
     TESTUTIL.compare(test_std_fn_axis0, TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_std_fn_level, TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_std_fn_ddof, TESTUTIL.create_series_range)
 
 def test_rename():
     """
