@@ -260,6 +260,41 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
+    TOPK_HELPER(256, 32, 2, true);
+  } else if (k_cut <= 64) {
+    TOPK_HELPER(256, 64, 3, true);
+  } else if (k_cut <= 128) {
+    TOPK_HELPER(256, 128, 3, true);
+  } else {
+    TOPK_HELPER(1024, 128, 3, true);
+  }
+  return;
+}
+
+template <typename S>
+void NthElement(const int outer_size, const int inner_size, const double *input, S k_cut, double *output, S *output_index,
+                const double init_K, double *nth_output, bool is_8bytes, cudaStream_t stream) {
+  int block_num_limit = outer_size < 128 ? outer_size : 128;
+  if (k_cut > inner_size) k_cut = inner_size;
+  if (k_cut <= 32) {
+    // num-threads-of-block, warp-queue-size, thread-queue-size
+    TOPK_HELPER(256, 32, 1, true);
+  } else if (k_cut <= 64) {
+    TOPK_HELPER(256, 64, 2, true);
+  } else if (k_cut <= 128) {
+    TOPK_HELPER(256, 128, 2, true);
+  } else {
+    TOPK_HELPER(512, 128, 2, true);
+  }
+  return;
+}
+template <typename S>
+void NthElement(const int outer_size, const int inner_size, const int64_t *input, S k_cut, double *output, S *output_index,
+                const int64_t init_K, int64_t *nth_output, bool is_8bytes, cudaStream_t stream) {
+  int block_num_limit = outer_size < 128 ? outer_size : 128;
+  if (k_cut > inner_size) k_cut = inner_size;
+  if (k_cut <= 32) {
+    // num-threads-of-block, warp-queue-size, thread-queue-size
     TOPK_HELPER(256, 32, 1, true);
   } else if (k_cut <= 64) {
     TOPK_HELPER(256, 64, 2, true);
