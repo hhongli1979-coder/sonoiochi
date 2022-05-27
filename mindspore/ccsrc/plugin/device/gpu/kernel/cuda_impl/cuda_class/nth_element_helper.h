@@ -187,7 +187,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       Cast(outer_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
-      NthElement<float, int32_t>(outer_size, inner_size, casted_float32_input, k_cut_, casted_float32_top_k_output,
+      NthElement(outer_size, inner_size, casted_float32_input, k_cut_, casted_float32_top_k_output,
                                  output_sort_indices_ptr, init_k, casted_float32_nth_output,
                                  reinterpret_cast<cudaStream_t>(cuda_stream));
 
@@ -197,7 +197,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
 
-      NthElement<T, int32_t>(outer_size, inner_size, input_ptr, k_cut_, output_sort_ptr, output_sort_indices_ptr,
+      NthElement(outer_size, inner_size, input_ptr, k_cut_, output_sort_ptr, output_sort_indices_ptr,
                              init_k, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
       std::cout << "========== after NthElement==================" << std::endl;
     }
