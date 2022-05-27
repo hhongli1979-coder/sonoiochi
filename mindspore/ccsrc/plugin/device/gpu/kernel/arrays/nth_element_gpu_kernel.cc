@@ -65,19 +65,20 @@ bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
   // input_ptrs.emplace_back(input_1);
   void *input_ptr = reinterpret_cast<void *>(inputs.at(kIndex0)->addr);
   void *input_n_ptr = reinterpret_cast<void *>(inputs.at(kIndex1)->addr);
-  int32_t *nn = reinterpret_cast<int32_t *>(input_n_ptr);
+ // int32_t *nn = reinterpret_cast<int32_t *>(input_n_ptr);
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::cout << "========== input_ptrs ==================" << input_ptrs[0] << std::endl;
   std::cout << "========== addr ==================" << inputs.at(kIndex0)->addr << std::endl;
   std::cout << "========== input_ptr ==================" << input_ptr << std::endl;
-  std::cout << "========== *input_n_ptr ==================" << *nn << std::endl;
+  std::cout << "========== input_ptr ==================" << input_n_ptr << std::endl;
+ // std::cout << "========== *input_n_ptr ==================" << *nn << std::endl;
 
   std::vector<void *> input_ptrs2;
   input_ptrs2.emplace_back(input_ptr);
   input_ptrs2.emplace_back(input_n_ptr);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
-  if (helper_ptr_->Process(input_ptrs2, output_ptrs, work_ptrs, stream_ptr) != 0) {
+  if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
     return false;
   }
   return true;
@@ -85,7 +86,7 @@ bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
 
 bool NthElementGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs) {
-  //auto kernel_ptr = std::dynamic_pointer_cast<ops::NthElement>(base_operator);
+  // auto kernel_ptr = std::dynamic_pointer_cast<ops::NthElement>(base_operator);
   auto kernel_ptr = std::make_shared<ops::NthElement>(base_operator->GetPrim());
   kernel_name_ = kernel_ptr->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
