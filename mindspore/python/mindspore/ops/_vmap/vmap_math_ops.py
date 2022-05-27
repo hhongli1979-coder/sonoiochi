@@ -469,6 +469,34 @@ def get_reducer_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.Median)
+def get_median_vmap_rule(prim, axis_size):
+    """VmapRule for median operations."""
+    global_median = prim.global_median
+    axis = prim.axis
+    keep_dims = prim.keep_dims
+
+    @constexpr
+    def trans_axis(axis, rank, dim, keep_dims):
+        if axis < 0:
+            axis += rank - 1
+        axis_new = axis + 1 if dim <= axis else axis
+        if keep_dims:
+            dim_new = axis_new
+        else:
+            dim_new = dim - 1 if dim > axis_new else dim
+        return axis_new, dim_new
+
+    def vmap_rule(x_bdim):
+        x, x_dim = x_bdim
+        rank = len(x.shape)
+        axis_new, dim_new = trans_axis(axis, rank, x_dim, keep_dims)
+        y, indices = P.Median(global_median, axis_new, keep_dims)(x)
+        return (y, dim_new), (indices, dim_new)
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.IndexAdd)
 def get_index_add_vmap_rule(prim, axis_size):
     """VmapRule for IndexAdd."""
