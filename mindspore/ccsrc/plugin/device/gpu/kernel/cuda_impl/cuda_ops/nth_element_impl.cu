@@ -213,7 +213,7 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER(256, 32, thread_queue_size-1 , true);
+    TOPK_HELPER(256, 32, thread_queue_size - 1, true);
   } else if (k_cut <= 64) {
     TOPK_HELPER(256, 64, thread_queue_size, true);
   } else if (k_cut <= 128) {
@@ -249,8 +249,8 @@ template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_s
                                          int32_t *nth_output, int thread_queue_size, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int64_t *input, int k_cut,
-                                         int64_t *output, int *output_index, const int64_t init_K,
+                                         int64_t *output, int *output_index, const int64_t init_K, int64_t *nth_output,
                                          int thread_queue_size, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const double *input, int k_cut,
-                                         double *output, int *output_index, const double init_K, int thread_queue_size,
-                                         cudaStream_t stream);
+                                         double *output, int *output_index, const double init_K, double *nth_output,
+                                         int thread_queue_size, cudaStream_t stream);
