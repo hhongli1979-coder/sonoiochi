@@ -499,6 +499,11 @@ def build_single_pre_op(job: TbeJob):
     dispatch_single_op_compile_task(job.source_id, job.id, l1_size, op_module_name, op_name, op_type, op_func_name,
                                     op_kernel_name, unknown_shape, (inputs, outputs, attrs, options), int64_mode,
                                     None, None, is_dynamic_impl, op_pattern,
+                                    json.dumps(fuzz_build_info), None, job.pass_list)
+    return True
+
+
+def before_build_process(job: TbeJob):
     """
     Processing before build
     :param job:
