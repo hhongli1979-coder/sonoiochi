@@ -19,6 +19,8 @@
 #include <memory>
 #include "profiler/device/profiling.h"
 #include "acl/acl_prof.h"
+#include "backend/common/session/kernel_graph.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace profiler {
@@ -43,6 +45,9 @@ class AscendProfiler : public Profiler {
   void Finalize() const;
   bool IsInitialized() const { return init_flag_; }
   void ReportErrorMessage() const;
+  void GetNodeTaskIdStreamId(const CNodePtr &kernel, uint32_t graph_id, int device_id, KernelType kernel_type);
+  bool GetNetDynamicShapeStatus() const { return is_dynamic_shape_net; }
+  bool is_dynamic_shape_net = 0;
 
  protected:
   void SaveProfileData() { return; }
