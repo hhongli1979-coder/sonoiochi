@@ -195,7 +195,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     } else {
       std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
-      cudaDeviceSetCacheConfig(cudaFuncCachePreferShared);
       NthElement<T, int32_t>(outer_size, inner_size, input_ptr, k_cut_, output_sort_ptr, output_sort_indices_ptr, init_k,
                              output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
       std::cout << "========== after NthElement==================" << std::endl;
@@ -261,7 +260,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
  private:
   int32_t n_{1};
-  int32_t k_cut_{0};
+  int32_t k_cut_{1};
   bool reverse_{false};
   std::shared_ptr<NthElementAttr> attr_ptr_;
   std::vector<int64_t> input_shape_;
