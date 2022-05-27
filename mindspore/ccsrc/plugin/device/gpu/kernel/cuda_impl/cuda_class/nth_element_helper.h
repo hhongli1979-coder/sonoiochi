@@ -244,7 +244,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
  protected:
   int CheckKernelParam() override {
     //  int64_t dims = static_cast<int64_t>(input_shape_.size());
-    bound_ = static_cast<int32_t>(input_shape_.back());
     if (input_n_shape_.size() != 0) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input n must be a scalar or a 0-D tensor but got a "
                         << input_n_shape_.size() << "-D tensor.";
