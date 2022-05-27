@@ -176,8 +176,8 @@ inline __device__ void TopKStep(const int &outer_size, const int &inner_size, co
 }
 
 template <>
-__global__ void TopKBlock(int outer_size, int inner_size, const double *input, double *output, itn32_t *output_index,
-                          itn32_t k_cut, const double init_K, double *nth_output) {
+__global__ void TopKBlock(int outer_size, int inner_size, const double *input, double *output, int32_t *output_index,
+                          int32_t k_cut, const double init_K, double *nth_output) {
   int thread_queue = 2;
   int warp_queue = 128;
   int block = 256;
