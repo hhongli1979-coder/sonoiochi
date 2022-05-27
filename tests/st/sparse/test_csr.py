@@ -347,7 +347,9 @@ def test_csr_ops():
     def test_ops_pynative_dense():
         dense1 = csr_reducesum(csr_tensor, 1)
         dense2 = csrmv(csr_tensor, dense_vector)
-        return dense1, dense2
+        dense3 = F.csr_spmm(csr_tensor, dense_tensor)
+        return dense1, dense2, dense3
+
 
     def test_ops_pynative_sparse():
         sparse1 = csr_tensor * dense_tensor
@@ -362,6 +364,8 @@ def test_csr_ops():
     graph_res_dense = test_ops_graph_dense()
     expect1 = np.array([[2.], [1.]], dtype=np.float32)
     expect2 = np.array([[2.], [1.]], dtype=np.float32)
+    print(pynative_res_dense[2].asnumpy())
+    print(graph_res_dense[2].asnumpy())
     assert np.allclose(pynative_res_dense[0].asnumpy(), expect1)
     assert np.allclose(pynative_res_dense[1].asnumpy(), expect2)
     assert np.allclose(graph_res_dense[0].asnumpy(), expect1)
