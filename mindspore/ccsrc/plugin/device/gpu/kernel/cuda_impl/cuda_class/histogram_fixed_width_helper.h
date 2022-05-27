@@ -25,6 +25,8 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 
+#include <iostream>
+
 namespace mindspore {
 namespace cukernel {
 class HistogramFixedWidthAttr : public GpuKernelAttrBase {
@@ -110,7 +112,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     d_levels_[nbins_] = std::numeric_limits<T>::max();
 
     for (int i = 0; i<nbins_; i++)
-    printf("%f,", d_levels_[i]);
+    std::cout<<d_levels_[i]<<",";
 
 
     cudaMemcpyAsync(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice,reinterpret_cast<cudaStream_t>(cuda_stream));
