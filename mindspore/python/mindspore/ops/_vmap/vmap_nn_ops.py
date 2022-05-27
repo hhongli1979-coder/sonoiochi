@@ -25,6 +25,48 @@ from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_u
     get_unary_grad_vmap_rule
 
 
+@vmap_rules_getters.register(P.ApplyProximalAdagrad)
+def get_apply_proximal_adagrad_rule(prim, axis_size):
+    if isinstance(prim, str):
+        prim_name = prim
+        prim = Primitive(prim)
+    else:
+        prim_name = prim.name
+
+    def vmap_rule(var_bdim, accum_bdim, lr_bdim, l1_bdim, l2_bdim, grad_bdim, u_monad):
+        var, var_dim = var_bdim
+        accum, accum_dim = accum_bdim
+        lr, lr_dim = lr_bdim
+        l1, l1_dim = l1_bdim
+        l2, l2_dim = l2_bdim
+        grad, grad_dim = grad_bdim
+
+        if var_dim is None:
+            if accum_dim is not None or lr_dim is not None or l1_dim is not None or l2_dim is not None or grad_dim is not None:
+                ValueError("The source axis of `var` is None, but the source "
+                           "axis of `accum/lr/l1/l2/grad` is not None. The execution order of "
+                           "operator `{}` cannot be guaranteed.".format(prim_name))
+            out = prim(var, accum, lr, l1, l2, grad, u_monad)
+            return out
+        else:
+            if accum_dim is None:
+                ValueError("The source axis of `var` is not None, but the source "
+                           "axis of `accum` is not None. The execution order of "
+                           "operator `{}` cannot be guaranteed.".format(prim_name))
+
+        var = _bdim_at_front(var, var_dim, axis_size)
+        accum = _bdim_at_front(accum, accum_dim, axis_size)
+        lr = _bdim_at_front(lr, lr_dim, axis_size)
+        l1 = _bdim_at_front(l1, l1_dim, axis_size)
+        l2 = _bdim_at_front(l2, l2_dim, axis_size)
+        grad = _bdim_at_front(grad, grad_dim, axis_size)
+
+        out = prim(var, accum, lr, l1, l2, grad, u_monad)
+        return out
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.BiasAdd)
 def get_bias_add_vmap_rule(prim, axis_size):
     """VmapRule for `BiasAdd` operation."""
@@ -86,7 +128,8 @@ def get_bias_add_vmap_rule(prim, axis_size):
         return bias_broadcast_shape
 
     def vmap_rule(input_bdim, bias_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, input_bdim, bias_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            prim, input_bdim, bias_bdim)
         if is_all_none:
             return result
 
@@ -97,7 +140,8 @@ def get_bias_add_vmap_rule(prim, axis_size):
             bias = _bdim_at_front(bias, bias_dim, axis_size)
         x_shape = F.shape(input_x)
         bias_shape = F.shape(bias)
-        bias_broadcast_shape = _get_bias_broadcast_shape(x_shape, bias_shape, bias_dim, data_format)
+        bias_broadcast_shape = _get_bias_broadcast_shape(
+            x_shape, bias_shape, bias_dim, data_format)
         bias = F.reshape(bias, bias_broadcast_shape)
         out = add_op(input_x, bias)
         return (out, 0)
@@ -244,6 +288,7 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Softplus)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Softsign)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.SoftShrink)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.HShrink)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.CeLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.GeLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.FastGeLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.HSwish)(get_unop_vmap_rule)
