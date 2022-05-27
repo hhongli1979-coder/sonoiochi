@@ -1,0 +1,273 @@
+# Copyright 2022 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
+import numpy as np
+import pytest
+
+import mindspore.context as context
+from mindspore import Tensor
+from mindspore.ops import composite as C
+from mindspore.ops.operations.math_ops import BesselK0, BesselK0e, BesselK1, BesselK1e
+from mindspore.nn import Cell
+context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+
+
+class BesselK0Net(Cell):
+    def __init__(self):
+        super().__init__()
+        self.bessel_k0 = BesselK0()
+
+    def construct(self, x):
+        return self.bessel_k0(x)
+
+
+class BesselK0GradNet(Cell):
+    def __init__(self, network):
+        super(BesselK0GradNet, self).__init__()
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
+        self.network = network
+
+    def construct(self, input_data, grad_np):
+        gout = self.grad(self.network)(input_data, grad_np)
+        return gout
+
+
+class BesselK0eNet(Cell):
+    def __init__(self):
+        super().__init__()
+        self.bessel_k0e = BesselK0e()
+
+    def construct(self, x):
+        return self.bessel_k0e(x)
+
+
+class BesselK0eGradNet(Cell):
+    def __init__(self, network):
+        super(BesselK0eGradNet, self).__init__()
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
+        self.network = network
+
+    def construct(self, input_data, grad_np):
+        gout = self.grad(self.network)(input_data, grad_np)
+        return gout
+
+
+class BesselK1Net(Cell):
+    def __init__(self):
+        super().__init__()
+        self.bessel_k1 = BesselK1()
+
+    def construct(self, x):
+        return self.bessel_k1(x)
+
+
+
+class BesselK1GradNet(Cell):
+    def __init__(self, network):
+        super(BesselK1GradNet, self).__init__()
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
+        self.network = network
+
+    def construct(self, input_data, grad_np):
+        gout = self.grad(self.network)(input_data, grad_np)
+        return gout
+
+
+class BesselK1eNet(Cell):
+    def __init__(self):
+        super().__init__()
+        self.bessel_k1e = BesselK1e()
+
+    def construct(self, x):
+        return self.bessel_k1e(x)
+
+
+class BesselK1eGradNet(Cell):
+    def __init__(self, network):
+        super(BesselK1eGradNet, self).__init__()
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
+        self.network = network
+
+    def construct(self, input_data, grad_np):
+        gout = self.grad(self.network)(input_data, grad_np)
+        return gout
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_bessel_k0_fp32():
+    """
+    Feature: BesselK0
+    Description: Test float32 of input
+    Expectation: The results are as expected
+    """
+    x_np = np.array([1, 2, 3, 4]).astype(np.float32)
+    net = BesselK0Net()
+    output_ms = net(Tensor(x_np))
+    grad_np = np.array([1, 2, 3, 4]).astype(np.float32)
+    grad_net = BesselK0GradNet(net)
+    output_grad_ms = grad_net(Tensor(x_np), Tensor(grad_np))
+    expect_output = np.array([0.42102438, 0.1138939, 0.03473951, 0.01115968])
+    expect_grad_output = np.array([-6.01907313e-01, -2.79731750e-01, -1.20469294e-01, -4.99339961e-02])
+    assert np.allclose(output_ms.asnumpy(), expect_output)
+    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_bessel_k0_fp16():
+    """
+    Feature: BesselK0
+    Description: Test float16 of input
+    Expectation: The results are as expected
+    """
+    x_np = np.array([0.5, 1, 3, 3.2]).astype(np.float16)
+    net = BesselK0Net()
+    output_ms = net(Tensor(x_np))
+    grad_np = np.array([0.5, 1, 3, 3.2]).astype(np.float16)
+    grad_net = BesselK0GradNet(net)
+    output_grad_ms = grad_net(Tensor(x_np), Tensor(grad_np))
+    expect_output = np.array([0.9243, 0.4211, 0.03473, 0.02762]).astype(np.float16)
+    expect_grad_output = np.array([-0.828, -0.602, -0.1205, -0.1013]).astype(np.float16)
+    assert np.allclose(output_ms.asnumpy(), expect_output)
+    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_bessel_k0e_fp32():
+    """
+    Feature: BesselK0e
+    Description: Test float32 of input
+    Expectation: The results are as expected
+    """
+    x_np = np.array([1, 2, 3, 4]).astype(np.float32)
+    net = BesselK0eNet()
+    output_ms = net(Tensor(x_np))
+    grad_np = np.array([1, 2, 3, 4]).astype(np.float32)
+    grad_net = BesselK0eGradNet(net)
+    output_grad_ms = grad_net(Tensor(x_np), Tensor(grad_np))
+    expect_output = np.array([1.144463, 0.8415684, 0.69776165, 0.6092977])
+    expect_grad_output = np.array([-0.49169075, -0.38381684, -0.32640553, -0.28911304])
+    assert np.allclose(output_ms.asnumpy(), expect_output)
+    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_bessel_k0e_fp16():
+    """
+    Feature: BesselK0e
+    Description: Test float16 of input
+    Expectation: The results are as expected
+    """
+    x_np = np.array([0.5, 1, 3, 3.2]).astype(np.float16)
+    net = BesselK0eNet()
+    output_ms = net(Tensor(x_np))
+    grad_np = np.array([0.5, 1, 3, 3.2]).astype(np.float16)
+    grad_net = BesselK0eGradNet(net)
+    output_grad_ms = grad_net(Tensor(x_np), Tensor(grad_np))
+    expect_output = np.array([1.524, 1.145, 0.6978, 0.6772]).astype(np.float16)
+    expect_grad_output = np.array([-0.603, -0.4912, -0.3267, -0.3171]).astype(np.float16)
+    assert np.allclose(output_ms.asnumpy(), expect_output)
+    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_bessel_k1_fp32():
+    """
+    Feature: BesselK1e
+    Description: Test float32 of input
+    Expectation: The results are as expected
+    """
+    x_np = np.array([1, 2, 3, 4]).astype(np.float32)
+    net = BesselK1Net()
+    output_ms = net(Tensor(x_np))
+    grad_np = np.array([1, 2, 3, 4]).astype(np.float32)
+    grad_net = BesselK1GradNet(net)
+    output_grad_ms = grad_net(Tensor(x_np), Tensor(grad_np))
+    expect_output = np.array([0.6019073, 0.13986588, 0.04015643, 0.0124835])
+    expect_grad_output = np.array([-1.0229317, -0.36765367, -0.14437495, -0.05712221])
+    assert np.allclose(output_ms.asnumpy(), expect_output)
+    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_bessel_k1_fp16():
+    """
+    Feature: BesselK1
+    Description: Test float16 of input
+    Expectation: The results are as expected
+    """
+    x_np = np.array([0.5, 1, 3, 3.2]).astype(np.float16)
+    net = BesselK1Net()
+    output_ms = net(Tensor(x_np))
+    grad_np = np.array([0.5, 1, 3, 3.2]).astype(np.float16)
+    grad_net = BesselK1GradNet(net)
+    output_grad_ms = grad_net(Tensor(x_np), Tensor(grad_np))
+    expect_output = np.array([1.656, 0.602, 0.04016, 0.03168]).astype(np.float16)
+    expect_grad_output = np.array([-2.12, -1.023, -0.1444, -0.1201]).astype(np.float16)
+    assert np.allclose(output_ms.asnumpy(), expect_output)
+    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_bessel_k1e_fp32():
+    """
+    Feature: BesselK1e
+    Description: Test float32 of input
+    Expectation: The results are as expected
+    """
+    x_np = np.array([1, 2, 3, 4]).astype(np.float32)
+    net = BesselK1eNet()
+    output_ms = net(Tensor(x_np))
+    grad_np = np.array([1, 2, 3, 4]).astype(np.float32)
+    grad_net = BesselK1eGradNet(net)
+    output_grad_ms = grad_net(Tensor(x_np), Tensor(grad_np))
+    expect_output = np.array([1.6361537, 1.0334768, 0.8065635, 0.68157595])
+    expect_grad_output = np.array([-1.144463, -0.64966, -0.48015815, -0.39246297])
+    assert np.allclose(output_ms.asnumpy(), expect_output)
+    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_bessel_k1e_fp16():
+    """
+    Feature: BesselK1e
+    Description: Test float16 of input
+    Expectation: The results are as expected
+    """
+    x_np = np.array([0.5, 1, 3, 3.2]).astype(np.float16)
+    net = BesselK1eNet()
+    output_ms = net(Tensor(x_np))
+    grad_np = np.array([0.5, 1, 3, 3.2]).astype(np.float16)
+    grad_net = BesselK1eGradNet(net)
+    output_grad_ms = grad_net(Tensor(x_np), Tensor(grad_np))
+    expect_output = np.array([2.73, 1.636, 0.8066, 0.7764]).astype(np.float16)
+    expect_grad_output = np.array([-2.127, -1.145, -0.479, -0.4592]).astype(np.float16)
+    assert np.allclose(output_ms.asnumpy(), expect_output)
+    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
