@@ -204,6 +204,12 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
         threadK, threadV, &ceil_K, &ceil_V, &k_prime);
     } while (k_prime < k_cut);
   }
+  for (int i = 0; i < outer_size; i++) {
+  printf("===index==%d", (i * k_cut + k_cut - 1));
+  //output[i * k_cut + k_cut - 1] = 0;
+  //*(nth_output + i) = *(output + (i * k_cut + k_cut - 1));
+  nth_output[i]=output[i * k_cut + k_cut - 1];
+  }
 }
 
 template <typename T, typename S>
@@ -225,12 +231,6 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
     TOPK_HELPER(256, 128, 3, true);
   } else {
     TOPK_HELPER(1024, 128, 3, true);
-  }
-  for (int i = 0; i < outer_size; i++) {
-    printf("===index==%d", (i * k_cut + k_cut - 1));
-    output[i * k_cut + k_cut - 1] = 0;
-    //*(nth_output + i) = *(output + (i * k_cut + k_cut - 1));
-    // nth_output[i]=output[i * k_cut + k_cut - 1];
   }
   return;
 }
