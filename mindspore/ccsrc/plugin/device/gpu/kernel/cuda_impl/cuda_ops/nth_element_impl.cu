@@ -28,6 +28,18 @@ const int kMaxQueue = 128;
       outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                   \
   } while (0)
 
+#define TOPK_HELPER_DOUBLE(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                       \
+  do {                                                                                                        \
+    TopKBlock<double, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
+      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                        \
+  } while (0)
+
+#define TOPK_HELPER_LONG(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                          \
+  do {                                                                                                         \
+    TopKBlock<int64_t, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
+      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                         \
+  } while (0)
+
 #define LEFT_INSERT_THREAD_QUEUE(_k, _v)                                                                            \
   do {                                                                                                              \
     if (is_descend ? CmpKV<T, S>::gt(_k, _v, (*ceil_K), (*ceil_V)) : CmpKV<T, S>::lt(_k, _v, (*ceil_K), (*ceil_V))) \
@@ -175,7 +187,6 @@ inline __device__ void TopKStep(const int &outer_size, const int &inner_size, co
   __syncthreads();
 }
 
-
 template <typename T, typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
 __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *output, S *output_index, S k_cut,
                           const T init_K, T *nth_output) {
@@ -207,9 +218,9 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
   }
 }
 
-
 // template <typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
-// __global__ void TopKBlock(int outer_size, int inner_size, const double *input, double *output, S *output_index, S k_cut,
+// __global__ void TopKBlock(int outer_size, int inner_size, const double *input, double *output, S *output_index, S
+// k_cut,
 //                           const double init_K, double *nth_output) {
 //   // int thread_queue = 2;
 //   // int warp_queue = 128;
@@ -252,7 +263,6 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 //   }
 // }
 
-
 template <typename T, typename S>
 void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
                 const T init_K, T *nth_output, bool is_8bytes, cudaStream_t stream) {
@@ -272,36 +282,36 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
 }
 
 template <typename S>
-void NthElement(const int outer_size, const int inner_size, const double *input, S k_cut, double *output, S *output_index,
-                const double init_K, double *nth_output, bool is_8bytes, cudaStream_t stream) {
+void NthElement(const int outer_size, const int inner_size, const double *input, S k_cut, double *output,
+                S *output_index, const double init_K, double *nth_output, bool is_8bytes, cudaStream_t stream) {
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER(256, 32, 1, true);
+    TOPK_HELPER_DOUBLE(256, 32, 1, true);
   } else if (k_cut <= 64) {
-    TOPK_HELPER(256, 64, 2, true);
+    TOPK_HELPER_DOUBLE(256, 64, 2, true);
   } else if (k_cut <= 128) {
-    TOPK_HELPER(256, 128, 2, true);
+    TOPK_HELPER_DOUBLE(256, 128, 2, true);
   } else {
-    TOPK_HELPER(512, 128, 2, true);
+    TOPK_HELPER_DOUBLE(512, 128, 2, true);
   }
   return;
 }
 template <typename S>
-void NthElement(const int outer_size, const int inner_size, const int64_t *input, S k_cut, double *output, S *output_index,
-                const int64_t init_K, int64_t *nth_output, bool is_8bytes, cudaStream_t stream) {
+void NthElement(const int outer_size, const int inner_size, const int64_t *input, S k_cut, double *output,
+                S *output_index, const int64_t init_K, int64_t *nth_output, bool is_8bytes, cudaStream_t stream) {
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER(256, 32, 1, true);
+    TOPK_HELPER_LONG(256, 32, 1, true);
   } else if (k_cut <= 64) {
-    TOPK_HELPER(256, 64, 2, true);
+    TOPK_HELPER_LONG(256, 64, 2, true);
   } else if (k_cut <= 128) {
-    TOPK_HELPER(256, 128, 2, true);
+    TOPK_HELPER_LONG(256, 128, 2, true);
   } else {
-    TOPK_HELPER(512, 128, 2, true);
+    TOPK_HELPER_LONG(512, 128, 2, true);
   }
   return;
 }
