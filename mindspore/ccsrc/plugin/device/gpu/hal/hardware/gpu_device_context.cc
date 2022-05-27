@@ -216,24 +216,15 @@ DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *const device_ptr, s
 }
 
 void GPUDeviceContext::PreprocessBeforeRun(const KernelGraphPtr &graph) const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   if (!graph->is_from_single_op()) {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
     if (graph->is_dynamic_shape() && ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
       opt::DynamicShapeConvertPass(graph);
     }
   }
-}
 
-void GPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (graph->is_dynamic_shape() && ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    opt::DynamicShapeConvertPass(graph);
-  }
-
-  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
     MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
     auto somas = std::make_shared<GPUSomas>();
     bool ret = somas->Assign(graph.get());
