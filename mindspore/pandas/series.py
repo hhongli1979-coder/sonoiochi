@@ -427,21 +427,18 @@ class Series(PlanOpMixin):
         result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 
-    def std(self, axis=None, skipna=None, level=None, ddof=1, numeric_only=None, **kwargs):
+    def std(self, axis=None, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
         if axis is None:
             axis = 0
         axis = self._get_axis_number(axis)
 
-        if skipna is None:
-            skipna = True
-
         if level is not None:
-            raise NotImplementedError(
-                "mindspore.Series.std() does not support multiindex yet")
-
+            return self._qc.default_to_pandas(df=self, df_method=self.std, axis=axis, skipna=skipna, level=level, 
+                                                ddof=ddof, numeric_only=numeric_only, **kwargs)
+                                                
         if numeric_only is not None:
             raise NotImplementedError(
-                "mindspore.Series.std() does not implement numeric_only")
+                "Series.std does not implement numeric_only.")
 
         output_dataframe = self._qc.std(input_dataframe=self, axis=axis, skipna=skipna, level=level,
                                         ddof=ddof, numeric_only=numeric_only, **kwargs)

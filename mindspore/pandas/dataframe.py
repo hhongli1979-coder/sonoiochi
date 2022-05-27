@@ -434,31 +434,17 @@ class DataFrame(PlanOpMixin):
         return result
 
     # Function to calculate the Standard Deviation of a Data Frame
-    def std(self, axis=None, skipna=None, level=None, ddof=1, numeric_only=None, **kwargs):
-        # Reason: default to row wise selection (axis = 0)
+    def std(self, axis=None, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
         if axis is None:
             axis = 0
         axis = self._get_axis_number(axis)
 
-        # Reason: making sure to exclude NA/null values
-        if skipna is None:
-            skipna = True
-
-        # Reason: making sure multiindexing defaults to pandas behavior
         if level is not None:
-            return pandas.DataFrame.std(input_dataframe=self, axis=axis, skipna=skipna, level=level,
-                                            ddof=ddof, numeric_only=numeric_only,**kwargs)
-
-        # No checks required for ddof.
-
-        # Reason: making sure to use only numeric input
-        if numeric_only is None:
-            numeric_only = True
-
-        # get final output from query compiler object (qc)
+            return self._qc.default_to_pandas(df=self, df_method=self.std, axis=axis, skipna=skipna, level=level, 
+                                                ddof=ddof, numeric_only=numeric_only, **kwargs)
+                                                
         output_dataframe = self._qc.std(input_dataframe=self, axis=axis, skipna=skipna, level=level,
-                                    ddof=ddof, numeric_only=numeric_only,**kwargs)
-        # return final output
+                                    ddof=ddof, numeric_only=numeric_only, **kwargs) 
         return output_dataframe
 
     def add(self, other, axis='columns', level=None, fill_value=None):
@@ -531,8 +517,8 @@ class DataFrame(PlanOpMixin):
         else:
             output_dataframe = self._qc.rename(input_dataframe=self, mapper=mapper, index=index, columns=columns, axis=axis,
                                     copy=copy, inplace=inplace, level=level, errors=errors)
-        if inplace == False:
-            return output_dataframe
+        
+        return output_dataframe
 
     def isna(self):
         output_dataframe = self._qc.isna(input_dataframe=self)
