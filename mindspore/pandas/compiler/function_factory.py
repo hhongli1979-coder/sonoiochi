@@ -85,6 +85,10 @@ class FunctionFactory:
         return cls.ff_.Series_Comparison(func=func, level=level, fill_value=fill_value, axis=axis, *args, **kwargs)
 
     @classmethod
+    def df_comparison(cls, func, level, axis, *args, **kwargs):
+        return cls.ff_.DataFrame_Comparison(func=func, level=level, axis=axis, *args, **kwargs)
+
+    @classmethod
     def cumsum(cls, axis=0, skipna=True, *args, **kwargs):
         return cls.ff_.CumSum(axis=axis, skipna=skipna, *args, **kwargs)
 
