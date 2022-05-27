@@ -109,6 +109,9 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     for (int i = 1; i < nbins_; i++) {d_levels_[i] =static_cast<T>(static_cast<double>(input_range_ptr[0]) + step * i);}
     d_levels_[nbins_] = std::numeric_limits<T>::max();
 
+    for (int i = 0; i<nbins_; i++)
+    printf("%d,", d_levels_[i]);
+
 
     cudaMemcpyAsync(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice,reinterpret_cast<cudaStream_t>(cuda_stream));
 
