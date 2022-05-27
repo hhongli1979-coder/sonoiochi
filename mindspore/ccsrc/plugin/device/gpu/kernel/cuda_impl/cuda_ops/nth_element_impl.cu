@@ -299,7 +299,7 @@ void NthElement(const int outer_size, const int inner_size, const double *input,
   return;
 }
 template <typename S>
-void NthElement(const int outer_size, const int inner_size, const int64_t *input, S k_cut, double *output,
+void NthElement(const int outer_size, const int inner_size, const int64_t *input, S k_cut, int64_t *output,
                 S *output_index, const int64_t init_K, int64_t *nth_output, bool is_8bytes, cudaStream_t stream) {
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
