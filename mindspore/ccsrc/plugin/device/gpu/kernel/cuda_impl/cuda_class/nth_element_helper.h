@@ -47,10 +47,10 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     constexpr int64_t OUTPUT_NUM = 1;
     // constexpr int64_t WORKSPACE_NUM = 4;
     ResetResource();
-    
+
     input_shape_ = input_shapes[0];
     input_n_shape_ = input_shapes[1];
-    int32_t last_dim_num=input_shape_[static_cast<int64_t>(input_shape_.size() - 1)];
+    int32_t last_dim_num = input_shape_[static_cast<int64_t>(input_shape_.size() - 1)];
     k_cut_ = last_dim_num - n_;
     int64_t out_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
@@ -165,9 +165,8 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     std::cout << "========== ===================before cuda " << std::endl;
     // int64_t outer_sort_size = outer_size * n_;
 
-   
+    int thread_queue_size = 3;
     if (std::is_same<T, half>::value) {
-      std::cout << "========== half==================" << std::endl;
       // remove later! urgent fix for bug: topk has incorrect output for float16
       float init_k = std::numeric_limits<float>::lowest();
 
@@ -191,16 +190,19 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
       NthElement<float, int32_t>(outer_size, inner_size, casted_float32_input, k_cut_, casted_float32_top_k_output,
-                                 output_sort_indices_ptr, init_k, casted_float32_nth_output,
+                                 output_sort_indices_ptr, init_k, casted_float32_nth_output, thread_queue_size,
                                  reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
       Cast(outer_size, casted_float32_nth_output, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
+      if (std::is_same<T, double>::value || std::is_same<T, double>::value) {
+        thread_queue_size = 2;
+      }
       std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
-      NthElement<T, int32_t>(outer_size, inner_size, input_ptr, k_cut_, output_sort_ptr, output_sort_indices_ptr, init_k,
-                             output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
+      NthElement<T, int32_t>(outer_size, inner_size, input_ptr, k_cut_, output_sort_ptr, output_sort_indices_ptr,
+                             init_k, output_ptr, thread_queue_size, reinterpret_cast<cudaStream_t>(cuda_stream));
       std::cout << "========== after NthElement==================" << std::endl;
     }
 
