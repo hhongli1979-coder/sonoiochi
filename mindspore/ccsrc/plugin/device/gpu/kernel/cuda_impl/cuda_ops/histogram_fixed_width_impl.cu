@@ -17,6 +17,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 #include <cub/cub.cuh>  
 #include "include/cuda_fp16.h"
+
 template <typename T>
 void HistogramFixedWidthKernel(int num_samples,const T* d_samples,const T* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
 
@@ -41,4 +42,4 @@ template CUDA_LIB_EXPORT void CalHistogramFixedWidth<double>(int num_samples,con
 
 template CUDA_LIB_EXPORT void CalHistogramFixedWidth<float>(int num_samples,const float* d_samples,const float* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int num_samples,const half* d_samples,const half* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
+// template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int num_samples,const half* d_samples,const half* d_levels,int32_t* d_histogram,int64_t num_levels,cudaStream_t cuda_stream);
