@@ -221,28 +221,28 @@ bool AicpuOpKernelLoad::CacheBinaryFileToDevice(const uintptr_t &resource_id, st
     void *d_aicpu_data = nullptr;
     void *d_so_name = nullptr;
 
-    status = rtMalloc(&d_aicpu_data, aicpu_data_length, RT_MEMORY_HBM);
+    status = rtMallocHost(&d_aicpu_data, aicpu_data_length);
     if (status != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "Call rtMalloc failed, size:" << aicpu_data_length << ", ret = 0x" << status;
+      MS_LOG(ERROR) << "Call rtMallocHost failed, size:" << aicpu_data_length << ", ret = 0x" << status;
       return false;
     }
     allocated_mem->emplace_back(d_aicpu_data);
 
-    status = rtMalloc(&d_so_name, so_name.size(), RT_MEMORY_HBM);
+    status = rtMallocHost(&d_so_name, so_name.size());
     if (status != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "Call rtMalloc failed, size:" << so_name.size() << ", ret = 0x" << status;
+      MS_LOG(ERROR) << "Call rtMallocHost failed, size:" << so_name.size() << ", ret = 0x" << status;
       return false;
     }
     allocated_mem->emplace_back(d_so_name);
 
-    status = rtMemcpy(d_aicpu_data, aicpu_data_length, aicpu_data, aicpu_data_length, RT_MEMCPY_HOST_TO_DEVICE);
+    status = rtMemcpy(d_aicpu_data, aicpu_data_length, aicpu_data, aicpu_data_length, RT_MEMCPY_HOST_TO_HOST);
     if (status != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Call rtMemcpy failed, ret = 0x" << status;
       return false;
     }
 
     status = rtMemcpy(d_so_name, so_name.size(), reinterpret_cast<const void *>(so_name.c_str()), so_name.size(),
-                      RT_MEMCPY_HOST_TO_DEVICE);
+                      RT_MEMCPY_HOST_TO_HOST);
     if (status != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Call rtMemcpy failed, ret = 0x" << status;
       return false;
@@ -258,13 +258,13 @@ bool AicpuOpKernelLoad::CacheBinaryFileToDevice(const uintptr_t &resource_id, st
 
   void *args = nullptr;
   uint32_t args_size = sizeof(CustAicpuSoBuf) * v_cust_so.size();
-  status = rtMalloc(&args, args_size, RT_MEMORY_HBM);
+  status = rtMallocHost(&args, args_size);
   if (status != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call rtMalloc failed, size:" << args_size << ", ret = 0x" << status;
+    MS_LOG(ERROR) << "Call rtMallocHost failed, size:" << args_size << ", ret = 0x" << status;
     return false;
   }
   allocated_mem->emplace_back(args);
-  status = rtMemcpy(args, args_size, v_cust_so.data(), args_size, RT_MEMCPY_HOST_TO_DEVICE);
+  status = rtMemcpy(args, args_size, v_cust_so.data(), args_size, RT_MEMCPY_HOST_TO_HOST);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtMemcpy failed, ret = 0x" << status;
     return false;
@@ -275,14 +275,14 @@ bool AicpuOpKernelLoad::CacheBinaryFileToDevice(const uintptr_t &resource_id, st
   batch_cust_so.args = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args));
 
   uint32_t batch_args_size = sizeof(BatchLoadOpFromBufArgs);
-  status = rtMalloc(batch_args, batch_args_size, RT_MEMORY_HBM);
+  status = rtMallocHost(batch_args, batch_args_size);
   if (status != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call rtMalloc failed, size:" << batch_args_size << ", ret = 0x" << status;
+    MS_LOG(ERROR) << "Call rtMallocHost failed, size:" << batch_args_size << ", ret = 0x" << status;
     return false;
   }
   allocated_mem->emplace_back(*batch_args);
   status = rtMemcpy(*batch_args, batch_args_size, static_cast<void *>(&batch_cust_so), batch_args_size,
-                    RT_MEMCPY_HOST_TO_DEVICE);
+                    RT_MEMCPY_HOST_TO_HOST);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtMemcpy failed, ret = 0x" << status;
     return false;
@@ -352,9 +352,9 @@ void AicpuOpKernelLoad::FreeDeviceMemory() {
       if (mem == nullptr) {
         continue;
       }
-      auto rt_error = rtFree(mem);
+      auto rt_error = rtFreeHost(mem);
       if (rt_error != RT_ERROR_NONE) {
-        MS_LOG(EXCEPTION) << "Call rtFree failed, ret = 0x" << rt_error;
+        MS_LOG(EXCEPTION) << "Call rtFreeHost failed, ret = 0x" << rt_error;
       }
     }
   }
