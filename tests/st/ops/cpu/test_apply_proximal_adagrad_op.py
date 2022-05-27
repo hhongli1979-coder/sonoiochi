@@ -72,7 +72,28 @@ def test_apply_proximal_adagrad_op(data_type):
     np.testing.assert_allclose(mindspore_var_out, expect_var, rtol=error)
     np.testing.assert_allclose(mindspore_accum_out, expect_accum, rtol=error)
 
+def test_apply_proximal_adagrad_op_vmap():
+    apply_proximal_adagrad = P.ApplyProximalAdagrad()
+    var = Parameter(
+            Tensor(np.array([[[0.6, 0.4], [0.1, 0.5]],[[0.6, 0.4], [0.1, 0.5]]]).astype(np.float32)), name="var")
+    accum = Parameter(
+            Tensor(np.array([[[0.6, 0.5], [0.2, 0.6]],[[0.6, 0.5], [0.2, 0.6]]]).astype(np.float32)), name="accum")
+    grad = Tensor(np.array([[[0.3, 0.7], [0.1, 0.8]],[[0.3, 0.7], [0.1, 0.8]]]).astype(np.float32))
 
+    lr = Tensor(np.array([0.01, 0.01]).astype(np.float32))
+    l1 = Tensor(np.array([0.0, 0.0]).astype(np.float32))
+    l2 = Tensor(np.array([0.0, 0.0]).astype(np.float32))
+    x = F.sub(var, 0)                     # 【注意】执行一条无关的计算，排除设配初始化时间的影响
+    _pynative_executor.sync()
+
+    vmap_gatherd = vmap(apply_proximal_adagrad, in_axes=(0), out_axes=0)
+
+    # End to end vmap duration.
+    start_time = time.perf_counter()
+    _ = vmap_gatherd(var,accum,lr,l1,l2,grad)
+    _pynative_executor.sync()           # 【注意】PyNative保证结果执行完再执行之后的语句
+    end_time = time.perf_counter()
+    vmap_e2e_dur = end_time - start_time
 
 def test_vmap():
     """
