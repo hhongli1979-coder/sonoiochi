@@ -85,7 +85,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     if (std::is_same<T, half>::value) {
       work_size_list_.emplace_back(inner_size * sizeof(float));
       work_size_list_.emplace_back(out_size * sizeof(float));
-      work_size_list_.emplace_back(out_size / n_ * sizeof(float));
+      work_size_list_.emplace_back(out_size / k_cut_ * sizeof(float));
     }
     // int work_flag = CalShapesSizeInBytes<T>(workspace_shapes, WORKSPACE_NUM, kernel_name_, "workspace_shapes ",
     // &work_size_list_); if (work_flag == -1) {
@@ -149,6 +149,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
     std::cout << "========== GetDeviceAddress end==================" << std::endl;
     std::cout << "========== ===================n " << n_ << std::endl;
+    std::cout << "========== ===================kcut " << k_cut_ << std::endl;
     int outer_size = 1;
     for (int i = 0; i < static_cast<int>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];

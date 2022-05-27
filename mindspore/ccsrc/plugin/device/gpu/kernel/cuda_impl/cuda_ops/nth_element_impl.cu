@@ -188,8 +188,6 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
   __shared__ int watermark[1];
   __shared__ T ceil_K;
   __shared__ S ceil_V;
-  printf("========================================%d=============================================",
-         kNumWarps * warp_queue);
   T threadK[thread_queue];  // NOLINT
   S threadV[thread_queue];  // NOLINT
 
@@ -213,6 +211,7 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
                 const T init_K, T *nth_output, cudaStream_t stream) {
   // auto fun_pointer = static_cast<void (*)(T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND)>(&TopKBlock);
   // int maxbytes = 65536; // 64 KB
+  printf("=======k_cut=%d=====", k_cut);
   printf("=======outer_size=%d=====", outer_size);
   printf("=======inner_size=%d=====", inner_size);
   int block_num_limit = outer_size < 128 ? outer_size : 128;
@@ -238,6 +237,7 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   //   }
   // }
   for (int i = 0; i < outer_size; i++) {
+    printf("===index==%d",(i * k_cut + k_cut - 1))
     *(nth_output + i) = *(output + (i * k_cut + k_cut - 1));
   }
 }
