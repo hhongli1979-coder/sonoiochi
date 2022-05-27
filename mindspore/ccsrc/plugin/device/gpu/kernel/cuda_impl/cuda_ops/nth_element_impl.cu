@@ -208,49 +208,49 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 }
 
 
-template <>
-__global__ void TopKBlock(int outer_size, int inner_size, const double *input, double *output, int32_t *output_index,
-                          int32_t k_cut, const double init_K, double *nth_output) {
-  int thread_queue = 2;
-  int warp_queue = 128;
-  int block = 256;
-  bool is_descend = true;
-  if (k_cut <= 32) {
-    warp_queue = 32;
-    thread_queue = 1;
-  } else if (k_cut <= 64) {
-    warp_queue = 64;
-  } else if (k_cut <= 128) {
-  } else {
-    block = 1024;
-  }
-  constexpr int kNumWarps = threads_per_block / kWarpSize;
+// template <typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
+// __global__ void TopKBlock(int outer_size, int inner_size, const double *input, double *output, S *output_index, S k_cut,
+//                           const double init_K, double *nth_output) {
+//   // int thread_queue = 2;
+//   // int warp_queue = 128;
+//   // int block = 256;
+//   // bool is_descend = true;
+//   // if (k_cut <= 32) {
+//   //   warp_queue = 32;
+//   //   thread_queue = 1;
+//   // } else if (k_cut <= 64) {
+//   //   warp_queue = 64;
+//   // } else if (k_cut <= 128) {
+//   // } else {
+//   //   block = 1024;
+//   // }
+//   constexpr int kNumWarps = threads_per_block / kWarpSize;
 
-  __shared__ T shared_K[kNumWarps * warp_queue];
-  __shared__ S shared_V[kNumWarps * warp_queue];
-  __shared__ int watermark[1];
-  __shared__ T ceil_K;
-  __shared__ S ceil_V;
-  T threadK[thread_queue];  // NOLINT
-  S threadV[thread_queue];  // NOLINT
+//   __shared__ T shared_K[kNumWarps * warp_queue];
+//   __shared__ S shared_V[kNumWarps * warp_queue];
+//   __shared__ int watermark[1];
+//   __shared__ T ceil_K;
+//   __shared__ S ceil_V;
+//   T threadK[thread_queue];  // NOLINT
+//   S threadV[thread_queue];  // NOLINT
 
-  for (int t_idx = blockIdx.x * blockDim.x + threadIdx.x; t_idx < blockDim.x * outer_size;
-       t_idx += blockDim.x * gridDim.x) {
-    S k_prime = 0;
-    int outer_id = t_idx / blockDim.x;
-    ceil_K = -init_K;
-    ceil_V = -1;
-    watermark[0] = k_cut;
-    do {
-      TopKStep<T, S, warp_queue, thread_queue, threads_per_block, is_descend>(
-        outer_size, inner_size, input, output, output_index, k_cut, init_K, outer_id, shared_K, shared_V, watermark,
-        threadK, threadV, &ceil_K, &ceil_V, &k_prime);
-    } while (k_prime < k_cut);
-  }
-  for (int i = 0; i < outer_size; i++) {
-    nth_output[i] = output[i * k_cut + k_cut - 1];
-  }
-}
+//   for (int t_idx = blockIdx.x * blockDim.x + threadIdx.x; t_idx < blockDim.x * outer_size;
+//        t_idx += blockDim.x * gridDim.x) {
+//     S k_prime = 0;
+//     int outer_id = t_idx / blockDim.x;
+//     ceil_K = -init_K;
+//     ceil_V = -1;
+//     watermark[0] = k_cut;
+//     do {
+//       TopKStep<T, S, warp_queue, thread_queue, threads_per_block, is_descend>(
+//         outer_size, inner_size, input, output, output_index, k_cut, init_K, outer_id, shared_K, shared_V, watermark,
+//         threadK, threadV, &ceil_K, &ceil_V, &k_prime);
+//     } while (k_prime < k_cut);
+//   }
+//   for (int i = 0; i < outer_size; i++) {
+//     nth_output[i] = output[i * k_cut + k_cut - 1];
+//   }
+// }
 
 
 template <typename T, typename S>
@@ -260,13 +260,13 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER(256, 32, 2, true);
+    TOPK_HELPER(256, 32, 1, true);
   } else if (k_cut <= 64) {
-    TOPK_HELPER(256, 64, 3, true);
+    TOPK_HELPER(256, 64, 2, true);
   } else if (k_cut <= 128) {
-    TOPK_HELPER(256, 128, 3, true);
+    TOPK_HELPER(256, 128, 2, true);
   } else {
-    TOPK_HELPER(1024, 128, 3, true);
+    TOPK_HELPER(1024, 128, 2, true);
   }
   return;
 }
