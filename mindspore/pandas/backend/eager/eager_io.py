@@ -155,13 +155,13 @@ def _partition_numpy(input_array, index, columns, output_shape):
     return output_partitions
 
 
-def from_numpy(input_array, index, columns):
+def from_numpy(input_array, index, columns, dtype, copy):
     #TODO: remove the conditional after fixing all plasma and ray bugs
     if mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
         partitions = _partition_numpy(input_array, index, columns, mpd.config.partition_shape)
         output_frame = EagerFrame(partitions)
     else:
-        pandas_df = pandas.DataFrame(input_array, index=index, columns=columns)
+        pandas_df = pandas.DataFrame(input_array, index=index, columns=columns, dtype=dtype, copy=copy)
         partition = Partition.put(pandas_df, (0,0))
         output_frame = EagerFrame(np.array([[partition]])) #single partition
 
@@ -182,12 +182,12 @@ def from_pandas(pandas_df, container_type=pandas.DataFrame):
     return output_frame
 
 
-def create_backend_frame(data, index, columns, container_type=pandas.DataFrame):
+def create_backend_frame(data, index, columns, dtype, copy, container_type=pandas.DataFrame):
     if container_type == pandas.Series:
         if columns is not None:
             raise ValueError(f"No axis named {columns} for object type Series")
         else:
-            pandas_series = pandas.Series(data, index=index)
+            pandas_series = pandas.Series(data, index=index, dtype=dtype, copy=copy)
             return from_pandas(pandas_series, container_type=container_type)
     elif container_type == mpd.Parallel:
         if isinstance(data, list):
@@ -201,17 +201,17 @@ def create_backend_frame(data, index, columns, container_type=pandas.DataFrame):
             raise ("Error container type not known", container_type, type(data))
     else:
         if isinstance(data, np.ndarray):
-            return from_numpy(data, index=index, columns=columns)
+            return from_numpy(data, index=index, columns=columns, dtype=dtype, copy=copy)
         if isinstance(data, mpd.Series):
             if data.name is not None:
                 if lib.is_list_like(data.name):
                     raise TypeError(f"unhashable type: 'list'")
                 else:
                     columns = [data.name]
-            pandas_df = pandas.DataFrame(data, index=index, columns=columns)
+            pandas_df = pandas.DataFrame(data, index=index, columns=columns, dtype=dtype, copy=copy)
             return from_pandas(pandas_df)
         else:
-            pandas_df = pandas.DataFrame(data, index=index, columns=columns)
+            pandas_df = pandas.DataFrame(data, index=index, columns=columns, dtype=dtype, copy=copy)
             return from_pandas(pandas_df)
 
 

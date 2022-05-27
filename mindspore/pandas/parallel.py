@@ -25,13 +25,13 @@ import mindspore.pandas.compiler.list_factory as ff
 
 
 class Parallel(PlanOpMixin):
-    def __init__(self, backend_frame=None, index=None):
+    def __init__(self, backend_frame=None, index=None, dtype=None, copy=None):
         if backend_frame is not None:
             if type(backend_frame) in [BaseFrame, EagerFrame]:
                 self.backend_frame = backend_frame
             else:
                 from .compiler.query_compiler import QueryCompiler as qc
-                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, container_type=mpd.Parallel)
+                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, dtype=dtype, copy=copy, container_type=mpd.Parallel)
 
         if config.mode == 'lazy':
             from .compiler.query_plan import LogicalPlanBuilder as qc

@@ -644,8 +644,8 @@ class QueryCompiler:
         return mpd.DataFrame(pandas_frame)
 
     @classmethod
-    def create_backend_frame(cls, data, index, columns, container_type=pandas.DataFrame):
-        frame = BaseIO.create_backend_frame(data, index, columns, container_type)
+    def create_backend_frame(cls, data, index, columns, dtype, copy, container_type=pandas.DataFrame):
+        frame = BaseIO.create_backend_frame(data, index, columns,  dtype, copy, container_type)
         return frame
 
     @classmethod
