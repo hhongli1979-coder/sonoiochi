@@ -227,13 +227,13 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
   }
   printf("==========here is input=====");
   for(int i=0;i<outer_size * inner_size; i++){
-    printf("=======i=%d=====value=%f",i,*(input+i));
+    printf("=======i=%d=====value=%.12lf",i,*(input+i));
   }
   printf("=======outer_size=%d=====",outer_size);
   printf("=======inner_size=%d=====",inner_size);
   printf("==========here is output=====");
   for(int i=0;i<outer_size * k_cut; i++){
-    printf("=======i=%d=====value=%f",i,*(output+i));
+    printf("=======i=%d=====value=%.12lf",i,*(output+i));
   }
   for (int i = 0; i < outer_size; i++) {
       *(nth_output + i) = *(output + (i * k_cut + k_cut - 1));
