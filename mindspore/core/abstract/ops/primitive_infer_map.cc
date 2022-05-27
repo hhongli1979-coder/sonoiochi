@@ -52,6 +52,9 @@ PrimShapeDependMap &GetHostDependsMap() {
   // Registration directly by the host_depends map will be deprecated and
   // should be registered by the REGISTER_HOST_DEPENDS
   using ShapeSet = std::set<int64_t>;
+  using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
+  static const auto &kAdaptiveMaxPool3d = prim::kPrimAdaptiveMaxPool3d->name();
+  static const auto &kAdaptiveMaxPool3DGrad = prim::kPrimAdaptiveMaxPool3DGrad->name();
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
@@ -134,7 +137,9 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kExpand, ShapeSet{1}},
-                                         {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}}};
+                                         {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
+                                         {kAdaptiveMaxPool3d, ShapeSet{1}},
+                                         {kAdaptiveMaxPool3DGrad, ShapeSet{1}}};
   return host_depends;
 }
 
