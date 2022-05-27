@@ -208,50 +208,65 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 
 template <typename T, typename S>
 void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
-                const T init_K, T *nth_output, const int thread_queue_size, cudaStream_t stream) {
-  const int thread_queue_little_size = 1;
+                const T init_K, T *nth_output, bool is_8bytes, cudaStream_t stream) {
+  const int thread_queue_size_1 = 1;
+  const int thread_queue_size_2 = 2;
+  const int thread_queue_size_3 = 3;
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
-  if (k_cut <= 32) {
-    // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER(256, 32, thread_queue_little_size, true);
-  } else if (k_cut <= 64) {
-    TOPK_HELPER(256, 64, thread_queue_size, true);
-  } else if (k_cut <= 128) {
-    TOPK_HELPER(256, 128, thread_queue_size, true);
+  if (is_8bytes) {
+    if (k_cut <= 32) {
+      // num-threads-of-block, warp-queue-size, thread-queue-size
+      TOPK_HELPER(256, 32, thread_queue_size_1, true);
+    } else if (k_cut <= 64) {
+      TOPK_HELPER(256, 64, thread_queue_size_2, true);
+    } else if (k_cut <= 128) {
+      TOPK_HELPER(256, 128, thread_queue_size_2, true);
+    } else {
+      TOPK_HELPER(1024, 128, thread_queue_size_2, true);
+    }
   } else {
-    TOPK_HELPER(1024, 128, thread_queue_size, true);
+    if (k_cut <= 32) {
+      // num-threads-of-block, warp-queue-size, thread-queue-size
+      TOPK_HELPER(256, 32, thread_queue_size_2, true);
+    } else if (k_cut <= 64) {
+      TOPK_HELPER(256, 64, thread_queue_size_3, true);
+    } else if (k_cut <= 128) {
+      TOPK_HELPER(256, 128, thread_queue_size_3, true);
+    } else {
+      TOPK_HELPER(1024, 128, thread_queue_size_3, true);
+    }
   }
   return;
 }
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const half *input, int32_t k_cut,
                                          half *output, int *output_index, const half init_K, half *nth_output,
-                                         const int thread_queue_size, cudaStream_t stream);
+                                         bool is_8bytes, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const float *input, int32_t k_cut,
                                          float *output, int *output_index, const float init_K, float *nth_output,
-                                         const int thread_queue_size, cudaStream_t stream);
+                                         bool is_8bytes, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int8_t *input, int32_t k_cut,
                                          int8_t *output, int *output_index, const int8_t init_K, int8_t *nth_output,
-                                         const int thread_queue_size, cudaStream_t stream);
+                                         bool is_8bytes, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const uint16_t *input,
                                          int32_t k_cut, uint16_t *output, int *output_index, const uint16_t init_K,
-                                         uint16_t *nth_output, const int thread_queue_size, cudaStream_t stream);
+                                         uint16_t *nth_output, bool is_8bytes, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int16_t *input,
                                          int32_t k_cut, int16_t *output, int *output_index, const int16_t init_K,
-                                         int16_t *nth_output, const int thread_queue_size, cudaStream_t stream);
+                                         int16_t *nth_output, bool is_8bytes, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const uint8_t *input,
                                          int32_t k_cut, uint8_t *output, int *output_index, const uint8_t init_K,
-                                         uint8_t *nth_output, const int thread_queue_size, cudaStream_t stream);
+                                         uint8_t *nth_output, bool is_8bytes, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int32_t *input,
                                          int32_t k_cut, int32_t *output, int *output_index, const int32_t init_K,
-                                         int32_t *nth_output, const int thread_queue_size, cudaStream_t stream);
+                                         int32_t *nth_output, bool is_8bytes, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int64_t *input, int k_cut,
                                          int64_t *output, int *output_index, const int64_t init_K, int64_t *nth_output,
-                                         const int thread_queue_size, cudaStream_t stream);
+                                         bool is_8bytes, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const double *input, int k_cut,
                                          double *output, int *output_index, const double init_K, double *nth_output,
-                                         const int thread_queue_size, cudaStream_t stream);
+                                         bool is_8bytes, cudaStream_t stream);
