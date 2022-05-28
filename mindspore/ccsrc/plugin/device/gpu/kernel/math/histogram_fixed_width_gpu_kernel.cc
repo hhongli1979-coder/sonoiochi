@@ -54,12 +54,14 @@ bool HistogramFixedWidthGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                               const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::HistogramFixedWidth>(base_operator);
   kernel_name_ = kernel_ptr->name();
+  MS_LOG(INFO)<<"kernel_name_是"<<kernel_name_;
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
   if (!is_match) {
   MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_ptr;
   return false;}
   attr_ptr_->nbins = kernel_ptr->get_nbins();
+  MS_LOG(INFO)<<"初始化的nbins是"<<attr_ptr_->nbins_;
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
   Resize(base_operator, inputs, outputs);

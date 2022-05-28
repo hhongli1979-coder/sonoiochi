@@ -28,7 +28,6 @@
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/histogram_fixed_width_helper.h"
 
-
 namespace mindspore{
 namespace kernel{
 class HistogramFixedWidthGpuKernelMod:public NativeGpuKernelMod{
