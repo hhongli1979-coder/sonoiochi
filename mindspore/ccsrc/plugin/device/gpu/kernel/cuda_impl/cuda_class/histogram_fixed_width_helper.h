@@ -86,6 +86,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     int32_t *output_ptr = nullptr;
     T *levels_ptr = nullptr;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_x_ptr);
+    MS_LOG(WARNING)<<"flag is "<<flag;
     if (flag != 0) {
       return flag;
     }
@@ -93,10 +94,10 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
+    MS_LOG(WARNING)<<"input_range_ptr is "<<input_range_ptr;
+    MS_LOG(WARNING)<<"input_x_ptr[0] is "<<input_range_ptr[0];
+    MS_LOG(WARNING)<<"input_range_ptr[0] is "<<input_range_ptr[0];
 
-    // MS_LOG(WARNING)<<"input_range_ptr[0] is "<<input_range_ptr[0];
-
-    MS_LOG(WARNING)<<"input_range_ptr[0] is "<<*input_range_ptr;
 
     // 首要任务读到range的值，应该是这边有问题
     T *h_range_ptr = nullptr;
