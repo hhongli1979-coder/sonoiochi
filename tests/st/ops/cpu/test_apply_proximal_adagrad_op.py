@@ -76,7 +76,7 @@ def test_apply_proximal_adagrad_op(data_type):
 
 
 class AdgradNetVmap(nn.Cell):
-   def __init__(self, net):
+    def __init__(self, net):
         super(AdgradNetVmap, self).__init__()
         self.net = net
         self.var = Parameter(
@@ -98,7 +98,7 @@ def test_apply_proximal_adagrad_op_vmap():
     lr = Tensor(np.array([0.01, 0.01]).astype(np.float32))
     l1 = Tensor(np.array([0.0, 0.0]).astype(np.float32))
     l2 = Tensor(np.array([0.0, 0.0]).astype(np.float32))
-    x = F.sub(var, 0)                     # 【注意】执行一条无关的计算，排除设配初始化时间的影响
+    x = F.sub(lr, 0)                     # 【注意】执行一条无关的计算，排除设配初始化时间的影响
     _pynative_executor.sync()
 
     vmap_agrad = AdgradNetVmap(cal_adagrad)
@@ -111,94 +111,94 @@ def test_apply_proximal_adagrad_op_vmap():
     vmap_e2e_dur = end_time - start_time
 
 
-def test_vmap():
-    """
-    Feature: Bitwise cpu kernel.
-    Description: test the rightness of Bitwise vmap feature.
-    Expectation: Success.
-    """
+# def test_vmap():
+#     """
+#     Feature: Bitwise cpu kernel.
+#     Description: test the rightness of Bitwise vmap feature.
+#     Expectation: Success.
+#     """
 
-    def cal_gatherd(x, dim, index):
-        return P.GatherD()(x, dim, index)
+#     def cal_gatherd(x, dim, index):
+#         return P.GatherD()(x, dim, index)
 
-    x = Tensor(np.array([[[1, 2], [3, 4]], [[1, 2], [3, 4]], [
-               [1, 2], [3, 4]]]).astype(np.int32))
-    y = Tensor(np.array([[[0, 0], [1, 0]], [[0, 0], [1, 0]], [
-               [0, 0], [1, 0]]]).astype(np.int32))
-    gather_dim = 1
+#     x = Tensor(np.array([[[1, 2], [3, 4]], [[1, 2], [3, 4]], [
+#                [1, 2], [3, 4]]]).astype(np.int32))
+#     y = Tensor(np.array([[[0, 0], [1, 0]], [[0, 0], [1, 0]], [
+#                [0, 0], [1, 0]]]).astype(np.int32))
+#     gather_dim = 1
 
-    x = F.sub(x, 0)                     # 【注意】执行一条无关的计算，排除设配初始化时间的影响
-    _pynative_executor.sync()
+#     x = F.sub(x, 0)                     # 【注意】执行一条无关的计算，排除设配初始化时间的影响
+#     _pynative_executor.sync()
 
-    vmap_gatherd = vmap(cal_gatherd, in_axes=(0, None, 0), out_axes=0)
+#     vmap_gatherd = vmap(cal_gatherd, in_axes=(0, None, 0), out_axes=0)
 
-    # End to end vmap duration.
-    start_time = time.perf_counter()
-    _ = vmap_gatherd(x, gather_dim,  y)
-    _pynative_executor.sync()           # 【注意】PyNative保证结果执行完再执行之后的语句
-    end_time = time.perf_counter()
-    vmap_e2e_dur = end_time - start_time
+#     # End to end vmap duration.
+#     start_time = time.perf_counter()
+#     _ = vmap_gatherd(x, gather_dim,  y)
+#     _pynative_executor.sync()           # 【注意】PyNative保证结果执行完再执行之后的语句
+#     end_time = time.perf_counter()
+#     vmap_e2e_dur = end_time - start_time
 
-    # Pure vmap execute duration.
-    start_time = time.perf_counter()
-    outputs = vmap_gatherd(x, gather_dim,  y)
-    _pynative_executor.sync()
-    end_time = time.perf_counter()
-    vmap_dur = end_time - start_time
+#     # Pure vmap execute duration.
+#     start_time = time.perf_counter()
+#     outputs = vmap_gatherd(x, gather_dim,  y)
+#     _pynative_executor.sync()
+#     end_time = time.perf_counter()
+#     vmap_dur = end_time - start_time
 
-    # Pure vmap average execute duration of 100 times.
-    # vmap_durs = []
-    # repeat_time = 100
-    # for i in range(repeat_time):
-    #     start_time = time.perf_counter()
-    #     outputs = vmap_gatherd(x, gather_dim,  y)
-    #     _pynative_executor.sync()
-    #     if i > 0:
-    #         end_time = time.perf_counter()
-    #          vmap_durs.append(end_time - start_time)
-    #
-    # vmap_dur_avg = sum(vmap_durs)/len(vmap_durs)
+#     # Pure vmap average execute duration of 100 times.
+#     # vmap_durs = []
+#     # repeat_time = 100
+#     # for i in range(repeat_time):
+#     #     start_time = time.perf_counter()
+#     #     outputs = vmap_gatherd(x, gather_dim,  y)
+#     #     _pynative_executor.sync()
+#     #     if i > 0:
+#     #         end_time = time.perf_counter()
+#     #          vmap_durs.append(end_time - start_time)
+#     #
+#     # vmap_dur_avg = sum(vmap_durs)/len(vmap_durs)
 
-    # 【注意】由于Vmap特性在PyNative模式下基于ms_function实现，统一基准，for循环实现也基于ms_function
-    @ms_function
-    def manually_batched(xs, dim, ws):
-        output = []
-        for i in range(xs.shape[0]):
-            output.append(cal_gatherd(xs[i], dim, ws[i]))
-        return F.stack(output)
+#     # 【注意】由于Vmap特性在PyNative模式下基于ms_function实现，统一基准，for循环实现也基于ms_function
+#     @ms_function
+#     def manually_batched(xs, dim, ws):
+#         output = []
+#         for i in range(xs.shape[0]):
+#             output.append(cal_gatherd(xs[i], dim, ws[i]))
+#         return F.stack(output)
 
-    # End to end for-loop duration.
-    start_time = time.perf_counter()
-    _ = manually_batched(x, gather_dim, y)
-    _pynative_executor.sync()
-    end_time = time.perf_counter()
-    manual_e2e_dur = end_time - start_time
+#     # End to end for-loop duration.
+#     start_time = time.perf_counter()
+#     _ = manually_batched(x, gather_dim, y)
+#     _pynative_executor.sync()
+#     end_time = time.perf_counter()
+#     manual_e2e_dur = end_time - start_time
 
-    # Pure for-loop execute duration.
-    start_time = time.perf_counter()
-    expect = manually_batched(x, gather_dim, y)
-    _pynative_executor.sync()
-    end_time = time.perf_counter()
-    manual_dur = end_time - start_time
+#     # Pure for-loop execute duration.
+#     start_time = time.perf_counter()
+#     expect = manually_batched(x, gather_dim, y)
+#     _pynative_executor.sync()
+#     end_time = time.perf_counter()
+#     manual_dur = end_time - start_time
 
-    # Pure for-loop average execute duration of 100 times.
-    # manual_durs = []
-    # for i in range(repeat_time):
-    #     start_time = time.perf_counter()
-    #     expect = manually_batched(x, gather_dim, y)
-    #     _pynative_executor.sync()
-    #     if i > 0:
-    #         end_time = time.perf_counter()
-    #         manual_durs.append(end_time - start_time)
-    #
-    # manual_dur_avg = sum(manual_durs)/len(manual_durs)
+#     # Pure for-loop average execute duration of 100 times.
+#     # manual_durs = []
+#     # for i in range(repeat_time):
+#     #     start_time = time.perf_counter()
+#     #     expect = manually_batched(x, gather_dim, y)
+#     #     _pynative_executor.sync()
+#     #     if i > 0:
+#     #         end_time = time.perf_counter()
+#     #         manual_durs.append(end_time - start_time)
+#     #
+#     # manual_dur_avg = sum(manual_durs)/len(manual_durs)
 
-    assert manual_dur >= vmap_dur
-       assert np.allclose(outputs.asnumpy(), expect.asnumpy())
-    print("Manual end to end perf: {}, execution perf: {}".format(
-        manual_e2e_dur, manual_dur))
-    print("Vmap end to end perf: {}, execution perf: {}".format(
-        vmap_e2e_dur, vmap_dur))
+#     assert manual_dur >= vmap_dur
+#        assert np.allclose(outputs.asnumpy(), expect.asnumpy())
+#     print("Manual end to end perf: {}, execution perf: {}".format(
+#         manual_e2e_dur, manual_dur))
+#     print("Vmap end to end perf: {}, execution perf: {}".format(
+#         vmap_e2e_dur, vmap_dur))
 
-    # Manual end to end perf: 0.18531527000232018, execution perf: 0.0005640182999923127
-    # Vmap end to end perf: 0.1242639500014775, execution perf: 0.0003439396968675246
+#     # Manual end to end perf: 0.18531527000232018, execution perf: 0.0005640182999923127
+#     # Vmap end to end perf: 0.1242639500014775, execution perf: 0.0003439396968675246
