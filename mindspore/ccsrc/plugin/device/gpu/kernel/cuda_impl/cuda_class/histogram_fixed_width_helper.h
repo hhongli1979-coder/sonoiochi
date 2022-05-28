@@ -118,7 +118,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
-    
+
     // flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &levels_ptr);
     // if (flag != 0) {
     //   return flag;
@@ -145,9 +145,9 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
 
     // call cuda kernel
     // call cuda kernel
-    printf("input_range_ptr[0] is %f ",static_cast<double>(input_range_ptr[0]));
+    // printf("input_range_ptr[0] is %f ",static_cast<double>(input_range_ptr[0]));
 
-    MS_LOG(WARNING)<<"pass and wrong "<<inputx_num_;
+    // MS_LOG(WARNING)<<"pass and wrong "<<inputx_num_;
 
     CalHistogramFixedWidth(inputx_num_,input_x_ptr, input_range_ptr, output_ptr,nbins_,reinterpret_cast<cudaStream_t>(cuda_stream));
 
