@@ -54,15 +54,13 @@ def get_apply_proximal_adagrad_rule(prim, axis_size):
                            "axis of `accum` is not None. The execution order of "
                            "operator `{}` cannot be guaranteed.".format(prim_name))
 
-        var = _bdim_at_front(var, var_dim, axis_size)
-        accum = _bdim_at_front(accum, accum_dim, axis_size)
         lr = _bdim_at_front(lr, lr_dim, axis_size)
         l1 = _bdim_at_front(l1, l1_dim, axis_size)
         l2 = _bdim_at_front(l2, l2_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
         out = prim(var, accum, lr, l1, l2, grad, u_monad)
-        return out
+        return (out, 0)
 
     return vmap_rule
 
