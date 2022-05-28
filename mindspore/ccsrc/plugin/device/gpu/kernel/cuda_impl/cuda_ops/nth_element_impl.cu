@@ -24,14 +24,14 @@
 
 const int kMaxQueue = 128;
 
-#define TOPK_HELPER_FLOAT(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                  \
+#define TOPK_HELPER_FLOAT(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                            \
   do {                                                                                                            \
     SpecialNthElement<float, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>                                \
       <<<block_num_limit, BLOCK, 0, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K, \
                                               nth_output);                                                        \
   } while (0)
 
-#define TOPK_HELPER_HALF(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                  \
+#define TOPK_HELPER_HALF(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                             \
   do {                                                                                                            \
     SpecialNthElement<half, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>                                 \
       <<<block_num_limit, BLOCK, 0, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K, \
@@ -243,7 +243,7 @@ template <typename T>
 void NthElement(const int outer_size, const int inner_size, const T *input, int32_t k_cut, T *output,
                 int32_t *output_index, const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
   int n = inner_size - k_cut;
-  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
+  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(
     outer_size, inner_size, input, output, n);
   return;
 }
