@@ -50,6 +50,7 @@ void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range
 template <typename T>
 void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
                             const int32_t nbins, cudaStream_t cuda_stream) {
+  printf("range[0] is %f ",static_cast<double>(range[0]));
   HistogramFixedWidthKernel(inputx_num,inputx,inputrange,outputs,nbins,cuda_stream);
   return;
 }
