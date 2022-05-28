@@ -144,7 +144,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       outer_size *= input_shape_[i];
     }
 
-    int inner_size = input_shape_[input_shape_.size() - 1];
+    const int inner_size = input_shape_[input_shape_.size() - 1];
     std::cout << "========== ===================inner_size " << inner_size << std::endl;
     std::cout << "========== ===================outer_size " << outer_size << std::endl;
     std::cout << "========== ===================before cuda " << std::endl;
