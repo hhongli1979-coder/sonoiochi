@@ -86,7 +86,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     int32_t *output_ptr = nullptr;
     T *levels_ptr = nullptr;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_x_ptr);
-    MS_LOG(WARNING)<<"flag is "<<flag;
     if (flag != 0) {
       return flag;
     }
@@ -95,48 +94,44 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
     MS_LOG(WARNING)<<"input_range_ptr is "<<input_range_ptr;
-    MS_LOG(WARNING)<<"input_x_ptr[0] is "<<input_x_ptr[0];
-    MS_LOG(WARNING)<<"input_range_ptr[0] is "<<input_range_ptr[0];
-
-
     // 首要任务读到range的值，应该是这边有问题
-    T *h_range_ptr = nullptr;
+    // T *h_range_ptr = nullptr;
 
-    auto a = cudaMemcpyAsync(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost,reinterpret_cast<cudaStream_t>(cuda_stream));
+    // auto a = cudaMemcpyAsync(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost,reinterpret_cast<cudaStream_t>(cuda_stream));
     
-    MS_LOG(WARNING)<<"copy out "<<a;
+    // MS_LOG(WARNING)<<"copy out "<<a;
 
-    if(a!=0){
-      return a; 
-    }
+    // if(a!=0){
+    //   return a; 
+    // }
 
-    MS_LOG(WARNING)<<"h_range_ptr[0] is "<<h_range_ptr[0];
-    MS_LOG(WARNING)<<"h_range_ptr[1] is "<<h_range_ptr[1];
+    // MS_LOG(WARNING)<<"h_range_ptr[0] is "<<h_range_ptr[0];
+    // MS_LOG(WARNING)<<"h_range_ptr[1] is "<<h_range_ptr[1];
 
-    if(h_range_ptr[0]>=h_range_ptr[1]){
-      MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
-      return -1;      
-    }
-    flag = GetDeviceAddress<int32_t>(output_ptrs, 0, kernel_name_, &output_ptr);
-    if (flag != 0) {
-      return flag;
-    }
-    flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &levels_ptr);
-    if (flag != 0) {
-      return flag;
-    }
+    // if(h_range_ptr[0]>=h_range_ptr[1]){
+    //   MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
+    //   return -1;      
+    // }
+    // flag = GetDeviceAddress<int32_t>(output_ptrs, 0, kernel_name_, &output_ptr);
+    // if (flag != 0) {
+    //   return flag;
+    // }
+    // flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &levels_ptr);
+    // if (flag != 0) {
+    //   return flag;
+    // }
 
-    d_levels_ = std::vector<T>(level_size_);
-    const double step = static_cast<double>(h_range_ptr[1]-h_range_ptr[0]) / static_cast<double>(nbins_);
-    d_levels_[0]=std::numeric_limits<T>::lowest();
-    for (int i = 1; i < nbins_; i++) {d_levels_[i] =static_cast<T>(static_cast<double>(h_range_ptr[0]) + step * i);}
-    d_levels_[nbins_] = std::numeric_limits<T>::max();
+    // d_levels_ = std::vector<T>(level_size_);
+    // const double step = static_cast<double>(h_range_ptr[1]-h_range_ptr[0]) / static_cast<double>(nbins_);
+    // d_levels_[0]=std::numeric_limits<T>::lowest();
+    // for (int i = 1; i < nbins_; i++) {d_levels_[i] =static_cast<T>(static_cast<double>(h_range_ptr[0]) + step * i);}
+    // d_levels_[nbins_] = std::numeric_limits<T>::max();
 
-    for (int i = 0; i<nbins_; i++)
-      MS_LOG(WARNING)<<"d_levels_ is "<<d_levels_[i];
+    // for (int i = 0; i<nbins_; i++)
+    //   MS_LOG(WARNING)<<"d_levels_ is "<<d_levels_[i];
 
 
-    cudaMemcpyAsync(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice,reinterpret_cast<cudaStream_t>(cuda_stream));
+    // cudaMemcpyAsync(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice,reinterpret_cast<cudaStream_t>(cuda_stream));
 
     int inputx_num_ = 1;
     for (int64_t i = input_x_shape_.size() - 1; i >= 0; i--) {
@@ -146,7 +141,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     MS_LOG(WARNING)<<"inputx_num_ is "<<inputx_num_;
 
     // call cuda kernel
-    CalHistogramFixedWidth(inputx_num_,input_x_ptr,levels_ptr,output_ptr,level_size_,reinterpret_cast<cudaStream_t>(cuda_stream));
+    CalHistogramFixedWidth(inputx_num_,input_x_ptr, input_range_ptr, output_ptr,nbins_,reinterpret_cast<cudaStream_t>(cuda_stream));
 
     return 0;
   }
