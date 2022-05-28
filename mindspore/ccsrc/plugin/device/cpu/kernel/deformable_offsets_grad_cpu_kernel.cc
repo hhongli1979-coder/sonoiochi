@@ -86,11 +86,23 @@ struct OffsetIndex {
   size_t offset_j;
   size_t offset_i;
   size_t n_i;
+
+  std::string ToString() const {
+    std::ostringstream buffer;
+    buffer << "offset_j:" << offset_j << "\n";
+    buffer << "offset_i:" << offset_i << "\n";
+    buffer << "kernel_j:" << kernel_j << "\n";
+    buffer << "kernel_i:" << kernel_i << "\n";
+    buffer << "deformable_group_i:" << deformable_group_i << "\n";
+    buffer << "n_i:" << n_i << "\n";
+    return buffer.str();
+  }
 };
 }  // namespace
 
 template <typename T>
 void MsAtomicAdd(T *output_grad_x, size_t output_grad_base_pos, T added_value) {
+  std::cout << "Add output grad_x,index:" << output_grad_base_pos << ",added_value:" << added_value << std::endl;
   output_grad_x[output_grad_base_pos] += added_value;
 }
 
@@ -98,48 +110,77 @@ std::mutex mutex_;
 template <typename T>
 void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStride &offset_stride,
                                 const GradStride &grad_stride, const DeformableOffsetGradDims &dims, T *input_x,
-                                T *input_offset, T *input_grad, T *output_grad_x, T *output_grad_offset) {
+                                T *input_offset, T *input_grad, T *output_grad_x, T *output_grad_offset, size_t index = 0) {
+  std::cout << "====================================="<< index << "======================================================="
+            << std::endl;
+  std::cout << "Offset_index:"
+            << "\n"
+            << offset_index.ToString();
   size_t offset_index_i =
     offset_index.n_i * offset_stride.n_stride +
     offset_index.deformable_group_i * offset_stride.deformable_group_stride +
     offset_index.kernel_i * offset_stride.kernel_h_stride + offset_index.kernel_j * offset_stride.kernel_w_stride +
     offset_index.offset_i * offset_stride.offset_h_stride + offset_index.offset_j * offset_stride.offset_w_stride;
-
+  std::cout << "offset_index_i:" << offset_index_i << std::endl;
   size_t offset_index_j = offset_index_i + offset_stride.position_stride;
+  std::cout << "offset_index_j:" << offset_index_j << std::endl;
   size_t offset_index_weight = offset_index_i + 2 * offset_stride.position_stride;
+  std::cout << "offset_index_weight:" << offset_index_weight << std::endl;
   float offset_i = static_cast<float>(input_offset[offset_index_i]);
   float offset_j = static_cast<float>(input_offset[offset_index_j]);
   float scale_weight = static_cast<float>(input_offset[offset_index_weight]);
+  std::cout << "offset_i:" << offset_i << std::endl;
+  std::cout << "offset_j:" << offset_j << std::endl;
+  std::cout << "scale_weight:" << scale_weight << std::endl;
 
   float ceil_offset_i = ceilf(offset_i);
   float ceil_offset_j = ceilf(offset_j);
   float floor_offset_i = ceil_offset_i - 1;
   float floor_offset_j = ceil_offset_j - 1;
+  std::cout << "ceil_offset_i:" << ceil_offset_i << "\n"
+            << "ceil_offset_j:" << ceil_offset_j << "\n"
+            << "floor_offset_i:" << floor_offset_i << "\n"
+            << "floor_offset_j:" << floor_offset_j << "\n";
   size_t input_i = offset_index.offset_i * dims.stride_h - dims.pad_top + offset_index.kernel_i * dims.dilation_h;
   size_t input_j = offset_index.offset_j * dims.stride_w - dims.pad_left + offset_index.kernel_j * dims.dilation_w;
+  std::cout << "input_i:" << input_j << ",input_j:" << input_j;
   float floor_i = input_i + floor_offset_i;
   float floor_j = input_j + floor_offset_j;
   float ceil_i = input_i + ceil_offset_i;
   float ceil_j = input_j + ceil_offset_j;
+  std::cout << "\nfloor_i:" << floor_i << "\n"
+            << "floor_j:" << floor_j << "\n"
+            << "ceil_i:" << ceil_i << "\n"
+            << "ceil_j:" << ceil_j << "\n";
 
   float ceil_weight_i = offset_i + 1 - ceil_offset_i;
   float ceil_weight_j = offset_j + 1 - ceil_offset_j;
   float floor_weight_i = 1 - ceil_weight_i;
   float floor_weight_j = 1 - ceil_weight_j;
+  std::cout << "\nceil_weight_i:" << ceil_weight_i << "\n"
+            << "ceil_weight_j:" << ceil_weight_j << "\n"
+            << "floor_weight_i:" << floor_weight_i << "\n"
+            << "floor_weight_j:" << floor_weight_j << "\n";
 
   float floor_floor_weight = floor_weight_i * floor_weight_j;
   float ceil_floor_weight = ceil_weight_i * floor_weight_j;
   float floor_ceil_weight = floor_weight_i * ceil_weight_j;
   float ceil_ceil_weight = ceil_weight_i * ceil_weight_j;
+  std::cout << "\nfloor_floor_weight:" << floor_floor_weight << "\n"
+            << "ceil_floor_weight:" << ceil_floor_weight << "\n"
+            << "floor_ceil_weight:" << floor_ceil_weight << "\n"
+            << "ceil_ceil_weight:" << ceil_ceil_weight << "\n";
 
   size_t input_grad_base_pos =
     offset_index.n_i * grad_stride.n_stride + offset_index.offset_i * grad_stride.offset_h_stride +
     offset_index.offset_j * grad_stride.offset_w_stride + offset_index.kernel_i * grad_stride.kernel_h_stride +
     offset_index.kernel_j * grad_stride.kernel_w_stride +
     offset_index.deformable_group_i * grad_stride.deformable_group_stride;
+  std::cout << "input_grad_base_pos:" << input_grad_base_pos << std::endl;
 
   size_t output_grad_base_pos =
     offset_index.n_i * grad_stride.n_stride + offset_index.deformable_group_i * grad_stride.deformable_group_stride;
+  std::cout << "output_grad_base_pos:" << input_grad_base_pos << std::endl;
 
   bool floor_floor_valid = false;
   bool ceil_floor_valid = false;
@@ -167,7 +208,10 @@ void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStr
     float grad =
       static_cast<float>(input_grad[input_grad_base_pos + channel * grad_stride.deformable_group_channel_stride]);
     float grad_scale = grad * scale_weight;
+    std::cout << "grad_scale_index:" << input_grad_base_pos + channel * grad_stride.deformable_group_channel_stride
+              << ",grad_scale:" << grad_scale << std::endl;
     float tmp_output_grad_pos = output_grad_base_pos + channel * grad_stride.deformable_group_channel_stride;
+    std::cout << "tmp_output_grad_pos:" << tmp_output_grad_pos << "\n";
     float floor_floor_value = 0;
     float ceil_floor_value = 0;
     float floor_ceil_value = 0;
@@ -177,6 +221,7 @@ void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStr
     if (floor_floor_valid) {
       output_grad_pos =
         tmp_output_grad_pos + floor_i * grad_stride.kernel_h_stride + floor_j * grad_stride.kernel_w_stride;
+      std::cout << "floor_floor_valid output_grad_pos:" << output_grad_pos << "\n";
       floor_floor_value = static_cast<float>(input_x[output_grad_pos]);
       MsAtomicAdd(output_grad_x, output_grad_pos, static_cast<T>(grad_scale * floor_floor_weight));
     }
@@ -184,6 +229,7 @@ void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStr
     if (ceil_floor_valid) {
       output_grad_pos =
         tmp_output_grad_pos + ceil_i * grad_stride.kernel_h_stride + floor_j * grad_stride.kernel_w_stride;
+      std::cout << "ceil_floor_valid output_grad_pos:" << output_grad_pos << "\n";
       ceil_floor_value = static_cast<float>(input_x[output_grad_pos]);
       MsAtomicAdd(output_grad_x, output_grad_pos, static_cast<T>(grad_scale * ceil_floor_weight));
     }
@@ -191,6 +237,7 @@ void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStr
     if (floor_ceil_valid) {
       output_grad_pos =
         tmp_output_grad_pos + floor_i * grad_stride.kernel_h_stride + ceil_j * grad_stride.kernel_w_stride;
+      std::cout << "floor_ceil_valid output_grad_pos:" << output_grad_pos << "\n";
       floor_ceil_value = static_cast<float>(input_x[output_grad_pos]);
       MsAtomicAdd(output_grad_x, output_grad_pos, static_cast<T>(grad_scale * floor_ceil_weight));
     }
@@ -198,6 +245,7 @@ void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStr
     if (ceil_ceil_valid) {
       output_grad_pos =
         tmp_output_grad_pos + ceil_i * grad_stride.kernel_h_stride + ceil_j * grad_stride.kernel_w_stride;
+      std::cout << "ceil_ceil_valid output_grad_pos:" << output_grad_pos << "\n";
       ceil_ceil_value = static_cast<float>(input_x[output_grad_pos]);
       MsAtomicAdd(output_grad_x, output_grad_base_pos, static_cast<T>(grad_scale * ceil_ceil_weight));
     }
@@ -210,6 +258,10 @@ void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStr
             ceil_ceil_value * ceil_weight_i;
     output_grad_offset[offset_index_j] += static_cast<T>(delta * grad_scale);
 
+    std::cout << "floor_floor_value:" << floor_floor_value << "\n";
+    std::cout << "ceil_floor_value:" << ceil_floor_value << "\n";
+    std::cout << "floor_ceil_value:" << floor_ceil_value << "\n";
+    std::cout << "ceil_ceil_value:" << ceil_ceil_value << "\n";
     delta = (floor_floor_value * floor_floor_weight + ceil_floor_value * ceil_floor_weight +
              floor_ceil_value * floor_ceil_weight + ceil_ceil_value * ceil_ceil_weight) *
             grad;
@@ -256,10 +308,11 @@ void DeformableOffsetsGradCpuKernelMod::DeformableOffsetGradNHWCKernel(size_t nu
       offset_index.n_i = tmp / dims.offset_h;
 
       DeformableOffsetGradKernel(offset_index, offset_stride, grad_stride, dims, input_x, input_offset, input_grad,
-                                 output_grad_x, output_grad_offset);
+                                 output_grad_x, output_grad_offset, index);
     }
   };
-  ParallelLaunchAutoSearch(task, num_kernels, this, &parallel_search_info_, pool_);
+  task(0, num_kernels);
+  // ParallelLaunchAutoSearch(task, num_kernels, this, &parallel_search_info_, pool_);
 }
 
 template <typename T>
@@ -302,10 +355,11 @@ void DeformableOffsetsGradCpuKernelMod::DeformableOffsetGradNCHWKernel(size_t nu
       offset_index.n_i = tmp / dims.deformable_group;
 
       DeformableOffsetGradKernel(offset_index, offset_stride, grad_stride, dims, input_x, input_offset, input_grad,
-                                 output_grad_x, output_grad_offset);
+                                 output_grad_x, output_grad_offset,index);
     }
   };
-  ParallelLaunchAutoSearch(task, num_kernels, this, &parallel_search_info_, pool_);
+  task(0, num_kernels);
+  //ParallelLaunchAutoSearch(task, num_kernels, this, &parallel_search_info_, pool_);
 }
 
 bool DeformableOffsetsGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
@@ -320,16 +374,15 @@ bool DeformableOffsetsGradCpuKernelMod::Init(const BaseOperatorPtr &base_operato
     return false;
   }
   GetDataFormat();
-  GetDataType(inputs);
-  SetDims(base_operator, inputs, outputs);
-  if (data_type_ == TypeId::kNumberTypeFloat16) {
-    InitSizeLists<float16>(inputs, outputs);
-  } else if (data_type_ == TypeId::kNumberTypeFloat32) {
-    InitSizeLists<float>(inputs, outputs);
-  } else {
-    MS_LOG(ERROR) << "Unsupported data type:" << data_type_;
-    return false;
-  }
+  //  GetDataType(inputs);
+  //  if (data_type_ == TypeId::kNumberTypeFloat16) {
+  //    InitSizeLists<float16>(inputs, outputs);
+  //  } else if (data_type_ == TypeId::kNumberTypeFloat32) {
+  //    InitSizeLists<float>(inputs, outputs);
+  //  } else {
+  //    std::cout << "Unsupported data type:" << data_type_;
+  //    return false;
+  //  }
 
   return true;
 }
@@ -350,7 +403,9 @@ bool DeformableOffsetsGradCpuKernelMod::LaunchKernel(const std::vector<kernel::A
   auto *input_offset = reinterpret_cast<T *>(inputs[kOffsetIndex]->addr);
   auto *output_grad_x = reinterpret_cast<T *>(outputs[kGradXIndex]->addr);
   auto output_grad_offset = reinterpret_cast<T *>(outputs[kGradOffsetIndex]->addr);
+  std::cout << "Format :" << data_format_ << std::endl;
   if (data_format_ == kOpFormat_NCHW) {
+
     DeformableOffsetGradNCHWKernel<T>(num_kernels, dims_, input_x, input_offset, input_grad, output_grad_x,
                                       output_grad_offset);
   } else {
@@ -377,8 +432,8 @@ int DeformableOffsetsGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operat
     return ret;
   }
   if (input_size_list_.size() != kInputNum || output_size_list_.size() != kOutputNum) {
-    MS_LOG(ERROR) << kernel_name_ << " resize : input and output size should be " << kInputNum << " and " << kOutputNum
-                  << ", but get " << input_size_list_.size() << " and " << output_size_list_.size();
+    std::cout << kernel_name_ << " resize : input and output size should be " << kInputNum << " and " << kOutputNum
+              << ", but get " << input_size_list_.size() << " and " << output_size_list_.size();
     return KRET_RESIZE_FAILED;
   }
   SetDims(base_operator, inputs, outputs);

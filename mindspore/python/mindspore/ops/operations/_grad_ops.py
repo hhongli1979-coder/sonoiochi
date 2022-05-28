@@ -2716,7 +2716,7 @@ class DeformableOffsetsGrad(Primitive):
         self.strides = _check_positive_int_or_tuple('strides', strides, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('strides', self.strides)
 
-        self.pads = _check_positive_int_or_tuple('pads', pads, self.name, allow_four=True, ret_four=True)
+        self.pads = pads
         self.add_prim_attr('pads', self.pads)
 
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name, allow_four=True,
