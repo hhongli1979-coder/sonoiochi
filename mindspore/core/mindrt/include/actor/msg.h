@@ -78,6 +78,11 @@ class MessageBase {
   AID to;
   std::string name;
   std::string body;
+
+  // The raw bytes of data to be sent and the length of data.
+  void *data;
+  size_t size;
+
   Type type;
 };
 }  // namespace mindspore
