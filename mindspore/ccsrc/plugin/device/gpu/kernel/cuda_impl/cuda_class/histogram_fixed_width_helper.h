@@ -60,12 +60,14 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return out_flag;
     }
     is_null_input_ = (inp_flag == 1 || out_flag == 1);
-    
+    MS_LOG(WARNING)<<"help's input_shapes is "<<input_shapes;
+    MS_LOG(WARNING)<<"help's output_shapes is "<<output_shapes;
     input_x_shape_ = input_shapes[0];
     input_range_shape_ = input_shapes[1];
+    MS_LOG(WARNING)<<"help's input_range_shape_ is "<<input_range_shape_;
     if(input_range_shape_.size()!=1 || input_range_shape_[0]!=2)
       {
-        MS_LOG(ERROR) << "Shape of range should be [2]!  ";
+        MS_LOG(ERROR) << "Shape of range should be [2],but get"<<input_range_shape_;
         return -1;
       }
 
