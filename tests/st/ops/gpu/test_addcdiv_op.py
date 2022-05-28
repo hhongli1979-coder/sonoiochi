@@ -156,7 +156,7 @@ def test_addcdiv_float16_pynative(type_s=np.float16):
     assert np.all(abs(diff) < error)
 
 
-# test_addcdiv_float16_pynative()
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
