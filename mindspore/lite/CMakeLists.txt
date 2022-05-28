@@ -683,6 +683,10 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     endif()
 endif()
 
+if(MSLITE_ENABLE_MODEL_ENCRYPTION AND NOT ENABLE_CLOUD_AND_LITE)
+    set(MSLITE_DEPS_OPENSSL on)
+endif()
+
 include(${LITE_DIR}/cmake/lite_dependences.cmake)
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
@@ -725,11 +729,11 @@ if(MSLITE_ENABLE_FP16)
     endif()
 endif()
 
-if(MSLITE_ENABLE_MODEL_ENCRYPTION AND NOT ENABLE_CLOUD_AND_LITE)
-    find_required_package(Patch)
-    include(${TOP_DIR}/cmake/external_libs/openssl.cmake)
-    add_compile_definitions(ENABLE_OPENSSL)
-endif()
+# if(MSLITE_ENABLE_MODEL_ENCRYPTION AND NOT ENABLE_CLOUD_AND_LITE)
+#     find_required_package(Patch)
+#     include(${TOP_DIR}/cmake/external_libs/openssl.cmake)
+#     add_compile_definitions(ENABLE_OPENSSL)
+# endif()
 
 if(MSLITE_ENABLE_MINDRT)
     add_compile_definitions(ENABLE_MINDRT)
