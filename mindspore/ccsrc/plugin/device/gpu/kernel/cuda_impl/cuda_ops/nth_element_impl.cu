@@ -221,8 +221,12 @@ __global__ void GeneralNthElement(int outer_size, int inner_size, const T *input
     // thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
     // thrust::sort(input_lastdim, input_lastdim + 5);
     // output[pos] = input[input + (pos * inner_size) + n_];
-    findTheNth(input + (pos * inner_size), inner_size);
-    output[pos] = input[input + (pos * inner_size) + n];
+    T input_lastdim[inner_size];
+    for (int i = 0; i < inner_size; i++) {
+      input_lastdim[i] = input[pos * inner_size + i];
+    }
+    findTheNth(input_lastdim, inner_size);
+    output[pos] = input_lastdim[n];
   }
   return;
 }
