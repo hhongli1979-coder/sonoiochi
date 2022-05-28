@@ -112,26 +112,29 @@ int ApplyProximalAdagradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
     return KRET_RESIZE_FAILED;
   }
 
-  if (!lr_shape.empty()) {
+  if (!IsSameShape(lr_shape, l1_shape)) {
     MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', 'lr' must be a scalar,and dimension of 'lr' must be 0,but got the dimension of 'lr': "
-                  << Vector2Str(lr_shape);
-    return KRET_RESIZE_FAILED;
-  }
-  if (!l1_shape.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', 'l1' must be a scalar,and dimension of 'l1' must be 0,but got the dimension of 'l1': "
-                  << Vector2Str(l1_shape);
-    return KRET_RESIZE_FAILED;
-  }
-  if (!l2_shape.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', 'l2' must be a scalar,and dimension of 'l2' must be 0,but got the dimension of 'l2': "
-                  << Vector2Str(l2_shape);
+                  << "', the shape of 'lr' must be the same as the shape of 'l1', "
+                     "but got the shape of 'lr': "
+                  << Vector2Str(lr_shape) << " and the shape of 'l1': " << Vector2Str(l1_shape);
     return KRET_RESIZE_FAILED;
   }
 
-  input_elements_ = input_size_list_[0] / unit_size_;
+  if (!IsSameShape(lr_shape, l2_shape)) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the shape of 'lr' must be the same as the shape of 'l2', "
+                     "but got the shape of 'lr': "
+                  << Vector2Str(lr_shape) << " and the shape of 'l2': " << Vector2Str(l2_shape);
+    return KRET_RESIZE_FAILED;
+  }
+
+  batch_size_ = 1;
+  if (!lr_shape.empty()) {
+    batch_size_ = std::accumulate(lr_shape.begin(), lr_shape.end(), batch_size_, std::multiplies<int64_t>());
+  }
+
+  input_elements_ =
+    std::accumulate(var_shape.begin() + batch_size_ - 1, lr_shape.end(), batch_size_, std::multiplies<int64_t>());
   return ret;
 }
 
@@ -145,22 +148,32 @@ bool ApplyProximalAdagradCpuKernelMod::Launch(const std::vector<kernel::AddressP
   auto l1 = reinterpret_cast<float *>(inputs[kL1Index]->addr)[0];
   auto l2 = reinterpret_cast<float *>(inputs[kL2Index]->addr)[0];
   auto grad = reinterpret_cast<float *>(inputs[kGradIndex]->addr);
-  size_t i = 0;
-  MS_SIMD_RUN_NO_SCALAR(ApplyProximalAdagradCalc, input_elements_, var, accum, lr, l1, l2, grad);
 
-  for (; i < input_elements_; ++i) {
-    accum[i] += grad[i] * grad[i];
-    auto learning_rate = lr / std::sqrt(accum[i]);
-    auto prox_v = var[i];
-    prox_v -= grad[i] * learning_rate;
+  for (int64_t b = 0; b < batch_size_; b++) {
+    auto offset = b * input_elements_;
+    var = var + offset;
+    accum = accum + offset;
+    grad = grad + offset;
+    lr = lr + b;
+    l1 = l1 + b;
+    l2 = l2 + b;
 
-    if (l1 > 0) {
-      var[i] = sinf(prox_v) * std::fmax(std::fabs(prox_v) - learning_rate * l1, 0.0) / (1 + l2 * learning_rate);
-    } else {
-      var[i] = prox_v / (1 + l2 * learning_rate);
+    size_t i = 0;
+    MS_SIMD_RUN_NO_SCALAR(ApplyProximalAdagradCalc, input_elements_, var, accum, lr, l1, l2, grad);
+
+    for (; i < input_elements_; ++i) {
+      accum[i] += grad[i] * grad[i];
+      auto learning_rate = lr / std::sqrt(accum[i]);
+      auto prox_v = var[i];
+      prox_v -= grad[i] * learning_rate;
+
+      if (l1 > 0) {
+        var[i] = sinf(prox_v) * std::fmax(std::fabs(prox_v) - learning_rate * l1, 0.0) / (1 + l2 * learning_rate);
+      } else {
+        var[i] = prox_v / (1 + l2 * learning_rate);
+      }
     }
   }
-
   return true;
 }
 

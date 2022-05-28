@@ -83,17 +83,18 @@ class AdgradNetVmap(nn.Cell):
             Tensor(np.array([[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]]).astype(np.float32)), name="var")
         self.accum = Parameter(
             Tensor(np.array([[[0.6, 0.5], [0.2, 0.6]], [[0.6, 0.5], [0.2, 0.6]]]).astype(np.float32)), name="accum")
-        self.vmap_adgrad = vmap(self.net, in_axes=(0), out_axes=0)
+        self.vmap_adagrad = vmap(self.net, in_axes=(0), out_axes=0)
 
     def construct(self, lr, l1, l2, grad):
-        return self.vmap_adgrad(self.var, self.accum, lr, l1, l2, grad)
+        return self.vmap_adagrad(self.var, self.accum, lr, l1, l2, grad)
 
 
 def test_apply_proximal_adagrad_op_vmap():
     def cal_adagrad(var, accum, lr, l1, l2, grad):
         return P.ApplyProximalAdagrad()(var, accum, lr, l1, l2, grad)
 
-    grad = Tensor(np.array([[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]]).astype(np.float32))
+    grad = Tensor(np.array([[[0.3, 0.7], [0.1, 0.8]], [
+                  [0.3, 0.7], [0.1, 0.8]]]).astype(np.float32))
 
     lr = Tensor(np.array([0.01, 0.01]).astype(np.float32))
     l1 = Tensor(np.array([0.0, 0.0]).astype(np.float32))
