@@ -132,9 +132,16 @@ int ApplyProximalAdagradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   if (!lr_shape.empty()) {
     batch_size_ = std::accumulate(lr_shape.begin(), lr_shape.end(), batch_size_, std::multiplies<int64_t>());
   }
+  if (var_shape.size() < batch_size_) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the shape size of 'var' must be greater than or equal to the batch size, "
+                     "but got the shape of 'var': "
+                  << Vector2Str(var_shape) << " and the batch size: " << batch_size_;
+    return KRET_RESIZE_FAILED;
+  }
 
   input_elements_ =
-    std::accumulate(var_shape.begin() + batch_size_ - 1, lr_shape.end(), batch_size_, std::multiplies<int64_t>());
+    std::accumulate(var_shape.begin() + (batch_size_ - 1), var_shape.end(), batch_size_, std::multiplies<int64_t>());
   return ret;
 }
 
