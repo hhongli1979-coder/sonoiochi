@@ -434,9 +434,8 @@ def _pre_build_compute_op_info(compute_op, job):
         job.info("OpType {} support op_impl_mode, current op_impl_mode:{}".format(op_type, op_impl_mode))
     options = get_options_info(job.content)
     dispatch_prebuild_task(job.source_id, job.id, l1_size, op_module_name, op_full_name,
-                           op_type, op_func_name, is_dynamic_impl,
-                           (inputs, outputs, attrs, options), int64_mode, unknown_shape,
-                           None, job.pass_list)
+                           op_type, op_func_name, unknown_shape, (inputs, outputs, attrs, options), int64_mode,
+                           is_dynamic_impl, None, job.pass_list)
 
 
 def get_prebuild_output(op_name):
@@ -504,8 +503,8 @@ def build_single_pre_op(job: TbeJob):
     options = get_options_info(job.content)
     fuzz_build_info = get_fuzz_build_info(job.content)
     dispatch_single_op_compile_task(job.source_id, job.id, l1_size, op_module_name, op_name, op_type, op_func_name,
-                                    op_kernel_name, is_dynamic_impl, (inputs, outputs, attrs, options), int64_mode,
-                                    None, None, unknown_shape, op_pattern,
+                                    op_kernel_name, unknown_shape, (inputs, outputs, attrs, options), int64_mode,
+                                    None, None, is_dynamic_impl, op_pattern,
                                     json.dumps(fuzz_build_info), None, job.pass_list)
     return True
 
