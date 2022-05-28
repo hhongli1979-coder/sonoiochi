@@ -210,16 +210,17 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, const T *input
 template <typename T>
 __global__ void GeneralNthElement(int outer_size, int inner_size, const T *input, T *output, const int32_t n_) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
-    thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
-    output[pos] = input[input + (pos * inner_size) + n_];
+    T input_lastdim = {1, 2, 3, 4, 5};
+    // thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
+    thrust::sort(input_lastdim, input_lastdim + 5);
+    // output[pos] = input[input + (pos * inner_size) + n_];
   }
   return;
 }
 
 template <typename T>
 void NthElement(const int outer_size, const int inner_size, const T *input, int32_t k_cut, T *output,
-                int32_t *output_index, const T init_K, T *nth_output, const uint32_t &device_id,
-                cudaStream_t stream) {
+                int32_t *output_index, const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
   int n = inner_size - k_cut;
   GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     outer_size, inner_size, input, output, n);
