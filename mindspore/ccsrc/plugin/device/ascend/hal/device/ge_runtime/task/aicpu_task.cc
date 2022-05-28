@@ -29,7 +29,6 @@ AicpuTask::AicpuTask(const ModelContext &model_context, const std::shared_ptr<Ai
       task_info_(task_info),
       stream_(nullptr),
       args_(nullptr),
-      ext_info_(nullptr),
       input_output_addr_(nullptr) {
   MS_EXCEPTION_IF_NULL(task_info_);
 
@@ -45,10 +44,8 @@ AicpuTask::AicpuTask(const ModelContext &model_context, const std::shared_ptr<Ai
 
 AicpuTask::~AicpuTask() {
   ReleaseRtMem(&args_);
-  ReleaseRtMem(&ext_info_);
   stream_ = nullptr;
   args_ = nullptr;
-  ext_info_ = nullptr;
   input_output_addr_ = nullptr;
 }
 
@@ -74,7 +71,16 @@ void AicpuTask::Distribute() {
   SetAicpuParamHead(args_size, io_addrs_num);
   SetInputOutputAddrs(io_addrs, io_addr_offset);
   SetNodeDef(node_def_len_offset, node_def_addr_offset);
+  rt_ret = rtMallocHost(&args_host_, args_size);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtMallocHost failed, ret: " << rt_ret;
+  }
 
+  rt_ret =
+    aclrtMemcpy(args_host_, args_size, reinterpret_cast<const void *>(args_), args_size, ACL_MEMCPY_DEVICE_TO_HOST);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtMemcpy failed, ret: " << rt_ret;
+  }
   // for data dump
   input_output_addr_ = reinterpret_cast<void *>(reinterpret_cast<uint8_t *>(args_) + io_addr_offset);
   auto dump_flag = task_info_->dump_flag() ? RT_KERNEL_DUMPFLAG : RT_KERNEL_DEFAULT;
@@ -84,7 +90,7 @@ void AicpuTask::Distribute() {
                << ", so_name = " << task_info_->so_name() << ", kernel_name = " << task_info_->kernel_name()
                << ", dump_flag = " << dump_flag;
   rtArgsEx_t argsInfo = {};
-  argsInfo.args = args_;
+  argsInfo.args = args_host_;
   argsInfo.argsSize = args_size;
   rt_ret = rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(task_info_->so_name().data()),
                                      reinterpret_cast<const void *>(task_info_->kernel_name().data()), 1, &argsInfo,
@@ -119,20 +125,9 @@ void AicpuTask::SetAicpuParamHead(uint32_t args_size, uint32_t io_addrs_num) {
     aicpu_param_head.extInfoLength = 0;
     aicpu_param_head.extInfoAddr = 0;
   } else {
-    rtError_t flag = rtMalloc(&ext_info_, ext_size, RT_MEMORY_HBM);
-    if (flag != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "Call rt api rtMalloc failed, ret: " << flag;
-    }
-
-    flag = aclrtMemcpy(ext_info_, ext_size, const_cast<void *>(reinterpret_cast<const void *>(ext_info.data())),
-                       ext_size, ACL_MEMCPY_HOST_TO_DEVICE);
-    if (flag != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "Call rt api rtMemcpy failed, ret: " << flag;
-    }
-
     MS_LOG(INFO) << "ext info size: " << ext_size;
     aicpu_param_head.extInfoLength = ext_size;
-    aicpu_param_head.extInfoAddr = reinterpret_cast<uintptr_t>(ext_info_);
+    aicpu_param_head.extInfoAddr = reinterpret_cast<uintptr_t>(task_info_->ext_info().data());
   }
 
   // Memcpy AicpuParamHead
