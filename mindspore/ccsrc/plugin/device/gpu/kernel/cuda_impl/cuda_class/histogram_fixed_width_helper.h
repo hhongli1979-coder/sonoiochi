@@ -93,7 +93,8 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    MS_LOG(WARNING)<<"初始化的nbins是"<<attr_ptr_->nbins;
+  MS_LOG(WARNING)<<"input_range_ptr[0] is "<<input_range_ptr[0];
+  MS_LOG(WARNING)<<"input_range_ptr[1] is "<<input_range_ptr[1];
 
     if(input_range_ptr[0]>=input_range_ptr[1]){
       MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
@@ -115,7 +116,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     d_levels_[nbins_] = std::numeric_limits<T>::max();
 
     for (int i = 0; i<nbins_; i++)
-      MS_LOG(INFO)<<d_levels_[i];
+      MS_LOG(WARNING)<<"d_levels_ is "<<d_levels_[i];
 
 
     cudaMemcpyAsync(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice,reinterpret_cast<cudaStream_t>(cuda_stream));
@@ -124,6 +125,8 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     for (int64_t i = input_x_shape_.size() - 1; i >= 0; i--) {
       inputx_num_ *= input_x_shape_[i];
     }
+
+    MS_LOG(WARNING)<<"inputx_num_ is "<<inputx_num_;
 
     // call cuda kernel
     CalHistogramFixedWidth(inputx_num_,input_x_ptr,levels_ptr,output_ptr,level_size_,reinterpret_cast<cudaStream_t>(cuda_stream));
