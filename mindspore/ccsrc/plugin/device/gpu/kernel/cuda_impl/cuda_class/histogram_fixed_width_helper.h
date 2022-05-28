@@ -94,7 +94,9 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    // 首要任务读到range的值
+    MS_LOG(WARNING)<<"input_range_ptr[0] is "<<input_range_ptr[0];
+
+    // 首要任务读到range的值，应该是这边有问题
     T *h_range_ptr = nullptr;
 
     auto a = cudaMemcpyAsync(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost,reinterpret_cast<cudaStream_t>(cuda_stream));
