@@ -109,9 +109,9 @@ inline __device__ void TopKInBuffer(T *shared_K, S *shared_V, int *watermark, T 
 }
 
 template <typename T, typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
-inline __device__ void TopKStep(const int &outer_size, const int &inner_size, T *input, T *output,
-                                S *output_index, S k_cut, const T &init_K, const int &outer_id, T *shared_K,
-                                S *shared_V, int *watermark, T *threadK, S *threadV, T *ceil_K, S *ceil_V, S *k_prime) {
+inline __device__ void TopKStep(const int &outer_size, const int &inner_size, T *input, T *output, S *output_index,
+                                S k_cut, const T &init_K, const int &outer_id, T *shared_K, S *shared_V, int *watermark,
+                                T *threadK, S *threadV, T *ceil_K, S *ceil_V, S *k_prime) {
   constexpr int kNumWarps = threads_per_block / kWarpSize;
   constexpr S init_V = static_cast<S>(-1);
 
@@ -224,7 +224,7 @@ __device__ void findTheNth(T *input_lastdim, int32_t last_dim) {
 }
 
 template <typename T>
-__global__ void GeneralNthElement(const int outer_size,const int inner_size, T *input, T *output, const int32_t n) {
+__global__ void GeneralNthElement(const int outer_size, const int inner_size, T *input, T *output, const int32_t n) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
     // T input_lastdim = {1, 2, 3, 4, 5};
     // thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
@@ -236,17 +236,17 @@ __global__ void GeneralNthElement(const int outer_size,const int inner_size, T *
     //   input_lastdim[i] = input[pos * inner_size + i];
     // }
     findTheNth(input + (pos * inner_size), inner_size);
-    output[pos] = input_lastdim[n];
+    output[pos] = input[pos * inner_size + n];
   }
   return;
 }
 
 template <typename T>
-void NthElement(const int outer_size, const int inner_size, T *input, int32_t k_cut, T *output,
-                int32_t *output_index, const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
+void NthElement(const int outer_size, const int inner_size, T *input, int32_t k_cut, T *output, int32_t *output_index,
+                const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
   int n = inner_size - k_cut;
-  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(
-    outer_size, inner_size, input, output, n);
+  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(outer_size, inner_size,
+                                                                                                input, output, n);
   return;
 }
 
@@ -299,20 +299,20 @@ template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_s
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int8_t *input, int32_t k_cut,
                                          int8_t *output, int *output_index, const int8_t init_K, int8_t *nth_output,
                                          const uint32_t &device_id, cudaStream_t stream);
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, uint16_t *input,
-                                         int32_t k_cut, uint16_t *output, int *output_index, const uint16_t init_K,
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, uint16_t *input, int32_t k_cut,
+                                         uint16_t *output, int *output_index, const uint16_t init_K,
                                          uint16_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
 
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int16_t *input,
-                                         int32_t k_cut, int16_t *output, int *output_index, const int16_t init_K,
-                                         int16_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, uint8_t *input,
-                                         int32_t k_cut, uint8_t *output, int *output_index, const uint8_t init_K,
-                                         uint8_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int16_t *input, int32_t k_cut,
+                                         int16_t *output, int *output_index, const int16_t init_K, int16_t *nth_output,
+                                         const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, uint8_t *input, int32_t k_cut,
+                                         uint8_t *output, int *output_index, const uint8_t init_K, uint8_t *nth_output,
+                                         const uint32_t &device_id, cudaStream_t stream);
 
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int32_t *input,
-                                         int32_t k_cut, int32_t *output, int *output_index, const int32_t init_K,
-                                         int32_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int32_t *input, int32_t k_cut,
+                                         int32_t *output, int *output_index, const int32_t init_K, int32_t *nth_output,
+                                         const uint32_t &device_id, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int64_t *input, int k_cut,
                                          int64_t *output, int *output_index, const int64_t init_K, int64_t *nth_output,
