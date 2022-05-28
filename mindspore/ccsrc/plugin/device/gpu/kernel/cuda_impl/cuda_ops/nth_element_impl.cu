@@ -229,7 +229,7 @@ __global__ void GeneralNthElement(const int outer_size,const int inner_size, con
     // thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
     // thrust::sort(input_lastdim, input_lastdim + 5);
     // output[pos] = input[input + (pos * inner_size) + n_];
-    const int last_dim =inner_size;
+    constexpr int last_dim =inner_size;
     T input_lastdim[last_dim];
     for (int i = 0; i < inner_size; i++) {
       input_lastdim[i] = input[pos * inner_size + i];
