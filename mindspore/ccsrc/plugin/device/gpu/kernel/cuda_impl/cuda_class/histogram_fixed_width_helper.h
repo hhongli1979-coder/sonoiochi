@@ -93,7 +93,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    std::cout<<input_range_ptr;
+    MS_LOG(WARNING)<<"初始化的nbins是"<<attr_ptr_->nbins;
 
     if(input_range_ptr[0]>=input_range_ptr[1]){
       MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
