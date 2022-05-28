@@ -48,23 +48,6 @@ private:
   std::shared_ptr<cukernel::NthElementAttr> attr_ptr_{nullptr};
   int32_t n_{0};
 
-  // using NthElementFunc =
-  //   std::function<bool(NthElementGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-  //                      const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
-
-//  private:
-//   int64_t unit_size_{1};
-//   std::vector<int64_t> input_n_shape_;
-//   std::vector<int64_t> input_shape_;
-//   std::vector<int64_t> output_shape_;
-//   bool is_null_input_{false};
-//   int32_t input_n_val_{0};
-//   int64_t input_elements_{0};
-//   int64_t output_elements_{0};
-//   bool reverse_{false};
-  
-//   static std::vector<std::pair<KernelAttr, NthElementFunc>> func_list_;
-  //TypeId dtype_{kTypeUnknown};
 };
 }  // namespace kernel
 }  // namespace mindspore

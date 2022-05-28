@@ -17,27 +17,16 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/nth_element_lib.cuh"
 #include <limits>
 #include <algorithm>
+#include <thrust/sort.h>
 #include "include/cuda_fp16.h"
 #include <stdio.h>
 
 const int kMaxQueue = 128;
 
-#define TOPK_HELPER(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                         \
-  do {                                                                                                   \
-    TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
-      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                   \
-  } while (0)
-
-#define TOPK_HELPER_DOUBLE(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                             \
-  do {                                                                                                              \
-    TopKBlock<double, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
-      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                              \
-  } while (0)
-
-#define TOPK_HELPER_LONG(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                \
-  do {                                                                                                               \
-    TopKBlock<int64_t, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
-      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                               \
+#define TOPK_HELPER(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                       \
+  do {                                                                                                                 \
+    SpecialNthElement<T, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
+      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                                 \
   } while (0)
 
 #define LEFT_INSERT_THREAD_QUEUE(_k, _v)                                                                            \
@@ -188,8 +177,8 @@ inline __device__ void TopKStep(const int &outer_size, const int &inner_size, co
 }
 
 template <typename T, typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
-__global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *output, S *output_index, S k_cut,
-                          const T init_K, T *nth_output) {
+__global__ void SpecialNthElement(int outer_size, int inner_size, const T *input, T *output, S *output_index, S k_cut,
+                                  const T init_K, T *nth_output) {
   constexpr int kNumWarps = threads_per_block / kWarpSize;
 
   __shared__ T shared_K[kNumWarps * warp_queue];
@@ -218,54 +207,30 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
   }
 }
 
-// template <typename S, int warp_queue, int thread_queue, int threads_per_block, bool is_descend>
-// __global__ void TopKBlock(int outer_size, int inner_size, const double *input, double *output, S *output_index, S
-// k_cut,
-//                           const double init_K, double *nth_output) {
-//   // int thread_queue = 2;
-//   // int warp_queue = 128;
-//   // int block = 256;
-//   // bool is_descend = true;
-//   // if (k_cut <= 32) {
-//   //   warp_queue = 32;
-//   //   thread_queue = 1;
-//   // } else if (k_cut <= 64) {
-//   //   warp_queue = 64;
-//   // } else if (k_cut <= 128) {
-//   // } else {
-//   //   block = 1024;
-//   // }
-//   constexpr int kNumWarps = threads_per_block / kWarpSize;
+template <typename T>
+__global__ void GeneralNthElement(int outer_size, int inner_size, const T *input, T *output, const int32_t n_) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
+    thrust::sort(input + (pos * inner_size), input + (pos * inner_size + inner_size));
+    output[pos] = input[input + (pos * inner_size) + n_];
+  }
+  return;
+}
 
-//   __shared__ T shared_K[kNumWarps * warp_queue];
-//   __shared__ S shared_V[kNumWarps * warp_queue];
-//   __shared__ int watermark[1];
-//   __shared__ T ceil_K;
-//   __shared__ S ceil_V;
-//   T threadK[thread_queue];  // NOLINT
-//   S threadV[thread_queue];  // NOLINT
+template <typename T>
+void NthElement(const int outer_size, const int inner_size, const T *input, int32_t k_cut, T *output,
+                int32_t *output_index, const T init_K, T *nth_output, , const uint32_t &device_id,
+                cudaStream_t stream) {
+  int n = inner_size - k_cut;
+  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
+    outer_size, inner_size, input, output, n);
+  return;
+}
 
-//   for (int t_idx = blockIdx.x * blockDim.x + threadIdx.x; t_idx < blockDim.x * outer_size;
-//        t_idx += blockDim.x * gridDim.x) {
-//     S k_prime = 0;
-//     int outer_id = t_idx / blockDim.x;
-//     ceil_K = -init_K;
-//     ceil_V = -1;
-//     watermark[0] = k_cut;
-//     do {
-//       TopKStep<T, S, warp_queue, thread_queue, threads_per_block, is_descend>(
-//         outer_size, inner_size, input, output, output_index, k_cut, init_K, outer_id, shared_K, shared_V, watermark,
-//         threadK, threadV, &ceil_K, &ceil_V, &k_prime);
-//     } while (k_prime < k_cut);
-//   }
-//   for (int i = 0; i < outer_size; i++) {
-//     nth_output[i] = output[i * k_cut + k_cut - 1];
-//   }
-// }
-
-template <typename T, typename S>
-void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
-                const T init_K, T *nth_output, cudaStream_t stream) {
+template <>
+void NthElement(const int outer_size, const int inner_size, const half *input, int32_t k_cut, half *output,
+                int32_t *output_index, const half init_K, half *nth_output, const uint32_t &device_id,
+                cudaStream_t stream) {
+  printf("here is half");
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
@@ -282,70 +247,52 @@ void NthElement(const int outer_size, const int inner_size, const T *input, S k_
 }
 
 template <>
-void NthElement(const int outer_size, const int inner_size, const double *input, int32_t k_cut, double *output,
-                int32_t *output_index, const double init_K, double *nth_output, cudaStream_t stream) {
-  printf("here is double");
+void NthElement(const int outer_size, const int inner_size, const float *input, int32_t k_cut, float *output,
+                int32_t *output_index, const float init_K, float *nth_output, , const uint32_t &device_id,
+                cudaStream_t stream) {
+  printf("here is float");
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER_DOUBLE(256, 32, 1, true);
+    TOPK_HELPER(256, 32, 2, true);
   } else if (k_cut <= 64) {
-    TOPK_HELPER_DOUBLE(256, 64, 2, true);
+    TOPK_HELPER(256, 64, 3, true);
   } else if (k_cut <= 128) {
-    TOPK_HELPER_DOUBLE(256, 128, 2, true);
+    TOPK_HELPER(256, 128, 3, true);
   } else {
-    TOPK_HELPER_DOUBLE(512, 128, 2, true);
-  }
-  return;
-}
-
-template <>
-void NthElement(const int outer_size, const int inner_size, const int64_t *input, int32_t k_cut, int64_t *output,
-                int32_t *output_index, const int64_t init_K, int64_t *nth_output, cudaStream_t stream) {
-  printf("here is INT64");
-  int block_num_limit = outer_size < 128 ? outer_size : 128;
-  if (k_cut > inner_size) k_cut = inner_size;
-  if (k_cut <= 32) {
-    // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER_LONG(256, 32, 1, true);
-  } else if (k_cut <= 64) {
-    TOPK_HELPER_LONG(256, 64, 2, true);
-  } else if (k_cut <= 128) {
-    TOPK_HELPER_LONG(256, 128, 2, true);
-  } else {
-    TOPK_HELPER_LONG(512, 128, 2, true);
+    TOPK_HELPER(1024, 128, 3, true);
   }
   return;
 }
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const half *input, int32_t k_cut,
                                          half *output, int *output_index, const half init_K, half *nth_output,
-                                         cudaStream_t stream);
+                                         const uint32_t &device_id, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const float *input, int32_t k_cut,
                                          float *output, int *output_index, const float init_K, float *nth_output,
-                                         cudaStream_t stream);
+                                         const uint32_t &device_id, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int8_t *input, int32_t k_cut,
                                          int8_t *output, int *output_index, const int8_t init_K, int8_t *nth_output,
-                                         cudaStream_t stream);
+                                         const uint32_t &device_id, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const uint16_t *input,
                                          int32_t k_cut, uint16_t *output, int *output_index, const uint16_t init_K,
-                                         uint16_t *nth_output, cudaStream_t stream);
+                                         uint16_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int16_t *input,
                                          int32_t k_cut, int16_t *output, int *output_index, const int16_t init_K,
-                                         int16_t *nth_output, cudaStream_t stream);
+                                         int16_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const uint8_t *input,
                                          int32_t k_cut, uint8_t *output, int *output_index, const uint8_t init_K,
-                                         uint8_t *nth_output, cudaStream_t stream);
+                                         uint8_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int32_t *input,
                                          int32_t k_cut, int32_t *output, int *output_index, const int32_t init_K,
-                                         int32_t *nth_output, cudaStream_t stream);
+                                         int32_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int64_t *input, int k_cut,
                                          int64_t *output, int *output_index, const int64_t init_K, int64_t *nth_output,
-                                         cudaStream_t stream);
+                                         const uint32_t &device_id, cudaStream_t stream);
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const double *input, int k_cut,
                                          double *output, int *output_index, const double init_K, double *nth_output,
-                                         cudaStream_t stream);
+                                         const uint32_t &device_id, cudaStream_t stream);

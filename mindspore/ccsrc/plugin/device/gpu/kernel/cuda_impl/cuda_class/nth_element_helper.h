@@ -91,13 +91,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       work_size_list_.emplace_back(out_size * sizeof(float));
       work_size_list_.emplace_back(out_size / k_cut_ * sizeof(float));
     }
-    // int work_flag = CalShapesSizeInBytes<T>(workspace_shapes, WORKSPACE_NUM, kernel_name_, "workspace_shapes ",
-    // &work_size_list_); if (work_flag == -1) {
-    //   return work_flag;
-    // }
-    std::cout << "========== in CalMemSize==================" << std::endl;
-    // is_null_input_ = (inp_flag == 1 || out_flag == 1);
-
     return CheckKernelParam();
   }
 
@@ -112,14 +105,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     T *output_ptr = nullptr;
     T *output_sort_ptr = nullptr;
     int32_t *output_sort_indices_ptr = nullptr;
-    // int flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &input_n_ptr);
-    // if (flag != 0) {
-    //   std::cout << "==========get n failed= " << std::endl;
-    //   return flag;
-    // }
-    // std::cout << "==========get n successful= " << std::endl;
-    // this->n_ = *input_n_ptr;
-    // std::cout << "==========test_n= " << *input_n_ptr << std::endl;
     void *test_ptr = input_ptrs[0];
     std::cout << "========== nullptr *==================" << (test_ptr == nullptr) << std::endl;
     std::cout << "========== void *==================" << test_ptr << std::endl;
@@ -187,8 +172,8 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       Cast(outer_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
-      NthElement(outer_size, inner_size, casted_float32_input, k_cut_, casted_float32_top_k_output,
-                                 output_sort_indices_ptr, init_k, casted_float32_nth_output,
+      NthElement(outer_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output,
+                                 output_sort_indices_ptr, init_k, casted_float32_nth_output, device_id_,
                                  reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
@@ -197,51 +182,16 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
 
-      NthElement(outer_size, inner_size, input_ptr, k_cut_, output_sort_ptr, output_sort_indices_ptr,
-                             init_k, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
+      NthElement(outer_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr,
+                             init_k, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
       std::cout << "========== after NthElement==================" << std::endl;
     }
-
-    // for (int i = 0; i < outer_size * n_; i++) {
-    //   *(output_ptr + i) = *(output_ptr + (i * n_ + n_ - 1));
-    // }
-
-    // call cuda kernel
-
-    // FastTopK(outer_size_, inner_size_, input_addr, k_cut, output_addr, indices, init_k,
-    //          reinterpret_cast<cudaStream_t>(stream_ptr));
-
-    // CalNthElement(input_ptr, bound_, attr_ptr_->n, outer_sort_size, inner_size, output_ptr, work_ptr, device_id_,
-    //               init_k, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
 
   void SetKernelParam(const GpuKernelAttrBasePtr &kernel_attr) override {
     attr_ptr_ = std::dynamic_pointer_cast<NthElementAttr>(kernel_attr);
   }
-
-  // std::vector<size_t> GetWorkSizeList() {
-  //   int64_t out_size = 1;
-  //   for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
-  //     out_size *= input_shape_[i];
-  //   }
-  //   out_size *= n_;
-  //   work_size_list_.emplace_back(out_size * sizeof(T));
-  //   work_size_list_.emplace_back(out_size * sizeof(int32_t));
-  //   int64_t inner_size = out_size * input_shape_[static_cast<int64_t>(input_shape_.size())];
-  //   work_size_list_.emplace_back(inner_size * sizeof(float));
-  //   work_size_list_.emplace_back(out_size * sizeof(float));
-  //   return work_size_list_;
-  // }
-
-  // std::vector<size_t> GetOutputSizeList() {
-  //   int64_t out_size = 1;
-  //   for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
-  //     out_size *= input_shape_[i];
-  //   }
-  //   output_size_list_.emplace_back(out_size * sizeof(T));
-  //   return output_size_list_;
-  // }
 
  protected:
   int CheckKernelParam() override {
