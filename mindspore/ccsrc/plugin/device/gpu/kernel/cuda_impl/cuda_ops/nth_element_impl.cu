@@ -218,7 +218,7 @@ __global__ void GeneralNthElement(int outer_size, int inner_size, const T *input
 
 template <typename T>
 void NthElement(const int outer_size, const int inner_size, const T *input, int32_t k_cut, T *output,
-                int32_t *output_index, const T init_K, T *nth_output, , const uint32_t &device_id,
+                int32_t *output_index, const T init_K, T *nth_output, const uint32_t &device_id,
                 cudaStream_t stream) {
   int n = inner_size - k_cut;
   GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(

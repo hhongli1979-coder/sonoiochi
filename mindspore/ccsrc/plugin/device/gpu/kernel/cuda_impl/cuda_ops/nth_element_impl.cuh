@@ -18,7 +18,7 @@
 #include <cuda_runtime.h>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
-template <typename T, typename S>
+template <typename T>
 CUDA_LIB_EXPORT void NthElement(const int outer, const int inner, const T *input_addr, S k_cut, T *output, S *indices,
                                 const T initK, T *nth_outputr, const uint32_t &device_id, cudaStream_t stream);
 
