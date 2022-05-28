@@ -20,7 +20,6 @@
 
 template <typename T, typename S>
 CUDA_LIB_EXPORT void NthElement(const int outer, const int inner, const T *input_addr, S k_cut, T *output, S *indices,
-                              const T initK, T *nth_outputr, cudaStream_t stream);
+                                const T initK, T *nth_outputr, const uint32_t &device_id, cudaStream_t stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS__NTH_ELEMENT_IMPL_CUH_
-
