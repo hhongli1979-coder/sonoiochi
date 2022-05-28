@@ -43,7 +43,7 @@ void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range
   // cudaMalloc(&d_temp_storage, temp_storage_bytes);
   // cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples);  
   // cudaMemcpy (h_histogram, d_histogram, (num_bins) * sizeof(int32_t), cudaMemcpyDeviceToHost);
-  printf("range[0] is %f ",static_cast<double>(range[0]))
+  printf("range[0] is %f ",static_cast<double>(range[0]));
   return;
 }
 
