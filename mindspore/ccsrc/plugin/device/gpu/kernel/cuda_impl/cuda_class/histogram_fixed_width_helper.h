@@ -109,18 +109,20 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     // MS_LOG(WARNING)<<"h_range_ptr[0] is "<<h_range_ptr[0];
     // MS_LOG(WARNING)<<"h_range_ptr[1] is "<<h_range_ptr[1];
 
-    if(h_range_ptr[0]>=h_range_ptr[1]){
-      MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
-      return -1;      
-    }
+    // if(h_range_ptr[0]>=h_range_ptr[1]){
+    //   MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
+    //   return -1;      
+    // }
+
     flag = GetDeviceAddress<int32_t>(output_ptrs, 0, kernel_name_, &output_ptr);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &levels_ptr);
-    if (flag != 0) {
-      return flag;
-    }
+    
+    // flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &levels_ptr);
+    // if (flag != 0) {
+    //   return flag;
+    // }
 
     // d_levels_ = std::vector<T>(level_size_);
     // const double step = static_cast<double>(h_range_ptr[1]-h_range_ptr[0]) / static_cast<double>(nbins_);
