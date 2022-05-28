@@ -94,7 +94,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    MS_LOG(WARNING)<<"input_range_ptr[0] is "<<input_range_ptr[0];
+    // MS_LOG(WARNING)<<"input_range_ptr[0] is "<<input_range_ptr[0];
 
     MS_LOG(WARNING)<<"input_range_ptr[0] is "<<*input_range_ptr;
 
