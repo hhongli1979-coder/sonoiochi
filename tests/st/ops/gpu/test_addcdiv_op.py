@@ -50,7 +50,6 @@ def test_addcdiv_float32_graph(type_s=np.float32):
     assert type == "float32"
     assert np.all(abs(diff) < error)
 
-
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -69,7 +68,6 @@ def test_addcdiv_float32_graph2(type_s=np.float32):
     type = output.asnumpy().dtype
     assert type == "float32"
     assert np.all(abs(diff) < error)
-
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -92,7 +90,6 @@ def test_addcdiv_float32_graph3(type_s=np.float32):
     assert type == "float32"
     assert np.all(abs(diff) < error)
 
-
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -111,7 +108,6 @@ def test_addcdiv_float32_pynative(type_s=np.float32):
     type = output.asnumpy().dtype
     assert type == "float32"
     assert np.all(abs(diff) < error)
-
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -135,7 +131,6 @@ def test_addcdiv_float16_graph3(type_s=np.float16):
     assert type == "float16"
     assert np.all(abs(diff) < error)
 
-
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -155,8 +150,6 @@ def test_addcdiv_float16_pynative(type_s=np.float16):
     assert type == "float16"
     assert np.all(abs(diff) < error)
 
-
-# test_addcdiv_float16_pynative()
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -168,9 +161,7 @@ def test_addcdiv_float64_graph3(type_s=np.float64):
     x2 = Tensor(np.array([1, 5, 6]).astype(type_s))
     value = Tensor(np.array([2]).astype(type_s))
     net = NetAddcdiv()
-
     output = net(input, x1, x2, value)
-
     output_ms = output.asnumpy()
     expected_output = np.array(
         [[5.0000, 2.8000, 3.6667], [6.0000, 3.8000, 4.6667]]
