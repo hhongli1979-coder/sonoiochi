@@ -67,6 +67,7 @@ bool HistogramFixedWidthGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   helper_ptr_->SetKernelParam(attr_ptr_);
   Resize(base_operator, inputs, outputs);
   return true;
+  // init没问题
 }
 
 int HistogramFixedWidthGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -89,13 +90,13 @@ int HistogramFixedWidthGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   output_shapes.emplace_back(out_shape);
 
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
-    MS_LOG(WARNING)<<"CalMemSize is wrong";
     return KRET_RESIZE_FAILED;
   }
   input_size_list_ = helper_ptr_->GetInputSizeList();
   output_size_list_ = helper_ptr_->GetOutputSizeList();
   workspace_size_list_ = helper_ptr_->GetWorkSizeList();
   return KRET_OK;
+  // resize没问题
 }
 
 std::vector<KernelAttr> HistogramFixedWidthGpuKernelMod::GetOpSupport() {

@@ -94,11 +94,16 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
+    // 首要任务读到range的值
     T *h_range_ptr = nullptr;
 
-    auto a=cudaMemcpy(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost);
+    auto a = cudaMemcpy(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost);
     
     MS_LOG(WARNING)<<"copy out "<<a;
+
+    if(a!=0){
+      return a; 
+    }
 
     MS_LOG(WARNING)<<"h_range_ptr[0] is "<<h_range_ptr[0];
     MS_LOG(WARNING)<<"h_range_ptr[1] is "<<h_range_ptr[1];
