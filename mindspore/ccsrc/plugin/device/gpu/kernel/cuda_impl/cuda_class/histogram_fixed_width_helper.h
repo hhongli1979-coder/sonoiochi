@@ -97,7 +97,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     // 首要任务读到range的值
     T *h_range_ptr = nullptr;
 
-    auto a = cudaMemcpy(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost);
+    auto a = cudaMemcpyAsync(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost,reinterpret_cast<cudaStream_t>(cuda_stream));
     
     MS_LOG(WARNING)<<"copy out "<<a;
 
