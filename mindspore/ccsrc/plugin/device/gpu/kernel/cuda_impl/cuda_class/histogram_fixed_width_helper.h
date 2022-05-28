@@ -141,6 +141,11 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     MS_LOG(WARNING)<<"inputx_num_ is "<<inputx_num_;
 
     // call cuda kernel
+    // call cuda kernel
+    printf("range[0] is %f ",static_cast<double>(range[0]));
+
+    MS_LOG(WARNING)<<"pass and wrong "<<inputx_num_;
+
     CalHistogramFixedWidth(inputx_num_,input_x_ptr, input_range_ptr, output_ptr,nbins_,reinterpret_cast<cudaStream_t>(cuda_stream));
 
     return 0;
