@@ -24,12 +24,19 @@
 
 const int kMaxQueue = 128;
 
-#define TOPK_HELPER(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                       \
-  do {                                                                                                                 \
-    SpecialNthElement<float, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND><<<block_num_limit, BLOCK, 0, stream>>>( \
-      outer_size, inner_size, input, output, output_index, k_cut, init_K, nth_output);                                 \
+#define TOPK_HELPER_FLOAT(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                  \
+  do {                                                                                                            \
+    SpecialNthElement<float, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>                                \
+      <<<block_num_limit, BLOCK, 0, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K, \
+                                              nth_output);                                                        \
   } while (0)
-  
+
+#define TOPK_HELPER_HALF(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                  \
+  do {                                                                                                            \
+    SpecialNthElement<half, int32_t, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>                                 \
+      <<<block_num_limit, BLOCK, 0, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K, \
+                                              nth_output);                                                        \
+  } while (0)
 
 #define LEFT_INSERT_THREAD_QUEUE(_k, _v)                                                                            \
   do {                                                                                                              \
@@ -250,13 +257,13 @@ void NthElement(const int outer_size, const int inner_size, const half *input, i
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER(256, 32, 2, true);
+    TOPK_HELPER_HALF(256, 32, 2, true);
   } else if (k_cut <= 64) {
-    TOPK_HELPER(256, 64, 3, true);
+    TOPK_HELPER_HALF(256, 64, 3, true);
   } else if (k_cut <= 128) {
-    TOPK_HELPER(256, 128, 3, true);
+    TOPK_HELPER_HALF(256, 128, 3, true);
   } else {
-    TOPK_HELPER(1024, 128, 3, true);
+    TOPK_HELPER_HALF(1024, 128, 3, true);
   }
   return;
 }
@@ -270,13 +277,13 @@ void NthElement(const int outer_size, const int inner_size, const float *input, 
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
-    TOPK_HELPER(256, 32, 2, true);
+    TOPK_HELPER_FLOAT(256, 32, 2, true);
   } else if (k_cut <= 64) {
-    TOPK_HELPER(256, 64, 3, true);
+    TOPK_HELPER_FLOAT(256, 64, 3, true);
   } else if (k_cut <= 128) {
-    TOPK_HELPER(256, 128, 3, true);
+    TOPK_HELPER_FLOAT(256, 128, 3, true);
   } else {
-    TOPK_HELPER(1024, 128, 3, true);
+    TOPK_HELPER_FLOAT(1024, 128, 3, true);
   }
   return;
 }
