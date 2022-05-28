@@ -95,10 +95,14 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-  MS_LOG(WARNING)<<"input_range_ptr[0] is "<<input_range_ptr[0];
-  MS_LOG(WARNING)<<"input_range_ptr[1] is "<<input_range_ptr[1];
+    T *h_range_ptr = nullptr;
 
-    if(input_range_ptr[0]>=input_range_ptr[1]){
+    cudaMemcpyAsync(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost,reinterpret_cast<cudaStream_t>(cuda_stream));
+
+    MS_LOG(WARNING)<<"h_range_ptr[0] is "<<h_range_ptr[0];
+    MS_LOG(WARNING)<<"h_range_ptr[1] is "<<h_range_ptr[1];
+
+    if(h_range_ptr[0]>=h_range_ptr[1]){
       MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
       return -1;      
     }
@@ -112,9 +116,9 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     d_levels_ = std::vector<T>(level_size_);
-    const double step = static_cast<double>(input_range_ptr[1]-input_range_ptr[0]) / static_cast<double>(nbins_);
+    const double step = static_cast<double>(h_range_ptr[1]-h_range_ptr[0]) / static_cast<double>(nbins_);
     d_levels_[0]=std::numeric_limits<T>::lowest();
-    for (int i = 1; i < nbins_; i++) {d_levels_[i] =static_cast<T>(static_cast<double>(input_range_ptr[0]) + step * i);}
+    for (int i = 1; i < nbins_; i++) {d_levels_[i] =static_cast<T>(static_cast<double>(h_range_ptr[0]) + step * i);}
     d_levels_[nbins_] = std::numeric_limits<T>::max();
 
     for (int i = 0; i<nbins_; i++)
