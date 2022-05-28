@@ -270,7 +270,7 @@ void NthElement(const int outer_size, const int inner_size, const half *input, i
 
 template <>
 void NthElement(const int outer_size, const int inner_size, const float *input, int32_t k_cut, float *output,
-                int32_t *output_index, const float init_K, float *nth_output, , const uint32_t &device_id,
+                int32_t *output_index, const float init_K, float *nth_output, const uint32_t &device_id,
                 cudaStream_t stream) {
   printf("here is float");
   int block_num_limit = outer_size < 128 ? outer_size : 128;
