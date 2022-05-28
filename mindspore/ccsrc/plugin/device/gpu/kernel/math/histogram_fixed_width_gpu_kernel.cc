@@ -61,7 +61,7 @@ bool HistogramFixedWidthGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_ptr;
   return false;}
   attr_ptr_->nbins = kernel_ptr->get_nbins();
-  MS_LOG(INFO)<<"初始化的nbins是"<<attr_ptr_->nbins_;
+  MS_LOG(INFO)<<"初始化的nbins是"<<attr_ptr_->nbins;
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
   Resize(base_operator, inputs, outputs);
@@ -80,8 +80,9 @@ int HistogramFixedWidthGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
 
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
-  std::vector<int64_t> inp_x_shape = inputs[0]->GetShapeVector();
-  std::vector<int64_t> inp_range_shape = inputs[1]->GetShapeVector();
+  std::vector<int64_t> inp_x_shape = inputs.at(kIndex0)->GetShapeVector();
+  std::vector<int64_t> inp_range_shape = inputs.at(kIndex1)->GetShapeVector();
+  MS_LOG(INFO)<<"inp_range_shape是"<<inp_range_shape;
   std::vector<int64_t> out_shape = outputs[0]->GetShapeVector();
   input_shapes.emplace_back(inp_x_shape);
   input_shapes.emplace_back(inp_range_shape);
