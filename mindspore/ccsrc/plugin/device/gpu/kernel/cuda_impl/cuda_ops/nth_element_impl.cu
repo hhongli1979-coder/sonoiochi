@@ -223,7 +223,7 @@ __device__ void findTheNth(T *input_lastdim, int32_t last_dim) {
 }
 
 template <typename T>
-__global__ void GeneralNthElement(int outer_size, int inner_size, const T *input, T *output, const int32_t n) {
+__global__ void GeneralNthElement(const int outer_size,const int inner_size, const T *input, T *output, const int32_t n) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
     // T input_lastdim = {1, 2, 3, 4, 5};
     // thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
