@@ -905,11 +905,6 @@ class MS_CORE_API AbstractTuple : public AbstractSequence {
 
   bool operator==(const AbstractBase &other) const override;
 
-  template <typename T>
-  const T GetAbsPtrAt(size_t index) const;
-  /// \brief If any element is a tuple, get every element shape in it.
-  BaseShapePtrList ElementsShapeTupleRecursive() const;
-
  protected:
   ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueTuple>(); }
 };
@@ -1323,139 +1318,110 @@ struct AbstractBasePtrListEqual {
   }
 };
 
-/// \brief Class AbstractRowTensor describes a RowTensor's abstract value.
-class MS_CORE_API AbstractRowTensor final : public AbstractUndetermined {
+class MS_CORE_API AbstractSparseTensor : public AbstractTuple {
  public:
-  /// \brief Constructor of AbstractRowTensor.
-  ///
-  /// \param[in] element The abstract which is wrapped to a RowTensor's abstract value.
-  /// \param[in] shape A dimension of the abstract.
-  explicit AbstractRowTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
-      : AbstractUndetermined(element, shape) {}
-
-  /// \brief Constructor of AbstractRowTensor.
-  ///
-  /// \param[in] element_type The type of RowTensor.
-  /// \param[in] shape A dimension of RowTensor.
-  AbstractRowTensor(const TypePtr &element_type, const ShapeVector &shape)
-      : AbstractUndetermined(element_type, shape) {}
-
-  /// \brief Destructor of AbstractRowTensor.
-  ~AbstractRowTensor() override = default;
-  MS_DECLARE_PARENT(AbstractRowTensor, AbstractUndetermined)
-
-  /// \brief Get the indices of RowTensor.
-  ///
-  /// \return A pointer to the abstract tensor.
-  const AbstractTensorPtr indices() const { return indices_; }
-
-  /// \brief Set the indices for abstract.
-  ///
-  /// \param[in] indices The indices.
-  void set_indices(const AbstractTensorPtr &indices) { indices_ = indices; }
-
-  /// \brief Get the values.
-  ///
-  /// \return A pointer to the abstract tensor.
-  const AbstractTensorPtr values() const { return values_; }
-
-  /// \brief Set the values.
-  ///
-  /// \param[in] values The values of tensor.
-  void set_values(const AbstractTensorPtr &values) { values_ = values; }
-
-  /// \brief Get the dense shape.
-  ///
-  /// \return A pointer to the tuple of abstracts.
-  const AbstractTuplePtr dense_shape() const { return dense_shape_; }
-
-  /// \brief Set the dense shape.
-  ///
-  /// \param[in] dense_shape The dense shape of RowTensor.
-  void set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
-
-  TypePtr BuildType() const override;
-
-  AbstractBasePtr Clone() const override;
-
-  AbstractBasePtr Broaden() const override;
-
-  /// \brief Broaden the abstract with the shape not changing.
-  ///
-  /// \return A pointer to the broadened abstract.
-  AbstractBasePtr BroadenWithShape() const;
-
-  std::string ToString() const override;
-
- private:
-  AbstractTensorPtr indices_;
-  AbstractTensorPtr values_;
-  AbstractTuplePtr dense_shape_;
-};
-
-// COOTensor is a Tuple with fixed number of elements and specific meaning of each position.
-class MS_CORE_API AbstractCOOTensor : public AbstractTuple {
- public:
-  explicit AbstractCOOTensor(AbstractBasePtrList &&elements,
-                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+  explicit AbstractSparseTensor(AbstractBasePtrList &&elements,
+                                const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
       : AbstractTuple(std::move(elements), tuple_nodes) {}
 
-  explicit AbstractCOOTensor(const AbstractBasePtrList &elements,
-                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+  explicit AbstractSparseTensor(const AbstractBasePtrList &elements,
+                                const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
       : AbstractTuple(elements, tuple_nodes) {}
 
-  ~AbstractCOOTensor() override = default;
-  MS_DECLARE_PARENT(AbstractCOOTensor, AbstractTuple)
+  ~AbstractSparseTensor() override = default;
+  MS_DECLARE_PARENT(AbstractSparseTensor, AbstractTuple)
+
+  template <typename T>
+  const T GetAbsPtrAt(size_t index) const;
+  /// \brief If any element is a tuple, get every element shape in it.
+  BaseShapePtrList ElementsShapeTupleRecursive() const;
+  TypePtr BuildType() const override;
+  BaseShapePtr BuildShape() const override { return std::make_shared<TupleShape>(ElementsShapeTupleRecursive()); }
+  const TypeId GetTypeIdAt(size_t index) const;
+  const AbstractTuplePtr shape() const;
+};
+using AbstractSparseTensorPtr = std::shared_ptr<AbstractSparseTensor>;
+
+// RowTensor is a Tuple with fixed number of elements and specific meaning of each position.
+class MS_CORE_API AbstractRowTensor : public AbstractSparseTensor {
+ public:
+  explicit AbstractRowTensor(AbstractBasePtrList &&elements,
+                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractSparseTensor(std::move(elements), tuple_nodes) {}
+
+  explicit AbstractRowTensor(const AbstractBasePtrList &elements,
+                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractSparseTensor(elements, tuple_nodes) {}
+
+  ~AbstractRowTensor() override = default;
+  MS_DECLARE_PARENT(AbstractRowTensor, AbstractSparseTensor)
 
   const AbstractTensorPtr indices() const;
   const AbstractTensorPtr values() const;
-  const AbstractTuplePtr shape() const;
 
-  BaseShapePtr BuildShape() const override { return std::make_shared<TupleShape>(ElementsShapeTupleRecursive()); }
-  const TypeId GetTypeIdAt(size_t index) const;
   TypePtr BuildType() const override;
   AbstractBasePtr Clone() const override;
   AbstractBasePtr Broaden() const override;
   std::string ToString() const override;
 
- public:
   static constexpr size_t kIndicesIdx = 0;
   static constexpr size_t kValuesIdx = 1;
-  static constexpr size_t kShapeIdx = 2;
+};
+using AbstractRowTensorPtr = std::shared_ptr<AbstractRowTensor>;
+
+// COOTensor is a Tuple with fixed number of elements and specific meaning of each position.
+class MS_CORE_API AbstractCOOTensor : public AbstractSparseTensor {
+ public:
+  explicit AbstractCOOTensor(AbstractBasePtrList &&elements,
+                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractSparseTensor(std::move(elements), tuple_nodes) {}
+
+  explicit AbstractCOOTensor(const AbstractBasePtrList &elements,
+                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractSparseTensor(elements, tuple_nodes) {}
+
+  ~AbstractCOOTensor() override = default;
+  MS_DECLARE_PARENT(AbstractCOOTensor, AbstractSparseTensor)
+
+  const AbstractTensorPtr indices() const;
+  const AbstractTensorPtr values() const;
+
+  TypePtr BuildType() const override;
+  AbstractBasePtr Clone() const override;
+  AbstractBasePtr Broaden() const override;
+  std::string ToString() const override;
+
+  static constexpr size_t kIndicesIdx = 0;
+  static constexpr size_t kValuesIdx = 1;
 };
 using AbstractCOOTensorPtr = std::shared_ptr<AbstractCOOTensor>;
 
 // CSRTensor is a Tuple with fixed number of elements and specific meaning of each position.
-class MS_CORE_API AbstractCSRTensor : public AbstractTuple {
+class MS_CORE_API AbstractCSRTensor : public AbstractSparseTensor {
  public:
   explicit AbstractCSRTensor(AbstractBasePtrList &&elements,
                              const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
-      : AbstractTuple(std::move(elements), tuple_nodes) {}
+      : AbstractSparseTensor(std::move(elements), tuple_nodes) {}
 
   explicit AbstractCSRTensor(const AbstractBasePtrList &elements,
                              const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
-      : AbstractTuple(elements, tuple_nodes) {}
+      : AbstractSparseTensor(elements, tuple_nodes) {}
 
   ~AbstractCSRTensor() override = default;
-  MS_DECLARE_PARENT(AbstractCSRTensor, AbstractTuple)
+  MS_DECLARE_PARENT(AbstractCSRTensor, AbstractSparseTensor)
 
   const AbstractTensorPtr indptr() const;
   const AbstractTensorPtr indices() const;
   const AbstractTensorPtr values() const;
-  const AbstractTuplePtr shape() const;
 
-  const TypeId GetTypeIdAt(size_t index) const;
-  BaseShapePtr BuildShape() const override { return std::make_shared<TupleShape>(ElementsShapeTupleRecursive()); };
   TypePtr BuildType() const override;
   AbstractBasePtr Clone() const override;
   AbstractBasePtr Broaden() const override;
   std::string ToString() const override;
 
- public:
   static constexpr size_t kIndptrIdx = 0;
   static constexpr size_t kIndicesIdx = 1;
   static constexpr size_t kValuesIdx = 2;
-  static constexpr size_t kShapeIdx = 3;
 };
 using AbstractCSRTensorPtr = std::shared_ptr<AbstractCSRTensor>;
 

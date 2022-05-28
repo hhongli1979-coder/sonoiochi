@@ -827,6 +827,10 @@ class MS_CORE_API RowTensor : public MetaSparseTensor {
   /// \return The display information of this Tensor.
   std::string ToString() const override;
 
+  static constexpr size_t kIndicesIdx = 0;
+  static constexpr size_t kValuesIdx = 1;
+  static constexpr size_t kShapeIdx = 2;
+
  private:
   TensorPtr indices_;
   TensorPtr values_;

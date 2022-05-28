@@ -245,6 +245,15 @@ AnfNodePtr NewValueNodeWithAbstract(const T &value) {
   node->set_abstract(value->ToAbstract());
   return node;
 }
+
+inline abstract::AbstractBasePtr CheckSparseAbstract(const abstract::AbstractBasePtr &sparse_abs_ptr,
+                                                     const mind_ir::AttributeProto &attr_proto) {
+  if (sparse_abs_ptr == nullptr) {
+    MS_LOG(WARNING) << "Failed to get the SparseTensor's abstract from AttrProto. " << attr_proto.DebugString();
+    return nullptr;
+  }
+  return sparse_abs_ptr;
+}
 }  // namespace
 
 tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_ir::TensorProto &attr_tensor,
@@ -287,10 +296,7 @@ abstract::AbstractBasePtr MSANFModelParser::GetNodeAbstractFromAttrProtoWithType
       std::vector<abstract::AbstractBasePtr> vec;
       for (int i = 0; i < attr_proto.values_size(); ++i) {
         auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto.values(i));
-        if (abs == nullptr) {
-          MS_LOG(WARNING) << "Failed to get the CSRTensor's abstract from AttrProto. " << attr_proto.DebugString();
-          return nullptr;
-        }
+        abs = CheckSparseAbstract(abs, attr_proto);
         (void)vec.emplace_back(abs);
       }
       return std::make_shared<abstract::AbstractCSRTensor>(vec);
@@ -299,13 +305,19 @@ abstract::AbstractBasePtr MSANFModelParser::GetNodeAbstractFromAttrProtoWithType
       std::vector<abstract::AbstractBasePtr> vec;
       for (int i = 0; i < attr_proto.values_size(); ++i) {
         auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto.values(i));
-        if (abs == nullptr) {
-          MS_LOG(WARNING) << "Failed to get the COOTensor's abstract from AttrProto. " << attr_proto.DebugString();
-          return nullptr;
-        }
+        abs = CheckSparseAbstract(abs, attr_proto);
         (void)vec.emplace_back(abs);
       }
       return std::make_shared<abstract::AbstractCOOTensor>(vec);
+    }
+    case mind_ir::AttributeProto_AttributeType_ROW_TENSOR: {
+      std::vector<abstract::AbstractBasePtr> vec;
+      for (int i = 0; i < attr_proto.values_size(); ++i) {
+        auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto.values(i));
+        abs = CheckSparseAbstract(abs, attr_proto);
+        (void)vec.emplace_back(abs);
+      }
+      return std::make_shared<abstract::AbstractRowTensor>(vec);
     }
     case mind_ir::AttributeProto_AttributeType_TUPLE: {
       std::vector<abstract::AbstractBasePtr> vec;

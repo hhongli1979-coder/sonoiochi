@@ -47,6 +47,8 @@ py::object MakeCSRTensor(const VectorRef &value_list);
 py::object MakeCSRTensor(const ValuePtr &value);
 py::object MakeCOOTensor(const VectorRef &value_list);
 py::object MakeCOOTensor(const ValuePtr &value);
+py::object MakeRowTensor(const VectorRef &value_list);
+py::object MakeRowTensor(const ValuePtr &value);
 ShapeVector ConvertShapeTupleToShapeVector(const ValueTuplePtr &shape_tuple);
 ShapeVector ConvertToShapeVector(const VectorRef &value_list, size_t shape_idx);
 py::object CSRTensorToPyData(const tensor::CSRTensorPtr &csr_tensor) {
@@ -437,6 +439,9 @@ py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr 
   if (output->isa<abstract::AbstractCOOTensor>()) {
     return MakeCOOTensor(value_list);
   }
+  if (output->isa<abstract::AbstractRowTensor>()) {
+    return MakeRowTensor(value_list);
+  }
   py::object ret;
   size_t value_size = value_list.size();
   auto ref_tuple = py::tuple(value_size);
@@ -463,6 +468,8 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
       *ret_val = MakeCSRTensor(value);
     } else if (output->abstract()->isa<abstract::AbstractCOOTensor>()) {
       *ret_val = MakeCOOTensor(value);
+    } else if (output->abstract()->isa<abstract::AbstractRowTensor>()) {
+      *ret_val = MakeRowTensor(value);
     } else {
       *ret_val = ValueToPyData(value);
     }
@@ -512,7 +519,7 @@ using TensorPtr = tensor::TensorPtr;
 using CSRTensor = tensor::CSRTensor;
 constexpr size_t kCSRTensorInputSize{4};
 constexpr size_t kCOOTensorInputSize{3};
-
+constexpr size_t kRowTensorInputSize{3};
 void CheckCSRValueNums(size_t size) {
   if (size < kCSRTensorInputSize) {
     MS_LOG(EXCEPTION) << "CSRTensor must have at least " << kCSRTensorInputSize << " inputs, but got " << size;
@@ -620,6 +627,37 @@ py::object MakeCOOTensor(const VectorRef &value_list) {
   ShapeVector shape = ConvertToShapeVector(value_list, tensor::COOTensor::kShapeIdx);
   auto ret = py::tuple(1);
   ret[0] = std::make_shared<tensor::COOTensor>(indices, values, shape);
+  return ret[0];
+}
+
+void CheckRowValueNums(size_t size) {
+  if (size < kRowTensorInputSize) {
+    MS_LOG(EXCEPTION) << "RowTensor must have at least " << kRowTensorInputSize << " inputs, but got " << size;
+  }
+}
+
+py::object MakeRowTensor(const ValuePtr &value) {
+  auto ret = py::tuple(1);
+  if (value->isa<ValueSequence>()) {
+    auto value_sequeue = value->cast<ValueSequencePtr>()->value();
+    CheckRowValueNums(value_sequeue.size());
+    TensorPtr indices = utils::cast<TensorPtr>(value_sequeue[tensor::RowTensor::kIndicesIdx]);
+    TensorPtr values = utils::cast<TensorPtr>(value_sequeue[tensor::RowTensor::kValuesIdx]);
+    ValueTuplePtr shape_ptr = utils::cast<ValueTuplePtr>(value_sequeue[tensor::RowTensor::kShapeIdx]);
+    ShapeVector shape = ConvertShapeTupleToShapeVector(shape_ptr);
+    ret[0] = std::make_shared<tensor::RowTensor>(indices, values, shape);
+  }
+  MS_LOG_WARNING << "value is not ValueSequence, but got " << value->ToString();
+  return ret[0];
+}
+
+py::object MakeRowTensor(const VectorRef &value_list) {
+  CheckRowValueNums(value_list.size());
+  tensor::TensorPtr indices = utils::cast<tensor::TensorPtr>(value_list[tensor::RowTensor::kIndicesIdx]);
+  tensor::TensorPtr values = utils::cast<tensor::TensorPtr>(value_list[tensor::RowTensor::kValuesIdx]);
+  ShapeVector shape = ConvertToShapeVector(value_list, tensor::RowTensor::kShapeIdx);
+  auto ret = py::tuple(1);
+  ret[0] = std::make_shared<tensor::RowTensor>(indices, values, shape);
   return ret[0];
 }
 }  // namespace mindspore

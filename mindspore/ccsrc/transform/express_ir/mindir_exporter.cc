@@ -124,6 +124,7 @@ class IrExportBuilder {
   bool SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto);
   bool SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
+  bool SetRowTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetAttributeProto(const AnfNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetAbstractToNodeProto(const CNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetAbstractToNodeProto(const abstract::AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
@@ -572,6 +573,19 @@ bool IrExportBuilder::SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_
   return res;
 }
 
+bool IrExportBuilder::SetRowTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto) {
+  abstract::AbstractRowTensorPtr row_tensor_abs = abstract->cast<abstract::AbstractRowTensorPtr>();
+  MS_EXCEPTION_IF_NULL(row_tensor_abs);
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_ROW_TENSOR);
+  mind_ir::AttributeProto *indices = attr_proto->add_values();
+  bool res = SetAbstractToNodeProto(row_tensor_abs->indices(), indices);
+  mind_ir::AttributeProto *values = attr_proto->add_values();
+  res &= SetAbstractToNodeProto(row_tensor_abs->values(), values);
+  mind_ir::AttributeProto *shape = attr_proto->add_values();
+  res &= SetAbstractToNodeProto(row_tensor_abs->shape(), shape);
+  return res;
+}
+
 bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto) {
   auto type = abstract->BuildType();
   auto shape = abstract->BuildShape();
@@ -740,6 +754,11 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
   } else if (type->isa<COOTensorType>()) {
     auto coo_tensor_abs = abs->cast<abstract::AbstractCOOTensorPtr>();
     if (!SetCOOTensorToProto(coo_tensor_abs, attr_proto)) {
+      return false;
+    }
+  } else if (type->isa<RowTensorType>()) {
+    auto row_tensor_abs = abs->cast<abstract::AbstractRowTensorPtr>();
+    if (!SetRowTensorToProto(row_tensor_abs, attr_proto)) {
       return false;
     }
   } else {
