@@ -210,7 +210,7 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, const T *input
 template <typename T>
 __global__ void GeneralNthElement(int outer_size, int inner_size, const T *input, T *output, const int32_t n_) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
-    thrust::sort(input + (pos * inner_size), input + (pos * inner_size + inner_size));
+    thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
     output[pos] = input[input + (pos * inner_size) + n_];
   }
   return;
