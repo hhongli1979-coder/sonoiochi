@@ -94,6 +94,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
     MS_LOG(WARNING)<<"input_range_ptr is "<<input_range_ptr;
+    
     // 首要任务读到range的值，应该是这边有问题
     // T *h_range_ptr = nullptr;
 
@@ -108,18 +109,18 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     // MS_LOG(WARNING)<<"h_range_ptr[0] is "<<h_range_ptr[0];
     // MS_LOG(WARNING)<<"h_range_ptr[1] is "<<h_range_ptr[1];
 
-    // if(h_range_ptr[0]>=h_range_ptr[1]){
-    //   MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
-    //   return -1;      
-    // }
-    // flag = GetDeviceAddress<int32_t>(output_ptrs, 0, kernel_name_, &output_ptr);
-    // if (flag != 0) {
-    //   return flag;
-    // }
-    // flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &levels_ptr);
-    // if (flag != 0) {
-    //   return flag;
-    // }
+    if(h_range_ptr[0]>=h_range_ptr[1]){
+      MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
+      return -1;      
+    }
+    flag = GetDeviceAddress<int32_t>(output_ptrs, 0, kernel_name_, &output_ptr);
+    if (flag != 0) {
+      return flag;
+    }
+    flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &levels_ptr);
+    if (flag != 0) {
+      return flag;
+    }
 
     // d_levels_ = std::vector<T>(level_size_);
     // const double step = static_cast<double>(h_range_ptr[1]-h_range_ptr[0]) / static_cast<double>(nbins_);
@@ -142,7 +143,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
 
     // call cuda kernel
     // call cuda kernel
-    printf("range[0] is %f ",static_cast<double>(range[0]));
+    printf("input_range_ptr[0] is %f ",static_cast<double>(input_range_ptr[0]));
 
     MS_LOG(WARNING)<<"pass and wrong "<<inputx_num_;
 
