@@ -55,7 +55,9 @@ void HistogramFixedWidth::set_nbins(const int32_t nbins) {
 void HistogramFixedWidth::set_dtype(const TypeId dtype) { 
   (void)this->AddAttr(kDType, api::Type::GetType(dtype)); }
 
-int32_t HistogramFixedWidth::get_nbins() const {return static_cast<int32_t>(GetValue<int64_t>(GetAttr(kNbins))); }
+int32_t HistogramFixedWidth::get_nbins() const {
+  MS_LOG(INFO)<<"nbinsÊÇ"<<static_cast<int32_t>(GetValue<int64_t>(GetAttr(kNbins)));
+  return static_cast<int32_t>(GetValue<int64_t>(GetAttr(kNbins))); }
 
 TypeId HistogramFixedWidth::get_dtype() const {return GetAttr(kDType)->cast<api::TensorTypePtr>()->element()->type_id();}
 
