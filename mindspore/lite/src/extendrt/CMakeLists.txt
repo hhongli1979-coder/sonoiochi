@@ -144,7 +144,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     #                     _mindspore_plugin_device_cpu_kernel_obj
     #                     _mindspore_ps_obj ps_cache)
 
-    target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo mindspore-kernel-graph _mindspore_backend_common_optimizer_obj _mindspore_backend_common_pass_obj)
+    target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo 
+                          mindspore-kernel-graph _mindspore_backend_common_optimizer_obj 
+                          _mindspore_backend_common_pass_obj)
     target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf mindspore::pybind11_module)
     # target_link_libraries(mindspore-extendrt )
 
