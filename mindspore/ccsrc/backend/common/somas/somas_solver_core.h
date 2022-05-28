@@ -36,7 +36,7 @@ class SomasSolverCore {
   SomasSolverCore(const TensorsDescMap &tensors, const std::vector<DynamicBitSet> *constraints, uint32_t sol,
                   bool isMultiThreadValid = true)
       : best_sol_(0),
-        sort_strategy_(kGreaterSizeSmallerIndex),
+        sort_strategy_(kSmallerIndex),
         branching_strategy_(kBest),
         sol_count_(sol),
         algorithm_(kManyObjects),

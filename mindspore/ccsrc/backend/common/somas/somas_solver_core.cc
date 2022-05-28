@@ -39,7 +39,7 @@ Status SomasSolverCore::MemoryAllocationSolver() {
   size_t best = SIZE_MAX;
   if (all_) {  // loop over all heuristics
     FittingType best_branching = kBest;
-    SortingType best_sorting = kGreaterSizeSmallerIndex;
+    SortingType best_sorting = kSmallerIndex;
     AlgorithmType best_algorithm = kManyObjects;
     int64_t best_timing = INT64_MAX;
     uint32_t best_sol = 0;
@@ -229,6 +229,10 @@ void SomasSolverCore::Clean() {
   upperbound_ = SIZE_MAX;
 }
 
+static bool SmallerIndex(const BlockTensor &t1, const BlockTensor &t2) {
+  return t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_;
+}
+
 static bool GreaterSizeSmallerIndex(const BlockTensor &t1, const BlockTensor &t2) {
   return t1.m_size_ > t2.m_size_ ||
          (t1.m_size_ == t2.m_size_ && t1.m_start_tensor_->index_ < t2.m_start_tensor_->index_);
@@ -268,6 +272,7 @@ void SomasSolverCore::SortTensors() {  // need to sort the tensors for Fast Heur
   MS_LOG(DEBUG) << "Sorting Blocks of tensor, strategy: " << sortingNames[sort_strategy_];
   typedef bool (*SortingFunction)(const BlockTensor &, const BlockTensor &);
   mindspore::HashMap<SortingType, SortingFunction> sort_map;
+  sort_map[kSmallerIndex] = &SmallerIndex;
   sort_map[kGreaterSizeSmallerIndex] = &GreaterSizeSmallerIndex;
 #ifdef SOMAS_DEBUG
   sort_map[kGreaterSizeGreaterIndex] = &GreaterSizeGreaterIndex;
