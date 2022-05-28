@@ -39,9 +39,8 @@ const std::vector<std::pair<KernelAttr, HistogramFixedWidthPtrCreatorFunc>> kern
    CreateHistogramFixedWidthKernelPtr<half>}};
 }  // namespace
 
-bool HistogramFixedWidthGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool HistogramFixedWidthGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -61,9 +60,9 @@ bool HistogramFixedWidthGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
   if (!is_match) {
   MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_ptr;
-  return false;}
+  return false;
+  }
   attr_ptr_->nbins = kernel_ptr->get_nbins();
-  MS_LOG(WARNING)<<"cc's nbins is"<<attr_ptr_->nbins;
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
   Resize(base_operator, inputs, outputs);
@@ -84,22 +83,19 @@ int HistogramFixedWidthGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   std::vector<std::vector<int64_t>> output_shapes;
   std::vector<int64_t> inp_x_shape = inputs.at(kIndex0)->GetShapeVector();
   std::vector<int64_t> inp_range_shape = inputs.at(kIndex1)->GetShapeVector();
-  MS_LOG(WARNING)<<"cc's inp_range_shape is"<<inp_range_shape;
   std::vector<int64_t> out_shape = outputs.at(kIndex0)->GetShapeVector();
-  MS_LOG(WARNING)<<"cc's _out_shape is"<<out_shape;
   input_shapes.emplace_back(inp_x_shape);
   input_shapes.emplace_back(inp_range_shape);
   output_shapes.emplace_back(out_shape);
-  MS_LOG(WARNING)<<"cc's output_shapes is"<<output_shapes;
-  MS_LOG(WARNING)<<"cc's input_shapes is"<<input_shapes;
+
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
+    MS_LOG(WARNING)<<"CalMemSize is wrong";
     return KRET_RESIZE_FAILED;
   }
   input_size_list_ = helper_ptr_->GetInputSizeList();
   output_size_list_ = helper_ptr_->GetOutputSizeList();
   workspace_size_list_ = helper_ptr_->GetWorkSizeList();
   return KRET_OK;
-  MS_LOG(WARNING)<<"resize is wrong";
 }
 
 std::vector<KernelAttr> HistogramFixedWidthGpuKernelMod::GetOpSupport() {
