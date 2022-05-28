@@ -84,7 +84,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     T *input_x_ptr = nullptr;
     T *input_range_ptr = nullptr;
     int32_t *output_ptr = nullptr;
-    T *levels_ptr = nullptr;
+    // T *levels_ptr = nullptr;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_x_ptr);
     if (flag != 0) {
       return flag;
