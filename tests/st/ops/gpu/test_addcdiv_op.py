@@ -150,6 +150,11 @@ def test_addcdiv_float16_pynative(type_s=np.float16):
     assert type == "float16"
     assert np.all(abs(diff) < error)
 
+<<<<<<< HEAD
+=======
+
+
+>>>>>>> 488144b97e5bc5d8e8085b2f6cd0cb04373427eb
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
