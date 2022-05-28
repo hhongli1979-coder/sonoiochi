@@ -287,7 +287,7 @@ class Any:
 
 
 class Max:
-    def __init__(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def __init__(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         self.axis = axis
         self.skipna = skipna
         self.level = level
@@ -311,7 +311,7 @@ class Max:
                                         **self.kwargs)
 
 class Min:
-    def __init__(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def __init__(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         self.axis = axis
         self.skipna = skipna
         self.level = level

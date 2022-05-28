@@ -86,13 +86,10 @@ class DataFrame(PlanOpMixin):
         num_rows, num_cols = self.backend_frame.shape
         return num_rows == 0 or num_cols == 0
 
-    def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def mean(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         if axis is None:
             axis = 0
         axis = self._get_axis_number(axis)
-
-        if skipna is None:
-            skipna = True
 
         if level is not None:
             raise NotImplementedError("mindspore.DataFrame.mean() does not support multiindex yet")
@@ -407,13 +404,10 @@ class DataFrame(PlanOpMixin):
         )
 
 
-    def sum(self, axis=None, skipna=None, level=None, numeric_only=None, min_count=0, **kwargs):
+    def sum(self, axis=None, skipna=True, level=None, numeric_only=None, min_count=0, **kwargs):
         if axis is None:
             axis = 0
         axis = self._get_axis_number(axis)
-
-        if skipna is None:
-            skipna = True
 
         if level is not None:
             raise NotImplementedError("mindspore.DataFrame.sum() does not support multiindex yet")
@@ -425,11 +419,11 @@ class DataFrame(PlanOpMixin):
                                         **kwargs)
         return output_dataframe
 
-    def max(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def max(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         result = self._qc.max(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 
-    def min(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def min(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 
@@ -1413,10 +1407,8 @@ class DataFrame(PlanOpMixin):
             raise TypeError(f"Can only inplace update a DataFrame with a BaseFrame instance")
         self.backend_frame = frame
 
-    def median(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def median(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         axis = self._get_axis_number(axis)
-        if skipna is None:
-            skipna = True
         if level is not None:
             return self._qc.default_to_pandas(
                 self,
