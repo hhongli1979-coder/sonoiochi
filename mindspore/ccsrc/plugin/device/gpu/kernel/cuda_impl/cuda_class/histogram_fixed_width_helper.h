@@ -98,8 +98,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
 
     MS_LOG(WARNING)<<"input_range_ptr[0] is "<<*input_range_ptr;
 
-    printf("%d",input_range_ptr[0]);
-
     // 首要任务读到range的值，应该是这边有问题
     T *h_range_ptr = nullptr;
 
