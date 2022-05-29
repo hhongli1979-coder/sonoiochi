@@ -245,7 +245,7 @@ template <>
 void NthElement(const int outer_size, const int inner_size, half *input, int32_t *input_n_ptr, half *output,
                 int32_t *output_index, const half init_K, half *nth_output, const uint32_t &device_id,
                 cudaStream_t stream) {
-  int32_t k_cut = inner_size - *input_n_ptr;
+  int32_t k_cut = inner_size - 1;
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
@@ -265,7 +265,7 @@ template <>
 void NthElement(const int outer_size, const int inner_size, float *input, int32_t *input_n_ptr, float *output,
                 int32_t *output_index, const float init_K, float *nth_output, const uint32_t &device_id,
                 cudaStream_t stream) {
-  int32_t k_cut = inner_size - *input_n_ptr;
+  int32_t k_cut = inner_size - 1;
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
