@@ -224,7 +224,7 @@ __device__ void findTheNth(T *input_lastdim, int32_t last_dim, T *output, size_t
   for (int i = 0; i < last_dim; i++) {
     printf("===========device==index=%d,value=%d", i, input_lastdim[i]);
   }
-  output[pos] = input[pos * last_dim + n];
+  output[pos] = input_lastdim[n];
 }
 
 template <typename T>
