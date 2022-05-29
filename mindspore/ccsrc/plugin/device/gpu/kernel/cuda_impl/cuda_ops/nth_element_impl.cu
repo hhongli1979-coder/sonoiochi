@@ -236,6 +236,8 @@ __global__ void GeneralNthElement(const int outer_size, const int inner_size, T 
     //   input_lastdim[i] = input[pos * inner_size + i];
     // }
     findTheNth(input + (pos * inner_size), inner_size);
+    __syncthreads();
+    printf("=============index=%d",pos * inner_size + n);
     output[pos] = input[pos * inner_size + n];
   }
   return;
