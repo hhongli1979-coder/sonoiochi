@@ -179,8 +179,8 @@ inline __device__ void TopKStep(const int &outer_size, const int &inner_size, T 
 
   S k_step = (*k_prime) + watermark[0] <= k_cut ? watermark[0] : k_cut - (*k_prime);
   for (int i = threadIdx.x; i < k_step; i += blockDim.x) {
-    output[outer_id * k_cut + (*k_prime) + i] = shared_K[i];
-    output_index[outer_id * k_cut + (*k_prime) + i] = shared_V[i] % inner_size;
+    output[outer_id * inner_size + (*k_prime) + i] = shared_K[i];
+    output_index[outer_id * inner_size + (*k_prime) + i] = shared_V[i] % inner_size;
   }
   *k_prime += k_step;
   __syncthreads();
@@ -213,7 +213,7 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, T *input, T *o
     } while (k_prime < k_cut);
   }
   for (int i = 0; i < outer_size; i++) {
-    nth_output[i] = output[i * k_cut + k_cut - 1];
+    nth_output[i] = output[i * inner_size + k_cut - 1];
   }
 }
 
