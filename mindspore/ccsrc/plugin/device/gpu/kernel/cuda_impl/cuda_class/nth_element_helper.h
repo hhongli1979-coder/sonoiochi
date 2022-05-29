@@ -118,16 +118,20 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(&input_n, input_n_ptr, sizeof(int32_t), cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream)),
-      "cudaMemcpyAsync input_n failed");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&input_n, input_n_ptr, sizeof(int32_t), cudaMemcpyDeviceToHost,
+                                                       reinterpret_cast<cudaStream_t>(cuda_stream)),
+                                       "cudaMemcpyAsync input_n failed");
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaDeviceSynchronize(), "cudaDeviceSyncFailed - NthElement");
+
     int outer_size = 1;
     for (int i = 0; i < static_cast<int>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];
     }
 
     const int inner_size = input_shape_[input_shape_.size() - 1];
+    if (reverse_) {
+      input_n = inner_size - input_n;
+    }
     // int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
@@ -188,8 +192,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   }
 
  private:
-  int32_t n_{1};
-  int32_t k_cut_{1};
   bool reverse_{false};
   std::shared_ptr<NthElementAttr> attr_ptr_;
   std::vector<int64_t> input_shape_;

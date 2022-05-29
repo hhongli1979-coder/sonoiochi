@@ -82,6 +82,13 @@ TypePtr NthElementInferType(const PrimitivePtr &primitive, const std::vector<abs
 }  // namespace
 
 MIND_API_OPERATOR_IMPL(NthElement, BaseOperator);
+void NthElement::Init(const bool reverse) { this->set_reverse(reverse); }
+void NthElement::set_reverse(const bool reverse) { (void)this->AddAttr(kReverse, api::MakeValue(reverse)); }
+
+bool NthElement::get_reverse() const {
+  auto value_ptr = this->GetAttr(kReverse);
+  return GetValue<bool>(value_ptr);
+}
 abstract::AbstractBasePtr NthElementInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<abstract::AbstractBasePtr> &input_args) {
   const int64_t input_num = 2;

@@ -46,7 +46,6 @@ class NthElementGpuKernelMod : public NativeGpuKernelMod {
 private:
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_{nullptr};
   std::shared_ptr<cukernel::NthElementAttr> attr_ptr_{nullptr};
-  int32_t n_{0};
 
 };
 }  // namespace kernel

@@ -45,8 +45,7 @@ const std::vector<std::pair<KernelAttr, NthElementPtrCreatorFunc>> kernel_attr =
   {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
    CreateNthElementKernelPtr<int64_t>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-   CreateNthElementKernelPtr<double>}
-};
+   CreateNthElementKernelPtr<double>}};
 }  // namespace
 
 bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -62,8 +61,7 @@ bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
 
 bool NthElementGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs) {
-                                    
-  auto kernel_ptr = std::make_shared<ops::NthElement>(base_operator->GetPrim());
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::NthElement>(base_operator);
   kernel_name_ = kernel_ptr->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   if (inputs.empty() || outputs.empty()) {
@@ -75,6 +73,8 @@ bool NthElementGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
     return false;
   }
+  attr_ptr_->reverse = kernel_ptr->get_reverse();
+  std::cout << "reverse====" << attr_ptr_->reverse << std::endl;
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
   return true;
