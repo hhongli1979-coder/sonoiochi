@@ -51,13 +51,12 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     input_shape_ = input_shapes[0];
     input_n_shape_ = input_shapes[1];
     int32_t last_dim_num = input_shape_[static_cast<int64_t>(input_shape_.size() - 1)];
-    k_cut_ = last_dim_num - n_;
     int64_t out_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       out_size *= input_shape_[i];
     }
     int64_t inner_size = out_size * last_dim_num;
-    out_size *= k_cut_;
+    //out_size *= k_cut_;
     // int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ",
     // &input_size_list_); if (inp_flag == -1) {
     //   return inp_flag;
@@ -74,12 +73,12 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     // std::vector<std::vector<int64_t>> workspace_shapes;
-    work_size_list_.emplace_back(out_size * sizeof(T));
-    work_size_list_.emplace_back(out_size * sizeof(int32_t));
+    work_size_list_.emplace_back(inner_size * sizeof(T));
+    work_size_list_.emplace_back(inner_size * sizeof(int32_t));
     if (std::is_same<T, half>::value) {
       work_size_list_.emplace_back(inner_size * sizeof(float));
+      work_size_list_.emplace_back(inner_size * sizeof(float));
       work_size_list_.emplace_back(out_size * sizeof(float));
-      work_size_list_.emplace_back(out_size / k_cut_ * sizeof(float));
     }
     return CheckKernelParam();
   }
