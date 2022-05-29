@@ -247,7 +247,7 @@ void NthElement(const int outer_size, const int inner_size, half *input, int32_t
                 cudaStream_t stream) {
   int32_t k_cut = inner_size - 1;
   int block_num_limit = outer_size < 128 ? outer_size : 128;
-  if (k_cut > inner_size) k_cut = inner_size;
+  //if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
     TOPK_HELPER_HALF(256, 32, 2, true);
@@ -267,7 +267,7 @@ void NthElement(const int outer_size, const int inner_size, float *input, int32_
                 cudaStream_t stream) {
   int32_t k_cut = inner_size - 1;
   int block_num_limit = outer_size < 128 ? outer_size : 128;
-  if (k_cut > inner_size) k_cut = inner_size;
+  //if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
     // num-threads-of-block, warp-queue-size, thread-queue-size
     TOPK_HELPER_FLOAT(256, 32, 2, true);
