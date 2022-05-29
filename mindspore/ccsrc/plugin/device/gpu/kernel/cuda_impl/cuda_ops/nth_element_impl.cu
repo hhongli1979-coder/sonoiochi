@@ -235,8 +235,9 @@ __global__ void GeneralNthElement(const int outer_size, const int inner_size, T 
 template <typename T>
 void NthElement(const int outer_size, const int inner_size, T *input, int32_t *input_n_ptr, T *output,
                 int32_t *output_index, const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
-  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(outer_size, inner_size,
-                                                                                                input, nth_output, *input_n_ptr);
+  printf("===n===%d", *input_n_ptr);
+  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(
+    outer_size, inner_size, input, nth_output, *input_n_ptr);
   return;
 }
 
@@ -305,9 +306,9 @@ template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_s
                                          int32_t *input_n_ptr, int32_t *output, int *output_index, const int32_t init_K,
                                          int32_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
 
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int64_t *input, int32_t *input_n_ptr,
-                                         int64_t *output, int *output_index, const int64_t init_K, int64_t *nth_output,
-                                         const uint32_t &device_id, cudaStream_t stream);
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, double *input, int32_t *input_n_ptr,
-                                         double *output, int *output_index, const double init_K, double *nth_output,
-                                         const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int64_t *input,
+                                         int32_t *input_n_ptr, int64_t *output, int *output_index, const int64_t init_K,
+                                         int64_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, double *input,
+                                         int32_t *input_n_ptr, double *output, int *output_index, const double init_K,
+                                         double *nth_output, const uint32_t &device_id, cudaStream_t stream);
