@@ -523,7 +523,7 @@ def parallel_compile_fusion_op(job: TbeJob):
     op_kernel_name = job.content["fusion_op_name"]
     op_name = job.content["full_name"]
     dispatch_fusion_op_compile_task(job.source_id, job.id, l1_size, json.dumps(job.content), op_kernel_name, None, None,
-                                    options, None, job.pass_list, op_name)
+                                    options, None, job.pass_list, op_name, "")
     return True
 
 
