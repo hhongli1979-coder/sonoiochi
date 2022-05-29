@@ -233,19 +233,18 @@ __global__ void GeneralNthElement(const int outer_size, const int inner_size, T 
 }
 
 template <typename T>
-void NthElement(const int outer_size, const int inner_size, T *input, int32_t k_cut, T *output, int32_t *output_index,
-                const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
-  int n = inner_size - k_cut;
+void NthElement(const int outer_size, const int inner_size, T *input, int32_t *input_n_ptr, T *output,
+                int32_t *output_index, const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
   GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(outer_size, inner_size,
-                                                                                                input, nth_output, n);
+                                                                                                input, nth_output, *input_n_ptr);
   return;
 }
 
 template <>
-void NthElement(const int outer_size, const int inner_size, half *input, int32_t k_cut, half *output,
+void NthElement(const int outer_size, const int inner_size, half *input, int32_t *input_n_ptr, half *output,
                 int32_t *output_index, const half init_K, half *nth_output, const uint32_t &device_id,
                 cudaStream_t stream) {
-  printf("here is half");
+  int32_t k_cut = inner_size - *input_n_ptr;
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
@@ -262,10 +261,10 @@ void NthElement(const int outer_size, const int inner_size, half *input, int32_t
 }
 
 template <>
-void NthElement(const int outer_size, const int inner_size, float *input, int32_t k_cut, float *output,
+void NthElement(const int outer_size, const int inner_size, float *input, int32_t *input_n_ptr, float *output,
                 int32_t *output_index, const float init_K, float *nth_output, const uint32_t &device_id,
                 cudaStream_t stream) {
-  printf("here is float");
+  int32_t k_cut = inner_size - *input_n_ptr;
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
@@ -281,33 +280,34 @@ void NthElement(const int outer_size, const int inner_size, float *input, int32_
   return;
 }
 
-// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, half *input, int32_t k_cut,
-//                                          half *output, int *output_index, const half init_K, half *nth_output,
-//                                          const uint32_t &device_id, cudaStream_t stream);
-// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, float *input, int32_t k_cut,
-//                                          float *output, int *output_index, const float init_K, float *nth_output,
-//                                          const uint32_t &device_id, cudaStream_t stream);
-// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int8_t *input, int32_t k_cut,
-//                                          int8_t *output, int *output_index, const int8_t init_K, int8_t *nth_output,
-//                                          const uint32_t &device_id, cudaStream_t stream);
-// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, uint16_t *input, int32_t k_cut,
-//                                          uint16_t *output, int *output_index, const uint16_t init_K,
-//                                          uint16_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
-
-// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int16_t *input, int32_t k_cut,
-//                                          int16_t *output, int *output_index, const int16_t init_K, int16_t
-//                                          *nth_output, const uint32_t &device_id, cudaStream_t stream);
-// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, uint8_t *input, int32_t k_cut,
-//                                          uint8_t *output, int *output_index, const uint8_t init_K, uint8_t
-//                                          *nth_output, const uint32_t &device_id, cudaStream_t stream);
-
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int32_t *input, int32_t k_cut,
-                                         int32_t *output, int *output_index, const int32_t init_K, int32_t *nth_output,
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, half *input, int32_t *input_n_ptr,
+                                         half *output, int *output_index, const half init_K, half *nth_output,
                                          const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, float *input, int32_t *input_n_ptr,
+                                         float *output, int *output_index, const float init_K, float *nth_output,
+                                         const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int8_t *input,
+                                         int32_t *input_n_ptr, int8_t *output, int *output_index, const int8_t init_K,
+                                         int8_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, uint16_t *input,
+                                         int32_t *input_n_ptr, uint16_t *output, int *output_index,
+                                         const uint16_t init_K, uint16_t *nth_output, const uint32_t &device_id,
+                                         cudaStream_t stream);
 
-// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int64_t *input, int k_cut,
-//                                          int64_t *output, int *output_index, const int64_t init_K, int64_t
-//                                          *nth_output, const uint32_t &device_id, cudaStream_t stream);
-// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, double *input, int k_cut,
-//                                          double *output, int *output_index, const double init_K, double *nth_output,
-//                                          const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int16_t *input,
+                                         int32_t *input_n_ptr, int16_t *output, int *output_index, const int16_t init_K,
+                                         int16_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, uint8_t *input,
+                                         int32_t *input_n_ptr, uint8_t *output, int *output_index, const uint8_t init_K,
+                                         uint8_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int32_t *input,
+                                         int32_t *input_n_ptr, int32_t *output, int *output_index, const int32_t init_K,
+                                         int32_t *nth_output, const uint32_t &device_id, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, int64_t *input, int k_cut,
+                                         int64_t *output, int *output_index, const int64_t init_K, int64_t *nth_output,
+                                         const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, double *input, int k_cut,
+                                         double *output, int *output_index, const double init_K, double *nth_output,
+                                         const uint32_t &device_id, cudaStream_t stream);

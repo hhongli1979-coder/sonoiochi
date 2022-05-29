@@ -65,10 +65,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     int64_t inner_n_size = 1;
     input_size_list_.emplace_back(inner_size * sizeof(T));
     input_size_list_.emplace_back(inner_n_size * sizeof(int32_t));
-    std::cout << "==============print input_size_list_ =============" << std::endl;
-    for (std::vector<int>::size_type i = 0; i != input_size_list_.size(); i++) {
-      std::cout << input_size_list_[i] << std::endl;
-    }
 
     int out_flag =
       CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
@@ -76,13 +72,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       is_null_input_ = true;
       return out_flag;
     }
-    std::cout << "==============print output_size_list_ =============" << std::endl;
-    for (std::vector<int>::size_type i = 0; i != output_size_list_.size(); i++) {
-      std::cout << output_size_list_[i] << std::endl;
-    }
 
-    std::cout << "========== ================cal===inner_size " << inner_size << std::endl;
-    std::cout << "========== ================cal===outer_size " << out_size << std::endl;
     // std::vector<std::vector<int64_t>> workspace_shapes;
     work_size_list_.emplace_back(out_size * sizeof(T));
     work_size_list_.emplace_back(out_size * sizeof(int32_t));
@@ -96,7 +86,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
               const std::vector<void *> &work_ptrs, void *cuda_stream) override {
-    std::cout << "========== in process==================" << std::endl;
     if (is_null_input_) {
       return 0;
     }
@@ -105,13 +94,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     T *output_ptr = nullptr;
     T *output_sort_ptr = nullptr;
     int32_t *output_sort_indices_ptr = nullptr;
-    void *test_ptr = input_ptrs[0];
-    std::cout << "========== nullptr *==================" << (test_ptr == nullptr) << std::endl;
-    std::cout << "========== void *==================" << test_ptr << std::endl;
-    T *test_value_ptr = reinterpret_cast<T *>(test_ptr);
-    std::cout << "========== nullptr *==================" << (test_value_ptr == nullptr) << std::endl;
-    std::cout << "========== T *==================" << test_value_ptr << std::endl;
-    // std::cout << "========== T0 *==================" << test_value_ptr[0] << std::endl;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
@@ -133,21 +115,14 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
     flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &input_n_ptr);
     if (flag != 0) {
-      std::cout << "==========get n failed= " << std::endl;
       return flag;
     }
-    std::cout << "========== GetDeviceAddress end==================" << std::endl;
-    std::cout << "========== ===================n " << n_ << std::endl;
-    std::cout << "========== ===================kcut " << k_cut_ << std::endl;
     int outer_size = 1;
     for (int i = 0; i < static_cast<int>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];
     }
 
     const int inner_size = input_shape_[input_shape_.size() - 1];
-    std::cout << "========== ===================inner_size " << inner_size << std::endl;
-    std::cout << "========== ===================outer_size " << outer_size << std::endl;
-    std::cout << "========== ===================before cuda " << std::endl;
     // int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
@@ -172,19 +147,17 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       Cast(outer_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
-      NthElement(outer_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output,
+      NthElement(outer_size, inner_size, casted_float32_input, input_n_ptr, casted_float32_top_k_output,
                                  output_sort_indices_ptr, init_k, casted_float32_nth_output, device_id_,
                                  reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
       Cast(outer_size, casted_float32_nth_output, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
-      std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
 
-      NthElement(outer_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr,
+      NthElement(outer_size, inner_size, input_ptr, input_n_ptr, output_sort_ptr, output_sort_indices_ptr,
                              init_k, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
-      std::cout << "========== after NthElement==================" << std::endl;
     }
     return 0;
   }
@@ -206,7 +179,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
                         << "but got " << input_shape_.size() << ".";
       return -1;
     }
-    std::cout << "========== in CheckKernelParam==================" << std::endl;
     return 0;
   }
 
