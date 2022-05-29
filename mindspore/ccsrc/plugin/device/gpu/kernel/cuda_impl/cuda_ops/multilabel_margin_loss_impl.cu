@@ -59,7 +59,7 @@ __global__ void MultilabelMarginLossKernel(const T *input, const int64_t *target
       }
     }
 
-    MsAtomicAdd((int *)&g_mutex, 1);
+    MsAtomicAdd(reinterpret_cast<int *>(&g_mutex), 1);
     while (g_mutex != batch_size * class_num) {
     }
 
@@ -126,7 +126,7 @@ __global__ void MultilabelMarginLossKernel(const half *input, const int64_t *tar
       }
     }
 
-    MsAtomicAdd((int *)&g_mutex, 1);
+    MsAtomicAdd(reinterpret_cast<int *>(&g_mutex), 1);
     while (g_mutex != batch_size * class_num) {
     }
 

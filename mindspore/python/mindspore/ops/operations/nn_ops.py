@@ -9634,21 +9634,6 @@ class GridSampler2D(Primitive):
         self.init_prim_io_names(inputs=['input', 'grid'], outputs=['output'])
 
 
-class Pdist(Primitive):
-    r"""
-    Computes the p-norm distance between each pair of row vectors in the input.
-    Refer to :func:`mindspore.ops.pdist` for more detail.
-    """
-
-    @prim_attr_register
-    def __init__(self, p=2.0):
-        """Initialize Pdist"""
-        validator.check_value_type("p", p, [float], self.name)
-        if p < 0:
-            raise ValueError('Pdist p must be a non-negative value, but got `{p}`.')
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-
 class MultilabelMarginLoss(Primitive):
     r"""
     MultilabelMarginLoss operation.
@@ -9718,4 +9703,19 @@ class MultilabelMarginLoss(Primitive):
         self.reduction = validator.check_string(
             reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.add_prim_attr('reduction', self.reduction)
+
+
+class Pdist(Primitive):
+    r"""
+    Computes the p-norm distance between each pair of row vectors in the input.
+    Refer to :func:`mindspore.ops.pdist` for more detail.
+    """
+
+    @prim_attr_register
+    def __init__(self, p=2.0):
+        """Initialize Pdist"""
+        validator.check_value_type("p", p, [float], self.name)
+        if p < 0:
+            raise ValueError('Pdist p must be a non-negative value, but got `{p}`.')
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
