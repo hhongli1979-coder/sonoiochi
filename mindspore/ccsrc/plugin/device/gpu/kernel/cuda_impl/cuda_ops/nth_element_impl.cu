@@ -218,30 +218,19 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, T *input, T *o
 }
 
 template <typename T>
-__device__ void findTheNth(T *input_lastdim, int32_t last_dim) {
+__device__ void findTheNth(T *input_lastdim, int32_t last_dim, T *output, size_t pos, const int32_t n) {
   // thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
   thrust::sort(thrust::device, input_lastdim, input_lastdim + last_dim);
   for (int i = 0; i < last_dim; i++) {
     printf("===========device==index=%d,value=%d", i, input_lastdim[i]);
   }
+  output[pos] = input[pos * last_dim + n];
 }
 
 template <typename T>
 __global__ void GeneralNthElement(const int outer_size, const int inner_size, T *input, T *output, const int32_t n) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
-    // T input_lastdim = {1, 2, 3, 4, 5};
-    // thrust::sort((input + (pos * inner_size)), (input + (pos * inner_size + inner_size)));
-    // thrust::sort(input_lastdim, input_lastdim + 5);
-    // output[pos] = input[input + (pos * inner_size) + n_];
-    // constexpr int last_dim =inner_size;
-    // T input_lastdim[last_dim];
-    // for (int i = 0; i < inner_size; i++) {
-    //   input_lastdim[i] = input[pos * inner_size + i];
-    // }
-    findTheNth(input + (pos * inner_size), inner_size);
-    __syncthreads();
-    printf("=============index=%d,value=%d", pos * inner_size + n), input[pos * inner_size + n];
-    output[pos] = input[pos * inner_size + n];
+    findTheNth(input + (pos * inner_size), inner_size, output, pos, n);
   }
   return;
 }
