@@ -19,7 +19,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 template <typename T>
-CUDA_LIB_EXPORT void NthElement(const int outer, const int inner, T *input_addr, int32_t k_cut, T *output, int32_t *indices,
+CUDA_LIB_EXPORT void NthElement(const int outer, const int inner, T *input_addr, int32_t *input_n_ptr, T *output, int32_t *indices,
                                 const T initK, T *nth_outputr, const uint32_t &device_id, cudaStream_t stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS__NTH_ELEMENT_IMPL_CUH_
