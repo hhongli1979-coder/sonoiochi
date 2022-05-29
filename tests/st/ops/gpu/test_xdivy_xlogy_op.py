@@ -15,11 +15,10 @@
 
 import mindspore.context as context
 import mindspore.nn as nn
-from mindspore import Parameter, Tensor
-from mindspore.ops import operations as P
 import numpy as np
 import pytest
-
+from mindspore import Parameter, Tensor
+from mindspore.ops import operations as P
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 
@@ -57,6 +56,10 @@ def test_xdivy():
     out2 = net()[1]
     out_mindspore1 = out1.asnumpy()
     out_mindspore2 = out2.asnumpy()
+    print(expect_output_np1)
+    print(out_mindspore1)
+    print(expect_output_np2)
+    print(out_mindspore2)
     eps = np.array([1e-6 for i in range(9)]).reshape(3, 3)
     assert np.all(expect_output_np1 - out_mindspore1 < eps) and np.all(expect_output_np2 - out_mindspore2 < eps)
 test_xdivy()

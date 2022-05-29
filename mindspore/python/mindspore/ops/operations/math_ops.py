@@ -3154,8 +3154,7 @@ class Xlogy(Primitive):
         TypeError: If `x` and `y` is not a number.Number or a bool or a Tensor.
 
     Supported Platforms:
-        ``Ascend``
-	    ``GPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([-5, 0, 4]), mindspore.float32)
