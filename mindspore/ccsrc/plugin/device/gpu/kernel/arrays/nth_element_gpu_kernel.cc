@@ -62,6 +62,7 @@ bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
 
 bool NthElementGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs) {
+                                    
   auto kernel_ptr = std::make_shared<ops::NthElement>(base_operator->GetPrim());
   kernel_name_ = kernel_ptr->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
