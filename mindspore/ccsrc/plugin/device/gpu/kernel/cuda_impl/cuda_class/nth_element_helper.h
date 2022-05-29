@@ -122,7 +122,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       cudaMemcpyAsync(&input_n, input_n_ptr, sizeof(int32_t), cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream)),
       "cudaMemcpyAsync input_n failed");
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaDeviceSynchronize(), "cudaDeviceSyncFailed - NthElement");
-    std::cout << "ptr of input" << input_n << std::endl;
     int outer_size = 1;
     for (int i = 0; i < static_cast<int>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];
@@ -153,7 +152,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       Cast(outer_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
-      NthElement(outer_size, inner_size, casted_float32_input, input_n_ptr, casted_float32_top_k_output,
+      NthElement(outer_size, inner_size, casted_float32_input, input_n, casted_float32_top_k_output,
                  output_sort_indices_ptr, init_k, casted_float32_nth_output, device_id_,
                  reinterpret_cast<cudaStream_t>(cuda_stream));
 
@@ -162,7 +161,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     } else {
       T init_k = std::numeric_limits<T>::lowest();
 
-      NthElement(outer_size, inner_size, input_ptr, input_n_ptr, output_sort_ptr, output_sort_indices_ptr, init_k,
+      NthElement(outer_size, inner_size, input_ptr, input_n, output_sort_ptr, output_sort_indices_ptr, init_k,
                  output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     }
     return 0;
