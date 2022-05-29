@@ -9718,4 +9718,3 @@ class Pdist(Primitive):
         if p < 0:
             raise ValueError('Pdist p must be a non-negative value, but got `{p}`.')
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-

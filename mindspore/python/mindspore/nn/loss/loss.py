@@ -1657,4 +1657,3 @@ class HuberLoss(LossBase):
         loss = self.select(condition, l1, l2)
 
         return self.get_loss(loss)
-
