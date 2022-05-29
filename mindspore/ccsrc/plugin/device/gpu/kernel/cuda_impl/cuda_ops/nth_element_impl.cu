@@ -235,6 +235,7 @@ __global__ void GeneralNthElement(const int outer_size, const int inner_size, T 
 template <typename T>
 void NthElement(const int outer_size, const int inner_size, T *input, int32_t *input_n_ptr, T *output,
                 int32_t *output_index, const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
+  printf("===n_ptr===%d", input_n_ptr);
   printf("===n===%d", *input_n_ptr);
   GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(
     outer_size, inner_size, input, nth_output, *input_n_ptr);
