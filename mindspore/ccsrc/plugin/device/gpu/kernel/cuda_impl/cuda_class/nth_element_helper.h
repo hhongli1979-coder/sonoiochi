@@ -119,7 +119,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(&input_n, k, sizeof(int32_t), cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream_ptr)),
+      cudaMemcpyAsync(&input_n, input_n_ptr, sizeof(int32_t), cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpyAsync input_n failed");
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaDeviceSynchronize(), "cudaDeviceSyncFailed - NthElement");
     std::cout << "ptr of input" << input_n << std::endl;
