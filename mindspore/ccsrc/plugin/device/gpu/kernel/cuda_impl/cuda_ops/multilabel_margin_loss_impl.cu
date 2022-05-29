@@ -18,7 +18,6 @@
 #include "include/cuda_fp16.h"
 #include "mindapi/base/types.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
-#include "stdio.h"
 
 const int64_t MAX_BATCH = 1024;
 
