@@ -232,7 +232,7 @@ template <typename T>
 __global__ void GeneralNthElement(const int outer_size, const int inner_size, T *input, T *output, const int32_t n) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
     findTheNth(input + (pos * inner_size), inner_size, output, pos, n);
-    printf("===========global==value=%d", i, input[pos * inner_size + 2]);
+    printf("===========global==value=%d", input[pos * inner_size + 2]);
   }
   return;
 }
