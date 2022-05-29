@@ -56,11 +56,11 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       out_size *= input_shape_[i];
     }
     int64_t inner_size = out_size * last_dim_num;
-    //out_size *= k_cut_;
-    // int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ",
-    // &input_size_list_); if (inp_flag == -1) {
-    //   return inp_flag;
-    // }
+    // out_size *= k_cut_;
+    //  int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ",
+    //  &input_size_list_); if (inp_flag == -1) {
+    //    return inp_flag;
+    //  }
     int64_t inner_n_size = 1;
     input_size_list_.emplace_back(inner_size * sizeof(T));
     input_size_list_.emplace_back(inner_n_size * sizeof(int32_t));
@@ -90,6 +90,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
     T *input_ptr = nullptr;
     int32_t *input_n_ptr = nullptr;
+    int32_t input_n;
     T *output_ptr = nullptr;
     T *output_sort_ptr = nullptr;
     int32_t *output_sort_indices_ptr = nullptr;
@@ -116,7 +117,12 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
-    std::cout << "ptr of input"<<input_n_ptr <<std::endl;
+    
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(&input_n, k, sizeof(int32_t), cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream_ptr)),
+      "cudaMemcpyAsync input_n failed");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaDeviceSynchronize(), "cudaDeviceSyncFailed - NthElement");
+    std::cout << "ptr of input" << input_n << std::endl;
     int outer_size = 1;
     for (int i = 0; i < static_cast<int>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];
@@ -148,16 +154,16 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
       NthElement(outer_size, inner_size, casted_float32_input, input_n_ptr, casted_float32_top_k_output,
-                                 output_sort_indices_ptr, init_k, casted_float32_nth_output, device_id_,
-                                 reinterpret_cast<cudaStream_t>(cuda_stream));
+                 output_sort_indices_ptr, init_k, casted_float32_nth_output, device_id_,
+                 reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
       Cast(outer_size, casted_float32_nth_output, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
       T init_k = std::numeric_limits<T>::lowest();
 
-      NthElement(outer_size, inner_size, input_ptr, input_n_ptr, output_sort_ptr, output_sort_indices_ptr,
-                             init_k, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
+      NthElement(outer_size, inner_size, input_ptr, input_n_ptr, output_sort_ptr, output_sort_indices_ptr, init_k,
+                 output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     }
     return 0;
   }
