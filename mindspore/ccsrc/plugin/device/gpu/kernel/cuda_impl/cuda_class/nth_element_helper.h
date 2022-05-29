@@ -129,9 +129,11 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     const int inner_size = input_shape_[input_shape_.size() - 1];
+    std::cout << "reverse====" << reverse_ << std::endl;
     if (reverse_) {
       input_n = inner_size - input_n;
     }
+    std::cout << "input_n====" << input_n << std::endl;
     // int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
