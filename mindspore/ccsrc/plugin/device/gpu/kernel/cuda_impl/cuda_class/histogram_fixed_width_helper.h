@@ -93,7 +93,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
-    MS_LOG(WARNING)<<"input_range_ptr is "<<input_range_ptr;
+    MS_LOG(WARNING)<<"input_range_ptr[0] is "<<ConvertVectorToString(input_range_ptr[0]);
     
     // 首要任务读到range的值，应该是这边有问题
     // T *h_range_ptr = nullptr;
@@ -141,11 +141,10 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       inputx_num_ *= input_x_shape_[i];
     }
 
-    MS_LOG(WARNING)<<"inputx_num_ is "<<inputx_num_;
+    MS_LOG(WARNING)<<"inputx_num_ is "<<ConvertVectorToString(inputx_num_);
 
     // call cuda kernel
-    // call cuda kernel
-    // printf("input_range_ptr[0] is %f ",static_cast<double>(input_range_ptr[0]));
+
 
     // MS_LOG(WARNING)<<"pass and wrong "<<inputx_num_;
 
