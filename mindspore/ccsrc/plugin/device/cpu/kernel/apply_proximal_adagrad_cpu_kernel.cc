@@ -132,7 +132,7 @@ int ApplyProximalAdagradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   if (!lr_shape.empty()) {
     batch_size_ = std::accumulate(lr_shape.begin(), lr_shape.end(), batch_size_, std::multiplies<int64_t>());
   }
-  if (var_shape.size() < batch_size_) {
+  if (var_shape.size() < static_cast<size_t>(batch_size_)) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the shape size of 'var' must be greater than or equal to the batch size, "
                      "but got the shape of 'var': "
