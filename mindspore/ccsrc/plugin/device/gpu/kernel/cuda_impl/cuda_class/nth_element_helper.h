@@ -129,7 +129,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     const int inner_size = input_shape_[input_shape_.size() - 1];
-    std::cout << "reverse====" << reverse_ << std::endl;
     if (reverse_) {
       input_n = inner_size - input_n;
     }
@@ -179,7 +178,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
  protected:
   int CheckKernelParam() override {
-    //  int64_t dims = static_cast<int64_t>(input_shape_.size());
+    reverse_ = attr_ptr_->reverse;
     if (input_n_shape_.size() != 0) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input n must be a scalar or a 0-D tensor but got a "
                         << input_n_shape_.size() << "-D tensor.";
