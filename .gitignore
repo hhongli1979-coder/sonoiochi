@@ -107,3 +107,13 @@ mindspore/lite/test/do_test/
 
 # lite opencl compile file
 *.cl.inc
+
+# gradle files
+gradle/
+.gradle/
+gradlew.bat
+gradlew
+
+#java class files
+mindspore/lite/java/bin
+
