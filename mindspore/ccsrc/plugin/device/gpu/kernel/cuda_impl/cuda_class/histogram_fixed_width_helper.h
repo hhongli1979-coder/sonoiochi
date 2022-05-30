@@ -128,7 +128,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
 
     MS_LOG(WARNING)<<"d_levels_ is "<<d_levels_;
 
-
+    MS_LOG(WARNING)<<"level_size_ is "<<level_size_;
     auto a = cudaMemcpy(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice);
 
     MS_LOG(WARNING)<<"copy out is "<<a;
@@ -145,7 +145,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
 
     // MS_LOG(WARNING)<<"pass and wrong "<<inputx_num_;
 
-    CalHistogramFixedWidth(inputx_num_,input_x_ptr,levels_ptr,output_ptr,nbins_,reinterpret_cast<cudaStream_t>(cuda_stream));
+    CalHistogramFixedWidth(inputx_num_,input_x_ptr,levels_ptr,output_ptr,level_size_,reinterpret_cast<cudaStream_t>(cuda_stream));
 
     return 0;
   }
