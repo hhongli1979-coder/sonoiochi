@@ -21,6 +21,7 @@
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, Primitive, prim_attr_register
+from ..._checkparam import Rel
 
 
 class SparseToDense(PrimitiveWithInfer):
@@ -247,3 +248,62 @@ class DenseToCSRSparseMatrix(Primitive):
         self.init_prim_io_names(
             inputs=['dense_input', 'indices'],
             outputs=['y_dense_shape', 'y_batch_pointers', 'y_row_pointers', 'y_col_indices', 'y_values'])
+
+
+class SparseConcat(Primitive):
+    """
+    Concat several sparse tensors along a specified dimension
+
+    Args:
+        concat_dim (int): Concat dimension, must in [-input_rank,input_rank). Default: 0.
+        N (int): Number of sparse tensors, must be greater than 1. Default: 1.
+
+    Inputs:
+        - **indices** (Tensor) - 2-D Tensor, Dynamic input, represents the position of the element in the sparse
+          tensor. Support  int64, each element value should be a non-negative int number. The shape is :math:`(m, n)`.
+        - **values** (Tensor) - 1-D Tensor, Dynamic input, represents the value corresponding to the position in the
+          `indices`. Support float16, float32, bool, int8, int16, uint8, uint16, int32, int64. The shape should
+          be :math:`(m,)`.
+        - **shapes** (Tensor) - 1-D Tensor, Dynamic input, represents the shape of the sparse tensor, Support  int64,
+          The shape should be :math:`(n,)`.
+
+    Outputs:
+        - **y_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the connected sparse tensor.
+        - **y_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `y_indices`.
+        - **y_shape** (Tensor) - A 1-D Tensor, represents the shape of the connected sparse tensor.
+
+    Raises:
+        TypeError: If the type of `concat_dim` or `N` is not int, or the dtype of `indices`,
+            dtype of `values` and dtype of `shapes` don't meet the parameter description, or
+            the types of values are not same.
+        ValueError: If shape and rank of `indices`, shape and rank of `values`,
+            and shape and rank of `shapes` don't meet the parameter description,
+            or attribute N is not greater than 1, or attribute concat_dim is not in
+            [-input_rank,input_rank), or size of input tensor is not equal to N * 3.
+
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> indices1 = Tensor([[0, 1], [1, 2]], dtype=ms.int64)
+        >>> values1 = Tensor([1, 2], dtype=ms.int32)
+        >>> shapes1 = Tensor([3, 4], dtype=ms.int64)
+        >>> indices2 = Tensor([[0, 0], [1, 1]], dtype=ms.int64)
+        >>> values2 = Tensor([5, 8], dtype=ms.int32)
+        >>> shapes2 = Tensor([2, 4], dtype=ms.int64)
+        >>> sparse_concat = P.SparseConcat(concat_dim = 0, N = 2)
+        >>> out = sparse_concat(indices1, indices2, values1, values2, shapes1, shapes2)
+        >>> print(out)
+        Tensor(shape=[4, 2], dtype=Int64, value=[[0, 1],[1, 2],[3, 0],[4, 1]]),
+        Tensor(shape=[4], dtype=Int32, value= [1, 2, 5, 8]),
+        Tensor(shape=[2], dtype=Int64, value= [5, 4]))
+    """
+    @prim_attr_register
+    def __init__(self, concat_dim=0, N=1):
+        """Initialize SparseConcat."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['indices', 'values', 'shapes'], outputs=['y_indices', 'y_values', 'y_shape'])
+        validator.check_value_type("concat_dim", concat_dim, [int], self.name)
+        validator.check_value_type("N", N, [int], self.name)
+        validator.check_number("N", N, 1, Rel.GT, self.name)
