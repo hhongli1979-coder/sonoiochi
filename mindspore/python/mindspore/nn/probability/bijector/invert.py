@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Invert Bijector"""
+from __future__ import absolute_import
 from mindspore._checkparam import Validator as validator
 from .bijector import Bijector
 
