@@ -44,6 +44,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "runtime/device/context_extends.h"
 #include "utils/shape_utils.h"
+#include "utils/anf_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
 #include "include/common/utils/comm_manager.h"
@@ -1430,6 +1431,12 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   MS_EXCEPTION_IF_NULL(backend);
   // The data set graph compiling and running of mindRT.
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    ConfigManager::GetInstance().set_iter_num(queue_name, size);
+    for (auto &shape : shapes){
+      if (std::any_of(shape.begin(), shape.end(), [](int64_t i){ return i < 0; })){
+        return true;
+      }       
+    }
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
@@ -1438,7 +1445,6 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
       VectorRef outputs;
       mindrt_backend->RunGraph(actor_info, args, &outputs);
     }
-    ConfigManager::GetInstance().set_iter_num(queue_name, size);
     return true;
   }
 

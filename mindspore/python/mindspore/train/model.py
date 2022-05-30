@@ -721,7 +721,7 @@ class Model:
             _reset_training_dataset(cb_params.cur_step_num)
             self.need_load_ckpt = False
 
-    def _reset_training_step_for_normal_process(self, cb_params, dataset_helper):
+    def  _reset_training_step_for_normal_process(self, cb_params, dataset_helper):
         """
         Execute recovery for normal process when there is process exit abnormally.
 

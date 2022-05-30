@@ -116,8 +116,6 @@ if(ENABLE_GPU)
     list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/kernel/cuda_impl/cuda_ops/*.cu")
 
     list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
-    list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/hal/device/blocking_queue.cc"
-            "plugin/device/gpu/hal/device/gpu_buffer_mgr.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/hal/device/mpi/mpi_initializer.cc"
                                   "plugin/device/gpu/hal/device/distribution/collective_wrapper.cc"
                                   "plugin/device/gpu/hal/device/distribution/mpi_wrapper.cc"
@@ -144,6 +142,7 @@ if(ENABLE_GPU)
     endif()
     set_property(SOURCE ${GPU_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
     cuda_add_library(gpu_cuda_lib STATIC ${GPU_SRC_LIST})
+    
     set(CMAKE_CXX_FLAGS ${NVCC_TMP_CMAKE_CXX_FLAGS})
     add_compile_definitions(ENABLE_GPU)
     add_dependencies(gpu_cuda_lib proto_input)
@@ -316,6 +315,7 @@ set(BACKEND_SUB_COMP
         runtime/graph_scheduler
         runtime/hardware
         runtime/pynative
+        plugin/device/common
         plugin/device/ascend/hal/device
         plugin/device/ascend/hal/hardware
         plugin/device/ascend/hal/hccl_adapter
@@ -342,7 +342,6 @@ foreach(_comp ${BACKEND_SUB_COMP})
         endif()
     endif()
 endforeach()
-
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})
 if(MODE_ASCEND_ACL)
@@ -365,7 +364,7 @@ if(ENABLE_CPU)
 endif()
 if(ENABLE_GPU)
     message("add gpu lib to mindspore_backend")
-    target_link_libraries(mindspore_backend PRIVATE gpu_cuda_lib gpu_queue cublas cuda_ops
+    target_link_libraries(mindspore_backend PRIVATE gpu_cuda_lib cublas cuda_ops
             ${CUDA_PATH}/lib64/libcurand.so
             ${CUDNN_LIBRARY_PATH}
             ${CUDA_PATH}/lib64/libcudart.so
