@@ -233,7 +233,7 @@ void CreateMultipleOutputsOfAnfNode(const FuncGraphPtr &func_graph, const AnfNod
   }
 }
 
-template <typename T>
+template <typename T, typename S = T>
 tensor::TensorPtr CreateTensorWithValueTuple(const ValueTuplePtr &value_tuple_ptr, const TypePtr &type_ptr,
                                              size_t data_length) {
   MS_EXCEPTION_IF_NULL(value_tuple_ptr);
@@ -243,7 +243,7 @@ tensor::TensorPtr CreateTensorWithValueTuple(const ValueTuplePtr &value_tuple_pt
     MS_EXCEPTION_IF_NULL(v);
     if (v->isa<Scalar>()) {
       ScalarPtr scalar = v->cast<ScalarPtr>();
-      values.push_back(GetValue<T>(scalar));
+      values.push_back(GetValue<S>(scalar));
     } else {
       MS_LOG(WARNING) << "The value " << v << "of tuple is not a scalar";
       return nullptr;
@@ -286,6 +286,8 @@ tensor::TensorPtr CreateTupleTensor(const ValueTuplePtr &value_tuple) {
     tensor = CreateTensorWithValueTuple<int64_t>(value_tuple, kInt64, sizeof(int64_t));
   } else if (scalar->isa<FloatImm>()) {
     tensor = CreateTensorWithValueTuple<float>(value_tuple, kFloat32, sizeof(float));
+  } else if (scalar->isa<BoolImm>()) {
+    tensor = CreateTensorWithValueTuple<uint8_t, bool>(value_tuple, kBool, sizeof(uint8_t));
   } else {
     auto type = scalar->type();
     auto type_str = (type == nullptr) ? "nullptr" : type->ToString();

@@ -989,6 +989,7 @@ GVAR_DEF(PrimitivePtr, kPrimInplaceAssign, std::make_shared<Primitive>("InplaceA
 
 // Custom
 GVAR_DEF(PrimitivePtr, kPrimCustom, std::make_shared<Primitive>("Custom"));
+GVAR_DEF(PrimitivePtr, kPrimWeightDecay, std::make_shared<Primitive>("WeightDecay"));
 
 // Only used in lite
 GVAR_DEF(PrimitivePtr, kPrimLeakyRelu, std::make_shared<Primitive>("LeakyRelu"));
