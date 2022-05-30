@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Exp Bijector"""
+from __future__ import absolute_import
 from .power_transform import PowerTransform
 
 
