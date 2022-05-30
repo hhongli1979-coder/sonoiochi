@@ -42,7 +42,7 @@ const std::set<std::string> formats_need_transdata = {kOpFormat_ND_RNN_BIAS, kOp
 std::vector<bool> GetNeedInsertTransdataFlags(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
   std::vector<bool> need_insert_flag(output_num, true);
-  if (func_graph->has_flag(kFlagIsPynativeBpropGraph)) {
+  if (func_graph->has_flag(kFlagPyNativeRunInGraph)) {
     auto real_outputs = common::AnfAlgo::GetAllOutput(func_graph->output());
     auto find_output = std::find(real_outputs.begin(), real_outputs.end(), node);
     // node is graph outputs.
