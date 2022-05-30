@@ -298,7 +298,6 @@ def axis_repartition(partitions, axis=0, mblock_size=32, by='size', by_data=None
     else:
         new_shape_row = partitions.shape[0]
         new_shape_col = axis_size
-
     output_partitions = np.ndarray((new_shape_row, new_shape_col), dtype=object)
     input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
     pending_ids_mask = np.zeros(partitions.shape)

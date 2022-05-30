@@ -1249,16 +1249,24 @@ class DataFrame(PlanOpMixin):
     def __setitem__(self, key, value):
         key = apply_if_callable(key, self)
 
-        # for simple common case of columns call quick version beforeo checking complex cases
         if hashable(key) and key in self.columns:
+            # for simple case of mpd.Series, call quick version before checking complex cases
+            if isinstance(value, mpd.Series):
+                self._set_item(0, key, value)      
+            if is_list_like(value):
+                if isinstance(value, (pandas.DataFrame, mpd.DataFrame)):
+                    value = value[value.columns[0]].values
+                elif isinstance(value, pandas.Series):
+                    value = value.values
+                elif isinstance(value, np.ndarray):
+                    try:
+                        assert len(value.shape) < 3
+                    except:
+                        print("Shape of new values must be compartible with manager shape")
+                    value = value.T.reshape(-1)
+                    if self.backend_frame.num_rows > 0:
+                        value = value[: self.backend_frame.num_rows]
             self._set_item(0, key, value)
-            return
-
-        indexer = convert_to_index_sliceable(self.to_pandas(), key)
-        if indexer is not None:
-            ### _ILoc object doesn't support getitem
-            ### self.iloc[indexer] = value
-            self._qc.default_to_pandas(self, pandas.DataFrame.__setitem__, key=key, value=value)
             return
 
         if hashable(key) and key not in self.columns:
@@ -1269,8 +1277,19 @@ class DataFrame(PlanOpMixin):
                     value = value.copy().T[0]
                 else:
                     raise ValueError(f"Wrong number of items passed {value.shape[1]}, placement implies 1")
-            ### insert function has limitation which does not support the current scenario
-            ### self.insert(loc=len(self.columns), column=key, value=value)
+            num_rows = self.backend_frame.num_rows
+            if is_scalar(value):
+                value = [value]*num_rows
+            value_len = len(value)
+            if num_rows != value_len:
+                raise ValueError(f"Length of values ({value_len}) does not match length of index ({num_rows})")
+            self._qc.append_column(self, key, value)
+            return
+
+        indexer = convert_to_index_sliceable(self.to_pandas(), key)
+        if indexer is not None:
+            ### _ILoc object doesn't support getitem
+            ### self.iloc[indexer] = value
             self._qc.default_to_pandas(self, pandas.DataFrame.__setitem__, key=key, value=value)
             return
 
@@ -1278,23 +1297,6 @@ class DataFrame(PlanOpMixin):
             ### would use self.mask when key is mpd.DataFrame
             self._qc.default_to_pandas(self, pandas.DataFrame.__setitem__, key=key, value=value)
             return
-
-        if is_list_like(value):
-            if isinstance(value, (pandas.DataFrame, mpd.DataFrame)):
-                value = value[value.columns[0]].values
-            elif isinstance(value, np.ndarray):
-                try:
-                    assert len(value.shape) < 3
-                except:
-                    print("Shape of new values must be compartible with manager shape")
-                value = value.T.reshape(-1)
-                if self.backend_frame.num_rows > 0:
-                    value = value[: self.backend_frame.num_rows]
-            elif isinstance(value, mpd.Series):
-                value = value.values
-            if not isinstance(value, pandas.Series):
-                value = list(value)
-        self._set_item(0, key, value)
 
     def __iter__(self):
         return self.to_pandas().__iter__()

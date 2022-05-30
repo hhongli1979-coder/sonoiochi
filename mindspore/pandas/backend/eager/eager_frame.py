@@ -225,10 +225,15 @@ class EagerFrame(BaseFrame):
             output_partitions = frame.ops.map(frame.partitions, map_func, pass_coord, **kwargs)
         return EagerFrame(output_partitions)
 
-    def injective_map(self, cond, other, func, is_scalar=False):
+    def injective_map(self, cond, other, func, is_scalar=False, need_repartition=False):
         if cond is None:
             cond_partitions = None
         else:
+            if need_repartition:
+                df_row_split_points = self.get_axis_split_points(axis=0)
+                cond_row_split_points = cond.get_axis_split_points(axis=0)
+                if not np.array_equal(df_row_split_points, cond_row_split_points):
+                    cond = cond.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
             cond_partitions = cond.partitions
         if is_scalar:
             output_partitions = self.ops.injective_map(self.partitions, cond_partitions, other, func, is_scalar)
@@ -801,6 +806,14 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.remove_empty_rows(self.partitions)
         return EagerFrame(output_partitions)
 
+    def append_column(self, appending_frame):
+        df_row_split_points = self.get_axis_split_points(axis=0)
+        append_row_split_points = appending_frame.get_axis_split_points(axis=0)
+        if not np.array_equal(df_row_split_points, append_row_split_points):
+            appending_frame = appending_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+        self.partitions = np.concatenate([self.partitions, appending_frame.partitions], axis=1)
+        # update the coord of the appended new partitions
+        self.ops.reset_coord(self.partitions)
 
 class PredEval:
     def __init__(self, lhs, op, rhs):

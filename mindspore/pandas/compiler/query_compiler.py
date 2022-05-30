@@ -1262,17 +1262,13 @@ class QueryCompiler:
             set_item_fn = ff.set_item(key, value)
             input_dataframe.backend_frame = input_dataframe.backend_frame.map(set_item_fn)
             return
-        elif isinstance(value, mpd.Series):
-            ##todo: move this repartition logic into injective_map function
-            #Note, since value is a series, we do not need to repartition columns
+        else:
             set_item_fn = ff.set_item(key)
-            df_row_split_points = input_dataframe.backend_frame.get_axis_split_points(axis=0)
-            val_row_split_points = value.backend_frame.get_axis_split_points(axis=0)
-            if not np.array_equal(df_row_split_points, val_row_split_points):
-                value = value.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
-                input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value, None, set_item_fn, is_scalar=True)
+            if not isinstance(value, mpd.Series):
+                value = cls.create_backend_frame(value, None, None, None, None)
+                input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value, None, set_item_fn, is_scalar=True, need_repartition=True)
             else:
-                input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value.backend_frame, None, set_item_fn, is_scalar=True)
+                input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value.backend_frame, None, set_item_fn, is_scalar=True, need_repartition=True)
             return
 
         #fall back to less optimal setitem
@@ -1507,6 +1503,16 @@ class QueryCompiler:
         frame.set_index(new_index)
         if not inplace:
             return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def append_column(cls, input_dataframe, key, value):
+        if isinstance(value, mpd.DataFrame) or isinstance(value, mpd.Series):
+            input_dataframe.backend_frame.append_column(value.backend_frame)
+        else:
+            key_value = {key:value}
+            appending_frame = cls.create_backend_frame(key_value, None, None, None, None)
+            input_dataframe.backend_frame.append_column(appending_frame)
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {
