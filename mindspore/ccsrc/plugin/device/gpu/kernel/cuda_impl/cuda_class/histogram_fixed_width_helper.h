@@ -79,7 +79,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
               const std::vector<void *> &work_ptrs, void *cuda_stream) override {
-    MS_LOG(WARNING)<<"is_null_input_ is "<<is_null_input_;
     if (is_null_input_) {
       return 0;
     }
@@ -97,9 +96,9 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     // 首要任务读到range的值，应该是这边有问题
-    T *h_range_ptr = nullptr;
+    T* h_range_ptr = new T[2];
 
-    auto a = cudaMemcpy(h_range_ptr,input_range_ptr, 4 * sizeof(T), cudaMemcpyDeviceToHost);
+    auto a = cudaMemcpy(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost);
     
     MS_LOG(WARNING)<<"copy out is "<<a;
 
