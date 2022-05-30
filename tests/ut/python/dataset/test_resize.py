@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020，2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,16 +15,23 @@
 """
 Testing Resize op in DE
 """
+import numpy as np
 import pytest
+
 import mindspore.dataset as ds
 import mindspore.dataset.vision as vision
 from mindspore.dataset.vision.utils import Inter
 from mindspore import log as logger
-from util import visualize_list, save_and_check_md5, \
+from util import diff_mse, visualize_list, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
+DATA_HIGH = [[[[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]]]
+DATA_LOW = [[[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]]
+DATA_IMG = [[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]
+expect_output_one = [[[[1, 2, 3]], [[4, 5, 6]]], [[[7, 8, 9]], [[10, 11, 12]]]]
+expect_output_two = [[[[1, 2, 3]]], [[[7, 8, 9]]]]
 
 GENERATE_GOLDEN = False
 
@@ -59,6 +66,49 @@ def test_resize_op(plot=False):
     test_resize_op_parameters("Test single int for size", 10, plot=False)
     test_resize_op_parameters("Test tuple for size", (10, 15), plot=False)
 
+
+def test_resize_op_video_c_one():
+    """
+    Feature: Resize
+    Description: Test resize with 4 dimension input and one size parameter
+    Expectation: resize successfully
+    """
+    def test_resize_op_parameters(test_name, size):
+        logger.info("Test resize: {0}".format(test_name))
+
+        input_np_original = np.array(DATA_LOW, dtype=np.float32)
+        expect_output = np.array(expect_output_one, dtype=np.float32)
+        shape = (2, 2, 1, 3)
+        input_np_original = input_np_original.reshape(shape)
+        resize_op = vision.Resize(size)
+        vidio_de_resized = resize_op(input_np_original)
+        mse = diff_mse(vidio_de_resized, expect_output)
+        assert mse < 0.01
+
+    test_resize_op_parameters("Test single int for size with 4 dimension input", 1)
+
+
+def test_resize_op_video_c_two():
+    """
+    Feature: Resize
+    Description: Test resize with 4 dimension input and two size parameter
+    Expectation: resize successfully
+    """
+    def test_resize_op_parameters(test_name, size):
+        logger.info("Test resize: {0}".format(test_name))
+
+        input_np_original = np.array(DATA_LOW, dtype=np.float32)
+        expect_output = np.array(expect_output_two, dtype=np.float32)
+        shape = (2, 2, 1, 3)
+        input_np_original = input_np_original.reshape(shape)
+        resize_op = vision.Resize(size)
+        vidio_de_resized = resize_op(input_np_original)
+        mse = diff_mse(vidio_de_resized, expect_output)
+        assert mse < 0.01
+
+    test_resize_op_parameters("Test tuple for size with 4 dimension input", (1, 1))
+
+
 def test_resize_op_ANTIALIAS():
     """
     Test resize_op
@@ -77,6 +127,7 @@ def test_resize_op_ANTIALIAS():
     for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
     logger.info("use Resize by Inter.ANTIALIAS process {} images.".format(num_iter))
+
 
 def test_resize_md5(plot=False):
     def test_resize_md5_parameters(test_name, size, filename, seed, plot):
@@ -133,6 +184,8 @@ def test_resize_op_invalid_input():
 
 if __name__ == "__main__":
     test_resize_op(plot=True)
+    test_resize_op_video_c_one()
+    test_resize_op_video_c_two()
     test_resize_op_ANTIALIAS()
     test_resize_md5(plot=True)
     test_resize_op_invalid_input()
