@@ -1,0 +1,57 @@
+package ohos.ai.nn.v1_0;
+
+import ohos.ai.nn.v1_0.Types;
+
+struct AddFusion {
+    enum ActivationType activationType;
+}
+
+struct ArgMaxFusion {
+    long axis;
+    long topK;
+    boolean keepDims;
+    boolean outMaxValue;
+}
+
+struct AvgPoolFusion {
+    long[] kernelSize;
+    long[] strides;
+    long[] pad;
+    enum PadMode padMode;
+    enum RoundMode roundMode;
+    enum Format format;
+    boolean global;
+    enum ActivationType activationType;
+}
+
+struct BatchToSpaceND {
+    long[] blockShape;
+    long[][] crops;
+}
+
+struct BiasAdd {
+    enum Format format;
+}
+
+struct Cast {
+}
+
+struct Concat {
+    long axis;
+}
+
+struct Conv2DFusion {
+    enum Format format;
+    long[] kernelSize;
+    long[] stride;
+    long[] dilation;
+    enum PadMode padMode;
+    long[] padList;
+    long mode;
+    long group;
+    long inChannel;
+    long outChannel;
+    enum ActivationType activationType;
+}
+
+......

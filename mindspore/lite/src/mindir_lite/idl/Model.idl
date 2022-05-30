@@ -1,0 +1,42 @@
+package ohos.ai.nn.v1_0;
+
+import ohos.ai.nn.v1_0.Types;
+
+struct QuantParam {
+    int zeroPoint;
+    double scale;
+}
+
+struct Tensor {
+    String name;
+    enum DataType dataType;
+    int[] dims;
+    enum Format format;
+    byte[] data;
+    struct QuantParam[] quantParams;
+}
+
+struct Node {
+    String name;
+    enum NodeType nodeType
+    byte[] nodeAttr;
+    unsigned int[] inputIndex;
+    unsigned int[] outputIndex;
+    enum QuantType quantType;
+}
+
+struct SubGraph {
+    String name;
+    unsigned int[] inputIndices;
+    unsigned int[] outputIndices;
+    unsigned int[] nodeIndices;
+}
+
+struct Model {
+    String name;
+    unsigned int[] inputIndex;
+    unsigned int[] outputIndex;
+    struct Node[] nodes;
+    struct Tensor[] allTensors;
+    struct SubGraph[] subGraph;
+}
