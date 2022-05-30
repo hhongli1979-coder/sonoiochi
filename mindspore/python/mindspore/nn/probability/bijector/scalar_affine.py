@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Scalar Affine Bijector"""
+from __future__ import absolute_import
 from mindspore.ops import operations as P
 from ..distribution._utils.custom_ops import log_generic
 from .bijector import Bijector
