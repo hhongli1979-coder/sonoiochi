@@ -70,7 +70,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     size_t work_size = level_size_ * sizeof(T);
     work_size_list_.emplace_back(work_size);
 
-    return CheckKernelParam();
+    return 0;
 }
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
@@ -129,13 +129,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     attr_ptr_ = std::dynamic_pointer_cast<HistogramFixedWidthAttr>(kernel_attr);
     nbins_ = attr_ptr_->nbins;
     level_size_ = nbins_+1;
-  }
-
- protected:
-  int CheckKernelParam() override {
-    if (nbins_<1) {
-      MS_LOG(ERROR) << "nbins cannot be less than 1 ! ";return -1;}
-    return 0;
   }
 
  private:
