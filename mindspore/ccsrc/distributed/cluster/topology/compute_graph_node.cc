@@ -15,9 +15,11 @@
  */
 
 #include <utility>
+#include <nlohmann/json.hpp>
 #include "utils/log_adapter.h"
 #include "distributed/cluster/topology/utils.h"
 #include "distributed/cluster/topology/common.h"
+#include "distributed/constants.h"
 #include "proto/topology.pb.h"
 #include "distributed/cluster/topology/compute_graph_node.h"
 
@@ -100,6 +102,14 @@ bool ComputeGraphNode::Register() {
   RegistrationMessage reg_msg;
   reg_msg.set_node_id(node_id_);
 
+  // Set the local hostname.
+  char host_name[MAX_HOSTNAME_LEN] = {0};
+  if (gethostname(host_name, MAX_HOSTNAME_LEN) != 0) {
+    MS_LOG(ERROR) << "Failed to get local host name.";
+    return false;
+  }
+  reg_msg.set_host_name(std::string(host_name));
+
   std::string content = reg_msg.SerializeAsString();
   auto message = CreateMessage(server_url, MessageName::kRegistration, content);
   MS_EXCEPTION_IF_NULL(message);
@@ -173,7 +183,6 @@ bool ComputeGraphNode::Heartbeat() {
         continue;
       }
     }
-
     sleep(interval);
   }
 
@@ -278,6 +287,14 @@ std::string ComputeGraphNode::GetMetadata(const std::string &name, uint32_t time
     return metadata.value();
   }
   return "";
+}
+
+std::vector<std::string> ComputeGraphNode::GetHostNames() {
+  auto retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)));
+  MS_EXCEPTION_IF_NULL(retval);
+
+  nlohmann::json hostnames = nlohmann::json::parse(*retval);
+  return hostnames.at(kHostNames).get<std::vector<std::string>>();
 }
 }  // namespace topology
 }  // namespace cluster
