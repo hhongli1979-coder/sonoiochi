@@ -925,6 +925,8 @@ void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphC
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
       // Clear front outputs
       graph->set_front_outputs({});
+
+      // TODO(caifubi): ms_function + control_flow. Transform and Schedule after all graph compiled.
       // Transform graph to actor DAG, and schedule the actor DAG.
       const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
       runtime::GraphScheduler::GetInstance().Schedule(actor_set);
@@ -1094,6 +1096,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     (void)input_tensors.emplace_back(input_tensor);
   }
 
+  // TODO(caifubi): ms_function + control_flow. Get input tensors after control node parsed.
   // Input tensors of the control node.
   std::vector<tensor::TensorPtr> input_tensor;
   MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
@@ -1310,6 +1313,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     }
   }
 
+  // TODO(caifubi): ms_function + control_flow. Parse control node after all graph compiled.
   auto parser = std::make_shared<ControlNodeParser>();
   parser->Parse(control_nodes_, graphs, device_contexts, root_graph, func_graph_to_kernel_graphs);
 
