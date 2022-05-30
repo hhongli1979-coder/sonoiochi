@@ -19,7 +19,7 @@
 #include <cub/cub.cuh>  
 
 template <typename T>
-void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range,int32_t* h_histogram,
+__global__ void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range,int32_t* h_histogram,
                             const int32_t num_bins, cudaStream_t cuda_stream) {
   int num_levels = num_bins + 1;
   // T* h_levels = new T[num_levels];
