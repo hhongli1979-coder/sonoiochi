@@ -50,7 +50,7 @@ def test_histogramfixedwidth_1d():
   output_ms = net(x_ms,range_ms)
   
   except_output_np = np.array([2,2,2,2,2]).astype(np.int32)
-  
+  print(output_ms)
   assert np.allclose(except_output_np,output_ms.asnumpy())
 
 
@@ -73,5 +73,5 @@ def test_histogramfixedwidth_2d():
   range_ms = Tensor(range_np)
   net = NetHistogramFixedWidth(nbins)
   output_ms = net(x_ms,range_ms)
-  
+  print(output_ms)
   assert np.allclose(except_output_np,output_ms.asnumpy())
