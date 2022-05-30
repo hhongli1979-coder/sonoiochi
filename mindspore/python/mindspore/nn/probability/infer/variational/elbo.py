@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """The Evidence Lower Bound (ELBO)."""
+
+from __future__ import absolute_import
 from mindspore.ops import operations as P
 from ...distribution.normal import Normal
 from ....cell import Cell
