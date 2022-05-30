@@ -17,7 +17,7 @@ Probability.
 
 The high-level components used to construct the probabilistic network.
 """
-
+from __future__ import absolute_import
 from . import bijector
 from . import distribution
 from . import infer
