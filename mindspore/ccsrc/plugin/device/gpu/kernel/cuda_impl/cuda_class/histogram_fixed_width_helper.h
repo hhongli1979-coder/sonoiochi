@@ -113,12 +113,12 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     d_levels_[0]=std::numeric_limits<T>::lowest();
     for (int i = 1; i < nbins_; i++) {d_levels_[i] =static_cast<T>(static_cast<double>(h_range_ptr[0]) + step * i);}
     d_levels_[nbins_] = std::numeric_limits<T>::max();
-    auto a = cudaMemcpy(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice);
+    cudaMemcpy(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice);
     int inputx_num_ = 1;
     for (int64_t i = input_x_shape_.size() - 1; i >= 0; i--) {
       inputx_num_ *= input_x_shape_[i];
     }
-    
+
     // call cuda kernel
     CalHistogramFixedWidth(inputx_num_,input_x_ptr,levels_ptr,output_ptr,level_size_,reinterpret_cast<cudaStream_t>(cuda_stream));
 
