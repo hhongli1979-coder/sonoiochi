@@ -196,6 +196,7 @@ from .math_func import (
     truncate_mod
 )
 from .nn_func import (
+    celu,
     deformable_conv2d,
     fast_gelu,
     hardshrink,

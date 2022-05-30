@@ -106,7 +106,7 @@ class CeLU(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with dtype of float16 and float32.
+          additional dimensions, with dtype of float16 and float32.2
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.

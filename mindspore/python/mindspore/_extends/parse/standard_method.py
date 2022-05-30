@@ -31,7 +31,8 @@ from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations._inner_ops import Format
 from ...ops.primitive import constexpr
 
-__all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
+__all__ = ['MultitypeFuncGraph', 'env_get',
+           'hyper_add', 'zeros_like', 'ones_like']
 
 shape_ = P.Shape()
 dtype_ = P.DType()
@@ -780,7 +781,8 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     """
     ndim = x.ndim
     if ndim < 2:
-        const_utils.raise_value_error('diagonal requires an array of at least two dimensions')
+        const_utils.raise_value_error(
+            'diagonal requires an array of at least two dimensions')
     dtype = x.dtype
 
     axes = check_axis_valid((axis1, axis2), ndim)
@@ -941,7 +943,8 @@ def take(x, indices, axis=None, mode='clip'):
         [4 3 6]
     """
     if mode not in ('raise', 'wrap', 'clip'):
-        const_utils.raise_value_error('raise should be one of "raise", "wrap", or "clip"')
+        const_utils.raise_value_error(
+            'raise should be one of "raise", "wrap", or "clip"')
     if axis is None:
         a = x.ravel()
         axis = 0
@@ -1029,12 +1032,14 @@ def choose(x, choices, mode='clip'):
     # adjusts dtype for F.tensor_mul and F.gather_nd
     a = a.astype(mstype.int32)
     choices = choices.astype(mstype.int32)
-    a = compile_utils.check_indices(choices.shape[0], a, mode, allow_negative_index=False)
+    a = compile_utils.check_indices(
+        choices.shape[0], a, mode, allow_negative_index=False)
 
     grids = []
     ndim = len(a.shape)
     for i in range(ndim):
-        dim_grid = const_utils.make_tensor(F.make_range(a.shape[i]), mstype.int32)
+        dim_grid = const_utils.make_tensor(
+            F.make_range(a.shape[i]), mstype.int32)
         dim_shape = expanded_shape(ndim, a.shape[i], i)
         dim_grid = P.BroadcastTo(a.shape)(dim_grid.reshape(dim_shape))
         grids.append(dim_grid)
@@ -1079,7 +1084,8 @@ def searchsorted(x, v, side='left', sorter=None):
     shape = v.shape
     if sorter is not None:
         if sorter.ndim != 1 or sorter.size != a.size:
-            const_utils.raise_value_error('sorter must be 1-D array with the same size as `a`')
+            const_utils.raise_value_error(
+                'sorter must be 1-D array with the same size as `a`')
         sorter = const_utils.make_tensor(sorter)
         sorter = sorter.reshape(sorter.shape + (1,))
         a = F.gather_nd(a, sorter)
@@ -1127,7 +1133,8 @@ def fill(x, value):
     """
     if value is None:
         if x.dtype not in (mstype.float16, mstype.float32, mstype.float64):
-            const_utils.raise_type_error("If None is used as value, the original Tensor's dtype must be float.")
+            const_utils.raise_type_error(
+                "If None is used as value, the original Tensor's dtype must be float.")
         value = nan_tensor
         return F.tile(value, x.shape).astype(x.dtype)
     if not isinstance(value, (int, float, bool)):
@@ -1474,13 +1481,21 @@ def repeat(x, repeats, axis=None):
         return repeat_elements(x, repeats, axis)
     size = x.shape[axis]
     if len(repeats) != size:
-        const_utils.raise_value_error('operands could not be broadcast together')
+        const_utils.raise_value_error(
+            'operands could not be broadcast together')
     subs = P.Split(axis, size)(x)
     repeated_subs = []
     for sub, rep in zip(subs, repeats):
         if rep != 0:
             repeated_subs.append(repeat_elements(sub, rep, axis))
     return P.Concat(axis)(repeated_subs)
+
+
+def celu(x, alpha=1.0):
+    r"""
+    Apply the Hard Shrink function for a tensor. Calculates the output according to the input elements.
+    """
+    return P.CeLU(alpha)(x)
 
 
 def hardshrink(x, lambd=0.5):
@@ -1657,7 +1672,8 @@ def check_select_condition(cond_type):
     """
     if isinstance(cond_type, mstype.tensor_type):
         return
-    raise TypeError(f"For select, the argument condition should be Tensor, but got {cond_type}.")
+    raise TypeError(
+        f"For select, the argument condition should be Tensor, but got {cond_type}.")
 
 
 @constexpr
@@ -1881,16 +1897,19 @@ def check_is_tuple_or_list_or_tensor(x, op_name, arg_name):
     """check whether x is list or tuple or tensor."""
     if isinstance(x, (mstype.List, mstype.Tuple, mstype.tensor_type)):
         return True
-    raise TypeError(f"For '{op_name}', the '{arg_name}' should be tuple or list or tensor, but got {x}.")
+    raise TypeError(
+        f"For '{op_name}', the '{arg_name}' should be tuple or list or tensor, but got {x}.")
 
 
 @constexpr
 def check_is_const_int(x, op_name, arg_name):
     """check whether x is const int."""
     if x is None:
-        raise TypeError(f"For '{op_name}', the '{arg_name}' should be a const int number, but got not const.")
+        raise TypeError(
+            f"For '{op_name}', the '{arg_name}' should be a const int number, but got not const.")
     if not isinstance(x, int):
-        raise TypeError(f"For '{op_name}', the '{arg_name}' should be a const int number, but got {x}.")
+        raise TypeError(
+            f"For '{op_name}', the '{arg_name}' should be a const int number, but got {x}.")
     return True
 
 
@@ -1899,14 +1918,16 @@ def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
     if shp in ((), (1,)):
         return True
-    raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
+    raise ValueError(
+        f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
 
 
 @constexpr
 def const_tensor_to_bool(x):
     """convert bool tensor to bool condition"""
     if x is None:
-        raise ValueError("Only tensor which shape is () or (1,) can be converted to bool, but got None")
+        raise ValueError(
+            "Only tensor which shape is () or (1,) can be converted to bool, but got None")
     x = x.asnumpy()
     if x.shape == ():
         return bool(x)
@@ -1934,7 +1955,8 @@ check_transpose_axis_const = constexpr(validator.check_transpose_axis)
 check_reshape_shp_const = constexpr(validator.check_reshape_shp)
 check_flatten_order_const = constexpr(validator.check_flatten_order)
 check_swapaxes_axis_const = constexpr(validator.check_swapaxes_axis)
-prepare_shape_for_squeeze_const = constexpr(validator.prepare_shape_for_squeeze)
+prepare_shape_for_squeeze_const = constexpr(
+    validator.prepare_shape_for_squeeze)
 check_axis_in_range_const = constexpr(validator.check_axis_in_range)
 check_axis_valid = constexpr(validator.check_axis_valid)
 max_ = constexpr(validator.max_)
