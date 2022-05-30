@@ -31,6 +31,7 @@ void MatVecMulFp32(const float *a, const float *b, float *c, const float *bias, 
     c[ci] = value;
   }
 }
+#endif
 
 void MatVecMulFp32Block8(const float *a, const float *b, float *c, const float *bias, int act_type, int depth,
                          int col) {
@@ -45,16 +46,16 @@ void MatVecMulFp32Block8(const float *a, const float *b, float *c, const float *
       value1 += vdupq_n_f32(a[di]) * vld1q_f32(b + 4);
     }
     if (bias != NULL) {
-      value0 += vld1q_f32(bias[ci]);
-      value1 += vld1q_f32(bias[ci + 4]);
+      value0 += vld1q_f32(bias + ci);
+      value1 += vld1q_f32(bias + ci + 4);
     }
     if (act_type == ActType_Relu || act_type == ActType_Relu6) {
-      value0 = vmaxq_f32(value0, 0.0f);
-      value1 = vmaxq_f32(value1, 0.0f);
+      value0 = vmaxq_f32(value0, vdupq_n_f32(0.0f));
+      value1 = vmaxq_f32(value1, vdupq_n_f32(0.0f));
     }
     if (act_type == ActType_Relu6) {
-      value0 = vminq_f32(value0, 6.0f);
-      value1 = vminq_f32(value1, 6.0f);
+      value0 = vminq_f32(value0, vdupq_n_f32(6.0f));
+      value1 = vminq_f32(value1, vdupq_n_f32(6.0f));
     }
     vst1q_f32(c, value0);
     vst1q_f32(c + 4, value1);
@@ -87,7 +88,6 @@ void MatVecMulFp32Block8(const float *a, const float *b, float *c, const float *
   }
   memcpy(c, value, res * sizeof(float));
 }
-#endif
 
 #ifdef ENABLE_ARM32
 void MatVecMulFp32Block4(const float *a, const float *b, float *c, const float *bias, int act_type, int depth,
@@ -1558,8 +1558,8 @@ void MatMul4x1Kernel(const float *input, const float *weight, float *output, con
     "st1 {v0.4s}, [%[output]]\n"
 
     :
-    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep),
-      [ act ] "r"(act_type)
+    : [input] "r"(input), [weight] "r"(weight), [output] "r"(output), [bias] "r"(bias), [deep] "r"(deep),
+      [act] "r"(act_type)
     : "cc", "x5", "x6", "x7", "x8", "x9", "x10", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18",
       "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
 }
@@ -1664,8 +1664,8 @@ void MatMul2x1Kernel(const float *input, const float *weight, float *output, con
     "st1 {v0.2s}, [%[output]]\n"
 
     :
-    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep),
-      [ act ] "r"(act_type)
+    : [input] "r"(input), [weight] "r"(weight), [output] "r"(output), [bias] "r"(bias), [deep] "r"(deep),
+      [act] "r"(act_type)
     : "cc", "x5", "x8", "x9", "x10", "v0", "v1", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v28", "v29",
       "v30", "v31", "memory");
 }
@@ -1750,8 +1750,8 @@ void MatMul1x1Kernel(const float *input, const float *weight, float *output, con
     "str s0, [%[output]]\n"
 
     :
-    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep),
-      [ act ] "r"(act_type)
+    : [input] "r"(input), [weight] "r"(weight), [output] "r"(output), [bias] "r"(bias), [deep] "r"(deep),
+      [act] "r"(act_type)
     : "cc", "x8", "x9", "x10", "v0", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v28", "v29", "v30", "v31");
 }
 
