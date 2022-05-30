@@ -102,7 +102,7 @@ __global__ void HistogramFixedWidthKernel(int num_samples,const T *d_samples,con
 
 template <typename T>
 void CalHistogramFixedWidth(int num_samples,const T *d_samples,const T *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
-  HistogramFixedWidthKernel(num_samples,d_samples,d_levels,d_histogram,num_levels,cuda_stream);
+  HistogramFixedWidthKernel<<<1,1>>>(num_samples,d_samples,d_levels,d_histogram,num_levels,cuda_stream);
   return;
 }
 
