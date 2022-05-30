@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """basic"""
+from __future__ import absolute_import
 from mindspore import context
 from mindspore.ops import operations as P
 from mindspore.nn.cell import Cell
