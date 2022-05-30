@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import pytest
+import time
 import numpy as np
 import mindspore.nn as nn
 from mindspore.ops import operations as P
