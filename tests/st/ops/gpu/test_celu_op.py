@@ -100,6 +100,7 @@ def test_celu_tensor(data_type):
     output = x.celu(1.0)
     print(output)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=error)
+
 def test_vmap():
     """
     Feature: Bitwise cpu kernel.
@@ -114,13 +115,14 @@ def test_vmap():
                       [-0.86468184, -0.6321212, 1., 2.], [-0.86468184, -0.6321212, 1., 2.], [-0.86468184, -0.6321212, 1., 2.], [-0.86468184, -0.6321212, 1., 2.]]).astype(np.float32)
     xx = F.sub(x, 0)                     # 【注意】执行一条无关的计算，排除设配初始化时间的影响
     _pynative_executor.sync()
+    error = 1e-3
     vmap_celu = vmap(cal_celu, in_axes=(0), out_axes=0)
     start_time = time.perf_counter()
     output = vmap_celu(x)
     _pynative_executor.sync()           # 【注意】PyNative保证结果执行完再执行之后的语句
     end_time = time.perf_counter()
     vmap_e2e_dur = end_time - start_time
-    assert (output.asnumpy() == expect).all()
+    np.testing.assert_allclose(output.asnumpy(), expect.asnumpy(), rtol=error)
     start_time = time.perf_counter()
     output = vmap_celu(x)
     _pynative_executor.sync()
@@ -162,7 +164,8 @@ def test_vmap():
             manual_durs.append(end_time - start_time)
     manual_dur_avg = sum(manual_durs)/len(manual_durs)
     assert manual_dur >= vmap_dur
-    assert (output.asnumpy() == expect_m.asnumpy()).all()
+    np.testing.assert_allclose(output.asnumpy(), expect_m.asnumpy(), rtol=error)
+
     print(expect_m)
     print("Manual end to end perf: {}, execution perf: {}".format(
         manual_e2e_dur, manual_dur))
