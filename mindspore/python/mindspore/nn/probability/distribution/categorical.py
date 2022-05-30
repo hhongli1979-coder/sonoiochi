@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Categorical Distribution"""
+from __future__ import absolute_import
 import numpy as np
 from mindspore import context
 from mindspore.ops import operations as P
