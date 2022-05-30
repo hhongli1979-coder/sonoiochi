@@ -174,29 +174,7 @@ bool MsCollectiveCommLib::QueryHostHashNames(std::vector<size_t> *host_hash_name
 bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t root_info_size,
                                        const void *root_info) const {
   CHECK_IF_NULL(root_info);
-  CHECK_IF_NULL(node_);
   CHECK_IF_NULL(cgn_);
-
-  ps::core::SendUniqueIDMessage send_unique_id_msg;
-  send_unique_id_msg.set_node_id(node_->node_id());
-  send_unique_id_msg.set_rank_id(0);
-  send_unique_id_msg.set_group_name(group_name);
-  send_unique_id_msg.set_unique_id(root_info, root_info_size);
-
-  std::shared_ptr<std::vector<unsigned char>> output = nullptr;
-  if (!node_->SendToScheduler(send_unique_id_msg.SerializeAsString().data(),
-                              send_unique_id_msg.SerializeAsString().size(), NodeCommand::SEND_UNIQUE_ID, &output)) {
-    MS_LOG(WARNING) << "Failed to send unique id request to scheduler.";
-    return false;
-  }
-
-  ps::core::GeneralResponseMsg resp_msg;
-  CHECK_IF_NULL(output);
-  (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
-  if (!resp_msg.is_success()) {
-    MS_LOG(WARNING) << "Send unique id to scheduler failed, error msg: " << resp_msg.error();
-    return false;
-  }
 
   // Create the group info which contains the unique id and send it to the meta server.
   std::string group_info_key = kGroupInfoPrefix + group_name;
@@ -209,26 +187,7 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
 
 bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) const {
   CHECK_IF_NULL(root_info);
-  CHECK_IF_NULL(node_);
   CHECK_IF_NULL(cgn_);
-
-  ps::core::QueryUniqueIDMessage query_unique_id_msg;
-  query_unique_id_msg.set_node_id(node_->node_id());
-  query_unique_id_msg.set_group_name(group_name);
-  std::shared_ptr<std::vector<unsigned char>> output = nullptr;
-  if (!node_->SendToScheduler(query_unique_id_msg.SerializeAsString().data(),
-                              query_unique_id_msg.SerializeAsString().size(), NodeCommand::QUERY_UNIQUE_ID, &output)) {
-    MS_LOG(WARNING) << "Failed to send query unique id request to scheduler.";
-    return false;
-  }
-
-  ps::core::QueryUniqueIDRespMessage resp_msg;
-  CHECK_IF_NULL(output);
-  (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
-  if (!resp_msg.is_success()) {
-    MS_LOG(INFO) << "Query unique id from scheduer failed, maybe scheduler has not received unique id.";
-    return false;
-  }
 
   std::string group_info_key = kGroupInfoPrefix + group_name;
   auto unique_id = cgn_->GetMetadata(group_info_key);
