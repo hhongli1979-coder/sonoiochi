@@ -140,7 +140,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       inputx_num_ *= input_x_shape_[i];
     }
 
-    MS_LOG(WARNING)<<"inputx_num_ is "<<(inputx_num_;
+    MS_LOG(WARNING)<<"inputx_num_ is "<<(inputx_num_);
 
     // call cuda kernel
 
