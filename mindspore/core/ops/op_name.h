@@ -152,6 +152,7 @@ constexpr auto kOutputPaddings = "output_paddings";
 constexpr auto kOutputType = "output_type";
 constexpr auto kOutQuantized = "out_quantized";
 constexpr auto kP = "p";
+constexpr auto kMargin = "margin";
 constexpr auto kPad = "pad";
 constexpr auto kPadding = "padding";
 constexpr auto kPaddingsElementSize = "paddings_element_size";
