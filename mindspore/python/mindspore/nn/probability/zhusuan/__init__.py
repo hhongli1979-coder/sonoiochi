@@ -13,6 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """ Zhusuan package: a probalistic programming library  """
-
+from __future__ import absolute_import
 from .framework import BayesianNet
 from .variational import ELBO
