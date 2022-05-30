@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """GumbelCDF Bijector"""
+from __future__ import absolute_import
 from mindspore.ops import operations as P
 from ..distribution._utils.utils import check_greater_zero
 from ..distribution._utils.custom_ops import exp_generic, log_generic
