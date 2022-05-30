@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Bernoulli Distribution"""
+from __future__ import absolute_import
 from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
