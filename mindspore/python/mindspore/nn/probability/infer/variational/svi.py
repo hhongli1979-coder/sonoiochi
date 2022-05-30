@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Stochastic Variational Inference(SVI)."""
+from __future__ import absolute_import
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator
