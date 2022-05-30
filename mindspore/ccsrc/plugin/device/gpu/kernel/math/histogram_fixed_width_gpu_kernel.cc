@@ -45,10 +45,8 @@ bool HistogramFixedWidthGpuKernelMod::Launch(const std::vector<AddressPtr> &inpu
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
   if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
-    MS_LOG(WARNING)<<"launch wrong";
     return false;
   }
-  MS_LOG(WARNING)<<"launch success";
   return true;
 }  
 

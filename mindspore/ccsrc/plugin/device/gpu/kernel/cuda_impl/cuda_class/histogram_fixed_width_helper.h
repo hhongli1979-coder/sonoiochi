@@ -60,17 +60,13 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return out_flag;
     }
     is_null_input_ = (inp_flag == 1 || out_flag == 1);
-    MS_LOG(WARNING)<<"is_null_input_ is "<<is_null_input_;
     input_x_shape_ = input_shapes[0];
     input_range_shape_ = input_shapes[1];
-    MS_LOG(WARNING)<<"help's input_range_shape_[0] is "<<input_range_shape_[0];
     if(input_range_shape_.size()!=1 || input_range_shape_[0]!=2)
       {
         MS_LOG(ERROR) << "Shape of range should be [2],but get"<<input_range_shape_;
         return -1;
       }
-
-    MS_LOG(WARNING)<<"level_size_ is "<<level_size_;
     size_t work_size = level_size_ * sizeof(T);
     work_size_list_.emplace_back(work_size);
 
@@ -95,16 +91,8 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    // 首要任务读到range的值，应该是这边有问题
     T* h_range_ptr = new T[2];
-
     cudaMemcpy(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost);
-    
-
-
-    MS_LOG(WARNING)<<"h_range_ptr[0] is "<<h_range_ptr[0];
-    MS_LOG(WARNING)<<"h_range_ptr[1] is "<<h_range_ptr[1];
-
     if(h_range_ptr[0]>=h_range_ptr[1]){
       MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
       return -1;      
@@ -125,26 +113,13 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     d_levels_[0]=std::numeric_limits<T>::lowest();
     for (int i = 1; i < nbins_; i++) {d_levels_[i] =static_cast<T>(static_cast<double>(h_range_ptr[0]) + step * i);}
     d_levels_[nbins_] = std::numeric_limits<T>::max();
-
-    MS_LOG(WARNING)<<"d_levels_ is "<<d_levels_;
-
-    MS_LOG(WARNING)<<"level_size_ is "<<level_size_;
     auto a = cudaMemcpy(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice);
-
-    MS_LOG(WARNING)<<"copy out is "<<a;
-
     int inputx_num_ = 1;
     for (int64_t i = input_x_shape_.size() - 1; i >= 0; i--) {
       inputx_num_ *= input_x_shape_[i];
     }
-
-    MS_LOG(WARNING)<<"inputx_num_ is "<<(inputx_num_);
-
+    
     // call cuda kernel
-
-
-    // MS_LOG(WARNING)<<"pass and wrong "<<inputx_num_;
-
     CalHistogramFixedWidth(inputx_num_,input_x_ptr,levels_ptr,output_ptr,level_size_,reinterpret_cast<cudaStream_t>(cuda_stream));
 
     return 0;

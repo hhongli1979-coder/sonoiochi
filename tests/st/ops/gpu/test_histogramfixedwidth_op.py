@@ -42,7 +42,7 @@ def test_histogramfixedwidth_1d():
   context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
   x_np = np.arange(0,10).astype(np.int32)
-  range_np = np.array([0,10]).astype(np.int32)
+  range_np = np.array([10,0]).astype(np.int32)
   nbins=5  
   net = NetHistogramFixedWidth(nbins)
   x_ms = Tensor(x_np)
@@ -68,7 +68,7 @@ def test_histogramfixedwidth_2d():
   range_np = np.array([0, 10]).astype(np.float64)
   except_output_np = np.array([4,0,2,2,0]).astype(np.int32)
 
-  nbins=5  
+  nbins=0  
   x_ms = Tensor(x_np)
   range_ms = Tensor(range_np)
   net = NetHistogramFixedWidth(nbins)
