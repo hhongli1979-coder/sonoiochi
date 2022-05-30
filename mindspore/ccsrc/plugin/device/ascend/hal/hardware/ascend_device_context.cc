@@ -458,6 +458,8 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
       CreateKernel(graph->execution_order());
       MS_EXCEPTION_IF_NULL(runtime_instance_);
       runtime_instance_->SetKernelModRtStream(NOT_NULL(graph));
+      mem_manager_->ResetDynamicMemory();
+      runtime_instance_->AssignDynamicMemory(*graph.get());
     }
   } catch (const std::exception &e) {
     ReportErrorMessage();
