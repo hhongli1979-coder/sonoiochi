@@ -1482,6 +1482,7 @@ KernelGraph::~KernelGraph() {
       }
     }
     device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_);
+    ReleaseSomasDeviceMemory();
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "KernelGraph call destructor failed: " << e.what();
   } catch (...) {

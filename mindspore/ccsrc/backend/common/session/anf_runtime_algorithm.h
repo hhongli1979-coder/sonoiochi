@@ -111,6 +111,12 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node
   static void SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
+  // set somas output offset of anf_node
+  static void SetSomasOutputOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t output_idx,
+                                                 AnfNode *node);
+  // set somas workspace offset of anf_node
+  static void SetSomasWorkspaceOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t output_idx,
+                                                    AnfNode *node);
   // get workspace device addr of anf_node
   static DeviceAddress *GetWorkspaceAddr(const AnfNodePtr &node, size_t output_idx);
   // get workspace device mutable addr of anf_node

@@ -15,6 +15,7 @@
  */
 
 #include "runtime/device/kernel_info.h"
+#include <utility>
 
 namespace mindspore {
 namespace device {
@@ -105,6 +106,46 @@ bool KernelInfo::SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t
     return false;
   }
   workspace_address_list_[index] = output_address;
+  return true;
+}
+
+bool KernelInfo::SetSomasOutputOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index) {
+  if (somas_output_offset_aligned_size_list_.empty()) {
+    // parameter and value node
+    if (kernel_mod_ == nullptr) {
+      somas_output_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
+    } else {
+      // set cnode
+      for (size_t i = 0; i < kernel_mod_->GetOutputSizeList().size(); i++) {
+        somas_output_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
+      }
+    }
+  }
+  if (index >= somas_output_offset_aligned_size_list_.size()) {
+    MS_LOG(ERROR) << "Index [" << index << "] out of range";
+    return false;
+  }
+  somas_output_offset_aligned_size_list_[index] = offset;
+  return true;
+}
+
+bool KernelInfo::SetSomasWorkspaceOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index) {
+  if (somas_workspace_offset_aligned_size_list_.empty()) {
+    // parameter and valuenode
+    if (kernel_mod_ == nullptr) {
+      somas_workspace_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
+    } else {
+      // set cnode
+      for (size_t i = 0; i < kernel_mod_->GetWorkspaceSizeList().size(); i++) {
+        somas_workspace_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
+      }
+    }
+  }
+  if (index >= somas_workspace_offset_aligned_size_list_.size()) {
+    MS_LOG(ERROR) << "Index [" << index << "] out of range";
+    return false;
+  }
+  somas_workspace_offset_aligned_size_list_[index] = offset;
   return true;
 }
 
