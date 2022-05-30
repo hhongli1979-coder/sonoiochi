@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Toolbox for anomaly detection by using VAE."""
+from __future__ import absolute_import
 import numpy as np
 
 from mindspore._checkparam import Validator
