@@ -151,8 +151,6 @@ static const mindspore::HashMap<std::string, OpFuncList> kernel_attr_list = {
    }},
   {ops::kNameInplaceSub,
    {
-     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-      InplaceOpCpuFunc<int32_t>},
      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
       InplaceOpCpuFunc<float>},
      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
