@@ -474,7 +474,7 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   PROF_START(compile_func_graph);
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  root_graph_ = root_graph.get();
+  root_graph_ = root_graph;
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
 
@@ -508,8 +508,10 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
-  if (real_execution_mode_ == kGraphMode && graph_compiler_info->graphs_.size() != 0) {
+  if (real_execution_mode_ == kGraphMode && !graph_compiler_info->graphs_.empty()) {
     // Transform graph to actor DAG, and schedule the actor DAG.
+    ParseControlNodes(*graph_compiler_info);
+    graph_compiler_info->compiled_ = true;
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
   }
@@ -891,7 +893,7 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   input_tensor->push_back(tensor_input);
 }
 
-void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, FuncGraph *root_graph) {
+void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph) {
   bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
                                 distributed::recovery::RecoveryContext::GetInstance()->need_reset());
   if (need_contruct_output) {
@@ -910,14 +912,11 @@ void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *ou
 }
 
 void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-                                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
+                                       const VectorRef &args, VectorRef *outputs) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   auto graphs = graph_compiler_info.graphs_;
-  auto &op_executor = runtime::OpExecutor::GetInstance();
-  op_executor.Register([this]() { BatchBuildCallback(); });
-  for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
-    const auto &graph = graphs[graph_index];
+  for (auto & graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     // TODO(caifubi): Update parameter format for Ascend
     if (!graph->has_flag(kFlagGraphCompiled)) {
@@ -925,11 +924,19 @@ void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphC
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
       // Clear front outputs
       graph->set_front_outputs({});
+    }
+  }
 
-      // TODO(caifubi): ms_function + control_flow. Transform and Schedule after all graph compiled.
-      // Transform graph to actor DAG, and schedule the actor DAG.
-      const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
-      runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+  if (!graph_compiler_info.compiled_) {
+    ParseControlNodes(graph_compiler_info);
+    // Transform graph to actor DAG, and schedule the actor DAG.
+    const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
+    runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+    graph_compiler_info.compile_finish();
+  }
+
+  for (auto & graph : graphs) {
+    if (!graph->has_flag(kFlagGraphCompiled)) {
       pynative::GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(graph);
       pynative::GraphAdapter::GenerateRefCountForBpropValueNode(graph);
       graph->set_flag(kFlagGraphCompiled, true);
@@ -937,11 +944,13 @@ void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphC
     pynative::GraphAdapter::UpdateForwardOutputInBpropGraph(graph);
   }
 
+  auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+
   // Run actor DAG.
   mindspore::ScopedLongRunning long_running;
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
-  runtime::GraphScheduler::GetInstance().Run(actor_set, graph_compiler_info.device_contexts_, inputs);
+  runtime::GraphScheduler::GetInstance().Run(actor_set, graph_compiler_info.device_contexts_, input_tensors);
 
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->Summary(graph_compiler_info.graphs_);
@@ -1027,11 +1036,15 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
 }
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-                                        const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
-                                        VectorRef *outputs) {
+                                        const VectorRef &args, VectorRef *outputs) {
   bool contain_cut_graph = std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
                                        [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagsIsCutGraph); });
   if (contain_cut_graph) {
+    if (!graph_compiler_info.compiled_) {
+      ParseControlNodes(graph_compiler_info);
+      graph_compiler_info.compile_finish();
+    }
+    auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
     // Python API will be called in cut_graph, so we cannot release gil here.
     RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
   } else {
@@ -1041,42 +1054,22 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
                                         [](const KernelGraphPtr &graph) { return graph->is_dynamic_shape(); });
     // TODO(caifubi): PyNative dynamic shape not support run in graph now.
     if (pynative_run_in_graph_ && !is_dynamic_shape && !root_graph_->has_flag(kFlagIsDynamicStructure)) {
-      RunGraphIntergated(actor_info, graph_compiler_info, input_tensors, outputs);
+      RunGraphIntergated(actor_info, graph_compiler_info, args, outputs);
     } else {
+      if (!graph_compiler_info.compiled_) {
+        ParseControlNodes(graph_compiler_info);
+        graph_compiler_info.compile_finish();
+      }
+      auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
       RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
     }
   }
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
-void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
-  MS_EXCEPTION_IF_NULL(root_graph_);
-  if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
-    return;
-  }
-
-  const auto &context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
-    MS_LOG(INFO) << "PrecompileOnly, stop run graph";
-    return;
-  }
-
-  // Open abstract_lock for dynamic_shape
-  AnfUtils::OpenAbstractLock();
-
-  MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
-  // Fetch the graph compiler info.
-  const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
-  if (graph_iter == actor_to_graph_compiler_info_.end()) {
-    MS_LOG(EXCEPTION) << "Can't find the graph compiler info.";
-  }
-  MS_EXCEPTION_IF_NULL(graph_iter->second);
-  const auto &graph_compiler_info = *(graph_iter->second);
+std::vector<std::vector<tensor::TensorPtr>> MindRTBackend::GetRunGraphInputs(
+  const GraphCompilerInfo &graph_compiler_info, const VectorRef &args) const {
   const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
-
-  // For pynative and graph mix execution.
-  WaitTaskFinish();
 
   // Transform args to input tensors.
   // Input tensors of the graph.
@@ -1106,13 +1099,46 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
     PushTensor(args, origin_parameters, parameter, &input_tensor);
   }
   (void)input_tensors.emplace_back(input_tensor);
+  return input_tensors;
+}
+
+void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(root_graph_);
+  if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
+    return;
+  }
+
+  const auto &context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
+    MS_LOG(INFO) << "PrecompileOnly, stop run graph";
+    return;
+  }
+
+  // Open abstract_lock for dynamic_shape
+  AnfUtils::OpenAbstractLock();
+
+  MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
+  // Fetch the graph compiler info.
+  const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
+  if (graph_iter == actor_to_graph_compiler_info_.end()) {
+    MS_LOG(EXCEPTION) << "Can't find the graph compiler info.";
+  }
+  MS_EXCEPTION_IF_NULL(graph_iter->second);
+  const auto &graph_compiler_info = *(graph_iter->second);
+
+  // For pynative and graph mix execution.
+  WaitTaskFinish();
+
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a ms function of PyNative Mode.
   if (real_execution_mode_ == kPynativeMode) {
-    RunGraphByCondition(actor_info, graph_compiler_info, input_tensors, outputs);
+    RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
     return;
   }
+
+  auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
 
   // Release python gil.
   mindspore::ScopedLongRunning long_running;
@@ -1299,23 +1325,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     ++graph_index;
   }
 
-  FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;
-  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-    const auto &func_graph = func_graph_to_kernel_graph_ids.first;
-    for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-      std::vector<KernelGraphPtr> kernel_graphs;
-      for (const auto &graph_id : sub_kernel_graphs_ids) {
-        const auto &kernel_graph = graph_compiler_->Fetch(graph_id);
-        MS_EXCEPTION_IF_NULL(kernel_graph);
-        (void)kernel_graphs.emplace_back(kernel_graph);
-      }
-      (void)func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graphs);
-    }
-  }
-
-  // TODO(caifubi): ms_function + control_flow. Parse control node after all graph compiled.
   auto parser = std::make_shared<ControlNodeParser>();
-  parser->Parse(control_nodes_, graphs, device_contexts, root_graph, func_graph_to_kernel_graphs);
 
   runtime::KernelMapPosition outputs_order;
   const auto &root_output =
@@ -1336,6 +1346,26 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
                                              root_graph->parameters(), parser, outputs_order, outputs_num, name, false,
                                              runtime::GraphExecutionStrategy::kPipeline);
+}
+
+void MindRTBackend::ParseControlNodes(const GraphCompilerInfo &graph_compile_info) {
+  FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;
+  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+    const auto &func_graph = func_graph_to_kernel_graph_ids.first;
+    for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+      std::vector<KernelGraphPtr> kernel_graphs;
+      for (const auto &graph_id : sub_kernel_graphs_ids) {
+        const auto &kernel_graph = graph_compiler_->Fetch(graph_id);
+        MS_EXCEPTION_IF_NULL(kernel_graph);
+        (void)kernel_graphs.emplace_back(kernel_graph);
+      }
+      (void)func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graphs);
+    }
+  }
+
+  graph_compile_info.control_node_parser_->Parse(control_nodes_, graph_compile_info.graphs_,
+                                                 graph_compile_info.device_contexts_, root_graph_,
+                                                 func_graph_to_kernel_graphs);
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
