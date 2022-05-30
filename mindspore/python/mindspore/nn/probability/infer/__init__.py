@@ -15,7 +15,7 @@
 """
 Inference algorithms in Probabilistic Programming.
 """
-
+from __future__ import absolute_import
 from .variational import SVI, ELBO
 
 __all__ = []
