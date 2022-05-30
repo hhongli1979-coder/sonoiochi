@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Poisson Distribution"""
+from __future__ import absolute_import
 import numpy as np
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
