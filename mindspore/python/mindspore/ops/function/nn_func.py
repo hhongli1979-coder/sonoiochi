@@ -500,6 +500,7 @@ def _nll_loss(inputs, target, target_dim=-1, weight=None, ignore_index=None, red
 
 
 __all__ = [
+    'celu',
     'deformable_conv2d',
     'fast_gelu',
     'hardshrink',
