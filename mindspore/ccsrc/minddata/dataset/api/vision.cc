@@ -40,6 +40,7 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -302,6 +303,33 @@ std::shared_ptr<TensorOperation> Decode::Parse(const MapTargetDevice &env) {
 }
 
 #ifdef ENABLE_ACL
+// DvppDecodeVideo Transform Operation.
+struct DvppDecodeVideo::Data {
+  Data(const std::vector<uint32_t> &size, VdecStreamFormat type, VdecOutputFormat out_format, const std::string &output)
+      : size_(size), format_(out_format), en_type_(type), output_(output) {}
+
+  std::vector<uint32_t> size_;
+  VdecOutputFormat format_;
+  VdecStreamFormat en_type_;
+  std::string output_;
+};
+
+DvppDecodeVideo::DvppDecodeVideo(const std::vector<uint32_t> &size, VdecStreamFormat type, VdecOutputFormat out_format,
+                                 const std::vector<char> &output)
+    : data_(std::make_shared<Data>(size, type, out_format, CharToString(output))) {}
+
+std::shared_ptr<TensorOperation> DvppDecodeVideo::Parse() {
+  return std::make_shared<DvppDecodeVideoOperation>(data_->size_, data_->en_type_, data_->format_, data_->output_);
+}
+
+std::shared_ptr<TensorOperation> DvppDecodeVideo::Parse(const MapTargetDevice &env) {
+  if (env == MapTargetDevice::kAscend310) {
+    return std::make_shared<DvppDecodeVideoOperation>(data_->size_, data_->en_type_, data_->format_, data_->output_);
+  }
+  MS_LOG(ERROR) << "Unsupported MapTargetDevice, only kAscend310 is supported.";
+  return nullptr;
+}
+
 // DvppDecodeResize Transform Operation.
 struct DvppDecodeResizeJpeg::Data {
   explicit Data(const std::vector<uint32_t> &resize) : resize_(resize) {}
@@ -394,7 +422,8 @@ Status GetImageNumChannels(const mindspore::MSTensor &image, int *channels) {
 }
 
 // GetImageSize Function.
-Status GetImageSize(const mindspore::MSTensor &image, std::vector<uint32_t> &size) {  // NOLINT
+Status GetImageSize(const mindspore::MSTensor &image, std::vector<dsize_t> *size) {
+  RETURN_UNEXPECTED_IF_NULL(size);
   std::shared_ptr<Tensor> input;
   Status rc = Tensor::CreateFromMSTensor(image, &input);
   if (rc.IsError()) {
@@ -489,6 +518,25 @@ Pad::Pad(const std::vector<int32_t> &padding, const std::vector<uint8_t> &fill_v
 
 std::shared_ptr<TensorOperation> Pad::Parse() {
   return std::make_shared<PadOperation>(data_->padding_, data_->fill_value_, data_->padding_mode_);
+}
+
+// PadToSize Transform Operation.
+struct PadToSize::Data {
+  Data(const std::vector<int32_t> &size, const std::vector<int32_t> &offset, const std::vector<uint8_t> &fill_value,
+       BorderType padding_mode)
+      : size_(size), offset_(offset), fill_value_(fill_value), padding_mode_(padding_mode) {}
+  std::vector<int32_t> size_;
+  std::vector<int32_t> offset_;
+  std::vector<uint8_t> fill_value_;
+  BorderType padding_mode_;
+};
+
+PadToSize::PadToSize(const std::vector<int32_t> &size, const std::vector<int32_t> &offset,
+                     const std::vector<uint8_t> &fill_value, BorderType padding_mode)
+    : data_(std::make_shared<Data>(size, offset, fill_value, padding_mode)) {}
+
+std::shared_ptr<TensorOperation> PadToSize::Parse() {
+  return std::make_shared<PadToSizeOperation>(data_->size_, data_->offset_, data_->fill_value_, data_->padding_mode_);
 }
 
 // RandomAdjustSharpness Transform Operation.

@@ -17,10 +17,9 @@
 package com.mindspore.flclient.model;
 
 import com.mindspore.Graph;
-import com.mindspore.config.DeviceType;
 import com.mindspore.config.MSContext;
+import com.mindspore.config.ModelType;
 import com.mindspore.config.TrainCfg;
-import com.mindspore.flclient.Common;
 import com.mindspore.flclient.LocalFLParameter;
 import com.mindspore.flclient.common.FLLoggerGenerater;
 import com.mindspore.MSTensor;
@@ -91,7 +90,7 @@ public abstract class Client {
      * Init lite session and inputs buffer.
      *
      * @param modelPath model file path.
-     * @param config session run config.
+     * @param inputShapes input shape of model.
      * @return execute status.
      */
     public Status initSessionAndInputs(String modelPath, int[][] inputShapes) {
@@ -99,21 +98,31 @@ public abstract class Client {
             logger.severe("session init failed");
             return Status.FAILED;
         }
-        if (!initSession(modelPath)) {
+
+        MSContext msContext = getMsContext();
+        if (msContext == null) {
+            return Status.FAILED;
+        }
+
+        boolean initModelRet = inputShapes == null ?
+                initTrainModel(modelPath, msContext) : initInferModel(modelPath, msContext);
+        if (!initModelRet) {
             free();
             return Status.FAILED;
         }
         inputsBuffer.clear();
         if (inputShapes == null) {
             List<MSTensor> inputs = model.getInputs();
-
             for (MSTensor input : inputs) {
                 ByteBuffer inputBuffer = ByteBuffer.allocateDirect((int) input.size());
                 inputBuffer.order(ByteOrder.nativeOrder());
                 inputsBuffer.add(inputBuffer);
+                input.free();
             }
         } else {
-            boolean isSuccess = model.resize(model.getInputs(), inputShapes);
+            List<MSTensor> inputs = model.getInputs();
+            boolean isSuccess = model.resize(inputs, inputShapes);
+            inputs.forEach(MSTensor::free);
             if (!isSuccess) {
                 logger.severe("session resize failed");
                 return Status.FAILED;
@@ -133,6 +142,7 @@ public abstract class Client {
         List<MSTensor> inputs = model.getInputs();
         for (int i = 0; i < inputs.size(); i++) {
             inputs.get(i).setData(inputsBuffer.get(i));
+            inputs.get(i).free();
         }
     }
 
@@ -250,29 +260,12 @@ public abstract class Client {
         return Status.SUCCESS;
     }
 
-    private boolean initSession(String modelPath) {
-        if (modelPath == null) {
-            logger.severe("modelPath cannot be empty");
-            return false;
-        }
-        int deviceType = LocalFLParameter.getInstance().getDeviceType();
-        int threadNum = LocalFLParameter.getInstance().getThreadNum();
-        int cpuBindMode = LocalFLParameter.getInstance().getCpuBindMode();
-        boolean enableFp16 = LocalFLParameter.getInstance().isEnableFp16();
-        MSContext msContext = new MSContext();
-        // use default param init context
-        if(!msContext.init(threadNum, cpuBindMode)){
-            logger.severe("Call msContext.init failed, threadNum " + threadNum + ", cpuBindMode " + cpuBindMode);
-            msContext.free();
-            return false;
-        }
-
-        if (!msContext.addDeviceInfo(deviceType, enableFp16, 0)) {
-            logger.severe("Call msContext.addDeviceInfo failed, deviceType " + deviceType + ", enableFp16 " + enableFp16);
-            msContext.free();
-            return false;
-        }
-
+    /**
+     * init train model.
+     *
+     * @return init status.
+     */
+    private boolean initTrainModel(String modelPath, MSContext msContext) {
         TrainCfg trainCfg = new TrainCfg();
         if(!trainCfg.init()){
             logger.severe("Call trainCfg.init failed ...");
@@ -299,16 +292,60 @@ public abstract class Client {
         return true;
     }
 
+
     /**
-     * Get model feature maps.
+     * init infer model.
+     *
+     * @return init status.
+     */
+    private boolean initInferModel(String modelPath, MSContext msContext) {
+        model = new Model();
+        if (!model.build(modelPath, ModelType.MT_MINDIR, msContext)) {
+            // The Jni implement will change msContext & graph to shared_ptr, no need free here
+            logger.severe("Call model.build failed ... ");
+            return false;
+        }
+        return true;
+    }
+
+    private MSContext getMsContext() {
+        int deviceType = LocalFLParameter.getInstance().getDeviceType();
+        int threadNum = LocalFLParameter.getInstance().getThreadNum();
+        int cpuBindMode = LocalFLParameter.getInstance().getCpuBindMode();
+        boolean enableFp16 = LocalFLParameter.getInstance().isEnableFp16();
+        MSContext msContext = new MSContext();
+        // use default param init context
+        if(!msContext.init(threadNum, cpuBindMode)){
+            logger.severe("Call msContext.init failed, threadNum " + threadNum + ", cpuBindMode " + cpuBindMode);
+            msContext.free();
+            return null;
+        }
+
+        if (!msContext.addDeviceInfo(deviceType, enableFp16, 0)) {
+            logger.severe("Call msContext.addDeviceInfo failed, deviceType " + deviceType + ", enableFp16 " + enableFp16);
+            msContext.free();
+            return null;
+        }
+        return msContext;
+    }
+
+    /**
+     * Get model feature maps with float value.
      *
      * @return model weights.
      */
-    public List<MSTensor> getFeatures() {
-        if (model == null) {
-            return new ArrayList<>();
+    public Map<String, float[]> getFeatureMap() {
+        List<MSTensor> tensors = model.getFeatureMaps();
+        Map<String, float[]> features = new HashMap<>(tensors.size());
+        for (MSTensor mstensor : tensors) {
+            if (mstensor == null) {
+                logger.severe("tensors cannot be null");
+                return new HashMap<>();
+            }
+            features.put(mstensor.tensorName(), mstensor.getFloatData());
+            mstensor.free();
         }
-        return model.getFeatureMaps();
+        return features;
     }
 
     /**
@@ -324,10 +361,20 @@ public abstract class Client {
             return Status.NULLPTR;
         }
 
+        class TensorInfo {
+            TensorInfo(int dataType, int[] dataShape) {
+                this.dataType = dataType;
+                this.dataShape = dataShape;
+            }
+
+            public int dataType;
+            public int[] dataShape;
+        }
         List<MSTensor> modelFeatures = model.getFeatureMaps();
-        HashMap<String, MSTensor> modelFeatureMaps = new HashMap<String, MSTensor>();
+        HashMap<String, TensorInfo> modelFeatureMaps = new HashMap<>();
         for (MSTensor item : modelFeatures) {
-            modelFeatureMaps.put(item.tensorName(), item);
+            modelFeatureMaps.put(item.tensorName(), new TensorInfo(item.getDataType(), item.getShape()));
+            item.free();
         }
 
         List<MSTensor> tensors = new ArrayList<>(featureMaps.size());
@@ -341,15 +388,13 @@ public abstract class Client {
                 logger.severe("Can't get feature for name:" + newFeature.weightFullname());
                 return Status.NULLPTR;
             }
-            MSTensor origin = modelFeatureMaps.get(newFeature.weightFullname());
-            int dataType = origin.getDataType();
-            int[] dataShape = origin.getShape();
-
+            TensorInfo origin = modelFeatureMaps.get(newFeature.weightFullname());
             ByteBuffer by = newFeature.dataAsByteBuffer();
             ByteBuffer newData = ByteBuffer.allocateDirect(by.remaining());
             newData.order(ByteOrder.nativeOrder());
             newData.put(by);
-            MSTensor tensor = MSTensor.createTensor(newFeature.weightFullname(), dataType, dataShape, newData);
+            MSTensor tensor = MSTensor.createTensor(newFeature.weightFullname(),
+                    origin.dataType, origin.dataShape, newData);
             tensors.add(tensor);
         }
         boolean isSuccess = model.updateFeatureMaps(tensors);

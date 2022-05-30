@@ -37,6 +37,10 @@ from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Trace
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import Tril
+from mindspore.ops.operations.array_ops import CheckNumerics
+from mindspore.ops.operations.array_ops import SegmentMax
+from mindspore.ops.operations.array_ops import SegmentMin
+from mindspore.ops.operations.array_ops import SegmentSum
 from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.ops.operations.random_ops import TruncatedNormal
 from mindspore.ops.operations.other_ops import SampleDistortedBoundingBoxV2
@@ -52,10 +56,15 @@ from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
 from mindspore.ops.operations.nn_ops import FractionalAvgPool
 from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
+from mindspore.ops.operations.nn_ops import GridSampler2D
 from mindspore.ops.operations.nn_ops import NthElement
 from mindspore.ops.operations.nn_ops import PSROIPooling
+from mindspore.ops.operations.nn_ops import AvgPoolV1
+from mindspore.ops.operations._grad_ops import AvgPoolGradV1
 from mindspore.ops.operations.nn_ops import MaxPoolV1
+from mindspore.ops.operations.array_ops import NonZero
 from mindspore.ops.operations._grad_ops import MaxPoolGradV1
+from mindspore.ops.operations.nn_ops import ReLUV3
 from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
@@ -69,7 +78,6 @@ from ....mindspore_test_framework.pipeline.forward.compile_forward \
 from ....mindspore_test_framework.pipeline.gradient.compile_gradient \
     import pipeline_for_compile_grad_ge_graph_for_case_by_case_config
 from ....ops_common import convert
-
 grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 
 
@@ -525,6 +533,19 @@ class ScatterNdAdd(nn.Cell):
 
     def construct(self, indices, updates):
         out = self.scatter_nd_add(self.ref, indices, updates)
+        return out
+
+
+class ScatterNdMax(nn.Cell):
+    """ScatterNdMax net definition"""
+
+    def __init__(self, ref_shape, dtype=np.float32):
+        super(ScatterNdMax, self).__init__()
+        self.scatter_nd_max = P.ScatterNdMax()
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_nd_max(self.ref, indices, updates)
         return out
 
 
@@ -1158,6 +1179,18 @@ class NthElementNet(nn.Cell):
         return out
 
 
+class AvgPoolGradV1Net(nn.Cell):
+    def __init__(self):
+        super(AvgPoolGradV1Net, self).__init__()
+        self.avgpool_grad_v1 = AvgPoolGradV1(kernel_size=2, strides=2, pad_mode="VALID")
+        self.to_arr = P.TupleToArray()
+        self.shape = P.Shape()
+
+    def construct(self, orig_input, grad):
+        orig_input_shape = self.to_arr(self.shape(orig_input))
+        return self.avgpool_grad_v1(orig_input_shape, grad)
+
+
 test_case_math_ops = [
     ('Cross', {
         'block': P.Cross(dim=1),
@@ -1278,6 +1311,10 @@ test_case_math_ops = [
         'block': P.Expm1(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('Log1p', {
+        'block': P.Log1p(),
+        'desc_inputs': [[1, 2, 3]],
+        'desc_bprop': [[1, 2, 3]]}),
     ('Erf', {
         'block': P.Erf(),
         'desc_inputs': [Tensor(np.array([-2, -1, 0, 1, 2]).astype(np.float16))],
@@ -2053,6 +2090,10 @@ test_case_nn_ops = [
         'block': P.ReLUV2(),
         'desc_inputs': [[1, 3, 4, 4]],
         'desc_bprop': [[1, 3, 4, 4], ([1, 1, 4, 4, 2], {'dtype': np.uint8})]}),
+    ('ReLUV3', {
+        'block': ReLUV3(),
+        'desc_inputs': [[1, 3, 4, 7, 9]],
+        'desc_bprop': [[1, 3, 4, 7, 9]]}),
     ('ReLUGrad', {
         'block': G.ReluGrad(),
         'desc_inputs': [[1, 3, 4, 4], [1, 3, 4, 4]],
@@ -2116,6 +2157,15 @@ test_case_nn_ops = [
         'block': P.AvgPool(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[100, 3, 28, 28]],
         'desc_bprop': [[100, 3, 14, 14]]}),
+    ('AvgPoolV1', {
+        'block': AvgPoolV1(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
+    ('AvgPoolGradV1', {
+        'block': AvgPoolGradV1Net(),
+        'desc_inputs': [[100, 3, 28, 28], [100, 3, 14, 14]],
+        'desc_bprop': [[100, 3, 28, 28]],
+        'skip': ['backward']}),
     ('AvgPool3D_1', {
         'block': P.AvgPool3D(kernel_size=2, strides=2, pad_mode="VALID"),
         'desc_inputs': [[10, 3, 28, 28, 28]],
@@ -2657,6 +2707,11 @@ test_case_nn_ops = [
         'block': NthElementNet(),
         'desc_inputs': [Tensor(np.ones([2, 3, 4], np.float32))],
         'desc_bprop': [Tensor(np.ones([2, 3], np.float32))]}),
+    ('GridSampler2D', {
+        'block': GridSampler2D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=False),
+        'desc_inputs': [Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32)),
+                        Tensor(np.arange(-0.9, 0.9, 0.05).reshape((2, 3, 3, 2)).astype(np.float32))],
+        'desc_bprop': [Tensor(np.arange(-0.9, 0.9, 0.05).reshape((2, 2, 3, 3)).astype(np.float32))]}),
 ]
 
 test_case_array_ops = [
@@ -2713,6 +2768,10 @@ test_case_array_ops = [
     ('Shape', {
         'block': P.Shape(),
         'desc_inputs': [[3, 3, 2, 2]],
+        'skip': ['backward']}),
+    ('CheckNumerics', {
+        'block': CheckNumerics(),
+        'desc_inputs': [[1, 2, 3, 4]],
         'skip': ['backward']}),
     ('Reshape', {
         'block': P.Reshape(),
@@ -3071,6 +3130,11 @@ test_case_array_ops = [
                         Tensor([[3], [5], [7], [8]], mstype.int8)],
         'skip': ['backward'],
     }),
+    ('NonZero', {
+        'block': NonZero(),
+        'desc_inputs': [Tensor([[1, 2]], mstype.int32)],
+        'skip': ['backward'],
+    }),
     ('UpperBound', {
         'block': P.UpperBound(),
         'desc_inputs': [Tensor(np.arange(20).reshape(4, 5), mstype.int8),
@@ -3091,6 +3155,24 @@ test_case_array_ops = [
         'block': Triu(),
         'desc_inputs': [Tensor(np.random.rand(3, 8, 9), mstype.float32)],
         'desc_brop': [Tensor(np.random.rand(5, 6, 6), mstype.float32)]
+    }),
+    ('SegmentMax', {
+        'block': SegmentMax(),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([0, 0, 2], mstype.int32)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
+    }),
+    ('SegmentMin', {
+        'block': SegmentMin(),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([0, 0, 2], mstype.int64)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
+    }),
+    ('SegmentSum', {
+        'block': SegmentSum(),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([0, 0, 2], mstype.int64)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
     }),
 ]
 
@@ -3264,6 +3346,11 @@ test_case_other_ops = [
         'skip': ['backward']}),
     ('ScatterNdAdd', {
         'block': ScatterNdAdd((8,)),
+        'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0, 8.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterNdMax', {
+        'block': ScatterNdMax((8,)),
         'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
                         Tensor(np.array([2.0, 3.0, 4.0, 8.0], np.float32))),
         'skip': ['backward']}),
@@ -3490,6 +3577,11 @@ test_case_other_ops = [
                                           [562.7321]]]).astype(np.float32))
                         ],
         'desc_bprop': [Tensor(np.random.rand(4, 3, 7, 7).astype(np.float32))]}),
+    ('KLDivLoss', {
+        'block': P.KLDivLoss('none'),
+        'desc_inputs': [Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32)),
+                        Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_quant_ops = [

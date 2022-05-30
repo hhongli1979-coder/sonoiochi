@@ -1528,7 +1528,7 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       MS_EXCEPTION_IF_NULL(param);
       ifEmbedIsWeight = param->has_default();
     }
-    auto refkey = ref_abs->ref_key_value()->cast<RefKeyPtr>();
+    auto refkey = ref_abs->ref_key_value()->cast<StringImmPtr>();
     if (refkey == nullptr || !ifEmbedIsWeight) {
       auto ret = std::make_shared<AbstractScalar>(type);
       auto ref_value = ref_abs->ref();
@@ -1536,7 +1536,7 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       return std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
     }
 
-    std::string name = refkey->tag();
+    std::string name = refkey->value();
     MS_EXCEPTION_IF_NULL(node_conf->node());
     if (node_conf->node()->func_graph() == nullptr) {
       MS_LOG(EXCEPTION) << "Should not evaluate a ValueNode, node: " << node_conf->node()->DebugString();
@@ -2053,7 +2053,9 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     std::string exception_type = GetScalarStringValue(args_spec_list[0]);
     auto iter = exception_types_map.find(exception_type);
     if (iter == exception_types_map.end()) {
-      MS_LOG(EXCEPTION) << "Unsupported exception type: " << exception_type << ".";
+      MS_LOG(EXCEPTION) << "Unsupported exception type: " << exception_type
+                        << ". Raise only support some Python standard exception types: "
+                        << SupportedExceptionsToString();
     }
     ExceptionType type = iter->second;
     if (args_spec_list.size() == 1) {

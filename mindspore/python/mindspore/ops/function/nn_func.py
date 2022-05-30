@@ -16,9 +16,12 @@
 """Defines nn operators with functional form."""
 
 from mindspore.ops import operations as P
-
+from mindspore.ops.operations import nn_ops as NN
 
 fast_gelu_ = P.FastGeLU()
+softsign_ = P.Softsign()
+
+
 def fast_gelu(x):
     r"""
     Fast Gaussian Error Linear Units activation function.
@@ -87,11 +90,86 @@ def hardshrink(x, lambd=0.5):
         [[ 0.      1.      2.    ]
         [ 0.      0.     -2.1233]]
     """
-    return P.HShrink(lambd)(x)
+    hshrink_op = P.HShrink(lambd)
+    return hshrink_op(x)
+
+
+def softsign(x):
+    r"""
+    Softsign activation function.
+
+    The function is shown as follows:
+
+    .. math::
+        \text{SoftSign}(x) = \frac{x}{1 + |x|}
+
+    Args:
+        x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+            additional dimensions, with float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import functional as F
+        >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
+        >>> output = F.softsign(x)
+        >>> print(output)
+        [ 0.        -0.5         0.6666667  0.9677419 -0.9677419]
+    """
+    return softsign_(x)
+
+
+def pdist(x, p=2.0):
+    r"""
+    Computes the p-norm distance between each pair of row vectors in the input. If `x` is a 2D Tensor of
+    shape :math:`(N, M)`, then `output` must be a 1D Tensor of shape :math:`(N * (N - 1) / 2,)`. If `x` id a
+    Tensor of shape :math:`(*B, N, M)`, then `output` must be a Tensor of shape :math:`(*B, N * (N - 1) / 2)`.
+
+    .. math::
+        y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p}
+
+    where :math:`x_{i}, x_{j}` are two different row vectors in the input.
+
+    Args:
+        x (Tensor) - Input tensor of shape :math:`(*B, N, M)`. *B: batch size, one-dim or multi-dim.
+        dtype: float16, float32, float64.
+        p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
+
+    Returns:
+        Tensor, has the same dtype as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is float16, float32 or float64.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If dimension of `x` is less than 2.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
+        >>> y = ops.pdist(x, p=2.0)
+        >>> print(y)
+        [1.4142135 2.828427 1.4142135]
+    """
+    pdist_ = NN.Pdist(p=p)
+    return pdist_(x)
 
 
 __all__ = [
     'fast_gelu',
-    'hardshrink'
+    'hardshrink',
+    'softsign',
+    'pdist',
 ]
 __all__.sort()

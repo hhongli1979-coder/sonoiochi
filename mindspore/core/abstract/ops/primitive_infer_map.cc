@@ -43,6 +43,8 @@
 #include "ops/grad/slice_grad.h"
 #include "ops/lstm.h"
 #include "ops/stack.h"
+#include "ops/rpc_recv.h"
+#include "ops/rpc_send.h"
 
 namespace mindspore {
 namespace abstract {
@@ -82,8 +84,14 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kFractionalAvgPoolGrad = prim::kPrimFractionalAvgPoolGrad->name();
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
   static const auto &kSparseSegmentMean = prim::kPrimSparseSegmentMean->name();
+  static const auto &kSegmentMax = prim::kPrimSegmentMax->name();
+  static const auto &kSegmentMin = prim::kPrimSegmentMin->name();
+  static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
   // Common dynamic shape depends.
-  static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeSet{2}},
+  static const PrimShapeDependMap dynamic_shape_depends{{kSegmentMax, ShapeSet{1}},
+                                                        {kSegmentMin, ShapeSet{1}},
+                                                        {kSegmentSum, ShapeSet{1}},
+                                                        {kUnsortedSegmentSum, ShapeSet{2}},
                                                         {kFractionalAvgPoolGrad, ShapeSet{0}},
                                                         {kUnsortedSegmentMin, ShapeSet{2}},
                                                         {kUnsortedSegmentMax, ShapeSet{2}},
@@ -172,6 +180,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBroadcastShape, R{InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, R{InferImplUnique, nullptr, true}},
     {prim::kPrimUniqueGrad, R{InferImplUniqueGrad, nullptr, true}},
+    {prim::kPrimUniqueConsecutive, R{InferImplUniqueConsecutive, nullptr, true}},
     {prim::kPrimEmbeddingLookup, R{InferImplEmbeddingLookup, nullptr, true}},
     {prim::kPrimSparseGatherV2, R{InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, R{InferImplUnsortedSegmentMax, nullptr, true}},
@@ -332,6 +341,8 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimTensorMove, R{InferImplTensorMove, nullptr, true}},
     {prim::kPrimLstm, R{ops::LstmInfer, nullptr, true}},
     {prim::kPrimStack, R{ops::StackInfer, nullptr, true}},
+    {prim::kPrimRpcRecv, R{ops::RpcRecvInfer, nullptr, true}},
+    {prim::kPrimRpcSend, R{ops::RpcSendInfer, nullptr, true}},
   };
   return prim_backend_eval_implement_map;
 }

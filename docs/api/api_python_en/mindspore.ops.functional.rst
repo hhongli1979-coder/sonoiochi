@@ -36,6 +36,16 @@ The functional operators are initialized Primitives and can be used directly as 
 Neural Network Layer Operators
 ------------------------------
 
+Neural Network
+^^^^^^^^^^^^^^
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.pdist
+
 Activation Functions
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -45,6 +55,7 @@ Activation Functions
     :template: classtemplate.rst
 
     mindspore.ops.fast_gelu
+    mindspore.ops.hardshrink
     mindspore.ops.tanh
 
 Mathematical Operators
@@ -68,6 +79,7 @@ Element-by-Element Operations
     mindspore.ops.atan
     mindspore.ops.atan2
     mindspore.ops.atanh
+    mindspore.ops.bernoulli
     mindspore.ops.bessel_i0
     mindspore.ops.bessel_i0e
     mindspore.ops.bessel_j0
@@ -150,6 +162,12 @@ Element-by-Element Operations
 
 Reduction Operators
 ^^^^^^^^^^^^^^^^^^^
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.lp_norm
 
 .. list-table::
    :widths: 50 50
@@ -235,6 +253,7 @@ Tensor Building
 
     mindspore.ops.eye
     mindspore.ops.fill
+    mindspore.ops.fills
     mindspore.ops.ones
     mindspore.ops.ones_like
     mindspore.ops.zeros_like
@@ -259,13 +278,17 @@ Array Operation
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.adaptive_max_pool2d
     mindspore.ops.diag
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
-    mindspore.ops.one_hot
+    mindspore.ops.masked_select
+    mindspore.ops.matrix_diag
+    mindspore.ops.meshgrid
     mindspore.ops.nonzero
+    mindspore.ops.one_hot
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.reshape
@@ -273,13 +296,16 @@ Array Operation
     mindspore.ops.select
     mindspore.ops.shape
     mindspore.ops.size
-    mindspore.ops.tensor_scatter_add
-    mindspore.ops.tensor_scatter_sub
-    mindspore.ops.tensor_scatter_div
     mindspore.ops.space_to_batch_nd
+    mindspore.ops.tensor_scatter_add
+    mindspore.ops.tensor_scatter_min
+    mindspore.ops.tensor_scatter_div
+    mindspore.ops.tensor_scatter_mul
+    mindspore.ops.tensor_scatter_sub
     mindspore.ops.tile
     mindspore.ops.transpose
     mindspore.ops.unique
+    mindspore.ops.unique_consecutive
 
 .. list-table::
    :widths: 50 50
@@ -334,6 +360,7 @@ Parameter Operation Oprators
     mindspore.ops.assign_sub
     mindspore.ops.index_add
     mindspore.ops.scatter_min
+    mindspore.ops.scatter_max
     mindspore.ops.scatter_nd_add
     mindspore.ops.scatter_nd_sub
 
@@ -443,6 +470,7 @@ Other Operators
     mindspore.ops.batch_dot
     mindspore.ops.clip_by_global_norm
     mindspore.ops.clip_by_value
+    mindspore.ops.clip_by_norm
     mindspore.ops.core
     mindspore.ops.count_nonzero
     mindspore.ops.cummin
@@ -459,3 +487,4 @@ Other Operators
     mindspore.ops.tensor_dot
     mindspore.ops.uniform
     mindspore.ops.vjp
+    mindspore.ops.vmap

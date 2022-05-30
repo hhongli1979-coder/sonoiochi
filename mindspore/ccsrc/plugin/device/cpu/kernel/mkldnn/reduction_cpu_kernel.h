@@ -31,7 +31,7 @@ class ReductionCpuKernelMod : public MKLCpuKernelMod {
   ReductionCpuKernelMod() = default;
   ~ReductionCpuKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, outputs);
   }
@@ -57,6 +57,7 @@ class ReductionCpuKernelMod : public MKLCpuKernelMod {
   ReductionFunc kernel_func_;
   float p_{2.0};
   float epsilon_{1e-12};
+  std::vector<int64_t> axis_;
   static std::vector<std::pair<KernelAttr, ReductionFunc>> func_list_;
 };
 }  // namespace kernel

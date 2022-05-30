@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd.
+# Copyright 2020-2022 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,8 +18,8 @@ import pytest
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import visualize_list, save_and_check_md5
 
@@ -38,7 +38,7 @@ def util_test_ten_crop(crop_size, vertical_flip=False, plot=False):
         vision.Decode(True),
         vision.ToTensor(),
     ]
-    transform_1 = mindspore.dataset.transforms.transforms.Compose(transforms_1)
+    transform_1 = mindspore.dataset.transforms.Compose(transforms_1)
     data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
@@ -48,7 +48,7 @@ def util_test_ten_crop(crop_size, vertical_flip=False, plot=False):
         vision.TenCrop(crop_size, use_vertical_flip=vertical_flip),
         lambda *images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 10 images
     ]
-    transform_2 = mindspore.dataset.transforms.transforms.Compose(transforms_2)
+    transform_2 = mindspore.dataset.transforms.Compose(transforms_2)
     data2 = data2.map(operations=transform_2, input_columns=["image"])
     num_iter = 0
     for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
@@ -111,7 +111,7 @@ def test_ten_crop_md5():
         vision.TenCrop((200, 100), use_vertical_flip=True),
         lambda *images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 10 images
     ]
-    transform_2 = mindspore.dataset.transforms.transforms.Compose(transforms_2)
+    transform_2 = mindspore.dataset.transforms.Compose(transforms_2)
     data2 = data2.map(operations=transform_2, input_columns=["image"])
     # Compare with expected md5 from images
     filename = "ten_crop_01_result.npz"
@@ -161,8 +161,11 @@ def test_ten_crop_invalid_size_error_msg():
 
 def test_ten_crop_wrong_img_error_msg():
     """
-    Tests TenCrop error message when the image is not in the correct format.
+    Feature: TenCrop op
+    Description: Test TenCrop op when the input image is not in the correct format.
+    Expectation: Invalid input is detected
     """
+
     logger.info("test_ten_crop_wrong_img_error_msg")
 
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -171,14 +174,12 @@ def test_ten_crop_wrong_img_error_msg():
         vision.TenCrop(200),
         vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data = data.map(operations=transform, input_columns=["image"])
 
     with pytest.raises(RuntimeError) as info:
         data.create_tuple_iterator(num_epochs=1).__next__()
-    error_msg = "TypeError: __call__() takes 2 positional arguments but 11 were given"
-
-    # error msg comes from ToTensor()
+    error_msg = "TypeError: execute_py() takes 2 positional arguments but 11 were given"
     assert error_msg in str(info.value)
 
 

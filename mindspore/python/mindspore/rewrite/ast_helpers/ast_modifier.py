@@ -38,6 +38,7 @@ class AstModifier(ast.NodeTransformer):
             if id(body) == id(to_erase):
                 ast_func.body.remove(body)
                 return True
+            # hardcode for ast.If
             if isinstance(body, ast.If):
                 for if_body in body.body:
                     if id(if_body) == id(to_erase):
@@ -48,6 +49,12 @@ class AstModifier(ast.NodeTransformer):
                         body.orelse.remove(else_body)
                         return True
         return False
+
+    @staticmethod
+    def erase_func_from_class_by_name(ast_class: ast.ClassDef, func_name: str):
+        for body in ast_class.body:
+            if isinstance(body, ast.FunctionDef) and body.name == func_name:
+                ast_class.body.remove(body)
 
     @staticmethod
     def insert_sub_ast(ast_father: ast.AST, ast_son: ast.AST, index_ast: Optional[ast.AST] = None,
@@ -168,25 +175,28 @@ class AstModifier(ast.NodeTransformer):
                     ast_func.body.insert(index + 1, ast_assign)
                 ast.fix_missing_locations(ast_func)
                 return ast_assign
+            # hardcode for ast.If
             if isinstance(body, ast.If):
                 for if_index in range(0, len(body.body)):
                     if_body = body.body[if_index]
-                    if id(if_body) == id(index_ast):
-                        if insert_before:
-                            body.body.insert(if_index, ast_assign)
-                        else:
-                            body.body.insert(if_index + 1, ast_assign)
-                        ast.fix_missing_locations(body)
-                        return ast_assign
+                    if id(if_body) != id(index_ast):
+                        continue
+                    if insert_before:
+                        body.body.insert(if_index, ast_assign)
+                    else:
+                        body.body.insert(if_index + 1, ast_assign)
+                    ast.fix_missing_locations(body)
+                    return ast_assign
                 for if_index in range(0, len(body.orelse)):
                     else_body = body.orelse[if_index]
-                    if id(else_body) == id(index_ast):
-                        if insert_before:
-                            body.orelse.insert(if_index, ast_assign)
-                        else:
-                            body.orelse.insert(if_index + 1, ast_assign)
-                        ast.fix_missing_locations(body)
-                        return ast_assign
+                    if id(else_body) != id(index_ast):
+                        continue
+                    if insert_before:
+                        body.orelse.insert(if_index, ast_assign)
+                    else:
+                        body.orelse.insert(if_index + 1, ast_assign)
+                    ast.fix_missing_locations(body)
+                    return ast_assign
         raise RuntimeError("insert position is not contained in ast_func")
 
     @staticmethod

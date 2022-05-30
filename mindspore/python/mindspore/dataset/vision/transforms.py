@@ -70,7 +70,7 @@ from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, ch
     check_random_adjust_sharpness, check_auto_augment, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_random_solarize, \
     check_soft_dvpp_decode_random_crop_resize_jpeg, FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_pad_to_size
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import TensorOperation, PyTensorOperation, CompoundOperation, TypeCast
@@ -118,7 +118,7 @@ class AdjustGamma(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.AdjustGammaOperation(self.gamma, self.gain)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -240,7 +240,7 @@ class AutoContrast(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.AutoContrastOperation(self.cutoff, self.ignore)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -338,7 +338,7 @@ class CenterCrop(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.CenterCropOperation(self.size)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -583,7 +583,18 @@ class Decode(TensorOperation, PyTensorOperation):
 
     def __call__(self, img):
         """
-        Call method.
+        Call method for input conversion for eager mode with C++ implementation.
+        """
+        if isinstance(img, bytes):
+            img = np.frombuffer(img, np.uint8)
+        elif not isinstance(img, np.ndarray) or img.ndim != 1 or img.dtype.type is np.str_:
+            raise TypeError(
+                "Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
+        return super().__call__(img)
+
+    def execute_py(self, img):
+        """
+        Execute method.
 
         Args:
             img (NumPy): Image to be decoded.
@@ -591,15 +602,7 @@ class Decode(TensorOperation, PyTensorOperation):
         Returns:
             img (NumPy, PIL Image), Decoded image.
         """
-        if self.implementation == Implementation.PY:
-            return util.decode(img)
-
-        if isinstance(img, bytes):
-            img = np.frombuffer(img, np.uint8)
-        elif not isinstance(img, np.ndarray) or img.ndim != 1 or img.dtype.type is np.str_:
-            raise TypeError(
-                "Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
-        return super().__call__(img)
+        return util.decode(img)
 
     def parse(self):
         return cde.DecodeOperation(True)
@@ -628,7 +631,7 @@ class Equalize(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.EqualizeOperation()
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -660,7 +663,7 @@ class FiveCrop(PyTensorOperation):
 
     Examples:
         >>> import numpy
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.FiveCrop(size=200),
@@ -678,7 +681,7 @@ class FiveCrop(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -753,7 +756,7 @@ class Grayscale(PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
         ...                            vision.Grayscale(3),
@@ -770,7 +773,7 @@ class Grayscale(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -819,7 +822,7 @@ class HsvToRgb(PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
         ...                            vision.CenterCrop(20),
@@ -837,9 +840,9 @@ class HsvToRgb(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def __call__(self, hsv_imgs):
+    def execute_py(self, hsv_imgs):
         """
-        Call method.
+        Execute method.
 
         Args:
             hsv_imgs (numpy.ndarray): HSV images to be converted.
@@ -876,7 +879,7 @@ class HWC2CHW(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.HwcToChwOperation()
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -912,7 +915,7 @@ class Invert(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.InvertOperation()
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -947,7 +950,7 @@ class LinearTransformation(PyTensorOperation):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> height, width = 32, 32
         >>> dim = 3 * height * width
@@ -970,9 +973,9 @@ class LinearTransformation(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def __call__(self, np_img):
+    def execute_py(self, np_img):
         """
-        Call method.
+        Execute method.
 
         Args:
             np_img (numpy.ndarray): Image in shape of (C, H, W) to be linearly transformed.
@@ -1038,7 +1041,9 @@ class MixUp(PyTensorOperation):
 
     def __call__(self, image, label):
         """
-        Call method.
+        Call method to apply mix up transformation to image and label.
+
+        Note: No execute method for MixUp
 
         Args:
             image (numpy.ndarray): Images to be mixed up.
@@ -1211,6 +1216,11 @@ class Pad(TensorOperation, PyTensorOperation):
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
               value of edge.
 
+    Note:
+        The behaviour when padding is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second to left/right with the first and top/bottom with
+        the second in the future.
+
     Raises:
         TypeError: If `padding` is not of type int or Sequence[int].
         TypeError: If `fill_value` is not of type int or tuple[int].
@@ -1236,7 +1246,6 @@ class Pad(TensorOperation, PyTensorOperation):
             fill_value = tuple([fill_value] * 3)
         self.padding = padding
         self.fill_value = fill_value
-        self.padding_mode = padding_mode
         self.random = False
         self.c_padding_mode = Border.to_c_type(padding_mode)
         self.pil_padding_mode = Border.to_python_type(padding_mode)
@@ -1244,7 +1253,7 @@ class Pad(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.PadOperation(self.padding, self.fill_value, self.c_padding_mode)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -1255,6 +1264,64 @@ class Pad(TensorOperation, PyTensorOperation):
             PIL Image, padded image.
         """
         return util.pad(img, self.padding, self.fill_value, self.pil_padding_mode)
+
+
+class PadToSize(TensorOperation):
+    """
+    Pad the image to a fixed size.
+
+    Args:
+        size (Union[int, Sequence[int, int]]): The target size to pad.
+            If int is provided, pad the image to [size, size].
+            If Sequence[int, int] is provided, it should be in order of [height, width].
+        offset (Union[int, Sequence[int, int]], optional): The lengths to pad on the top and left.
+            If int is provided, pad both top and left borders with this value.
+            If Sequence[int, int] is provided, is should be in order of [top, left].
+            Default: None, means to pad symmetrically, keeping the original image in center.
+        fill_value (Union[int, tuple[int, int, int]], optional): Pixel value used to pad the borders,
+            only valid when `padding_mode` is Border.CONSTANT.
+            If int is provided, it will be used for all RGB channels.
+            If tuple[int, int, int] is provided, it will be used for R, G, B channels respectively. Default: 0.
+        padding_mode (Border, optional): Method of padding. It can be Border.CONSTANT, Border.EDGE, Border.REFLECT
+            or Border.SYMMETRIC. Default: Border.CONSTANT. Default: Border.CONSTANT.
+
+            - Border.CONSTANT, pads with a constant value.
+            - Border.EDGE, pads with the last value at the edge of the image.
+            - Border.REFLECT, pads with reflection of the image omitting the last value on the edge.
+            - Border.SYMMETRIC, pads with reflection of the image repeating the last value on the edge.
+
+    Raises:
+        TypeError: If `size` is not of type int or Sequence[int, int].
+        TypeError: If `offset` is not of type int or Sequence[int, int].
+        TypeError: If `fill_value` is not of type int or tuple[int, int, int].
+        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border`.
+        ValueError: If `size` is not positive.
+        ValueError: If `offset` is negative.
+        ValueError: If `fill_value` is not in range of [0, 255].
+        RuntimeError: If shape of the input image is not <H, W> or <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.PadToSize([256, 256])]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_pad_to_size
+    def __init__(self, size, offset=None, fill_value=0, padding_mode=Border.CONSTANT):
+        super().__init__()
+        self.size = [size, size] if isinstance(size, int) else size
+        if offset is None:
+            self.offset = []
+        else:
+            self.offset = [offset, offset] if isinstance(offset, int) else offset
+        self.fill_value = tuple([fill_value] * 3) if isinstance(fill_value, int) else fill_value
+        self.padding_mode = Border.to_c_type(padding_mode)
+
+    def parse(self):
+        return cde.PadToSizeOperation(self.size, self.offset, self.fill_value, self.padding_mode)
 
 
 class RandomAdjustSharpness(TensorOperation):
@@ -1417,7 +1484,7 @@ class RandomAffine(TensorOperation, PyTensorOperation):
         return cde.RandomAffineOperation(self.degrees, self.translate, self.scale, self.shear,
                                          self.c_resample, self.fill_value)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -1515,7 +1582,7 @@ class RandomColor(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomColorOperation(*self.degrees)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -1591,7 +1658,7 @@ class RandomColorAdjust(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomColorAdjustOperation(self.brightness, self.contrast, self.saturation, self.hue)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -1698,7 +1765,7 @@ class RandomCrop(TensorOperation, PyTensorOperation):
         return cde.RandomCropOperation(self.size, self.padding, self.pad_if_needed, self.fill_value,
                                        self.c_padding_mode)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -1950,7 +2017,7 @@ class RandomErasing(PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
         ...                            vision.ToTensor(),
@@ -1971,9 +2038,9 @@ class RandomErasing(PyTensorOperation):
         self.max_attempts = max_attempts
         self.implementation = Implementation.PY
 
-    def __call__(self, np_img):
+    def execute_py(self, np_img):
         """
-        Call method.
+        Execute method.
 
         Args:
             np_img (numpy.ndarray): image in shape of (C, H, W) to be randomly erased.
@@ -2004,7 +2071,7 @@ class RandomGrayscale(PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
         ...                            vision.RandomGrayscale(0.3),
@@ -2020,7 +2087,7 @@ class RandomGrayscale(PyTensorOperation):
         self.prob = prob
         self.implementation = Implementation.PY
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -2071,7 +2138,7 @@ class RandomHorizontalFlip(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomHorizontalFlipOperation(self.prob)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -2176,7 +2243,7 @@ class RandomLighting(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomLightingOperation(self.alpha)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -2215,7 +2282,7 @@ class RandomPerspective(PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
         ...                            vision.RandomPerspective(prob=0.1),
@@ -2233,7 +2300,7 @@ class RandomPerspective(PyTensorOperation):
         self.interpolation = Inter.to_python_type(interpolation)
         self.implementation = Implementation.PY
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -2371,7 +2438,7 @@ class RandomResizedCrop(TensorOperation, PyTensorOperation):
         return cde.RandomResizedCropOperation(self.size, self.scale, self.ratio, self.c_interpolation,
                                               self.max_attempts)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -2626,7 +2693,7 @@ class RandomRotation(TensorOperation, PyTensorOperation):
         return cde.RandomRotationOperation(self.degrees, self.c_resample, self.expand, self.c_center,
                                            self.fill_value)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -2717,7 +2784,7 @@ class RandomSharpness(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomSharpnessOperation(self.degrees)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -2794,7 +2861,7 @@ class RandomVerticalFlip(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomVerticalFlipOperation(self.prob)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -2938,7 +3005,7 @@ class Resize(TensorOperation, PyTensorOperation):
     def parse(self):
         return cde.ResizeOperation(self.c_size, self.c_interpolation)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -3013,7 +3080,7 @@ class RgbToHsv(PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
         ...                            vision.CenterCrop(20),
@@ -3031,9 +3098,9 @@ class RgbToHsv(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def __call__(self, rgb_imgs):
+    def execute_py(self, rgb_imgs):
         """
-        Call method.
+        Execute method.
 
         Args:
             rgb_imgs (numpy.ndarray): RGB images to be converted.
@@ -3298,7 +3365,7 @@ class TenCrop(PyTensorOperation):
 
     Examples:
         >>> import numpy
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
         ...                            vision.TenCrop(size=200),
@@ -3319,7 +3386,7 @@ class TenCrop(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 
@@ -3331,6 +3398,45 @@ class TenCrop(PyTensorOperation):
                 of the original image and top_left, top_right, bottom_left, bottom_right, center of the flipped image.
         """
         return util.ten_crop(img, self.size, self.use_vertical_flip)
+
+
+class ToNumpy(PyTensorOperation):
+    """
+    Convert the PIL input image to NumPy array.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore.dataset.transforms import Compose
+        >>>
+        >>> # Use ToNumpy to explicitly select C++ implementation of subsequent op
+        >>> transforms_list = Compose([vision.Decode(True),
+        ...                            vision.RandomHorizontalFlip(0.5),
+        ...                            vision.ToNumpy(),
+        ...                            vision.Resize(100, 120)])
+        >>> # apply the transform to dataset through map function
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns="image")
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.random = False
+        # Use "Implementation.C" to indicate to select C++ implementation for next op in transforms list
+        self.implementation = Implementation.C
+
+    def execute_py(self, img):
+        """
+        Execute method.
+
+        Args:
+            img (PIL Image): Image to be converted to numpy.ndarray.
+
+        Returns:
+            Image converted to numpy.ndarray
+        """
+        return np.array(img)
 
 
 class ToPIL(PyTensorOperation):
@@ -3347,7 +3453,7 @@ class ToPIL(PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> # data is already decoded, but not in PIL Image format
         >>> transforms_list = Compose([vision.ToPIL(),
@@ -3363,9 +3469,9 @@ class ToPIL(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def __call__(self, img):
+    def execute_py(self, img):
         """
-        Call method.
+        Execute method.
 
         Args:
             img (numpy.ndarray): Decoded numpy.ndarray image to be converted to PIL Image.
@@ -3393,7 +3499,7 @@ class ToTensor(TensorOperation, PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> # create a list of transformations to be applied to the "image" column of each data row
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
@@ -3413,9 +3519,9 @@ class ToTensor(TensorOperation, PyTensorOperation):
         self.output_type = str(output_type)
         self.random = False
 
-    def __call__(self, img):
+    def execute_py(self, img):
         """
-        Call method.
+        Execute method.
 
         Args:
             img (Union[PIL Image, numpy.ndarray]): PIL Image or numpy.ndarray to be type converted.
@@ -3431,20 +3537,25 @@ class ToTensor(TensorOperation, PyTensorOperation):
 
 class ToType(TypeCast):
     """
-    Convert the input numpy.ndarray image to the desired dtype.
+    Tensor operation to cast to a given MindSpore data type or NumPy data type.
+    Note: This operation is an alias for TypeCast operation.
+
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
 
     Args:
-        output_type (numpy.dtype): The desired dtype of the output image, e.g. :class:`numpy.float32`.
+        data_type (mindspore.dtype or numpy.dtype): mindspore.dtype or numpy.dtype (e.g. :class:`numpy.float32`)
+        to be cast to.
 
     Raises:
-        TypeError: If the input image is not of type :class:`numpy.ndarray`.
+        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.ndarray`.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = Compose([vision.Decode(to_pil=True)),
         ...                            vision.RandomHorizontalFlip(0.5),
@@ -3478,7 +3589,7 @@ class UniformAugment(CompoundOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms = [vision.CenterCrop(64),
         ...               vision.RandomColor(),
@@ -3502,7 +3613,7 @@ class UniformAugment(CompoundOperation):
         operations = self.parse_transforms()
         return cde.UniformAugOperation(operations, self.num_ops)
 
-    def execute_pil(self, img):
+    def execute_py(self, img):
         """
         Execute method.
 

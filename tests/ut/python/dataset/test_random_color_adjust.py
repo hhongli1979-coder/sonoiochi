@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,8 +19,8 @@ import pytest
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import diff_mse, visualize_image, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -43,7 +43,7 @@ def util_test_random_color_adjust_error(brightness=(1, 1), contrast=(1, 1), satu
         (lambda image: (image.transpose(1, 2, 0) * 255).astype(np.uint8))
     ]
 
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data1 = data1.map(operations=transform, input_columns=["image"])
 
@@ -87,7 +87,7 @@ def util_test_random_color_adjust_op(brightness=(1, 1), contrast=(1, 1), saturat
                                  hue=hue),
         vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data2 = data2.map(operations=transform, input_columns=["image"])
 
@@ -116,7 +116,9 @@ def util_test_random_color_adjust_op(brightness=(1, 1), contrast=(1, 1), saturat
 
 def test_random_color_adjust_op_brightness(plot=False):
     """
-    Test RandomColorAdjust op for brightness
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for brightness
+    Expectation: The dataset is processed as expected
     """
 
     logger.info("test_random_color_adjust_op_brightness")
@@ -126,7 +128,9 @@ def test_random_color_adjust_op_brightness(plot=False):
 
 def test_random_color_adjust_op_brightness_error():
     """
-    Test RandomColorAdjust error message with brightness input in case of grayscale image
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for brightness input in case of grayscale image
+    Expectation: Correct error is thrown and error message is printed as expected
     """
 
     logger.info("test_random_color_adjust_op_brightness_error")
@@ -136,7 +140,9 @@ def test_random_color_adjust_op_brightness_error():
 
 def test_random_color_adjust_op_contrast(plot=False):
     """
-    Test RandomColorAdjust op for contrast
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for contrast
+    Expectation: The dataset is processed as expected
     """
 
     logger.info("test_random_color_adjust_op_contrast")
@@ -146,7 +152,9 @@ def test_random_color_adjust_op_contrast(plot=False):
 
 def test_random_color_adjust_op_contrast_error():
     """
-    Test RandomColorAdjust error message with contrast input in case of grayscale image
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for contrast input in case of grayscale image
+    Expectation: Correct error is thrown and error message is printed as expected
     """
 
     logger.info("test_random_color_adjust_op_contrast_error")
@@ -156,7 +164,9 @@ def test_random_color_adjust_op_contrast_error():
 
 def test_random_color_adjust_op_saturation(plot=False):
     """
-    Test RandomColorAdjust op for saturation
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for saturation
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_color_adjust_op_saturation")
 
@@ -165,7 +175,9 @@ def test_random_color_adjust_op_saturation(plot=False):
 
 def test_random_color_adjust_op_saturation_error():
     """
-    Test RandomColorAdjust error message with saturation input in case of grayscale image
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for saturation input in case of grayscale image
+    Expectation: Correct error is thrown and error message is printed as expected
     """
 
     logger.info("test_random_color_adjust_op_saturation_error")
@@ -175,7 +187,9 @@ def test_random_color_adjust_op_saturation_error():
 
 def test_random_color_adjust_op_hue(plot=False):
     """
-    Test RandomColorAdjust op for hue
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for hue
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_color_adjust_op_hue")
 
@@ -184,7 +198,9 @@ def test_random_color_adjust_op_hue(plot=False):
 
 def test_random_color_adjust_op_hue_error():
     """
-    Test RandomColorAdjust error message with hue input in case of grayscale image
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for hue input in case of grayscale image
+    Expectation: Correct error is thrown and error message is printed as expected
     """
 
     logger.info("test_random_color_adjust_op_hue_error")
@@ -194,7 +210,9 @@ def test_random_color_adjust_op_hue_error():
 
 def test_random_color_adjust_md5():
     """
-    Test RandomColorAdjust with md5 check
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op with md5 check
+    Expectation: Passes the md5 check test
     """
     logger.info("Test RandomColorAdjust with md5 check")
     original_seed = config_get_set_seed(10)
@@ -213,7 +231,7 @@ def test_random_color_adjust_md5():
         vision.RandomColorAdjust(0.4, 0.4, 0.4, 0.1),
         vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data2 = data2.map(operations=transform, input_columns=["image"])
     # Compare with expected md5 from images

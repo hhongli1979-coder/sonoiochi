@@ -756,7 +756,7 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
   if (is_parameter_) {
     auto param_name = param_info_->name();
     auto ref_key = std::make_shared<RefKey>(param_name);
-    abs_tensor = std::make_shared<abstract::AbstractRef>(abs_tensor, ref_key);
+    abs_tensor = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
   } else {
     abs_tensor->set_value(shared_from_base<Tensor>());
   }
@@ -827,6 +827,13 @@ TypeId Tensor::set_data_type(TypeId data_type) {
     return MetaTensor::set_data_type(data_type);
   }
   return data_type;
+}
+
+size_t Tensor::set_shape(const ShapeVector &shape) {
+  if (DataSize() != SizeOf(shape)) {
+    data_ = MakeTensorData(data_type_, shape);
+  }
+  return MetaTensor::set_shape(shape);
 }
 
 std::pair<void *, size_t> Tensor::GetChunkOffset() const {

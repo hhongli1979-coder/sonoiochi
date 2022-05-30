@@ -124,7 +124,8 @@ Nonlinear Activation Function Layer
     mindspore.nn.Softmax
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
-    
+    mindspore.nn.Threshold
+
 Linear Layer
 ------------
 
@@ -134,6 +135,7 @@ Linear Layer
     :template: classtemplate.rst
 
     mindspore.nn.Dense
+    mindspore.nn.BiDense
 
 Dropout Layer
 -------------
@@ -172,6 +174,7 @@ Pooling Layer
 
     mindspore.nn.AdaptiveAvgPool1d
     mindspore.nn.AdaptiveMaxPool1d
+    mindspore.nn.AdaptiveMaxPool2d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d

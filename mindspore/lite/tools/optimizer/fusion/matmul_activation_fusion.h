@@ -17,20 +17,26 @@
 #ifndef MINDSPORE_LITE_SRC_PASS_FUSION_MATMUL_ACTIVATION_FUSION_H_
 #define MINDSPORE_LITE_SRC_PASS_FUSION_MATMUL_ACTIVATION_FUSION_H_
 
+#include <memory>
 #include <string>
 #include "backend/common/optimizer/optimizer.h"
 #include "tools/converter/converter_context.h"
+#include "tools/converter/cxx_api/converter_para.h"
 
 namespace mindspore {
 namespace opt {
 class MatMulActivationFusion : public PatternProcessPass {
  public:
-  explicit MatMulActivationFusion(bool multigraph = true) : PatternProcessPass("MatMulActivationFusion", multigraph) {}
+  explicit MatMulActivationFusion(const std::shared_ptr<ConverterPara> &param, bool multigraph = true)
+      : PatternProcessPass("MatMulActivationFusion", multigraph), param_(param) {}
   ~MatMulActivationFusion() = default;
 
  private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;
+
+ private:
+  const std::shared_ptr<ConverterPara> param_;
 };
 }  // namespace opt
 }  // namespace mindspore
