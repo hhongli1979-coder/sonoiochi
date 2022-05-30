@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Generate WithLossCell suitable for BNN."""
+from __future__ import absolute_import
 from .conv_variational import _ConvVariational
 from .dense_variational import _DenseVariational
 from ...cell import Cell
