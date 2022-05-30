@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Initialize normal distributions"""
+from __future__ import absolute_import
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
