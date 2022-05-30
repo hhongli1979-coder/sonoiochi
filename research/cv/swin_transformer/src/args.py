@@ -52,9 +52,10 @@ def parse_arguments():
     parser.add_argument("--file_format", type=str, choices=["AIR", "MINDIR"], default="MINDIR", help="file format")
     parser.add_argument("--in_channel", default=3, type=int)
     parser.add_argument("--is_dynamic_loss_scale", default=1, type=int, help="is_dynamic_loss_scale ")
-    parser.add_argument("--keep_checkpoint_max", default=20, type=int, help="keep checkpoint max num")
+    parser.add_argument("--keep_checkpoint_max", default=5, type=int, help="keep checkpoint max num")
     parser.add_argument("--optimizer", help="Which optimizer to use", default="sgd")
     parser.add_argument("--set", help="name of dataset", type=str, default="ImageNet")
+    parser.add_argument("--dataset_name", help="type of imagenet", type=str, default="imagenet1k")
     parser.add_argument("--graph_mode", default=0, type=int, help="graph mode with 0, python with 1")
     parser.add_argument("--mix_up", default=0., type=float, help="mix up")
     parser.add_argument("--mlp_ratio", help="mlp ", default=4., type=float)
@@ -76,6 +77,10 @@ def parse_arguments():
     parser.add_argument("--patch_size", type=int, default=4, help="patch_size")
     parser.add_argument("--patch_norm", type=ast.literal_eval, default=True, help="patch_norm")
     parser.add_argument("--pretrained", dest="pretrained", default=None, type=str, help="use pre-trained model")
+    parser.add_argument("--finetune_model", dest="finetune_model", default=None, type=str,
+                        help="use pre-trained 22k model to finetune 1k dataset")
+    parser.add_argument("--map22kto1k_path", dest="map22kto1k path", default=None, type=str,
+                        help="22k classes map to 1k")
     parser.add_argument("--swin_config", help="Config file to use (see configs dir)", default=None, required=True)
     parser.add_argument("--seed", default=0, type=int, help="seed for initializing training. ")
     parser.add_argument("--save_every", default=2, type=int, help="Save every ___ epochs(default:2)")

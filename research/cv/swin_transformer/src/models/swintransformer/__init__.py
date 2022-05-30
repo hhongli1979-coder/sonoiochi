@@ -14,3 +14,5 @@
 # ============================================================================
 """init SwinTransformers"""
 from .get_swin import swin_tiny_patch4_window7_224
+from .get_swin import swin_large_patch4_window7_224_22k
+from .get_swin import swin_large_patch4_window7_224_22kto1k_finetune

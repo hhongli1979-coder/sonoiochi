@@ -69,3 +69,12 @@ def get_swintransformer(args):
 def swin_tiny_patch4_window7_224(args):
     """swin_tiny_patch4_window7_224"""
     return get_swintransformer(args)
+
+
+def swin_large_patch4_window7_224_22k(args):
+    """swin_large_patch4_window7_224_22k"""
+    return get_swintransformer(args)
+
+def swin_large_patch4_window7_224_22kto1k_finetune(args):
+    """swin_large_patch4_window7_224_22k"""
+    return get_swintransformer(args)

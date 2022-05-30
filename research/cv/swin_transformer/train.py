@@ -25,9 +25,8 @@ from src.args import args
 from src.tools.callback import EvaluateCallBack
 from src.tools.cell import cast_amp
 from src.tools.criterion import get_criterion, NetWithLoss
-from src.tools.get_misc import get_dataset, set_device, get_model, pretrained, get_train_one_step
+from src.tools.get_misc import get_dataset, set_device, get_model, pretrained, finetune, get_train_one_step
 from src.tools.optimizer import get_optimizer
-
 
 def main():
     assert args.crop, f"{args.arch} is only for evaluation"
@@ -49,8 +48,11 @@ def main():
     net_with_loss = NetWithLoss(net, criterion)
     if args.pretrained:
         pretrained(args, net)
+    if args.finetune_model and (not args.pretrained):
+        finetune(args, net)
 
     data = get_dataset(args)
+
     batch_num = data.train_dataset.get_dataset_size()
     optimizer = get_optimizer(args, net, batch_num)
     # save a yaml file to read to record parameters
@@ -64,7 +66,7 @@ def main():
                   eval_indexes=eval_indexes)
 
     config_ck = CheckpointConfig(save_checkpoint_steps=data.train_dataset.get_dataset_size(),
-                                 keep_checkpoint_max=args.save_every)
+                                 keep_checkpoint_max=args.keep_checkpoint_max)
     time_cb = TimeMonitor(data_size=data.train_dataset.get_dataset_size())
 
     ckpt_save_dir = "./ckpt_" + str(rank)
@@ -75,8 +77,7 @@ def main():
                                  config=config_ck)
     loss_cb = LossMonitor()
     eval_cb = EvaluateCallBack(model, eval_dataset=data.val_dataset, src_url=ckpt_save_dir,
-                               train_url=os.path.join(args.train_url, "ckpt_" + str(rank)),
-                               save_freq=args.save_every)
+                               rank=str(rank), best_ckpt_name="best_acc.ckpt")
 
     print("begin train")
     model.train(int(args.epochs - args.start_epoch), data.train_dataset,

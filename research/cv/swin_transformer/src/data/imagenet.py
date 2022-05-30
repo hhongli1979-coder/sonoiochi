@@ -28,6 +28,7 @@ from src.data.augment.auto_augment import _pil_interp, rand_augment_transform
 from src.data.augment.mixup import Mixup
 from src.data.augment.random_erasing import RandomErasing
 from .data_utils.moxing_adapter import sync_data
+from .imagenet22k import create_dataset_imagenet22k
 
 
 class ImageNet:
@@ -39,45 +40,39 @@ class ImageNet:
             local_data_path = '/cache/data'
             sync_data(args.data_url, local_data_path, threads=128)
             print('Create train and evaluate dataset.')
-            train_dir = os.path.join(local_data_path, "train")
-            val_ir = os.path.join(local_data_path, "val")
-            self.train_dataset = create_dataset_imagenet(train_dir, training=True, args=args)
-            self.val_dataset = create_dataset_imagenet(val_ir, training=False, args=args)
-        else:
-            train_dir = os.path.join(args.data_url, "train")
-            val_ir = os.path.join(args.data_url, "val")
-            if training:
+            if args.dataset_name.lower() == 'imagenet1k':
+                train_dir = os.path.join(local_data_path, "train")
+                val_ir = os.path.join(local_data_path, "val")
                 self.train_dataset = create_dataset_imagenet(train_dir, training=True, args=args)
-            self.val_dataset = create_dataset_imagenet(val_ir, training=False, args=args)
+                self.val_dataset = create_dataset_imagenet(val_ir, training=False, args=args)
+            elif args.dataset_name.lower() == 'imagenet22k':
+                train_ann_file = os.path.join(local_data_path, "ILSVRC2011fall_whole_map_train.txt")
+                val_ann_file = os.path.join(local_data_path, "ILSVRC2011fall_whole_map_val.txt")
+                transform = build_transform(args=args, training=training)
+                self.train_dataset = create_dataset_imagenet22k(ann_file=train_ann_file, training=True,
+                                                                args=args, transform=transform)
+                self.val_dataset = create_dataset_imagenet22k(ann_file=val_ann_file, training=False,
+                                                              args=args, transform=transform)
 
+        else:
+            if args.dataset_name.lower() == 'imagenet1k':
+                train_dir = os.path.join(args.data_url, "train")
+                val_ir = os.path.join(args.data_url, "val")
+                if training:
+                    self.train_dataset = create_dataset_imagenet(train_dir, training=True, args=args)
+                self.val_dataset = create_dataset_imagenet(val_ir, training=False, args=args)
+            elif args.dataset_name.lower() == 'imagenet22k':
+                train_ann_file = os.path.join(args.data_url, "ILSVRC2011fall_whole_map_train.txt")
+                val_ann_file = os.path.join(args.data_url, "ILSVRC2011fall_whole_map_val.txt")
+                transform = build_transform(args=args, training=training)
+                if training:
+                    self.train_dataset = create_dataset_imagenet22k(ann_file=train_ann_file, training=True,
+                                                                    args=args, transform=transform)
+                self.val_dataset = create_dataset_imagenet22k(ann_file=val_ann_file, training=False,
+                                                              args=args, transform=transform)
 
-def create_dataset_imagenet(dataset_dir, args, repeat_num=1, training=True):
-    """
-    create a train or eval imagenet2012 dataset for SwinTransformer
-
-    Args:
-        dataset_dir(string): the path of dataset.
-        do_train(bool): whether dataset is used for train or eval.
-        repeat_num(int): the repeat times of dataset. Default: 1
-
-    Returns:
-        dataset
-    """
-
-    device_num, rank_id = _get_rank_info()
-    shuffle = bool(training)
-    if device_num == 1 or not training:
-        data_set = ds.ImageFolderDataset(dataset_dir, num_parallel_workers=args.num_parallel_workers,
-                                         shuffle=shuffle)
-    else:
-        data_set = ds.ImageFolderDataset(dataset_dir, num_parallel_workers=args.num_parallel_workers, shuffle=shuffle,
-                                         num_shards=device_num, shard_id=rank_id)
-
+def build_transform(args, training=True):
     image_size = args.image_size
-
-    # define map operations
-    # BICUBIC: 3
-
     if training:
         mean = [0.485, 0.456, 0.406]
         std = [0.229, 0.224, 0.225]
@@ -121,6 +116,34 @@ def create_dataset_imagenet(dataset_dir, args, repeat_num=1, training=True):
                 vision.Normalize(mean=mean, std=std),
                 vision.HWC2CHW()
             ]
+    return transform_img
+
+def create_dataset_imagenet(dataset_dir, args, repeat_num=1, training=True):
+    """
+    create a train or eval imagenet2012 dataset for SwinTransformer
+
+    Args:
+        dataset_dir(string): the path of dataset.
+        do_train(bool): whether dataset is used for train or eval.
+        repeat_num(int): the repeat times of dataset. Default: 1
+
+    Returns:
+        dataset
+    """
+
+    print("Start create dataset for imagenet1k.")
+    device_num, rank_id = _get_rank_info()
+    shuffle = bool(training)
+    if device_num == 1 or not training:
+        data_set = ds.ImageFolderDataset(dataset_dir, num_parallel_workers=args.num_parallel_workers,
+                                         shuffle=shuffle)
+    else:
+        data_set = ds.ImageFolderDataset(dataset_dir, num_parallel_workers=args.num_parallel_workers, shuffle=shuffle,
+                                         num_shards=device_num, shard_id=rank_id)
+
+    # define map operations
+    # BICUBIC: 3
+    transform_img = build_transform(args=args, training=training)
 
     transform_label = C.TypeCast(mstype.int32)
 
@@ -128,7 +151,7 @@ def create_dataset_imagenet(dataset_dir, args, repeat_num=1, training=True):
                             operations=transform_img)
     data_set = data_set.map(input_columns="label", num_parallel_workers=args.num_parallel_workers,
                             operations=transform_label)
-    if (args.mix_up > 0. or args.cutmix > 0.)  and not training:
+    if (args.mix_up > 0. or args.cutmix > 0.) and not training:
         # if use mixup and not training(False), one hot val data label
         one_hot = C.OneHot(num_classes=args.num_classes)
         data_set = data_set.map(input_columns="label", num_parallel_workers=args.num_parallel_workers,

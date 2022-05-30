@@ -32,7 +32,7 @@ def cast_amp(net):
         print(f"=> using amp_level {args.amp_level}\n"
               f"=> change {args.arch} to fp16")
         net.to_float(mstype.float16)
-        cell_types = (nn.GELU, nn.Softmax, nn.Conv2d, nn.Conv1d, nn.BatchNorm2d, nn.LayerNorm)
+        cell_types = (nn.GELU, nn.Conv2d, nn.Conv1d, nn.BatchNorm2d, nn.LayerNorm)
         print(f"=> cast {cell_types} to fp32 back")
         do_keep_fp32(net, cell_types)
     elif args.amp_level == "O2":

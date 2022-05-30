@@ -83,7 +83,7 @@ class NetWithLoss(nn.Cell):
     """
 
     def __init__(self, model, criterion):
-        super(NetWithLoss, self).__init__()
+        super(NetWithLoss, self).__init__(auto_prefix=False)
         self.model = model
         self.criterion = criterion
 

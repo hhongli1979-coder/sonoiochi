@@ -14,7 +14,11 @@
 # ============================================================================
 """init models"""
 from .swintransformer import swin_tiny_patch4_window7_224
+from .swintransformer import swin_large_patch4_window7_224_22k
+from .swintransformer import swin_large_patch4_window7_224_22kto1k_finetune
 
 __all__ = [
     "swin_tiny_patch4_window7_224",
+    "swin_large_patch4_window7_224_22k",
+    "swin_large_patch4_window7_224_22kto1k_finetune"
 ]

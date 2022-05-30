@@ -29,7 +29,7 @@ from src.models.swintransformer.misc import _ntuple, Identity, DropPath1D
 to_2tuple = _ntuple(2)
 
 act_layers = {
-    "GELU": nn.GELU,
+    "GELU": nn.FastGelu,
     "gelu": nn.GELU,
 }
 
@@ -145,10 +145,8 @@ class WindowAttention(nn.Cell):
         self.scale = Tensor(qk_scale or head_dim ** -0.5, mstype.float32)
         self.relative_bias = RelativeBias(self.window_size, num_heads)
 
-        # get pair-wise relative position index for each token inside the window
-        self.q = nn.Dense(in_channels=dim, out_channels=dim, has_bias=qkv_bias)
-        self.k = nn.Dense(in_channels=dim, out_channels=dim, has_bias=qkv_bias)
-        self.v = nn.Dense(in_channels=dim, out_channels=dim, has_bias=qkv_bias)
+        # change to torch
+        self.qkv = nn.Dense(in_channels=dim, out_channels=dim * 3, has_bias=qkv_bias)
 
         self.attn_drop = nn.Dropout(keep_prob=1.0 - attn_drop)
         self.proj = nn.Dense(in_channels=dim, out_channels=dim, has_bias=True)
@@ -162,16 +160,16 @@ class WindowAttention(nn.Cell):
             mask: (0/-inf) mask with shape of (num_windows, Wh*Ww, Wh*Ww) or None
         """
         B_, N, C = x.shape
-        q = ops.Reshape()(self.q(x), (B_, N, self.num_heads, C // self.num_heads)) * self.scale
-        q = ops.Transpose()(q, (0, 2, 1, 3))
-        k = ops.Reshape()(self.k(x), (B_, N, self.num_heads, C // self.num_heads))
-        k = ops.Transpose()(k, (0, 2, 3, 1))
-        v = ops.Reshape()(self.v(x), (B_, N, self.num_heads, C // self.num_heads))
-        v = ops.Transpose()(v, (0, 2, 1, 3))
+        x = ops.Reshape()(x, (-1, C))  # to 2d
+
+        qkv = self.qkv(x).reshape(B_, N, 3, self.num_heads, C // self.num_heads)
+        qkv = ops.Transpose()(qkv, (2, 0, 3, 1, 4))
+        q, k, v = qkv[0], qkv[1], qkv[2]
+        q = q * self.scale
+        k = ops.Transpose()(k, (0, 1, 3, 2))
 
         attn = ops.BatchMatMul()(q, k)
         attn = attn + self.relative_bias()
-
         if mask is not None:
             nW = mask.shape[1]
             attn = P.Reshape()(attn, (B_ // nW, nW, self.num_heads, N, N,)) + mask
@@ -189,11 +187,11 @@ class WindowAttention(nn.Cell):
         return f'dim={self.dim}, window_size={self.window_size}, num_heads={self.num_heads}'
 
 
-class RelativeBias(nn.Cell):
+class RelativeBias_bak(nn.Cell):
     """RelativeBias Cell"""
 
     def __init__(self, window_size, num_heads):
-        super(RelativeBias, self).__init__()
+        super(RelativeBias_bak, self).__init__()
         self.window_size = window_size
         # define a parameter table of relative position bias
         coords_h = np.arange(self.window_size[0]).reshape(self.window_size[0], 1).repeat(self.window_size[0],
@@ -222,6 +220,40 @@ class RelativeBias(nn.Cell):
         out = ops.ExpandDims()(out, 0)
         return out
 
+class RelativeBias(nn.Cell):
+    """RelativeBias Cell"""
+
+    def __init__(self, window_size, num_heads):
+        super(RelativeBias, self).__init__()
+        self.window_size = window_size
+        self.num_heads = num_heads
+        # define a parameter table of relative position bias
+        coords_h = np.arange(self.window_size[0]).reshape(self.window_size[0], 1).repeat(self.window_size[0],
+                                                                                         1).reshape(1, -1)
+        coords_w = np.arange(self.window_size[1]).reshape(1, self.window_size[1]).repeat(self.window_size[1],
+                                                                                         0).reshape(1, -1)
+        coords_flatten = np.concatenate([coords_h, coords_w], axis=0)  # 2, Wh, Ww
+        relative_coords = coords_flatten[:, :, np.newaxis] - coords_flatten[:, np.newaxis, :]  # 2, Wh*Ww, Wh*Ww
+        relative_coords = relative_coords.transpose(1, 2, 0)  # Wh*Ww, Wh*Ww, 2
+        relative_coords[:, :, 0] += self.window_size[0] - 1  # shift to start from 0
+        relative_coords[:, :, 1] += self.window_size[1] - 1
+        relative_coords[:, :, 0] *= 2 * self.window_size[1] - 1
+        self.relative_position_index = Parameter(Tensor(relative_coords.sum(-1).reshape(-1), dtype=mstype.int32),
+                                                 requires_grad=False)  # Wh*Ww, Wh*Ww
+        self.relative_position_bias_table = Parameter(
+            Tensor(np.random.randn((2 * window_size[0] - 1) * (2 * window_size[1] - 1), num_heads),
+                   dtype=mstype.float32))  # 2*Wh-1 * 2*Ww-1, nH
+
+    def construct(self, axis=0):
+        one_hot = nn.OneHot(axis=-1, depth=(2 * self.window_size[0] - 1) * (2 * self.window_size[1] - 1),
+                            dtype=mstype.float16)
+        index = one_hot(self.relative_position_index)
+        out = ops.MatMul()(index, self.relative_position_bias_table)
+        out = P.Reshape()(out, (self.window_size[0] * self.window_size[1],
+                                self.window_size[0] * self.window_size[1], -1))
+        out = P.Transpose()(out, (2, 0, 1))
+        out = ops.ExpandDims()(out, 0)
+        return out
 
 class SwinTransformerBlock(nn.Cell):
     """ Swin Transformer Block.
@@ -307,8 +339,12 @@ class SwinTransformerBlock(nn.Cell):
         H, W = self.input_resolution
         B, _, C = x.shape
 
-        shortcut = x
-        x = self.norm1(x)
+        # do 2D
+        shortcut = P.Reshape()(x, (-1, C))
+        if shortcut.shape[0] > 50000:
+            x = self.norm1(x)
+        else:
+            x = self.norm1(shortcut)
         x = P.Reshape()(x, (B, H, W, C,))
 
         # cyclic shift
@@ -324,6 +360,7 @@ class SwinTransformerBlock(nn.Cell):
                                   (-1, self.window_size * self.window_size, C,))  # nW*B, window_size*window_size, C
 
         # W-MSA/SW-MSA
+        # do 2d, output 3d
         attn_windows = self.attn(x_windows, mask=self.attn_mask)  # nW*B, window_size*window_size, C
 
         # merge windows
@@ -337,13 +374,19 @@ class SwinTransformerBlock(nn.Cell):
         else:
             x = shifted_x
 
+        # do 2D
         x = P.Reshape()(x, (B, H * W, C,))
 
         # FFN
-        x = shortcut + self.drop_path(x)
-
-        x = x + self.drop_path(self.mlp(self.norm2(x)))
-
+        # x = shortcut + self.drop_path(x)
+        #
+        # x = x + self.drop_path(self.mlp(self.norm2(x)))
+        x = shortcut + P.Reshape()(self.drop_path(x), (-1, C))
+        if shortcut.shape[0] > 50000:
+            x = P.Reshape()(x, (B, H * W, C,))
+        mlp = P.Reshape()(self.mlp(self.norm2(x)), (B, H * W, C,))
+        x = P.Reshape()(x, (B, H * W, C,))
+        x = x + self.drop_path(mlp)
         return x
 
     def extra_repr(self) -> str:
