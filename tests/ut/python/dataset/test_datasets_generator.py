@@ -1363,7 +1363,7 @@ def test_generator_single_input_4():
         data1 = ds.GeneratorDataset(data, ["data"], shuffle=False)
         i = 0
         for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
-            golden = Tensor(i)
+            golden = Tensor(i, dtype=mstype.float32)
             assert item["data"] == golden
             i = i + 1
 

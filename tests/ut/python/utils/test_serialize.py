@@ -252,7 +252,7 @@ def test_save_checkpoint_for_list_append_info_and_load_checkpoint():
     assert par_dict.get('par_param').data.dtype == mstype.float32
     assert par_dict.get('par_param').data.shape == ()
     assert par_dict.get('par_tensor').name == 'par_tensor'
-    assert par_dict.get('par_tensor').data.dtype == mstype.int64
+    assert par_dict.get('par_tensor').data.dtype == mstype.int32
     assert par_dict.get('par_tensor').data.shape == (2, 2)
 
 
