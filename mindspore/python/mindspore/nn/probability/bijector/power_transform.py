@@ -13,10 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """PowerTransform Bijector"""
+from __future__ import absolute_import
 from mindspore.ops import operations as P
-from ..distribution._utils.utils import check_greater_equal_zero
-from ..distribution._utils.custom_ops import exp_generic, log_generic
+
 from .bijector import Bijector
+from ..distribution._utils.custom_ops import exp_generic, log_generic
+from ..distribution._utils.utils import check_greater_equal_zero
 
 
 class PowerTransform(Bijector):
