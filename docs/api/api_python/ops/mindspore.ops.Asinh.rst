@@ -5,8 +5,7 @@ mindspore.ops.Asinh
 
     逐元素计算输入Tensor的反双曲正弦值。
 
-    .. math::
-        out_i = \sinh^{-1}(x_i)
+    更多细节请参考 :func:`mindspore.ops.asinh` 。
 
     **输入：**
 
@@ -14,7 +13,7 @@ mindspore.ops.Asinh
 
     **输出：**
 
-    Tensor，shape和数据类型与输入`x`相同。
+    Tensor，shape和数据类型与输入 `x` 相同。
 
     **异常：**
     

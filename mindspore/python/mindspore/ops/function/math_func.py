@@ -15,20 +15,31 @@
 
 """Defines math operators with functional form."""
 
+import math
 import numpy as np
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
-from ..operations.math_ops import (BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
+from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
                                    BesselK1e)
+from ...common import dtype as mstype
 from ...common.tensor import Tensor
 from ..._c_expression import Tensor as Tensor_
+from ..._checkparam import Validator as validator
 
 
 @constexpr
 def _make_tensor(val, dtype):
     """Returns the tensor with value `val` and dtype `dtype`."""
     return Tensor(val, dtype)
+
+
+@constexpr
+def get_x_shape(x_shape):
+    s = 1
+    for i in x_shape:
+        s = s * i
+    return (s,)
 
 
 #####################################
@@ -79,6 +90,7 @@ atan2_ = P.Atan2()
 bitwise_and_ = P.BitwiseAnd()
 bitwise_or_ = P.BitwiseOr()
 bitwise_xor_ = P.BitwiseXor()
+inv_ = P.math_ops.Inv()
 invert_ = P.Invert()
 erf_ = P.Erf()
 erfc_ = P.Erfc()
@@ -916,7 +928,7 @@ def tan(x):
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([-1.0, 0.0, 1.0]), mindspore.float32)
@@ -1072,7 +1084,7 @@ def cosh(x):
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
@@ -1369,12 +1381,41 @@ def bitwise_xor(x, y):
     return bitwise_xor_(x, y)
 
 
+def inv(x):
+    r"""
+    Computes Reciprocal of input tensor element-wise.
+
+    .. math::
+        out_i = \frac{1}{x_{i} }
+
+    Args:
+        x (Tensor): Tensor of any dimension. Must be one of the following types: float16, float32 or int32.
+
+    Returns:
+        Tensor, has the same type and shape as input shape value.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not one of float16, float32, int32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import functional as F
+        >>> x = Tensor(np.array([0.25, 0.4, 0.31, 0.52]), mindspore.float32)
+        >>> output = F.inv(x)
+        >>> print(output)
+        [4.        2.5       3.2258065 1.923077 ]
+    """
+    return inv_(x)
+
+
 def invert(x):
     r"""
     Flips all bits of input tensor element-wise.
 
     .. math::
-
         out_i = ~x_{i}
 
     Args:
@@ -1388,11 +1429,12 @@ def invert(x):
         TypeError: If dtype of `x` is neither int16 nor uint16.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops import functional as F
         >>> x = Tensor(np.array([25, 4, 13, 9]), mindspore.int16)
-        >>> output = ops.invert(x)
+        >>> output = F.invert(x)
         >>> print(output)
         [-26 -5 -14 -10]
     """
@@ -2085,6 +2127,46 @@ def isnan(x):
     return isnan_(x)
 
 
+def isreal(x):
+    """
+    Returns a new tensor with boolean elements representing whether each element of `x` is real-valued.
+    All real value types are considered real numbers.
+    A complex value is considered real when its imaginary part is 0.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Outputs:
+        Tensor, has the same shape of input, and the dtype is bool.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import ops
+        >>> x = Tensor([1, 1+1j, 2+0j], mstype.complex64)
+        >>> output = ops.isreal(x)
+        >>> print(output)
+        [ True False  True]
+    """
+
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError("the input x must be Tensor!")
+
+    # Note: Integral and Floating tensor values are always real
+    ones_op = P.Ones()
+    real_dtype = mstype.int_type + mstype.uint_type + mstype.float_type + (mstype.bool_,)
+    if x.dtype in real_dtype:
+        return ones_op(x.shape, mstype.bool_)
+
+    imag_op = P.Imag()
+    return imag_op(x) == 0
+
+
 def same_type_shape(input_x, input_y):
     """
     Checks whether the data type and shape of two tensors are the same.
@@ -2247,7 +2329,7 @@ def logaddexp(x1, x2):
     log_op = P.Log()
     exp_op = P.Exp()
 
-    y = log_op(exp_op(x1)+exp_op(x2))
+    y = log_op(exp_op(x1) + exp_op(x2))
     return y
 
 
@@ -2295,6 +2377,56 @@ def logaddexp2(x1, x2):
     tensor_2 = _make_tensor(2, add_exp.dtype)
 
     return log_op(add_exp) / log_op(tensor_2)
+
+
+def mv(mat, vec):
+    """
+    Multiplies matrix `mat` and vector `vec`.
+
+    If mat is a :math:`(N, M)` tensor, vec is a 1-D tensor of size :math:`M`, out will be 1-D of size :math:`N`.
+
+    Args:
+        mat (Tensor): Input matrix of the tensor. The shape of the tensor is :math:`(N, M)`.
+        vec (Tensor): Input vector of the tensor. The shape of the tensor is :math:`(M,)`.
+
+    Outputs:
+        Tensor, the shape of the output tensor is :math:`(N,)`.
+
+    Raises:
+        TypeError: If `mat`, `vec` is not a Tensor.
+        ValueError: If `mat` is not a 2-D Tensor.
+            If `vec` is not a 1-D Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> mat = Tensor(np.array([[3., 4.], [1., 6.], [1., 3.]]).astype(np.float32))
+        >>> vec = Tensor(np.array([1., 2.]).astype(np.float32))
+        >>> output = mv(mat, vec)
+        >>> print(output)
+        [11. 13. 7.]
+    """
+
+    matmul_op = P.MatMul()
+    reshape_op = P.Reshape()
+
+    if not isinstance(mat, (Tensor, Tensor_)):
+        raise TypeError("The input mat must be Tensor.")
+    if not isinstance(vec, (Tensor, Tensor_)):
+        raise TypeError("The input vec must be Tensor.")
+    if len(mat.shape) != 2:
+        raise ValueError("The input mat must be 2-D Tensor.")
+    if len(vec.shape) != 1:
+        raise ValueError("The input vec must be 1-D Tensor.")
+
+    length_vec = get_x_shape(vec.shape)
+    vec = reshape_op(vec, (length_vec[0], 1))
+
+    out = matmul_op(mat, vec)
+    out = out.T
+    out = out[0]
+    return out
 
 
 def cdist(x, y, p=2.0):
@@ -2376,6 +2508,49 @@ def lerp(start, end, weight):
         [5.5 6. 6.5 7. ]
     """
     return lerp_(start, end, weight)
+
+
+def bernoulli(x, p=0.5, seed=-1):
+    """
+    Randomly set the elements of output to 0 or 1 with the probability of P which follows the Bernoulli distribution.
+
+    .. math::
+
+        out_{i} ~ Bernoulli(p_{i})
+
+    Args:
+        x (Tensor): Tensor of shape :math:`(N,*)` where :math:`*` means, any number of additional dimensions. Data
+                    type must be int8, uint8, int16, int32，int64，bool, float32 or float64。
+        p (Union[Tensor, float], optional): The shape of p need to be broadcast. The elements of p represent the
+                                            probability of setting 1 for the corresponding broadcast position of
+                                            the current Tensor. Default: 0.5.
+        seed (int, optional): The seed value for random generating. Default: -1.
+
+    Returns:
+        Tensor, with the same shape and type as x.
+
+    Raises:
+        TypeError: If `seed` is not an int.
+        TypeError: If dtype of `input` is not one of: int8, uint8, int16, int32，int64，bool, float32, float64.
+        TypeError: If dtype of `input` is not one of: float32, float64.
+        ValueError: If `p` is not in range [0, 1].
+        ValueError: If `seed` is less than 0.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([1, 2, 3], mindspore.int8))
+        >>> output = ops.bernoulli(input_x, p=1.0)
+        >>> print(output)
+        [1, 1, 1]
+        >>> input_p = Tensor(np.array([0.0, 1.0, 1.0], mindspore.float32))
+        >>> output = ops.bernoulli(input_x, input_p)
+        >>> print(output)
+        [0, 1, 1]
+    """
+    bernoulli_ = Bernoulli(seed)
+    return bernoulli_(x, p)
 
 
 def bessel_i1(x):
@@ -2485,6 +2660,51 @@ def bessel_k1e(x):
     """
     return bessel_k1e_(x)
 
+
+@constexpr
+def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
+    validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
+
+
+def deg2rad(x):
+    """
+    Calculates a new tensor with each of the elements of `x` converted from angles in degrees to radians.
+
+    Args:
+        - **x** (Tensor[Number]) - The input tensor. It must be a positive-definite matrix.
+          With float16, float32 or float64 data type.
+
+    Outputs:
+        Tensor, has the same dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` isn't float16, float32 or float64.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[90.0, -90.0], [180.0, -180.0], [270.0, -270.0]]).astype(np.float32))
+        >>> op = nn.Deg2Rad()
+        >>> output = op(x)
+        >>> print(output)
+        [[ 1.5707964 -1.5707964]
+         [ 3.1415927 -3.1415927]
+         [ 4.712389  -4.712389 ]]
+    """
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError("The input x must be tensor")
+    dtype_op = P.DType()
+    x_dtype = dtype_op(x)
+    _check_input_dtype("x", x_dtype, [mstype.float16, mstype.float32, mstype.float64], "")
+    if x_dtype == mstype.float16:
+        out = x * (Tensor(math.pi / 180.0).astype(mstype.float16))
+    else:
+        out = x * math.pi / 180.0
+    return out
+
+
 #####################################
 # Reduction Operation Functions.
 #####################################
@@ -2515,6 +2735,7 @@ def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
         TypeError: If `axis` is not an int, a tuple or a list.
         TypeError: If `axis` is a tuple or a list, but the element of `axis` is not an int.
         TypeError: If `keep_dims` is not a bool.
+        TypeError: If `epsilon` is not a float.
         ValueError: If the element of `axis` is out of the range [-len(input.shape), len(input.shape)).
         ValueError: If the length of shape of `axis` is bigger than the length of shape of `input`.
 
@@ -2523,12 +2744,12 @@ def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
 
     Examples:
         >>> input_x = Tensor(np.array([[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]]).astype(np.float32))
-        >>> output = ops.lp_norm(input_x, 2, [0, 1])
+        >>> output = ops.lp_norm(input_x, [0, 1], p=2)
         >>> print(output)
         [ 9.165152 10.954452]
     """
-    lp_norm_ = P.LpNorm(axis, p, keep_dims, epsilon)
-    return lp_norm_(input_x)
+    lp_norm_inner = P.LpNorm(axis, p, keep_dims, epsilon)
+    return lp_norm_inner(input_x)
 
 
 __all__ = [
@@ -2548,6 +2769,7 @@ __all__ = [
     'lp_norm',
     'tensor_gt',
     'logaddexp',
+    'mv',
     'gt',
     'tensor_ge',
     'ge',
@@ -2575,6 +2797,7 @@ __all__ = [
     'ne',
     'isfinite',
     'isnan',
+    'isreal',
     'log',
     'log_matrix_determinant',
     'matrix_determinant',
@@ -2602,10 +2825,12 @@ __all__ = [
     'bitwise_and',
     'bitwise_or',
     'bitwise_xor',
+    'inv',
     'invert',
     'erf',
     'erfc',
     'cdist',
+    'bernoulli',
     'bessel_j0',
     'bessel_j1',
     'bessel_i0',
@@ -2618,6 +2843,7 @@ __all__ = [
     'bessel_i1e',
     'bessel_k1',
     'bessel_k1e',
-    'exp2'
+    'exp2',
+    'deg2rad'
 ]
 __all__.sort()

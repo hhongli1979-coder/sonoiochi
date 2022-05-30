@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_UTIL_CUH_
 #include <cuda_fp16.h>
 #include <algorithm>
+#include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 #define kThreadsPerBlock (256)
@@ -180,8 +181,19 @@ struct Mul {
 
 struct Div {
   template <typename T>
-  __device__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
-    return lhs / rhs;
+  __device__ __forceinline__ T operator()(const T &dividend, const T &divisor) {
+    const T zero = T(0);
+    if (divisor == zero) {
+      if (dividend == zero) {
+        return std::numeric_limits<T>::quiet_NaN();
+      }
+      if (std::numeric_limits<T>::has_infinity) {
+        return dividend > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
+      } else {
+        return dividend > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
+      }
+    }
+    return dividend / divisor;
   }
 };
 
@@ -323,6 +335,48 @@ __device__ __forceinline__ T MsAtomicDiv(T *address, T val) {
 __device__ __forceinline__ unsigned BallotSync(int predicate, unsigned mask = 0xffffffff) {
   return __ballot_sync(mask, predicate);
 }
+
+struct MsAtomicAddFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicAdd(address, val);
+  }
+};
+
+struct MsAtomicSubFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicSub(address, val);
+  }
+};
+
+struct MsAtomicMulFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicMul(address, val);
+  }
+};
+
+struct MsAtomicDivFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicDiv(address, val);
+  }
+};
+
+struct MsAtomicMinFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicMin(address, val);
+  }
+};
+
+struct MsAtomicMaxFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicMax(address, val);
+  }
+};
 
 enum : unsigned { warp_size = 32, log_wap_size = 5 };
 __device__ __forceinline__ unsigned LaneId() { return threadIdx.x & (warp_size - 1); }

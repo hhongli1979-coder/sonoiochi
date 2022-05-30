@@ -643,8 +643,6 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
     MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not single input or single output."
                       << trace::DumpSourceLines(cnode);
   }
-  std::vector<int64_t> axis;
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
   auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
   auto axis_attr = primitive->GetAttr(kAxis);
@@ -658,15 +656,7 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   } else {
     axis_list = GetValue<std::vector<int64_t>>(axis_attr);
   }
-  for (const auto &elem : axis_list) {
-    if (elem < 0) {
-      (void)axis.emplace_back(input_shape.size() + elem);
-    } else {
-      (void)axis.emplace_back(elem);
-    }
-  }
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis), cnode);
-  return axis;
+  return axis_list;
 }
 
 void FillEmptyDims(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
@@ -1083,8 +1073,7 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
     bool mis_match = false;
     for (size_t i = 0; i < input_num; ++i) {
       auto dtype = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).first;
-      auto format = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).second;
-      if (kernel_attr.GetInputAttr(i).first != dtype || kernel_attr.GetInputAttr(i).second != format) {
+      if (kernel_attr.GetInputAttr(i).first != dtype) {
         mis_match = true;
         break;
       }
@@ -1095,8 +1084,7 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
 
     for (size_t i = 0; i < output_num; ++i) {
       auto dtype = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).first;
-      auto format = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).second;
-      if (kernel_attr.GetOutputAttr(i).first != dtype || kernel_attr.GetOutputAttr(i).second != format) {
+      if (kernel_attr.GetOutputAttr(i).first != dtype) {
         mis_match = true;
         break;
       }

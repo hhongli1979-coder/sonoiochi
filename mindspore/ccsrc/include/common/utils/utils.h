@@ -33,8 +33,12 @@
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
 constexpr auto kFractionalAvgPoolGradOpName = "FractionalAvgPoolGrad";
+constexpr auto kSegmentMaxOpName = "SegmentMax";
+constexpr auto kSegmentMinOpName = "SegmentMin";
+constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kConcatOpName = "Concat";
 constexpr auto kUniqueOpName = "Unique";
+constexpr auto kUniqueConsecutiveOpName = "UniqueConsecutive";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
 constexpr auto kCTCGreedyDecoderOpName = "CTCGreedyDecoder";
@@ -364,6 +368,7 @@ constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
+constexpr auto kNonZeroOpName = "NonZero";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -462,6 +467,7 @@ constexpr auto kAttrDatadumpOriginalNames = "_datadump_original_names";
 constexpr auto kAttrDatadumpIsMultiop = "_datadump_is_multiop";
 constexpr auto kAttrNeedRecordEvent = "need_record_event";
 constexpr auto kAttrStreamId = "stream_id";
+constexpr auto kAttrRecomputeId = "recompute_id";
 constexpr auto kAttrRecordEvent = "record_event";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
@@ -562,21 +568,30 @@ constexpr auto kAttrRecvSrcNodeName = "recv_src_node_name";
 constexpr auto kAttrRecvDstNodeName = "recv_dst_node_name";
 constexpr auto kAttrRecvSrcRanks = "recv_src_ranks";
 constexpr auto kAttrRecvSrcRoles = "recv_src_roles";
-constexpr auto kAttrInterProcessEdgeName = "inter_process_edge_name";
+constexpr auto kAttrInterProcessEdgeNames = "inter_process_edge_names";
 constexpr auto kAttrInterProcessEdgeLabel = "inter_process_edge_label";
 constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
 constexpr auto kAttrGroupRankIds = "group_rank_ids";
 constexpr auto kAttrReuseCommunication = "reuse_communication_node";
 constexpr auto kAttrPrecisionFlag = "precision_flag";
+constexpr auto kAttrDfmGroup = "deformable_groups";
+constexpr auto kAttrModulated = "modulated";
+constexpr auto kAttrDilations = "dilations";
+constexpr auto kAttrDataFormat = "data_format";
+constexpr auto kAttrPads = "pads";
+constexpr auto kAttrKsize = "ksize";
 constexpr auto kActualAbstract = "actual_abstract";
 constexpr auto kAttrZeroInfinity = "zero_infinity";
 constexpr auto kAttrBlank = "blank";
 
+// FuncGraph Flags
+constexpr auto kFlagsIsCutGraph = "is_cut_graph";
+constexpr auto kFlagGraphCompiled = "graph_compiled";
+constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
+constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
+
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
-
-// KernelGraph Flags
-constexpr auto kFlagsIsCutGraph = "is_cut_graph";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -794,10 +809,13 @@ const std::set<std::string> kHWSpecialFormatSet = {
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
 const std::set<std::string> kComputeDepend = {
-  kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
-  kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
-  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kTruncatedNormal,
-  kNonDeterministicInts,   kFractionalAvgPoolGradOpName};
+  kUniqueOpName,         kUniqueConsecutiveOpName,   kComputeAccidentalHitsOpName,
+  kSubAndFilterOpName,   kPadAndShiftOpName,         kCTCGreedyDecoderOpName,
+  kDropoutGenMaskOpName, kMaskedSelectOpName,        kDynamicStitchOpName,
+  kGetNextOpName,        kNonMaxSuppressionV3OpName, kCoalesceOpName,
+  kTruncatedNormal,      kNonDeterministicInts,      kFractionalAvgPoolGradOpName,
+  kSegmentMaxOpName,     kSegmentMinOpName,          kSegmentSumOpName,
+  kNonZeroOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};

@@ -385,12 +385,8 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
     }
-    auto tensor = MSTensor(impl);
-    if (tensor == nullptr) {
-      MS_LOG(ERROR) << "Create tensor failed.";
-      return empty;
-    }
-    res[i] = tensor;
+
+    res[i] = MSTensor(impl);
   }
   return res;
 }
@@ -487,7 +483,7 @@ std::vector<MSTensor> ModelImpl::GetFeatureMaps() const {
     MS_LOG(ERROR) << "No optimizer parameters avelibale.";
     return empty;
   }
-  std::vector<MSTensor> res = LiteTensorsToMSTensors(params, false);
+  std::vector<MSTensor> res = LiteTensorsToMSTensors(params, true);
   return res;
 }
 

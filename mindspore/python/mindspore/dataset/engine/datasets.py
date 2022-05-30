@@ -66,7 +66,7 @@ from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterato
     ITERATORS_LIST, _unset_iterator_cleanup
 from .queue import _SharedQueue
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
-    check_rename, check_device_send, check_take, check_project, \
+    check_rename, check_device_send, check_take, check_output_shape, check_project, \
     check_sync_wait, check_zip_dataset, check_add_column, check_concat, check_split, check_bucket_batch_by_length, \
     check_save, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, deprecated
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
@@ -75,6 +75,7 @@ from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
 from ..core.py_util_helpers import ExceptionHandler
 from ..transforms.py_transforms_util import FuncWrapper, Implementation
+from ..vision.transforms import ToNumpy
 
 try:
     context = import_module("mindspore.context")
@@ -331,6 +332,7 @@ class Dataset:
         self._input_indexs = ()
         self.saved_output_types = None
         self.saved_output_shapes = None
+        self.estimated_output_shapes = None
         self.runtime_context = None
         self.dynamic_setting = [False, None]
         self.saved_min_shapes = None
@@ -730,18 +732,29 @@ class Dataset:
             Dataset, dataset applied by the function.
 
         Examples:
-            >>> # use NumpySlicesDataset as an example
-            >>> dataset = ds.NumpySlicesDataset([[0, 1], [2, 3]])
+            >>> # 1) flat_map on one column dataset
+            >>> dataset = ds.NumpySlicesDataset([[0, 1], [2, 3]], shuffle=False)
             >>>
-            >>> def flat_map_func(array):
+            >>> def repeat(array):
             ...     # create a NumpySlicesDataset with the array
-            ...     dataset = ds.NumpySlicesDataset(array)
+            ...     data = ds.NumpySlicesDataset(array, shuffle=False)
             ...     # repeat the dataset twice
-            ...     dataset = dataset.repeat(2)
-            ...     return dataset
+            ...     data = data.repeat(2)
+            ...     return data
             >>>
-            >>> dataset = dataset.flat_map(flat_map_func)
-            >>> # [[0, 1], [0, 1], [2, 3], [2, 3]]
+            >>> dataset = dataset.flat_map(repeat)
+            >>> # [0, 1, 0, 1, 2, 3, 2, 3]
+            >>>
+            >>> # 2) flat_map on multi column dataset
+            >>> dataset = ds.NumpySlicesDataset(([[0, 1], [2, 3]], [[0, -1], [-2, -3]]), shuffle=False)
+
+            >>> def plus_and_minus(col1, col2):
+            ...     # apply different methods on columns
+            ...     data = ds.NumpySlicesDataset((col1 + 1, col2 - 1), shuffle=False)
+            ...     return data
+
+            >>> dataset = dataset.flat_map(plus_and_minus)
+            >>> # ([1, 2, 3, 4], [-1, -2, -3, -4])
 
         Raises:
             TypeError: If `func` is not a function.
@@ -752,11 +765,11 @@ class Dataset:
             logger.critical("func must be a function.")
             raise TypeError("func must be a function.")
 
-        for row_data in self.create_tuple_iterator(output_numpy=True):
+        for row_data in self.create_tuple_iterator(num_epochs=1, output_numpy=True):
             if dataset is None:
-                dataset = func(row_data)
+                dataset = func(*row_data)
             else:
-                dataset += func(row_data)
+                dataset += func(*row_data)
 
         if not isinstance(dataset, Dataset):
             logger.critical("flat_map must return a Dataset object.")
@@ -1563,30 +1576,55 @@ class Dataset:
             runtime_getter[2].notify_watchdog()
         return self._col_names
 
-    def output_shapes(self):
+    @check_output_shape
+    def output_shapes(self, estimate=False):
         """
         Get the shapes of output data.
+
+        Args:
+            estimate (bool): If `estimate` is False, will return the shapes of first data row.
+                Otherwise, will iterate the whole dataset and return the estimated shapes of data row,
+                where dynamic shape is marked as -1 (used in dynamic data shapes scenario).
 
         Returns:
             list, list of shapes of each column.
 
         Examples:
-            >>> # dataset is an instance object of Dataset
+            >>> import numpy as np
+            >>>
+            >>> def generator1():
+            ...     for i in range(1, 100):
+            ...         yield np.ones((16, i, 83)), np.array(i)
+            >>>
+            >>> dataset = ds.GeneratorDataset(generator1, ["data1", "data2"])
             >>> output_shapes = dataset.output_shapes()
         """
-        if self.saved_output_shapes is None:
-            runtime_getter = self._init_tree_getters()
-            # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
-            # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
-            self.runtime_context = runtime_getter[1]
-            self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
-            self.saved_output_types = runtime_getter[0].GetOutputTypes()
-            runtime_getter[2].close_pool()
-            runtime_getter[2].notify_watchdog()
-            del self.runtime_context
+        # cache single shape
+        if not estimate and self.saved_output_shapes is not None:
+            return self.saved_output_shapes
+        # cache estimate shape
+        if estimate and self.estimated_output_shapes is not None:
+            return self.estimated_output_shapes
+
+        # if use set_dynamic_column, the `estimate` does not work, but they get the same result
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
-        return self.saved_output_shapes
+            return self.saved_output_shapes
+
+        # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
+        # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
+        runtime_getter = self._init_tree_getters()
+        self.runtime_context = runtime_getter[1]
+        output_shapes = runtime_getter[0].GetOutputShapes(estimate)
+        runtime_getter[2].close_pool()
+        runtime_getter[2].notify_watchdog()
+        del self.runtime_context
+
+        if estimate:
+            self.estimated_output_shapes = output_shapes
+        else:
+            self.saved_output_shapes = output_shapes
+        return output_shapes
 
     def output_types(self):
         """
@@ -1604,13 +1642,10 @@ class Dataset:
             # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
             # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
             self.runtime_context = runtime_getter[1]
-            self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
             runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
             del self.runtime_context
-        if self.dynamic_setting[0]:
-            self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_types
 
     def get_dataset_size(self):
@@ -2368,8 +2403,7 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
                     "it's recommended to reduce memory usage by following methods:\n"
                     "1. reduce value of parameter max_rowsize or num_parallel_workers.\n"
                     "2. reduce prefetch size by set_prefetch_size().\n"
-                    "3. disable shared memory by set_enable_shared_mem()."
-                    .format(shm_estimate_usage, shm_available))
+                    "3. disable shared memory by set_enable_shared_mem().".format(shm_estimate_usage, shm_available))
         except FileNotFoundError:
             raise RuntimeError("Expected /dev/shm to exist.")
 
@@ -3324,11 +3358,11 @@ class MapDataset(UnionBaseDataset):
         operations_fin = []
         for op in operations:
             if hasattr(op, "implementation"):
-                if op.implementation == Implementation.C and not isinstance(op, FuncWrapper):
+                if op.implementation == Implementation.C and not isinstance(op, (FuncWrapper, ToNumpy)):
                     operations_fin.append(op.parse())
                 elif op.implementation == Implementation.PY:
                     operations_fin.append(op)
-                elif isinstance(op, FuncWrapper):
+                elif isinstance(op, (FuncWrapper, ToNumpy)):
                     operations_fin.append(op)
                 else:
                     raise RuntimeError("Wrong implementation")

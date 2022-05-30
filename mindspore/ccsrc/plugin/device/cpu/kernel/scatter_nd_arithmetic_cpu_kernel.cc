@@ -23,56 +23,27 @@
 #include "include/common/thread_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "kernel/common_utils.h"
-#include "mindspore/core/ops/scatter_nd_mul.h"
-#include "mindspore/core/ops/scatter_nd_add.h"
-#include "mindspore/core/ops/scatter_nd_sub.h"
-#include "mindspore/core/ops/scatter_nd_div.h"
 
 namespace mindspore {
 namespace kernel {
-bool ScatterNdArithmeticCpuKernelMod::GetAttr(const BaseOperatorPtr &base_operator) {
-  static const mindspore::HashSet<std::string> tensor_scatter_kernel_types{
-    prim::kPrimTensorScatterAdd->name(), prim::kPrimTensorScatterSub->name(), prim::kPrimTensorScatterMax->name(),
-    prim::kPrimTensorScatterMin->name(), prim::kPrimTensorScatterDiv->name(), prim::kPrimTensorScatterMul->name()};
-  if (tensor_scatter_kernel_types.count(kernel_name_) != 0) {
-    use_locking_ = false;
-    is_tensor_scatter_arithmetic_ = true;
-    return true;
+namespace {
+constexpr size_t kMinIndiceRank = 2;
+template <typename T>
+inline T RealDiv(const T &a, const T &b) {
+  constexpr T zero = T(0);
+  if (b == zero) {
+    if (a == zero) {
+      return std::numeric_limits<T>::quiet_NaN();
+    }
+    if constexpr (std::numeric_limits<T>::has_infinity) {
+      return a > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
+    } else {
+      return a > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
+    }
   }
-  // Here, it contains multi operator and use_locking is their common attribute, so just get it by a distribute map.
-  static const mindspore::HashMap<std::string, std::function<bool(const BaseOperatorPtr &base_operator)>>
-    scatter_nd_op_attr_map{
-      {prim::kPrimScatterNdMul->name(),
-       [](const BaseOperatorPtr &base_operator) {
-         auto kernel_ptr = std::make_shared<ops::ScatterNdMul>(base_operator->GetPrim());
-         return kernel_ptr->get_use_locking();
-       }},
-      {prim::kPrimScatterNdDiv->name(),
-       [](const BaseOperatorPtr &base_operator) {
-         auto kernel_ptr = std::make_shared<ops::ScatterNdDiv>(base_operator->GetPrim());
-         return kernel_ptr->get_use_locking();
-       }},
-      {prim::kPrimScatterNdAdd->name(),
-       [](const BaseOperatorPtr &base_operator) {
-         auto kernel_ptr = std::make_shared<ops::ScatterNdAdd>(base_operator->GetPrim());
-         return kernel_ptr->get_use_locking();
-       }},
-      {prim::kPrimScatterNdSub->name(),
-       [](const BaseOperatorPtr &base_operator) {
-         auto kernel_ptr = std::make_shared<ops::ScatterNdSub>(base_operator->GetPrim());
-         return kernel_ptr->get_use_locking();
-       }},
-    };
-  auto op_attr_iter = scatter_nd_op_attr_map.find(kernel_name_);
-  if (op_attr_iter == scatter_nd_op_attr_map.end()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the current operator does not support this operation.";
-    return false;
-  }
-  auto &get_attribute_func = op_attr_iter->second;
-  use_locking_ = get_attribute_func(base_operator);
-  return true;
+  return static_cast<T>(a / b);
 }
-
+}  // namespace
 bool ScatterNdArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                            const std::vector<KernelTensorPtr> &inputs,
                                            const std::vector<KernelTensorPtr> &outputs) {
@@ -80,9 +51,11 @@ bool ScatterNdArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }
-  // Initialize ScatterNdArithmetic attributes.
-  if (!GetAttr(base_operator)) {
-    return false;
+  static const mindspore::HashSet<std::string> tensor_scatter_kernel_types{
+    prim::kPrimTensorScatterAdd->name(), prim::kPrimTensorScatterSub->name(), prim::kPrimTensorScatterMax->name(),
+    prim::kPrimTensorScatterMin->name(), prim::kPrimTensorScatterDiv->name(), prim::kPrimTensorScatterMul->name()};
+  if (tensor_scatter_kernel_types.contains(kernel_name_)) {
+    is_tensor_scatter_arithmetic_ = true;
   }
   return true;
 }
@@ -106,6 +79,12 @@ int ScatterNdArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   slice_size_ = last_indices_value;
   batch_size_ = 1;
   inner_size_ = 1;
+
+  if (indices_shape.size() < kMinIndiceRank) {
+    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the dimension of 'indices' must be at least 2, but got "
+                             << indices_shape.size();
+  }
+
   for (size_t i = 0; i < update_rank; ++i) {
     if (i <= indices_rank - min_indices_rank) {
       batch_size_ *= LongToSize(indices_shape[i]);
@@ -134,12 +113,12 @@ std::pair<bool, ScatterNdArithmeticCpuKernelMod::ComputeFunc<T>> ScatterNdArithm
   ComputeFunc<T> compute_func;
   static const mindspore::HashMap<std::string, std::function<T(const T &a, const T &b)>> scatter_nd_arithmetic_func_map{
     {prim::kPrimScatterNdMul->name(), [](const T &a, const T &b) { return a * b; }},
-    {prim::kPrimScatterNdDiv->name(), [](const T &a, const T &b) { return ((b == 0) ? (0) : (a / b)); }},
+    {prim::kPrimScatterNdDiv->name(), [](const T &a, const T &b) { return RealDiv(a, b); }},
     {prim::kPrimScatterNdAdd->name(), [](const T &a, const T &b) { return a + b; }},
     {prim::kPrimScatterNdSub->name(), [](const T &a, const T &b) { return a - b; }},
     {prim::kPrimTensorScatterAdd->name(), [](const T &a, const T &b) { return a + b; }},
     {prim::kPrimTensorScatterSub->name(), [](const T &a, const T &b) { return a - b; }},
-    {prim::kPrimTensorScatterDiv->name(), [](const T &a, const T &b) { return ((b == 0) ? (0) : (a / b)); }},
+    {prim::kPrimTensorScatterDiv->name(), [](const T &a, const T &b) { return RealDiv(a, b); }},
     {prim::kPrimTensorScatterMul->name(), [](const T &a, const T &b) { return a * b; }},
     {prim::kPrimTensorScatterMax->name(), [](const T &a, const T &b) { return std::max(a, b); }},
     {prim::kPrimTensorScatterMin->name(), [](const T &a, const T &b) { return std::min(a, b); }}};
@@ -150,21 +129,15 @@ std::pair<bool, ScatterNdArithmeticCpuKernelMod::ComputeFunc<T>> ScatterNdArithm
     return init_result;
   }
   auto &binary_func = func_iter->second;
-  // If 'use_locking' is set, we use atomic operation to conduct the scatter operation.
-  if (use_locking_) {
-    compute_func = [&binary_func](T *a, size_t a_idx, T *b, size_t b_idx) {
-      auto &atomic_ = reinterpret_cast<std::atomic<T> *>(a)[a_idx];
-      T expect = atomic_.load();
-      T result;
-      do {
-        result = binary_func(expect, b[b_idx]);
-      } while (!atomic_.compare_exchange_weak(expect, result));
-    };
-  } else {
-    compute_func = [&binary_func](T *a, size_t a_idx, T *b, size_t b_idx) {
-      a[a_idx] = binary_func(a[a_idx], b[b_idx]);
-    };
-  }
+  compute_func = [&binary_func](T *a, size_t a_idx, T *b, size_t b_idx) {
+    auto &atomic_ = reinterpret_cast<std::atomic<T> *>(a)[a_idx];
+    T expect = atomic_.load();
+    T result;
+    do {
+      result = binary_func(expect, b[b_idx]);
+    } while (!atomic_.compare_exchange_weak(expect, result));
+  };
+
   init_result.first = true;
   init_result.second = compute_func;
   return init_result;
@@ -193,8 +166,8 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
     }
     target = output;
   }
-  bool out_bound = false;
-  auto task = [this, &compute_func, &target, &indices, &updates, &out_bound](size_t start, size_t end) {
+  int64_t invalid_index_pos = -1;
+  auto task = [this, &compute_func, &target, &indices, &updates, &invalid_index_pos](size_t start, size_t end) {
     size_t pre_batch_idx = -1;
     for (size_t upd_idx = start, out_idx = 0; upd_idx < end; ++upd_idx, ++out_idx) {
       size_t batch_idx = upd_idx / inner_size_;
@@ -203,14 +176,16 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
       if (batch_idx != pre_batch_idx) {
         pre_batch_idx = batch_idx;
         out_idx = upd_idx % inner_size_;
+        size_t index_idx = batch_idx * slice_size_;
         for (size_t i = 0; i < slice_size_; i++) {
-          auto index = indices[batch_idx * slice_size_ + i];
+          auto index = indices[index_idx + i];
           out_idx += batch_strides_[i] * index * inner_size_;
-          if (index < 0 && index >= static_cast<S>(input_shape_[i])) {
-            out_bound = true;
+          if (index < 0 || index >= static_cast<S>(input_shape_[i])) {
+            invalid_index_pos = SizeToLong(index_idx);
+            break;
           }
         }
-        if (out_bound) {
+        if (invalid_index_pos != -1) {
           break;
         }
       }
@@ -223,8 +198,20 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
   constexpr size_t min_block_size = 128;
   auto block_size = std::max(min_block_size, element_size / GetActorMgrInnerThreadPool()->GetKernelThreadNum());
   ParallelLaunch(task, element_size, block_size, this);
-  if (out_bound) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input 'indices' is out of bounds.";
+  if (invalid_index_pos != -1) {
+    std::stringstream indices_ss;
+    std::stringstream input_shape_ss;
+    for (size_t i = 0; i < slice_size_; i++) {
+      if (i > 0) {
+        indices_ss << ", ";
+        input_shape_ss << ", ";
+      }
+      indices_ss << std::to_string(indices[invalid_index_pos + i]);
+      input_shape_ss << std::to_string(input_shape_[i]);
+    }
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the " << invalid_index_pos << "-th value of 'indices'["
+                  << indices_ss.str() << "] is out of range[" + input_shape_ss.str() + "].";
+    return false;
   }
   if (!is_tensor_scatter_arithmetic_) {
     if (auto ret = memcpy_s(output, outputs[kIndex0]->size, input, inputs[kIndex0]->size); ret != EOK) {
@@ -283,10 +270,10 @@ const ScatterNdArithmeticCpuKernelMod::ScatterNdSupportListType &ScatterNdArithm
   };
   return func_list;
 }
-
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ScatterNdMul, ScatterNdArithmeticCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ScatterNdAdd, ScatterNdArithmeticCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ScatterNdSub, ScatterNdArithmeticCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ScatterNdMul, ScatterNdArithmeticCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ScatterNdDiv, ScatterNdArithmeticCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TensorScatterAdd, ScatterNdArithmeticCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TensorScatterSub, ScatterNdArithmeticCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TensorScatterDiv, ScatterNdArithmeticCpuKernelMod);

@@ -186,6 +186,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"bitwise_and", std::string("bitwise_and")},                        // P.BitwiseAnd()
        {"bitwise_or", std::string("bitwise_or")},                          // P.BitwiseOr()
        {"bitwise_xor", std::string("bitwise_xor")},                        // P.BitwiseXor()
+       {"tan", std::string("tan")},                                        // P.Tan()
        {"ger", std::string("ger")},                                        // P.Ger()
        {"ravel", std::string("ravel")},                                    // P.reshape(,(-1,))
        {"swapaxes", std::string("swapaxes")},                              // P.transpose()
@@ -204,8 +205,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"max", std::string("max")},                                        // P.reduce_max()
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
+       {"cosh", std::string("cosh")},                                      // P.Cosh()
        {"round", std::string("round")},                                    // P.Round()
        {"fill", std::string("fill")},                                      // P.fill()
+       {"fills", std::string("fills")},                                    // P.fills
        {"ptp", std::string("ptp")},                                        // P.reduce_max() - P.reduce_min()
        {"clip", std::string("clip")},                                      // P.maximum(P.minimum)
        {"__bool__", std::string("tensor_bool")},                           // C.tensor_bool
@@ -217,11 +220,16 @@ BuiltInTypeMap &GetMethodMap() {
        {"choose", std::string("choose")},                                  // P.Select()
        {"diagonal", std::string("diagonal")},                              // P.Eye()
        {"matrix_diag", std::string("matrix_diag")},                        // matrix_diag()
+       {"inv", std::string("inv")},                                        // inv()
+       {"invert", std::string("invert")},                                  // invert()
+       {"matrix_band_part", std::string("matrix_band_part")},              // matrix_band_part()
+       {"padding", std::string("padding")},                                // padding()
        {"searchsorted", std::string("searchsorted")},                      // P.Select()
        {"take", std::string("take")},                                      // P.GatherNd()
        {"tensor_scatter_add", std::string("tensor_scatter_add")},          // P.TensorScatterAdd()
        {"tensor_scatter_mul", std::string("tensor_scatter_mul")},          // tensor_scatter_mul()
        {"tensor_scatter_sub", std::string("tensor_scatter_sub")},          // P.TensorScatterSub()
+       {"tensor_scatter_min", std::string("tensor_scatter_min")},          // P.TensorScatterMin()
        {"tensor_scatter_div", std::string("tensor_scatter_div")},          // P.TensorScatterDiv()
        {"lp_norm", std::string("lp_norm")},                                // lp_norm()
        {"trace", std::string("trace")},                                    // P.Eye()
@@ -229,11 +237,15 @@ BuiltInTypeMap &GetMethodMap() {
        {"std", std::string("std")},                                        // P.ReduceSum
        {"sum", std::string("sum")},                                        // P.ReduceSum
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
+       {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
        {"cdist", std::string("cdist")},                                    // P.cdist
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"one_hot", std::string("one_hot")},                                // P.OneHot
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
+       {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()
        {"diag", std::string("diag")},                                      // P.Diag()
+       {"pdist", std::string("pdist")},                                    // F.pdist()
+       {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
      }},
     {kObjectTypeRowTensorType,
      {
@@ -410,7 +422,7 @@ void Resource::CacheFuncGraph() const {
 
 void Resource::Clean() {
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
-  args_spec_.clear();
+  args_abs_.clear();
   source_input_ = py::none();
   // Context with AbstractBasePtrList may be saved in GraphEvaluator
   // some Evaluator like ResolveEvaluator may save Python object in cache,

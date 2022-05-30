@@ -21,11 +21,12 @@ from mindspore.ops import functional as F
 from mindspore.ops import constexpr
 from mindspore.common import Tensor
 from mindspore.ops.operations.math_ops import Lerp
+from mindspore.ops.operations.math_ops import LpNorm
 from mindspore.ops.operations import linalg_ops
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
     get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting
-from ..operations.math_ops import (BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
+from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
                                    BesselK1e)
 
 
@@ -135,6 +136,32 @@ def get_lerp_vamp_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(Bernoulli)
+def get_bernoulli_op_vmap_rule(prim, axis_size):
+    """VmapRule for Bernoulli operation."""
+
+    def vmap_rule(x_bdim, p_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, p_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        p, p_dim = p_bdim
+        if F.rank(x):
+            x = _bdim_at_front(x, x_dim, 1)
+
+        if isinstance(p, Tensor) and F.rank(p):
+            p = _bdim_at_front(p, p_dim, 1)
+            x_shape = F.shape(x)
+            p_shape = F.shape(p)
+            p = _handle_broadcasting(p, p_shape, x_shape)
+
+        out = prim(x, p)
+        return out, 0
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.AddN)
 def get_add_n_vmap_rule(prim, axis_size):
     """VmapRule for AddN operation."""
@@ -215,7 +242,8 @@ def get_broadcast_to_vmap_rule(prim, axis_size):
 @constexpr
 def _get_reduce_batch_axis(axis, x_dim, x_ndim):
     """get batch_axis for reduce* operation."""
-    if not isinstance(axis, tuple):
+    # For axis, it's value in Union[int, list, tuple]
+    if isinstance(axis, int):
         axis = (axis,)
 
     batch_axis = ()
@@ -348,6 +376,30 @@ def get_svd_vmap_rule(prim, axis_size):
         if compute_uv:
             return (s, 0), (u, 0), (v, 0)
         return (s, 0), (u, None), (v, None)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(LpNorm)
+def get_lp_norm_vmap_rule(prim, axis_size):
+    """VmapRule for 'LpNorm' operation."""
+    axis = prim.axis
+    p = prim.p
+    keep_dims = prim.keep_dims
+    epsilon = prim.epsilon
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x_ndim = F.rank(x)
+        # LpNorm is a reduction class op, so just reuse the common function.
+        batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
+        lp_norm_op = LpNorm(batch_axis, p, keep_dims, epsilon)
+        out = lp_norm_op(x)
+        out_dim = _get_reduce_out_dim(keep_dims, x_dim, x_ndim, batch_axis)
+        return out, out_dim
 
     return vmap_rule
 

@@ -54,14 +54,16 @@
 // load (float/int) data
 #define SIMD_LD_F32 MS_SIMD_INSTRUCTION_F32(MS_LD)
 #define SIMD_LD_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_LD)
+#define SIMD_LD_HALF_EPI32 MS_SIMD_INSTRUCTION(MS_LD, _HALF_EPI32)
 
 // load 4 (float/int) data
-#define SIMD_LDX4_F32 MS_SIMD_INSTRUCTION_F32(MS_LDX4)
-#define SIMD_LDX4_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_LDX4)
+#define SIMD_LDX4_F32 MS_SIMD_INSTRUCTION(MS_LOAD, X4_F32)
+#define SIMD_LDX4_EPI32 MS_SIMD_INSTRUCTION(MS_LOAD, X4_EPI32)
 
 // stored (float/int) data
 #define SIMD_ST_F32 MS_SIMD_INSTRUCTION_F32(MS_ST)
 #define SIMD_ST_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_ST)
+#define SIMD_ST_HALF_EPI32 MS_SIMD_INSTRUCTION(MS_ST, _HALF_EPI32)
 
 // add (float/int) op
 #define SIMD_ADD_F32 MS_SIMD_INSTRUCTION_F32(MS_ADD)
@@ -154,8 +156,8 @@
 #define SIMD_FMSUB_F32 MS_SIMD_INSTRUCTION_F32(MS_FMSUB)
 
 // square (float/int) op
-#define SIMD_MUL_SQUARE_F32 MS_SIMD_INSTRUCTION_F32(MS_MUL_SQUARE)
-#define SIMD_MUL_SQUARE_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_MUL_SQUARE)
+#define SIMD_MUL_SQUARE_F32(val1) SIMD_MUL_F32(val1, val1)
+#define SIMD_MUL_SQUARE_EPI32(val1) SIMD_MUL_EPI32(val1, val1)
 
 // exp (float) op
 #define SIMD_EXP_ST_F32 MS_SIMD_INSTRUCTION(simd_exp, )
@@ -164,6 +166,12 @@
 #define SIMD_CMPLE_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLE)
 #define SIMD_CMPGT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPGT)
 #define SIMD_BLEND_F32 MS_SIMD_INSTRUCTION_F32(MS_BLEND)
+
+// int32/float mutual conversion
+#define SIMD_EPI32_TO_F32 MS_SIMD_INSTRUCTION(MS, _INT32_TO_FLOAT32)
+#define SIMD_F32_TO_EPI32 MS_SIMD_INSTRUCTION(MS, _FLOAT32_TO_INT32)
+#define SIMD_F16_TO_F32 MS_SIMD_INSTRUCTION(MS, _FLOAT16_TO_FLOAT32)
+#define SIMD_F32_TO_F16 MS_SIMD_INSTRUCTION(MS, _FLOAT32_TO_FLOAT16)
 
 // enable avx512
 #if defined(ENABLE_AVX512)
@@ -199,6 +207,13 @@
     SIMD_RUN_AVX(function, index, __VA_ARGS__);    \
     SIMD_RUN_SSE(function, index, __VA_ARGS__);    \
     SIMD_RUN_NEON(function, index, __VA_ARGS__);   \
+  } while (0)
+
+#define SIMD_RUN_X86_NO_SCALAR(function, index, ...) \
+  do {                                               \
+    SIMD_RUN_AVX512(function, index, __VA_ARGS__);   \
+    SIMD_RUN_AVX(function, index, __VA_ARGS__);      \
+    SIMD_RUN_SSE(function, index, __VA_ARGS__);      \
   } while (0)
 
 #define SIMD512_BLOCK16 32  // SIMD : 512 = 16 x 32
