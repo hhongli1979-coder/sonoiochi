@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """dense_variational"""
+from __future__ import absolute_import
 from mindspore.ops import operations as P
 from mindspore._checkparam import Validator
 from ...cell import Cell
