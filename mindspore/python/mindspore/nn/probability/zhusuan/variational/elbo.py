@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ ELBO """
-
+from __future__ import absolute_import
 import mindspore.nn as nn
 
 from mindspore.ops import operations as P
