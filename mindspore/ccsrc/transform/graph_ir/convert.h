@@ -154,6 +154,7 @@ class DfGraphConvertor {
   AnfNodePtr TraceTupleGetItem(const CNodePtr &node, uint64_t *index);
   AnfNodePtr TraceMakeTuple(const CNodePtr &node, uint64_t index);
   AnfNodePtr TraceDepend(const CNodePtr &node);
+  AnfNodePtr TraceLoad(const CNodePtr &node);
   OutHandler TraceRealOp(AnfNodePtr node);
   OutHandler GetHandler(const AnfNodePtr &node);
   OutHandler GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack, AnfNode *const draw_index);
@@ -198,6 +199,9 @@ class DfGraphConvertor {
   void FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list, bool top);
   AnfNodePtr ParseLoadInput(const CNodePtr &cnode);
   void AutoMonadSetControlInput(const AnfNodePtr &node);
+  void SetControlInputForNPUGetFloatStatus(const AnfNodePtr &node);
+  void SetControlInputForNPUClearFloatStatus(const AnfNodePtr &node);
+  void FindGradNodes(const AnfNodePtr &node, AnfNodePtrList &node_list, size_t depth);
   void AutoMonadCollectInput(const AnfNodePtr &node);
   void AutoMonadSetInput(const AnfNodePtr &node);
   void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,
