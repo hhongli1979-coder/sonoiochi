@@ -21,7 +21,7 @@
 template <typename T>
 void HistogramFixedWidthKernel(int num_samples,const T *d_samples,const T *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
   // printf("cuda input value:");
-  printf("%f",static_cast<double>(d_samples[0]));
+  // printf("%f",static_cast<double>(d_samples[0]));
   // for(int i=0;i<num_samples;i++)
   //   printf("%f",static_cast<double>(d_samples[i]));
 
@@ -30,6 +30,8 @@ void HistogramFixedWidthKernel(int num_samples,const T *d_samples,const T *d_lev
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples,cuda_stream);
   cudaMalloc(&d_temp_storage, temp_storage_bytes);
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples,cuda_stream);  
+  cudaFree(d_samples);
+  cudaFree(d_temp_storage);
   return;
 }
 
