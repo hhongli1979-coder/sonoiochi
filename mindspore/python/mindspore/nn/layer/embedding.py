@@ -19,11 +19,13 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.parameter import _get_unique_parameter_key
 from mindspore.common.initializer import initializer
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.context import ParallelMode
 from mindspore.parallel._utils import _get_parallel_mode, _get_full_batch
-from mindspore.parallel._ps_context import _is_role_worker, _get_ps_context
+from mindspore.parallel._ps_context import _get_ps_context, _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver
 from mindspore.parallel._ps_context import _insert_hash_table_size, _set_cache_enable, _set_rank_id
 from mindspore._checkparam import Rel
 from mindspore._checkparam import Validator as validator
@@ -240,10 +242,11 @@ class EmbeddingLookup(Cell):
         else:
             self.gatherv2 = P.Gather()
         self.embeddinglookup = P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU')
+        self.embedding_size = validator.check_positive_int(embedding_size, 'embedding_size', self.cls_name)
+        self.is_ps_server = False
         enable_ps = _get_ps_context("enable_ps")
         if enable_ps:
-            self._process_vocab_cache(slice_mode)
-        self.embedding_size = validator.check_positive_int(embedding_size, 'embedding_size', self.cls_name)
+            self._process_vocab_cache(slice_mode, param_init)
         self.embedding_table = Parameter(initializer(param_init, [self.vocab_size, self.embedding_size]),
                                          name='embedding_table')
         parallel_mode = _get_parallel_mode()
@@ -306,10 +309,11 @@ class EmbeddingLookup(Cell):
         self.embedding_table.unique = self.forward_unique
         self.max_norm = max_norm
         if self.max_norm is not None:
+            logger.warning("lzylog self.max_norm is not none")
             self.max_norm = validator.check_positive_float(self.max_norm, 'max_norm', self.cls_name)
             self.max_norm = Tensor(self.max_norm, dtype=mstype.float32)
 
-    def _process_vocab_cache(self, slice_mode):
+    def _process_vocab_cache(self, slice_mode, param_init):
         """PS embeddingLookup cache check and process."""
         self.cache_enable = False
         if self.vocab_cache_size > 0:
@@ -339,6 +343,13 @@ class EmbeddingLookup(Cell):
             if _is_role_worker():
                 self.vocab_size = self.vocab_cache_size
 
+            if  _enable_distributed_mindrt():
+                self.rank_id = get_rank()
+                self.is_ps_server = _is_role_pserver()
+                if self.is_ps_server:
+                    logger.warning("lzylog is server, and _slice_pserver_embeddings")
+                    self._slice_pserver_embeddings(param_init)
+
     def _set_voacb_cache_enable_for_ps(self, vocab_cache_size, embedding_size, vocab_size):
         """PS embeddingLookup cache enable set."""
         self.embedding_table.cache_enable = True
@@ -347,6 +358,7 @@ class EmbeddingLookup(Cell):
         if self.sparse:
             self.forward_unique = True
         if _is_role_worker():
+            self.embedding_table.key = _get_unique_parameter_key()
             _insert_hash_table_size(self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size)
 
     def _slice_pserver_embeddings(self, param_init):
@@ -373,6 +385,7 @@ class EmbeddingLookup(Cell):
             for i in range(rest_vocab_size):
                 self.embedding_table_vocab_dim_list[i] += 1
 
+        param_key = _get_unique_parameter_key()
         offset = 0
         for i in range(server_num):
             self.embedding_table_list.append(Parameter(initializer(param_init,
@@ -380,6 +393,7 @@ class EmbeddingLookup(Cell):
                                                                     self.embedding_size]),
                                                        name="embedding_table_server_" + str(i)))
 
+            self.embedding_table_list[i].key = param_key
             self.embedding_offset.append(offset)
             offset += self.embedding_table_vocab_dim_list[i]
 
@@ -398,6 +412,10 @@ class EmbeddingLookup(Cell):
         '''
         Construct backbone for EmbeddingLookup operators on servers.
         '''
+        if self.cache_enable:
+            return self.embedding_lookup_list[self.rank_id](self.embedding_table_param_tuple[self.rank_id],
+                                                   indices, self.embedding_offset[self.rank_id])
+
         result_from_servers = []
         for i in range(_get_ps_context("server_num")):
             result = self.embedding_lookup_list[i](self.embedding_table_param_tuple[i],
@@ -407,7 +425,9 @@ class EmbeddingLookup(Cell):
         return final_result
 
     def construct(self, indices):
-        if self.target == "CPU":
+        if self.is_ps_server:
+            out = self._do_server_embedding_lookup(indices)
+        elif self.target == "CPU":
             out = self.embeddinglookup(self.embedding_table, indices, 0)
         else:
             if self.forward_unique:

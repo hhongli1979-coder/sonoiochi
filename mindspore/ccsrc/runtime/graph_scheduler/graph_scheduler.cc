@@ -385,6 +385,11 @@ void GraphScheduler::Initialize() {
   // Create and initialize RpcNodeScheduler.
   rpc_node_scheduler_ = std::make_unique<RpcNodeScheduler>();
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
+
+  // Create and initialize EmbeddingCacheScheduler.
+  embedding_cache_scheduler_ = std::make_unique<EmbeddingCacheScheduler>();
+  MS_EXCEPTION_IF_NULL(embedding_cache_scheduler_);
+  embedding_cache_scheduler_->Initialize();
 #endif
 
   BuildAndScheduleGlobalActor();
@@ -502,6 +507,11 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   // Build physical connections in 'RpcNodeScheduler::Schedule()' method. This costs some time.
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Schedule(actor_set);
+
+  // Build network connection between local and remote cache for embedding cache prefetch actor.
+  // Schedule and Run embedding cache prefetch actor.
+  MS_EXCEPTION_IF_NULL(embedding_cache_scheduler_);
+  embedding_cache_scheduler_->Schedule();
 #endif
 }
 

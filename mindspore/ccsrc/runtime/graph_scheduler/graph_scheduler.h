@@ -35,6 +35,7 @@
 
 #ifdef ENABLE_RPC_ACTOR
 #include "runtime/graph_scheduler/rpc_node_scheduler.h"
+#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
 #include "include/backend/visible.h"
 
@@ -205,6 +206,8 @@ class BACKEND_EXPORT GraphScheduler {
 #ifdef ENABLE_RPC_ACTOR
   // Used to build and link for rpc actors.
   std::unique_ptr<RpcNodeScheduler> rpc_node_scheduler_{nullptr};
+  // Used to build and run embedding cache prefetch actor.
+  std::unique_ptr<EmbeddingCacheScheduler> embedding_cache_scheduler_{nullptr};
 #endif
 
   // The id of global actor.
