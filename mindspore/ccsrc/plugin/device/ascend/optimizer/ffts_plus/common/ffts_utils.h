@@ -29,19 +29,19 @@ namespace opt {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 
 enum ThreadMode : uint32_t {
-  NONE = 0,
-  AUTO,
-  MANUAL,
+  kThreadNone = 0,
+  kThreadAuto = 1,
+  kThreadManual = 2,
 };
 
 struct OpCut {
-  int split_cut_index = -1;
-  int reduce_cut_index = -1;
-  int cut_id = -1;
+  int32_t split_cut_index = -1;
+  int32_t reduce_cut_index = -1;
+  int32_t cut_id = -1;
 };
 
 struct ThreadSliceInfo {
-  uint32_t thread_mode = NONE;
+  uint32_t thread_mode = kThreadNone;
   uint32_t thread_scope_id;
   bool is_first_node = false;  // whether is the first node of slice cluster, means the input node is not sliced
   bool is_last_node = false;   // whether is the last node of slice cluster, means the output node is not sliced

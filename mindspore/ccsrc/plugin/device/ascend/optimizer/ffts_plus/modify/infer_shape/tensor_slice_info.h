@@ -18,20 +18,20 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_TENSOR_SLICE_INFO_H_
 #include <vector>
 #include <memory>
+#include <utility>
+#include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape_utils.h"
 
 namespace mindspore {
 namespace opt {
-using DimRange = std::pair<size_t, size_t>;
-
 class TensorSliceInfo {
  public:
-  TensorSliceInfo(size_t tensor_idx) : idx_(tensor_idx){};
+  explicit TensorSliceInfo(size_t tensor_idx) : idx_(tensor_idx) {}
   TensorSliceInfo(size_t tensor_idx, const std::vector<size_t> shape);
   ~TensorSliceInfo() = default;
 
-  void UpdateSliceShapeInfo(size_t cut_value, size_t axis, const std::vector<DimRange> &range_vec);
+  bool UpdateShapeRangeAndOthers(size_t cut_value, size_t axis, bool is_depth, std::vector<DimRange> *range_vec);
   void CopyShapeAndRangeStart(size_t cut_value);
-  void CutShapeAndRangeStart(size_t cut_value, size_t axis, const std::vector<DimRange> &range_vec);
+  bool CutShapeAndRangeWithOneNode(size_t cut_value, size_t axis);
 
   size_t GetTensorIdx() { return idx_; }
   size_t GetCutNum();
@@ -40,8 +40,12 @@ class TensorSliceInfo {
   std::vector<size_t> GetShapeRangeStartBySliceIdx(size_t slice_idx) { return shape_range_start_.at(slice_idx); }
 
  private:
+  void CutShapeAndRangeStart(size_t cut_value, size_t axis, const std::vector<DimRange> &range_vec);
+
   // input or output index
   size_t idx_;
+  // if is depth
+  bool is_depth_ = true;
   // cut length for each dim
   std::vector<size_t> cut_list_;
   // shapes after node sliced, size of total node slice num

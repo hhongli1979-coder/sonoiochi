@@ -29,18 +29,22 @@ namespace mindspore {
 namespace opt {
 struct ShapeSliceInfo {
   // input or output index
-  size_t idx;
+  size_t tensor_idx;
+  // if is depth
+  bool is_depth = true;
   // key: dim idx, value: shape range for the dim
   std::map<size_t, std::vector<DimRange>> shape_range;
 };
 
 class NodeSliceInfo {
  public:
-  NodeSliceInfo(const CNodePtr &node);
+  NodeSliceInfo() = default;
   ~NodeSliceInfo() = default;
 
-  void UpdateInputTensorSlices(const std::vector<ShapeSliceInfo> &shape_slices, size_t cut_value);
-  void UpdateOutputTensorSlices(const std::vector<ShapeSliceInfo> &shape_slices, size_t cut_value);
+  void Init(const CNodePtr &node);
+  void Init(const std::vector<size_t> input_idxs, const std::vector<size_t> output_idxs, const CNodePtr &node);
+  void UpdateInputTensorSlices(std::vector<ShapeSliceInfo> *shape_slices, size_t cut_value);
+  void UpdateOutputTensorSlices(std::vector<ShapeSliceInfo> *shape_slices, size_t cut_value);
 
   uint32_t scope_id() { return scope_id_; }
   void set_scope_id(uint32_t scope_id) { scope_id_ = scope_id; }
@@ -61,7 +65,7 @@ class NodeSliceInfo {
   AnfNodePtr GetPhonyConcatByOutputIdx(size_t output_idx);
 
  private:
-  void Init(const CNodePtr &node);
+  bool UpdateEveryAxis(const TensorSliceInfoPtr &tensor_slice, ShapeSliceInfo *shape_slice, size_t *cut_value);
 
   CNodePtr node_;
   // thread scope id

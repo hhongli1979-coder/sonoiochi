@@ -229,7 +229,7 @@ AnfNodePtr FFTSNodeModify::CreateFFTSNode(const FuncGraphPtr &orig_graph, const 
   auto ffts_node = orig_graph->NewCNode(ffts_inputs);
   MS_EXCEPTION_IF_NULL(ffts_node);
   ffts_node->set_abstract(sub_graph->output()->abstract());
-  common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), ffts_node);
+  common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::kThreadManual)), ffts_node);
   common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id_), ffts_node);
   common::AnfAlgo::SetNodeAttr(kAttrFftsGraph, MakeValue(sub_graph), ffts_node);
   SetKernelBuildInfoForFFTSNode(ffts_node, orig_inputs, orig_outputs);
