@@ -26,6 +26,8 @@ from ..operations.array_ops import MatrixDiagV3
 from ..operations.array_ops import MatrixDiagPartV3
 from ..operations.array_ops import MatrixSetDiagV3
 from ..operations.array_ops import Triu
+from ..operations.image_ops import CropAndResize
+from ..operations.image_ops import CropAndResizeGradBoxes
 from ..operations.array_ops import CheckNumerics
 from ..operations.array_ops import SegmentMax
 from ..operations.array_ops import SegmentMin
@@ -316,6 +318,16 @@ def get_bprop_tril(self):
     return bprop
 
 
+@bprop_getters.register(CropAndResize)
+def get_bprop_crop_and_resize(self):
+    """Grad definition for `CropAndResize` operation."""
+    gradboxes = CropAndResizeGradBoxes(method=self.method)
+
+    def bprop(x, boxes, box_index, crop_size, out, dout):
+        dbox = gradboxes(dout, x, boxes, box_index)
+        return zeros_like(x), dbox, zeros_like(box_index), zeros_like(box_index)
+
+        
 @bprop_getters.register(SegmentSum)
 def get_bprop_segment_sum(self):
     """Generate bprop for SegmentSum"""
