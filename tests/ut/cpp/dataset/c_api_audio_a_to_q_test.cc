@@ -1106,6 +1106,17 @@ TEST_F(MindDataTestPipeline, TestMelscaleFbanksNormal) {
   EXPECT_TRUE(s01.IsOk());
 }
 
+/// Feature: LinearFbanks.
+/// Description: Test normal operation.
+/// Expectation: As expected.
+TEST_F(MindDataTestPipeline, TestLinearFbanksNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-LinearFbanksNormal.";
+  mindspore::MSTensor output;
+  Status s01 = audio::LinearFbanks(&output, 1024, 0, 1000, 40, 16000);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+
 TEST_F(MindDataTestPipeline, TestMuLawDecodingBasic) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMuLawDecodingBasic.";
 

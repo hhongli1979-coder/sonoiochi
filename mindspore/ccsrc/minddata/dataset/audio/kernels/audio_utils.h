@@ -524,6 +524,39 @@ Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_mi
   return Status::OK();
 }
 
+
+/// \brief Create a frequency transformation matrix with shape (n_freqs, n_filter).
+/// \param output Tensor of the frequency transformation matrix.
+/// \param n_freqs: Number of frequency.
+/// \param f_min: Minimum of frequency in Hz.
+/// \param f_max: Maximum of frequency in Hz.
+/// \param n_filter: Number of mel filterbanks.
+/// \param sample_rate: Sample rate.
+/// \return Status code.
+template <typename T>
+Status CreateLinearFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_min, float f_max, int32_t n_filter,
+                    int32_t sample_rate) {
+  // all_freqs is equivalent filterbank construction.
+  std::shared_ptr<Tensor> all_freqs;
+  // the sampling frequency is at least twice the highest frequency of the signal.
+  const double signal_times = 2;
+  RETURN_IF_NOT_OK(Linspace<T>(&all_freqs, 0, sample_rate / signal_times, n_freqs));
+
+  // f_pts is mel value sequence in linspace of  (m_min, m_max).
+  std::shared_ptr<Tensor> f_pts;
+  const int32_t bias = 2;
+  RETURN_IF_NOT_OK(Linspace<T>(&f_pts, f_min, f_max, n_filter + bias));
+
+  // create filterbank
+  // TensorShape fb_shape({all_freqs->Size(), f_pts->Size() - 2});
+  std::shared_ptr<Tensor> fb;
+  RETURN_IF_NOT_OK(CreateTriangularFilterbank<T>(&fb, all_freqs, f_pts));
+
+  *output = fb;
+  return Status::OK();
+}
+
+
 /// \brief Convert normal STFT to STFT at the Mel scale.
 /// \param input: Input audio tensor.
 /// \param output: Mel scale audio tensor.
