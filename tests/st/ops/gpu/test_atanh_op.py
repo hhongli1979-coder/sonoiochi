@@ -70,3 +70,54 @@ def test_atanh_fp16():
     output_ms = P.Atanh()(Tensor(x_np))
     expect = atanh(x_np)
     assert np.allclose(output_ms.asnumpy(), expect, 1e-3, 1e-3)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_atanh_fp64():
+    """
+    Feature: Gpu Atanh kernel.
+    Description: Double dtype input.
+    Expectation: success.
+    """
+    x_np = np.array([[-0.16595599, 0.44064897, -0.99977124, -0.39533487],
+                     [-0.7064882, -0.8153228, -0.62747955, -0.30887854],
+                     [-0.20646505, 0.07763347, -0.16161098, 0.370439  ]]).astype(np.float64)
+    output_ms = P.Atanh()(Tensor(x_np))
+    expect = atanh(x_np)
+    assert np.allclose(output_ms.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_atanh_fp32():
+    """
+    Feature: Gpu Atanh kernel.
+    Description: Float32 dtype input.
+    Expectation: success.
+    """
+    x_np = np.array([[-0.16595599, 0.44064897, -0.99977124, -0.39533487],
+                     [-0.7064882, -0.8153228, -0.62747955, -0.30887854],
+                     [-0.20646505, 0.07763347, -0.16161098, 0.370439  ]]).astype(np.float32)
+    output_ms = P.Atanh()(Tensor(x_np))
+    expect = atanh(x_np)
+    assert np.allclose(output_ms.asnumpy(), expect)
+    
+    
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_atanh_fp16():
+    """
+    Feature: Gpu Atanh kernel.
+    Description: Float16 dtype input.
+    Expectation: success.
+    """
+    x_np = np.array([[-0.16595599, 0.44064897, -0.99977124, -0.39533487],
+                     [-0.7064882, -0.8153228, -0.62747955, -0.30887854],
+                     [-0.20646505, 0.07763347, -0.16161098, 0.370439  ]]).astype(np.float16)
+    output_ms = P.Atanh()(Tensor(x_np))
+    expect = atanh(x_np)
+    assert np.allclose(output_ms.asnumpy(), expect, 1e-3, 1e-3)
