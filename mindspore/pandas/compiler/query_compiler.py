@@ -25,7 +25,7 @@ from pandas.core.reshape.pivot import _add_margins
 from pandas.core.reshape.util import cartesian_product
 from pandas.core.dtypes.generic import ABCDataFrame, ABCSeries
 from pandas.core.indexes.api import MultiIndex
-from typing import Iterator
+from typing import Dict, Iterator
 
 import mindspore.pandas as mpd
 from mindspore.pandas.util import *
@@ -75,13 +75,18 @@ class QueryCompiler:
         elif isinstance(by, list):
             if not isinstance(input_dataframe, mpd.DataFrame):
                 raise NotImplementedError(f"Current Groupby doesn't support input type {type(input_dataframe)}.")
-            # Implementing all by in the dataframe columns
-            if axis == 0 and all((hashable(b) and b in input_dataframe.columns) for b in by):
+            # Implementing all by in  the dataframe columns
+            if axis == 0 and all((hashable(b) and b in input_dataframe.columns) for b in by):   # if by is a List of labels
                 if isinstance(by, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=False)
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=False)   # Get the columns corresponding to labels
                 else:
                     by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=True)
                 by_names = by
+        elif isinstance(by, mpd.Series) or isinstance(by, Dict) or isinstance(by, np.ndarray):
+            if not isinstance(input_dataframe, mpd.DataFrame):
+                raise NotImplementedError(f"Current Groupby doesn't support input type {type(input_dataframe)}.")
+            # Series, nparray and Dict are only support mapping
+            pass
         elif isinstance(by, pandas.Grouper):
             drop = True
             pass
@@ -706,7 +711,13 @@ class QueryCompiler:
 
     @classmethod
     def groupby_default_to_pandas(cls, input_dataframe, groupby_method_name, **kwargs):
-        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas().groupby(input_dataframe._by,
+        # Convert all mpd.Series into Original pandas Series in by List
+        by = input_dataframe._by
+        if isinstance(by, list) and all(isinstance(n, mpd.Series) for n in by):
+            by = [x.to_pandas() for x in by]
+        elif isinstance(by, mpd.Series):
+            by = by.to_pandas()
+        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas().groupby(by,
                                                                                  as_index=input_dataframe._drop)
 
         for param_name, param in kwargs.items():

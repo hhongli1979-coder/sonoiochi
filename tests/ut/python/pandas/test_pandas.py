@@ -1761,6 +1761,59 @@ def test_dataframe_comp_ops():
     TESTUTIL.compare(test_df_equal_2, create_input_df)
     TESTUTIL.compare(test_df_equal_series, create_input_df)
 
+def test_groupby_key():
+    ''' Test the type support for the input parameter 'by' of groupby
+    '''
+    def create_input_dataframe(module):
+        df = module.DataFrame({'Animal': ['Falcon', 'Falcon',
+                              'Parrot', 'Parrot'],
+                   'Color': ['black', 'white', 'black', 'white'],
+                   'Max Speed': [380., 370., 24., 26.]})
+        return df
+
+    def test_list(df):
+        return df.groupby([1, 2, 3, 4]).mean()
+
+    def test_list_of_series(df):
+        return df.groupby([df['Animal'], df['Color']]).mean()
+
+    def test_list_of_labels(df):
+        ''' This is syntactic sugar of test_list_of_series '''
+        return df.groupby(['Animal', 'Color']).mean()
+
+    def test_list_of_dict(df):
+        return df.groupby([{0: 'Falcon', 1: 'Falcon', 2: 'Parrot', 3: 'Parrot'}, {0: 'black', 1: 'black', 2: 'black', 3: 'white2'}]).mean()
+
+    def test_series_mapping(df):
+        return df.groupby(df['Animal']).mean()
+
+    def test_dict_mapping(df):
+        return df.groupby({0: 'Falcon', 1: 'Falcon', 2: 'Parrot', 3: 'Parrot'}).mean()
+
+    def test_nparray_mapping(df):
+        ''' nparray only support mapping, not support labels
+        '''
+        return df.groupby(np.array(['Falcon', 'Falcon', 'Falcon', 4])).mean()
+
+    def test_udf(df):
+        return df.groupby(lambda x: 'isFalcon' if x<3  else 'notFalcon').mean()
+
+    print("test")
+    TESTUTIL.compare(test_list, create_input_dataframe)
+    TESTUTIL.compare(test_list_of_labels, create_input_dataframe)
+    TESTUTIL.compare(test_list_of_dict, create_input_dataframe)
+    # by is list_of_series
+    TESTUTIL.compare(test_list_of_series, create_input_dataframe)
+    # series_mapping
+    TESTUTIL.compare(test_series_mapping, create_input_dataframe)
+    # test_dict_mapping
+    TESTUTIL.compare(test_dict_mapping, create_input_dataframe)
+    # test_nparray_mapping
+    TESTUTIL.compare(test_nparray_mapping, create_input_dataframe)
+    # !Note: UDF does not support yet
+    # TESTUTIL.compare(test_udf, create_input_dataframe)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -1848,3 +1901,4 @@ if __name__ == "__main__":
     test_iterrows()
     test_math_operations()
     test_dataframe_comp_ops()
+    test_groupby_key()
