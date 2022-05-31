@@ -141,7 +141,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     work_size_list_.clear();
     input_x_shape_.clear();
     input_range_shape_.clear();
-    return 0;
   }
 
  private:
