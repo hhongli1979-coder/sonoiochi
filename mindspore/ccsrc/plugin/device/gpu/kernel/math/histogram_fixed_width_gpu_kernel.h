@@ -56,4 +56,8 @@ class HistogramFixedWidthGpuKernelMod:public NativeGpuKernelMod{
 }// namespace kernel
 }// namespace mindspore
 
+<<<<<<< HEAD
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_MATH_HISTOGRAM_FIXED_WIDTH_GPU_KERNEL_H_
+=======
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_MATH_HISTOGTAMFIXEDWIDTH_GPU_KERNEL_H_
+>>>>>>> 1d257965cf (new op)
