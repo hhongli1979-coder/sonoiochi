@@ -28,6 +28,7 @@
 
 #include "utils/hash_map.h"
 #include "pybind_api/pybind_patch.h"
+#include "pybind11/pybind11.h"
 #include "ir/param_info.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -1554,18 +1555,23 @@ uint32_t GetHcclRankSize() {
   return rank_size;
 }
 
-void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase) {
+void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
+                 const py::object encrypt, char *key) {
 #ifdef ENABLE_D
-  ExportDFGraph(file_name, phase);
+  if (key != nullptr) {
+    ExportDFGraph(file_name, phase, encrypt, key);
+  } else {
+    ExportDFGraph(file_name, phase);
+  }
 #else
   MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
 #endif
 }
 
-FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len,
-                        const std::string &dec_mode) {
+FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode,
+                        const py::object decrypt) {
   MindIRLoader mindir_loader(false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode, false);
-  auto func_graph = mindir_loader.LoadMindIR(file_name);
+  auto func_graph = mindir_loader.LoadMindIR(file_name, decrypt);
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);

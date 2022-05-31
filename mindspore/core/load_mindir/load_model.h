@@ -24,8 +24,11 @@
 #include "ir/func_graph.h"
 #include "load_mindir/anf_model_parser.h"
 #include "proto/mind_ir.pb.h"
+#include "pybind11/pybind11.h"
 
 namespace mindspore {
+namespace py = pybind11;
+
 class MS_CORE_API MindIRLoader {
  public:
   MindIRLoader() = default;
@@ -41,12 +44,12 @@ class MS_CORE_API MindIRLoader {
   const LayoutMap &layout_map() { return layout_map_; }
   void InitModelParser(MSANFModelParser *model_parser);
   FuncGraphPtr LoadMindIR(const void *buffer, const size_t &size);
-  FuncGraphPtr LoadMindIR(const std::string &file_name);
+  FuncGraphPtr LoadMindIR(const std::string &file_name, const py::object self_decrypt = py::none());
   std::vector<FuncGraphPtr> LoadMindIRs(const std::vector<std::string> file_names);
   std::vector<std::string> LoadPreprocess(const std::string &file_name);
 
  private:
-  bool ParseModelProto(mind_ir::ModelProto *model, const std::string &path);
+  bool ParseModelProto(mind_ir::ModelProto *model, const std::string &path, const py::object self_decrypt = py::none());
   bool ParseGraphProto(mind_ir::GraphProto *graph, const std::string &path);
   bool is_lite_ = false;
   const unsigned char *dec_key_ = nullptr;

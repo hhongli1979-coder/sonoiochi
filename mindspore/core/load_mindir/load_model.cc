@@ -27,11 +27,15 @@
 
 #include "load_mindir/load_model.h"
 #include "utils/crypto.h"
+#include "include/common/utils/python_adapter.h"
+#include "pybind11/pybind11.h"
 
 using std::string;
 using std::vector;
 
 namespace mindspore {
+namespace py = pybind11;
+
 bool get_all_files(const std::string &dir_in, std::vector<std::string> *files) {
   if (dir_in.empty()) {
     return false;
@@ -78,17 +82,33 @@ bool get_all_files(const std::string &dir_in, std::vector<std::string> *files) {
 
 int endsWith(const string s, const string sub) { return s.rfind(sub) == (s.length() - sub.length()) ? 1 : 0; }
 
-bool MindIRLoader::ParseModelProto(mind_ir::ModelProto *model, const std::string &path) {
+bool MindIRLoader::ParseModelProto(mind_ir::ModelProto *model, const std::string &path, const py::object self_decrypt) {
   if (dec_key_ != nullptr) {
     size_t plain_len;
-    auto plain_data = Decrypt(&plain_len, path, dec_key_, key_len_, dec_mode_);
-    if (plain_data == nullptr) {
-      MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode.";
-      return false;
-    }
-    if (!model->ParseFromArray(reinterpret_cast<char *>(plain_data.get()), static_cast<int32_t>(plain_len))) {
-      MS_LOG(ERROR) << "Load MindIR file failed, please check the correctness of the file, dec_key or dec_mode.";
-      return false;
+    if (dec_mode_ == "Customized") {
+      py::str file_name(path);
+      py::bytes key_bytes(reinterpret_cast<const char *>(dec_key_));
+      // call python decrypt func
+      py::bytes pRet = self_decrypt(file_name, key_bytes);
+      if (pRet == py::none()) {
+        MS_LOG(ERROR) << "Model decrypt FAILED";
+      }
+      std::string model_string = pRet;
+      char *model_data = reinterpret_cast<char *>(model_string.data());
+      if (!model->ParseFromArray(model_data, static_cast<int32_t>(model_string.size()))) {
+        MS_LOG(ERROR) << "Load MindIR file failed, please check the correctness of the file, dec_key or dec_mode.";
+        return false;
+      }
+    } else {
+      auto plain_data = Decrypt(&plain_len, path, dec_key_, key_len_, dec_mode_);
+      if (plain_data == nullptr) {
+        MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode.";
+        return false;
+      }
+      if (!model->ParseFromArray(reinterpret_cast<char *>(plain_data.get()), static_cast<int32_t>(plain_len))) {
+        MS_LOG(ERROR) << "Load MindIR file failed, please check the correctness of the file, dec_key or dec_mode.";
+        return false;
+      }
     }
   } else {
     std::fstream input_graph(path, std::ios::in | std::ios::binary);
@@ -223,7 +243,7 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const void *buffer, const size_t &size) {
   return func_graph;
 }
 
-FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name) {
+FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name, const py::object self_decrypt) {
   if (file_name.length() > PATH_MAX) {
     MS_LOG(ERROR) << "The length of the file name exceeds the limit.";
     return nullptr;
@@ -235,12 +255,12 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name) {
   _fullpath(abs_path_buff, file_name.c_str(), PATH_MAX);
 #else
   if (!realpath(file_name.c_str(), abs_path_buff)) {
-    MS_LOG(ERROR) << "Load MindIR get absolute path of " << file_name << " failed";
+    MS_LOG(ERROR) << "Load MindIR get absolute path failed";
   }
 #endif
   // Read graph
   mind_ir::ModelProto origin_model;
-  if (!ParseModelProto(&origin_model, std::string(abs_path_buff))) {
+  if (!ParseModelProto(&origin_model, std::string(abs_path_buff), self_decrypt)) {
     return nullptr;
   }
   // Load parameter into graph
