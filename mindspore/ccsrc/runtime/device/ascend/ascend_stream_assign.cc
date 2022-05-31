@@ -264,7 +264,10 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     Reset();
     SetLoopSink();
     ReorderIndependentOrders(graph_ptr);
-    TrailingTimeOptimizationByReorder(graph_ptr);
+    auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+    if (parallel_mode != parallel::SEMI_AUTO_PARALLEL && parallel_mode != parallel::AUTO_PARALLEL) {
+      TrailingTimeOptimizationByReorder(graph_ptr);
+    }
 
     AssignAllNodesStream(graph_ptr);
     UpdateAtomicAddrCleanStreamId(graph_ptr);
