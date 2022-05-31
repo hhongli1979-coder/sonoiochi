@@ -826,6 +826,17 @@ class MS_API MuLawEncoding final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+// \brief Create a frequency transformation matrix with shape (n_freqs, n_filter).
+/// \param output Tensor of the frequency transformation matrix.
+/// \param n_freqs: Number of frequency.
+/// \param f_min: Minimum of frequency in Hz.
+/// \param f_max: Maximum of frequency in Hz.
+/// \param n_filter: Number of mel filterbanks.
+/// \param sample_rate: Sample rate.
+/// \return Status code.
+Status MS_API LinearFbanks(MSTensor *output, int32_t n_freqs, float f_min, float f_max, int32_t n_filter,
+                             int32_t sample_rate);
+
 /// \brief Overdrive TensorTransform.
 class MS_API Overdrive final : public TensorTransform {
  public:
