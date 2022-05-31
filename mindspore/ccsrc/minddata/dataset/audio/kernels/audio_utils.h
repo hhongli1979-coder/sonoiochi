@@ -536,7 +536,6 @@ Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_mi
 template <typename T>
 Status CreateLinearFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_min, float f_max, int32_t n_filter,
                     int32_t sample_rate) {
-
   // all_freqs is equivalent filterbank construction.
   std::shared_ptr<Tensor> all_freqs;
   // the sampling frequency is at least twice the highest frequency of the signal.

@@ -1106,7 +1106,7 @@ TEST_F(MindDataTestPipeline, TestMelscaleFbanksNormal) {
   EXPECT_TRUE(s01.IsOk());
 }
 
-/// Feature: MelscaleFbanks.
+/// Feature: LinearFbanks.
 /// Description: Test normal operation.
 /// Expectation: As expected.
 TEST_F(MindDataTestPipeline, TestLinearFbanksNormal) {

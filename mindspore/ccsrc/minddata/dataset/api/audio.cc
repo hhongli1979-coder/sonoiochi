@@ -658,7 +658,8 @@ std::shared_ptr<TensorOperation> MuLawEncoding::Parse() {
 }
 
 // LinearFbanks Function.
-Status LinearFbanks(MSTensor *output, int32_t n_freqs, float f_min, float f_max, int32_t n_filter, int32_t sample_rate) {
+Status LinearFbanks(MSTensor *output, int32_t n_freqs, float f_min, float f_max, int32_t n_filter, 
+                    int32_t sample_rate) {
   RETURN_UNEXPECTED_IF_NULL(output);
   CHECK_FAIL_RETURN_UNEXPECTED(n_freqs > 0,
                                "LinearFbanks: n_freqs must be greater than 0, got: " + std::to_string(n_freqs));
