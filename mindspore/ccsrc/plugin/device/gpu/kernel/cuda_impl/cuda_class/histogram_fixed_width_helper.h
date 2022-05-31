@@ -94,7 +94,7 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     MS_LOG(WARNING) << "input_x_ptr is"<<input_x_ptr;
 
     T* h_range_ptr = new T[2];
-    cudaMemcpy(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost);
+    cudaMemcpyAsync(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost,reinterpret_cast<cudaStream_t>(cuda_stream));
     if(h_range_ptr[0]>=h_range_ptr[1]){
       MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
       return -1;      
@@ -133,6 +133,15 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     attr_ptr_ = std::dynamic_pointer_cast<HistogramFixedWidthAttr>(kernel_attr);
     nbins_ = attr_ptr_->nbins;
     level_size_ = nbins_+1;
+  }
+
+  void ResetResource(){
+    input_size_list_.clear();
+    output_size_list_.clear();
+    work_size_list_.clear();
+    input_x_shape_.clear();
+    input_range_shape_.clear();
+    return 0;
   }
 
  private:
