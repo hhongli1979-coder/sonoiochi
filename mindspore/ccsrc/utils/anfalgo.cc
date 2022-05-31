@@ -1300,6 +1300,24 @@ bool AnfAlgo::IsDynamicShape(const AnfNodePtr &node) {
   return GetBooleanAttr(node, kAttrInputIsDynamicShape) || GetBooleanAttr(node, kAttrOutputIsDynamicShape);
 }
 
+bool AnfAlgo::IsNodeOutputDynamicShape(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    MS_LOG(DEBUG) << "Node is not a cnode.";
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (!HasNodeAttr(kAttrOutputIsDynamicShape, cnode)) {
+    auto out_dynamic = AnfUtils::IsNodeOutputDynamicShape(cnode);
+    if (out_dynamic) {
+      AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), cnode);
+      MS_LOG(DEBUG) << "Set Output Dynamic Shape Attr to Node:" << cnode->fullname_with_scope();
+    }
+    return out_dynamic;
+  }
+  return GetBooleanAttr(node, kAttrOutputIsDynamicShape);
+}
+
 void AnfAlgo::GetRealDynamicShape(const std::vector<size_t> &shape, NotNull<std::vector<int64_t> *> dynamic_shape) {
   for (auto size : shape) {
     if (size == SIZE_MAX) {
