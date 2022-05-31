@@ -16,6 +16,9 @@
 
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 #include <cub/cub.cuh>  
+#include <stdio.h>
+#include <cuda_runtime_api.h>
+#include <cuda_runtime.h>  
 #include "include/cuda_fp16.h"
 
 template <typename T>
