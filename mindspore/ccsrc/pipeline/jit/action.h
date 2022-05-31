@@ -48,6 +48,9 @@ bool StartPSSchedulerAction(const ResourcePtr &resource);
 // use the same action.
 bool StartServerAction(const ResourcePtr &resource);
 bool DistributedSplitAction(const ResourcePtr &resource);
+// For the function enhancement pass of Function Graph, modify and enhance the Graph according to the
+// plug-in features, such as embedding cache.
+bool EnhancementsAction(const ResourcePtr &resource);
 
 std::vector<ActionItem> GePipeline();
 std::vector<ActionItem> VmPipeline(const ResourcePtr &resource);

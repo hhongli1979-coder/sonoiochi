@@ -128,6 +128,7 @@ class BACKEND_EXPORT PsCacheManager {
   void set_rank_id(uint32_t rank_id) { rank_id_ = rank_id; }
   bool initialized_ps_cache() const { return initialized_ps_cache_; }
   size_t vocab_cache_size() const { return vocab_cache_size_; }
+  size_t host_vocab_cache_size() const { return host_vocab_cache_size_; }
   int cache_indices_lower_bound() const;
   void DoProcessData(uint32_t device_id, const void *context);
   void IncreaseGraphStep(const std::string &channel_name);
@@ -178,6 +179,8 @@ class BACKEND_EXPORT PsCacheManager {
   bool CheckCacheHitOrOutRange(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device,
                                bool *out_range);
   bool ResetEmbeddingHashMap();
+
+  const std::map<std::string, HashTableInfo> hash_tables() const { return hash_tables_; }
 
   bool initialized_ps_cache_{false};
   std::string channel_name_;

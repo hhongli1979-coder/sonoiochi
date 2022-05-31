@@ -68,6 +68,11 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
     send_epoch_end = bool(dataset_size == -1)
     exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
 
+    logger.warning("lzylog dataset _cell_graph_executor.init_dataset")
+    logger.warning("lzylog dataset exec_dataset.queue_name:"+str(exec_dataset.queue_name))
+    logger.warning("lzylog dataset dataset_size:"+str(dataset_size))
+    logger.warning("lzylog dataset batch_size:"+str(batch_size))
+    logger.warning("lzylog dataset dataset_shapes:"+str(dataset_shapes))
     _cell_graph_executor.init_dataset(exec_dataset.queue_name,
                                       dataset_size,
                                       batch_size,

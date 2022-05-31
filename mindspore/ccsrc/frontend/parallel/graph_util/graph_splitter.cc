@@ -51,13 +51,16 @@ ValueNodePtr CreateFakeValueNode(bool use_origin_node, const AnfNodePtr &origin_
   tensor::TensorPtr fake_tensor = nullptr;
   if (use_origin_node) {
     MS_EXCEPTION_IF_NULL(origin_node);
+    MS_LOG(WARNING) << "lzylog origin_node: " << origin_node->DebugString();
     abstract::AbstractTensorPtr origin_abstract;
     if (origin_node->abstract()->isa<abstract::AbstractTuple>()) {
       // Defaultly, if the origin node's output is a tuple, get the abstract of the first element.
       auto get_one_tuple_element = origin_node->abstract()->cast<abstract::AbstractTuplePtr>()->elements()[0];
       origin_abstract = get_one_tuple_element->cast<abstract::AbstractTensorPtr>();
+      MS_LOG(WARNING) << "lzylog origin_node: 1";
     } else {
       origin_abstract = origin_node->abstract()->cast<abstract::AbstractTensorPtr>();
+      MS_LOG(WARNING) << "lzylog origin_node: 2";
     }
     MS_EXCEPTION_IF_NULL(origin_abstract);
     fake_tensor = std::make_shared<tensor::Tensor>(origin_abstract->element()->BuildType()->type_id(),
@@ -851,6 +854,12 @@ void GraphSplitter::Run() {
 
   // Step 1: Dye all the nodes of the whole func_graph_.
   DyeGraph();
+
+  MS_LOG(WARNING) << "lzylog this_process_label_: " << this_process_label_.to_string();
+  for (const auto &item : node_labels_) {
+    MS_LOG(WARNING) << "lzylog node name: " << item.first->fullname_with_scope()
+                    << ",  label : " << item.second.to_string();
+  }
   // If all nodes are all on this process, no need to split the graph. So return.
   if (std::find_if(node_labels_.begin(), node_labels_.end(), [&](const auto &node_to_label) {
         return node_to_label.second != this_process_label_;
@@ -1048,6 +1057,7 @@ OperatorLabel GraphSplitter::GetSplitLabel(const AnfNodePtr &node) {
   } else {
     // Get label for call node, 'call' node hasn't primitive to save attrs, so get attrs of 'call' from cnode.
     if (cnode->HasAttr(distributed::kOpLabelRankId) && cnode->HasAttr(distributed::kOpLabelRole)) {
+      MS_LOG(INFO) << "CNode which has distributed split label: " << cnode->fullname_with_scope();
       uint32_t rank_id = static_cast<uint32_t>(GetValue<int64_t>(cnode->GetAttr(distributed::kOpLabelRankId)));
       std::string ms_role = GetValue<std::string>(cnode->GetAttr(distributed::kOpLabelRole));
       return {rank_id, ms_role};
@@ -1062,16 +1072,20 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
   CNodePtr cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   InterProcessOpEdgesInfo comm_edges;
+  MS_LOG(WARNING) << "lzylog node name: " << node->DebugString();
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
     auto input_i = cnode->inputs()[i];
     MS_EXCEPTION_IF_NULL(input_i);
 
+    MS_LOG(WARNING) << "lzylog node input : " << input_i->DebugString();
     // If the input's not a cnode, or its label is the same as this node's, or the input is 'Load' node for parameter,
     // there's no need to add communication nodes.
     if (!input_i->isa<CNode>() || IsNodesWithSameLabel(input_i, cnode) ||
         common::AnfAlgo::GetCNodeName(input_i) == "Load") {
       continue;
     }
+
+    MS_LOG(WARNING) << "lzylog node name not continue need to generate edge: " << node->DebugString();
 
     InterProcessEdgeLabel edge_label = GenerateEdgeLabel(input_i, cnode);
     InterProcessOpEdge edge = {input_i, node_labels_[input_i], cnode, node_labels_[cnode], edge_label};

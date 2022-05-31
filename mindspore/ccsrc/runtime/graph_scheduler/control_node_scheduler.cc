@@ -597,31 +597,40 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
 void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->control_actors_);
-
+  MS_LOG(WARNING) << "lzylog control link 1";
   // Link data arrows and partial arrows between control actors.
   LinkArrowForControlActor(actor_set->control_actors_.get(), graph_compiler_info);
 
+  MS_LOG(WARNING) << "lzylog control link 2";
   // Link arrows from host data source actor or data prepare actor to entrance actor of root graph.
   LinkArrowForRootGraphEntranceActor(graph_compiler_info);
 
+  MS_LOG(WARNING) << "lzylog control link 3";
   // Link output data arrows from control actors to output actor.
   LinkDataArrowForOutputActor(actor_set, graph_compiler_info);
 
+  MS_LOG(WARNING) << "lzylog control link 4";
   // Link data arrows from entrance actors to kernel actors.
   LinkDataArrowForKernelActor(graph_compiler_info);
 
+  MS_LOG(WARNING) << "lzylog control link 5";
   // Link branch id arrows between control actors.
   LinkBranchIDArrowForControlActor(actor_set->control_actors_.get());
 
+  MS_LOG(WARNING) << "lzylog control link 6";
   // Link all control arrows between control actors.
   LinkControlArrowForControlActor(actor_set, graph_compiler_info);
 
+  MS_LOG(WARNING) << "lzylog control link 7";
   // Link control arrows for no input and no output kernel actor.
   LinkControlArrowForKernelActor(actor_set, graph_compiler_info);
 
+  MS_LOG(WARNING) << "lzylog control link 8";
   LinkControlArrowForLoopCountActor(actor_set, graph_compiler_info);
 
+  MS_LOG(WARNING) << "lzylog control link 9";
   LinkControlArrowForCustomActor(actor_set, graph_compiler_info);
+  MS_LOG(WARNING) << "lzylog control link 10";
 }
 
 void ControlNodeScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,

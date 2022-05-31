@@ -24,6 +24,7 @@ namespace mindspore {
 namespace ps {
 void PsCacheManager::InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size, size_t embedding_size,
                                          size_t vocab_size) {
+  MS_LOG(INFO) << "lzylog insert hash table size  for parame name: " << param_name;
   if (cache_vocab_size == 0 || embedding_size == 0 || vocab_size == 0) {
     MS_LOG(EXCEPTION) << "The size of hash table can not equal to zero.";
   }
@@ -45,6 +46,7 @@ void PsCacheManager::InsertHashTableSize(const std::string &param_name, size_t c
 
 void PsCacheManager::ReInsertHashTableSize(const std::string &new_param_name, const std::string &cur_param_name,
                                            size_t cache_vocab_size, size_t embedding_size) {
+  MS_LOG(INFO) << "lzylog re insert hash table size  for parame name: " << new_param_name;
   if (cache_vocab_size == 0 || embedding_size == 0) {
     MS_LOG(EXCEPTION) << "The size of hash table can not equal to zero.";
   }
@@ -65,6 +67,7 @@ void PsCacheManager::ReInsertHashTableSize(const std::string &new_param_name, co
 }
 
 void PsCacheManager::InsertWeightInitInfo(const std::string &param_name, size_t global_seed, size_t op_seed) {
+  MS_LOG(INFO) << "lzylog InsertWeightInitInfo  for parame name: " << param_name;
   auto iter = hash_tables_.find(param_name);
   if (iter == hash_tables_.end()) {
     MS_LOG(EXCEPTION) << "Can not find parameter[" << param_name << "] in hash table.";
@@ -86,6 +89,7 @@ void PsCacheManager::InsertWeightInitInfo(const std::string &param_name, size_t 
 }
 
 void PsCacheManager::InsertAccumuInitInfo(const std::string &param_name, float init_val) {
+  MS_LOG(INFO) << "lzylog InsertAccumuInitInfo  for parame name: " << param_name;
   auto iter = hash_tables_.find(param_name);
   if (iter == hash_tables_.end()) {
     MS_LOG(EXCEPTION) << "Can not find parameter[" << param_name << "] in hash table.";
@@ -117,6 +121,8 @@ bool PsCacheManager::CheckFinishInsertInitInfo() const {
 }
 
 void PsCacheManager::CloneHashTable(const std::string &dest_param_name, const std::string &src_param_name) {
+  MS_LOG(INFO) << "lzylog clone hash table for src parame name: " << src_param_name
+               << ", dst name: " << dest_param_name;
   if (dest_param_name == src_param_name) {
     MS_LOG(INFO) << "The dest_param_name is same as src_param_name";
     return;

@@ -14,6 +14,7 @@
 # ============================================================================
 """Communication management API"""
 from mindspore import context
+from mindspore import log as logger
 from ._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
@@ -106,7 +107,9 @@ def init(backend_name=None):
         >>> from mindspore.communication import init
         >>> init()
     """
+    logger.warning("lzylog enbale server new ")
     if _not_require_collective_comm_lib():
+        logger.warning("lzylog enbale server into ")
         return
     mpi_init = _check_mpi_envs()
     device_target = context.get_context("device_target")

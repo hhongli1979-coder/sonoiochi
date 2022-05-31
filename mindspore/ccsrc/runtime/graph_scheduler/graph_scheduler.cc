@@ -57,6 +57,10 @@
 #include "distributed/cluster/dummy_cluster_context.h"
 #endif
 #include "abstract/ops/primitive_infer_map.h"
+#ifdef ENABLE_RPC_ACTOR
+#include "runtime/graph_scheduler/actor/rpc/mux_send_actor.h"
+#include "runtime/graph_scheduler/actor/rpc/mux_recv_actor.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
@@ -385,6 +389,11 @@ void GraphScheduler::Initialize() {
   // Create and initialize RpcNodeScheduler.
   rpc_node_scheduler_ = std::make_unique<RpcNodeScheduler>();
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
+
+  // Create and initialize EmbeddingCacheScheduler.
+  embedding_cache_scheduler_ = std::make_unique<EmbeddingCacheScheduler>();
+  MS_EXCEPTION_IF_NULL(embedding_cache_scheduler_);
+  embedding_cache_scheduler_->Initialize();
 #endif
 
   BuildAndScheduleGlobalActor();
@@ -464,14 +473,18 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   const auto &actor_set = Build(graph_compiler_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   CacheGraphOutputToActor(graph_compiler_info);
+  MS_LOG(WARNING) << "lzylog begin Link ";
   Link(actor_set.get(), graph_compiler_info);
+  MS_LOG(WARNING) << "lzylog begin Link ";
 
   DumpActor(actor_set.get(), graph_compiler_info);
   if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) {
     SchedulerHelper::CheckActorValid(actor_set.get());
   }
 
+  MS_LOG(WARNING) << "lzylog begin Optimize ";
   Optimize(actor_set);
+  MS_LOG(WARNING) << "lzylog begin Optimize ";
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined _WIN64) && !defined(__APPLE__))
@@ -489,6 +502,8 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
 }
 
 void GraphScheduler::Schedule(const ActorSet *actor_set) {
+  MS_LOG(WARNING) << "lzylog begin Schedule ";
+
   MS_EXCEPTION_IF_NULL(actor_set);
   auto actors = SchedulerHelper::CollectActors(actor_set);
   // Schedule actors.
@@ -498,10 +513,18 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
     (void)actor_manager->Spawn(actor);
   }
 
+  MS_LOG(WARNING) << "lzylog begin Schedule 1";
 #ifdef ENABLE_RPC_ACTOR
   // Build physical connections in 'RpcNodeScheduler::Schedule()' method. This costs some time.
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Schedule(actor_set);
+  MS_LOG(WARNING) << "lzylog begin Schedule 2";
+
+  // Build network connection between local and remote cache for embedding cache prefetch actor.
+  // Schedule and Run embedding cache prefetch actor.
+  MS_EXCEPTION_IF_NULL(embedding_cache_scheduler_);
+  embedding_cache_scheduler_->Schedule();
+  MS_LOG(WARNING) << "lzylog end Schedule ";
 #endif
 }
 
@@ -735,8 +758,10 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
 
 #ifdef ENABLE_RPC_ACTOR
   // Link inter-process arrows for rpc actors.
+  MS_LOG(WARNING) << "lzylog begin link rpc";
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Link(actor_set);
+  MS_LOG(WARNING) << "lzylog end link rpc";
 #endif
 }
 
@@ -1051,17 +1076,26 @@ KernelActorPtr GraphScheduler::GenerateRpcActor(const CNodePtr &kernel, const De
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(device_context);
 #ifdef ENABLE_RPC_ACTOR
+  bool generate_mux_rpc_actor = common::AnfAlgo::HasNodeAttr(kAttrIsMuxRpcKernel, kernel) &&
+                                (common::AnfAlgo::GetNodeAttr<bool>(kernel, kAttrIsMuxRpcKernel) == true);
+
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   if (common::AnfAlgo::GetCNodeName(kernel) == kRpcSendOpName) {
-    auto send_actor =
-      std::make_shared<SendActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
-                                  debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
+    SendActorPtr send_actor =
+      generate_mux_rpc_actor
+        ? std::make_shared<MuxSendActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                         debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes)
+        : std::make_shared<SendActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                      debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
     MS_EXCEPTION_IF_NULL(send_actor);
     return send_actor;
   } else if (common::AnfAlgo::GetCNodeName(kernel) == kRpcRecvOpName) {
-    auto recv_actor =
-      std::make_shared<RecvActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
-                                  debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
+    RecvActorPtr recv_actor =
+      generate_mux_rpc_actor
+        ? std::make_shared<MuxRecvActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                         debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes)
+        : std::make_shared<RecvActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                      debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
     MS_EXCEPTION_IF_NULL(recv_actor);
     return recv_actor;
   } else {

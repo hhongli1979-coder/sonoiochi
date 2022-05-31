@@ -192,7 +192,7 @@ class Parameter(Tensor_):
     def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True):
         self.param_info = ParamInfo()
         self.init_in_server = False
-        self.cache_enable = False
+        # self.cache_enable = False
         self.name = name
         self.requires_grad = requires_grad
         self.layerwise_parallel = layerwise_parallel
@@ -442,7 +442,9 @@ class Parameter(Tensor_):
         x.is_param_ps = self.is_param_ps
         x.init_in_server = self.init_in_server
         x.cache_enable = self.cache_enable
-        x.key = _get_unique_parameter_key()
+        if x.cache_enable:
+            x.key = _get_unique_parameter_key()
+            logger.warning("lzylog clone key: "+str(x.key)+", name: "+str(x.name))
         x.requires_aggr = self.requires_aggr
         if self.cache_shape:
             x.cache_shape = self.cache_shape

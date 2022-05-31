@@ -25,6 +25,7 @@ from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, 
 from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
                                    _enable_distributed_mindrt
 from ..ops import operations as P
+from mindspore import log as logger
 
 
 def _send_data(dataset, epoch_num):
@@ -269,10 +270,14 @@ class DatasetHelper:
                 iterclass = _DatasetIterGE
             else:
                 if context.get_context("mode") == context.GRAPH_MODE:
-                    if _is_role_sched() or (_is_role_pserver() and not _enable_distributed_mindrt()):
+                    # if _is_role_sched() or _is_role_pserver():
+                    if _is_role_sched(): 
+                        logger.warning("lzylog dataset sched")
                         iterclass = _DatasetIterPSServer
-                    elif _is_role_worker() and _is_ps_mode():
-                        iterclass = _DatasetIterPSWork
+                    # elif _is_role_worker() and _is_ps_mode():
+                    # elif _is_ps_mode():
+                    #     logger.warning("lzylog dataset worker")
+                    #     iterclass = _DatasetIterPSWork
                     elif (context.get_context("device_target") == "Ascend") or \
                          (context.get_context("device_target") == "GPU"):
                         iterclass = _DatasetIterMSLoopSink
@@ -376,6 +381,7 @@ class _DatasetIter:
                     self.sink_size = dataset.__loop_size__
             create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1
                                       and context.get_context("device_target") == "Ascend")
+            logger.warning("lzylog dataset dataset iter")
             dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size,
                                                            create_data_info_queue=create_data_info_queue)
 

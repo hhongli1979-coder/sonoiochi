@@ -217,6 +217,7 @@ using mindspore::abstract::AnalysisContextPtr;
 abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
                                          const abstract::AbstractBasePtrList &args_abs, bool clear) {
   MS_LOG(DEBUG) << "AbstractAnalyze start";
+  MS_LOG(INFO) << "lzylog AbstractAnalyze start";
   auto engine = resource->engine();
   MS_EXCEPTION_IF_NULL(engine);
   if (clear || resource->is_load()) {
@@ -250,6 +251,7 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
         }
         node->set_abstract(nullptr);
         MS_LOG(DEBUG) << "Abstract of node " << node->DebugString() << " is set to nullptr";
+        // MS_LOG(WARNING) << "lzylog Abstract of node " << node->DebugString() << " is set to nullptr";
       }
     }
   }
@@ -257,6 +259,7 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
   MS_LOG(INFO) << "function call max depth: " << abstract::FunctionCallMaxDepth()
                << ", simulate call max depth: " << abstract::StackFrameMaxDepth();
   MS_LOG(DEBUG) << "AbstractAnalyze end";
+  MS_LOG(INFO) << "lzylog AbstractAnalyze end";
   return res;
 }
 
@@ -264,6 +267,7 @@ FuncGraphPtr ProgramSpecialize(const ResourcePtr &resource, const FuncGraphPtr &
                                const abstract::AnalysisContextPtr &context) {
   MS_EXCEPTION_IF_NULL(resource);
   MS_LOG(DEBUG) << "ProgramSpecialize start";
+  MS_LOG(INFO) << "lzylog ProgramSpecialize Start";
   abstract::ProgramSpecializer specializer(resource->engine());
   FuncGraphPtr result = specializer.Run(func_graph, context);
   auto manager = resource->manager();
@@ -271,6 +275,7 @@ FuncGraphPtr ProgramSpecialize(const ResourcePtr &resource, const FuncGraphPtr &
   manager->KeepRoots({result});
   specializer.SpecializeCNodeInput0FuncGraph();
   MS_LOG(DEBUG) << "ProgramSpecialize end";
+  MS_LOG(INFO) << "lzylog ProgramSpecialize End";
   return result;
 }
 
@@ -278,6 +283,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
                          const abstract::AbstractBasePtrList &args_abs) {
   MS_EXCEPTION_IF_NULL(resource);
   MS_LOG(DEBUG) << "Renormalize start";
+  MS_LOG(INFO) << "lzylog Renormalize start";
 #ifdef ENABLE_PROFILE
   double t1 = GetTime();
 #endif
@@ -293,6 +299,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
   MsProfile::StatTime("renormalize.specialize", t3 - t2);
 #endif
 
+  MS_LOG(INFO) << "lzylog Renormalize end";
   MS_LOG(DEBUG) << "Renormalize end";
 
   return ret;
@@ -1215,11 +1222,35 @@ bool DistributedSplitAction(const ResourcePtr &resource) {
   parallel::GraphSplitterPtr splitter =
     std::make_shared<parallel::GraphSplitter>(func_graph, node->rank_id(), node_role);
   MS_EXCEPTION_IF_NULL(splitter);
-  splitter->Run();
+  // splitter->Run();  // lzylog
   return true;
 }
 #endif
 
+// Really execute all enhancements pass.
+bool ExecuteEnhancementsPass(const ResourcePtr &res, const std::vector<PassItem> &passes) {
+  MS_EXCEPTION_IF_NULL(res);
+  for (const auto &pass : passes) {
+    auto ret = pass.second(res);
+    if (!ret) {
+      MS_LOG(ERROR) << "Pass running to end, failed in pass:" << pass.first;
+      return false;
+    }
+  }
+  return true;
+}
+
+bool EnhancementsAction(const ResourcePtr &resource) {
+  std::vector<PassItem> enhancements_pass;
+  // 1. Add function enhancement pass.
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  if (ps::PSContext::instance()->is_server() && ps::PSContext::instance()->cache_enable()) {
+    (void)enhancements_pass.emplace_back("add_embedding_cache", AddEmbeddingCachePass);
+  }
+#endif
+  // 2. Really execute all function enhancement pass.
+  return ExecuteEnhancementsPass(resource, enhancements_pass);
+}
 // The parallel primitive related valuenode might be partitioned so that its value changes by device,
 // that will result in a synchronization error due to different executing order.
 // Here we temporarily avoid the problem by skipping valuenode merging used by parallel related primitive,
@@ -1457,6 +1488,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }
+  // For the function enhancement pass of Function Graph, modify and enhance the Graph according to the
+  // plug-in features, such as embedding cache.
+  (void)actions.emplace_back("enhancements", EnhancementsAction);
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   (void)actions.emplace_back(std::make_pair("distribtued_split", DistributedSplitAction));

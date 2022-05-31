@@ -1294,9 +1294,13 @@ bool AnfAlgo::IsDynamicShape(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   if ((!HasNodeAttr(kAttrInputIsDynamicShape, cnode)) && (!HasNodeAttr(kAttrOutputIsDynamicShape, cnode))) {
     auto ret = IsNodeDynamicShape(node);
+    MS_LOG(WARNING) << "lzylog is dynamic shape 1: " << ret;
     MS_LOG(DEBUG) << "The Node:" << node->fullname_with_scope() << " is dynamic shape or not:" << ret;
     return ret;
   }
+  MS_LOG(WARNING) << "lzylog is dynamic shape 2: "
+                  << (GetBooleanAttr(node, kAttrInputIsDynamicShape) ||
+                      GetBooleanAttr(node, kAttrOutputIsDynamicShape));
   return GetBooleanAttr(node, kAttrInputIsDynamicShape) || GetBooleanAttr(node, kAttrOutputIsDynamicShape);
 }
 

@@ -50,6 +50,8 @@ void ReclaimOptimizer();
 bool PynativeOptPass(const ResourcePtr &resource);
 bool EliminateAdRelatedSpecialOpOptPass(const ResourcePtr &resource);
 bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph);
+// Build service-side graph for embedding distributed cache based on Parameter Server.
+bool AddEmbeddingCachePass(const ResourcePtr &resource);
 FuncGraphPtr PrimBpOptPassStep1(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource);
 FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource);
 FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource);

@@ -79,8 +79,12 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // 2. Build network connection of rpc operators.
   void Initialize();
 
+  void set_batch_ids_num(size_t batch_ids_num) { batch_ids_num_ = batch_ids_num; }
+
   // Perform local cache hit analysis, prefetch the feature vector corresponding to the next batch into the cache.
   void Run();
+
+  void IncreaseGraphStep(const std::string &channel_name);
 
   // Finalize embedding cache prefetch actor and push latest embedding from local cache to remote cache.
   void Finalize();
@@ -206,6 +210,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool UpdateDeviceCache(void *indices, void *update_value, size_t indices_num, size_t cache_size,
                          size_t embedding_size, void *embedding_cache);
 
+  void AllocMemForHashTable();
+  void SetLocalIdRank();
+
   // Record sender and receiver pairs for different cache operation, server and parameter key.
   // key: cache operation(such as LookupEmbeddingCache and UpdateEmbeddingCache)
   // value: sender and receiver pairs for this kind of cache operation.
@@ -225,8 +232,13 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // Full Embedding table row num, not less than the total number of feature ids.
   size_t vocab_size_{0};
 
+  // Embedding cache size(row number of embedding cache) of device cache.
+  size_t device_cache_size_{0};
+
   // Embedding cache size(row number of embedding cache) of local host cache.
   size_t local_host_cache_size_{0};
+
+  size_t batch_ids_num_{0};
 
   // Record the hash table meta info for all embedding tables.
   std::map<std::string, HashTableInfo> hash_tables_;
@@ -255,7 +267,7 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   std::vector<std::pair<size_t, size_t>> remote_embedding_slice_bounds_;
 
   // Total server number of cluster.
-  size_t server_num_;
+  size_t server_num_{0};
 
   // The flag which indicates whether this actor is running to prefetch cache.
   std::atomic_bool running_{false};
@@ -269,6 +281,10 @@ class EmbeddingCachePrefetchActor : public ActorBase {
 
   // Dataset channel name, used in dataset switching scenarios.
   std::string channel_name_;
+
+  std::mutex channel_mutex_;
+
+  std::atomic_bool finish_init_parameter_server_{false};
 
   // Data parser condition variable for prefetching cache, used to start and synchronize intermediate state for cache
   // prefetching.
@@ -311,12 +327,15 @@ class RpcOperator {
 // Sender is used to send data to other process.
 class Sender : public RpcOperator {
  public:
-  explicit Sender(const ReceiverPtr &receiver) : server_url_(""), client_(nullptr), receiver_(receiver) {}
+  explicit Sender() : server_url_(""), client_(nullptr) {}
   ~Sender();
 
   // Send buffer to peer.
   bool Send(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
             const AddressPtrList &data_list) const;
+
+  // Set the receiver paired with the sender to get the 'from url' from the receiver.
+  void set_receiver(const ReceiverPtr &receiver) { receiver_ = receiver; }
 
   // Lookup peer receiver's route and build network connection.
   bool ConnectServer();

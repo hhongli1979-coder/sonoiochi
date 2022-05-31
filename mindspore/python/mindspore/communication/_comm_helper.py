@@ -173,6 +173,9 @@ def _not_require_collective_comm_lib():
     if device_target == "GPU":
         # Environment variable PARALLEL_EXCUTE is set by test case and
         # will be removed after Parameter Server training switches to MindRT.
+        enable = os.getenv("PARALLEL_EXCUTE") != "ms_ps" and (_is_role_sched() or _is_role_pserver())
+        logger.warning("lzylog enbale server new : "+str(enable))
+        logger.warning("lzylog enbale server new : "+str(_is_role_pserver()))
         return os.getenv("PARALLEL_EXCUTE") != "ms_ps" and (_is_role_sched() or _is_role_pserver())
     if device_target == "CPU":
         return _is_role_sched()

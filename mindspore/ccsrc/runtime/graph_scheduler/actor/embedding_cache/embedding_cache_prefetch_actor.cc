@@ -70,6 +70,7 @@ std::string GenerateInterProcessEdge(const std::string &src_role, uint32_t src_r
                                      uint32_t dst_rank, const std::string &cache_operation, int32_t param_key) {
   std::string edge = src_role + std::to_string(src_rank) + "->" + dst_role + std::to_string(dst_rank) + "_" +
                      cache_operation + "_" + distributed::kParameterKey + std::to_string(param_key);
+  MS_LOG(WARNING) << "lzylog gene edge name: " << edge;
   return edge;
 }
 
@@ -85,31 +86,36 @@ ActorRouteTableProxyPtr CreateRouteTableProxy() {
 // When creating a sender, need to create and specify the receiver paired with it in advance.
 SendRecvPair CreateSenderReceiverPair(uint32_t worker_rank, uint32_t server_rank, const std::string &cache_operation,
                                       int32_t param_key) {
+  MS_LOG(WARNING) << "lzylog begin CreateSenderReceiverPair";
   // Create sender and receiver pair.
   ReceiverPtr receiver = std::make_shared<Receiver>();
-  SenderPtr sender = std::make_shared<Sender>(receiver);
+  MS_EXCEPTION_IF_NULL(receiver);
+  SenderPtr sender = std::make_shared<Sender>();
+  MS_EXCEPTION_IF_NULL(sender);
+  sender->set_receiver(receiver);
 
   // Set inter process edge
-  receiver->set_inter_process_edge_name(GenerateInterProcessEdge(distributed::kEnvRoleOfServer, server_rank,
+  receiver->set_inter_process_edge_name(GenerateInterProcessEdge(distributed::kEnvRoleOfPServer, server_rank,
                                                                  distributed::kEnvRoleOfWorker, worker_rank,
                                                                  cache_operation, param_key));
   sender->set_inter_process_edge_name(GenerateInterProcessEdge(distributed::kEnvRoleOfWorker, worker_rank,
-                                                               distributed::kEnvRoleOfServer, server_rank,
+                                                               distributed::kEnvRoleOfPServer, server_rank,
                                                                distributed::kLookupEmbeddingCache, param_key));
 
   // Set route table proxy.
   receiver->set_actor_route_table_proxy(CreateRouteTableProxy());
   sender->set_actor_route_table_proxy(CreateRouteTableProxy());
 
+  MS_LOG(WARNING) << "lzylog end CreateSenderReceiverPair";
   return std::make_pair(sender, receiver);
 }
 
 // Get cache operation service id which is used to decide which set of cache services to request.
 // The server side executes the corresponding service according to this id.
-int64_t GetCacheOpsServiceId(const std::string &cache_operation, int32_t param_key) {
-  static mindspore::HashMap<std::string, int64_t> cache_ops_to_index;
+int32_t GetCacheOpsServiceId(const std::string &cache_operation, int32_t param_key) {
+  static mindspore::HashMap<std::string, int32_t> cache_ops_to_index;
   if (cache_ops_to_index.empty()) {
-    int64_t cnt = 0;
+    int32_t cnt = 0;
     for (const auto &cache_op : distributed::kEmbeddingCacheOps) {
       cache_ops_to_index[cache_op] = cnt++;
     }
@@ -120,7 +126,7 @@ int64_t GetCacheOpsServiceId(const std::string &cache_operation, int32_t param_k
     MS_LOG(EXCEPTION) << "Can not find index for cache operation: " << cache_operation;
   }
 
-  int64_t id = SizeToLong(distributed::kEmbeddingCacheOps.size()) * IntToLong(param_key) + iter->second;
+  int32_t id = SizeToInt(distributed::kEmbeddingCacheOps.size()) * param_key + iter->second;
   return id;
 }
 
@@ -167,15 +173,83 @@ bool MemcpyDeviceToHostAsync(void *dst, const void *src, size_t size, const Devi
 
 void EmbeddingCachePrefetchActor::Initialize() {
   MS_EXCEPTION_IF_NULL(device_context_);
+  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize";
   if (!device_context_->CreateStream(&stream_id_)) {
     MS_LOG(EXCEPTION) << "Create stream failed.";
   }
 
+  // Note: replace by new ps cache manager struct.
+  hash_tables_ = ps::ps_cache_instance.hash_tables();
+  device_cache_size_ = ps::ps_cache_instance.vocab_cache_size();
+  local_host_cache_size_ = ps::ps_cache_instance.host_vocab_cache_size();
+
+  embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_ids_num_, device_cache_size_);
+  MS_EXCEPTION_IF_NULL(embedding_device_cache_);
+  embedding_host_cache_ = std::make_shared<EmbeddingHostCache>(batch_ids_num_, local_host_cache_size_);
+  MS_EXCEPTION_IF_NULL(embedding_host_cache_);
+
+  AllocMemForHashTable();
+  SetLocalIdRank();
+  GetRemoteEmbeddingSliceBound();
+
+  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 1";
   BuildEmbeddingCacheLookupKernel();
+  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 2";
   BuildEmbeddingCacheUpdateKernel();
+  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 3";
 
   BuildRpcOperators();
+  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 4";
   LinkRpcOperators();
+  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 5";
+}
+
+void EmbeddingCachePrefetchActor::AllocMemForHashTable() {
+  MS_EXCEPTION_IF_NULL(device_context_);
+  size_t max_embedding_size = 0;
+  for (auto &item : hash_tables_) {
+    size_t embedding_size = item.second.embedding_size;
+    auto &device_address = item.second.device_address;
+    device_address.size = vocab_cache_size_ * embedding_size * sizeof(float);
+    auto addr = device_context_->AllocateMemory(device_address.size);
+    MS_EXCEPTION_IF_NULL(addr);
+    device_address.addr = addr;
+
+    auto &host_address = item.second.host_address;
+    auto host_hash_table_addr = std::make_unique<float[]>(host_vocab_cache_size_ * embedding_size);
+    MS_EXCEPTION_IF_NULL(host_hash_table_addr);
+    host_address = std::shared_ptr<float>(host_hash_table_addr.release(), std::default_delete<float[]>());
+    MS_EXCEPTION_IF_NULL(host_address);
+
+    max_embedding_size = (embedding_size > max_embedding_size) ? embedding_size : max_embedding_size;
+  }
+
+  MS_EXCEPTION_IF_NULL(embedding_device_cache_);
+  embedding_device_cache_->hash_swap_index_addr_ =
+    reinterpret_cast<int *>(device_context_->AllocateMemory(batch_ids_num_ * sizeof(int)));
+  MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_index_addr_);
+  embedding_device_cache_->hash_swap_value_addr_ =
+    reinterpret_cast<float *>(device_context_->AllocateMemory(max_embedding_size * batch_ids_num_ * sizeof(float)));
+  MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_value_addr_);
+}
+
+void EmbeddingCachePrefetchActor::SetLocalIdRank() {
+  auto worker_num = PSContext::instance()->worker_num();
+  if (worker_num == 0) {
+    return;
+  }
+
+  auto local_shard_size = FloatToInt(std::ceil(SizeToFloat(vocab_size_) / worker_num));
+  local_embedding_slice_bounds_.first = local_shard_size * rank_id_;
+  local_embedding_slice_bounds_.second =
+    std::min(local_embedding_slice_bounds_.first + local_shard_size, SizeToInt(vocab_size_));
+  local_device_cache_bounds_.first = SizeToInt(vocab_cache_size_) * rank_id_;
+  local_device_cache_bounds_.second = local_device_cache_bounds_.first + SizeToInt(vocab_cache_size_);
+  MS_LOG(INFO) << "Worker num:" << worker_num << ", rank id:" << rank_id_
+               << ", id begin:" << local_embedding_slice_bounds_.first
+               << ", id end:" << local_embedding_slice_bounds_.second
+               << ", cache indices begin: " << local_device_cache_bounds_.first
+               << ", cache indices end: " << local_device_cache_bounds_.second;
 }
 
 void EmbeddingCachePrefetchActor::Finalize() {
@@ -325,8 +399,43 @@ bool EmbeddingCachePrefetchActor::UpdateDeviceCache(void *indices, void *update_
   return true;
 }
 
+std::string EmbeddingCachePrefetchActor::channel_name() {
+  std::lock_guard<std::mutex> locker(channel_mutex_);
+  return channel_name_;
+}
+
+void EmbeddingCachePrefetchActor::set_channel_name(const std::string channel_name) {
+  if (channel_name_ == channel_name) {
+    return;
+  }
+  std::lock_guard<std::mutex> locker(channel_mutex_);
+  channel_name_ = channel_name;
+}
+
+void EmbeddingCachePrefetchActor::WaitDataChannelInit() {
+  MS_LOG(INFO) << "Begin wait embedding cache data channel init.";
+  auto channel = channel_name();
+  if (channel.empty()) {
+    std::unique_lock<std::mutex> locker(data_mutex_);
+    data_parser_.wait(locker, [this] { return !channel_name_.empty() || running_ == false; });
+    if (!running_) {
+      return;
+    }
+  }
+  MS_LOG(INFO) << "End wait embedding cache data channel init.";
+}
+
+bool EmbeddingCachePrefetchActor::WaitInitParametersOnServer() {
+  // Note: cha yi ci biao
+}
+
 void EmbeddingCachePrefetchActor::Run() {
+  running_ = true;
+  if (!WaitInitParametersOnServer()) {
+  }
+
   // Note:Need to wait data channel ready.
+  WaitDataChannelInit();
 
   MS_LOG(INFO) << "Begin prefetching cache.";
   while (running_) {
@@ -401,6 +510,30 @@ bool EmbeddingCachePrefetchActor::IncreaseStep() {
     return false;
   }
   return true;
+}
+
+void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_name) {
+  if (!running_) {
+    MS_LOG(EXCEPTION) << "PS embedding cache data processing thread isn't running.";
+  }
+  if (graph_step_ >= UINT64_MAX) {
+    MS_LOG(EXCEPTION) << "The graph step(" << graph_step_ << ") will exceed the maximum value of uint64_t.";
+  }
+  if (graph_step_ == 0) {
+    MS_LOG(INFO) << "Graph running waiting embedding table init begin:" << finish_init_parameter_server_;
+    std::unique_lock<std::mutex> locker(data_mutex_);
+    data_prase_.wait(locker, [this] { return ((finish_init_parameter_server_ == true) || (running_ == false)); });
+    if (!running_) {
+      MS_LOG(EXCEPTION) << "PS embedding cache data processing thread isn't running.";
+    }
+    MS_LOG(INFO) << "Graph running waiting embedding table init end.";
+  }
+  graph_step_++;
+  set_channel_name(channel_name);
+  if (!PsDataPrefetch::GetInstance().TryWakeChannel(channel_name)) {
+    MS_LOG(EXCEPTION) << "TryWakeChannel failed, channel name: " << channel_name;
+  }
+  data_prase_.notify_one();
 }
 
 bool EmbeddingCachePrefetchActor::CountCacheMissIds(const int *batch_ids, const size_t batch_ids_num, int *hash_index) {
@@ -727,7 +860,6 @@ bool EmbeddingCachePrefetchActor::PushCacheFromDeviceToLocalHost(const HashTable
   }
 
   MS_ERROR_IF_NULL(embedding_device_cache_);
-  MS_ERROR_IF_NULL(embedding_device_cache_->cache_);
   MS_ERROR_IF_NULL(embedding_host_cache_);
 
   auto device_cache_device_to_host_index = embedding_device_cache_->device_to_host_index.get();
@@ -797,7 +929,6 @@ bool EmbeddingCachePrefetchActor::PullCacheFromLocalHostToDevice(const HashTable
   }
 
   MS_ERROR_IF_NULL(embedding_device_cache_);
-  MS_ERROR_IF_NULL(embedding_device_cache_->cache_);
   MS_ERROR_IF_NULL(embedding_host_cache_);
 
   auto host_cache_host_to_device_index = embedding_host_cache_->host_to_device_index.get();
@@ -1140,10 +1271,10 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
   std::vector<ShapeVector> shapes = {{ids_num}, {ids_num, SizeToLong(embedding_dim)}, {1}};
   std::vector<TypeId> data_types = {kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeInt64};
 
-  int64_t service_id = GetCacheOpsServiceId(cache_operation, param_key);
+  int32_t service_id = GetCacheOpsServiceId(cache_operation, param_key);
   AddressPtrList data_list = {std::make_shared<Address>(const_cast<void *>(keys), keys_len),
                               std::make_shared<Address>(const_cast<void *>(values), values_len),
-                              std::make_shared<Address>(&service_id, sizeof(int64_t))};
+                              std::make_shared<Address>(&service_id, sizeof(int32_t))};
 
   // Send data.
   return sender->Send(shapes, data_types, data_list);
@@ -1220,16 +1351,21 @@ bool EmbeddingCachePrefetchActor::RetrieveEmbeddings(
 }
 
 void EmbeddingCachePrefetchActor::BuildRpcOperators() {
+  MS_LOG(WARNING) << "lzylog begin BuildRpcOperators 1";
   // The cache operation support LookupEmbeddingCache and UpdateEmbeddingCache currently.
   for (const auto &cache_op : distributed::kEmbeddingCacheOps) {
+    MS_LOG(WARNING) << "lzylog begin BuildRpcOperators 2";
     rpc_operators_[cache_op] = std::vector<SendRecvPairList>();
+    MS_LOG(WARNING) << "lzylog begin BuildRpcOperators 3";
     rpc_operators_[cache_op].resize(server_num_);
+    MS_LOG(WARNING) << "lzylog begin BuildRpcOperators 4";
   }
 
   auto node = distributed::cluster::ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
   uint32_t worker_rank_id = node->rank_id();
 
+  MS_LOG(WARNING) << "lzylog begin BuildRpcOperators 5";
   // Create sender and receiver pairs for different cache operation, server and parameter key.
   for (auto &item : rpc_operators_) {
     const std::string &cache_op = item.first;
@@ -1248,6 +1384,7 @@ void EmbeddingCachePrefetchActor::BuildRpcOperators() {
       }
     }
   }
+  MS_LOG(WARNING) << "lzylog end BuildRpcOperators ";
 }
 
 void EmbeddingCachePrefetchActor::LinkRpcOperators() {
@@ -1262,6 +1399,9 @@ void EmbeddingCachePrefetchActor::LinkRpcOperators() {
       }
     }
   }
+
+  MS_LOG(WARNING) << "lzylog senders number: " << senders.size();
+  MS_LOG(WARNING) << "lzylog receivers number: " << receivers.size();
 
   // Must start server and register route table before looking up route and connecting.
   // Start servers of receiver and register route table.

@@ -43,6 +43,7 @@ void KernelActor::Init() {
   real_input_num_ = common::AnfAlgo::GetInputTensorNum(kernel_);
   kernel_info_ = dynamic_cast<KernelInfo *>(kernel_->kernel_info());
   is_dynamic_shape_ = common::AnfAlgo::IsDynamicShape(kernel_);
+  MS_LOG(WARNING) << "lzylog begin check is dynamic shape: " << is_dynamic_shape_;
 
   for (size_t i = 0; i < real_input_num_; ++i) {
     const auto &input_device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, i, false);

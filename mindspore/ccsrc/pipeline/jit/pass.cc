@@ -845,9 +845,23 @@ bool EnvironConversionPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool IsLzyCacheUsed() {
+  auto env = std::getenv("LzyCache");
+  if (env == nullptr) {
+    MS_LOG(EXCEPTION) << "lzy_log not export LzyCache";
+  }
+  auto mindrt_num = std::stoi(env);
+  MS_LOG(WARNING) << "lzy cache:" << mindrt_num;
+  if (mindrt_num > 0) {
+    return true;
+  }
+  return false;
+}
+
 // Build service-side graph for embedding distributed cache based on Parameter Server.
 bool AddEmbeddingCachePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
+  MS_LOG(WARNING) << "lzylog beigin AddEmbeddingCachePass";
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (!ps::PSContext::instance()->cache_enable() || !distributed::cluster::ClusterContext::instance()->initialized() ||
       !ps::PSContext::instance()->is_server()) {
@@ -869,22 +883,26 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
     MS_LOG(ERROR) << "Insert ps embedding cache failed.";
     return false;
   }
+  MS_LOG(WARNING) << "lzylog finish construct";
 
   // 2. Renomalize: Infer shape and Set abstract for all nodes in graph.
-  abstract::AbstractBasePtrList args_abs;
-  auto parameters = func_graph->parameters();
-  (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
-                       [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-  FuncGraphPtr new_fg = Renormalize(resource, func_graph, args_abs);
-  resource->set_func_graph(new_fg);
-  resource->set_args_abs(args_abs);
+  if (IsLzyCacheUsed()) {
+    abstract::AbstractBasePtrList args_abs;
+    auto parameters = func_graph->parameters();
+    (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
+                         [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+    FuncGraphPtr new_fg = Renormalize(resource, func_graph, args_abs);
+    resource->set_func_graph(new_fg);
+    resource->set_args_abs(args_abs);
+  }
+  MS_LOG(WARNING) << "lzylog finish add embedding cache pass";
 #endif
 
   return true;
 }
 
 std::vector<PassItem> kVmPasses = {
-  {"add_embedding_cache", AddEmbeddingCachePass},
+  // {"add_embedding_cache", AddEmbeddingCachePass},
   {"simplify_data_structures", SimplifyDataStructuresPass},
   {"opt_a", OptPassAGroup},
   {"clean_after_opta", CleanAfterOptAPass},
