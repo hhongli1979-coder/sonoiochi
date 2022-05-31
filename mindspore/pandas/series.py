@@ -179,13 +179,10 @@ class Series(PlanOpMixin):
         else:
             return copy.copy(self)
 
-    def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def mean(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         if axis is None:
             axis = 0
         axis = self._get_axis_number(axis)
-
-        if skipna is None:
-            skipna = True
 
         if level is not None:
             raise NotImplementedError("mindspore.Series.mean() does not support multiindex yet")
@@ -418,11 +415,11 @@ class Series(PlanOpMixin):
     def isnull(self):
         return self.isna()
 
-    def max(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):    
+    def max(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         result = self._qc.max(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 
-    def min(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):      
+    def min(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 

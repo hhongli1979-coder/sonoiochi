@@ -178,7 +178,7 @@ class QueryCompiler:
             return result
 
     @classmethod
-    def max(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def max(cls, input_dataframe, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         fold_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         result = input_dataframe.backend_frame.fold(fold_func)
         if is_scalar(result):
@@ -189,7 +189,7 @@ class QueryCompiler:
             return mpd.DataFrame(backend_frame=result)
 
     @classmethod
-    def min(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+    def min(cls, input_dataframe, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         fold_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         result = input_dataframe.backend_frame.fold(fold_func)
         if is_scalar(result):
