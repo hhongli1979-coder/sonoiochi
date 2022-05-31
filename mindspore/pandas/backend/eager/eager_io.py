@@ -156,17 +156,17 @@ def _partition_numpy(input_array, index, columns, output_shape):
 
 
 def from_numpy(input_array, index, columns, dtype, copy):
-    #TODO: remove the conditional after fixing all plasma and ray bugs
-    if mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
-        partitions = _partition_numpy(input_array, index, columns, mpd.config.partition_shape)
-        output_frame = EagerFrame(partitions)
-    else:
-        pandas_df = pandas.DataFrame(input_array, index=index, columns=columns, dtype=dtype, copy=copy)
-        partition = Partition.put(pandas_df, (0,0))
-        output_frame = EagerFrame(np.array([[partition]])) #single partition
+    # # TODO: remove the conditional after fixing all plasma and ray bugs
+    # if mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
+    #     partitions = _partition_numpy(input_array, index, columns, mpd.config.partition_shape)
+    #     output_frame = EagerFrame(partitions)
+    # else:
+    pandas_df = pandas.DataFrame(input_array, index=index, columns=columns, dtype=dtype, copy=copy)
+    partition = Partition.put(pandas_df, (0,0))
+    output_frame = EagerFrame(np.array([[partition]])) #single partition
 
-        #TODO: add code to figureout repartition shape
-        output_frame = output_frame.repartition(mpd.config.partition_shape)
+    #TODO: add code to figureout repartition shape
+    output_frame = output_frame.repartition(mpd.config.partition_shape)
     return output_frame
 
 

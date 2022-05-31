@@ -887,12 +887,16 @@ def test_set_index():
 
     def test_set_index_inplace(df):
         df.set_index('month', inplace=True)
+
+    def test_set_index_from_unsorted_columns(df):
+        df = df.set_index(['year', 'month'])
         return df
 
     TESTUTIL.compare(test_set_index_from_columns, create_fn=TESTUTIL.create_df_setindex)
     TESTUTIL.compare(test_set_index_all_columns, create_fn=TESTUTIL.create_df_setindex)
     TESTUTIL.compare(test_set_index_inplace, create_fn=TESTUTIL.create_df_setindex)
-
+    TESTUTIL.compare(test_set_index_from_unsorted_columns, create_fn=TESTUTIL.create_df_setindex)
+   
 def test_sort_values():
 
     def test_sort_values(df):

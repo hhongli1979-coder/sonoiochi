@@ -178,10 +178,7 @@ class EagerFrame(BaseFrame):
             try:
                 if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
                     columns_ids = all_columns.get_indexer_for(columns)
-                    columns_ids = np.array(columns_ids, dtype=np.int64)
                     columns_ids = np.sort(columns_ids)
-                    # original_columns_ids = columns_ids.copy()
-                    # columns_ids.sort()
                 elif hashable(columns):
                     all_columns_list = all_columns.to_list()
                     columns_ids = [all_columns_list.index(columns)]
@@ -198,14 +195,11 @@ class EagerFrame(BaseFrame):
 
     def get_rows(self, indices):
         all_indices = self.index_from_partitions()
-        index_ids = []
+        indices_ids = []
         try:
             if isinstance(indices, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
                 indices_ids = all_indices.get_indexer_for(indices)
-                indices_ids = np.array(indices_ids, dtype=np.int64)
                 indices_ids = np.sort(indices_ids)
-                # original_indices_ids = indices_ids.copy()
-                # indices_ids.sort()
             elif hashable(indices):
                 indices_ids = all_indices.get_indexer_for(indices)
             elif isinstance(indices, slice):
@@ -705,6 +699,10 @@ class EagerFrame(BaseFrame):
 
     def to_labels(self, column_list: list):
         extracted_columns = self.get_columns(column_list).to_pandas()
+
+        if extracted_columns.columns.to_list() != column_list:
+            extracted_columns = extracted_columns.reindex(columns=column_list)
+
         if len(column_list) == 1:
             new_labels = pandas.Index(extracted_columns.squeeze(axis=1))
         else:
