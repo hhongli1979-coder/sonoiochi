@@ -15,8 +15,9 @@
  */
 
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/tensor_slice_info.h"
-#include "base/base.h"
 #include <numeric>
+#include <functional>
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {
@@ -27,14 +28,31 @@ TensorSliceInfo::TensorSliceInfo(size_t tensor_idx, const std::vector<size_t> sh
   shape_range_start_.emplace_back(shape.size(), 0);
 }
 
-void TensorSliceInfo::UpdateSliceShapeInfo(size_t cut_value, size_t axis, const std::vector<DimRange> &range_vec) {
-  if (cut_value != range_vec.size()) {
-    // TODO
-    MS_LOG(EXCEPTION) << "The size of shape range vec should be same with cut value, but got shape range vec size: "
-                      << range_vec.size() << ", cut value: " << cut_value;
+bool TensorSliceInfo::UpdateShapeRangeAndOthers(size_t cut_value, size_t axis, bool is_depth,
+                                                std::vector<DimRange> *range_vec) {
+  MS_EXCEPTION_IF_NULL(range_vec);
+  if (cut_value < range_vec->size()) {
+    // cut num of next node is greater than current node, need aggregate
+    std::vector<DimRange> orig_range_vec = *range_vec;
+    if (!InferShapeUtils::AggregateShapeRange(orig_range_vec, orig_range_vec.size(), cut_value, range_vec, is_depth)) {
+      MS_LOG(ERROR) << "Aggregate shape range failed! Original shape range: " << orig_range_vec
+                    << ", cut_value: " << cut_value << ", is_depth: " << is_depth;
+      return false;
+    }
+  } else if (cut_value > range_vec->size()) {
+    // cut num of next node is smaller than current node, need separate
+    std::vector<DimRange> orig_range_vec = *range_vec;
+    if (!InferShapeUtils::SeparateShapeRange(orig_range_vec, orig_range_vec.size(), cut_value, range_vec, is_depth)) {
+      MS_LOG(ERROR) << "Separate shape range failed! Original shape range: " << orig_range_vec
+                    << ", cut_value: " << cut_value << ", is_depth: " << is_depth;
+      return false;
+    }
   }
-  CutShapeAndRangeStart(cut_value, axis, range_vec);
+
+  CutShapeAndRangeStart(cut_value, axis, *range_vec);
   cut_list_[axis] = cut_value;
+  is_depth_ = is_depth;
+  return true;
 }
 
 void TensorSliceInfo::CutShapeAndRangeStart(size_t cut_value, size_t axis, const std::vector<DimRange> &range_vec) {
@@ -78,6 +96,28 @@ void TensorSliceInfo::CopyShapeAndRangeStart(size_t cut_value) {
     }
   }
   shape_range_start_ = new_shape_range_start;
+}
+
+bool TensorSliceInfo::CutShapeAndRangeWithOneNode(size_t cut_value, size_t axis) {
+  if (shapes_.empty()) {
+    MS_LOG(ERROR) << "Shape in " << idx_ << "th tensor is empty.";
+    return false;
+  }
+  auto shape = shapes_[0];
+  if (axis >= shape.size()) {
+    MS_LOG(ERROR) << "Axis [" << axis << "] out of range, shape size: " << shape.size();
+    return false;
+  }
+  std::vector<DimRange> range_vec;
+  if (!InferShapeUtils::ConvertShape2ShapeRange(shape[axis], cut_value, &range_vec)) {
+    MS_LOG(ERROR) << "ConvertShape2ShapeRange failed!";
+    return false;
+  }
+  if (!UpdateShapeRangeAndOthers(cut_value, axis, false, &range_vec)) {
+    MS_LOG(ERROR) << "Update " << axis << "th tensor slice shape failed!";
+    return false;
+  }
+  return true;
 }
 
 size_t TensorSliceInfo::GetCutNum() {

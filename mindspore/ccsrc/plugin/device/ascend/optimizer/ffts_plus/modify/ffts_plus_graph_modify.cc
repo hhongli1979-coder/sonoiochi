@@ -23,16 +23,8 @@
 namespace mindspore {
 namespace opt {
 void FFTSPlusGraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib) {
-  // TODO: Get ffts valid cut plan
-  HashMap<AnfNodePtr, NodeSliceInfoPtr> node_slice_info_map;
-
-  // TODO: Real Infer Shape
-  auto infer_shape = std::make_shared<InferShape>();
-  infer_shape->InferShapeForFFTSStub(graph, knowledge_lib, &node_slice_info_map);
-
-  // TODO: phonysplit/phonyconcat plan.
-  auto graph_modify = std::make_shared<GraphModify>(node_slice_info_map);
-  graph_modify->SliceGraphNodes(graph, knowledge_lib);
-};
+  auto graph_modify = std::make_shared<GraphModify>(graph, knowledge_lib);
+  graph_modify->ModifyGraph();
+}
 }  // namespace opt
 }  // namespace mindspore
