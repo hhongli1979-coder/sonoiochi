@@ -23,9 +23,9 @@ void HistogramFixedWidthKernel(int num_samples,const T *d_samples,const T *d_lev
 
   void *d_temp_storage = NULL;
   size_t temp_storage_bytes = 0;
-  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples,cuda_stream);
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples);
   cudaMalloc(&d_temp_storage, temp_storage_bytes);
-  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples,cuda_stream);  
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples);  
   cudaFree(d_temp_storage);
   return;
 }
