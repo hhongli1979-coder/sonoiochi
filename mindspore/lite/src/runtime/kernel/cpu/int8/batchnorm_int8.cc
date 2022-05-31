@@ -86,6 +86,10 @@ int BatchnormInt8CPUKernel::InitConstTensor() {
   auto s_var = variance->quant_params().front().scale;
   auto s_out = output->quant_params().front().scale;
 
+  if (batchnorm_param_->channel_ > variance->ElementsNum()) {
+    MS_LOG(ERROR) << "buffer overflow error.";
+    return RET_ERROR;
+  }
   for (int i = 0; i < batchnorm_param_->channel_; ++i) {
     float tmp = s_out * sqrt(eps + s_var * (var_ptr[i] - zp_var));
     float tmp_a = s_in / tmp;

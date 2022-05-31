@@ -19,6 +19,7 @@
 #include "schema/model_generated.h"
 #include "src/runtime/kernel_registry.h"
 #include "nnacl/fp32/reverse_fp32.h"
+#include "nnacl/errorcode.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -127,6 +128,10 @@ int ReverseCPUKernel::DoReverse(int task_id) {
     return RET_OK;
   }
   int offset = task_id * thread_sz_stride_;
+  if ((offset + thread_sz_stride_) > data_size_) {
+    MS_LOG(ERROR) << "buffer overflow error.";
+    return NNACL_BUFFER_OVERFLOW;
+  }
   auto ret = Reverse(in_ptr_ + offset, out_ptr_, thread_sz_stride_, tmp_ + offset);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ReverseRun error task_id[" << task_id << "] error_code[" << ret << "]";

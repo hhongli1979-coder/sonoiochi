@@ -393,17 +393,29 @@ int ReduceMeanPatternInt8Impl(void *cdata, int task_id, float, float) {
 void ReduceInt8CPUKernel::GetQuantArgs(size_t i) {
   MS_ASSERT(i < static_cast<size_t>(num_axes_));
   if (mode_ == static_cast<int>(schema::ReduceMode_ReduceMean)) {
+    if (i >= mean_multipliers_.size()) {
+      MS_LOG(ERROR) << "buffer overflow error.";
+      return;
+    }
     quant_arg_.mean_multiplier_ = mean_multipliers_[i]->multiplier_;
     quant_arg_.mean_left_shift_ = mean_multipliers_[i]->left_shift_;
     quant_arg_.mean_right_shift_ = mean_multipliers_[i]->right_shift_;
   }
 
   if (mode_ == static_cast<int>(schema::ReduceMode_ReduceProd)) {
+    if (i >= prod_multipliers_.size()) {
+      MS_LOG(ERROR) << "buffer overflow error.";
+      return;
+    }
     quant_arg_.prod_multiplier_ = prod_multipliers_[i]->multiplier_;
     quant_arg_.prod_left_shift_ = prod_multipliers_[i]->left_shift_;
     quant_arg_.prod_right_shift_ = prod_multipliers_[i]->right_shift_;
   }
   if (mode_ == static_cast<int>(schema::ReduceMode_ReduceSumSquare)) {
+    if (i >= sum_square_multipliers_.size()) {
+      MS_LOG(ERROR) << "buffer overflow error.";
+      return;
+    }
     quant_arg_.sum_square_multiplier_ = sum_square_multipliers_[i]->multiplier_;
     quant_arg_.sum_square_left_shift_ = sum_square_multipliers_[i]->left_shift_;
     quant_arg_.sum_square_right_shift_ = sum_square_multipliers_[i]->right_shift_;
