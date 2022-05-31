@@ -102,7 +102,8 @@ const mindspore::HashSet<std::string> sparse_op_set = {{prim::kSparseTensorDense
                                                        {prim::kCSRGather},
                                                        {prim::kCSR2COO},
                                                        {prim::kCSRDiv},
-                                                       {prim::kSparseMatrixAdd}};
+                                                       {prim::kSparseMatrixAdd},
+                                                       {prim::kCSRMM}};
 
 COMMON_EXPORT bool IsAKGSparseOP(const AnfNodePtr &cnode);
 }  // namespace mindspore
