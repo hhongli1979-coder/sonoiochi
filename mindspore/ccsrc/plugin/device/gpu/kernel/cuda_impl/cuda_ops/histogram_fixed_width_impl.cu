@@ -24,13 +24,13 @@
 template <typename T>
 CUDA_LIB_EXPORT void HistogramFixedWidthKernel(int num_samples,const T *d_samples,const T *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
 
-  // void *d_temp_storage = NULL;
+  void *d_temp_storage = nullptr;
   size_t temp_storage_bytes = 0;
   (void)cub::DeviceHistogram::HistogramRange(nullptr, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples,cuda_stream,true);
-  auto d_temp_storage = mindspore::device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(temp_storage_bytes);
-  // cudaMalloc(&d_temp_storage, temp_storage_bytes);
+  // auto d_temp_storage = mindspore::device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(temp_storage_bytes);
+  cudaMalloc(&d_temp_storage, temp_storage_bytes);
   (void)cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples,cuda_stream,true);  
-  // (void)cudaFree(d_temp_storage);
+  (void)cudaFree(d_temp_storage);
   mindspore::device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_temp_storage);
   return;
 }
