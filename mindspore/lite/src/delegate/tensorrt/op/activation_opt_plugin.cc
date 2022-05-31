@@ -83,6 +83,11 @@ int ActivationOptPlugin::RunCudaActivation(const nvinfer1::PluginTensorDesc *inp
               stream);
       break;
     }
+    case (schema::ActivationType::ActivationType_SWISH): {
+      Swish(static_cast<const float *>(inputs[0]), static_cast<float *>(outputs[0]), GetDimsVolume(inputDesc[0].dims),
+            stream);
+      break;
+    }
     case (schema::ActivationType::ActivationType_GELU): {
       Gelu(static_cast<const float *>(inputs[0]), static_cast<float *>(outputs[0]), GetDimsVolume(inputDesc[0].dims),
            stream);
