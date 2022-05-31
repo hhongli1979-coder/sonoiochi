@@ -16,17 +16,10 @@
 
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 #include <cub/cub.cuh>  
-#include <stdio.h>
-#include <cuda_runtime_api.h>
-#include <cuda_runtime.h>  
 #include "include/cuda_fp16.h"
 
 template <typename T>
 void HistogramFixedWidthKernel(int num_samples,const T *d_samples,const T *d_levels,int32_t *d_histogram,int64_t num_levels,cudaStream_t cuda_stream) {
-  printf("cuda input value:");
-  printf("%f",static_cast<double>(d_samples[0]));
-  for(int i=0;i<num_samples;i++)
-    printf("%f",static_cast<double>(d_samples[i]));
 
   void *d_temp_storage = NULL;
   size_t temp_storage_bytes = 0;
