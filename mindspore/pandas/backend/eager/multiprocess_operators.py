@@ -75,13 +75,19 @@ def injective_map(partitions, cond_partitions, other, inj_func, is_scalar):
                 if fid in input_futures:
                     part = input_futures[fid]
                     if is_scalar:
+                        # Use case: partitions = df or series, other = scalar
                         output_part = part.apply(inj_func_id, other)
-                    elif other.shape[1] > 1:
+                    elif partitions.shape == other.shape:
+                        # Use case: partitions = df or series, other = same data type 
                         coord = part.coord
                         output_part = part.apply(inj_func_id, other[coord].data_id)
-                    else:
+                    elif partitions.shape[0] == other.shape[0] and len(other.shape) > 1 and other.shape[1] == 1: 
+                        # Use case: partitions = df, other = series 
+                        # Broadcasts series across columns of dataframe 
                         coord = (part.coord[1], 0)
                         output_part = part.apply(inj_func_id, other[coord].data_id)
+                    else:
+                        raise ValueError("There are too many partitions or the partitions are misaligned.")
                     output_partitions[output_part.coord] = output_part
         return output_partitions
 
