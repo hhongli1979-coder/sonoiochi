@@ -1250,6 +1250,10 @@ bool Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
       *need_fallback =
         ((node->interpret() || IsPrimitiveCNode(node, prim::kPrimPyInterpret)) && !node->interpret_internal_type());
       group_arguments->push_back(node);
+      // the builtin function don't need to spread interpret flag
+      if (!need_fallback) {
+        node->set_interpret_internal_type(false);
+      }
     }
   }
   if (!group_arguments->empty()) {
