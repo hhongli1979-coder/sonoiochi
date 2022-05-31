@@ -87,6 +87,8 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
     return;
   }
+  bool full_batch = ParallelContext::GetInstance()->full_batch();
+  auto dev_num = g_device_manager->stage_device_num();
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<Shapes> shape_list = ExtractShape(cnode);
@@ -102,8 +104,16 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
     for (size_t j = 0; j < shape_list[0][i].size(); j++) {
       input_strategy.push_back(1);
     }
+    if (!full_batch && input_strategy.size() > 0) {
+      input_strategy[0] = dev_num;
+      auto prim = GetCNodePrimitive(node);
+      auto attrs = prim->attrs();
+      attrs["skip_redistribution"] = MakeValue<bool>(true);
+      prim->SetAttrs(attrs);
+    }
     elements.push_back(MakeValue(input_strategy));
   }
+
   ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
   cnode->AddPrimalAttr(IN_STRATEGY, strategy);
 }
@@ -330,6 +340,9 @@ bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
   auto micro1_value = GetValue<int64_t>(micro1);
   auto micro2_value = GetValue<int64_t>(micro2);
   if (micro1_value == micro2_value) {
+    if (IsPrimitiveCNode(node1, prim::kPrimStridedSlice)) {
+      return true;
+    }
     auto prim1 = GetCNodePrimitive(cnode1);
     auto prim2 = GetCNodePrimitive(cnode2);
     MS_EXCEPTION_IF_NULL(prim1);
@@ -670,7 +683,6 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
                    std::vector<AnfNodePtr> *forward_params, std::vector<AnfNodePtr> *backward_params,
                    std::vector<AnfNodePtr> *allreduce_params, const FuncGraphPtr &root) {
   std::list<ValuePtr> name_list = {};
-  auto stage_id = g_device_manager->stage_id();
   for (auto &node : root->nodes()) {
     if (!node->isa<CNode>()) {
       continue;
@@ -703,9 +715,6 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       }
     } else {
       if (cnode->HasPrimalAttr(PIPELINE_BEGIN)) {
-        if (stage_id != 0 && IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
-          continue;
-        }
         forward_start->push_back(node);
       }
       if (cnode->HasPrimalAttr(PIPELINE_END)) {
