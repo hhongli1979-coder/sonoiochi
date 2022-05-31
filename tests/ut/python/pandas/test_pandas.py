@@ -864,7 +864,12 @@ def test_set_index():
         df = df.set_index('month')
         return df
 
+    def test_set_index_all_columns(df):
+        df = df.set_index(['month', 'year', 'sale'])
+        return df
+
     TESTUTIL.compare(test_set_index_from_columns, create_fn=TESTUTIL.create_df_setindex)
+    TESTUTIL.compare(test_set_index_all_columns, create_fn=TESTUTIL.create_df_setindex)
 
 def test_sort_values():
 

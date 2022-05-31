@@ -476,25 +476,41 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
 def set_index(partitions, labels):
     partitions = apply_func_queue(partitions)
 
-    sub_labels = []
-    start = 0
-    for row_parts in partitions:
-        end = start + row_parts[0].num_rows
+    def set_index_1d():
         if labels is None:
-            sub_labels.append(pandas.RangeIndex(start, end))
+            sub_labels = pandas.RangeIndex()
         else:
-            sub_labels.append(labels[start:end])
-        start = end
+            sub_labels = labels
 
-    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
-    pending_ids = list(input_futures.keys())
-    while len(pending_ids) > 0:
-        ready_ids, pending_ids = Scheduler.wait(pending_ids)
-        for fid in ready_ids:
-            if fid in input_futures:
-                input_row, _ = input_futures[fid].coord
-                input_futures[fid].set_index(sub_labels[input_row])
+        input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+        pending_ids = list(input_futures.keys())
+        while len(pending_ids) > 0:
+            ready_ids, pending_ids = Scheduler.wait(pending_ids)
+            for fid in ready_ids:
+                if fid in input_futures:
+                    input_futures[fid].set_index(sub_labels)
 
+    def set_index_2d():
+        sub_labels = []
+        start = 0
+        for row_parts in partitions:
+            end = start + row_parts[0].num_rows
+            if labels is None:
+                sub_labels.append(pandas.RangeIndex(start, end))
+            else:
+                sub_labels.append(labels[start:end])
+            start = end
+
+        input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+        pending_ids = list(input_futures.keys())
+        while len(pending_ids) > 0:
+            ready_ids, pending_ids = Scheduler.wait(pending_ids)
+            for fid in ready_ids:
+                if fid in input_futures:
+                    input_row, _ = input_futures[fid].coord
+                    input_futures[fid].set_index(sub_labels[input_row])
+
+    set_index_1d() if partitions.shape[0] == 1 else set_index_2d()
 
 def squeeze(partitions, axis):
     partitions = apply_func_queue(partitions)
