@@ -135,6 +135,7 @@ constexpr const char kNameFloor[] = "Floor";
 constexpr const char kNameNPUGetFloatStatus[] = "NPUGetFloatStatus";
 constexpr const char kNameAssign[] = "Assign";
 constexpr const char kNameAssignAdd[] = "AssignAdd";
+constexpr const char kNameCdist[] = "Cdist";
 constexpr const char kNameAssignSub[] = "AssignSub";
 constexpr const char kNameNPUAllocFloatStatus[] = "NPUAllocFloatStatus";
 constexpr const char kNameNPUClearFloatStatus[] = "NPUClearFloatStatus";
