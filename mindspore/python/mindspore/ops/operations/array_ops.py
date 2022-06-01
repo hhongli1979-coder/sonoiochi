@@ -6097,7 +6097,7 @@ class EditDistance(Primitive):
         \end{array}\right. &
         \end{array}\right.
 
-    Where the :math:`a` indicates the hypothesis and the :math:`a` indicates the truth. For ease of understanding,
+    Where the :math:`a` indicates the hypothesis and the :math:`b` indicates the truth. For ease of understanding,
     i and j here in may be considered as lengths of a and b.
 
     Args:
