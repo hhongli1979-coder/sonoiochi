@@ -91,8 +91,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    MS_LOG(WARNING) << "input_x_ptr is"<<input_x_ptr;
-
     T* h_range_ptr = new T[2];
     cudaMemcpyAsync(h_range_ptr,input_range_ptr, 2 * sizeof(T), cudaMemcpyDeviceToHost,reinterpret_cast<cudaStream_t>(cuda_stream));
     if(h_range_ptr[0]>=h_range_ptr[1]){
@@ -120,8 +118,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     for (int64_t i = input_x_shape_.size() - 1; i >= 0; i--) {
       inputx_num_ *= input_x_shape_[i];
     }
-
-    MS_LOG(WARNING) << "d_levels_ is"<<d_levels_;
 
     // call cuda kernel
     CalHistogramFixedWidth(inputx_num_,input_x_ptr,levels_ptr,output_ptr,level_size_,reinterpret_cast<cudaStream_t>(cuda_stream));

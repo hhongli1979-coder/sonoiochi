@@ -50,6 +50,7 @@ void CalHShrinkGrad(const size_t &size, const T *dout, const T *x, const float l
                                                                                                output);
 }
 
+
 template CUDA_LIB_EXPORT void CalHShrink<half>(const size_t &size, const half *input, const float lambd, half *output,
                                                const uint32_t &device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalHShrink<float>(const size_t &size, const float *input, const float lambd,
