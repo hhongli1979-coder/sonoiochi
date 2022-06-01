@@ -378,8 +378,8 @@ class Series(PlanOpMixin):
                 ' "value" parameter must be a scalar or dict, but '
                 'you passed a "{0}"'.format(type(value).__name__)
             )
-        # if isinstance(value, DataFrame):
-        #     value = value.to_pandas()
+        if isinstance(value, Series):
+            value = value.to_pandas()
         if value is None and method is None:
             raise ValueError("must specify a fill method or value")
         if value is not None and method is not None:
