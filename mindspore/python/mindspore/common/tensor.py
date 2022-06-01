@@ -1244,7 +1244,6 @@ class Tensor(Tensor_):
               [1. 1. 1. 0.]
               [1. 1. 1. 1.]
               [0. 1. 1. 1.]]
-
              [[1. 1. 0. 0.]
               [1. 1. 1. 0.]
               [1. 1. 1. 1.]
@@ -3417,9 +3416,9 @@ class Tensor(Tensor_):
 
         Returns:
             - **s**  (Tensor) - Singular values. The shape is :math:`(*, P)`.
-            - **u**  (Tensor) - Left singular vectors. If compute_uv is False, u will be an empty tensor.
+            - **u**  (Tensor) - Left singular vectors. If compute_uv is False, u will not be returned.
               The shape is :math:`(*, M, P)`. If full_matrices is True, the shape will be :math:`(*, M, M)`.
-            - **v**  (Tensor) - Right singular vectors. If compute_uv is False, v will be an empty tensor.
+            - **v**  (Tensor) - Right singular vectors. If compute_uv is False, v will not be returned.
               The shape is :math:`(*, P, N)`. If full_matrices is True, the shape will be :math:`(*, N, N)`.
 
         Raises:
@@ -3428,7 +3427,7 @@ class Tensor(Tensor_):
             TypeError: If the type of input is not one of the following dtype: mstype.float32, mstype.float64.
 
         Supported Platforms:
-            ``GPU``
+            ``GPU`` ``CPU``
 
         Examples:
             >>> import numpy as np
@@ -3549,13 +3548,14 @@ class Tensor(Tensor_):
         where :math:`x_{i}, x_{j}` are two different row vectors in the input.
 
         Args:
-            p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
+            p (float): p value for the p-norm distance to calculate between each vector pair.
+                       :math:`p∈[0,∞]`. Default: 2.0.
 
         Returns:
-            Tensor, has the same dtype as self.
+            Tensor, has the same dtype as `self`.
 
         Raises:
-            TypeError: If dtype of Tensor is float16, float32 or float64.
+            TypeError: If dtype of Tensor is not float16, float32 or float64.
             TypeError: If `p` is not a float.
             ValueError: If `p` is a negative float.
             ValueError: If dimension of Tensor is less than 2.
@@ -4019,6 +4019,7 @@ class CSRTensor(CSRTensor_):
             validator.check_csr_tensor_shape(indptr.shape, indices.shape, values.shape, shape)
             validator.check_csr_tensor_dtype(indptr.dtype, indices.dtype)
             CSRTensor_.__init__(self, indptr, indices, values, shape)
+        setattr(self, "__ms_mutable__", True)
         self.init_finished = True
 
     def __repr__(self):

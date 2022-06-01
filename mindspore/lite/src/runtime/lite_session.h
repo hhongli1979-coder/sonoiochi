@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_LITE_SESSION_H_
-#define MINDSPORE_LITE_SRC_LITE_SESSION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_LITE_SESSION_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_LITE_SESSION_H_
 
 #include <memory>
 #include <vector>
@@ -143,6 +143,7 @@ class LiteSession {
     const std::vector<kernel::KernelExec *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> &isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
   static void FreePackOpWeight(const std::vector<kernel::KernelExec *> &kernels);
+  std::string ParseWeightPath();
 
  private:
   int PreCheck(Model *model);
@@ -212,4 +213,4 @@ class LiteSession {
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_LITE_SESSION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_LITE_SESSION_H_

@@ -813,6 +813,29 @@ mindspore.Tensor
         - **ValueError** - `axis` 不在[-1, ndim]范围内。
         - **ValueError** - `depth` 小于0。
 
+    .. py:method:: pdist(p=2.0)
+
+        计算此Tensor中每对行向量之间的p-范数距离。如果此Tensor的shape为 :math:`(N, M)`，那么输出就是一个shape为 :math:`(N * (N - 1) / 2,)` 的Tensor。
+        如果此Tensor的shape为 :math:`(*B, N, M)`，那么输出就是一个shape为 :math:`(*B, N * (N - 1) / 2)` 的Tensor。其中 :math:`*B` 表示批处理大小，可以是多维度。
+
+        .. math::
+                y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p}
+
+        **参数：**
+
+        - **p** (float) - p-范数距离的p值，:math:`p∈[0，∞]`。默认值:2.0。
+
+        **返回：**
+
+        Tensor，类型与 `self` 一致。
+
+        **异常：**
+
+        - **TypeError** -  `self` 的数据类型不是float16，float32，float64。
+        - **TypeError** - `p` 不是float。
+        - **ValueError** - `p` 是负数。
+        - **ValueError** - `self` 的维度小于2。
+
     .. py:method:: pow(power)
 
         计算Tensor中每个元素的 `power` 次幂。
@@ -1077,8 +1100,8 @@ mindspore.Tensor
         **返回：**
 
         - **s** (Tensor) - 奇异值。shape为 :math:`(*, P)`。
-        - **u** (Tensor) - 左奇异向量。如果compute_uv为False，该值为空Tensor。shape为 :math:`(*, M, P)` 。如果full_matrices为true，则shape为 :math:`(*, M, M)` 。
-        - **v** (Tensor) - 右奇异向量。如果compute_uv为False，该值为空Tensor。shape为 :math:`(*, P, N)` 。如果full_matrices为true，则shape为 :math:`(*, N, N)` 。
+        - **u** (Tensor) - 左奇异向量。如果compute_uv为False，该值不会返回。shape为 :math:`(*, M, P)` 。如果full_matrices为true，则shape为 :math:`(*, M, M)` 。
+        - **v** (Tensor) - 右奇异向量。如果compute_uv为False，该值不会返回。shape为 :math:`(*, P, N)` 。如果full_matrices为true，则shape为 :math:`(*, N, N)` 。
 
         **异常：**
 
@@ -1194,7 +1217,7 @@ mindspore.Tensor
 
         根据指定的更新值和输入索引，通过最小值运算，将结果赋值到输出Tensor中。
 
-        索引的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于`input_x[indices]`的shape。有关更多详细信息，请参见下方样例。
+        索引的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于 `input_x[indices]` 的shape。有关更多详细信息，请参见下方样例。
 
         .. note::
             如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误。
@@ -1348,18 +1371,3 @@ mindspore.Tensor
 
         Tensor，具有与入参 `shape` 相同的维度。
     
-     .. py:method:: pdist(p=2.0)
-
-        计算输入中每对行向量之间的p-范数距离。
-
-        .. math::
-                y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p}
-
-        **参数：**
-
-        - **p** (float) - P -范数距离的P值，P∈[0，∞]。默认值:2.0。
-
-        **返回：**
-
-        Tensor，类型与 `x` 一致。
-

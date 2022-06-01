@@ -71,6 +71,7 @@ from .array_func import (
     scatter_max,
     scatter_min,
     scatter_div,
+    scatter_update,
     nonzero,
     space_to_batch_nd,
     range,
@@ -136,6 +137,7 @@ from .math_func import (
     log,
     log_matrix_determinant,
     matrix_determinant,
+    linspace,
     maximum,
     logaddexp,
     logaddexp2,
@@ -182,6 +184,7 @@ from .math_func import (
     exp2,
     deg2rad,
     isreal,
+    rad2deg,
 )
 from .nn_func import (
     deformable_conv2d,

@@ -68,7 +68,6 @@ if not security.enable_security():
 squeeze = P.Squeeze()
 scatter_nd_mul = P.ScatterNdMul()
 scatter_nd_max = P.ScatterNdMax()
-scatter_update = P.ScatterUpdate()
 tensor_scatter_update = P.TensorScatterUpdate()
 tensor_scatter_max = P.TensorScatterMax()
 scatter_nd_update = P.ScatterNdUpdate()
@@ -96,7 +95,7 @@ def csr_mul(x, y):
     Supported Platforms:
         ``GPU`` ``CPU``
     """
-    return _csr_ops.CSRMul()(x, y)
+    return _csr_ops.CSRMul()(x.indptr, x.indices, x.values, x.shape, y)
 
 
 def csr_div(x, y):
@@ -119,11 +118,43 @@ def csr_div(x, y):
     Supported Platforms:
         ``GPU`` ``CPU``
     """
-    return _csr_ops.CSRDiv()(x, y)
+    return _csr_ops.CSRDiv()(x.indptr, x.indices, x.values, x.shape, y)
 
 
-csr_mv = _csr_ops.CSRMV()
-csr_reduce_sum = _csr_ops.CSRReduceSum()
+def csr_mv(csr_tensor, dense):
+    """
+    Sparse matrix-vector multiplication.
+
+    Args:
+        csr_tensor (CSRTensor): Sparse CSR Tensor.
+        dense (Tensor): Dense Tensor.
+
+    Returns:
+        Dense Tensor, represents the non-zero values of the result.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+    """
+    return _csr_ops.CSRMV()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, dense)
+
+
+def csr_reduce_sum(csr_tensor, axis):
+    """
+    Reduces a dimension of a CSRTensor by summing all elements in the dimension.
+
+    Args:
+        csr_tensor (CSRTensor): Sparse CSR Tensor.
+        axis (int): Axis to be reduced.
+
+    Returns:
+        Dense Tensor, represents the non-zero values of the result.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+    """
+    return _csr_ops.CSRReduceSum()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, axis)
+
+
 csr_gather = _csr_ops.CSRGather()
 csr2coo = _csr_ops.CSR2COO()
 coo2csr = _csr_ops.COO2CSR()
@@ -905,6 +936,7 @@ tensor_operator_registry.register('index_add', P.IndexAdd)
 tensor_operator_registry.register('scatter_max', P.ScatterMax)
 tensor_operator_registry.register('scatter_min', P.ScatterMin)
 tensor_operator_registry.register('scatter_div', P.ScatterDiv)
+tensor_operator_registry.register('scatter_update', scatter_update)
 tensor_operator_registry.register('select', P.Select)
 tensor_operator_registry.register('zeros_like', P.ZerosLike)
 tensor_operator_registry.register('space_to_batch_nd', P.SpaceToBatchND)
