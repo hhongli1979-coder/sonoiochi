@@ -51,6 +51,16 @@ __global__ void UniformRealKernel(int seed, curandState *globalState, T *output,
 }
 
 template <typename T>
+__global__ void GammaKernel(int seed, curandState *globalState, float *alpha, int alpha_size, float *beta, int beta_size, T *output, size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    curand_init(seed, i, 0, &globalState[i]);
+    auto j = i % alpha_size;
+    output[i] = (T)curand_poisson(&globalState[i], alpha[j]);
+  }
+  return;
+}
+
+template <typename T>
 void StandardNormal(int seed, int seed2, curandState *globalState, T *output, size_t count, cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
@@ -100,6 +110,23 @@ void UniformReal(int seed, int seed2, curandState *globalState, T *output, size_
   return;
 }
 
+template <typename T>
+void Gamma(int seed, int seed2, curandState *globalState, float *alpha, int64_t alpha_size, float *beta, int64_t beta_size, T *output, size_t count,
+             cudaStream_t cuda_stream) {
+  int RNG_seed = 0;
+  std::random_device rd;
+  if (seed2 != 0) {
+    RNG_seed = seed2;
+  } else if (seed != 0) {
+    RNG_seed = seed;
+  } else {
+    RNG_seed = static_cast<int>(rd());
+  }
+  GammaKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, alpha, alpha_size, beta, beta_size, output,
+                                                                    count);
+  return;
+}
+
 template CUDA_LIB_EXPORT void StandardNormal<float>(int seed, int seed2, curandState *globalState,
                                                     float *output, size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void StandardNormal<int>(int seed, int seed2, curandState *globalState,
@@ -114,3 +141,5 @@ template CUDA_LIB_EXPORT void UniformReal<float>(int seed, int seed2, curandStat
                                                  float *output, size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void UniformReal<int>(int seed, int seed2, curandState *globalState,
                                                int *output, size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Gamma<float>(int seed, int seed2, curandState *globalState, float *alpha,
+                                             int64_t alpha_size, float *beta, int64_t beta_size, int *output, size_t count, cudaStream_t cuda_stream);

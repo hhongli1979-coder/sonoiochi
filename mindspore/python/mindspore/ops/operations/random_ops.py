@@ -288,7 +288,7 @@ class Gamma(PrimitiveWithInfer):
         ValueError: If `shape` is not a constant value.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> shape = (3, 1, 2)
