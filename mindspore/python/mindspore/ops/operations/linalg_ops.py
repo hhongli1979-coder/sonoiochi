@@ -46,7 +46,7 @@ class Svd(Primitive):
         TypeError: If the type of input is not one of the following dtype: mstype.float32, mstype.float64.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
