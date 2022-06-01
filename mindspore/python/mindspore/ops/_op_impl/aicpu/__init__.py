@@ -197,3 +197,4 @@ from .segment_min import _segment_min_aicpu
 from .segment_sum import _segment_sum_aicpu
 from .scatter_nd_max import _scatter_nd_max_aicpu
 from .conj import _conj_aicpu
+from .sparse_concat import _sparse_concat_aicpu
