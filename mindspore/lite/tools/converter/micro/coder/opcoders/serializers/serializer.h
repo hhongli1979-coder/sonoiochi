@@ -94,6 +94,23 @@ class Serializer {
   }
 
   /*
+ * Code function call to generated code, with checking the return code
+ * First parameter is the function name, the rest are the parameters of the function
+ * example:
+ *    CodeFunctionWithRet("int op", "function", "foo", "bar", "foobar", 42);
+ * the code above would produce:
+ * """
+ *    int op = function("foo", "bar", "foobar", 42)\n
+ * """
+ */
+  template <typename... PARAMETERS>
+  void CodeFunctionWithRet(const std::string &ret, const std::string &func_name, PARAMETERS... parameters) {
+    code << ret << " = " << func_name << "(";
+    GenCode(parameters...);
+    code << ")\n";
+  }
+
+  /*
    * helper function for coding
    * example:
    *    int bar[] = {1 ,3, 2};
@@ -114,6 +131,34 @@ class Serializer {
     }
     if (length > 0) {
       code << data[length - 1];
+    }
+    code << "};\n";
+  }
+
+  /*
+ * helper function for coding
+ * example:
+ *    int bar[] = {1 ,3, 2};
+ *    CodeArray("bar", bar, 3);
+ * the code above would produce:
+ *    "TensorC bar[3] = {1 ,3, 2};\n"
+ */
+  template <typename T>
+  void CodeBufferArray(const std::string &name, T *data, int length) {
+    std::string type = GetVariableTypeName<T>();
+    code << type << " " << name << "[" << length << "] = {";
+    for (int i = 0; i < length - 1; ++i) {
+      //code << data[i] << ", ";
+      if (data[i] == nullptr) {
+        code << "NULL";
+      } else {
+        std::string buffer_name = MemoryAllocator::GetInstance()->GetRuntimeAddr(data[i], true);
+        if (buffer_name.empty()) {
+          MS_LOG(ERROR) << "pointer is not allocated by the allocator";
+          exit(1);
+        }
+        code << buffer_name;
+      }
     }
     code << "};\n";
   }

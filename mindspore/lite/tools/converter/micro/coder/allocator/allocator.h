@@ -27,6 +27,7 @@
 #include "src/tensor.h"
 #include "src/common/log_adapter.h"
 #include "tools/converter/micro/coder/generator/component/component.h"
+#include "nnacl/tensor_c.h"
 
 namespace mindspore::lite::micro {
 /*
@@ -96,6 +97,8 @@ class MemoryAllocator {
     std::string type_name;
     if (std::type_index(typeid(T)) == std::type_index(typeid(Tensor *))) {
       type_name = GetTensorDataType(reinterpret_cast<Tensor *>(t)->data_type()) + "*";
+    } else if (std::type_index(typeid(T)) == std::type_index(typeid(TensorC *))) {
+      type_name = GetTensorDataType(TypeId(reinterpret_cast<TensorC *>(t)->data_type_)) + "*";
     } else {
       type_name = GetVariableTypeName<T>();
     }

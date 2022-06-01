@@ -21,62 +21,98 @@
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/parallel.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
+#include "nnacl/kernel/group_norm.h"
+#include "src/common/tensor_util.h"
+#include "nnacl/op_base.h"
 
 using mindspore::schema::PrimitiveType_GroupNormFusion;
 
 namespace mindspore::lite::micro::nnacl {
 int GroupNormFP32Coder::Init() {
-  auto gn_parameter = reinterpret_cast<GroupNormParameter *>(OperatorCoder::parameter_);
-  std::vector<int> input_shapes = input_tensor_->shape();
-  if (input_shapes.empty()) {
+//  auto gn_parameter = reinterpret_cast<GroupNormParameter *>(OperatorCoder::parameter_);
+//  std::vector<int> input_shapes = input_tensor_->shape();
+//  if (input_shapes.empty()) {
+//    return RET_ERROR;
+//  }
+//  // only NCHW is supported
+//  auto fmt = input_tensor_->format();
+//  CHECK_NOT_EQUAL_RETURN(fmt, NCHW);
+//
+//  auto in_n_dim = input_shapes.size();
+//  CHECK_LESS_RETURN(in_n_dim, 1);
+//
+//  gn_parameter->unit_ = input_tensor_->Height() * input_tensor_->Width();
+//  gn_parameter->batch_ = input_tensor_->Batch();
+//  gn_parameter->channel_ = input_tensor_->Channel();
+
+  if (input_tensors_.size() != DIMENSION_3D) {
     return RET_ERROR;
   }
-  // only NCHW is supported
-  auto fmt = input_tensor_->format();
-  CHECK_NOT_EQUAL_RETURN(fmt, NCHW);
-
-  auto in_n_dim = input_shapes.size();
-  CHECK_LESS_RETURN(in_n_dim, 1);
-
-  gn_parameter->unit_ = input_tensor_->Height() * input_tensor_->Width();
-  gn_parameter->batch_ = input_tensor_->Batch();
-  gn_parameter->channel_ = input_tensor_->Channel();
+  if (output_tensors_.size() != 1) {
+    return RET_ERROR;
+  }
+  for (size_t i = 0; i < input_tensors_.size(); i++) {
+    Tensor2TensorC(input_tensors_.at(i), &(in_[i]));
+  }
+  Tensor2TensorC(output_tensors_.at(0), &(out_[0]));
   return RET_OK;
 }
 
 int GroupNormFP32Coder::Prepare(CoderContext *const context) {
-  auto gn_parameter = reinterpret_cast<GroupNormParameter *>(parameter_);
-  int mean_var_size = gn_parameter->num_groups_ * sizeof(float);
+  if (Init() != RET_OK) {
+    MS_LOG(ERROR) << "GroupFP32Coder Init error";
+    return RET_ERROR;
+  }
+  op_ = CreateGroupNorm(parameter_, in_, input_tensors_.size(), out_, output_tensors_.size());
+  // setup batch & unit & channel
+  if (op_->resize(op_) != NNACL_OK) {
+    MS_LOG(ERROR) << "GroupNromFP32 resize failed";
+    return RET_ERROR;
+  }
+  // allocate mean and variance
+  if (op_->prepare(op_) != NNACL_OK) {
+    MS_LOG(ERROR) << "GroupNromFP32 resize failed";
+    return RET_ERROR;
+  }
+  auto param = reinterpret_cast<GroupNormParameter *>(parameter_);
+  free(param->mean_);
+  free(param->variance_);
+  int mean_var_size = param->num_groups_ * sizeof(float);
   mean_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, mean_var_size, kWorkspace));
   MS_CHECK_PTR(mean_);
   variance_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, mean_var_size, kWorkspace));
   MS_CHECK_PTR(variance_);
+  param->mean_ = mean_;
+  param->variance_ = variance_;
   return RET_OK;
 }
 
 int GroupNormFP32Coder::DoCode(CoderContext *const context) {
   // attribute
   auto gn_parameter = reinterpret_cast<GroupNormParameter *>(parameter_);
-  if (Init() != RET_OK) {
-    MS_LOG(ERROR) << "GroupFP32Coder Init error";
-    return RET_ERROR;
-  }
-  MS_CHECK_TRUE(input_tensors_.size() == DIMENSION_3D, "inputs size is not equal to three");
-  Tensor *scale_tensor = input_tensors_.at(kWeightIndex);
-  Tensor *offset_tensor = input_tensors_.at(kBiasIndex);
-  MS_CHECK_PTR(scale_tensor);
-  MS_CHECK_PTR(offset_tensor);
+//  if (Init() != RET_OK) {
+//    MS_LOG(ERROR) << "GroupFP32Coder Init error";
+//    return RET_ERROR;
+//  }
+//  MS_CHECK_TRUE(input_tensors_.size() == DIMENSION_3D, "inputs size is not equal to three");
+//  Tensor *scale_tensor = input_tensors_.at(kWeightIndex);
+//  Tensor *offset_tensor = input_tensors_.at(kBiasIndex);
+//  MS_CHECK_PTR(scale_tensor);
+//  MS_CHECK_PTR(offset_tensor);
   Collect(context,
           {
-            "nnacl/fp32/group_norm_fp32.h",
+            "nnacl/kernel/group_norm.h",
           },
           {
-            "group_norm_fp32.c",
+            "group_norm.c",
           });
   NNaclFp32Serializer code;
-  code.CodeStruct("gn_parameter", *gn_parameter);
-  code.CodeFunction("GroupNormFp32", input_tensor_, scale_tensor, offset_tensor, mean_, variance_, "&gn_parameter",
-                    kDefaultTaskId, output_tensor_);
+  //code.CodeStruct("gn_parameter", *gn_parameter);
+  code.CodeStruct("parameter", *gn_parameter);
+  code.CodeBufferArray("inputs", in_, input_tensors_.size());
+  code.CodeBufferArray("outputs", out_, output_tensors_.size());
+  code.CodeFunctionWithRet("KernelBase * gn_op",  "CreateExp", "&parameter", "&inputs", input_tensors_.size(), "&outputs", output_tensors_.size());
+  code.CodeFunction("gn_op.compute", "gn_op");
   MS_LOG(INFO) << "GroupNormFp32Code has been called";
   context->AppendCode(code.str());
   return lite::RET_OK;
