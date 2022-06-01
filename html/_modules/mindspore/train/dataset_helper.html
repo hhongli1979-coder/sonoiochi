@@ -1,0 +1,766 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.train.dataset_helper &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.train.dataset_helper</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.train.dataset_helper</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Dataset help for minddata dataset&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">math</span>
+
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.dtype</span> <span class="kn">import</span> <span class="n">pytype_to_dtype</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.api</span> <span class="kn">import</span> <span class="n">_cell_graph_executor</span>
+<span class="kn">from</span> <span class="nn">mindspore.dataset.engine</span> <span class="kn">import</span> <span class="n">offload</span>
+<span class="kn">from</span> <span class="nn">..</span> <span class="kn">import</span> <span class="n">context</span><span class="p">,</span> <span class="n">nn</span>
+<span class="kn">from</span> <span class="nn">._utils</span> <span class="kn">import</span> <span class="n">_exec_datagraph</span><span class="p">,</span> <span class="n">_get_types_and_shapes</span><span class="p">,</span> <span class="n">_construct_tensor_list</span>
+<span class="kn">from</span> <span class="nn">..parallel._utils</span> <span class="kn">import</span> <span class="n">_get_device_num</span><span class="p">,</span> <span class="n">_get_global_rank</span><span class="p">,</span> <span class="n">_need_to_full</span><span class="p">,</span> <span class="n">_to_full_shapes</span><span class="p">,</span> <span class="n">_get_pipeline_stages</span>
+<span class="kn">from</span> <span class="nn">..parallel._ps_context</span> <span class="kn">import</span> <span class="n">_is_role_worker</span><span class="p">,</span> <span class="n">_is_role_pserver</span><span class="p">,</span> <span class="n">_is_role_sched</span><span class="p">,</span> <span class="n">_is_ps_mode</span>
+<span class="kn">from</span> <span class="nn">..ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+
+
+<span class="k">def</span> <span class="nf">_send_data</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Engine dataset to write data to tdt queue.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__has_sent__&#39;</span><span class="p">):</span>
+        <span class="n">exec_dataset</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span>
+        <span class="n">exec_dataset</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">epoch_num</span><span class="p">)</span>
+        <span class="n">dataset</span><span class="o">.</span><span class="n">__has_sent__</span> <span class="o">=</span> <span class="kc">True</span>
+
+
+<span class="k">def</span> <span class="nf">_send_data_no_flag</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Engine dataset to write data to tdt queue directly.&quot;&quot;&quot;</span>
+    <span class="n">exec_dataset</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span>
+    <span class="n">exec_dataset</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">epoch_num</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_dynamic_sink_data</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_iter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Special scenario for dataset with sink_size=1.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset_iter</span><span class="p">,</span> <span class="s2">&quot;sink_size&quot;</span><span class="p">)</span> <span class="ow">and</span> \
+       <span class="n">dataset_iter</span><span class="o">.</span><span class="n">sink_size</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> \
+       <span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">and</span> \
+       <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset_iter</span><span class="p">,</span> <span class="s2">&quot;sink_count&quot;</span><span class="p">)</span> <span class="ow">and</span> \
+       <span class="n">dataset_iter</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> \
+       <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span> <span class="nf">_dynamic_sink_exception_scenario</span><span class="p">(</span><span class="n">dataset_iter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;The exception scenario for dynamic data is not applicable.&quot;&quot;&quot;</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">dataset_shapes</span> <span class="o">=</span> <span class="n">dataset_iter</span><span class="o">.</span><span class="n">types_shapes</span><span class="p">()</span>
+
+    <span class="k">if</span> <span class="n">_has_dynamic_shape</span><span class="p">(</span><span class="n">dataset_shapes</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">_is_role_worker</span><span class="p">()</span> <span class="ow">and</span> <span class="n">_is_ps_mode</span><span class="p">())</span> <span class="ow">or</span> \
+       <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span> <span class="nf">_dynamic_sink_scenario</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_iter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Special scenario with dynamic shape and sink_size=1.&quot;&quot;&quot;</span>
+    <span class="n">flag</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">_dynamic_sink_data</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_iter</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_dynamic_sink_exception_scenario</span><span class="p">(</span><span class="n">dataset_iter</span><span class="p">):</span>
+        <span class="n">flag</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">return</span> <span class="n">flag</span>
+
+
+<span class="k">class</span> <span class="nc">_DataWrapper</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Wraps the input network with a dataset which automatically fetches data with &#39;GetNext&#39; function from the</span>
+<span class="sd">    dataset channel &#39;queue_name&#39; and performs the forward computation.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">network</span><span class="p">,</span> <span class="n">dataset_types</span><span class="p">,</span> <span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">queue_name</span><span class="p">,</span> <span class="n">min_shapes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_shapes</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">_DataWrapper</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">auto_prefix</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">flags</span><span class="o">=</span><span class="n">network</span><span class="o">.</span><span class="n">get_flags</span><span class="p">())</span>
+        <span class="c1"># Also copy the flag in `network` construct</span>
+        <span class="n">flags</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">network</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="n">construct</span><span class="p">,</span> <span class="s2">&quot;_mindspore_flags&quot;</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">info</span> <span class="o">=</span> <span class="p">(</span><span class="n">dataset_types</span><span class="p">,</span> <span class="n">dataset_shapes</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_flags</span><span class="p">(</span><span class="o">**</span><span class="n">flags</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">get_next</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">GetNext</span><span class="p">(</span><span class="n">dataset_types</span><span class="p">,</span> <span class="n">dataset_shapes</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">dataset_types</span><span class="p">),</span> <span class="n">queue_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">min_shapes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">max_shapes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;min_shapes&quot;</span><span class="p">,</span> <span class="n">min_shapes</span><span class="p">,</span> <span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">])</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;max_shapes&quot;</span><span class="p">,</span> <span class="n">max_shapes</span><span class="p">,</span> <span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">])</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">get_next</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;min_shapes&quot;</span><span class="p">,</span> <span class="n">min_shapes</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">get_next</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;max_shapes&quot;</span><span class="p">,</span> <span class="n">max_shapes</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="n">network</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">outputs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_next</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">network</span><span class="p">(</span><span class="o">*</span><span class="n">outputs</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_generate_dataset_sink_mode_net</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">dataset_types</span><span class="p">,</span> <span class="n">queue_name</span><span class="p">,</span>
+                                    <span class="n">min_shapes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_shapes</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">_DataWrapper</span><span class="p">):</span>
+        <span class="n">network</span> <span class="o">=</span> <span class="n">_DataWrapper</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">dataset_types</span><span class="p">,</span> <span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">queue_name</span><span class="p">,</span> <span class="n">min_shapes</span><span class="p">,</span> <span class="n">max_shapes</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">network</span>
+
+
+<span class="k">def</span> <span class="nf">_has_dynamic_shape</span><span class="p">(</span><span class="n">dataset_shapes</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">dataset_shapes</span><span class="p">:</span>
+        <span class="k">if</span> <span class="o">-</span><span class="mi">1</span> <span class="ow">in</span> <span class="n">shape</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span> <span class="nf">_generate_network_with_dataset</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">queue_name</span><span class="p">):</span>
+    <span class="n">dataset_types</span><span class="p">,</span> <span class="n">dataset_shapes</span> <span class="o">=</span> <span class="n">dataset_helper</span><span class="o">.</span><span class="n">types_shapes</span><span class="p">()</span>
+    <span class="p">(</span><span class="n">min_shapes</span><span class="p">,</span> <span class="n">max_shapes</span><span class="p">)</span> <span class="o">=</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_has_dynamic_shape</span><span class="p">(</span><span class="n">dataset_shapes</span><span class="p">)</span> \
+        <span class="k">else</span> <span class="n">dataset_helper</span><span class="o">.</span><span class="n">dynamic_min_max_shapes</span><span class="p">()</span>
+    <span class="n">network</span> <span class="o">=</span> <span class="n">_generate_dataset_sink_mode_net</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">dataset_types</span><span class="p">,</span>
+                                              <span class="n">queue_name</span><span class="p">,</span> <span class="n">min_shapes</span><span class="p">,</span> <span class="n">max_shapes</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">network</span>
+
+
+<span class="k">class</span> <span class="nc">_DatasetAux</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">__deepcopy__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memodict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span> <span class="nf">_get_dataset_aux</span><span class="p">(</span><span class="n">dataset</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__network_aux__&#39;</span><span class="p">):</span>
+        <span class="n">dataset</span><span class="o">.</span><span class="n">__network_aux__</span> <span class="o">=</span> <span class="n">_DatasetAux</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__network_aux__</span>
+
+
+<div class="viewcode-block" id="connect_network_with_dataset"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.connect_network_with_dataset.html#mindspore.connect_network_with_dataset">[docs]</a><span class="k">def</span> <span class="nf">connect_network_with_dataset</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">dataset_helper</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Connect the `network` with dataset in `dataset_helper`.</span>
+
+<span class="sd">    This function wraps the input network with &#39;GetNext&#39; so that the data can be fetched automatically from the</span>
+<span class="sd">    data channel corresponding to the &#39;queue_name&#39; and passed to the input network during forward computation.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        In the case of running the network on Ascend/GPU in graph mode, this function will wrap the input network with</span>
+<span class="sd">        &#39;GetNext&#39;, in other cases, the input network will be returned with no change.</span>
+<span class="sd">        The &#39;GetNext&#39; is required to get data only in sink mode, so this function is not applicable to no-sink mode.</span>
+<span class="sd">        when dataset_helper&#39;s dataset_sink_mode is True, it can only be connected to one network.</span>
+<span class="sd">    Args:</span>
+<span class="sd">        network (Cell): The training network for dataset.</span>
+<span class="sd">        dataset_helper (DatasetHelper): A class to process the MindData dataset, it provides the type, shape and queue</span>
+<span class="sd">            name of the dataset to wrap the `GetNext`.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Cell, a new network wrapped with &#39;GetNext&#39; in the case of running the task on Ascend in graph mode, otherwise</span>
+<span class="sd">        it is the input network.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError: If the API was not called in dataset sink mode.</span>
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import DatasetHelper</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import DatasetHelper, nn, connect_network_with_dataset</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import dataset as ds</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; data = {&quot;x&quot;: np.float32(np.random.rand(64, 10)), &quot;y&quot;: np.random.randint(0, 5, (64,))}</span>
+<span class="sd">        &gt;&gt;&gt; train_dataset = ds.NumpySlicesDataset(data=data).batch(32)</span>
+<span class="sd">        &gt;&gt;&gt; dataset_helper = DatasetHelper(train_dataset, dataset_sink_mode=True)</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.Dense(10, 5)</span>
+<span class="sd">        &gt;&gt;&gt; net_with_get_next = connect_network_with_dataset(net, dataset_helper)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">dataset_iter</span> <span class="o">=</span> <span class="n">dataset_helper</span><span class="o">.</span><span class="n">iter</span>
+    <span class="n">dataset</span> <span class="o">=</span> <span class="n">dataset_iter</span><span class="o">.</span><span class="n">dataset</span>
+    <span class="n">aux</span> <span class="o">=</span> <span class="n">_get_dataset_aux</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dataset_iter</span><span class="p">,</span> <span class="n">_DatasetIterNormal</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;The API &#39;connect_network_with_dataset&#39; should be called in dataset sink mode.&quot;</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">_is_role_sched</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_pserver</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">network</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">aux</span><span class="p">,</span> <span class="s1">&#39;__network__&#39;</span><span class="p">):</span>
+        <span class="n">aux</span><span class="o">.</span><span class="n">__network__</span> <span class="o">=</span> <span class="n">network</span>
+
+    <span class="k">if</span> <span class="n">aux</span><span class="o">.</span><span class="n">__network__</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">network</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The dataset has been connected to other network, please check the code.&quot;</span><span class="p">)</span>
+
+    <span class="n">queue_name</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="o">.</span><span class="n">queue_name</span>
+    <span class="k">if</span> <span class="n">_dynamic_sink_scenario</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_iter</span><span class="p">):</span>
+        <span class="n">dataset_types</span><span class="p">,</span> <span class="n">dataset_shapes</span> <span class="o">=</span> <span class="n">dataset_helper</span><span class="o">.</span><span class="n">get_data_info</span><span class="p">()</span>
+        <span class="n">dataset_types</span> <span class="o">=</span> <span class="p">[</span><span class="n">pytype_to_dtype</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">dataset_types</span><span class="p">]</span>
+
+        <span class="n">key</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">dataset_types</span><span class="p">)</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">dataset_shapes</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">aux</span><span class="p">,</span> <span class="s1">&#39;__network_manage__&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">aux</span><span class="o">.</span><span class="n">__network_manage__</span><span class="p">:</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">aux</span><span class="o">.</span><span class="n">__network_manage__</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">_need_to_full</span><span class="p">():</span>
+                <span class="n">device_num</span> <span class="o">=</span> <span class="n">_get_device_num</span><span class="p">()</span> <span class="o">//</span> <span class="n">_get_pipeline_stages</span><span class="p">()</span>
+                <span class="n">dataset_shapes</span> <span class="o">=</span> <span class="n">_to_full_shapes</span><span class="p">(</span><span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">device_num</span><span class="p">)</span>
+
+            <span class="n">network</span> <span class="o">=</span> <span class="n">_generate_dataset_sink_mode_net</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">dataset_types</span><span class="p">,</span> <span class="n">queue_name</span><span class="p">)</span>
+            <span class="n">aux</span><span class="o">.</span><span class="n">__network_manage__</span> <span class="o">=</span> <span class="n">aux</span><span class="o">.</span><span class="n">__network_manage__</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">aux</span><span class="p">,</span> <span class="s1">&#39;__network_manage__&#39;</span><span class="p">)</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">()</span>
+            <span class="n">aux</span><span class="o">.</span><span class="n">__network_manage__</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">network</span>
+        <span class="k">return</span> <span class="n">network</span>
+
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">aux</span><span class="p">,</span> <span class="s1">&#39;__sink_network__&#39;</span><span class="p">):</span>
+        <span class="n">network</span> <span class="o">=</span> <span class="n">aux</span><span class="o">.</span><span class="n">__sink_network__</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_ge&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;Ascend&quot;</span><span class="p">,</span> <span class="s2">&quot;GPU&quot;</span><span class="p">):</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">offload</span><span class="o">.</span><span class="n">check_add_offload_sink_mode</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">network</span><span class="p">)</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">_generate_network_with_dataset</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">queue_name</span><span class="p">)</span>
+            <span class="n">aux</span><span class="o">.</span><span class="n">__sink_network__</span> <span class="o">=</span> <span class="n">network</span>
+
+    <span class="k">if</span> <span class="n">_dynamic_sink_data</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_iter</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_dynamic_sink_exception_scenario</span><span class="p">(</span><span class="n">dataset_iter</span><span class="p">):</span>
+        <span class="n">dataset_helper</span><span class="o">.</span><span class="n">get_data_info</span><span class="p">()</span>
+
+    <span class="k">return</span> <span class="n">network</span></div>
+
+
+<div class="viewcode-block" id="DatasetHelper"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DatasetHelper.html#mindspore.DatasetHelper">[docs]</a><span class="k">class</span> <span class="nc">DatasetHelper</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    DatasetHelper is a class to process the MindData dataset and provides the information of dataset.</span>
+
+<span class="sd">    According to different contexts, change the iterations of dataset and use the same iteration for loop in different</span>
+<span class="sd">    contexts.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The iteration of DatasetHelper will provide one epoch data.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        dataset (Dataset): The dataset iterator. The dataset can be generated by dataset generator API in</span>
+<span class="sd">                           :class:`mindspore.dataset`, such as :class:`mindspore.dataset.ImageFolderDataset`.</span>
+<span class="sd">        dataset_sink_mode (bool): If the value is True, GetNext is employed to fetch the data at device through the</span>
+<span class="sd">                                  dataset pipeline, otherwise fetch the data at host by iterating through the dataset.</span>
+<span class="sd">                                  Default: True.</span>
+<span class="sd">        sink_size (int): Control the amount of data in each sink.</span>
+<span class="sd">                          If sink_size=-1, sink the complete dataset for each epoch.</span>
+<span class="sd">                          If sink_size&gt;0, sink sink_size data for each epoch.</span>
+<span class="sd">                          Default: -1.</span>
+<span class="sd">        epoch_num (int): The number of passes of the entire dataset to be sent. Default: 1.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import DatasetHelper, nn</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import dataset as ds</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; data = {&quot;x&quot;: np.float32(np.random.rand(64, 10)), &quot;y&quot;: np.random.randint(0, 5, (64,))}</span>
+<span class="sd">        &gt;&gt;&gt; train_dataset = ds.NumpySlicesDataset(data=data).batch(32)</span>
+<span class="sd">        &gt;&gt;&gt; set_helper = DatasetHelper(train_dataset, dataset_sink_mode=False)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.Dense(10, 5)</span>
+<span class="sd">        &gt;&gt;&gt; # Object of DatasetHelper is iterable</span>
+<span class="sd">        &gt;&gt;&gt; for next_element in set_helper:</span>
+<span class="sd">        ...     # `next_element` includes data and label, using data to run the net</span>
+<span class="sd">        ...     data = next_element[0]</span>
+<span class="sd">        ...     net(data)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">epoch_num</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_bool</span><span class="p">(</span><span class="n">dataset_sink_mode</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_is_int</span><span class="p">(</span><span class="n">sink_size</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">&lt;</span> <span class="o">-</span><span class="mi">1</span> <span class="ow">or</span> <span class="n">sink_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The &#39;sink_size&#39; must be -1 or positive, but got sink_size </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">sink_size</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+            <span class="n">sink_size</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_ge&quot;</span><span class="p">):</span>
+                <span class="n">iterclass</span> <span class="o">=</span> <span class="n">_DatasetIterGE</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">_is_role_sched</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_pserver</span><span class="p">():</span>
+                        <span class="n">iterclass</span> <span class="o">=</span> <span class="n">_DatasetIterPSServer</span>
+                    <span class="k">elif</span> <span class="n">_is_role_worker</span><span class="p">()</span> <span class="ow">and</span> <span class="n">_is_ps_mode</span><span class="p">():</span>
+                        <span class="n">iterclass</span> <span class="o">=</span> <span class="n">_DatasetIterPSWork</span>
+                    <span class="k">elif</span> <span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">)</span> <span class="ow">or</span> \
+                         <span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span><span class="p">):</span>
+                        <span class="n">iterclass</span> <span class="o">=</span> <span class="n">_DatasetIterMSLoopSink</span>
+                    <span class="k">elif</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;CPU&quot;</span><span class="p">:</span>
+                        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Currently dataset sink mode is not supported when the device &quot;</span>
+                                           <span class="s2">&quot;target is CPU, please set dataset sink mode to False.&quot;</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">iterclass</span> <span class="o">=</span> <span class="n">_DatasetIterPyNative</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">iter</span> <span class="o">=</span> <span class="n">iterclass</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">iterclass</span> <span class="o">=</span> <span class="n">_DatasetIterNormal</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">iter</span> <span class="o">=</span> <span class="n">iterclass</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">epoch_num</span><span class="o">=</span><span class="n">epoch_num</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="fm">__iter__</span><span class="p">()</span>
+
+    <span class="c1"># A temp solution for loop sink. Delete later</span>
+<div class="viewcode-block" id="DatasetHelper.types_shapes"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DatasetHelper.html#mindspore.DatasetHelper.types_shapes">[docs]</a>    <span class="k">def</span> <span class="nf">types_shapes</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the types and shapes from dataset on the current configuration.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import DatasetHelper</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; train_dataset = create_custom_dataset()</span>
+<span class="sd">            &gt;&gt;&gt; dataset_helper = DatasetHelper(train_dataset, dataset_sink_mode=True)</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; types, shapes = dataset_helper.types_shapes()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">types_shapes</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="DatasetHelper.sink_size"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DatasetHelper.html#mindspore.DatasetHelper.sink_size">[docs]</a>    <span class="k">def</span> <span class="nf">sink_size</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get sink_size for each iteration.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import DatasetHelper</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; train_dataset = create_custom_dataset()</span>
+<span class="sd">            &gt;&gt;&gt; dataset_helper = DatasetHelper(train_dataset, dataset_sink_mode=True, sink_size=-1)</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; # if sink_size==-1, then will return the full size of source dataset.</span>
+<span class="sd">            &gt;&gt;&gt; sink_size = dataset_helper.sink_size()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">get_sink_size</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="DatasetHelper.stop_send"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DatasetHelper.html#mindspore.DatasetHelper.stop_send">[docs]</a>    <span class="k">def</span> <span class="nf">stop_send</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Stop send data about data sink.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">stop_send</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="DatasetHelper.release"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DatasetHelper.html#mindspore.DatasetHelper.release">[docs]</a>    <span class="k">def</span> <span class="nf">release</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Free up resources about data sink.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">release</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="DatasetHelper.continue_send"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DatasetHelper.html#mindspore.DatasetHelper.continue_send">[docs]</a>    <span class="k">def</span> <span class="nf">continue_send</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Continue to send data to device at the beginning of epoch.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">continue_send</span><span class="p">()</span></div>
+
+    <span class="k">def</span> <span class="nf">_reset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Reset the dataset to the provided step.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">_reset</span><span class="p">(</span><span class="n">step</span><span class="p">)</span> <span class="c1"># pylint: disable=W0212</span>
+
+<div class="viewcode-block" id="DatasetHelper.get_data_info"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DatasetHelper.html#mindspore.DatasetHelper.get_data_info">[docs]</a>    <span class="k">def</span> <span class="nf">get_data_info</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        In sink mode, it returns the types and shapes of the current data.</span>
+<span class="sd">        Generally, it works in dynamic shape scenarios.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">get_data_info</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="DatasetHelper.dynamic_min_max_shapes"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DatasetHelper.html#mindspore.DatasetHelper.dynamic_min_max_shapes">[docs]</a>    <span class="k">def</span> <span class="nf">dynamic_min_max_shapes</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return the minimum and maximum data length of dynamic source dataset.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import DatasetHelper</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; train_dataset = create_custom_dataset()</span>
+<span class="sd">            &gt;&gt;&gt; # config dynamic shape</span>
+<span class="sd">            &gt;&gt;&gt; dataset.set_dynamic_columns(columns={&quot;data1&quot;: [16, None, 83], &quot;data2&quot;: [None]})</span>
+<span class="sd">            &gt;&gt;&gt; dataset_helper = DatasetHelper(train_dataset, dataset_sink_mode=True)</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; min_shapes, max_shapes = dataset_helper.dynamic_min_max_shapes()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="n">dynamic_min_max_shapes</span><span class="p">()</span></div></div>
+
+
+<span class="k">class</span> <span class="nc">_DatasetIter</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;Base iter for dataset helper&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dataset</span> <span class="o">=</span> <span class="n">dataset</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sink_size</span> <span class="o">=</span> <span class="n">sink_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_sink_count</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__transfer_dataset__&#39;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__loop_size__&#39;</span><span class="p">):</span>
+                <span class="c1"># PS mode does not support loop sink and need get the real sink size.</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_role_worker</span><span class="p">():</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">sink_size</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__loop_size__</span>
+            <span class="n">create_data_info_queue</span> <span class="o">=</span> <span class="p">(</span><span class="n">sink_size</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span> <span class="o">!=</span> <span class="mi">1</span>
+                                      <span class="ow">and</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">)</span>
+            <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span> <span class="o">=</span> <span class="n">_exec_datagraph</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sink_size</span><span class="p">,</span>
+                                                           <span class="n">create_data_info_queue</span><span class="o">=</span><span class="n">create_data_info_queue</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__no_send__&#39;</span><span class="p">):</span>
+                <span class="n">_send_data</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># if using an existed __transfer_dataset__, set the queue_name directly</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="o">.</span><span class="n">queue_name</span><span class="p">:</span>
+                <span class="n">_cell_graph_executor</span><span class="o">.</span><span class="n">set_queue_name</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="o">.</span><span class="n">queue_name</span><span class="p">)</span>
+            <span class="n">_send_data_no_flag</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">stop_send</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="o">.</span><span class="n">stop_send</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">release</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="o">.</span><span class="n">release</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">continue_send</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="o">.</span><span class="n">continue_send</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">get_data_info</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="o">.</span><span class="n">get_data_info</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_min_max_shapes</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">dynamic_min_max_shapes</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dataset_types</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_shapes</span> <span class="o">=</span> <span class="n">_get_types_and_shapes</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="p">,</span> <span class="s2">&quot;_reset&quot;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reset</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__transfer_dataset__</span><span class="o">.</span><span class="n">_reset</span>  <span class="c1"># pylint: disable=W0212</span>
+
+    <span class="k">def</span> <span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span> <span class="fm">__next__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">StopIteration</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">index</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">op</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">types_shapes</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Return the types and shapes of the dataset. The type and shape of each data in the dataset</span>
+<span class="sd">        should be consistent.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_types</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_shapes</span>
+
+    <span class="k">def</span> <span class="nf">get_sink_count</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">):</span>
+        <span class="n">sink_count</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__loop_size__&#39;</span><span class="p">):</span>
+            <span class="n">loop_size</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__loop_size__</span>
+            <span class="k">if</span> <span class="n">loop_size</span> <span class="o">&lt;=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span> <span class="ow">and</span> <span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span> <span class="o">%</span> <span class="n">loop_size</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Dataset size </span><span class="si">{</span><span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span><span class="si">}</span><span class="s2"> and &#39;sink_size&#39; </span><span class="si">{</span><span class="n">loop_size</span><span class="si">}</span><span class="s2"> &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;are not matched, dataset size should be divisible by &#39;sink_size&#39;.&quot;</span><span class="p">)</span>
+            <span class="n">sink_count</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span> <span class="o">/</span> <span class="n">loop_size</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">sink_count</span>
+
+    <span class="k">def</span> <span class="nf">get_sink_size</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;get sink_size to device&quot;&quot;&quot;</span>
+        <span class="n">sink_size</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__loop_size__&#39;</span><span class="p">):</span>
+            <span class="n">sink_size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset</span><span class="o">.</span><span class="n">__loop_size__</span>
+        <span class="k">elif</span> <span class="n">_is_role_worker</span><span class="p">()</span> <span class="ow">and</span> <span class="n">_is_ps_mode</span><span class="p">():</span>
+            <span class="c1"># PS mode does not support loop sink.</span>
+            <span class="n">sink_size</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_ge&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span> \
+                    <span class="ow">or</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sink_size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">sink_size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sink_size</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">sink_size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">sink_size</span>
+
+
+<span class="k">class</span> <span class="nc">_DatasetIterGE</span><span class="p">(</span><span class="n">_DatasetIter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Iter for GE.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_sink_count</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+        <span class="n">batch_expand_num</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="n">_need_to_full</span><span class="p">():</span>
+            <span class="n">batch_expand_num</span> <span class="o">=</span> <span class="n">_get_device_num</span><span class="p">()</span> <span class="o">//</span> <span class="n">_get_pipeline_stages</span><span class="p">()</span>
+        <span class="n">tensor_list_run</span> <span class="o">=</span> <span class="n">_construct_tensor_list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dataset_types</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">batch_expand_num</span><span class="p">)</span>
+
+        <span class="k">def</span> <span class="nf">op</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">tensor_list_run</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">op</span> <span class="o">=</span> <span class="n">op</span>
+
+
+<span class="k">class</span> <span class="nc">_DatasetIterPyNative</span><span class="p">(</span><span class="n">_DatasetIter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Iter for context (mode=PYNATIVE_MODE).&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">=</span> <span class="n">sink_size</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+
+        <span class="k">def</span> <span class="nf">op</span><span class="p">():</span>
+            <span class="k">return</span> <span class="nb">tuple</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">op</span> <span class="o">=</span> <span class="n">op</span>
+
+
+<span class="k">class</span> <span class="nc">_DatasetIterMSLoopSink</span><span class="p">(</span><span class="n">_DatasetIter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Iter for context (device_target=Ascend)&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_sink_count</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+        <span class="c1"># for self._parallel_mode equal to semi_auto_parallel or auto_parallel, and not using full_batch,</span>
+        <span class="c1"># use a complete tensor to compile, and slice tensor to run. The batch dimension of tensors for</span>
+        <span class="c1"># compile is device_number times the batch dimension of tensors for run. Now only support LoopSink.</span>
+        <span class="k">if</span> <span class="n">_need_to_full</span><span class="p">():</span>
+            <span class="n">device_num</span> <span class="o">=</span> <span class="n">_get_device_num</span><span class="p">()</span> <span class="o">//</span> <span class="n">_get_pipeline_stages</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dataset_shapes</span> <span class="o">=</span> <span class="n">_to_full_shapes</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">device_num</span><span class="p">)</span>
+
+        <span class="k">def</span> <span class="nf">op</span><span class="p">():</span>
+            <span class="k">return</span> <span class="nb">tuple</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">op</span> <span class="o">=</span> <span class="n">op</span>
+
+
+<span class="k">class</span> <span class="nc">_DatasetIterPSServer</span><span class="p">(</span><span class="n">_DatasetIter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Iter for context on MS_PSERVER or MS_SCHED&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sink_size</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">op</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="k">def</span> <span class="nf">op</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">_construct_tensor_list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dataset_types</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset_shapes</span><span class="p">,</span> <span class="n">batch_expand_num</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">op</span> <span class="o">=</span> <span class="n">op</span>
+
+
+<span class="k">class</span> <span class="nc">_DatasetIterPSWork</span><span class="p">(</span><span class="n">_DatasetIter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Iter for context on MS_WORKER&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">=</span> <span class="n">sink_size</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sink_count</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+
+        <span class="k">def</span> <span class="nf">op</span><span class="p">():</span>
+            <span class="k">return</span> <span class="nb">tuple</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">op</span> <span class="o">=</span> <span class="n">op</span>
+
+
+<span class="k">class</span> <span class="nc">_DatasetIterNormal</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;Iter for normal(non sink) mode, feed the data from host.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">epoch_num</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dataset</span> <span class="o">=</span> <span class="n">dataset</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">device_num</span> <span class="o">=</span> <span class="n">_get_device_num</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">global_rank</span> <span class="o">=</span> <span class="n">_get_global_rank</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">iter</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataset</span><span class="o">.</span><span class="n">create_tuple_iterator</span><span class="p">(</span><span class="n">num_epochs</span><span class="o">=</span><span class="n">epoch_num</span><span class="p">,</span> <span class="n">do_copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span> <span class="fm">__next__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">iter</span><span class="o">.</span><span class="fm">__next__</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">data</span>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;DatasetHelper&quot;</span><span class="p">,</span> <span class="s2">&quot;connect_network_with_dataset&quot;</span><span class="p">]</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

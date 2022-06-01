@@ -1,0 +1,980 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.ops.operations.random_ops &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.ops.operations.random_ops</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.ops.operations.random_ops</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Operators for random.&quot;&quot;&quot;</span>
+
+<span class="kn">from</span> <span class="nn">..._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span><span class="p">,</span> <span class="n">Rel</span>
+<span class="kn">from</span> <span class="nn">...common</span> <span class="kn">import</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="kn">from</span> <span class="nn">..primitive</span> <span class="kn">import</span> <span class="n">PrimitiveWithInfer</span><span class="p">,</span> <span class="n">prim_attr_register</span>
+<span class="kn">from</span> <span class="nn">.._utils</span> <span class="kn">import</span> <span class="n">get_broadcast_shape</span>
+
+
+<div class="viewcode-block" id="StandardNormal"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.StandardNormal.html#mindspore.ops.StandardNormal">[docs]</a><span class="k">class</span> <span class="nc">StandardNormal</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generates random numbers according to the standard Normal (or Gaussian) random number distribution.</span>
+
+<span class="sd">    Returns the tensor with the given shape, the random numbers in it drawn from normal distributions</span>
+<span class="sd">    whose mean is 0 and standard deviation is 1.</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        f(x)=\frac{1}{\sqrt{2 \pi}} e^{\left(-\frac{x^{2}}{2}\right)}</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): Random seed, must be non-negative. Default: 0.</span>
+<span class="sd">        seed2 (int): Random seed2, must be non-negative. Default: 0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor. The shape is the same as the input `shape`. The dtype is float32.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If neither `seed` nor `seed2` is an int.</span>
+<span class="sd">        TypeError: If `shape` is not a tuple.</span>
+<span class="sd">        ValueError: If `shape` is not a constant value.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; shape = (3, 4)</span>
+<span class="sd">        &gt;&gt;&gt; stdnormal = ops.StandardNormal(seed=2)</span>
+<span class="sd">        &gt;&gt;&gt; output = stdnormal(shape)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [[-1.3031056   0.64198005 -0.65207404 -1.767485  ]</span>
+<span class="sd">         [-0.91792876  0.6508565  -0.9098478  -0.14092612]</span>
+<span class="sd">         [ 0.7806437   1.1585592   1.9676613  -0.00440959]]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">seed2</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize StandardNormal&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed2</span><span class="p">,</span> <span class="s2">&quot;seed2&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__infer__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
+        <span class="n">shape_v</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">shape_v</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the &#39;shape&#39; cannot be None.&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span> <span class="n">shape_v</span><span class="p">,</span> <span class="p">[</span><span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">shape_i</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shape_v</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">shape_i</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;shape[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">]&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;shape&#39;</span><span class="p">:</span> <span class="n">shape_v</span><span class="p">,</span>
+            <span class="s1">&#39;dtype&#39;</span><span class="p">:</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+            <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+
+
+<div class="viewcode-block" id="StandardLaplace"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.StandardLaplace.html#mindspore.ops.StandardLaplace">[docs]</a><span class="k">class</span> <span class="nc">StandardLaplace</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generates random numbers according to the Laplace random number distribution (mean=0, lambda=1).</span>
+<span class="sd">    It is defined as:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        \text{f}(x;0,1) = \frac{1}{2}\exp(-|x|),</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): Random seed. Default: 0.</span>
+<span class="sd">        seed2 (int): Random seed2. Default: 0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor. The shape that the input &#39;shape&#39; denotes. The dtype is float32.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If neither `seed` nor `seed2` is an int.</span>
+<span class="sd">        TypeError: If `shape` is not a tuple.</span>
+<span class="sd">        ValueError: If `shape` is not a constant value.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; shape = (4, 16)</span>
+<span class="sd">        &gt;&gt;&gt; stdlaplace = ops.StandardLaplace(seed=2)</span>
+<span class="sd">        &gt;&gt;&gt; output = stdlaplace(shape)</span>
+<span class="sd">        &gt;&gt;&gt; result = output.shape</span>
+<span class="sd">        &gt;&gt;&gt; print(result)</span>
+<span class="sd">        (4, 16)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">seed2</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize StandardLaplace&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;seed&#39;</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;seed2&#39;</span><span class="p">,</span> <span class="n">seed2</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__infer__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
+        <span class="n">shape_v</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">shape_v</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the &#39;shape&#39; cannot be None.&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span> <span class="n">shape_v</span><span class="p">,</span> <span class="p">[</span><span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">shape_i</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shape_v</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">shape_i</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;shape[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">]&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;shape&#39;</span><span class="p">:</span> <span class="n">shape_v</span><span class="p">,</span>
+            <span class="s1">&#39;dtype&#39;</span><span class="p">:</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+            <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+
+
+<div class="viewcode-block" id="Gamma"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.Gamma.html#mindspore.ops.Gamma">[docs]</a><span class="k">class</span> <span class="nc">Gamma</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Produces random positive floating-point values x, distributed according to probability density function:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}}</span>
+
+<span class="sd">    .. note::</span>
+<span class="sd">        - Random seed: A set of regular random numbers can be obtained through some complex mathematical algorithms,</span>
+<span class="sd">          and the random seed is the initial value of this random number. If the random seed is the same, the random</span>
+<span class="sd">          number obtained will not change.</span>
+<span class="sd">        - Global random seed and operator-level random seed are not set: Use the default value as the random seed.</span>
+<span class="sd">        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice</span>
+<span class="sd">          with a randomly generated seed.</span>
+<span class="sd">        - Global random seed is not set, operator-level random seed is set: The default global random seed is used,</span>
+<span class="sd">          and splices with the operator-level random seed.</span>
+<span class="sd">        - Both Global random and operator-level random seed are set: The global random seed will splice with the</span>
+<span class="sd">          operator-level random seed.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): The operator-level random seed, used to generate random numbers, must be non-negative. Default: 0.</span>
+<span class="sd">        seed2 (int): The global random seed and it will combile with the operator-level random seed to determine the</span>
+<span class="sd">            final generated random number, must be non-negative. Default: 0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.</span>
+<span class="sd">        - **alpha** (Tensor) - α is the shape parameter of Gamma distribution, which mainly determines the shape of</span>
+<span class="sd">          the curve. It must be greater than 0. The data type is float32.</span>
+<span class="sd">        - **beta** (Tensor) - β is the inverse scale parameter of the Gamma distribution, which mainly determines how</span>
+<span class="sd">          steep the curve is. It must be greater than 0. The data type is float32.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor. The shape must be the broadcasted shape of Input &quot;shape&quot; and shapes of `alpha` and `beta`.</span>
+<span class="sd">        The dtype is float32.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If data type of `seed` or `seed2` is not int.</span>
+<span class="sd">        TypeError: If `alpha` or `beta` is not a Tensor.</span>
+<span class="sd">        TypeError: If data type of `alpha` or `beta` is not float32.</span>
+<span class="sd">        ValueError: If `shape` is not a constant value.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; shape = (3, 1, 2)</span>
+<span class="sd">        &gt;&gt;&gt; alpha = Tensor(np.array([[3, 4], [5, 6]]), mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; beta = Tensor(np.array([1.0]), mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; gamma = ops.Gamma(seed=3)</span>
+<span class="sd">        &gt;&gt;&gt; output = gamma(shape, alpha, beta)</span>
+<span class="sd">        &gt;&gt;&gt; result = output.shape</span>
+<span class="sd">        &gt;&gt;&gt; print(result)</span>
+<span class="sd">        (3, 2, 2)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">seed2</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Gamma&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">,</span> <span class="s1">&#39;alpha&#39;</span><span class="p">,</span> <span class="s1">&#39;beta&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed2</span><span class="p">,</span> <span class="s2">&quot;seed2&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__infer__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">beta</span><span class="p">):</span>
+        <span class="n">shape_v</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">shape_v</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the &#39;shape&#39; cannot be None.&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span> <span class="n">shape_v</span><span class="p">,</span> <span class="p">[</span><span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">shape_i</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shape_v</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">shape_i</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;shape[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">]&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;alpha&quot;</span><span class="p">,</span> <span class="n">alpha</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">],</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;beta&quot;</span><span class="p">,</span> <span class="n">beta</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">],</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">broadcast_shape</span> <span class="o">=</span> <span class="n">get_broadcast_shape</span><span class="p">(</span><span class="n">alpha</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">],</span> <span class="n">beta</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                                              <span class="n">arg_name1</span><span class="o">=</span><span class="s2">&quot;alpha&quot;</span><span class="p">,</span> <span class="n">arg_name2</span><span class="o">=</span><span class="s2">&quot;beta&quot;</span><span class="p">)</span>
+        <span class="n">broadcast_shape</span> <span class="o">=</span> <span class="n">get_broadcast_shape</span><span class="p">(</span><span class="n">broadcast_shape</span><span class="p">,</span> <span class="n">shape_v</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                                              <span class="n">arg_name1</span><span class="o">=</span><span class="s2">&quot;broadcast_alpha_beta&quot;</span><span class="p">,</span> <span class="n">arg_name2</span><span class="o">=</span><span class="s2">&quot;shape&quot;</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;shape&#39;</span><span class="p">:</span> <span class="n">broadcast_shape</span><span class="p">,</span>
+            <span class="s1">&#39;dtype&#39;</span><span class="p">:</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+            <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+
+
+<div class="viewcode-block" id="Poisson"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.Poisson.html#mindspore.ops.Poisson">[docs]</a><span class="k">class</span> <span class="nc">Poisson</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Produces random non-negative integer values i, distributed according to discrete probability function:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!},</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): Random seed, must be non-negative. Default: 0.</span>
+<span class="sd">        seed2 (int): Random seed2, must be non-negative. Default: 0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.</span>
+<span class="sd">        - **mean** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number</span>
+<span class="sd">          of occurrences of the event. It must be greater than 0. With float32 data type.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor. Its shape must be the broadcasted shape of `shape` and the shape of `mean`.</span>
+<span class="sd">        The dtype is int32.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If neither `seed` nor `seed2` is an int.</span>
+<span class="sd">        TypeError: If `shape` is not a tuple.</span>
+<span class="sd">        TypeError: If `mean` is not a Tensor whose dtype is not float32.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; shape = (4, 1)</span>
+<span class="sd">        &gt;&gt;&gt; mean = Tensor(np.array([5.0, 10.0]), mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; poisson = ops.Poisson(seed=5)</span>
+<span class="sd">        &gt;&gt;&gt; output = poisson(shape, mean)</span>
+<span class="sd">        &gt;&gt;&gt; result = output.shape</span>
+<span class="sd">        &gt;&gt;&gt; print(result)</span>
+<span class="sd">        (4, 2)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">seed2</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Poisson&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">,</span> <span class="s1">&#39;mean&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed2</span><span class="p">,</span> <span class="s2">&quot;seed2&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__infer__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">mean</span><span class="p">):</span>
+        <span class="n">shape_v</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">shape_v</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the &#39;shape&#39; cannot be None.&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span> <span class="n">shape_v</span><span class="p">,</span> <span class="p">[</span><span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">shape_i</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shape_v</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">shape_i</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;shape[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">]&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;mean&quot;</span><span class="p">,</span> <span class="n">mean</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">],</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">broadcast_shape</span> <span class="o">=</span> <span class="n">get_broadcast_shape</span><span class="p">(</span><span class="n">mean</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">],</span> <span class="n">shape_v</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">arg_name1</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">,</span> <span class="n">arg_name2</span><span class="o">=</span><span class="s2">&quot;shape&quot;</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;shape&#39;</span><span class="p">:</span> <span class="n">broadcast_shape</span><span class="p">,</span>
+            <span class="s1">&#39;dtype&#39;</span><span class="p">:</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span>
+            <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+
+
+<div class="viewcode-block" id="UniformInt"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.UniformInt.html#mindspore.ops.UniformInt">[docs]</a><span class="k">class</span> <span class="nc">UniformInt</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Produces random integer values i, uniformly distributed on the closed interval [minval, maxval), that is,</span>
+<span class="sd">    distributed according to the discrete probability function:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        \text{P}(i|a,b) = \frac{1}{b-a+1},</span>
+
+<span class="sd">    where the :math:`a` indicates the min distribution parameter,</span>
+<span class="sd">    the :math:`b` indicates the max distribution parameter.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The number in tensor minval must be strictly less than maxval at any position after broadcasting.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): Random seed, must be non-negative. Default: 0.</span>
+<span class="sd">        seed2 (int): Random seed2, must be non-negative. Default: 0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.</span>
+<span class="sd">        - **minval** (Tensor) - The distribution parameter, a.</span>
+<span class="sd">          It defines the minimum possibly generated value, with int32 data type. Only one number is supported.</span>
+<span class="sd">        - **maxval** (Tensor) - The distribution parameter, b.</span>
+<span class="sd">          It defines the maximum possibly generated value, with int32 data type. Only one number is supported.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If neither `seed` nor `seed2` is an int.</span>
+<span class="sd">        TypeError: If `shape` is not a tuple.</span>
+<span class="sd">        TypeError: If neither `minval` nor `maxval` is a Tensor.</span>
+<span class="sd">        ValueError: If `shape` is not a constant value.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor. The shape is the same as the input &#39;shape&#39;, and the data type is int32.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; shape = (2, 4)</span>
+<span class="sd">        &gt;&gt;&gt; minval = Tensor(1, mstype.int32)</span>
+<span class="sd">        &gt;&gt;&gt; maxval = Tensor(5, mstype.int32)</span>
+<span class="sd">        &gt;&gt;&gt; uniform_int = ops.UniformInt(seed=10)</span>
+<span class="sd">        &gt;&gt;&gt; output = uniform_int(shape, minval, maxval)</span>
+<span class="sd">        &gt;&gt;&gt; result = output.shape</span>
+<span class="sd">        &gt;&gt;&gt; print(result)</span>
+<span class="sd">        (2, 4)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">seed2</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize UniformInt&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">,</span> <span class="s1">&#39;minval&#39;</span><span class="p">,</span> <span class="s1">&#39;maxval&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed2</span><span class="p">,</span> <span class="s2">&quot;seed2&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__infer__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">minval</span><span class="p">,</span> <span class="n">maxval</span><span class="p">):</span>
+        <span class="n">shape_v</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">shape_v</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the &#39;shape&#39; cannot be None.&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span> <span class="n">shape_v</span><span class="p">,</span> <span class="p">[</span><span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">shape_i</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shape_v</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">shape_i</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;shape[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">]&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;minval&quot;</span><span class="p">,</span> <span class="n">minval</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">],</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;maxval&quot;</span><span class="p">,</span> <span class="n">maxval</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">],</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">minval_shape</span> <span class="o">=</span> <span class="n">minval</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span>
+        <span class="n">maxval_shape</span> <span class="o">=</span> <span class="n">maxval</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;dim of minval&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">minval_shape</span><span class="p">),</span> <span class="s1">&#39;0(scalar)&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;dim of maxval&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">maxval_shape</span><span class="p">),</span> <span class="s1">&#39;0(scalar)&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;shape&#39;</span><span class="p">:</span> <span class="n">shape_v</span><span class="p">,</span>
+            <span class="s1">&#39;dtype&#39;</span><span class="p">:</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span>
+            <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+
+
+<div class="viewcode-block" id="UniformReal"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.UniformReal.html#mindspore.ops.UniformReal">[docs]</a><span class="k">class</span> <span class="nc">UniformReal</span><span class="p">(</span><span class="n">StandardNormal</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Produces random floating-point values, uniformly distributed to the interval [0, 1).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): The operator-level random seed, used to generate random numbers, must be non-negative. Default: 0.</span>
+<span class="sd">        seed2 (int): The global random seed and it will combile with the operator-level random seed to determine the</span>
+<span class="sd">            final generated random number, must be non-negative. Default: 0.</span>
+
+<span class="sd">    .. note::</span>
+<span class="sd">        - Global random seed and operator-level random seed are not set: Use the default value as the random seed.</span>
+<span class="sd">        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice</span>
+<span class="sd">          with a randomly generated seed.</span>
+<span class="sd">        - Global random seed is not set, operator-level random seed is set: The default global random seed is used,</span>
+<span class="sd">          and splices with the operator-level random seed.</span>
+<span class="sd">        - Both Global random and operator-level random seed are set: The global random seed will splice with the</span>
+<span class="sd">          operator-level random seed.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **shape** (tuple) - The shape of tensor to be generated. Only constant value is allowed.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor. The shape that the input &#39;shape&#39; denotes. The dtype is float32.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `seed` or `seed2` is not an int.</span>
+<span class="sd">        TypeError: If `shape` is not a tuple.</span>
+<span class="sd">        ValueError: If `shape` is not a constant value.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; shape = (2, 2)</span>
+<span class="sd">        &gt;&gt;&gt; uniformreal = ops.UniformReal(seed=2)</span>
+<span class="sd">        &gt;&gt;&gt; output = uniformreal(shape)</span>
+<span class="sd">        &gt;&gt;&gt; result = output.shape</span>
+<span class="sd">        &gt;&gt;&gt; print(result)</span>
+<span class="sd">        (2, 2)</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+
+<div class="viewcode-block" id="RandomChoiceWithMask"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.RandomChoiceWithMask.html#mindspore.ops.RandomChoiceWithMask">[docs]</a><span class="k">class</span> <span class="nc">RandomChoiceWithMask</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generates a random sample as index tensor with a mask tensor from a given tensor.</span>
+
+<span class="sd">    The input must be a tensor of rank not less than 1. If its rank is greater than or equal to 2,</span>
+<span class="sd">    the first dimension specifies the number of samples.</span>
+<span class="sd">    The index tensor and the mask tensor have the fixed shapes. The index tensor denotes the index of the nonzero</span>
+<span class="sd">    sample, while the mask tensor denotes which elements in the index tensor are valid.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        count (int): Number of items expected to get and the number must be greater than 0. Default: 256.</span>
+<span class="sd">        seed (int): Random seed. Default: 0.</span>
+<span class="sd">        seed2 (int): Random seed2. Default: 0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **input_x** (Tensor[bool]) - The input tensor.</span>
+<span class="sd">          The input tensor rank must be greater than or equal to 1 and less than or equal to 5.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Two tensors, the first one is the index tensor and the other one is the mask tensor.</span>
+
+<span class="sd">        - **index** (Tensor) - The output shape is 2-D.</span>
+<span class="sd">        - **mask** (Tensor) - The output shape is 1-D.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `count` is not an int.</span>
+<span class="sd">        TypeError: If neither `seed` nor `seed2` is an int.</span>
+<span class="sd">        TypeError: If `input_x` is not a Tensor.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; rnd_choice_mask = ops.RandomChoiceWithMask()</span>
+<span class="sd">        &gt;&gt;&gt; input_x = Tensor(np.ones(shape=[240000, 4]).astype(np.bool))</span>
+<span class="sd">        &gt;&gt;&gt; output_y, output_mask = rnd_choice_mask(input_x)</span>
+<span class="sd">        &gt;&gt;&gt; result = output_y.shape</span>
+<span class="sd">        &gt;&gt;&gt; print(result)</span>
+<span class="sd">        (256, 2)</span>
+<span class="sd">        &gt;&gt;&gt; result = output_mask.shape</span>
+<span class="sd">        &gt;&gt;&gt; print(result)</span>
+<span class="sd">        (256,)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">seed2</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize RandomChoiceWithMask&quot;&quot;&quot;</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;count&quot;</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="s2">&quot;count&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;seed&#39;</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;seed2&#39;</span><span class="p">,</span> <span class="n">seed2</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x_shape</span><span class="p">):</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x_shape</span><span class="p">),</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="s2">&quot;input_x rank&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x_shape</span><span class="p">),</span> <span class="mi">5</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">LE</span><span class="p">,</span> <span class="s2">&quot;input_x rank&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">count</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">x_shape</span><span class="p">)],</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">count</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x_dtype</span><span class="p">):</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="n">x_dtype</span><span class="p">,</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">bool_</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">bool_</span></div>
+
+
+<div class="viewcode-block" id="RandomCategorical"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.RandomCategorical.html#mindspore.ops.RandomCategorical">[docs]</a><span class="k">class</span> <span class="nc">RandomCategorical</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generates random samples from a given categorical distribution tensor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,</span>
+<span class="sd">            mindspore.int32 and mindspore.int64. Default: mindspore.int64.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **logits** (Tensor) - The input tensor. 2-D Tensor with shape [batch_size, num_classes].</span>
+<span class="sd">        - **num_sample** (int) - Number of sample to be drawn. Only constant values is allowed.</span>
+<span class="sd">        - **seed** (int) - Random seed. Default: 0. Only constant values is allowed.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        - **output** (Tensor) - The output Tensor with shape [batch_size, num_samples].</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.</span>
+<span class="sd">        TypeError: If `logits` is not a Tensor.</span>
+<span class="sd">        TypeError: If neither `num_sample` nor `seed` is an int.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...   def __init__(self, num_sample):</span>
+<span class="sd">        ...     super(Net, self).__init__()</span>
+<span class="sd">        ...     self.random_categorical = ops.RandomCategorical(mindspore.int64)</span>
+<span class="sd">        ...     self.num_sample = num_sample</span>
+<span class="sd">        ...   def construct(self, logits, seed=0):</span>
+<span class="sd">        ...     return self.random_categorical(logits, self.num_sample, seed)</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; x = np.random.random((10, 5)).astype(np.float32)</span>
+<span class="sd">        &gt;&gt;&gt; net = Net(8)</span>
+<span class="sd">        &gt;&gt;&gt; output = net(Tensor(x))</span>
+<span class="sd">        &gt;&gt;&gt; result = output.shape</span>
+<span class="sd">        &gt;&gt;&gt; print(result)</span>
+<span class="sd">        (10, 8)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mstype</span><span class="o">.</span><span class="n">int64</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize RandomCategorical&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span> <span class="o">=</span> <span class="n">dtype</span>
+
+        <span class="n">valid_values</span> <span class="o">=</span> <span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int16</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_type_name</span><span class="p">(</span><span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">valid_values</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;logits&#39;</span><span class="p">,</span> <span class="s1">&#39;num_samples&#39;</span><span class="p">,</span> <span class="s1">&#39;seed&#39;</span><span class="p">],</span>
+                                <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__infer__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">logits</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="n">seed</span><span class="p">):</span>
+        <span class="n">logits_dtype</span> <span class="o">=</span> <span class="n">logits</span><span class="p">[</span><span class="s1">&#39;dtype&#39;</span><span class="p">]</span>
+        <span class="n">valid_dtypes</span> <span class="o">=</span> <span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float16</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s1">&#39;logits&#39;</span><span class="p">,</span> <span class="n">logits_dtype</span><span class="p">,</span> <span class="n">valid_dtypes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">num_samples_v</span> <span class="o">=</span> <span class="n">num_samples</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span>
+        <span class="n">seed_v</span> <span class="o">=</span> <span class="n">seed</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;num_samples&#39;</span><span class="p">,</span> <span class="n">num_samples_v</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,),</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;seed&#39;</span><span class="p">,</span> <span class="n">seed_v</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,),</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">num_samples_v</span><span class="p">,</span> <span class="s2">&quot;num_samples&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">x_shape</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">logits</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">])</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">x_shape</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the shape of &#39;logits&#39; should be 2-dimension, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">x_shape</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="n">ndim</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">x_shape</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="n">x_shape</span><span class="p">[</span><span class="n">ndim</span><span class="p">]</span> <span class="o">=</span> <span class="n">num_samples_v</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;num_samples&#39;</span><span class="p">,</span> <span class="n">num_samples_v</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;seed&#39;</span><span class="p">,</span> <span class="n">seed_v</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s1">&#39;shape&#39;</span><span class="p">:</span> <span class="p">(</span><span class="n">x_shape</span><span class="p">),</span>
+                <span class="s1">&#39;dtype&#39;</span><span class="p">:</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
+                <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="Multinomial"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.Multinomial.html#mindspore.ops.Multinomial">[docs]</a><span class="k">class</span> <span class="nc">Multinomial</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Returns a tensor sampled from the multinomial probability distribution located in the corresponding</span>
+<span class="sd">    row of tensor input.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The rows of input do not need to sum to one (in which case we use the values as weights),</span>
+<span class="sd">        but must be non-negative, finite and have a non-zero sum.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): Random seed, must be non-negative. Default: 0.</span>
+<span class="sd">        seed2 (int): Random seed2, must be non-negative. Default: 0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor[float32]) - the input tensor containing the cumsum of probabilities, must be 1 or 2</span>
+<span class="sd">          dimensions.</span>
+<span class="sd">        - **num_samples** (int32) - number of samples to draw.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor with the same rows as `x`, each row has num_samples sampled indices.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If neither `seed` nor `seed2` is an int.</span>
+<span class="sd">        TypeError: If `input` is not a Tensor whose dtype is float32.</span>
+<span class="sd">        TypeError: If dtype of `num_samples` is not int32.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``GPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor([0., 9., 4., 0.], mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; multinomial = ops.Multinomial(seed=10)</span>
+<span class="sd">        &gt;&gt;&gt; output = multinomial(x, 2)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [2 1]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">seed2</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Multinomial.&quot;&quot;&quot;</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed2</span><span class="p">,</span> <span class="s2">&quot;seed2&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;input&#39;</span><span class="p">,</span> <span class="s1">&#39;num_sample&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__infer__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">):</span>
+        <span class="n">input_shape</span> <span class="o">=</span> <span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">input_shape</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">input_shape</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the dimension of &#39;inputs&#39; must be 1 or 2, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">input_shape</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s1">&#39;inputs&#39;</span><span class="p">,</span> <span class="n">inputs</span><span class="p">[</span><span class="s1">&#39;dtype&#39;</span><span class="p">],</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">num_samples_value</span> <span class="o">=</span> <span class="n">num_samples</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">num_samples_value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the &#39;num_samples&#39; cannot be None.&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;num_samples&quot;</span><span class="p">,</span> <span class="n">num_samples_value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,),</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">num_samples_value</span><span class="p">,</span> <span class="s2">&quot;num_samples&quot;</span><span class="p">)</span>
+        <span class="n">y_shape</span> <span class="o">=</span> <span class="p">(</span><span class="n">num_samples_value</span><span class="p">,)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">input_shape</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">y_shape</span> <span class="o">=</span> <span class="p">(</span><span class="n">input_shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">num_samples_value</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;shape&quot;</span><span class="p">:</span> <span class="n">y_shape</span><span class="p">,</span>
+            <span class="s2">&quot;dtype&quot;</span><span class="p">:</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span>
+            <span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+
+
+<div class="viewcode-block" id="UniformCandidateSampler"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.UniformCandidateSampler.html#mindspore.ops.UniformCandidateSampler">[docs]</a><span class="k">class</span> <span class="nc">UniformCandidateSampler</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Uniform candidate sampler.</span>
+
+<span class="sd">    This function samples a set of classes(sampled_candidates) from [0, range_max-1] based on uniform distribution.</span>
+<span class="sd">    If unique=True, candidates are drawn without replacement, else unique=False with replacement.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_true (int): The number of target classes in each training example.</span>
+<span class="sd">        num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape</span>
+<span class="sd">            of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.</span>
+<span class="sd">        unique (bool): Whether all sampled classes in a batch are unique.</span>
+<span class="sd">        range_max (int): The number of possible classes, must be non-negative.</span>
+<span class="sd">        seed (int): Used for random number generation, must be non-negative. If seed has a value of 0,</span>
+<span class="sd">            the seed will be replaced with a randomly generated value. Default: 0.</span>
+<span class="sd">        remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **true_classes** (Tensor) - A Tensor. The target classes with a Tensor shape of (batch_size, num_true).</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        - **sampled_candidates** (Tensor) - The sampled_candidates is independent of the true classes.</span>
+<span class="sd">          Shape: (num_sampled, ).</span>
+<span class="sd">        - **true_expected_count** (Tensor) - The expected counts under the sampling distribution of each</span>
+<span class="sd">          of true_classes. Shape: (batch_size, num_true).</span>
+<span class="sd">        - **sampled_expected_count** (Tensor) - The expected counts under the sampling distribution of</span>
+<span class="sd">          each of sampled_candidates. Shape: (num_sampled, ).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If neither `num_true` nor `num_sampled` is an int.</span>
+<span class="sd">        TypeError: If neither `unique` nor `remove_accidental_hits` is a bool.</span>
+<span class="sd">        TypeError: If neither `range_max` nor `seed` is an int.</span>
+<span class="sd">        TypeError: If `true_classes` is not a Tensor.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``GPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ops.UniformCandidateSampler(1, 3, False, 4)</span>
+<span class="sd">        &gt;&gt;&gt; output1, output2, output3 = sampler(Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32)))</span>
+<span class="sd">        &gt;&gt;&gt; print(output1, output2, output3)</span>
+<span class="sd">        [1, 1, 3], [[0.75], [0.75], [0.75], [0.75], [0.75]], [0.75, 0.75, 0.75]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_true</span><span class="p">,</span> <span class="n">num_sampled</span><span class="p">,</span> <span class="n">unique</span><span class="p">,</span> <span class="n">range_max</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">remove_accidental_hits</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize UniformCandidateSampler&quot;&quot;&quot;</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;num_true&quot;</span><span class="p">,</span> <span class="n">num_true</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;num_sampled&quot;</span><span class="p">,</span> <span class="n">num_sampled</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;unique&quot;</span><span class="p">,</span> <span class="n">unique</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;range_max&quot;</span><span class="p">,</span> <span class="n">range_max</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;remove_accidental_hits&quot;</span><span class="p">,</span> <span class="n">remove_accidental_hits</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;value of num_sampled&quot;</span><span class="p">,</span> <span class="n">num_sampled</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GT</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;value of range_max&quot;</span><span class="p">,</span> <span class="n">range_max</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GT</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_true</span> <span class="o">=</span> <span class="n">num_true</span>
+        <span class="k">if</span> <span class="n">unique</span><span class="p">:</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s1">&#39;value of num_sampled&#39;</span><span class="p">,</span> <span class="n">num_sampled</span><span class="p">,</span> <span class="s2">&quot;value of range_max&quot;</span><span class="p">,</span> <span class="n">range_max</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">LE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;value of seed&quot;</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_sampled</span> <span class="o">=</span> <span class="n">num_sampled</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">true_classes_type</span><span class="p">):</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_subclass</span><span class="p">(</span><span class="s2">&quot;true_classes_type&quot;</span><span class="p">,</span> <span class="n">true_classes_type</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">tensor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;true_classes_type&quot;</span><span class="p">,</span> <span class="n">true_classes_type</span><span class="p">,</span>
+                                           <span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">true_classes_type</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">true_classes_shape</span><span class="p">):</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;true_class.shape[1]&quot;</span><span class="p">,</span> <span class="n">true_classes_shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;num_true&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_true</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">num_sampled</span><span class="p">],</span> <span class="n">true_classes_shape</span><span class="p">,</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">num_sampled</span><span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="LogUniformCandidateSampler"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.LogUniformCandidateSampler.html#mindspore.ops.LogUniformCandidateSampler">[docs]</a><span class="k">class</span> <span class="nc">LogUniformCandidateSampler</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generates random labels with a log-uniform distribution for sampled_candidates.</span>
+
+<span class="sd">    Randomly samples a tensor of sampled classes from the range of integers [0, range_max).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_true (int): The number of target classes per training example. Default: 1.</span>
+<span class="sd">        num_sampled (int): The number of classes to randomly sample. Default: 5.</span>
+<span class="sd">        unique (bool): Determines whether sample with rejection. If `unique` is True,</span>
+<span class="sd">          all sampled classes in a batch are unique. Default: True.</span>
+<span class="sd">        range_max (int): The number of possible classes. When `unique` is True,</span>
+<span class="sd">          `range_max` must be greater than or equal to `num_sampled`. Default: 5.</span>
+<span class="sd">        seed (int): Random seed, must be non-negative. Default: 0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **true_classes** (Tensor) - The target classes. With data type of int64 and shape [batch_size, num_true].</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tuple of 3 Tensors.</span>
+
+<span class="sd">        - **sampled_candidates** (Tensor) - A Tensor with shape (num_sampled,) and the same type as `true_classes`.</span>
+<span class="sd">        - **true_expected_count** (Tensor) - A Tensor with the same shape as `true_classes and` type float32.</span>
+<span class="sd">        - **sampled_expected_count** (Tensor) - A Tensor with the same shape as `sampled_candidates` and type float32.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If neither `num_true` nor `num_sampled` is an int.</span>
+<span class="sd">        TypeError: If `unique` is not a bool.</span>
+<span class="sd">        TypeError: If neither `range_max` nor `seed` is an int.</span>
+<span class="sd">        TypeError: If `true_classes` is not a Tensor.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ops.LogUniformCandidateSampler(2, 5, True, 5)</span>
+<span class="sd">        &gt;&gt;&gt; output1, output2, output3 = sampler(Tensor(np.array([[1, 7], [0, 4], [3, 3]])))</span>
+<span class="sd">        &gt;&gt;&gt; print(output1, output2, output3)</span>
+<span class="sd">        [3 2 0 4 1]</span>
+<span class="sd">        [[0.92312991 0.49336370]</span>
+<span class="sd">         [0.99248987 0.65806371]</span>
+<span class="sd">         [0.73553443 0.73553443]]</span>
+<span class="sd">        [0.73553443 0.82625800 0.99248987 0.65806371 0.92312991]</span>
+
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_true</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">num_sampled</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">unique</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">range_max</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize LogUniformCandidateSampler&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;true_classes&#39;</span><span class="p">],</span>
+                                <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;sampled_candidates&#39;</span><span class="p">,</span> <span class="s1">&#39;true_expected_count&#39;</span><span class="p">,</span> <span class="s1">&#39;sampled_expected_count&#39;</span><span class="p">])</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;num_true&quot;</span><span class="p">,</span> <span class="n">num_true</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;num_sampled&quot;</span><span class="p">,</span> <span class="n">num_sampled</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;unique&quot;</span><span class="p">,</span> <span class="n">unique</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;range_max&quot;</span><span class="p">,</span> <span class="n">range_max</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_true</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_number</span><span class="p">(</span><span class="s2">&quot;num_true&quot;</span><span class="p">,</span> <span class="n">num_true</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_sampled</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_number</span><span class="p">(</span><span class="s2">&quot;num_sampled&quot;</span><span class="p">,</span> <span class="n">num_sampled</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_number</span><span class="p">(</span><span class="s2">&quot;range_max&quot;</span><span class="p">,</span> <span class="n">range_max</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unique</span><span class="p">:</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;range_max&quot;</span><span class="p">,</span> <span class="n">range_max</span><span class="p">,</span> <span class="s2">&quot;num_sampled&quot;</span><span class="p">,</span> <span class="n">num_sampled</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">range_max</span> <span class="o">=</span> <span class="n">range_max</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">unique</span> <span class="o">=</span> <span class="n">unique</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_number</span><span class="p">(</span><span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">true_classes_shape</span><span class="p">):</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">true_classes_shape</span><span class="p">),</span> <span class="mi">2</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="s2">&quot;dim of true_classes&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;true_classes_shape[1]&quot;</span><span class="p">,</span> <span class="n">true_classes_shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;num_true&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_true</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_sampled</span><span class="p">,),</span> <span class="n">true_classes_shape</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_sampled</span><span class="p">,)</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">true_classes_type</span><span class="p">):</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_subclass</span><span class="p">(</span><span class="s2">&quot;true_classes_type&quot;</span><span class="p">,</span> <span class="n">true_classes_type</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">tensor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">valid_types</span> <span class="o">=</span> <span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">int64</span><span class="p">,)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;true_classes_type&quot;</span><span class="p">,</span> <span class="n">true_classes_type</span><span class="p">,</span> <span class="n">valid_types</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">expected_type</span> <span class="o">=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+        <span class="k">return</span> <span class="n">true_classes_type</span><span class="p">,</span> <span class="n">expected_type</span><span class="p">,</span> <span class="n">expected_type</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

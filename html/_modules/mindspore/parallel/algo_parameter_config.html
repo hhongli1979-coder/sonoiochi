@@ -1,0 +1,530 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.parallel.algo_parameter_config &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.parallel.algo_parameter_config</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.parallel.algo_parameter_config</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Configuration of parameters for strategy-searching algorithm in auto_parallel&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">threading</span>
+<span class="kn">from</span> <span class="nn">mindspore._c_expression</span> <span class="kn">import</span> <span class="n">CostModelContext</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">args_type_check</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;get_algo_parameters&quot;</span><span class="p">,</span> <span class="s2">&quot;reset_algo_parameters&quot;</span><span class="p">,</span> <span class="s2">&quot;set_algo_parameters&quot;</span><span class="p">]</span>
+
+
+<span class="k">class</span> <span class="nc">_AlgoParameterConfig</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    _AlgoParameterConfig is the configuration of setting parameters used in th algorithm.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        Creating a config through instantiating _AlgoParameterConfig object is not recommended.</span>
+<span class="sd">        Use algo_parameter_config() to get the configuration since _AlgoParameterConfig is singleton.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">_instance</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_instance_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span> <span class="o">=</span> <span class="n">CostModelContext</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">check_config_handle</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check config handle.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the config handle is none.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Config handle is none!!!&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">set_fully_use_devices</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">not_fully</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set the flag of whether only generating strategies that fully use all available devices.</span>
+<span class="sd">        Default: True</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            not_fully (bool): The flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">set_fully_use_devices</span><span class="p">(</span><span class="n">not_fully</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_fully_use_devices</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the flag of whether only generating strategies that fully use all available devices.</span>
+
+<span class="sd">        Return:</span>
+<span class="sd">            The flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">get_fully_use_devices</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_elementwise_op_strategy_follow</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">element_strategy_follow</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set the flag of whether the elementwise operator has the same strategies as its subsequent operators.</span>
+<span class="sd">        Default: False</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            element_strategy_follow (bool): The flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">set_elementwise_op_strategy_follow</span><span class="p">(</span><span class="n">element_strategy_follow</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_elementwise_op_strategy_follow</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the flag of whether the elementwise operator has the same strategies as its subsequent operators.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">get_elementwise_op_strategy_follow</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_tensor_slice_align_enable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">align_enable</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set the flag of whether to check the shape of tensor slice of MatMul.</span>
+<span class="sd">        Default: False</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            align_enable (bool): The flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">set_tensor_slice_align_enable</span><span class="p">(</span><span class="n">align_enable</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_tensor_slice_align_enable</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the flag of whether to check the shape of tensor slice of MatMul.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">get_tensor_slice_align_enable</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_tensor_slice_align_size</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">align_size</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set tensor slice align size.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            align_size (int): The minimum tensor slice shape.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If align_size is not in [1, 1024].</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">align_size</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">align_size</span> <span class="o">&gt;</span> <span class="mi">1024</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;Align_size must be in [1, 1024], but got </span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">align_size</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">set_tensor_slice_align_size</span><span class="p">(</span><span class="n">align_size</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_tensor_slice_align_size</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the tensor slice align size.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The size.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">get_tensor_slice_align_size</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_dp_algo_enable_approxi</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">enable_flag</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set the flag of whether to enable the approximation in the DP algorithms.</span>
+<span class="sd">        Default: False.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            enable_flag (bool): The flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">set_dp_algo_enable_approxi</span><span class="p">(</span><span class="n">enable_flag</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_dp_algo_enable_approxi</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the flag of whether to enable the approximation in the DP algorithms.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">get_dp_algo_enable_approxi</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_dp_algo_approxi_epsilon</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">epsilon</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set the epsilon value used in the approximation DP algorithm.</span>
+<span class="sd">        Default: 0.1.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            epsilon (float): The epsilon value, should in the range dp_(0, 1].</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">set_dp_algo_approxi_epsilon</span><span class="p">(</span><span class="n">epsilon</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_dp_algo_approxi_epsilon</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the epsilon value used in the approximation DP algorithm.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The epsilon value.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">get_dp_algo_approxi_epsilon</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">reset_algo_parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Reset algorithm parameter attributes.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_config_handle</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_config_handle</span><span class="o">.</span><span class="n">reset_algo_parameters</span><span class="p">()</span>
+
+
+<span class="n">_g_algo_parameter_config</span> <span class="o">=</span> <span class="kc">None</span>
+
+
+<span class="k">def</span> <span class="nf">_algo_parameter_config</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get the global _g_algo_parameter_config. If it is not created, create a new one.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The global _g_algo_parameter_config.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">global</span> <span class="n">_g_algo_parameter_config</span>
+    <span class="k">if</span> <span class="n">_g_algo_parameter_config</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_g_algo_parameter_config</span> <span class="o">=</span> <span class="n">_AlgoParameterConfig</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">_g_algo_parameter_config</span>
+
+
+<span class="n">set_algo_parameters_config_func_map</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;fully_use_devices&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">set_fully_use_devices</span><span class="p">,</span>
+    <span class="s2">&quot;elementwise_op_strategy_follow&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">set_elementwise_op_strategy_follow</span><span class="p">,</span>
+    <span class="s2">&quot;tensor_slice_align_enable&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">set_tensor_slice_align_enable</span><span class="p">,</span>
+    <span class="s2">&quot;tensor_slice_align_size&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">set_tensor_slice_align_size</span><span class="p">,</span>
+    <span class="s2">&quot;enable_algo_approxi&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">set_dp_algo_enable_approxi</span><span class="p">,</span>
+    <span class="s2">&quot;algo_approxi_epsilon&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">set_dp_algo_approxi_epsilon</span><span class="p">}</span>
+
+
+<span class="n">get_algo_parameters_config_func_map</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;fully_use_devices&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">get_fully_use_devices</span><span class="p">,</span>
+    <span class="s2">&quot;elementwise_op_strategy_follow&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">get_elementwise_op_strategy_follow</span><span class="p">,</span>
+    <span class="s2">&quot;tensor_slice_align_enable&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">get_tensor_slice_align_enable</span><span class="p">,</span>
+    <span class="s2">&quot;tensor_slice_align_size&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">get_tensor_slice_align_size</span><span class="p">,</span>
+    <span class="s2">&quot;enable_algo_approxi&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">get_dp_algo_enable_approxi</span><span class="p">,</span>
+    <span class="s2">&quot;algo_approxi_epsilon&quot;</span><span class="p">:</span> <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">get_dp_algo_approxi_epsilon</span><span class="p">}</span>
+
+
+<div class="viewcode-block" id="set_algo_parameters"><a class="viewcode-back" href="../../../api_python/mindspore.parallel.html#mindspore.parallel.set_algo_parameters">[docs]</a><span class="nd">@args_type_check</span><span class="p">(</span><span class="n">tensor_slice_align_enable</span><span class="o">=</span><span class="nb">bool</span><span class="p">,</span> <span class="n">tensor_slice_align_size</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span>
+                 <span class="n">fully_use_devices</span><span class="o">=</span><span class="nb">bool</span><span class="p">,</span> <span class="n">elementwise_op_strategy_follow</span><span class="o">=</span><span class="nb">bool</span><span class="p">,</span>
+                 <span class="n">enable_algo_approxi</span><span class="o">=</span><span class="nb">bool</span><span class="p">,</span> <span class="n">algo_approxi_epsilon</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">set_algo_parameters</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Set parameters in the algorithm for parallel strategy searching. See a typical use in</span>
+<span class="sd">    `test_auto_parallel_resnet.py</span>
+<span class="sd">    &lt;https://gitee.com/mindspore/mindspore/blob/master/tests/ut/python/parallel/test_auto_parallel_resnet.py&gt;`_.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The attribute name is required. This interface works ONLY in AUTO_PARALLEL mode.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        fully_use_devices (bool): Whether ONLY searching strategies that fully use all available devices.</span>
+<span class="sd">            Default: True. For example with 8 devices available, if set true, strategy (4, 1) will not be included</span>
+<span class="sd">            in ReLU&#39;s candidate strategies, because strategy (4, 1) only utilizes 4 devices.</span>
+<span class="sd">        elementwise_op_strategy_follow (bool): Whether the elementwise operator has the consistent strategies as its</span>
+<span class="sd">            subsequent operators. Default: False. For the example of ReLU followed by Add, where ReLU is elementwise</span>
+<span class="sd">            operator, if this flag is set true, then the searched strategy by the algorithm guarantees that strategies</span>
+<span class="sd">            of these two operators are consistent, e.g., ReLU&#39;s strategy (8, 1) and Add&#39;s strategy ((8, 1), (8, 1)).</span>
+<span class="sd">        enable_algo_approxi (bool): Whether to enable the approximation in the algorithms. Default: False. Due to large</span>
+<span class="sd">            solution space in searching parallel strategy for large DNN model, the algorithm takes fairly long time in</span>
+<span class="sd">            this case. To mitigate it, if this flag is set true, an approximation is made to discard some candidate</span>
+<span class="sd">            strategies, so that the solution space is shrunken.</span>
+<span class="sd">        algo_approxi_epsilon (float): The epsilon value used in the approximation algorithm. Default: 0.1. This value</span>
+<span class="sd">            describes the extent of approximation. For example, the number of candidate strategies of an operator is S,</span>
+<span class="sd">            if &#39;enable_algo_approxi&#39; is true, then the remaining strategies is of size: min{S, 1/epsilon}.</span>
+<span class="sd">        tensor_slice_align_enable (bool): Whether to check the shape of tensor slice of MatMul. Default: False. Due to</span>
+<span class="sd">            properties of some hardware, MatMul kernel only with large shapes can show advantages. If this flag is true,</span>
+<span class="sd">            then the slice shape of MatMul is checked to prevent irregular shapes.</span>
+<span class="sd">        tensor_slice_align_size (int): The minimum tensor slice shape of MatMul, the value must be in [1, 1024].</span>
+<span class="sd">            Default: 16. If &#39;tensor_slice_align_enable&#39; is set true, then the slice size of last dimension of MatMul</span>
+<span class="sd">            tensors should be multiple of this value.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If context keyword is not recognized.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">set_algo_parameters_config_func_map</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Set context keyword </span><span class="si">%s</span><span class="s2"> is not recognized!&quot;</span> <span class="o">%</span> <span class="n">key</span><span class="p">)</span>
+        <span class="n">set_func</span> <span class="o">=</span> <span class="n">set_algo_parameters_config_func_map</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="n">set_func</span><span class="p">(</span><span class="n">value</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="get_algo_parameters"><a class="viewcode-back" href="../../../api_python/mindspore.parallel.html#mindspore.parallel.get_algo_parameters">[docs]</a><span class="k">def</span> <span class="nf">get_algo_parameters</span><span class="p">(</span><span class="n">attr_key</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get the algorithm parameter config attributes.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The attribute name is required. This interface works ONLY in AUTO_PARALLEL mode.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        attr_key (str): The key of the attribute. The keys include: &quot;fully_use_devices&quot;,</span>
+<span class="sd">            &quot;elementwise_op_strategy_follow&quot;, &quot;enable_algo_approxi&quot;, &quot;algo_approxi_epsilon&quot;,</span>
+<span class="sd">            &quot;tensor_slice_align_enable&quot;,&quot;tensor_slice_align_size&quot;.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Return attribute value according to the key.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If context keyword is not recognized.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">attr_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">get_algo_parameters_config_func_map</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Get context keyword </span><span class="si">%s</span><span class="s2"> is not recognized!&quot;</span> <span class="o">%</span> <span class="n">attr_key</span><span class="p">)</span>
+    <span class="n">get_func</span> <span class="o">=</span> <span class="n">get_algo_parameters_config_func_map</span><span class="p">[</span><span class="n">attr_key</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">get_func</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="reset_algo_parameters"><a class="viewcode-back" href="../../../api_python/mindspore.parallel.html#mindspore.parallel.reset_algo_parameters">[docs]</a><span class="k">def</span> <span class="nf">reset_algo_parameters</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;Reset the algorithm parameter attributes.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        This interface works ONLY in AUTO_PARALLEL mode.</span>
+
+<span class="sd">    After reset, the values of the attributes are:</span>
+
+<span class="sd">    - fully_use_devices: True.</span>
+<span class="sd">    - elementwise_op_strategy_follow: False.</span>
+<span class="sd">    - enable_algo_approxi: False.</span>
+<span class="sd">    - algo_approxi_epsilon: 0.1.</span>
+<span class="sd">    - tensor_slice_align_enable: False.</span>
+<span class="sd">    - tensor_slice_align_size: 16.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">_algo_parameter_config</span><span class="p">()</span><span class="o">.</span><span class="n">reset_algo_parameters</span><span class="p">()</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

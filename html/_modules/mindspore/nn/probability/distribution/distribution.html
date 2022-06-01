@@ -1,0 +1,1029 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.probability.distribution.distribution &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../../" src="../../../../../_static/documentation_options.js"></script>
+        <script src="../../../../../_static/jquery.js"></script>
+        <script src="../../../../../_static/underscore.js"></script>
+        <script src="../../../../../_static/doctools.js"></script>
+        <script src="../../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.probability.distribution.distribution</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.probability.distribution.distribution</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;basic&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.cell</span> <span class="kn">import</span> <span class="n">Cell</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">._utils.utils</span> <span class="kn">import</span> <span class="n">raise_none_error</span><span class="p">,</span> <span class="n">cast_to_tensor</span><span class="p">,</span> <span class="n">set_param_type</span><span class="p">,</span> <span class="n">cast_type_for_device</span><span class="p">,</span>\
+    <span class="n">raise_not_implemented_util</span>
+<span class="kn">from</span> <span class="nn">._utils.utils</span> <span class="kn">import</span> <span class="n">CheckTuple</span><span class="p">,</span> <span class="n">CheckTensor</span>
+<span class="kn">from</span> <span class="nn">._utils.custom_ops</span> <span class="kn">import</span> <span class="n">broadcast_to</span><span class="p">,</span> <span class="n">exp_generic</span><span class="p">,</span> <span class="n">log_generic</span>
+
+
+<div class="viewcode-block" id="Distribution"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution">[docs]</a><span class="k">class</span> <span class="nc">Distribution</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Base class for all mathematical distributions.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): The seed is used in sampling. 0 is used if it is None.</span>
+<span class="sd">        dtype (mindspore.dtype): The type of the event samples.</span>
+<span class="sd">        name (str): The name of the distribution.</span>
+<span class="sd">        param (dict): The parameters used to initialize the distribution.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU``</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        Derived class must override operations such as `_mean`, `_prob`,</span>
+<span class="sd">        and `_log_prob`. Required arguments, such as `value` for `_prob`,</span>
+<span class="sd">        must be passed in through `args` or `kwargs`. `dist_spec_args` which specifies</span>
+<span class="sd">        a new distribution are optional.</span>
+
+<span class="sd">        `dist_spec_args` is unique for each type of distribution. For example, `mean` and `sd`</span>
+<span class="sd">        are the `dist_spec_args` for a Normal distribution, while `rate` is the `dist_spec_args`</span>
+<span class="sd">        for an Exponential distribution.</span>
+
+<span class="sd">        For all functions, passing in `dist_spec_args`, is optional.</span>
+<span class="sd">        Function calls with the additional `dist_spec_args` passed in will evaluate the result with</span>
+<span class="sd">        a new distribution specified by the `dist_spec_args`. However, it will not change the original distribution.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">seed</span><span class="p">,</span>
+                 <span class="n">dtype</span><span class="p">,</span>
+                 <span class="n">name</span><span class="p">,</span>
+                 <span class="n">param</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Constructor of distribution class.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Distribution</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">seed</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;name&#39;</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="s1">&#39;seed&#39;</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">=</span> <span class="n">name</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_seed</span> <span class="o">=</span> <span class="n">seed</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dtype</span> <span class="o">=</span> <span class="n">cast_type_for_device</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_parameters</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="c1"># parsing parameters</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span><span class="p">(</span><span class="n">k</span> <span class="o">==</span> <span class="s1">&#39;self&#39;</span> <span class="ow">or</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;_&#39;</span><span class="p">)):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_parameters</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">param</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+
+        <span class="c1"># if not a transformed distribution, set the following attribute</span>
+        <span class="k">if</span> <span class="s1">&#39;distribution&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parameter_type</span> <span class="o">=</span> <span class="n">set_param_type</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;param_dict&#39;</span><span class="p">,</span> <span class="p">{}),</span> <span class="n">dtype</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_batch_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_batch_shape</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_is_scalar_batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_is_scalar_batch</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_broadcast_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_batch_shape</span>
+
+        <span class="c1"># set the function to call according to the derived class&#39;s attributes</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_prob</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_log_prob</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_sd</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_var</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_cdf</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_survival</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_log_cdf</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_log_survival</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_cross_entropy</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">context_mode</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s1">&#39;mode&#39;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">device_target</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s1">&#39;device_target&#39;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">checktuple</span> <span class="o">=</span> <span class="n">CheckTuple</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">checktensor</span> <span class="o">=</span> <span class="n">CheckTensor</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">broadcast</span> <span class="o">=</span> <span class="n">broadcast_to</span>
+
+        <span class="c1"># ops needed for the base class</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cast_base</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dtype_base</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">DType</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">exp_base</span> <span class="o">=</span> <span class="n">exp_generic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fill_base</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Fill</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log_base</span> <span class="o">=</span> <span class="n">log_generic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sametypeshape_base</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">SameTypeShape</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sq_base</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Square</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sqrt_base</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Sqrt</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape_base</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_name</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dtype</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">seed</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_seed</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameters</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">is_scalar_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_scalar_batch</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">batch_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_batch_shape</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">broadcast_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_broadcast_shape</span>
+
+    <span class="k">def</span> <span class="nf">_reset_parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">default_parameters</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parameter_names</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span> <span class="nf">_add_parameter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Cast `value` to a tensor and add it to `self.default_parameters`.</span>
+<span class="sd">        Add `name` into  and `self.parameter_names`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># initialize the attributes if they do not exist yet</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;default_parameters&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">default_parameters</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parameter_names</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="c1"># cast value to a tensor if it is not None</span>
+        <span class="n">value_t</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cast_to_tensor</span><span class="p">(</span>
+            <span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameter_type</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">default_parameters</span> <span class="o">+=</span> <span class="p">[</span><span class="n">value_t</span><span class="p">,]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parameter_names</span> <span class="o">+=</span> <span class="p">[</span><span class="n">name</span><span class="p">,]</span>
+        <span class="k">return</span> <span class="n">value_t</span>
+
+    <span class="k">def</span> <span class="nf">_check_param_type</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check the availability and validity of default parameters and `dist_spec_args`.</span>
+<span class="sd">        `dist_spec_args` passed in must be tensors. If default parameters of the distribution</span>
+<span class="sd">        are None, the parameters must be passed in through `args`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">broadcast_shape</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">broadcast_shape_tensor</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">common_dtype</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="k">for</span> <span class="n">arg</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">default</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameter_names</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">default_parameters</span><span class="p">):</span>
+            <span class="c1"># check if the argument is a Tensor</span>
+            <span class="k">if</span> <span class="n">arg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">checktensor</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">arg</span> <span class="o">=</span> <span class="n">default</span> <span class="k">if</span> <span class="n">default</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">raise_none_error</span><span class="p">(</span>
+                    <span class="n">name</span><span class="p">)</span>
+
+            <span class="c1"># broadcast if the number of args &gt; 1</span>
+            <span class="k">if</span> <span class="n">broadcast_shape</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">broadcast_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape_base</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span>
+                <span class="n">common_dtype</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype_base</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span>
+                <span class="n">broadcast_shape_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fill_base</span><span class="p">(</span>
+                    <span class="n">common_dtype</span><span class="p">,</span> <span class="n">broadcast_shape</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">broadcast_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape_base</span><span class="p">(</span><span class="n">arg</span> <span class="o">+</span> <span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+                <span class="n">broadcast_shape_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fill_base</span><span class="p">(</span>
+                    <span class="n">common_dtype</span><span class="p">,</span> <span class="n">broadcast_shape</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+                <span class="n">arg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+                <span class="c1"># check if the arguments have the same dtype</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">sametypeshape_base</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+
+            <span class="n">arg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast_base</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameter_type</span><span class="p">)</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="c1"># broadcast all args to broadcast_shape</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">out</span><span class="p">:</span>
+            <span class="n">arg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">result</span> <span class="o">+</span> <span class="p">(</span><span class="n">arg</span><span class="p">,)</span>
+        <span class="k">return</span> <span class="n">result</span>
+
+    <span class="k">def</span> <span class="nf">_check_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check availability of `value` as a Tensor.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">context_mode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">checktensor</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">value</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">checktensor</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_check_is_scalar_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check if the parameters used during initialization are scalars.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">param_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">[</span><span class="s1">&#39;param_dict&#39;</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">param_dict</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
+                <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">_calc_batch_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Calculate the broadcast shape of the parameters used during initialization.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">broadcast_shape_tensor</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">param_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">[</span><span class="s1">&#39;param_dict&#39;</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">param_dict</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">broadcast_shape_tensor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">broadcast_shape_tensor</span> <span class="o">=</span> <span class="n">cast_to_tensor</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">value</span> <span class="o">=</span> <span class="n">cast_to_tensor</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="n">broadcast_shape_tensor</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="o">+</span> <span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">broadcast_shape_tensor</span><span class="o">.</span><span class="n">shape</span>
+
+    <span class="k">def</span> <span class="nf">_set_prob</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set probability function based on the availability of `_prob` and `_log_likehood`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_prob&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_prob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prob</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_prob&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_prob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_prob_from_log_prob</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_prob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span><span class="s1">&#39;prob&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_set_sd</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set standard deviation based on the availability of `_sd` and `_var`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_sd&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_sd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sd</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_var&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_sd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_sd_from_var</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_sd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span><span class="s1">&#39;sd&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_set_var</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set variance based on the availability of `_sd` and `_var`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_var&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_var</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_var</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_sd&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_var</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_var_from_sd</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_var</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span><span class="s1">&#39;var&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_set_log_prob</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set log probability based on the availability of `_prob` and `_log_prob`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_prob&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_prob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_prob</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_prob&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_prob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_log_prob_from_prob</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_prob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span><span class="s1">&#39;log_prob&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_set_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set cumulative distribution function (cdf) based on the availability of `_cdf` and `_log_cdf` and</span>
+<span class="sd">        `survival_functions`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_cdf&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cdf</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_cdf&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_cdf_from_log_cdf</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_survival_function&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_cdf_from_survival</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_survival&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_cdf_from_log_survival</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span><span class="s1">&#39;cdf&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_set_survival</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set survival function based on the availability of _survival function and `_log_survival`</span>
+<span class="sd">        and `_call_cdf`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_survival_function&#39;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_survival&#39;</span><span class="p">)</span> <span class="ow">or</span>
+                <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_cdf&#39;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_cdf&#39;</span><span class="p">)):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_survival</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span>
+                <span class="s1">&#39;survival_function&#39;</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_survival_function&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_survival</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_survival_function</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_survival&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_survival</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_survival_from_log_survival</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_call_cdf&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_survival</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_survival_from_call_cdf</span>
+
+    <span class="k">def</span> <span class="nf">_set_log_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set log cdf based on the availability of `_log_cdf` and `_call_cdf`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_cdf&#39;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_cdf&#39;</span><span class="p">)</span> <span class="ow">or</span>
+                <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_survival_function&#39;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_survival&#39;</span><span class="p">)):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span><span class="s1">&#39;log_cdf&#39;</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_cdf&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_cdf</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_call_cdf&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_log_cdf_from_call_cdf</span>
+
+    <span class="k">def</span> <span class="nf">_set_log_survival</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set log survival based on the availability of `_log_survival` and `_call_survival`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_survival&#39;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_survival_function&#39;</span><span class="p">)</span> <span class="ow">or</span>
+                <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_cdf&#39;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_cdf&#39;</span><span class="p">)):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_survival</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span>
+                <span class="s1">&#39;log_cdf&#39;</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_log_survival&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_survival</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_survival</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_call_survival&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_survival</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calc_log_survival_from_call_survival</span>
+
+    <span class="k">def</span> <span class="nf">_set_cross_entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set log survival based on the availability of `_cross_entropy`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_cross_entropy&#39;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_cross_entropy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cross_entropy</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_call_cross_entropy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_not_implemented_error</span><span class="p">(</span>
+                <span class="s1">&#39;cross_entropy&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_dist_args</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="s1">&#39;get_dist_args&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Distribution.get_dist_args"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.get_dist_args">[docs]</a>    <span class="k">def</span> <span class="nf">get_dist_args</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check the availability and validity of default parameters and `dist_spec_args`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            `dist_spec_args` must be passed in through list or dictionary. The order of `dist_spec_args`</span>
+<span class="sd">            should follow the initialization order of default parameters through `_add_parameter`.</span>
+<span class="sd">            If some `dist_spec_args` is None, the corresponding default parameter is returned.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_dist_args</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_get_dist_type</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="s1">&#39;get_dist_type&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Distribution.get_dist_type"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.get_dist_type">[docs]</a>    <span class="k">def</span> <span class="nf">get_dist_type</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return the type of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_dist_type</span><span class="p">()</span></div>
+
+    <span class="k">def</span> <span class="nf">_raise_not_implemented_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">func_name</span><span class="p">):</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span>
+
+        <span class="k">def</span> <span class="nf">raise_error</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="n">func_name</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">raise_error</span>
+
+<div class="viewcode-block" id="Distribution.log_prob"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.log_prob">[docs]</a>    <span class="k">def</span> <span class="nf">log_prob</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the log probability(pdf or pmf) at the given value.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): value to be evaluated.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its `dist_spec_args` through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_prob</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_calc_prob_from_log_prob</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate prob from log probability.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            probability(x) = \exp(log_likehood(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">exp_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_log_prob</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+<div class="viewcode-block" id="Distribution.prob"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.prob">[docs]</a>    <span class="k">def</span> <span class="nf">prob</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the probability (pdf or pmf) at given value.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): value to be evaluated.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its `dist_spec_args` through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_prob</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_calc_log_prob_from_prob</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate log probability from probability.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            log_prob(x) = \log(prob(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">log_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_prob</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+<div class="viewcode-block" id="Distribution.cdf"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.cdf">[docs]</a>    <span class="k">def</span> <span class="nf">cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the cumulative distribution function(cdf) at given value.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): value to be evaluated.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its `dist_spec_args` through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the cdf of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_calc_cdf_from_log_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate cdf from log_cdf.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            cdf(x) = \exp(log_cdf(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">exp_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_log_cdf</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_calc_cdf_from_survival</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate cdf from survival function.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            cdf(x) =  1 - (survival_function(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_survival_function</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_calc_cdf_from_log_survival</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate cdf from log survival function.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            cdf(x) =  1 - (\exp(log_survival(x)))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">exp_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_log_survival</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+<div class="viewcode-block" id="Distribution.log_cdf"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.log_cdf">[docs]</a>    <span class="k">def</span> <span class="nf">log_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the log the cumulative distribution function(cdf) at given value.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): value to be evaluated.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its `dist_spec_args` through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the log cdf of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_cdf</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_calc_log_cdf_from_call_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate log cdf from cdf.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            log_cdf(x) = \log(cdf(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">log_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+<div class="viewcode-block" id="Distribution.survival_function"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.survival_function">[docs]</a>    <span class="k">def</span> <span class="nf">survival_function</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the survival function at given value.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): value to be evaluated.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its `dist_spec_args` through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the survival function of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_survival</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_calc_survival_from_call_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate survival function from cdf.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            survival_function(x) =  1 - (cdf(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_calc_survival_from_log_survival</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate survival function from log survival function.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            survival(x) = \exp(survival_function(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">exp_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_log_survival</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+<div class="viewcode-block" id="Distribution.log_survival"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.log_survival">[docs]</a>    <span class="k">def</span> <span class="nf">log_survival</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the log survival function at given value.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): value to be evaluated.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its `dist_spec_args` through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the log survival function of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_survival</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_calc_log_survival_from_call_survival</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate log survival function from survival function.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            log_survival(x) = \log(survival_function(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">log_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_call_survival</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_kl_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="s1">&#39;kl_loss&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Distribution.kl_loss"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.kl_loss">[docs]</a>    <span class="k">def</span> <span class="nf">kl_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dist</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the KL divergence, i.e. KL(a||b).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dist (str): type of the distribution.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.</span>
+<span class="sd">            Passing in `dist_spec_args` of distribution a is optional.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the kl loss function of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kl_loss</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_mean</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="s1">&#39;mean&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Distribution.mean"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.mean">[docs]</a>    <span class="k">def</span> <span class="nf">mean</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the mean.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its *dist_spec_args* through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the mean of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mean</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_mode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="s1">&#39;mode&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Distribution.mode"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.mode">[docs]</a>    <span class="k">def</span> <span class="nf">mode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the mode.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its *dist_spec_args* through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the mode of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Distribution.sd"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.sd">[docs]</a>    <span class="k">def</span> <span class="nf">sd</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the standard deviation.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its *dist_spec_args* through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the standard deviation of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_sd</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Distribution.var"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.var">[docs]</a>    <span class="k">def</span> <span class="nf">var</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the variance.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its *dist_spec_args* through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the variance of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_var</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_calc_sd_from_var</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate log probability from probability.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            STD(x) = \sqrt(VAR(x))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sqrt_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_var</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_calc_var_from_sd</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate log probability from probability.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            VAR(x) = STD(x) ^ 2</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sq_base</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_sd</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="s1">&#39;entropy&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Distribution.entropy"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.entropy">[docs]</a>    <span class="k">def</span> <span class="nf">entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the entropy.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its *dist_spec_args* through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the entropy of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entropy</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Distribution.cross_entropy"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.cross_entropy">[docs]</a>    <span class="k">def</span> <span class="nf">cross_entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dist</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the cross_entropy between distribution a and b.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dist (str): type of the distribution.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.</span>
+<span class="sd">            Passing in `dist_spec_args` of distribution a is optional.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the cross_entropy of two distributions.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_cross_entropy</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_calc_cross_entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dist</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate cross_entropy from entropy and kl divergence.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            H(X, Y) = H(X) + KL(X||Y)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entropy</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kl_loss</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="s1">&#39;sample&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Distribution.sample"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.sample">[docs]</a>    <span class="k">def</span> <span class="nf">sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Sampling function.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            shape (tuple): shape of the sample.</span>
+<span class="sd">            *args (list): the list of positional arguments forwarded to subclasses.</span>
+<span class="sd">            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            A distribution can be optionally passed to the function by passing its *dist_spec_args* through</span>
+<span class="sd">            `args` or `kwargs`.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the sample generated from the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sample</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Distribution.construct"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution.construct">[docs]</a>    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Override `construct` in Cell.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            Names of supported functions include:</span>
+<span class="sd">            &#39;prob&#39;, &#39;log_prob&#39;, &#39;cdf&#39;, &#39;log_cdf&#39;, &#39;survival_function&#39;, &#39;log_survival&#39;,</span>
+<span class="sd">            &#39;var&#39;, &#39;sd&#39;, &#39;mode&#39;, &#39;mean&#39;, &#39;entropy&#39;, &#39;kl_loss&#39;, &#39;cross_entropy&#39;, &#39;sample&#39;,</span>
+<span class="sd">            &#39;get_dist_args&#39;, and &#39;get_dist_type&#39;.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name (str): The name of the function.</span>
+<span class="sd">            *args (list): A list of positional arguments that the function needs.</span>
+<span class="sd">            **kwargs (dict): A dictionary of keyword arguments that the function needs.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;log_prob&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_prob</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;prob&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_prob</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;cdf&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_cdf</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;log_cdf&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_cdf</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;survival_function&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_survival</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;log_survival&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_log_survival</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;kl_loss&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kl_loss</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;mean&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mean</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;mode&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;sd&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_sd</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;var&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_var</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;entropy&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entropy</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;cross_entropy&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_cross_entropy</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;sample&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sample</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;get_dist_args&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_dist_args</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;get_dist_type&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_dist_type</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

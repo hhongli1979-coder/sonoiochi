@@ -1,0 +1,1492 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../" src="../_static/documentation_options.js"></script>
+        <script src="../_static/jquery.js"></script>
+        <script src="../_static/underscore.js"></script>
+        <script src="../_static/doctools.js"></script>
+        <script src="../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="mindspore.nn.Cell" href="nn/mindspore.nn.Cell.html" />
+    <link rel="prev" title="mindspore.mindrecord" href="mindspore.mindrecord.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">mindspore.nn</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#cell">Cell</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Cell.html">mindspore.nn.Cell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.GraphCell.html">mindspore.nn.GraphCell</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#containers">Containers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.CellList.html">mindspore.nn.CellList</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SequentialCell.html">mindspore.nn.SequentialCell</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#convolution-layers">Convolution Layers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv1d.html">mindspore.nn.Conv1d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv1dTranspose.html">mindspore.nn.Conv1dTranspose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv2d.html">mindspore.nn.Conv2d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv2dTranspose.html">mindspore.nn.Conv2dTranspose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv3d.html">mindspore.nn.Conv3d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv3dTranspose.html">mindspore.nn.Conv3dTranspose</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#gradient">Gradient</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Jvp.html">mindspore.nn.Jvp</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Vjp.html">mindspore.nn.Vjp</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#recurrent-layers">Recurrent Layers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.GRUCell.html">mindspore.nn.GRUCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.GRU.html">mindspore.nn.GRU</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LSTMCell.html">mindspore.nn.LSTMCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LSTM.html">mindspore.nn.LSTM</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.RNNCell.html">mindspore.nn.RNNCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.RNN.html">mindspore.nn.RNN</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#sparse-layers">Sparse Layers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Embedding.html">mindspore.nn.Embedding</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.EmbeddingLookup.html">mindspore.nn.EmbeddingLookup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MultiFieldEmbeddingLookup.html">mindspore.nn.MultiFieldEmbeddingLookup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SparseToDense.html">mindspore.nn.SparseToDense</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SparseTensorDenseMatmul.html">mindspore.nn.SparseTensorDenseMatmul</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#non-linear-activations">Non-linear Activations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.CELU.html">mindspore.nn.CELU</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ELU.html">mindspore.nn.ELU</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.FastGelu.html">mindspore.nn.FastGelu</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.GELU.html">mindspore.nn.GELU</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.get_activation.html">mindspore.nn.get_activation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.HShrink.html">mindspore.nn.HShrink</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.HSigmoid.html">mindspore.nn.HSigmoid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.HSwish.html">mindspore.nn.HSwish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LeakyReLU.html">mindspore.nn.LeakyReLU</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LogSigmoid.html">mindspore.nn.LogSigmoid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LogSoftmax.html">mindspore.nn.LogSoftmax</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.PReLU.html">mindspore.nn.PReLU</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ReLU.html">mindspore.nn.ReLU</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ReLU6.html">mindspore.nn.ReLU6</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Sigmoid.html">mindspore.nn.Sigmoid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Softmax.html">mindspore.nn.Softmax</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SoftShrink.html">mindspore.nn.SoftShrink</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Tanh.html">mindspore.nn.Tanh</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#utilities">Utilities</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ClipByNorm.html">mindspore.nn.ClipByNorm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Dense.html">mindspore.nn.Dense</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Dropout.html">mindspore.nn.Dropout</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Flatten.html">mindspore.nn.Flatten</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.L1Regularizer.html">mindspore.nn.L1Regularizer</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Norm.html">mindspore.nn.Norm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.OneHot.html">mindspore.nn.OneHot</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Pad.html">mindspore.nn.Pad</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Range.html">mindspore.nn.Range</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ResizeBilinear.html">mindspore.nn.ResizeBilinear</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Roll.html">mindspore.nn.Roll</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Tril.html">mindspore.nn.Tril</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Triu.html">mindspore.nn.Triu</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Unfold.html">mindspore.nn.Unfold</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#images-functions">Images Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.CentralCrop.html">mindspore.nn.CentralCrop</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ImageGradients.html">mindspore.nn.ImageGradients</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MSSSIM.html">mindspore.nn.MSSSIM</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.PSNR.html">mindspore.nn.PSNR</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SSIM.html">mindspore.nn.SSIM</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#normalization-layers">Normalization Layers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.BatchNorm1d.html">mindspore.nn.BatchNorm1d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.BatchNorm2d.html">mindspore.nn.BatchNorm2d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.BatchNorm3d.html">mindspore.nn.BatchNorm3d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.GlobalBatchNorm.html">mindspore.nn.GlobalBatchNorm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.GroupNorm.html">mindspore.nn.GroupNorm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.InstanceNorm2d.html">mindspore.nn.InstanceNorm2d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LayerNorm.html">mindspore.nn.LayerNorm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MatrixDiag.html">mindspore.nn.MatrixDiag</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MatrixDiagPart.html">mindspore.nn.MatrixDiagPart</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MatrixSetDiag.html">mindspore.nn.MatrixSetDiag</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SyncBatchNorm.html">mindspore.nn.SyncBatchNorm</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#pooling-layers">Pooling layers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.AvgPool1d.html">mindspore.nn.AvgPool1d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.AvgPool2d.html">mindspore.nn.AvgPool2d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MaxPool1d.html">mindspore.nn.MaxPool1d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MaxPool2d.html">mindspore.nn.MaxPool2d</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#quantized-functions">Quantized Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ActQuant.html">mindspore.nn.ActQuant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv2dBnAct.html">mindspore.nn.Conv2dBnAct</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv2dBnFoldQuant.html">mindspore.nn.Conv2dBnFoldQuant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv2dBnFoldQuantOneConv.html">mindspore.nn.Conv2dBnFoldQuantOneConv</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv2dBnWithoutFoldQuant.html">mindspore.nn.Conv2dBnWithoutFoldQuant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Conv2dQuant.html">mindspore.nn.Conv2dQuant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.DenseBnAct.html">mindspore.nn.DenseBnAct</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.DenseQuant.html">mindspore.nn.DenseQuant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.FakeQuantWithMinMaxObserver.html">mindspore.nn.FakeQuantWithMinMaxObserver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MulQuant.html">mindspore.nn.MulQuant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.TensorAddQuant.html">mindspore.nn.TensorAddQuant</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#loss-functions">Loss Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.BCELoss.html">mindspore.nn.BCELoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.BCEWithLogitsLoss.html">mindspore.nn.BCEWithLogitsLoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.CosineEmbeddingLoss.html">mindspore.nn.CosineEmbeddingLoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.DiceLoss.html">mindspore.nn.DiceLoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.FocalLoss.html">mindspore.nn.FocalLoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.L1Loss.html">mindspore.nn.L1Loss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LossBase.html">mindspore.nn.LossBase</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MSELoss.html">mindspore.nn.MSELoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MultiClassDiceLoss.html">mindspore.nn.MultiClassDiceLoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.RMSELoss.html">mindspore.nn.RMSELoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SampledSoftmaxLoss.html">mindspore.nn.SampledSoftmaxLoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SmoothL1Loss.html">mindspore.nn.SmoothL1Loss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SoftMarginLoss.html">mindspore.nn.SoftMarginLoss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SoftmaxCrossEntropyWithLogits.html">mindspore.nn.SoftmaxCrossEntropyWithLogits</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#optimizer-functions">Optimizer Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Adagrad.html">mindspore.nn.Adagrad</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Adam.html">mindspore.nn.Adam</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.AdamOffload.html">mindspore.nn.AdamOffload</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.AdamWeightDecay.html">mindspore.nn.AdamWeightDecay</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ASGD.html">mindspore.nn.ASGD</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.FTRL.html">mindspore.nn.FTRL</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Lamb.html">mindspore.nn.Lamb</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LARS.html">mindspore.nn.LARS</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.LazyAdam.html">mindspore.nn.LazyAdam</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Momentum.html">mindspore.nn.Momentum</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Optimizer.html">mindspore.nn.Optimizer</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ProximalAdagrad.html">mindspore.nn.ProximalAdagrad</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.RMSProp.html">mindspore.nn.RMSProp</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Rprop.html">mindspore.nn.Rprop</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.SGD.html">mindspore.nn.SGD</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.thor.html">mindspore.nn.thor</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#wrapper-functions">Wrapper Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.DistributedGradReducer.html">mindspore.nn.DistributedGradReducer</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.DynamicLossScaleUpdateCell.html">mindspore.nn.DynamicLossScaleUpdateCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.FixedLossScaleUpdateCell.html">mindspore.nn.FixedLossScaleUpdateCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ForwardValueAndGrad.html">mindspore.nn.ForwardValueAndGrad</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.GetNextSingleOp.html">mindspore.nn.GetNextSingleOp</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MicroBatchInterleaved.html">mindspore.nn.MicroBatchInterleaved</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ParameterUpdate.html">mindspore.nn.ParameterUpdate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.PipelineCell.html">mindspore.nn.PipelineCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.TimeDistributed.html">mindspore.nn.TimeDistributed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.TrainOneStepCell.html">mindspore.nn.TrainOneStepCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.TrainOneStepWithLossScaleCell.html">mindspore.nn.TrainOneStepWithLossScaleCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.WithEvalCell.html">mindspore.nn.WithEvalCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.WithGradCell.html">mindspore.nn.WithGradCell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.WithLossCell.html">mindspore.nn.WithLossCell</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#math-functions">Math Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MatMul.html">mindspore.nn.MatMul</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Moments.html">mindspore.nn.Moments</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ReduceLogSumExp.html">mindspore.nn.ReduceLogSumExp</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#metrics">Metrics</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Accuracy.html">mindspore.nn.Accuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.auc.html">mindspore.nn.auc</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.BleuScore.html">mindspore.nn.BleuScore</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ConfusionMatrix.html">mindspore.nn.ConfusionMatrix</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ConfusionMatrixMetric.html">mindspore.nn.ConfusionMatrixMetric</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.CosineSimilarity.html">mindspore.nn.CosineSimilarity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Dice.html">mindspore.nn.Dice</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.F1.html">mindspore.nn.F1</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Fbeta.html">mindspore.nn.Fbeta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.HausdorffDistance.html">mindspore.nn.HausdorffDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.get_metric_fn.html">mindspore.nn.get_metric_fn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Loss.html">mindspore.nn.Loss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MAE.html">mindspore.nn.MAE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MeanSurfaceDistance.html">mindspore.nn.MeanSurfaceDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Metric.html">mindspore.nn.Metric</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.MSE.html">mindspore.nn.MSE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.names.html">mindspore.nn.names</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.OcclusionSensitivity.html">mindspore.nn.OcclusionSensitivity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Perplexity.html">mindspore.nn.Perplexity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Precision.html">mindspore.nn.Precision</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Recall.html">mindspore.nn.Recall</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.ROC.html">mindspore.nn.ROC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.RootMeanSquareDistance.html">mindspore.nn.RootMeanSquareDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.rearrange_inputs.html">mindspore.nn.rearrange_inputs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Top1CategoricalAccuracy.html">mindspore.nn.Top1CategoricalAccuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.Top5CategoricalAccuracy.html">mindspore.nn.Top5CategoricalAccuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nn/mindspore.nn.TopKCategoricalAccuracy.html">mindspore.nn.TopKCategoricalAccuracy</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#dynamic-learning-rate">Dynamic Learning Rate</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#learningrateschedule">LearningRateSchedule</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.CosineDecayLR.html">mindspore.nn.CosineDecayLR</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.ExponentialDecayLR.html">mindspore.nn.ExponentialDecayLR</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.InverseDecayLR.html">mindspore.nn.InverseDecayLR</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.NaturalExpDecayLR.html">mindspore.nn.NaturalExpDecayLR</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.PolynomialDecayLR.html">mindspore.nn.PolynomialDecayLR</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.WarmUpLR.html">mindspore.nn.WarmUpLR</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#dynamic-lr">Dynamic LR</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.cosine_decay_lr.html">mindspore.nn.cosine_decay_lr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.exponential_decay_lr.html">mindspore.nn.exponential_decay_lr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.inverse_decay_lr.html">mindspore.nn.inverse_decay_lr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.natural_exp_decay_lr.html">mindspore.nn.natural_exp_decay_lr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.piecewise_constant_lr.html">mindspore.nn.piecewise_constant_lr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.polynomial_decay_lr.html">mindspore.nn.polynomial_decay_lr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="nn/mindspore.nn.warmup_lr.html">mindspore.nn.warmup_lr</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+      <li>mindspore.nn</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../_sources/api_python/mindspore.nn.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="module-mindspore.nn">
+<span id="mindspore-nn"></span><h1>mindspore.nn<a class="headerlink" href="#module-mindspore.nn" title="Permalink to this headline">¶</a></h1>
+<p>Neural Networks Cells.</p>
+<p>Pre-defined building blocks or computing units to construct neural networks.</p>
+<p>Compared with the previous version, the added, deleted and supported platforms change information of <cite>mindspore.nn</cite> operators in MindSpore, please refer to the link <a class="reference external" href="https://gitee.com/mindspore/docs/blob/r1.6/resource/api_updates/nn_api_updates.md">https://gitee.com/mindspore/docs/blob/r1.6/resource/api_updates/nn_api_updates.md</a>.</p>
+<div class="section" id="cell">
+<h2>Cell<a class="headerlink" href="#cell" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Cell</span></code></a></p></td>
+<td><p>The basic building block of neural networks in MindSpore.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.GraphCell.html#mindspore.nn.GraphCell" title="mindspore.nn.GraphCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.GraphCell</span></code></a></p></td>
+<td><p>Base class for running the graph loaded from a MindIR.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="containers">
+<h2>Containers<a class="headerlink" href="#containers" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.CellList.html#mindspore.nn.CellList" title="mindspore.nn.CellList"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.CellList</span></code></a></p></td>
+<td><p>Holds Cells in a list.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.SequentialCell.html#mindspore.nn.SequentialCell" title="mindspore.nn.SequentialCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SequentialCell</span></code></a></p></td>
+<td><p>Sequential Cell container.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="convolution-layers">
+<h2>Convolution Layers<a class="headerlink" href="#convolution-layers" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv1d.html#mindspore.nn.Conv1d" title="mindspore.nn.Conv1d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv1d</span></code></a></p></td>
+<td><p>1D convolution layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv1dTranspose.html#mindspore.nn.Conv1dTranspose" title="mindspore.nn.Conv1dTranspose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv1dTranspose</span></code></a></p></td>
+<td><p>1D transposed convolution layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv2d.html#mindspore.nn.Conv2d" title="mindspore.nn.Conv2d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv2d</span></code></a></p></td>
+<td><p>2D convolution layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv2dTranspose.html#mindspore.nn.Conv2dTranspose" title="mindspore.nn.Conv2dTranspose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv2dTranspose</span></code></a></p></td>
+<td><p>2D transposed convolution layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv3d.html#mindspore.nn.Conv3d" title="mindspore.nn.Conv3d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv3d</span></code></a></p></td>
+<td><p>3D convolution layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv3dTranspose.html#mindspore.nn.Conv3dTranspose" title="mindspore.nn.Conv3dTranspose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv3dTranspose</span></code></a></p></td>
+<td><p>3D transposed convolution layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="gradient">
+<h2>Gradient<a class="headerlink" href="#gradient" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Jvp.html#mindspore.nn.Jvp" title="mindspore.nn.Jvp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Jvp</span></code></a></p></td>
+<td><p>Compute the jacobian-vector-product of the given fn.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Vjp.html#mindspore.nn.Vjp" title="mindspore.nn.Vjp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Vjp</span></code></a></p></td>
+<td><p>Computes the dot product between a vector <cite>v</cite> and the Jacobian of the given fn at the point given by the inputs.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="recurrent-layers">
+<h2>Recurrent Layers<a class="headerlink" href="#recurrent-layers" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.GRUCell.html#mindspore.nn.GRUCell" title="mindspore.nn.GRUCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.GRUCell</span></code></a></p></td>
+<td><p>A GRU(Gated Recurrent Unit) cell.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.GRU.html#mindspore.nn.GRU" title="mindspore.nn.GRU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.GRU</span></code></a></p></td>
+<td><p>Stacked GRU (Gated Recurrent Unit) layers.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.LSTMCell.html#mindspore.nn.LSTMCell" title="mindspore.nn.LSTMCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LSTMCell</span></code></a></p></td>
+<td><p>A LSTM (Long Short-Term Memory) cell.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.LSTM.html#mindspore.nn.LSTM" title="mindspore.nn.LSTM"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LSTM</span></code></a></p></td>
+<td><p>Stacked LSTM (Long Short-Term Memory) layers.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.RNNCell.html#mindspore.nn.RNNCell" title="mindspore.nn.RNNCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.RNNCell</span></code></a></p></td>
+<td><p>An Elman RNN cell with tanh or ReLU non-linearity.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.RNN.html#mindspore.nn.RNN" title="mindspore.nn.RNN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.RNN</span></code></a></p></td>
+<td><p>Stacked Elman RNN layers.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="sparse-layers">
+<h2>Sparse Layers<a class="headerlink" href="#sparse-layers" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Embedding.html#mindspore.nn.Embedding" title="mindspore.nn.Embedding"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Embedding</span></code></a></p></td>
+<td><p>A simple lookup table that stores embeddings of a fixed dictionary and size.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.EmbeddingLookup.html#mindspore.nn.EmbeddingLookup" title="mindspore.nn.EmbeddingLookup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.EmbeddingLookup</span></code></a></p></td>
+<td><p>Returns a slice of the input tensor based on the specified indices.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.MultiFieldEmbeddingLookup.html#mindspore.nn.MultiFieldEmbeddingLookup" title="mindspore.nn.MultiFieldEmbeddingLookup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MultiFieldEmbeddingLookup</span></code></a></p></td>
+<td><p>Returns a slice of input tensor based on the specified indices and the field ids.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.SparseToDense.html#mindspore.nn.SparseToDense" title="mindspore.nn.SparseToDense"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SparseToDense</span></code></a></p></td>
+<td><p>Converts a sparse tensor(COOTensor) into dense.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.SparseTensorDenseMatmul.html#mindspore.nn.SparseTensorDenseMatmul" title="mindspore.nn.SparseTensorDenseMatmul"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SparseTensorDenseMatmul</span></code></a></p></td>
+<td><p>Multiplies sparse matrix <cite>a</cite> and dense matrix <cite>b</cite>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="non-linear-activations">
+<h2>Non-linear Activations<a class="headerlink" href="#non-linear-activations" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.CELU.html#mindspore.nn.CELU" title="mindspore.nn.CELU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.CELU</span></code></a></p></td>
+<td><p>Continuously differentiable exponential linear units activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ELU.html#mindspore.nn.ELU" title="mindspore.nn.ELU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ELU</span></code></a></p></td>
+<td><p>Exponential Linear Unit activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.FastGelu.html#mindspore.nn.FastGelu" title="mindspore.nn.FastGelu"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.FastGelu</span></code></a></p></td>
+<td><p>Fast Gaussian error linear unit activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.GELU.html#mindspore.nn.GELU" title="mindspore.nn.GELU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.GELU</span></code></a></p></td>
+<td><p>Gaussian error linear unit activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.get_activation.html#mindspore.nn.get_activation" title="mindspore.nn.get_activation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.get_activation</span></code></a></p></td>
+<td><p>Gets the activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.HShrink.html#mindspore.nn.HShrink" title="mindspore.nn.HShrink"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.HShrink</span></code></a></p></td>
+<td><p>Hard Shrink activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.HSigmoid.html#mindspore.nn.HSigmoid" title="mindspore.nn.HSigmoid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.HSigmoid</span></code></a></p></td>
+<td><p>Hard sigmoid activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.HSwish.html#mindspore.nn.HSwish" title="mindspore.nn.HSwish"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.HSwish</span></code></a></p></td>
+<td><p>Hard swish activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.LeakyReLU.html#mindspore.nn.LeakyReLU" title="mindspore.nn.LeakyReLU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LeakyReLU</span></code></a></p></td>
+<td><p>Leaky ReLU activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.LogSigmoid.html#mindspore.nn.LogSigmoid" title="mindspore.nn.LogSigmoid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LogSigmoid</span></code></a></p></td>
+<td><p>Logsigmoid activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.LogSoftmax.html#mindspore.nn.LogSoftmax" title="mindspore.nn.LogSoftmax"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LogSoftmax</span></code></a></p></td>
+<td><p>LogSoftmax activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.PReLU.html#mindspore.nn.PReLU" title="mindspore.nn.PReLU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.PReLU</span></code></a></p></td>
+<td><p>PReLU activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.ReLU.html#mindspore.nn.ReLU" title="mindspore.nn.ReLU"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ReLU</span></code></a></p></td>
+<td><p>Rectified Linear Unit activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ReLU6.html#mindspore.nn.ReLU6" title="mindspore.nn.ReLU6"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ReLU6</span></code></a></p></td>
+<td><p>Compute ReLU6 activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Sigmoid.html#mindspore.nn.Sigmoid" title="mindspore.nn.Sigmoid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Sigmoid</span></code></a></p></td>
+<td><p>Sigmoid activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Softmax.html#mindspore.nn.Softmax" title="mindspore.nn.Softmax"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Softmax</span></code></a></p></td>
+<td><p>Softmax activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.SoftShrink.html#mindspore.nn.SoftShrink" title="mindspore.nn.SoftShrink"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SoftShrink</span></code></a></p></td>
+<td><p>Applies the SoftShrink function element-wise.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Tanh.html#mindspore.nn.Tanh" title="mindspore.nn.Tanh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Tanh</span></code></a></p></td>
+<td><p>Tanh activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="utilities">
+<h2>Utilities<a class="headerlink" href="#utilities" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.ClipByNorm.html#mindspore.nn.ClipByNorm" title="mindspore.nn.ClipByNorm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ClipByNorm</span></code></a></p></td>
+<td><p>Clips tensor values to a maximum <span class="math notranslate nohighlight">\(L_2\)</span>-norm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Dense.html#mindspore.nn.Dense" title="mindspore.nn.Dense"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Dense</span></code></a></p></td>
+<td><p>The dense connected layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Dropout.html#mindspore.nn.Dropout" title="mindspore.nn.Dropout"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Dropout</span></code></a></p></td>
+<td><p>Dropout layer for the input.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Flatten.html#mindspore.nn.Flatten" title="mindspore.nn.Flatten"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Flatten</span></code></a></p></td>
+<td><p>Flatten the dimensions other than the 0th dimension of the input Tensor.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.L1Regularizer.html#mindspore.nn.L1Regularizer" title="mindspore.nn.L1Regularizer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.L1Regularizer</span></code></a></p></td>
+<td><p>Applies l1 regularization to weights.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Norm.html#mindspore.nn.Norm" title="mindspore.nn.Norm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Norm</span></code></a></p></td>
+<td><p>Computes the norm of vectors, currently including Euclidean norm, i.e., <span class="math notranslate nohighlight">\(L_2\)</span>-norm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.OneHot.html#mindspore.nn.OneHot" title="mindspore.nn.OneHot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.OneHot</span></code></a></p></td>
+<td><p>Returns a one-hot tensor.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Pad.html#mindspore.nn.Pad" title="mindspore.nn.Pad"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Pad</span></code></a></p></td>
+<td><p>Pads the input tensor according to the paddings and mode.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Range.html#mindspore.nn.Range" title="mindspore.nn.Range"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Range</span></code></a></p></td>
+<td><p>Creates a sequence of numbers in range [start, limit) with step size delta.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ResizeBilinear.html#mindspore.nn.ResizeBilinear" title="mindspore.nn.ResizeBilinear"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ResizeBilinear</span></code></a></p></td>
+<td><p>Samples the input tensor to the given size or scale_factor by using bilinear interpolate.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Roll.html#mindspore.nn.Roll" title="mindspore.nn.Roll"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Roll</span></code></a></p></td>
+<td><p>Rolls the elements of a tensor along an axis.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Tril.html#mindspore.nn.Tril" title="mindspore.nn.Tril"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Tril</span></code></a></p></td>
+<td><p>Returns a tensor, the elements above the specified main diagonal are set to zero.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Triu.html#mindspore.nn.Triu" title="mindspore.nn.Triu"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Triu</span></code></a></p></td>
+<td><p>Returns a tensor with elements below the kth diagonal zeroed.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Unfold.html#mindspore.nn.Unfold" title="mindspore.nn.Unfold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Unfold</span></code></a></p></td>
+<td><p>Extracts patches from images.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="images-functions">
+<h2>Images Functions<a class="headerlink" href="#images-functions" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.CentralCrop.html#mindspore.nn.CentralCrop" title="mindspore.nn.CentralCrop"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.CentralCrop</span></code></a></p></td>
+<td><p>Crops the central region of the images with the central_fraction.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ImageGradients.html#mindspore.nn.ImageGradients" title="mindspore.nn.ImageGradients"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ImageGradients</span></code></a></p></td>
+<td><p>Returns two tensors, the first is along the height dimension and the second is along the width dimension.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.MSSSIM.html#mindspore.nn.MSSSIM" title="mindspore.nn.MSSSIM"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MSSSIM</span></code></a></p></td>
+<td><p>Returns MS-SSIM index between two images.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.PSNR.html#mindspore.nn.PSNR" title="mindspore.nn.PSNR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.PSNR</span></code></a></p></td>
+<td><p>Returns Peak Signal-to-Noise Ratio of two image batches.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.SSIM.html#mindspore.nn.SSIM" title="mindspore.nn.SSIM"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SSIM</span></code></a></p></td>
+<td><p>Returns SSIM index between two images.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="normalization-layers">
+<h2>Normalization Layers<a class="headerlink" href="#normalization-layers" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.BatchNorm1d.html#mindspore.nn.BatchNorm1d" title="mindspore.nn.BatchNorm1d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.BatchNorm1d</span></code></a></p></td>
+<td><p>Batch Normalization layer over a 2D input.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.BatchNorm2d.html#mindspore.nn.BatchNorm2d" title="mindspore.nn.BatchNorm2d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.BatchNorm2d</span></code></a></p></td>
+<td><p>Batch Normalization layer over a 4D input.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.BatchNorm3d.html#mindspore.nn.BatchNorm3d" title="mindspore.nn.BatchNorm3d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.BatchNorm3d</span></code></a></p></td>
+<td><p>Batch Normalization layer over a 5D input.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.GlobalBatchNorm.html#mindspore.nn.GlobalBatchNorm" title="mindspore.nn.GlobalBatchNorm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.GlobalBatchNorm</span></code></a></p></td>
+<td><p>The GlobalBatchNorm interface is deprecated, please use the <a class="reference internal" href="nn/mindspore.nn.SyncBatchNorm.html#mindspore.nn.SyncBatchNorm" title="mindspore.nn.SyncBatchNorm"><code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.nn.SyncBatchNorm</span></code></a> instead.</p></td>
+<td><p>deprecated</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.GroupNorm.html#mindspore.nn.GroupNorm" title="mindspore.nn.GroupNorm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.GroupNorm</span></code></a></p></td>
+<td><p>Group Normalization over a mini-batch of inputs.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.InstanceNorm2d.html#mindspore.nn.InstanceNorm2d" title="mindspore.nn.InstanceNorm2d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.InstanceNorm2d</span></code></a></p></td>
+<td><p>Instance Normalization layer over a 4D input.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.LayerNorm.html#mindspore.nn.LayerNorm" title="mindspore.nn.LayerNorm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LayerNorm</span></code></a></p></td>
+<td><p>Applies Layer Normalization over a mini-batch of inputs.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.MatrixDiag.html#mindspore.nn.MatrixDiag" title="mindspore.nn.MatrixDiag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MatrixDiag</span></code></a></p></td>
+<td><p>Returns a batched diagonal tensor with a given batched diagonal values.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.MatrixDiagPart.html#mindspore.nn.MatrixDiagPart" title="mindspore.nn.MatrixDiagPart"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MatrixDiagPart</span></code></a></p></td>
+<td><p>Returns the batched diagonal part of a batched tensor.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.MatrixSetDiag.html#mindspore.nn.MatrixSetDiag" title="mindspore.nn.MatrixSetDiag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MatrixSetDiag</span></code></a></p></td>
+<td><p>Modifies the batched diagonal part of a batched tensor.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.SyncBatchNorm.html#mindspore.nn.SyncBatchNorm" title="mindspore.nn.SyncBatchNorm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SyncBatchNorm</span></code></a></p></td>
+<td><p>Sync Batch Normalization layer over a N-dimension input.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="pooling-layers">
+<h2>Pooling layers<a class="headerlink" href="#pooling-layers" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.AvgPool1d.html#mindspore.nn.AvgPool1d" title="mindspore.nn.AvgPool1d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.AvgPool1d</span></code></a></p></td>
+<td><p>1D average pooling for temporal data.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.AvgPool2d.html#mindspore.nn.AvgPool2d" title="mindspore.nn.AvgPool2d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.AvgPool2d</span></code></a></p></td>
+<td><p>2D average pooling for temporal data.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.MaxPool1d.html#mindspore.nn.MaxPool1d" title="mindspore.nn.MaxPool1d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MaxPool1d</span></code></a></p></td>
+<td><p>1D max pooling operation for temporal data.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.MaxPool2d.html#mindspore.nn.MaxPool2d" title="mindspore.nn.MaxPool2d"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MaxPool2d</span></code></a></p></td>
+<td><p>2D max pooling operation for temporal data.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="quantized-functions">
+<h2>Quantized Functions<a class="headerlink" href="#quantized-functions" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.ActQuant.html#mindspore.nn.ActQuant" title="mindspore.nn.ActQuant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ActQuant</span></code></a></p></td>
+<td><p>Quantization aware training activation function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv2dBnAct.html#mindspore.nn.Conv2dBnAct" title="mindspore.nn.Conv2dBnAct"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv2dBnAct</span></code></a></p></td>
+<td><p>A combination of convolution, Batchnorm, and activation layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv2dBnFoldQuant.html#mindspore.nn.Conv2dBnFoldQuant" title="mindspore.nn.Conv2dBnFoldQuant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv2dBnFoldQuant</span></code></a></p></td>
+<td><p>2D convolution with Batch Normalization operation folded construct.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv2dBnFoldQuantOneConv.html#mindspore.nn.Conv2dBnFoldQuantOneConv" title="mindspore.nn.Conv2dBnFoldQuantOneConv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv2dBnFoldQuantOneConv</span></code></a></p></td>
+<td><p>2D convolution which use the convolution layer statistics once to calculate Batch Normalization operation folded construct.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv2dBnWithoutFoldQuant.html#mindspore.nn.Conv2dBnWithoutFoldQuant" title="mindspore.nn.Conv2dBnWithoutFoldQuant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv2dBnWithoutFoldQuant</span></code></a></p></td>
+<td><p>2D convolution and batchnorm without fold with fake quantized construct.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Conv2dQuant.html#mindspore.nn.Conv2dQuant" title="mindspore.nn.Conv2dQuant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Conv2dQuant</span></code></a></p></td>
+<td><p>2D convolution with fake quantized operation layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.DenseBnAct.html#mindspore.nn.DenseBnAct" title="mindspore.nn.DenseBnAct"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.DenseBnAct</span></code></a></p></td>
+<td><p>A combination of Dense, Batchnorm, and the activation layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.DenseQuant.html#mindspore.nn.DenseQuant" title="mindspore.nn.DenseQuant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.DenseQuant</span></code></a></p></td>
+<td><p>The fully connected layer with fake quantized operation.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.FakeQuantWithMinMaxObserver.html#mindspore.nn.FakeQuantWithMinMaxObserver" title="mindspore.nn.FakeQuantWithMinMaxObserver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.FakeQuantWithMinMaxObserver</span></code></a></p></td>
+<td><p>Quantization aware operation which provides the fake quantization observer function on data with min and max.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.MulQuant.html#mindspore.nn.MulQuant" title="mindspore.nn.MulQuant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MulQuant</span></code></a></p></td>
+<td><p>Adds fake quantized operation after <cite>Mul</cite> operation.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.TensorAddQuant.html#mindspore.nn.TensorAddQuant" title="mindspore.nn.TensorAddQuant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.TensorAddQuant</span></code></a></p></td>
+<td><p>Adds fake quantized operation after TensorAdd operation.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="loss-functions">
+<h2>Loss Functions<a class="headerlink" href="#loss-functions" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.BCELoss.html#mindspore.nn.BCELoss" title="mindspore.nn.BCELoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.BCELoss</span></code></a></p></td>
+<td><p>BCELoss creates a criterion to measure the binary cross entropy between the true labels and predicted labels.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.BCEWithLogitsLoss.html#mindspore.nn.BCEWithLogitsLoss" title="mindspore.nn.BCEWithLogitsLoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.BCEWithLogitsLoss</span></code></a></p></td>
+<td><p>Adds sigmoid activation function to input logits, and uses the given logits to compute binary cross entropy between the logits and the labels.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code>  <code class="docutils literal notranslate"><span class="pre">GPU</span></code>  <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.CosineEmbeddingLoss.html#mindspore.nn.CosineEmbeddingLoss" title="mindspore.nn.CosineEmbeddingLoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.CosineEmbeddingLoss</span></code></a></p></td>
+<td><p>CosineEmbeddingLoss creates a criterion to measure the similarity between two tensors using cosine distance.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.DiceLoss.html#mindspore.nn.DiceLoss" title="mindspore.nn.DiceLoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.DiceLoss</span></code></a></p></td>
+<td><p>The Dice coefficient is a set similarity loss.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.FocalLoss.html#mindspore.nn.FocalLoss" title="mindspore.nn.FocalLoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.FocalLoss</span></code></a></p></td>
+<td><p>The loss function proposed by Kaiming team in their paper <code class="docutils literal notranslate"><span class="pre">Focal</span> <span class="pre">Loss</span> <span class="pre">for</span> <span class="pre">Dense</span> <span class="pre">Object</span> <span class="pre">Detection</span></code> improves the effect of image object detection.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.L1Loss.html#mindspore.nn.L1Loss" title="mindspore.nn.L1Loss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.L1Loss</span></code></a></p></td>
+<td><p>L1Loss is used to calculate the mean absolute error between the predicted value and the target value.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.LossBase.html#mindspore.nn.LossBase" title="mindspore.nn.LossBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LossBase</span></code></a></p></td>
+<td><p>Base class for other losses.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.MSELoss.html#mindspore.nn.MSELoss" title="mindspore.nn.MSELoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MSELoss</span></code></a></p></td>
+<td><p>Calculates the mean squared error between the predicted value and the label value.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.MultiClassDiceLoss.html#mindspore.nn.MultiClassDiceLoss" title="mindspore.nn.MultiClassDiceLoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MultiClassDiceLoss</span></code></a></p></td>
+<td><p>When there are multiple classifications, label is transformed into multiple binary classifications by one hot.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.RMSELoss.html#mindspore.nn.RMSELoss" title="mindspore.nn.RMSELoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.RMSELoss</span></code></a></p></td>
+<td><p>RMSELoss creates a criterion to measure the root mean square error between <span class="math notranslate nohighlight">\(x\)</span> and <span class="math notranslate nohighlight">\(y\)</span> element-wise, where <span class="math notranslate nohighlight">\(x\)</span> is the input and <span class="math notranslate nohighlight">\(y\)</span> is the labels.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.SampledSoftmaxLoss.html#mindspore.nn.SampledSoftmaxLoss" title="mindspore.nn.SampledSoftmaxLoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SampledSoftmaxLoss</span></code></a></p></td>
+<td><p>Computes the sampled softmax training loss.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.SmoothL1Loss.html#mindspore.nn.SmoothL1Loss" title="mindspore.nn.SmoothL1Loss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SmoothL1Loss</span></code></a></p></td>
+<td><p>SmoothL1 loss function, if the absolute error element-wise between the predicted value and the target value is less than the set threshold <cite>beta</cite>, the square term is used, otherwise the absolute error term is used.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.SoftMarginLoss.html#mindspore.nn.SoftMarginLoss" title="mindspore.nn.SoftMarginLoss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SoftMarginLoss</span></code></a></p></td>
+<td><p>A loss class for two-class classification problems.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.SoftmaxCrossEntropyWithLogits.html#mindspore.nn.SoftmaxCrossEntropyWithLogits" title="mindspore.nn.SoftmaxCrossEntropyWithLogits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SoftmaxCrossEntropyWithLogits</span></code></a></p></td>
+<td><p>Computes softmax cross entropy between logits and labels.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="optimizer-functions">
+<h2>Optimizer Functions<a class="headerlink" href="#optimizer-functions" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Adagrad.html#mindspore.nn.Adagrad" title="mindspore.nn.Adagrad"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Adagrad</span></code></a></p></td>
+<td><p>Implements the Adagrad algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Adam.html#mindspore.nn.Adam" title="mindspore.nn.Adam"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Adam</span></code></a></p></td>
+<td><p>Implements the Adaptive Moment Estimation (Adam) algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code>  <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.AdamOffload.html#mindspore.nn.AdamOffload" title="mindspore.nn.AdamOffload"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.AdamOffload</span></code></a></p></td>
+<td><p>This optimizer will offload Adam optimizer to host CPU and keep parameters being updated on the device, to minimize the memory cost.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.AdamWeightDecay.html#mindspore.nn.AdamWeightDecay" title="mindspore.nn.AdamWeightDecay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.AdamWeightDecay</span></code></a></p></td>
+<td><p>Implements the Adam algorithm with weight decay.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.ASGD.html#mindspore.nn.ASGD" title="mindspore.nn.ASGD"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ASGD</span></code></a></p></td>
+<td><p>Implements Average Stochastic Gradient Descent.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.FTRL.html#mindspore.nn.FTRL" title="mindspore.nn.FTRL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.FTRL</span></code></a></p></td>
+<td><p>Implements the FTRL algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Lamb.html#mindspore.nn.Lamb" title="mindspore.nn.Lamb"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Lamb</span></code></a></p></td>
+<td><p>Implements the Lamb(Layer-wise Adaptive Moments optimizer for Batching training) algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.LARS.html#mindspore.nn.LARS" title="mindspore.nn.LARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LARS</span></code></a></p></td>
+<td><p>Implements the LARS algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.LazyAdam.html#mindspore.nn.LazyAdam" title="mindspore.nn.LazyAdam"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.LazyAdam</span></code></a></p></td>
+<td><p>Implements the Adaptive Moment Estimation (Adam) algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Momentum.html#mindspore.nn.Momentum" title="mindspore.nn.Momentum"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Momentum</span></code></a></p></td>
+<td><p>Implements the Momentum algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer" title="mindspore.nn.Optimizer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Optimizer</span></code></a></p></td>
+<td><p>Base class for updating parameters.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ProximalAdagrad.html#mindspore.nn.ProximalAdagrad" title="mindspore.nn.ProximalAdagrad"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ProximalAdagrad</span></code></a></p></td>
+<td><p>Implements the ProximalAdagrad algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.RMSProp.html#mindspore.nn.RMSProp" title="mindspore.nn.RMSProp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.RMSProp</span></code></a></p></td>
+<td><p>Implements Root Mean Squared Propagation (RMSProp) algorithm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Rprop.html#mindspore.nn.Rprop" title="mindspore.nn.Rprop"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Rprop</span></code></a></p></td>
+<td><p>Implements Resilient backpropagation.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.SGD.html#mindspore.nn.SGD" title="mindspore.nn.SGD"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.SGD</span></code></a></p></td>
+<td><p>Implements stochastic gradient descent.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.thor.html#mindspore.nn.thor" title="mindspore.nn.thor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.thor</span></code></a></p></td>
+<td><p>Updates gradients by second-order algorithm–THOR.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="wrapper-functions">
+<h2>Wrapper Functions<a class="headerlink" href="#wrapper-functions" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.DistributedGradReducer.html#mindspore.nn.DistributedGradReducer" title="mindspore.nn.DistributedGradReducer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.DistributedGradReducer</span></code></a></p></td>
+<td><p>A distributed optimizer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.DynamicLossScaleUpdateCell.html#mindspore.nn.DynamicLossScaleUpdateCell" title="mindspore.nn.DynamicLossScaleUpdateCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.DynamicLossScaleUpdateCell</span></code></a></p></td>
+<td><p>Dynamic Loss scale update cell.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.FixedLossScaleUpdateCell.html#mindspore.nn.FixedLossScaleUpdateCell" title="mindspore.nn.FixedLossScaleUpdateCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.FixedLossScaleUpdateCell</span></code></a></p></td>
+<td><p>Update cell with fixed loss scaling value.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ForwardValueAndGrad.html#mindspore.nn.ForwardValueAndGrad" title="mindspore.nn.ForwardValueAndGrad"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ForwardValueAndGrad</span></code></a></p></td>
+<td><p>Encapsulate training network.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.GetNextSingleOp.html#mindspore.nn.GetNextSingleOp" title="mindspore.nn.GetNextSingleOp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.GetNextSingleOp</span></code></a></p></td>
+<td><p>Cell to run for getting the next operation.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.MicroBatchInterleaved.html#mindspore.nn.MicroBatchInterleaved" title="mindspore.nn.MicroBatchInterleaved"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MicroBatchInterleaved</span></code></a></p></td>
+<td><p>Wrap the network with Batch Size.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.ParameterUpdate.html#mindspore.nn.ParameterUpdate" title="mindspore.nn.ParameterUpdate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ParameterUpdate</span></code></a></p></td>
+<td><p>Cell that updates parameter.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.PipelineCell.html#mindspore.nn.PipelineCell" title="mindspore.nn.PipelineCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.PipelineCell</span></code></a></p></td>
+<td><p>Wrap the network with Micro Batch.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.TimeDistributed.html#mindspore.nn.TimeDistributed" title="mindspore.nn.TimeDistributed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.TimeDistributed</span></code></a></p></td>
+<td><p>The time distributed layer.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.TrainOneStepCell.html#mindspore.nn.TrainOneStepCell" title="mindspore.nn.TrainOneStepCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.TrainOneStepCell</span></code></a></p></td>
+<td><p>Network training package class.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.TrainOneStepWithLossScaleCell.html#mindspore.nn.TrainOneStepWithLossScaleCell" title="mindspore.nn.TrainOneStepWithLossScaleCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.TrainOneStepWithLossScaleCell</span></code></a></p></td>
+<td><p>Network training with loss scaling.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.WithEvalCell.html#mindspore.nn.WithEvalCell" title="mindspore.nn.WithEvalCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.WithEvalCell</span></code></a></p></td>
+<td><p>Wraps the forward network with the loss function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.WithGradCell.html#mindspore.nn.WithGradCell" title="mindspore.nn.WithGradCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.WithGradCell</span></code></a></p></td>
+<td><p>Cell that returns the gradients.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.WithLossCell.html#mindspore.nn.WithLossCell" title="mindspore.nn.WithLossCell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.WithLossCell</span></code></a></p></td>
+<td><p>Cell with loss function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="math-functions">
+<h2>Math Functions<a class="headerlink" href="#math-functions" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.MatMul.html#mindspore.nn.MatMul" title="mindspore.nn.MatMul"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MatMul</span></code></a></p></td>
+<td><p>The nn.MatMul interface is deprecated, please use the <a class="reference internal" href="ops/mindspore.ops.matmul.html#mindspore.ops.matmul" title="mindspore.ops.matmul"><code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.ops.matmul</span></code></a> instead.</p></td>
+<td><p>deprecated</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Moments.html#mindspore.nn.Moments" title="mindspore.nn.Moments"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Moments</span></code></a></p></td>
+<td><p>Calculate the mean and variance of the input <cite>x</cite> along the specified <cite>axis</cite>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.ReduceLogSumExp.html#mindspore.nn.ReduceLogSumExp" title="mindspore.nn.ReduceLogSumExp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ReduceLogSumExp</span></code></a></p></td>
+<td><p>Reduces a dimension of a tensor by calculating exponential for all elements in the dimension, then calculate logarithm of the sum.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="metrics">
+<h2>Metrics<a class="headerlink" href="#metrics" title="Permalink to this headline">¶</a></h2>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Accuracy.html#mindspore.nn.Accuracy" title="mindspore.nn.Accuracy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Accuracy</span></code></a></p></td>
+<td><p>Calculates the accuracy for classification and multilabel data.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.auc.html#mindspore.nn.auc" title="mindspore.nn.auc"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.auc</span></code></a></p></td>
+<td><p>Computes the AUC(Area Under the Curve) using the trapezoidal rule.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.BleuScore.html#mindspore.nn.BleuScore" title="mindspore.nn.BleuScore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.BleuScore</span></code></a></p></td>
+<td><p>Calculates the BLEU score.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ConfusionMatrix.html#mindspore.nn.ConfusionMatrix" title="mindspore.nn.ConfusionMatrix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ConfusionMatrix</span></code></a></p></td>
+<td><p>Computes the confusion matrix, which is commonly used to evaluate the performance of classification models, including binary classification and multiple classification.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.ConfusionMatrixMetric.html#mindspore.nn.ConfusionMatrixMetric" title="mindspore.nn.ConfusionMatrixMetric"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ConfusionMatrixMetric</span></code></a></p></td>
+<td><p>Computes metrics related to confusion matrix.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.CosineSimilarity.html#mindspore.nn.CosineSimilarity" title="mindspore.nn.CosineSimilarity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.CosineSimilarity</span></code></a></p></td>
+<td><p>Computes representation similarity.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Dice.html#mindspore.nn.Dice" title="mindspore.nn.Dice"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Dice</span></code></a></p></td>
+<td><p>The Dice coefficient is a set similarity metric.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.F1.html#mindspore.nn.F1" title="mindspore.nn.F1"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.F1</span></code></a></p></td>
+<td><p>Calculates the F1 score.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Fbeta.html#mindspore.nn.Fbeta" title="mindspore.nn.Fbeta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Fbeta</span></code></a></p></td>
+<td><p>Calculates the Fbeta score.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.HausdorffDistance.html#mindspore.nn.HausdorffDistance" title="mindspore.nn.HausdorffDistance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.HausdorffDistance</span></code></a></p></td>
+<td><p>Calculates the Hausdorff distance.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.get_metric_fn.html#mindspore.nn.get_metric_fn" title="mindspore.nn.get_metric_fn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.get_metric_fn</span></code></a></p></td>
+<td><p>Gets the metric method based on the input name.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Loss.html#mindspore.nn.Loss" title="mindspore.nn.Loss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Loss</span></code></a></p></td>
+<td><p>Calculates the average of the loss.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.MAE.html#mindspore.nn.MAE" title="mindspore.nn.MAE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MAE</span></code></a></p></td>
+<td><p>Calculates the mean absolute error(MAE).</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.MeanSurfaceDistance.html#mindspore.nn.MeanSurfaceDistance" title="mindspore.nn.MeanSurfaceDistance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MeanSurfaceDistance</span></code></a></p></td>
+<td><p>Computes the Average Surface Distance from <cite>y_pred</cite> to <cite>y</cite> under the default setting.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Metric.html#mindspore.nn.Metric" title="mindspore.nn.Metric"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Metric</span></code></a></p></td>
+<td><p>Base class of metric.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.MSE.html#mindspore.nn.MSE" title="mindspore.nn.MSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.MSE</span></code></a></p></td>
+<td><p>Measures the mean squared error(MSE).</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.names.html#mindspore.nn.names" title="mindspore.nn.names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.names</span></code></a></p></td>
+<td><p>Gets all names of the metric methods.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.OcclusionSensitivity.html#mindspore.nn.OcclusionSensitivity" title="mindspore.nn.OcclusionSensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.OcclusionSensitivity</span></code></a></p></td>
+<td><p>Calculates the occlusion sensitivity of the model for a given image.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Perplexity.html#mindspore.nn.Perplexity" title="mindspore.nn.Perplexity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Perplexity</span></code></a></p></td>
+<td><p>Computes perplexity.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Precision.html#mindspore.nn.Precision" title="mindspore.nn.Precision"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Precision</span></code></a></p></td>
+<td><p>Calculates precision for classification and multilabel data.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Recall.html#mindspore.nn.Recall" title="mindspore.nn.Recall"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Recall</span></code></a></p></td>
+<td><p>Calculates recall for classification and multilabel data.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ROC.html#mindspore.nn.ROC" title="mindspore.nn.ROC"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ROC</span></code></a></p></td>
+<td><p>Calculates the ROC curve.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.RootMeanSquareDistance.html#mindspore.nn.RootMeanSquareDistance" title="mindspore.nn.RootMeanSquareDistance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.RootMeanSquareDistance</span></code></a></p></td>
+<td><p>Computes the Root Mean Square Surface Distance from <cite>y_pred</cite> to <cite>y</cite> under the default setting.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.rearrange_inputs.html#mindspore.nn.rearrange_inputs" title="mindspore.nn.rearrange_inputs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.rearrange_inputs</span></code></a></p></td>
+<td><p>This decorator is used to rearrange the inputs according to its <cite>indexes</cite> attribute of the class.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.Top1CategoricalAccuracy.html#mindspore.nn.Top1CategoricalAccuracy" title="mindspore.nn.Top1CategoricalAccuracy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Top1CategoricalAccuracy</span></code></a></p></td>
+<td><p>Calculates the top-1 categorical accuracy.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.Top5CategoricalAccuracy.html#mindspore.nn.Top5CategoricalAccuracy" title="mindspore.nn.Top5CategoricalAccuracy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.Top5CategoricalAccuracy</span></code></a></p></td>
+<td><p>Calculates the top-5 categorical accuracy.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.TopKCategoricalAccuracy.html#mindspore.nn.TopKCategoricalAccuracy" title="mindspore.nn.TopKCategoricalAccuracy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.TopKCategoricalAccuracy</span></code></a></p></td>
+<td><p>Calculates the top-k categorical accuracy.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="dynamic-learning-rate">
+<h2>Dynamic Learning Rate<a class="headerlink" href="#dynamic-learning-rate" title="Permalink to this headline">¶</a></h2>
+<div class="section" id="learningrateschedule">
+<h3>LearningRateSchedule<a class="headerlink" href="#learningrateschedule" title="Permalink to this headline">¶</a></h3>
+<p>The dynamic learning rates in this module are all subclasses of LearningRateSchedule. Pass the instance of
+LearningRateSchedule to an optimizer. During the training process, the optimizer calls the instance taking current step
+as input to get the current learning rate.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+
+<span class="n">min_lr</span> <span class="o">=</span> <span class="mf">0.01</span>
+<span class="n">max_lr</span> <span class="o">=</span> <span class="mf">0.1</span>
+<span class="n">decay_steps</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="n">cosine_decay_lr</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">CosineDecayLR</span><span class="p">(</span><span class="n">min_lr</span><span class="p">,</span> <span class="n">max_lr</span><span class="p">,</span> <span class="n">decay_steps</span><span class="p">)</span>
+
+<span class="n">net</span> <span class="o">=</span> <span class="n">Net</span><span class="p">()</span>
+<span class="n">optim</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="n">learning_rate</span><span class="o">=</span><span class="n">cosine_decay_lr</span><span class="p">,</span> <span class="n">momentum</span><span class="o">=</span><span class="mf">0.9</span><span class="p">)</span>
+</pre></div>
+</div>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 9%" />
+<col style="width: 64%" />
+<col style="width: 27%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><strong>API Name</strong></p></td>
+<td><p><strong>Description</strong></p></td>
+<td><p><strong>Supported Platforms</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.CosineDecayLR.html#mindspore.nn.CosineDecayLR" title="mindspore.nn.CosineDecayLR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.CosineDecayLR</span></code></a></p></td>
+<td><p>Calculates learning rate based on cosine decay function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.ExponentialDecayLR.html#mindspore.nn.ExponentialDecayLR" title="mindspore.nn.ExponentialDecayLR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.ExponentialDecayLR</span></code></a></p></td>
+<td><p>Calculates learning rate based on exponential decay function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.InverseDecayLR.html#mindspore.nn.InverseDecayLR" title="mindspore.nn.InverseDecayLR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.InverseDecayLR</span></code></a></p></td>
+<td><p>Calculates learning rate base on inverse-time decay function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.NaturalExpDecayLR.html#mindspore.nn.NaturalExpDecayLR" title="mindspore.nn.NaturalExpDecayLR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.NaturalExpDecayLR</span></code></a></p></td>
+<td><p>Calculates learning rate base on natural exponential decay function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.PolynomialDecayLR.html#mindspore.nn.PolynomialDecayLR" title="mindspore.nn.PolynomialDecayLR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.PolynomialDecayLR</span></code></a></p></td>
+<td><p>Calculates learning rate base on polynomial decay function.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.WarmUpLR.html#mindspore.nn.WarmUpLR" title="mindspore.nn.WarmUpLR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.WarmUpLR</span></code></a></p></td>
+<td><p>Gets learning rate warming up.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section" id="dynamic-lr">
+<h3>Dynamic LR<a class="headerlink" href="#dynamic-lr" title="Permalink to this headline">¶</a></h3>
+<p>The dynamic learning rates in this module are all functions. Call the function and pass the result to an optimizer.
+During the training process, the optimizer takes result[current step] as current learning rate.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+
+<span class="n">min_lr</span> <span class="o">=</span> <span class="mf">0.01</span>
+<span class="n">max_lr</span> <span class="o">=</span> <span class="mf">0.1</span>
+<span class="n">total_step</span> <span class="o">=</span> <span class="mi">6</span>
+<span class="n">step_per_epoch</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="n">decay_epoch</span> <span class="o">=</span> <span class="mi">4</span>
+
+<span class="n">lr</span><span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">cosine_decay_lr</span><span class="p">(</span><span class="n">min_lr</span><span class="p">,</span> <span class="n">max_lr</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">)</span>
+
+<span class="n">net</span> <span class="o">=</span> <span class="n">Net</span><span class="p">()</span>
+<span class="n">optim</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="n">learning_rate</span><span class="o">=</span><span class="n">lr</span><span class="p">,</span> <span class="n">momentum</span><span class="o">=</span><span class="mf">0.9</span><span class="p">)</span>
+</pre></div>
+</div>
+<table class="longtable docutils align-default">
+<colgroup>
+<col style="width: 10%" />
+<col style="width: 90%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.cosine_decay_lr.html#mindspore.nn.cosine_decay_lr" title="mindspore.nn.cosine_decay_lr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.cosine_decay_lr</span></code></a></p></td>
+<td><p>Calculates learning rate base on cosine decay function.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.exponential_decay_lr.html#mindspore.nn.exponential_decay_lr" title="mindspore.nn.exponential_decay_lr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.exponential_decay_lr</span></code></a></p></td>
+<td><p>Calculates learning rate base on exponential decay function.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.inverse_decay_lr.html#mindspore.nn.inverse_decay_lr" title="mindspore.nn.inverse_decay_lr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.inverse_decay_lr</span></code></a></p></td>
+<td><p>Calculates learning rate base on inverse-time decay function.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.natural_exp_decay_lr.html#mindspore.nn.natural_exp_decay_lr" title="mindspore.nn.natural_exp_decay_lr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.natural_exp_decay_lr</span></code></a></p></td>
+<td><p>Calculates learning rate base on natural exponential decay function.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.piecewise_constant_lr.html#mindspore.nn.piecewise_constant_lr" title="mindspore.nn.piecewise_constant_lr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.piecewise_constant_lr</span></code></a></p></td>
+<td><p>Get piecewise constant learning rate.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nn/mindspore.nn.polynomial_decay_lr.html#mindspore.nn.polynomial_decay_lr" title="mindspore.nn.polynomial_decay_lr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.polynomial_decay_lr</span></code></a></p></td>
+<td><p>Calculates learning rate base on polynomial decay function.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nn/mindspore.nn.warmup_lr.html#mindspore.nn.warmup_lr" title="mindspore.nn.warmup_lr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mindspore.nn.warmup_lr</span></code></a></p></td>
+<td><p>Gets learning rate warming up.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="nn/mindspore.nn.Cell.html" class="btn btn-neutral float-right" title="mindspore.nn.Cell" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.mindrecord.html" class="btn btn-neutral float-left" title="mindspore.mindrecord" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

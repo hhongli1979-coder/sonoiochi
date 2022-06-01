@@ -1,0 +1,840 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.transforms.c_transforms &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.dataset.transforms.c_transforms</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.dataset.transforms.c_transforms</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2019-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ==============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">The module transforms.c_transforms provides common operations, including OneHotOp and TypeCast.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">enum</span> <span class="kn">import</span> <span class="n">IntEnum</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">from</span> <span class="nn">mindspore.common</span> <span class="kn">import</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="kn">import</span> <span class="nn">mindspore._c_dataengine</span> <span class="k">as</span> <span class="nn">cde</span>
+
+<span class="kn">from</span> <span class="nn">.validators</span> <span class="kn">import</span> <span class="n">check_num_classes</span><span class="p">,</span> <span class="n">check_ms_type</span><span class="p">,</span> <span class="n">check_fill_value</span><span class="p">,</span> <span class="n">check_slice_option</span><span class="p">,</span> <span class="n">check_slice_op</span><span class="p">,</span> \
+    <span class="n">check_mask_op</span><span class="p">,</span> <span class="n">check_pad_end</span><span class="p">,</span> <span class="n">check_concat_type</span><span class="p">,</span> <span class="n">check_random_transform_ops</span><span class="p">,</span> <span class="n">check_plugin</span>
+<span class="kn">from</span> <span class="nn">..core.datatypes</span> <span class="kn">import</span> <span class="n">mstype_to_detype</span>
+
+
+<span class="k">class</span> <span class="nc">TensorOperation</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Base class Tensor Ops</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">input_tensor_list</span><span class="p">):</span>
+        <span class="n">tensor_row</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">tensor</span> <span class="ow">in</span> <span class="n">input_tensor_list</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">tensor_row</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cde</span><span class="o">.</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">tensor</span><span class="p">)))</span>
+            <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Invalid user input. Got </span><span class="si">{}</span><span class="s2">: </span><span class="si">{}</span><span class="s2">, cannot be converted into tensor.&quot;</span> \
+                                <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">tensor</span><span class="p">),</span> <span class="n">tensor</span><span class="p">))</span>
+        <span class="n">callable_op</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">Execute</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parse</span><span class="p">())</span>
+        <span class="n">output_tensor_list</span> <span class="o">=</span> <span class="n">callable_op</span><span class="p">(</span><span class="n">tensor_row</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">element</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">output_tensor_list</span><span class="p">):</span>
+            <span class="n">arr</span> <span class="o">=</span> <span class="n">element</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">char</span> <span class="o">==</span> <span class="s1">&#39;S&#39;</span><span class="p">:</span>
+                <span class="n">output_tensor_list</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">char</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">output_tensor_list</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">arr</span>
+        <span class="k">return</span> <span class="n">output_tensor_list</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">output_tensor_list</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">output_tensor_list</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;parse function - not yet implemented&quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;TensorOperation has to implement parse() method.&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="OneHot"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.OneHot.html#mindspore.dataset.transforms.c_transforms.OneHot">[docs]</a><span class="k">class</span> <span class="nc">OneHot</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Tensor operation to apply one hot encoding.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_classes (int): Number of classes of objects in dataset.</span>
+<span class="sd">            It should be larger than the largest label number in the dataset.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: `num_classes` is not of type int.</span>
+<span class="sd">        RuntimeError: Input tensor is not of type int.</span>
+<span class="sd">        RuntimeError: Input tensor is not a 1-D tensor.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # Assume that dataset has 10 classes, thus the label ranges from 0 to 9</span>
+<span class="sd">        &gt;&gt;&gt; onehot_op = c_transforms.OneHot(num_classes=10)</span>
+<span class="sd">        &gt;&gt;&gt; mnist_dataset = mnist_dataset.map(operations=onehot_op, input_columns=[&quot;label&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_num_classes</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span> <span class="o">=</span> <span class="n">num_classes</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">OneHotOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Fill"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Fill.html#mindspore.dataset.transforms.c_transforms.Fill">[docs]</a><span class="k">class</span> <span class="nc">Fill</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Tensor operation to fill all elements in the tensor with the specified value.</span>
+<span class="sd">    The output tensor will have the same shape and type as the input tensor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        fill_value (Union[str, bytes, int, float, bool]) : scalar value</span>
+<span class="sd">            to fill the tensor with.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `fill_value` is not of type str, float, bool, int or bytes.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; # generate a 1D integer numpy array from 0 to 4</span>
+<span class="sd">        &gt;&gt;&gt; def generator_1d():</span>
+<span class="sd">        ...     for i in range(5):</span>
+<span class="sd">        ...         yield (np.array([i]),)</span>
+<span class="sd">        &gt;&gt;&gt; generator_dataset = ds.GeneratorDataset(generator_1d, column_names=&quot;col1&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; # [[0], [1], [2], [3], [4]]</span>
+<span class="sd">        &gt;&gt;&gt; fill_op = c_transforms.Fill(3)</span>
+<span class="sd">        &gt;&gt;&gt; generator_dataset = generator_dataset.map(operations=fill_op)</span>
+<span class="sd">        &gt;&gt;&gt; # [[3], [3], [3], [3], [3]]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_fill_value</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fill_value</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fill_value</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">fill_value</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">FillOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fill_value</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="TypeCast"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.TypeCast.html#mindspore.dataset.transforms.c_transforms.TypeCast">[docs]</a><span class="k">class</span> <span class="nc">TypeCast</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Tensor operation to cast to a given MindSpore data type.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        data_type (mindspore.dtype): mindspore.dtype to be cast to.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `data_type` is not of type bool, int, float or string.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import dtype as mstype</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # Generate 1d int numpy array from 0 - 63</span>
+<span class="sd">        &gt;&gt;&gt; def generator_1d():</span>
+<span class="sd">        ...     for i in range(64):</span>
+<span class="sd">        ...         yield (np.array([i]),)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.GeneratorDataset(generator_1d, column_names=&#39;col&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; type_cast_op = c_transforms.TypeCast(mstype.int32)</span>
+<span class="sd">        &gt;&gt;&gt; dataset = dataset.map(operations=type_cast_op)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_ms_type</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data_type</span><span class="p">):</span>
+        <span class="n">data_type</span> <span class="o">=</span> <span class="n">mstype_to_detype</span><span class="p">(</span><span class="n">data_type</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">data_type</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">data_type</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">TypeCastOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data_type</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">_SliceOption</span><span class="p">(</span><span class="n">cde</span><span class="o">.</span><span class="n">SliceOption</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Internal class SliceOption to be used with SliceOperation</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        _SliceOption(Union[int, list(int), slice, None, Ellipsis, bool, _SliceOption]):</span>
+
+<span class="sd">            1.  :py:obj:`int`: Slice this index only along the dimension. Negative index is supported.</span>
+<span class="sd">            2.  :py:obj:`list(int)`: Slice these indices along the dimension. Negative indices are supported.</span>
+<span class="sd">            3.  :py:obj:`slice`: Slice the generated indices from the slice object along the dimension.</span>
+<span class="sd">            4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`:` in Python indexing.</span>
+<span class="sd">            5.  :py:obj:`Ellipsis`: Slice the whole dimension. Similar to :py:obj:`:` in Python indexing.</span>
+<span class="sd">            6.  :py:obj:`boolean`: Slice the whole dimension. Similar to :py:obj:`:` in Python indexing.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_slice_option</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">slice_option</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">slice_option</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">slice_option</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="n">slice_option</span> <span class="o">=</span> <span class="p">[</span><span class="n">slice_option</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="n">slice_option</span> <span class="ow">is</span> <span class="bp">Ellipsis</span><span class="p">:</span>
+            <span class="n">slice_option</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">elif</span> <span class="n">slice_option</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">slice_option</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">slice_option</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="Slice"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Slice.html#mindspore.dataset.transforms.c_transforms.Slice">[docs]</a><span class="k">class</span> <span class="nc">Slice</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Slice operation to extract a tensor out using the given n slices.</span>
+
+<span class="sd">    The functionality of Slice is similar to NumPy&#39;s indexing feature (Currently only rank-1 tensors are supported).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        slices (Union[int, list[int], slice, None, Ellipsis]):</span>
+<span class="sd">            Maximum `n` number of arguments to slice a tensor of rank `n` .</span>
+<span class="sd">            One object in slices can be one of:</span>
+
+<span class="sd">            1.  :py:obj:`int`: Slice this index only along the first dimension. Negative index is supported.</span>
+<span class="sd">            2.  :py:obj:`list(int)`: Slice these indices along the first dimension. Negative indices are supported.</span>
+<span class="sd">            3.  :py:obj:`slice`: Slice the generated indices from the slice object along the first dimension.</span>
+<span class="sd">                Similar to start:stop:step.</span>
+<span class="sd">            4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`[:]` in Python indexing.</span>
+<span class="sd">            5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `slices` is not of type int, list[int], slice, None or Ellipsis.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # Data before</span>
+<span class="sd">        &gt;&gt;&gt; # |   col   |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [1,2,3] |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------|</span>
+<span class="sd">        &gt;&gt;&gt; data = [[1, 2, 3]]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data, [&quot;col&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; # slice indices 1 and 2 only</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=c_transforms.Slice(slice(1,3)))</span>
+<span class="sd">        &gt;&gt;&gt; # Data after</span>
+<span class="sd">        &gt;&gt;&gt; # |   col   |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+</span>
+<span class="sd">        &gt;&gt;&gt; # |  [2,3]  |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------|</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_slice_op</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">slices</span><span class="p">):</span>
+        <span class="n">slice_input_</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">slices</span><span class="p">)</span>
+        <span class="n">slice_input_</span> <span class="o">=</span> <span class="p">[</span><span class="n">_SliceOption</span><span class="p">(</span><span class="n">slice_dim</span><span class="p">)</span> <span class="k">for</span> <span class="n">slice_dim</span> <span class="ow">in</span> <span class="n">slice_input_</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">slice_input_</span> <span class="o">=</span> <span class="n">slice_input_</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">SliceOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">slice_input_</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Relational"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Relational.html#mindspore.dataset.transforms.c_transforms.Relational">[docs]</a><span class="k">class</span> <span class="nc">Relational</span><span class="p">(</span><span class="n">IntEnum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Relationship operator.</span>
+
+<span class="sd">    Possible enumeration values are: Relational.EQ, Relational.NE, Relational.GT, Relational.GE, Relational.LT,</span>
+<span class="sd">    Relational.LE.</span>
+
+<span class="sd">    - Relational.EQ: refers to Equality.</span>
+<span class="sd">    - Relational.NE: refers not equal, or Inequality.</span>
+<span class="sd">    - Relational.GT: refers to Greater than.</span>
+<span class="sd">    - Relational.GE: refers to Greater than or equal to.</span>
+<span class="sd">    - Relational.LT: refers to Less than.</span>
+<span class="sd">    - Relational.LE: refers to Less than or equal to.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">EQ</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">NE</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="n">GT</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">GE</span> <span class="o">=</span> <span class="mi">3</span>
+    <span class="n">LT</span> <span class="o">=</span> <span class="mi">4</span>
+    <span class="n">LE</span> <span class="o">=</span> <span class="mi">5</span></div>
+
+
+<span class="n">DE_C_RELATIONAL</span> <span class="o">=</span> <span class="p">{</span><span class="n">Relational</span><span class="o">.</span><span class="n">EQ</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">RelationalOp</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span>
+                   <span class="n">Relational</span><span class="o">.</span><span class="n">NE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">RelationalOp</span><span class="o">.</span><span class="n">NE</span><span class="p">,</span>
+                   <span class="n">Relational</span><span class="o">.</span><span class="n">GT</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">RelationalOp</span><span class="o">.</span><span class="n">GT</span><span class="p">,</span>
+                   <span class="n">Relational</span><span class="o">.</span><span class="n">GE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">RelationalOp</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span>
+                   <span class="n">Relational</span><span class="o">.</span><span class="n">LT</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">RelationalOp</span><span class="o">.</span><span class="n">LT</span><span class="p">,</span>
+                   <span class="n">Relational</span><span class="o">.</span><span class="n">LE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">RelationalOp</span><span class="o">.</span><span class="n">LE</span><span class="p">}</span>
+
+
+<div class="viewcode-block" id="Mask"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Mask.html#mindspore.dataset.transforms.c_transforms.Mask">[docs]</a><span class="k">class</span> <span class="nc">Mask</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Mask content of the input tensor with the given predicate.</span>
+<span class="sd">    Any element of the tensor that matches the predicate will be evaluated to True, otherwise False.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        operator (Relational): relational operators, it can be any of [Relational.EQ, Relational.NE, Relational.LT,</span>
+<span class="sd">            Relational.GT, Relational.LE, Relational.GE], take Relational.EQ as example, EQ refers to equal.</span>
+<span class="sd">        constant (Union[str, int, float, bool]): Constant to be compared to.</span>
+<span class="sd">            Constant will be cast to the type of the input tensor.</span>
+<span class="sd">        dtype (mindspore.dtype, optional): Type of the generated mask. Default: mindspore.dtype.bool\_.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: `operator` is not of type Relational.</span>
+<span class="sd">        TypeError: `constant` is not of type string int, float or bool.</span>
+<span class="sd">        TypeError: `dtype` is not of type mindspore.dtype.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.transforms.c_transforms import Relational</span>
+<span class="sd">        &gt;&gt;&gt; # Data before</span>
+<span class="sd">        &gt;&gt;&gt; # |  col   |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [1,2,3] |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+</span>
+<span class="sd">        &gt;&gt;&gt; data = [[1, 2, 3]]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data, [&quot;col&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=c_transforms.Mask(Relational.EQ, 2))</span>
+<span class="sd">        &gt;&gt;&gt; # Data after</span>
+<span class="sd">        &gt;&gt;&gt; # |       col         |</span>
+<span class="sd">        &gt;&gt;&gt; # +--------------------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [False,True,False] |</span>
+<span class="sd">        &gt;&gt;&gt; # +--------------------+</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_mask_op</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">operator</span><span class="p">,</span> <span class="n">constant</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mstype</span><span class="o">.</span><span class="n">bool_</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">operator</span> <span class="o">=</span> <span class="n">operator</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span> <span class="o">=</span> <span class="n">mstype_to_detype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">constant</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">constant</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">MaskOperation</span><span class="p">(</span><span class="n">DE_C_RELATIONAL</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">operator</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">constant</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="PadEnd"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.PadEnd.html#mindspore.dataset.transforms.c_transforms.PadEnd">[docs]</a><span class="k">class</span> <span class="nc">PadEnd</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Pad input tensor according to pad_shape, input tensor needs to have same rank.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        pad_shape (list(int)): List of integers representing the shape needed. Dimensions that set to `None` will</span>
+<span class="sd">            not be padded (i.e., original dim will be used). Shorter dimensions will truncate the values.</span>
+<span class="sd">        pad_value (Union[str, bytes, int, float, bool], optional): Value used to pad. Default to 0 or empty</span>
+<span class="sd">            string in case of tensors of strings.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `pad_shape` is not of type list.</span>
+<span class="sd">        TypeError: If `pad_value` is not of type str, float, bool, int or bytes.</span>
+<span class="sd">        TypeError: If elements of `pad_shape` is not of type int.</span>
+<span class="sd">        ValueError: If elements of `pad_shape` is not of positive.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # Data before</span>
+<span class="sd">        &gt;&gt;&gt; # |   col   |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [1,2,3] |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------|</span>
+<span class="sd">        &gt;&gt;&gt; data = [[1, 2, 3]]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data, [&quot;col&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=c_transforms.PadEnd(pad_shape=[4],</span>
+<span class="sd">        ...                                                                                pad_value=10))</span>
+<span class="sd">        &gt;&gt;&gt; # Data after</span>
+<span class="sd">        &gt;&gt;&gt; # |    col     |</span>
+<span class="sd">        &gt;&gt;&gt; # +------------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [1,2,3,10] |</span>
+<span class="sd">        &gt;&gt;&gt; # +------------|</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_pad_end</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pad_shape</span><span class="p">,</span> <span class="n">pad_value</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad_shape</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">TensorShape</span><span class="p">(</span><span class="n">pad_shape</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad_value</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pad_value</span><span class="p">))</span> <span class="k">if</span> <span class="n">pad_value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pad_value</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">PadEndOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pad_shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_value</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Concatenate"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Concatenate.html#mindspore.dataset.transforms.c_transforms.Concatenate">[docs]</a><span class="k">class</span> <span class="nc">Concatenate</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Tensor operation that concatenates all columns into a single tensor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        axis (int, optional): Concatenate the tensors along given axis (Default=0).</span>
+<span class="sd">        prepend (numpy.array, optional): NumPy array to be prepended to the already concatenated tensors</span>
+<span class="sd">            (Default=None).</span>
+<span class="sd">        append (numpy.array, optional): NumPy array to be appended to the already concatenated tensors (Default=None).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `axis` is not of type int.</span>
+<span class="sd">        TypeError: If `prepend` is not of type numpy.ndarray.</span>
+<span class="sd">        TypeError: If `append` is not of type numpy.ndarray.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; # concatenate string</span>
+<span class="sd">        &gt;&gt;&gt; prepend_tensor = np.array([&quot;dw&quot;, &quot;df&quot;], dtype=&#39;S&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; append_tensor = np.array([&quot;dwsdf&quot;, &quot;df&quot;], dtype=&#39;S&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; concatenate_op = c_transforms.Concatenate(0, prepend_tensor, append_tensor)</span>
+<span class="sd">        &gt;&gt;&gt; data = [[&quot;This&quot;,&quot;is&quot;,&quot;a&quot;,&quot;string&quot;]]</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.NumpySlicesDataset(data)</span>
+<span class="sd">        &gt;&gt;&gt; dataset = dataset.map(operations=concatenate_op)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_concat_type</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">prepend</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">append</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">axis</span> <span class="o">=</span> <span class="n">axis</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prepend</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">prepend</span><span class="p">))</span> <span class="k">if</span> <span class="n">prepend</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">prepend</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">append</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">append</span><span class="p">))</span> <span class="k">if</span> <span class="n">append</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">append</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">ConcatenateOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">axis</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepend</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">append</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Duplicate"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Duplicate.html#mindspore.dataset.transforms.c_transforms.Duplicate">[docs]</a><span class="k">class</span> <span class="nc">Duplicate</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Duplicate the input tensor to output, only support transform one column each time.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError: If given tensor has two columns.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # Data before</span>
+<span class="sd">        &gt;&gt;&gt; # |  x      |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [1,2,3] |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+</span>
+<span class="sd">        &gt;&gt;&gt; data = [[1,2,3]]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data, [&quot;x&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=c_transforms.Duplicate(),</span>
+<span class="sd">        ...                                                 input_columns=[&quot;x&quot;],</span>
+<span class="sd">        ...                                                 output_columns=[&quot;x&quot;, &quot;y&quot;],</span>
+<span class="sd">        ...                                                 column_order=[&quot;x&quot;, &quot;y&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; # Data after</span>
+<span class="sd">        &gt;&gt;&gt; # |  x      |  y      |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+---------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [1,2,3] | [1,2,3] |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+---------+</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">DuplicateOperation</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="Unique"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Unique.html#mindspore.dataset.transforms.c_transforms.Unique">[docs]</a><span class="k">class</span> <span class="nc">Unique</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Perform the unique operation on the input tensor, only support transform one column each time.</span>
+
+<span class="sd">    Return 3 tensor: unique output tensor, index tensor, count tensor.</span>
+
+<span class="sd">    Unique output tensor contains all the unique elements of the input tensor</span>
+<span class="sd">    in the same order that they occur in the input tensor.</span>
+
+<span class="sd">    Index tensor that contains the index of each element of the input tensor in the unique output tensor.</span>
+
+<span class="sd">    Count tensor that contains the count of each element of the output tensor in the input tensor.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        Call batch op before calling this function.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError: If given Tensor has two columns.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # Data before</span>
+<span class="sd">        &gt;&gt;&gt; # |  x                 |</span>
+<span class="sd">        &gt;&gt;&gt; # +--------------------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [[0,1,2], [1,2,3]] |</span>
+<span class="sd">        &gt;&gt;&gt; # +--------------------+</span>
+<span class="sd">        &gt;&gt;&gt; data = [[[0,1,2], [1,2,3]]]</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.NumpySlicesDataset(data, [&quot;x&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; dataset = dataset.map(operations=c_transforms.Unique(),</span>
+<span class="sd">        ...                       input_columns=[&quot;x&quot;],</span>
+<span class="sd">        ...                       output_columns=[&quot;x&quot;, &quot;y&quot;, &quot;z&quot;],</span>
+<span class="sd">        ...                       column_order=[&quot;x&quot;, &quot;y&quot;, &quot;z&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; # Data after</span>
+<span class="sd">        &gt;&gt;&gt; # |  x      |  y              |z        |</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+-----------------+---------+</span>
+<span class="sd">        &gt;&gt;&gt; # | [0,1,2,3] | [0,1,2,1,2,3] | [1,2,2,1]</span>
+<span class="sd">        &gt;&gt;&gt; # +---------+-----------------+---------+</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">UniqueOperation</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="Compose"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Compose.html#mindspore.dataset.transforms.c_transforms.Compose">[docs]</a><span class="k">class</span> <span class="nc">Compose</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Compose a list of transforms into a single transform.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        transforms (list): List of transformations to be applied.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `transforms` is not of type list.</span>
+<span class="sd">        ValueError: If `transforms` is empty.</span>
+<span class="sd">        TypeError: If elements of `transforms` are neither Python callable objects nor data</span>
+<span class="sd">            processing operations in c_transforms.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; compose = c_transforms.Compose([c_vision.Decode(), c_vision.RandomCrop(512)])</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=compose)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_random_transform_ops</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transforms</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span> <span class="o">=</span> <span class="n">transforms</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">operations</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">op</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">op</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">op</span><span class="p">,</span> <span class="s1">&#39;parse&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">op</span><span class="o">.</span><span class="n">parse</span><span class="p">())</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">op</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">ComposeOperation</span><span class="p">(</span><span class="n">operations</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="RandomApply"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.RandomApply.html#mindspore.dataset.transforms.c_transforms.RandomApply">[docs]</a><span class="k">class</span> <span class="nc">RandomApply</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Randomly perform a series of transforms with a given probability.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        transforms (list): List of transformations to be applied.</span>
+<span class="sd">        prob (float, optional): The probability to apply the transformation list (default=0.5).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `transforms` is not of type list.</span>
+<span class="sd">        ValueError: If `transforms` is empty.</span>
+<span class="sd">        TypeError: If elements of `transforms` are neither Python callable objects nor data</span>
+<span class="sd">            processing operations in c_transforms.</span>
+<span class="sd">        TypeError: If `prob` is not of type float.</span>
+<span class="sd">        ValueError: If `prob` is not in range [0.0, 1.0].</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; rand_apply = c_transforms.RandomApply([c_vision.RandomCrop(512)])</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=rand_apply)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_random_transform_ops</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transforms</span><span class="p">,</span> <span class="n">prob</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span> <span class="o">=</span> <span class="n">transforms</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">operations</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">op</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">op</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">op</span><span class="p">,</span> <span class="s1">&#39;parse&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">op</span><span class="o">.</span><span class="n">parse</span><span class="p">())</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">op</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">RandomApplyOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">prob</span><span class="p">,</span> <span class="n">operations</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="RandomChoice"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.RandomChoice.html#mindspore.dataset.transforms.c_transforms.RandomChoice">[docs]</a><span class="k">class</span> <span class="nc">RandomChoice</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Randomly select one transform from a list of transforms to perform operation.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        transforms (list): List of transformations to be chosen from to apply.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `transforms` is not of type list.</span>
+<span class="sd">        ValueError: If `transforms` is empty.</span>
+<span class="sd">        TypeError: If elements of `transforms` are neither Python callable objects nor data</span>
+<span class="sd">            processing operations in c_transforms.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; rand_choice = c_transforms.RandomChoice([c_vision.CenterCrop(50), c_vision.RandomCrop(512)])</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=rand_choice)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_random_transform_ops</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transforms</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span> <span class="o">=</span> <span class="n">transforms</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">operations</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">op</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">op</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">op</span><span class="p">,</span> <span class="s1">&#39;parse&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">op</span><span class="o">.</span><span class="n">parse</span><span class="p">())</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">op</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">RandomChoiceOperation</span><span class="p">(</span><span class="n">operations</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">Plugin</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Plugin support for MindData. Use this class to dynamically load a .so file (shared library) and execute its symbols.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        lib_path (str): Path to .so file which is compiled to support MindData plugin.</span>
+<span class="sd">        func_name (str): Name of the function to load from the .so file.</span>
+<span class="sd">        user_args (str, optional): Serialized args to pass to the plugin. Only needed if &quot;func_name&quot; requires one.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `lib_path` is not of type string.</span>
+<span class="sd">        TypeError: If `func_name` is not of type string.</span>
+<span class="sd">        TypeError: If `user_args` is not of type string.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; plugin = c_transforms.Plugin(&quot;pluginlib.so&quot;, &quot;PluginDecode&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=plugin)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_plugin</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lib_path</span><span class="p">,</span> <span class="n">func_name</span><span class="p">,</span> <span class="n">user_args</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lib_path</span> <span class="o">=</span> <span class="n">lib_path</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">func_name</span> <span class="o">=</span> <span class="n">func_name</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">user_args</span> <span class="o">=</span> <span class="nb">str</span><span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">user_args</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span> <span class="k">else</span> <span class="n">user_args</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">PluginOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">lib_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">func_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">user_args</span><span class="p">)</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

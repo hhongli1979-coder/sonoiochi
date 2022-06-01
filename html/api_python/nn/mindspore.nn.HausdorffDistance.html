@@ -1,0 +1,378 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.HausdorffDistance &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mindspore.nn.get_metric_fn" href="mindspore.nn.get_metric_fn.html" />
+    <link rel="prev" title="mindspore.nn.Fbeta" href="mindspore.nn.Fbeta.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#cell">Cell</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#containers">Containers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#convolution-layers">Convolution Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#gradient">Gradient</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#recurrent-layers">Recurrent Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#sparse-layers">Sparse Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#non-linear-activations">Non-linear Activations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#utilities">Utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#images-functions">Images Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#normalization-layers">Normalization Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#pooling-layers">Pooling layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#quantized-functions">Quantized Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#loss-functions">Loss Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#optimizer-functions">Optimizer Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#wrapper-functions">Wrapper Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#math-functions">Math Functions</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../mindspore.nn.html#metrics">Metrics</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Accuracy.html">mindspore.nn.Accuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.auc.html">mindspore.nn.auc</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.BleuScore.html">mindspore.nn.BleuScore</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.ConfusionMatrix.html">mindspore.nn.ConfusionMatrix</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.ConfusionMatrixMetric.html">mindspore.nn.ConfusionMatrixMetric</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.CosineSimilarity.html">mindspore.nn.CosineSimilarity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Dice.html">mindspore.nn.Dice</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.F1.html">mindspore.nn.F1</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Fbeta.html">mindspore.nn.Fbeta</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mindspore.nn.HausdorffDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.get_metric_fn.html">mindspore.nn.get_metric_fn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Loss.html">mindspore.nn.Loss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.MAE.html">mindspore.nn.MAE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.MeanSurfaceDistance.html">mindspore.nn.MeanSurfaceDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Metric.html">mindspore.nn.Metric</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.MSE.html">mindspore.nn.MSE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.names.html">mindspore.nn.names</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.OcclusionSensitivity.html">mindspore.nn.OcclusionSensitivity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Perplexity.html">mindspore.nn.Perplexity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Precision.html">mindspore.nn.Precision</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Recall.html">mindspore.nn.Recall</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.ROC.html">mindspore.nn.ROC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.RootMeanSquareDistance.html">mindspore.nn.RootMeanSquareDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.rearrange_inputs.html">mindspore.nn.rearrange_inputs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Top1CategoricalAccuracy.html">mindspore.nn.Top1CategoricalAccuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Top5CategoricalAccuracy.html">mindspore.nn.Top5CategoricalAccuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.TopKCategoricalAccuracy.html">mindspore.nn.TopKCategoricalAccuracy</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#dynamic-learning-rate">Dynamic Learning Rate</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../mindspore.nn.html">mindspore.nn</a> &raquo;</li>
+        
+      <li>mindspore.nn.HausdorffDistance</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/nn/mindspore.nn.HausdorffDistance.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-nn-hausdorffdistance">
+<h1>mindspore.nn.HausdorffDistance<a class="headerlink" href="#mindspore-nn-hausdorffdistance" title="Permalink to this headline">¶</a></h1>
+<dl class="class">
+<dt id="mindspore.nn.HausdorffDistance">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.nn.</code><code class="sig-name descname">HausdorffDistance</code><span class="sig-paren">(</span><em class="sig-param">distance_metric=&quot;euclidean&quot;</em>, <em class="sig-param">percentile=None</em>, <em class="sig-param">directed=False</em>, <em class="sig-param">crop=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/metrics/hausdorff_distance.html#HausdorffDistance"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.HausdorffDistance" title="Permalink to this definition">¶</a></dt>
+<dd><p>Calculates the Hausdorff distance. Hausdorff distance is the maximum and minimum distance between two point sets.
+Given two feature sets A and B, the Hausdorff distance between two point sets A and B is defined as follows:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{array}{ll} \\
+        H(A, B) = \text{max}[h(A, B), h(B, A)]\\
+        h(A, B) = \underset{a \in A}{\text{max}}\{\underset{b \in B}{\text{min}} \rVert a - b \rVert \}\\
+        h(B, A) = \underset{b \in B}{\text{max}}\{\underset{a \in A}{\text{min}} \rVert b - a \rVert \}
+\end{array}\end{split}\]</div>
+<p>where h(A,B) is the maximum distance of a set A to the nearest point in the set B, h(B,A) is the maximum distance
+of a set B to the nearest point in the set A. The distance calculation is oriented, which means that most of times
+<span class="math notranslate nohighlight">\(h(A, B)\)</span> is not equal to <span class="math notranslate nohighlight">\(h(B, A)\)</span>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>distance_metric</strong> (<em>string</em>) – Three distance measurement methods are supported: “euclidean”, “chessboard” or
+“taxicab”. Default: “euclidean”.</p></li>
+<li><p><strong>percentile</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#float" title="(in Python v3.8)"><em>float</em></a>) – Floating point numbers between 0 and 100. Specify the percentile parameter to get the
+percentile of the Hausdorff distance. Default: None.</p></li>
+<li><p><strong>directed</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – If True, it only calculates h(y_pred, y) distance, otherwise, max(h(y_pred, y), h(y, y_pred))
+will be returned. Default: False.</p></li>
+<li><p><strong>crop</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Crop input images and only keep the foregrounds. In order to maintain two inputs’ shapes,
+here the bounding box is achieved by (y_pred | y) which represents the union set of two images.
+Default: True.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">nn</span><span class="p">,</span> <span class="n">Tensor</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">metric</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">HausdorffDistance</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">metric</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">metric</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mean_average_distance</span> <span class="o">=</span> <span class="n">metric</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">mean_average_distance</span><span class="p">)</span>
+<span class="go">1.4142135623730951</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.nn.HausdorffDistance.clear">
+<code class="sig-name descname">clear</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/metrics/hausdorff_distance.html#HausdorffDistance.clear"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.HausdorffDistance.clear" title="Permalink to this definition">¶</a></dt>
+<dd><p>Clears the internal evaluation result.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.HausdorffDistance.eval">
+<code class="sig-name descname">eval</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/metrics/hausdorff_distance.html#HausdorffDistance.eval"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.HausdorffDistance.eval" title="Permalink to this definition">¶</a></dt>
+<dd><p>Calculate the no-directed or directed Hausdorff distance.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>numpy.float64, the hausdorff distance.</p>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If the update method is not called first, an error will be reported.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.HausdorffDistance.update">
+<code class="sig-name descname">update</code><span class="sig-paren">(</span><em class="sig-param">*inputs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/metrics/hausdorff_distance.html#HausdorffDistance.update"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.HausdorffDistance.update" title="Permalink to this definition">¶</a></dt>
+<dd><p>Updates the internal evaluation result with the inputs: ‘y_pred’, ‘y’ and ‘label_idx’.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>inputs</strong> – Input ‘y_pred’, ‘y’ and ‘label_idx’. ‘y_pred’ and ‘y’ are a <cite>Tensor</cite>, list or
+numpy.ndarray.  ‘y_pred’ is the predicted binary image. ‘y’ is the actual
+binary image. Data type of ‘label_idx’ is int or float.</p>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If the number of the inputs is not 3.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If the data type of label_idx is not int or float.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If the value of label_idx is not in y_pred or y.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If y_pred and y have different shapes.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.nn.get_metric_fn.html" class="btn btn-neutral float-right" title="mindspore.nn.get_metric_fn" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.nn.Fbeta.html" class="btn btn-neutral float-left" title="mindspore.nn.Fbeta" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

@@ -1,0 +1,1155 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.engine.datasets_user_defined &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.dataset.engine.datasets_user_defined</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.dataset.engine.datasets_user_defined</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2019-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ==============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">This file contains contains basic classes that help users do flexible dataset loading.</span>
+<span class="sd">You can define your own dataset loading class, and use GeneratorDataset to help load data.</span>
+<span class="sd">You can refer to the</span>
+<span class="sd">`tutorial &lt;https://www.mindspore.cn/docs/programming_guide/en/master/dataset_loading.html#loading-user-defined-dataset&gt;`</span>
+<span class="sd">to help define your dataset loading.</span>
+<span class="sd">After declaring the dataset object, you can further apply dataset operations</span>
+<span class="sd">(e.g. filter, skip, concat, map, batch) on it.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">builtins</span>
+<span class="kn">import</span> <span class="nn">math</span>
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">signal</span>
+<span class="kn">import</span> <span class="nn">time</span>
+<span class="kn">import</span> <span class="nn">multiprocessing</span>
+<span class="kn">from</span> <span class="nn">multiprocessing.util</span> <span class="kn">import</span> <span class="n">Finalize</span>
+<span class="kn">import</span> <span class="nn">queue</span>
+<span class="kn">from</span> <span class="nn">functools</span> <span class="kn">import</span> <span class="n">partial</span>
+<span class="kn">import</span> <span class="nn">threading</span>
+<span class="kn">import</span> <span class="nn">weakref</span>
+<span class="kn">import</span> <span class="nn">platform</span>
+<span class="kn">import</span> <span class="nn">psutil</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">import</span> <span class="nn">mindspore._c_dataengine</span> <span class="k">as</span> <span class="nn">cde</span>
+
+<span class="kn">from</span> <span class="nn">mindspore.common</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+
+<span class="kn">from</span> <span class="nn">.datasets</span> <span class="kn">import</span> <span class="n">UnionBaseDataset</span><span class="p">,</span> <span class="n">MappableDataset</span><span class="p">,</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">to_list</span><span class="p">,</span> <span class="n">_PythonMultiprocessing</span><span class="p">,</span> <span class="n">_check_shm_usage</span>
+<span class="kn">from</span> <span class="nn">.</span> <span class="kn">import</span> <span class="n">samplers</span>
+<span class="kn">from</span> <span class="nn">.queue</span> <span class="kn">import</span> <span class="n">_SharedQueue</span>
+<span class="kn">from</span> <span class="nn">.validators</span> <span class="kn">import</span> <span class="n">check_generatordataset</span><span class="p">,</span> <span class="n">check_numpyslicesdataset</span><span class="p">,</span> <span class="n">check_paddeddataset</span>
+<span class="kn">from</span> <span class="nn">..core.config</span> <span class="kn">import</span> <span class="n">get_enable_shared_mem</span><span class="p">,</span> <span class="n">get_prefetch_size</span><span class="p">,</span> <span class="n">get_multiprocessing_timeout_interval</span><span class="p">,</span> \
+    <span class="n">get_enable_watchdog</span>
+<span class="kn">from</span> <span class="nn">..core.datatypes</span> <span class="kn">import</span> <span class="n">mstypelist_to_detypelist</span>
+<span class="kn">from</span> <span class="nn">..core.py_util_helpers</span> <span class="kn">import</span> <span class="n">ExceptionHandler</span>
+
+
+<span class="k">def</span> <span class="nf">_iter_fn</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generator function wrapper for iterable dataset.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">num_samples</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">ds_iter</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_samples</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">val</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">ds_iter</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">StopIteration</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="c1"># convert output tensors to ndarrays</span>
+            <span class="k">yield</span> <span class="n">_convert_row</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">dataset</span><span class="p">:</span>
+            <span class="c1"># convert output tensors to ndarrays</span>
+            <span class="k">yield</span> <span class="n">_convert_row</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_generator_fn</span><span class="p">(</span><span class="n">generator</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generator function wrapper for generator function dataset.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">num_samples</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">gen_iter</span> <span class="o">=</span> <span class="n">generator</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_samples</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">val</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">gen_iter</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">StopIteration</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="k">yield</span> <span class="n">val</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">gen_iter</span> <span class="o">=</span> <span class="n">generator</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">gen_iter</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">val</span>
+
+
+<span class="k">def</span> <span class="nf">_cpp_sampler_fn</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">,</span> <span class="n">dataset</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generator function wrapper for mappable dataset with cpp sampler.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Sample IDs are not in a numpy array.&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sample_ids</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Sampler passed an empty sample IDs list.&quot;</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">sample_ids</span><span class="p">:</span>
+        <span class="n">val</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="c1"># convert output tensors to ndarrays</span>
+        <span class="k">yield</span> <span class="n">_convert_row</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_cpp_sampler_fn_mp</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">,</span> <span class="n">sample_fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Multiprocessing generator function wrapper for mappable dataset with cpp sampler.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Sample IDs are not in a numpy array.&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sample_ids</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Sampler passed an empty sample IDs list.&quot;</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">sample_fn</span><span class="o">.</span><span class="n">process</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_fill_worker_indices</span><span class="p">(</span><span class="n">workers</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">idx</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Worker index queue filler, fill worker index queue in round robin order.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">num_worker</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">workers</span><span class="p">)</span>
+    <span class="k">while</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">workers</span><span class="p">[</span><span class="n">idx</span> <span class="o">%</span> <span class="n">num_worker</span><span class="p">]</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">indices</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+            <span class="n">idx</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">except</span> <span class="n">queue</span><span class="o">.</span><span class="n">Full</span><span class="p">:</span>
+            <span class="k">break</span>
+    <span class="k">return</span> <span class="n">idx</span>
+
+
+<span class="k">def</span> <span class="nf">_convert_row</span><span class="p">(</span><span class="n">row</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert Op return value to numpy</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Return value in user defined python function should be numpy array, but got dict.&quot;</span><span class="p">)</span>
+
+    <span class="c1"># convert each column in row into numpy array</span>
+    <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">row</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">):</span>         <span class="c1"># got image bytes from a file</span>
+            <span class="n">value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">frombuffer</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>      <span class="c1"># got mindspore.Tensor</span>
+            <span class="n">value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">())</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Return value in user defined python function should be numpy array, but got dict.&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">SamplerFn</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Multiprocessing or multithread generator function wrapper master process.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">num_worker</span><span class="p">,</span> <span class="n">multi_process</span><span class="p">,</span> <span class="n">max_rowsize</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">workers</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_worker</span> <span class="o">=</span> <span class="n">num_worker</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">multi_process</span> <span class="o">=</span> <span class="n">multi_process</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">need_join</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ppid</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pids</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">check_interval</span> <span class="o">=</span> <span class="n">get_multiprocessing_timeout_interval</span><span class="p">()</span>  <span class="c1"># the interval of check queue&#39;s size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_final_join</span> <span class="o">=</span> <span class="kc">True</span>
+
+        <span class="c1"># Event for end of epoch</span>
+        <span class="k">if</span> <span class="n">multi_process</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">eof</span> <span class="o">=</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Init multiprocessing.Event() failed, This might be caused by insufficient shm,&quot;</span>
+                                   <span class="o">+</span> <span class="s2">&quot; and the recommended shm size is at least 5 GB.&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">eof</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+        <span class="c1"># Create workers</span>
+
+        <span class="c1"># get default queue size and adjust queuesize per worker if there are large # workers</span>
+        <span class="n">queue_size</span> <span class="o">=</span> <span class="n">get_prefetch_size</span><span class="p">()</span>
+        <span class="n">queue_size</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">queue_size</span><span class="p">,</span> <span class="n">queue_size</span> <span class="o">*</span> <span class="mi">4</span> <span class="o">//</span> <span class="n">num_worker</span><span class="p">)</span>
+        <span class="n">queue_size</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">queue_size</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">multi_process</span> <span class="ow">and</span> <span class="n">get_enable_shared_mem</span><span class="p">():</span>
+            <span class="n">_check_shm_usage</span><span class="p">(</span><span class="n">num_worker</span><span class="p">,</span> <span class="n">queue_size</span><span class="p">,</span> <span class="n">max_rowsize</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_worker</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">multi_process</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">worker</span> <span class="o">=</span> <span class="n">_GeneratorWorkerMp</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">eof</span><span class="p">,</span> <span class="n">max_rowsize</span><span class="p">,</span> <span class="n">queue_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ppid</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Init multiprocessing.Queue() failed, This might be caused by insufficient shm,&quot;</span>
+                                       <span class="o">+</span> <span class="s2">&quot; and the recommended shm size is at least 5 GB.&quot;</span><span class="p">)</span>
+                <span class="n">worker</span><span class="o">.</span><span class="n">daemon</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="c1"># When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,</span>
+                <span class="c1"># which may cause deadlock. Therefore, the subprocess startup is performed in che initialization phase.</span>
+                <span class="c1"># In this phase, the main process is not locked.</span>
+                <span class="n">worker</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">pids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">worker</span><span class="o">.</span><span class="n">pid</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">need_join</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">worker</span> <span class="o">=</span> <span class="n">_GeneratorWorkerMt</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">eof</span><span class="p">)</span>
+                <span class="n">worker</span><span class="o">.</span><span class="n">daemon</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">worker</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_launch_cleanup_worker</span><span class="p">(</span><span class="n">multi_process</span><span class="o">=</span><span class="n">multi_process</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">indices</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        The main process, start the child process or child thread, and fill the index queue.</span>
+<span class="sd">        Get the result and return.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="p">:</span>
+            <span class="c1"># Check whether the queue of the subprocess is empty.</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">w</span><span class="o">.</span><span class="n">queue_empty</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;The queue of the subprocess is not empty.&quot;</span><span class="p">)</span>
+            <span class="c1"># Start all workers</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">w</span><span class="o">.</span><span class="n">is_alive</span><span class="p">():</span>
+                <span class="n">w</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+        <span class="c1"># Fill initial index queues</span>
+        <span class="n">idx_cursor</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">idx_cursor</span> <span class="o">=</span> <span class="n">_fill_worker_indices</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">idx_cursor</span><span class="p">)</span>
+
+        <span class="c1"># Fetch results</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">eof</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_stop_subprocess</span><span class="p">()</span>
+                <span class="k">return</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">multi_process</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">psutil</span><span class="o">.</span><span class="n">pid_exists</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="p">[</span><span class="n">i</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_worker</span><span class="p">]</span><span class="o">.</span><span class="n">pid</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_stop_subprocess</span><span class="p">()</span>
+                <span class="k">return</span>
+            <span class="c1"># Fetch result and put index</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="c1"># To avoid get timeout from queue, check the res_queue size.</span>
+                <span class="n">start_time</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">())</span>
+                <span class="n">wait_count</span> <span class="o">=</span> <span class="mi">1</span>
+                <span class="k">while</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="p">[</span><span class="n">i</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_worker</span><span class="p">]</span><span class="o">.</span><span class="n">res_queue</span><span class="o">.</span><span class="n">empty</span><span class="p">():</span>
+                    <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.1</span><span class="p">)</span>
+                    <span class="n">cost_time</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">())</span> <span class="o">-</span> <span class="n">start_time</span>
+                    <span class="k">if</span> <span class="n">cost_time</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">check_interval</span> <span class="o">&gt;=</span> <span class="n">wait_count</span><span class="p">:</span>
+                        <span class="n">wait_count</span> <span class="o">+=</span> <span class="mi">1</span>
+                        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;It has been waiting for &quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">cost_time</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;s because the multi &quot;</span>
+                                       <span class="s2">&quot;thread/process of the generator generates data had been hung by gil lock. &quot;</span>
+                                       <span class="s2">&quot;Check whether the source of generator has an infinite loop operation or the &quot;</span>
+                                       <span class="s2">&quot;output data is too large. You can also set the timeout interval by &quot;</span>
+                                       <span class="s2">&quot;ds.config.set_multiprocessing_interval to adjust the output frequency of this &quot;</span>
+                                       <span class="s2">&quot;log.&quot;</span><span class="p">)</span>
+
+                <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="p">[</span><span class="n">i</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_worker</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">ExceptionHandler</span><span class="p">):</span>
+                    <span class="n">result</span><span class="o">.</span><span class="n">reraise</span><span class="p">()</span>
+            <span class="k">except</span> <span class="n">queue</span><span class="o">.</span><span class="n">Empty</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_stop_subprocess</span><span class="p">()</span>
+                <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;Generator worker process timeout.&quot;</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_stop_subprocess</span><span class="p">()</span>
+                <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;Generator worker receives KeyboardInterrupt.&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">eof</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_stop_subprocess</span><span class="p">()</span>
+                <span class="k">return</span>
+            <span class="k">if</span> <span class="n">idx_cursor</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">):</span>
+                <span class="n">idx_cursor</span> <span class="o">=</span> <span class="n">_fill_worker_indices</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">idx_cursor</span><span class="p">)</span>
+            <span class="k">yield</span> <span class="n">_convert_row</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_launch_cleanup_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">multi_process</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        We need a extra thread and process if main process or subprocess was killed.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            multi_process: Whether use multiprocess.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">multi_process</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">and</span> <span class="n">platform</span><span class="o">.</span><span class="n">system</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="s1">&#39;windows&#39;</span><span class="p">:</span>
+            <span class="n">_clean_worker_func</span> <span class="o">=</span> <span class="n">_PythonMultiprocessing</span><span class="o">.</span><span class="n">_clean_process</span>  <span class="c1"># pylint: disable=W0212</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cleaning_process</span> <span class="o">=</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">Process</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">_clean_worker_func</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ppid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cleaning_process</span><span class="o">.</span><span class="n">daemon</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cleaning_process</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+            <span class="k">if</span> <span class="n">get_enable_watchdog</span><span class="p">():</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">eot</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">watch_dog</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">_PythonMultiprocessing</span><span class="o">.</span><span class="n">_watch_dog</span><span class="p">,</span>  <span class="c1"># pylint: disable=W0212</span>
+                                                  <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">eot</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers</span> <span class="o">+</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">cleaning_process</span><span class="p">]))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">watch_dog</span><span class="o">.</span><span class="n">daemon</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">watch_dog</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_final_join</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_jointhread</span> <span class="o">=</span> <span class="n">Finalize</span><span class="p">(</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">watch_dog</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_finalize_join</span><span class="p">,</span>
+                        <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">weakref</span><span class="o">.</span><span class="n">ref</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">watch_dog</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">eot</span><span class="p">),</span>
+                        <span class="n">exitpriority</span><span class="o">=-</span><span class="mi">5</span>
+                    <span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_stop_subprocess</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Only the main process can call join.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">need_join</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">ppid</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">eof</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">need_join</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">multi_process</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="s1">&#39;_closed&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">w</span><span class="o">.</span><span class="n">_closed</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>  <span class="c1"># pylint: disable=W0212</span>
+                    <span class="n">w</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_abort_watchdog</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_abort_watchdog</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;eot&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">eot</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">eot</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">eot</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;cleaning_process&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">cleaning_process</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_PythonMultiprocessing</span><span class="o">.</span><span class="n">_terminate_process</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">cleaning_process</span><span class="p">])</span>  <span class="c1"># pylint: disable=W0212</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">_finalize_join</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">twr</span><span class="p">,</span> <span class="n">eot</span><span class="p">):</span>
+        <span class="n">thread</span> <span class="o">=</span> <span class="n">twr</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">thread</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">eot</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">eot</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
+                <span class="n">eot</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+            <span class="n">thread</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="fm">__del__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_stop_subprocess</span><span class="p">()</span>
+
+
+<span class="k">def</span> <span class="nf">_subprocess_handle</span><span class="p">(</span><span class="n">eof</span><span class="p">,</span> <span class="n">signum</span><span class="p">,</span> <span class="n">frame</span><span class="p">):</span>
+    <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">eof</span><span class="o">.</span><span class="n">set</span><span class="p">())</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+
+<span class="k">def</span> <span class="nf">_ignore_sigint</span><span class="p">(</span><span class="n">is_multiprocessing</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    We need to ignore sigint signal here so subprocesses can exit normally and clear.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">is_multiprocessing</span><span class="p">:</span>
+        <span class="n">signal</span><span class="o">.</span><span class="n">signal</span><span class="p">(</span><span class="n">signal</span><span class="o">.</span><span class="n">SIGINT</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIG_IGN</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_generator_worker_loop</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">idx_queue</span><span class="p">,</span> <span class="n">result_queue</span><span class="p">,</span> <span class="n">eof</span><span class="p">,</span> <span class="n">is_multiprocessing</span><span class="p">,</span> <span class="n">ppid</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Multithread or multiprocess generator worker process loop.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">is_multiprocessing</span><span class="p">:</span>
+        <span class="n">signal</span><span class="o">.</span><span class="n">signal</span><span class="p">(</span><span class="n">signal</span><span class="o">.</span><span class="n">SIGTERM</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="n">_subprocess_handle</span><span class="p">,</span> <span class="n">eof</span><span class="p">))</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">_ignore_sigint</span><span class="p">(</span><span class="n">is_multiprocessing</span><span class="o">=</span><span class="n">is_multiprocessing</span><span class="p">)</span>
+
+        <span class="c1"># Fetch index, block</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">idx</span> <span class="o">=</span> <span class="n">idx_queue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">queue</span><span class="o">.</span><span class="n">Empty</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">eof</span><span class="o">.</span><span class="n">is_set</span><span class="p">()</span> <span class="ow">or</span> <span class="p">(</span><span class="n">is_multiprocessing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_PythonMultiprocessing</span><span class="o">.</span><span class="n">process_still_alive</span><span class="p">(</span><span class="n">ppid</span><span class="p">)):</span>
+                <span class="k">if</span> <span class="n">is_multiprocessing</span><span class="p">:</span>
+                    <span class="n">idx_queue</span><span class="o">.</span><span class="n">cancel_join_thread</span><span class="p">()</span>
+                    <span class="n">result_queue</span><span class="o">.</span><span class="n">cancel_join_thread</span><span class="p">()</span>
+                <span class="k">return</span>
+            <span class="c1"># If end-of-file (eof) is not set, continue to get data from idx_queue</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">idx</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># When the queue is out of scope from master process, a None item can be fetched from the queue.</span>
+            <span class="c1"># Upon receiving None, worker process should check if eof is set.</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">eof</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">eof</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">is_multiprocessing</span><span class="p">:</span>
+                <span class="n">idx_queue</span><span class="o">.</span><span class="n">cancel_join_thread</span><span class="p">()</span>
+                <span class="n">result_queue</span><span class="o">.</span><span class="n">cancel_join_thread</span><span class="p">()</span>
+            <span class="k">return</span>
+        <span class="c1"># Fetch data, any exception from __getitem__ will terminate worker and timeout master process</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># pylint: disable=broad-except</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">ExceptionHandler</span><span class="p">(</span><span class="n">where</span><span class="o">=</span><span class="s2">&quot;in GeneratorDataset worker process&quot;</span><span class="p">)</span>
+        <span class="c1"># Send data, block</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">result_queue</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">queue</span><span class="o">.</span><span class="n">Full</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">eof</span><span class="o">.</span><span class="n">is_set</span><span class="p">()</span> <span class="ow">or</span> <span class="p">(</span><span class="n">is_multiprocessing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_PythonMultiprocessing</span><span class="o">.</span><span class="n">process_still_alive</span><span class="p">(</span><span class="n">ppid</span><span class="p">)):</span>
+                    <span class="k">if</span> <span class="n">is_multiprocessing</span><span class="p">:</span>
+                        <span class="n">idx_queue</span><span class="o">.</span><span class="n">cancel_join_thread</span><span class="p">()</span>
+                        <span class="n">result_queue</span><span class="o">.</span><span class="n">cancel_join_thread</span><span class="p">()</span>
+                    <span class="k">return</span>
+                <span class="c1"># If eof is not set, continue to put data to result_queue</span>
+                <span class="k">continue</span>
+            <span class="k">break</span>
+        <span class="k">del</span> <span class="n">result</span><span class="p">,</span> <span class="n">idx</span>
+
+
+<span class="k">class</span> <span class="nc">_GeneratorWorkerMt</span><span class="p">(</span><span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Worker process for multi-thread Generator.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">eof</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span> <span class="o">=</span> <span class="n">queue</span><span class="o">.</span><span class="n">Queue</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span> <span class="o">=</span> <span class="n">queue</span><span class="o">.</span><span class="n">Queue</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">_generator_worker_loop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span><span class="p">,</span> <span class="n">eof</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Put function for worker index queue. Never block. Raise queue.Full on failure.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get function for worker result queue. Block with timeout.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">queue_empty</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span><span class="o">.</span><span class="n">empty</span><span class="p">():</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;idx_queue is not empty&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span><span class="o">.</span><span class="n">empty</span><span class="p">():</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;res_queue is not empty&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+
+<span class="k">class</span> <span class="nc">_GeneratorWorkerMp</span><span class="p">(</span><span class="n">multiprocessing</span><span class="o">.</span><span class="n">Process</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Worker process for multiprocess Generator.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">eof</span><span class="p">,</span> <span class="n">max_rowsize</span><span class="p">,</span> <span class="n">queue_size</span><span class="p">,</span> <span class="n">ppid</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span> <span class="o">=</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">Queue</span><span class="p">(</span><span class="n">queue_size</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">get_enable_shared_mem</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span> <span class="o">=</span> <span class="n">_SharedQueue</span><span class="p">(</span><span class="n">queue_size</span><span class="p">,</span> <span class="n">max_rowsize</span><span class="o">=</span><span class="n">max_rowsize</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span> <span class="o">=</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">Queue</span><span class="p">(</span><span class="n">queue_size</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span><span class="o">.</span><span class="n">_joincancelled</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># pylint: disable=W0212</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span><span class="o">.</span><span class="n">_joincancelled</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># pylint: disable=W0212</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">_generator_worker_loop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span><span class="p">,</span> <span class="n">eof</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="n">ppid</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Put function for worker index queue. Never block. Raise queue.Full on failure.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get function for worker result queue. Block with timeout.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># Relax 10s to 30s, since it sometimes will cause &quot;Generator worker process timeout&quot;</span>
+        <span class="c1"># when we run too many iterators with infinite epoch(num_epoch=-1)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">queue_empty</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span><span class="o">.</span><span class="n">empty</span><span class="p">():</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;idx_queue is not empty.&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span><span class="o">.</span><span class="n">empty</span><span class="p">():</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;res_queue is not empty.&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="fm">__del__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># del all the Queue &amp; SharedQueue when the iter had been deleted from ITERATORS_LIST</span>
+        <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">idx_queue</span>
+        <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">res_queue</span>
+
+
+<div class="viewcode-block" id="GeneratorDataset"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GeneratorDataset.html#mindspore.dataset.GeneratorDataset">[docs]</a><span class="k">class</span> <span class="nc">GeneratorDataset</span><span class="p">(</span><span class="n">MappableDataset</span><span class="p">,</span> <span class="n">UnionBaseDataset</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    A source dataset that generates data from Python by invoking Python data source each epoch.</span>
+
+<span class="sd">    The column names and column types of generated dataset depend on Python data defined by users.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        source (Union[Callable, Iterable, Random Accessible]):</span>
+<span class="sd">            A generator callable object, an iterable Python object or a random accessible Python object.</span>
+<span class="sd">            Callable source is required to return a tuple of NumPy arrays as a row of the dataset on source().next().</span>
+<span class="sd">            Iterable source is required to return a tuple of NumPy arrays as a row of the dataset on</span>
+<span class="sd">            iter(source).next().</span>
+<span class="sd">            Random accessible source is required to return a tuple of NumPy arrays as a row of the dataset on</span>
+<span class="sd">            source[idx].</span>
+<span class="sd">        column_names (Union[str, list[str]], optional): List of column names of the dataset (default=None). Users are</span>
+<span class="sd">            required to provide either column_names or schema.</span>
+<span class="sd">        column_types (list[mindspore.dtype], optional): List of column data types of the dataset (default=None).</span>
+<span class="sd">            If provided, sanity check will be performed on generator output.</span>
+<span class="sd">        schema (Union[Schema, str], optional): Path to the JSON schema file or schema object (default=None). Users are</span>
+<span class="sd">            required to provide either column_names or schema. If both are provided, schema will be used.</span>
+<span class="sd">        num_samples (int, optional): The number of samples to be included in the dataset</span>
+<span class="sd">            (default=None, all images).</span>
+<span class="sd">        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).</span>
+<span class="sd">        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.</span>
+<span class="sd">            (default=None, expected order behavior shown in the table).</span>
+<span class="sd">        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible</span>
+<span class="sd">            input is required (default=None, expected order behavior shown in the table).</span>
+<span class="sd">        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).</span>
+<span class="sd">            Random accessible input is required. When this argument is specified, `num_samples` reflects the maximum</span>
+<span class="sd">            sample number of per shard.</span>
+<span class="sd">        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument must be specified only</span>
+<span class="sd">            when num_shards is also specified. Random accessible input is required.</span>
+<span class="sd">        python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This</span>
+<span class="sd">            option could be beneficial if the Python operation is computational heavy (default=True).</span>
+<span class="sd">        max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy</span>
+<span class="sd">            data between processes.  This is only used if python_multiprocessing is set to True (default 6 MB).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError: If source raises an exception during execution.</span>
+<span class="sd">        RuntimeError: If len of column_names does not match output len of source.</span>
+<span class="sd">        ValueError: If `num_parallel_workers` exceeds the max thread numbers.</span>
+<span class="sd">        ValueError: If sampler and shuffle are specified at the same time.</span>
+<span class="sd">        ValueError: If sampler and sharding are specified at the same time.</span>
+<span class="sd">        ValueError: If num_shards is specified but shard_id is None.</span>
+<span class="sd">        ValueError: If shard_id is specified but `num_shards` is None.</span>
+<span class="sd">        ValueError: If `shard_id` is invalid (&lt; 0 or &gt;= `num_shards`).</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        - Input `source` accept user defined Python function(PyFuncs), Do not add network computing operators from</span>
+<span class="sd">          mindspore.nn and mindspore.ops or others into this `source`.</span>
+<span class="sd">        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.</span>
+<span class="sd">          The table below shows what input arguments are allowed and their expected behavior.</span>
+
+<span class="sd">    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`</span>
+<span class="sd">       :widths: 25 25 50</span>
+<span class="sd">       :header-rows: 1</span>
+
+<span class="sd">       * - Parameter `sampler`</span>
+<span class="sd">         - Parameter `shuffle`</span>
+<span class="sd">         - Expected Order Behavior</span>
+<span class="sd">       * - None</span>
+<span class="sd">         - None</span>
+<span class="sd">         - random order</span>
+<span class="sd">       * - None</span>
+<span class="sd">         - True</span>
+<span class="sd">         - random order</span>
+<span class="sd">       * - None</span>
+<span class="sd">         - False</span>
+<span class="sd">         - sequential order</span>
+<span class="sd">       * - Sampler object</span>
+<span class="sd">         - None</span>
+<span class="sd">         - order defined by sampler</span>
+<span class="sd">       * - Sampler object</span>
+<span class="sd">         - True</span>
+<span class="sd">         - not allowed</span>
+<span class="sd">       * - Sampler object</span>
+<span class="sd">         - False</span>
+<span class="sd">         - not allowed</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 1) Multidimensional generator function as callable input.</span>
+<span class="sd">        &gt;&gt;&gt; def generator_multidimensional():</span>
+<span class="sd">        ...     for i in range(64):</span>
+<span class="sd">        ...         yield (np.array([[i, i + 1], [i + 2, i + 3]]),)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.GeneratorDataset(source=generator_multidimensional, column_names=[&quot;multi_dimensional_data&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 2) Multi-column generator function as callable input.</span>
+<span class="sd">        &gt;&gt;&gt; def generator_multi_column():</span>
+<span class="sd">        ...     for i in range(64):</span>
+<span class="sd">        ...         yield np.array([i]), np.array([[i, i + 1], [i + 2, i + 3]])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.GeneratorDataset(source=generator_multi_column, column_names=[&quot;col1&quot;, &quot;col2&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 3) Iterable dataset as iterable input.</span>
+<span class="sd">        &gt;&gt;&gt; class MyIterable:</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         self._index = 0</span>
+<span class="sd">        ...         self._data = np.random.sample((5, 2))</span>
+<span class="sd">        ...         self._label = np.random.sample((5, 1))</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def __next__(self):</span>
+<span class="sd">        ...         if self._index &gt;= len(self._data):</span>
+<span class="sd">        ...             raise StopIteration</span>
+<span class="sd">        ...         else:</span>
+<span class="sd">        ...             item = (self._data[self._index], self._label[self._index])</span>
+<span class="sd">        ...             self._index += 1</span>
+<span class="sd">        ...             return item</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def __iter__(self):</span>
+<span class="sd">        ...         self._index = 0</span>
+<span class="sd">        ...         return self</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def __len__(self):</span>
+<span class="sd">        ...         return len(self._data)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.GeneratorDataset(source=MyIterable(), column_names=[&quot;data&quot;, &quot;label&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 4) Random accessible dataset as random accessible input.</span>
+<span class="sd">        &gt;&gt;&gt; class MyAccessible:</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         self._data = np.random.sample((5, 2))</span>
+<span class="sd">        ...         self._label = np.random.sample((5, 1))</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def __getitem__(self, index):</span>
+<span class="sd">        ...         return self._data[index], self._label[index]</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def __len__(self):</span>
+<span class="sd">        ...         return len(self._data)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.GeneratorDataset(source=MyAccessible(), column_names=[&quot;data&quot;, &quot;label&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # list, dict, tuple of Python is also random accessible</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.GeneratorDataset(source=[(np.array(0),), (np.array(1),), (np.array(2),)], column_names=[&quot;col&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_generatordataset</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">column_names</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">column_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">num_parallel_workers</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sampler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">num_shards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">shard_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">python_multiprocessing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_rowsize</span><span class="o">=</span><span class="mi">6</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_parallel_workers</span><span class="o">=</span><span class="n">num_parallel_workers</span><span class="p">,</span> <span class="n">sampler</span><span class="o">=</span><span class="n">sampler</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">,</span>
+                         <span class="n">shuffle</span><span class="o">=</span><span class="n">shuffle</span><span class="p">,</span> <span class="n">num_shards</span><span class="o">=</span><span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="o">=</span><span class="n">shard_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">builtins</span><span class="o">.</span><span class="n">zip</span><span class="p">):</span>
+            <span class="c1"># Although zip is iteratable, it does not have the feature of repeated iteration, so pass it to the array.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="p">[</span><span class="n">item</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">source</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="n">source</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prepared_source</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># source to be sent to C++</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;operator_mixed&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;operator_mixed&#39;</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">num_parallel_workers</span> <span class="o">=</span> <span class="mi">1</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">&quot;Input &#39;source&#39; of &#39;GeneratorDataset&#39; includes network computing operators like in mindspore.nn, &quot;</span>
+                <span class="s2">&quot;mindspore.ops, mindspore.numpy module and etc, which do not support multi-thread compiling, recommend&quot;</span>
+                <span class="s2">&quot; to replace it with python implemented operator like numpy etc. Here decrease &#39;num_parallel_workers&#39; &quot;</span>
+                <span class="s2">&quot;into 1.&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">python_multiprocessing</span> <span class="o">=</span> <span class="n">python_multiprocessing</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">column_names</span> <span class="o">=</span> <span class="n">to_list</span><span class="p">(</span><span class="n">column_names</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">column_types</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">column_types</span> <span class="o">=</span> <span class="n">mstypelist_to_detypelist</span><span class="p">(</span><span class="n">column_types</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">column_types</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">schema</span> <span class="o">=</span> <span class="n">schema</span>
+        <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">schema</span> <span class="o">=</span> <span class="n">schema</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">Schema</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="p">(</span><span class="n">schema</span><span class="p">)</span>
+        <span class="c1"># Move get dataset_size by len from parse to here, because self.source will</span>
+        <span class="c1"># lose attribution of &#39;__len__&#39; after deepcopy.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">source_len</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>  <span class="c1"># unknown</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="s2">&quot;__len__&quot;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">source_len</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_rowsize</span> <span class="o">=</span> <span class="n">max_rowsize</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_fn</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span> <span class="nf">__deepcopy__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memodict</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">in</span> <span class="n">memodict</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">memodict</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="bp">self</span><span class="p">)]</span>
+        <span class="n">new_op</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__safe_deepcopy__</span><span class="p">(</span><span class="n">memodict</span><span class="p">,</span> <span class="n">exclude</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="s2">&quot;__transfer_dataset__&quot;</span><span class="p">))</span>
+
+        <span class="n">sample_fn</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">new_op</span><span class="o">.</span><span class="n">sampler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="s2">&quot;__getitem__&quot;</span><span class="p">):</span>
+            <span class="c1"># The reason why there is a try catch here is because when the new op is being constructed with shared</span>
+            <span class="c1"># memory enabled, there will be an exception thrown if there is not enough shared memory available</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">source_len</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Attempt to construct a random access dataset, &#39;__len__&#39; method is required!&quot;</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">new_op</span><span class="o">.</span><span class="n">num_parallel_workers</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">__validate_memory_usage</span><span class="p">()</span>
+
+                    <span class="n">sample_fn</span> <span class="o">=</span> <span class="n">SamplerFn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">new_op</span><span class="o">.</span><span class="n">num_parallel_workers</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">python_multiprocessing</span><span class="p">,</span>
+                                          <span class="bp">self</span><span class="o">.</span><span class="n">max_rowsize</span><span class="p">)</span>
+                    <span class="n">new_op</span><span class="o">.</span><span class="n">prepared_source</span> <span class="o">=</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">sample_ids</span><span class="p">:</span> <span class="n">_cpp_sampler_fn_mp</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">,</span> <span class="n">sample_fn</span><span class="p">))</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">new_op</span><span class="o">.</span><span class="n">prepared_source</span> <span class="o">=</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">sample_ids</span><span class="p">:</span> <span class="n">_cpp_sampler_fn</span><span class="p">(</span><span class="n">sample_ids</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">))</span>
+                <span class="n">new_op</span><span class="o">.</span><span class="n">sample_fn</span> <span class="o">=</span> <span class="n">sample_fn</span>
+            <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">new_op</span><span class="o">.</span><span class="n">sampler</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="n">new_op</span><span class="o">.</span><span class="n">sample_fn</span> <span class="o">=</span> <span class="n">sample_fn</span>
+                <span class="n">new_op</span><span class="o">.</span><span class="n">source_len</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">new_op</span><span class="o">.</span><span class="n">source_len</span><span class="p">,</span>
+                                        <span class="n">new_op</span><span class="o">.</span><span class="n">num_samples</span><span class="p">)</span> <span class="k">if</span> <span class="n">new_op</span><span class="o">.</span><span class="n">num_samples</span> <span class="o">!=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">new_op</span><span class="o">.</span><span class="n">source_len</span>
+                <span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+                <span class="c1"># Use generator function if input callable</span>
+                <span class="n">new_op</span><span class="o">.</span><span class="n">prepared_source</span> <span class="o">=</span> <span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_generator_fn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">new_op</span><span class="o">.</span><span class="n">num_samples</span><span class="p">))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="c1"># Use iterator function if input is iterable</span>
+                <span class="c1"># Random accessible input is also iterable</span>
+                <span class="n">new_op</span><span class="o">.</span><span class="n">prepared_source</span> <span class="o">=</span> <span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_iter_fn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">new_op</span><span class="o">.</span><span class="n">num_samples</span><span class="p">))</span>
+
+        <span class="k">return</span> <span class="n">new_op</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="o">.</span><span class="n">is_shuffled</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">children</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">GeneratorNode</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">prepared_source</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">column_names</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">column_types</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">source_len</span><span class="p">,</span>
+                                     <span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_parallel_workers</span><span class="p">)</span>
+        <span class="n">schema</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">Schema</span><span class="p">):</span>
+            <span class="n">schema</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">cpp_schema</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">GeneratorNode</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">prepared_source</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">source_len</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="p">,</span>
+                                 <span class="bp">self</span><span class="o">.</span><span class="n">num_parallel_workers</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__validate_memory_usage</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check memory usage when mulit-processing mode, when 85% prompt warning and 100% raise error.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">python_multiprocessing</span><span class="p">:</span>
+            <span class="c1"># if use num_parallel_workers is to large when python_multiprocessing=True which would cause</span>
+            <span class="c1"># OOM error get the num_shards</span>
+            <span class="n">valid_num_shards</span> <span class="o">=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="p">,</span> <span class="n">samplers</span><span class="o">.</span><span class="n">DistributedSampler</span><span class="p">):</span>
+                <span class="n">valid_num_shards</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="o">.</span><span class="n">num_shards</span>
+            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_shards</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">valid_num_shards</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_shards</span>
+
+            <span class="c1"># get process memory usage</span>
+            <span class="n">process</span> <span class="o">=</span> <span class="n">psutil</span><span class="o">.</span><span class="n">Process</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">())</span>
+            <span class="n">process_memory</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">memory_info</span><span class="p">()</span><span class="o">.</span><span class="n">rss</span>
+            <span class="n">sys_memory_free</span> <span class="o">=</span> <span class="n">psutil</span><span class="o">.</span><span class="n">virtual_memory</span><span class="p">()</span><span class="o">.</span><span class="n">free</span>
+
+            <span class="n">total_memory_maybe_used</span> <span class="o">=</span> <span class="n">process_memory</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_parallel_workers</span> <span class="o">*</span> <span class="n">valid_num_shards</span>
+            <span class="k">if</span> <span class="n">total_memory_maybe_used</span> <span class="o">/</span> <span class="n">sys_memory_free</span> <span class="o">&gt;</span> <span class="mf">0.85</span><span class="p">:</span>
+                <span class="n">valid_num_worker</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">sys_memory_free</span> <span class="o">*</span> <span class="mf">0.85</span> <span class="o">/</span> <span class="n">valid_num_shards</span> <span class="o">/</span> <span class="n">process_memory</span><span class="p">)</span>
+                <span class="n">valid_num_worker</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">valid_num_worker</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">valid_num_worker</span>
+                <span class="n">info</span> <span class="o">=</span> <span class="s2">&quot;GeneratorDataset num_parallel_workers: &quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_parallel_workers</span><span class="p">)</span> <span class="o">+</span> \
+                       <span class="s2">&quot; is too large which maybe cause a lot of memory occupation (&gt;85%) or out of memory(OOM) &quot;</span> \
+                       <span class="s2">&quot;during multi process running. Therefore, it is recommended to reduce num_parallel_workers to &quot;</span> \
+                       <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">valid_num_worker</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot; or smaller.&quot;</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">info</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">_NumpySlicesDataset</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Mainly for dealing with several kinds of formats of Python data, and return one row each time.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">column_list</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">column_list</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="c1"># Convert dict data into tuple</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">process_dict</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="p">()</span>
+            <span class="n">data_len</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">data_len</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">+</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">i</span><span class="p">]),)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">data</span><span class="p">),)</span>
+
+        <span class="c1"># check whether the data length in each column is equal</span>
+        <span class="n">data_len</span> <span class="o">=</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">data_item</span><span class="p">)</span> <span class="k">for</span> <span class="n">data_item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">data_len</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">!=</span> <span class="n">data_len</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Data length in each column is not equal.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Init column_name</span>
+        <span class="k">if</span> <span class="n">column_list</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">column_list</span> <span class="o">=</span> <span class="n">column_list</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">column_list</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">column_list</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">column_num</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">column_num</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">column_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;column_&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
+        <span class="n">data_row</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">]</span>
+        <span class="n">data_res</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">data_row</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">data_res</span>
+
+    <span class="k">def</span> <span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">process_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">input_data</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Convert the dict like data into tuple format, when input is a tuple of dicts then compose it into a dict first.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># Convert pandas like dict(has &quot;values&quot; column) into General dict</span>
+        <span class="n">data_keys</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">input_data</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+        <span class="n">data_col</span> <span class="o">=</span> <span class="n">input_data</span><span class="p">[</span><span class="n">data_keys</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">data_col</span><span class="p">,</span> <span class="s2">&quot;values&quot;</span><span class="p">):</span>
+            <span class="n">new_dict</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">data_keys</span><span class="p">:</span>
+                <span class="n">item1</span> <span class="o">=</span> <span class="n">input_data</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+                <span class="n">new_dict</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">item1</span><span class="o">.</span><span class="n">values</span>
+            <span class="n">input_data</span> <span class="o">=</span> <span class="n">new_dict</span>
+
+        <span class="c1"># Convert the data in dict into tuple</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="n">keys</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">input_data</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">column_list</span> <span class="o">=</span> <span class="n">keys</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">input_data</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">data</span> <span class="o">+</span> <span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">value</span><span class="p">),)</span>
+
+        <span class="k">return</span> <span class="n">data</span>
+
+
+<div class="viewcode-block" id="NumpySlicesDataset"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.NumpySlicesDataset.html#mindspore.dataset.NumpySlicesDataset">[docs]</a><span class="k">class</span> <span class="nc">NumpySlicesDataset</span><span class="p">(</span><span class="n">GeneratorDataset</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Creates a dataset with given data slices, mainly for loading Python data into dataset.</span>
+
+<span class="sd">    The column names and column types of generated dataset depend on Python data defined by users.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        data (Union[list, tuple, dict]) Input of given data. Supported data types include: list, tuple, dict and other</span>
+<span class="sd">            NumPy formats. Input data will be sliced along the first dimension and generate additional rows, if input is</span>
+<span class="sd">            list, there will be one column in each row, otherwise there tends to be multi columns. Large data is not</span>
+<span class="sd">            recommended to be loaded in this way as data is loading into memory.</span>
+<span class="sd">        column_names (list[str], optional): List of column names of the dataset (default=None). If column_names is not</span>
+<span class="sd">            provided, the output column names will be named as the keys of dict when the input data is a dict,</span>
+<span class="sd">            otherwise they will be named like column_0, column_1 ...</span>
+<span class="sd">        num_samples (int, optional): The number of samples to be included in the dataset (default=None, all samples).</span>
+<span class="sd">        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).</span>
+<span class="sd">        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.</span>
+<span class="sd">            (default=None, expected order behavior shown in the table).</span>
+<span class="sd">        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible</span>
+<span class="sd">            input is required (default=None, expected order behavior shown in the table).</span>
+<span class="sd">        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).</span>
+<span class="sd">            Random accessible input is required. When this argument is specified, `num_samples` reflects the max</span>
+<span class="sd">            sample number of per shard.</span>
+<span class="sd">        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument must be specified only</span>
+<span class="sd">            when num_shards is also specified. Random accessible input is required.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.</span>
+<span class="sd">          The table below shows what input arguments are allowed and their expected behavior.</span>
+
+<span class="sd">    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`</span>
+<span class="sd">       :widths: 25 25 50</span>
+<span class="sd">       :header-rows: 1</span>
+
+<span class="sd">       * - Parameter `sampler`</span>
+<span class="sd">         - Parameter `shuffle`</span>
+<span class="sd">         - Expected Order Behavior</span>
+<span class="sd">       * - None</span>
+<span class="sd">         - None</span>
+<span class="sd">         - random order</span>
+<span class="sd">       * - None</span>
+<span class="sd">         - True</span>
+<span class="sd">         - random order</span>
+<span class="sd">       * - None</span>
+<span class="sd">         - False</span>
+<span class="sd">         - sequential order</span>
+<span class="sd">       * - Sampler object</span>
+<span class="sd">         - None</span>
+<span class="sd">         - order defined by sampler</span>
+<span class="sd">       * - Sampler object</span>
+<span class="sd">         - True</span>
+<span class="sd">         - not allowed</span>
+<span class="sd">       * - Sampler object</span>
+<span class="sd">         - False</span>
+<span class="sd">         - not allowed</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError: If len of column_names does not match output len of data.</span>
+<span class="sd">        ValueError: If `num_parallel_workers` exceeds the max thread numbers.</span>
+<span class="sd">        ValueError: If sampler and shuffle are specified at the same time.</span>
+<span class="sd">        ValueError: If sampler and sharding are specified at the same time.</span>
+<span class="sd">        ValueError: If num_shards is specified but shard_id is None.</span>
+<span class="sd">        ValueError: If shard_id is specified but `num_shards` is None.</span>
+<span class="sd">        ValueError: If `shard_id` is invalid (&lt; 0 or &gt;= `num_shards`).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # 1) Input data can be a list</span>
+<span class="sd">        &gt;&gt;&gt; data = [1, 2, 3]</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.NumpySlicesDataset(data=data, column_names=[&quot;column_1&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 2) Input data can be a dictionary, and column_names will be its keys</span>
+<span class="sd">        &gt;&gt;&gt; data = {&quot;a&quot;: [1, 2], &quot;b&quot;: [3, 4]}</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.NumpySlicesDataset(data=data)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 3) Input data can be a tuple of lists (or NumPy arrays), each tuple element refers to data in each column</span>
+<span class="sd">        &gt;&gt;&gt; data = ([1, 2], [3, 4], [5, 6])</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.NumpySlicesDataset(data=data, column_names=[&quot;column_1&quot;, &quot;column_2&quot;, &quot;column_3&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 4) Load data from CSV file</span>
+<span class="sd">        &gt;&gt;&gt; import pandas as pd</span>
+<span class="sd">        &gt;&gt;&gt; df = pd.read_csv(filepath_or_buffer=csv_dataset_dir[0])</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.NumpySlicesDataset(data=dict(df), shuffle=False)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_numpyslicesdataset</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">column_names</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">num_parallel_workers</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sampler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">num_shards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">shard_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">dataset</span> <span class="o">=</span> <span class="n">_NumpySlicesDataset</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">column_names</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">column_names</span><span class="o">=</span><span class="n">dataset</span><span class="o">.</span><span class="n">column_list</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">,</span>
+                         <span class="n">num_parallel_workers</span><span class="o">=</span><span class="n">num_parallel_workers</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="n">shuffle</span><span class="p">,</span> <span class="n">sampler</span><span class="o">=</span><span class="n">sampler</span><span class="p">,</span>
+                         <span class="n">num_shards</span><span class="o">=</span><span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="o">=</span><span class="n">shard_id</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">_PaddedDataset</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Mainly for combining false samples provided by users into a dataset.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        padded_samples (list(dict)): Data provided by user to be added to the initial Dataset.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">padded_samples</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">column_names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">padded_samples</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">padded_samples</span> <span class="o">=</span> <span class="n">padded_samples</span>
+
+    <span class="k">def</span> <span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">padded_samples</span><span class="p">[</span><span class="n">item</span><span class="p">][</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">column_names</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">padded_samples</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="PaddedDataset"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.PaddedDataset.html#mindspore.dataset.PaddedDataset">[docs]</a><span class="k">class</span> <span class="nc">PaddedDataset</span><span class="p">(</span><span class="n">GeneratorDataset</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Creates a dataset with filler data provided by user.</span>
+
+<span class="sd">    Mainly used to add to the original dataset and assign it to the corresponding shard.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        padded_samples (list(dict)): Samples provided by user.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If padded_samples is not an instance of list.</span>
+<span class="sd">        TypeError: If the element of padded_samples is not an instance of dict.</span>
+<span class="sd">        ValueError: If the padded_samples is empty.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; data = [{&#39;image&#39;: np.zeros(1, np.uint8)}, {&#39;image&#39;: np.zeros(2, np.uint8)}]</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.PaddedDataset(padded_samples=data)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_paddeddataset</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">padded_samples</span><span class="p">):</span>
+        <span class="n">dataset</span> <span class="o">=</span> <span class="n">_PaddedDataset</span><span class="p">(</span><span class="n">padded_samples</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">column_names</span><span class="o">=</span><span class="n">dataset</span><span class="o">.</span><span class="n">column_names</span><span class="p">,</span> <span class="n">num_shards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">shard_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">padded_samples</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">padded_samples</span> <span class="o">=</span> <span class="n">padded_samples</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

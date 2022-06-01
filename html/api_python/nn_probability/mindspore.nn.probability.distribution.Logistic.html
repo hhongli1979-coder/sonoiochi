@@ -1,0 +1,380 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.probability.distribution.Logistic &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+      <li>mindspore.nn.probability.distribution.Logistic</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/nn_probability/mindspore.nn.probability.distribution.Logistic.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-nn-probability-distribution-logistic">
+<h1>mindspore.nn.probability.distribution.Logistic<a class="headerlink" href="#mindspore-nn-probability-distribution-logistic" title="Permalink to this headline">¶</a></h1>
+<dl class="class">
+<dt id="mindspore.nn.probability.distribution.Logistic">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.nn.probability.distribution.</code><code class="sig-name descname">Logistic</code><span class="sig-paren">(</span><em class="sig-param">loc=None</em>, <em class="sig-param">scale=None</em>, <em class="sig-param">seed=None</em>, <em class="sig-param">dtype=mstype.float32</em>, <em class="sig-param">name=&quot;Logistic&quot;</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/probability/distribution/logistic.html#Logistic"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.probability.distribution.Logistic" title="Permalink to this definition">¶</a></dt>
+<dd><p>Logistic distribution.
+A Logistic distributio is a continuous distribution with the range <span class="math notranslate nohighlight">\((-\inf, \inf)\)</span>
+and the probability density function:</p>
+<div class="math notranslate nohighlight">
+\[f(x, a, b) = 1 / b \exp(\exp(-(x - a) / b) - x).\]</div>
+<p>where a and b are loc and scale parameter respectively.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>loc</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#float" title="(in Python v3.8)"><em>float</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#list" title="(in Python v3.8)"><em>list</em></a><em>, </em><a class="reference external" href="https://docs.scipy.org/doc/numpy/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v1.17)"><em>numpy.ndarray</em></a><em>, </em><a class="reference internal" href="../mindspore/mindspore.Tensor.html#mindspore.Tensor" title="mindspore.Tensor"><em>Tensor</em></a>) – The location of the Logistic distribution. Default: None.</p></li>
+<li><p><strong>scale</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#float" title="(in Python v3.8)"><em>float</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#list" title="(in Python v3.8)"><em>list</em></a><em>, </em><a class="reference external" href="https://docs.scipy.org/doc/numpy/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v1.17)"><em>numpy.ndarray</em></a><em>, </em><a class="reference internal" href="../mindspore/mindspore.Tensor.html#mindspore.Tensor" title="mindspore.Tensor"><em>Tensor</em></a>) – The scale of the Logistic distribution. Default: None.</p></li>
+<li><p><strong>seed</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – The seed used in sampling. The global seed is used if it is None. Default: None.</p></li>
+<li><p><strong>dtype</strong> (<a class="reference internal" href="../mindspore.html#mindspore.dtype" title="mindspore.dtype"><em>mindspore.dtype</em></a>) – The type of the event samples. Default: mstype.float32.</p></li>
+<li><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The name of the distribution. Default: ‘Logistic’.</p></li>
+</ul>
+</dd>
+</dl>
+<dl>
+<dt>Inputs and Outputs of APIs:</dt><dd><p>The accessible APIs of the Logistic distribution are defined in the base class, including:</p>
+<ul class="simple">
+<li><p><cite>prob</cite>, <cite>log_prob</cite>, <cite>cdf</cite>, <cite>log_cdf</cite>, <cite>survival_function</cite>, and <cite>log_survival</cite></p></li>
+<li><p><cite>mean</cite>, <cite>sd</cite>, <cite>mode</cite>, <cite>var</cite>, and <cite>entropy</cite></p></li>
+<li><p><cite>kl_loss</cite> and <cite>cross_entropy</cite></p></li>
+<li><p><cite>sample</cite></p></li>
+</ul>
+<p>For more details of all APIs, including the inputs and outputs of all APIs of the Logistic distribution,
+please refer to <a class="reference internal" href="mindspore.nn.probability.distribution.Distribution.html#mindspore.nn.probability.distribution.Distribution" title="mindspore.nn.probability.distribution.Distribution"><code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.nn.probability.distribution.Distribution</span></code></a>, and examples below.</p>
+</dd>
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p>
+</dd>
+</dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><cite>scale</cite> must be greater than zero.
+<cite>dist_spec_args</cite> are <cite>loc</cite> and <cite>scale</cite>.
+<cite>dtype</cite> must be a float type because Logistic distributions are continuous.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – When scale &lt;= 0.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – When the input <cite>dtype</cite> is not a subclass of float.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn.probability.distribution</span> <span class="k">as</span> <span class="nn">msd</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># To initialize a Logistic distribution of loc 3.0 and scale 4.0.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">l1</span> <span class="o">=</span> <span class="n">msd</span><span class="o">.</span><span class="n">Logistic</span><span class="p">(</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># A Logistic distribution can be initialized without arguments.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># In this case, `loc` and `scale` must be passed in through arguments.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">l2</span> <span class="o">=</span> <span class="n">msd</span><span class="o">.</span><span class="n">Logistic</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Here are some tensors used below for testing</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">value</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loc_a</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">([</span><span class="mf">2.0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scale_a</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">([</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loc_b</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scale_b</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Private interfaces of probability functions corresponding to public interfaces, including</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`,</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># have the same arguments as follows.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Args:</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1">#     value (Tensor): the value to be evaluated.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1">#     loc (Tensor): the location of the distribution. Default: self.loc.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1">#     scale (Tensor): the scale of the distribution. Default: self.scale.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Examples of `prob`.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Similar calls can be made to other probability functions</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># by replacing &#39;prob&#39; by the name of the function</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">prob</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(3,)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Evaluate with respect to distribution b.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">prob</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">loc_b</span><span class="p">,</span> <span class="n">scale_b</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(3,)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># `loc` and `scale` must be passed in during function calls</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">prob</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">loc_a</span><span class="p">,</span> <span class="n">scale_a</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(3,)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Functions `mean`, `mode`, `sd`, `var`, and `entropy` have the same arguments.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Args:</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1">#     loc (Tensor): the location of the distribution. Default: self.loc.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1">#     scale (Tensor): the scale of the distribution. Default: self.scale.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Example of `mean`. `mode`, `sd`, `var`, and `entropy` are similar.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">loc_b</span><span class="p">,</span> <span class="n">scale_b</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(3,)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># `loc` and `scale` must be passed in during function calls.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">loc_a</span><span class="p">,</span> <span class="n">scale_a</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(3,)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Examples of `sample`.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Args:</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1">#     shape (tuple): the shape of the sample. Default: ()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1">#     loc (Tensor): the location of the distribution. Default: self.loc.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1">#     scale (Tensor): the scale of the distribution. Default: self.scale.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">sample</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">sample</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(2, 3)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">sample</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">),</span> <span class="n">loc_b</span><span class="p">,</span> <span class="n">scale_b</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(2, 3, 3)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ans</span> <span class="o">=</span> <span class="n">l1</span><span class="o">.</span><span class="n">sample</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">),</span> <span class="n">loc_a</span><span class="p">,</span> <span class="n">scale_a</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(2, 3, 3)</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.nn.probability.distribution.Logistic.extend_repr">
+<code class="sig-name descname">extend_repr</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/probability/distribution/logistic.html#Logistic.extend_repr"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.probability.distribution.Logistic.extend_repr" title="Permalink to this definition">¶</a></dt>
+<dd><p>Display instance object as string.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.probability.distribution.Logistic.loc">
+<em class="property">property </em><code class="sig-name descname">loc</code><a class="headerlink" href="#mindspore.nn.probability.distribution.Logistic.loc" title="Permalink to this definition">¶</a></dt>
+<dd><p>Return the location of the distribution after casting to dtype.</p>
+<dl class="simple">
+<dt>Output:</dt><dd><p>Tensor, the loc parameter of the distribution.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.probability.distribution.Logistic.scale">
+<em class="property">property </em><code class="sig-name descname">scale</code><a class="headerlink" href="#mindspore.nn.probability.distribution.Logistic.scale" title="Permalink to this definition">¶</a></dt>
+<dd><p>Return the scale of the distribution after casting to dtype.</p>
+<dl class="simple">
+<dt>Output:</dt><dd><p>Tensor, the scale parameter of the distribution.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

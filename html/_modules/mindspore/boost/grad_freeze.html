@@ -1,0 +1,579 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.boost.grad_freeze &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.boost.grad_freeze</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.boost.grad_freeze</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;grad freeze&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">from</span> <span class="nn">mindspore.nn.cell</span> <span class="kn">import</span> <span class="n">Cell</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.optim</span> <span class="kn">import</span> <span class="n">Optimizer</span>
+<span class="kn">from</span> <span class="nn">mindspore.common</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">mindspore.common</span> <span class="kn">import</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.optim</span> <span class="kn">import</span> <span class="n">LARS</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.wrap.grad_reducer</span> <span class="kn">import</span> <span class="n">DistributedGradReducer</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">functional</span> <span class="k">as</span> <span class="n">F</span>
+
+<span class="kn">from</span> <span class="nn">.base</span> <span class="kn">import</span> <span class="n">ParameterProcess</span>
+<span class="kn">from</span> <span class="nn">.grad_accumulation</span> <span class="kn">import</span> <span class="n">GradientAccumulation</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;GradientFreeze&#39;</span><span class="p">,</span> <span class="s1">&#39;FreezeOpt&#39;</span><span class="p">,</span> <span class="s1">&#39;freeze_cell&#39;</span><span class="p">]</span>
+
+
+<span class="n">CONTINUOUS_STRATEGY</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="n">INTERVAL_STRATEGY</span> <span class="o">=</span> <span class="mi">1</span>
+
+
+<div class="viewcode-block" id="FreezeOpt"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.FreezeOpt">[docs]</a><span class="k">class</span> <span class="nc">FreezeOpt</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Optimizer that supports gradients freezing training.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        opt (Cell): non-freezing optimizer instance, such as &#39;Momentum&#39;, &#39;SGD&#39;.</span>
+<span class="sd">        train_parameter_groups (Union[tuple, list]): Groups of parameters for gradients freezing training.</span>
+<span class="sd">        train_strategy (Union[tuple(int), list(int), Tensor]): Strategy for gradients freezing training.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">opt</span><span class="p">,</span> <span class="n">train_parameter_groups</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">train_strategy</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">FreezeOpt</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">opt</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;The first arg &#39;opt&#39; must be an Optimizer instance, but got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">opt</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">train_strategy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">train_parameter_groups</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;When the &#39;train_strategy&#39; is specified, the value of &#39;train_parameter_groups&#39; &quot;</span>
+                             <span class="s2">&quot;must also be specified&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">opt</span><span class="p">,</span> <span class="n">LARS</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">is_lars</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_class</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_init_args</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">init_args</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">lars_init_args</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">init_args</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">single_opt</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">opt</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">parameters</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">init_learning_rate</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">dynamic_lr</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">is_lars</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_class</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">opt</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_init_args</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">init_args</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">single_opt</span> <span class="o">=</span> <span class="n">opt</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">parameters</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">init_learning_rate</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">dynamic_lr</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">opts</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">train_parameter_groups</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">groups_num</span> <span class="o">=</span> <span class="mi">10</span>
+            <span class="n">step</span> <span class="o">=</span> <span class="mi">6</span>
+            <span class="n">parameters</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">parameters</span>
+            <span class="n">train_parameter_groups</span> <span class="o">=</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">parameters</span><span class="p">[(</span><span class="n">i</span> <span class="o">*</span> <span class="n">step</span><span class="p">):])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">groups_num</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">train_parameter_groups</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">)):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                    <span class="s2">&quot;The specified &#39;train_parameter_groups&#39; should be tuple or list&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">groups_num</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_parameter_groups</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_init_train_strategy</span><span class="p">(</span><span class="n">train_strategy</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_create_new_group_learning_rate</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">opt_index</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">params</span> <span class="ow">in</span> <span class="n">train_parameter_groups</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">)):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;The each element of &#39;train_parameter_groups&#39; should be tuple or list &quot;</span>
+                                <span class="s2">&quot;to store the Parameter&quot;</span><span class="p">)</span>
+            <span class="c1"># generate one-to-one opt corresponding to the parameter group</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_generate_new_optimizer</span><span class="p">(</span><span class="n">params</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_index</span> <span class="o">+=</span> <span class="mi">1</span>
+
+    <span class="k">def</span> <span class="nf">_init_train_strategy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_strategy</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Init train strategy for gradient freeze.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">train_strategy</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">)):</span>
+            <span class="k">for</span> <span class="n">ele</span> <span class="ow">in</span> <span class="n">train_strategy</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ele</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="s2">&quot;The element in train_strategy should be int number&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">train_strategy</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">train_strategy</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">train_strategy</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">train_strategy</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">train_strategy</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;When train_strategy is a Tensor, the dimension should be 1 and &quot;</span>
+                                 <span class="s2">&quot;the dtype should be int32&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">train_strategy</span> <span class="o">=</span> <span class="n">train_strategy</span>
+        <span class="k">elif</span> <span class="n">train_strategy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">train_strategy</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="s2">&quot;The specified &#39;train_strategy&#39; should be None, tuple, list or Tensor&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_create_new_group_learning_rate</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Create new learning rate for different global step.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_learning_rate</span> <span class="o">=</span> <span class="p">[[]</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">groups_num</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">single_opt</span><span class="o">.</span><span class="n">learning_rate</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_strategy</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+            <span class="n">train_strategy</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_strategy</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">())</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_strategy</span><span class="p">):</span>
+                <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">lr</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_learning_rate</span><span class="p">[</span><span class="n">train_strategy</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lr</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_generate_new_optimizer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Generate new optimizer.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_learning_rate</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_index</span><span class="p">]:</span>
+            <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_learning_rate</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_index</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lars</span><span class="p">:</span>
+            <span class="n">opt</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">opt_class</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="n">lr</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_init_args</span><span class="p">)</span>
+            <span class="n">opt</span><span class="o">.</span><span class="n">_update_local_parameters_name</span><span class="p">(</span><span class="s2">&quot;boost_</span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_index</span><span class="p">))</span> <span class="c1"># pylint: disable=W0212</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">opt</span> <span class="o">=</span> <span class="n">LARS</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_class</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="n">lr</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_init_args</span><span class="p">),</span>
+                       <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">lars_init_args</span><span class="p">)</span>
+            <span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">_update_local_parameters_name</span><span class="p">(</span><span class="s2">&quot;boost_</span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_index</span><span class="p">))</span> <span class="c1"># pylint: disable=W0212</span>
+            <span class="n">opt</span><span class="o">.</span><span class="n">_update_local_parameters_name</span><span class="p">(</span><span class="s2">&quot;boost_</span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_index</span><span class="p">))</span> <span class="c1"># pylint: disable=W0212</span>
+        <span class="k">return</span> <span class="n">opt</span></div>
+
+
+<span class="k">class</span> <span class="nc">_TrainFreezeCell</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Gradient freezing training network.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        net (Cell): The training network.</span>
+<span class="sd">        sens (numbers.Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.</span>
+<span class="sd">        grad (tuple(Tensor)): The gradients of network parameters and inputs.</span>
+<span class="sd">        grad_reducer (Cell): Constructs a gradient reducer Cell, which applies communication and average operations on</span>
+<span class="sd">    single-process gradient values.</span>
+<span class="sd">        use_grad_accumulation (bool): Whether use grad accumulation.</span>
+<span class="sd">        optimizer (Union[Cell]): Optimizer for updating the weights.</span>
+<span class="sd">        max_accumulation_step (numbers.Number): Max grad accumulation steps. Default: 1.0</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">net</span><span class="p">,</span> <span class="n">sens</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">grad_reducer</span><span class="p">,</span> <span class="n">use_grad_accumulation</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">,</span> <span class="n">max_accumulation_step</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">_TrainFreezeCell</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">auto_prefix</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">net</span> <span class="o">=</span> <span class="n">net</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">=</span> <span class="n">grad</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grad_reducer</span> <span class="o">=</span> <span class="n">grad_reducer</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">opt</span> <span class="o">=</span> <span class="n">optimizer</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">parameters</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sens</span> <span class="o">=</span> <span class="n">sens</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_grad_accumulation</span> <span class="o">=</span> <span class="n">use_grad_accumulation</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_accumulation_step</span> <span class="o">=</span> <span class="n">max_accumulation_step</span>
+        <span class="k">if</span> <span class="n">use_grad_accumulation</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad_accumulation</span> <span class="o">=</span> <span class="n">GradientAccumulation</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">max_accumulation_step</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">inputs</span><span class="p">):</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">net</span><span class="p">(</span><span class="o">*</span><span class="n">inputs</span><span class="p">)</span>
+        <span class="n">sens</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">fill</span><span class="p">(</span><span class="n">loss</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">loss</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sens</span><span class="p">)</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">net</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)(</span><span class="o">*</span><span class="n">inputs</span><span class="p">,</span> <span class="n">sens</span><span class="p">)</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad_reducer</span><span class="p">(</span><span class="n">grads</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_grad_accumulation</span><span class="p">:</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad_accumulation</span><span class="p">(</span><span class="n">loss</span><span class="p">,</span> <span class="n">grads</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">depend</span><span class="p">(</span><span class="n">loss</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">opt</span><span class="p">(</span><span class="n">grads</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">loss</span>
+
+
+<div class="viewcode-block" id="GradientFreeze"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.GradientFreeze">[docs]</a><span class="k">class</span> <span class="nc">GradientFreeze</span><span class="p">:</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Freezing the gradients of some layers randomly. The number and</span>
+<span class="sd">    probability of frozen layers can be configured by users</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        param_groups (Union[tuple, list]): Groups of parameters for gradients freezing training.</span>
+<span class="sd">        freeze_type (int): Strategy of gradients freezing training.</span>
+<span class="sd">        freeze_p (float): probability of gradients freezing training.</span>
+<span class="sd">        total_steps (numbers.Number): Steps of the whole training.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; gradient_freeze_class = boost.GradientFreeze(10, 1, 0.5, 2000)</span>
+<span class="sd">        &gt;&gt;&gt; network, optimizer = gradient_freeze_class.freeze_generate(network, optimizer)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">param_groups</span><span class="p">,</span> <span class="n">freeze_type</span><span class="p">,</span> <span class="n">freeze_p</span><span class="p">,</span> <span class="n">total_steps</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_param_groups</span> <span class="o">=</span> <span class="n">param_groups</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_freeze_type</span> <span class="o">=</span> <span class="n">freeze_type</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_freeze_p</span> <span class="o">=</span> <span class="n">freeze_p</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_total_steps</span> <span class="o">=</span> <span class="n">total_steps</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grad_reducer</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">identity</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_param_processer</span> <span class="o">=</span> <span class="n">ParameterProcess</span><span class="p">()</span>
+
+<div class="viewcode-block" id="GradientFreeze.split_parameters_groups"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.GradientFreeze.split_parameters_groups">[docs]</a>    <span class="k">def</span> <span class="nf">split_parameters_groups</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">net</span><span class="p">,</span> <span class="n">freeze_para_groups_number</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Split parameter groups for gradients freezing training.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            net (Cell): The training network.</span>
+<span class="sd">            freeze_para_groups_number (int): The number of gradient freeze groups.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">grouped_params</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">tmp</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">para</span> <span class="ow">in</span> <span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">():</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="n">para</span><span class="o">.</span><span class="n">name</span>
+            <span class="c1"># ensure &#39;bn&#39; after &#39;conv&#39; is not split</span>
+            <span class="k">if</span> <span class="s1">&#39;bn&#39;</span> <span class="ow">in</span> <span class="n">name</span> <span class="ow">or</span> <span class="s1">&#39;bias&#39;</span> <span class="ow">in</span> <span class="n">name</span><span class="p">:</span>
+                <span class="n">tmp</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">para</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">tmp</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">3</span><span class="p">:</span>
+                <span class="n">grouped_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tmp</span><span class="p">)</span>
+                <span class="n">tmp</span> <span class="o">=</span> <span class="p">[</span><span class="n">para</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">tmp</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">para</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">tmp</span><span class="p">:</span>
+            <span class="n">grouped_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tmp</span><span class="p">)</span>
+        <span class="n">stride</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">grouped_params</span><span class="p">)</span> <span class="o">//</span> <span class="n">freeze_para_groups_number</span>
+        <span class="n">freeze_grouped_params</span> <span class="o">=</span> <span class="p">[</span><span class="nb">sum</span><span class="p">(</span><span class="n">grouped_params</span><span class="p">[</span><span class="n">i</span> <span class="o">*</span> <span class="n">stride</span><span class="p">:],</span> <span class="p">[])</span>
+                                 <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">freeze_para_groups_number</span><span class="p">)]</span>
+        <span class="k">return</span> <span class="n">freeze_grouped_params</span></div>
+
+<div class="viewcode-block" id="GradientFreeze.generate_freeze_index_sequence"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.GradientFreeze.generate_freeze_index_sequence">[docs]</a>    <span class="k">def</span> <span class="nf">generate_freeze_index_sequence</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameter_groups_number</span><span class="p">,</span> <span class="n">freeze_strategy</span><span class="p">,</span> <span class="n">freeze_p</span><span class="p">,</span> <span class="n">total_steps</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate index sequence for gradient freezing training.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            parameter_groups_number (int): The number of parameter groups.</span>
+<span class="sd">            freeze_strategy (int): Gradient freeze grouping strategy, select from [0, 1].</span>
+<span class="sd">            freeze_p (float): Gradient freezing probability.</span>
+<span class="sd">            total_steps (int): Total training steps.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">total_step</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">total_steps</span> <span class="o">*</span> <span class="mf">1.01</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">parameter_groups_number</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[</span><span class="mi">0</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total_step</span><span class="p">)]</span>
+        <span class="c1"># local continuous freezing training strategy, as &#39;00001234&#39;</span>
+        <span class="k">if</span> <span class="n">freeze_strategy</span> <span class="o">==</span> <span class="n">CONTINUOUS_STRATEGY</span><span class="p">:</span>
+            <span class="n">zero_cnt</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span>
+                <span class="n">freeze_p</span> <span class="o">*</span> <span class="p">(</span><span class="n">parameter_groups_number</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">freeze_p</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span>
+            <span class="n">sub_idx</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">zero_cnt</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">parameter_groups_number</span><span class="p">))</span>
+            <span class="n">freeze_idxes</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">freeze_idxes</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">total_step</span><span class="p">:</span>
+                <span class="n">freeze_idxes</span> <span class="o">+=</span> <span class="n">sub_idx</span>
+            <span class="k">return</span> <span class="n">freeze_idxes</span>
+        <span class="c1"># interval freezing training strategy, as &#39;01020304&#39;</span>
+        <span class="k">if</span> <span class="n">freeze_strategy</span> <span class="o">==</span> <span class="n">INTERVAL_STRATEGY</span><span class="p">:</span>
+            <span class="n">index_all</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">parameter_groups_number</span><span class="p">))</span>
+            <span class="n">prob</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="o">/</span> <span class="nb">sum</span><span class="p">(</span><span class="n">index_all</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">index_all</span><span class="p">]</span>
+            <span class="n">freeze_idxes</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">zero_cnt</span> <span class="o">=</span> <span class="mi">1</span>
+            <span class="n">freeze_cnt</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">freeze_idxes</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">total_step</span><span class="p">:</span>
+                <span class="n">freeze_p_cur</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">*</span> <span class="n">freeze_cnt</span> <span class="o">/</span> <span class="p">(</span><span class="n">zero_cnt</span> <span class="o">+</span> <span class="n">freeze_cnt</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">freeze_p_cur</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">freeze_p</span><span class="p">:</span>
+                    <span class="n">freeze_idxes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                        <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">index_all</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">p</span><span class="o">=</span><span class="n">prob</span><span class="p">)))</span>
+                    <span class="n">freeze_cnt</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">freeze_idxes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                    <span class="n">zero_cnt</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">return</span> <span class="n">freeze_idxes</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;Unsupported freezing training strategy &#39;</span><span class="si">{</span><span class="n">freeze_strategy</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="GradientFreeze.freeze_generate"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.GradientFreeze.freeze_generate">[docs]</a>    <span class="k">def</span> <span class="nf">freeze_generate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">network</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate freeze network and optimizer.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            network (Cell): The training network.</span>
+<span class="sd">            optimizer (Cell): Optimizer for updating the weights.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">train_para_groups</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">split_parameters_groups</span><span class="p">(</span>
+            <span class="n">network</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_param_groups</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_param_groups</span><span class="p">):</span>
+            <span class="n">train_para_groups</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_param_processer</span><span class="o">.</span><span class="n">generate_group_params</span><span class="p">(</span><span class="n">train_para_groups</span><span class="p">[</span><span class="n">i</span><span class="p">],</span>
+                                                                               <span class="n">optimizer</span><span class="o">.</span><span class="n">init_params</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">])</span>
+        <span class="n">train_strategy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">generate_freeze_index_sequence</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_param_groups</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_freeze_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_freeze_p</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_total_steps</span><span class="p">)</span>
+        <span class="n">optimizer</span> <span class="o">=</span> <span class="n">FreezeOpt</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">train_para_groups</span><span class="p">,</span> <span class="n">train_strategy</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">network</span><span class="p">,</span> <span class="n">optimizer</span></div></div>
+
+
+<div class="viewcode-block" id="freeze_cell"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.freeze_cell">[docs]</a><span class="k">def</span> <span class="nf">freeze_cell</span><span class="p">(</span><span class="n">reducer_flag</span><span class="p">,</span> <span class="n">network</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">,</span> <span class="n">sens</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">use_grad_accumulation</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">degree</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                <span class="n">max_accumulation_step</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generate freeze network and optimizer.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        reducer_flag (bool): Reducer flag.</span>
+<span class="sd">        network (Cell): The training network.</span>
+<span class="sd">        optimizer (Cell): Optimizer for updating the weights.</span>
+<span class="sd">        sens (numbers.Number):  The scaling number.</span>
+<span class="sd">        grad (tuple(Tensor)): Tuple of gradient tensors.</span>
+<span class="sd">        use_grad_accumulation (bool): Use gradient accumulation flag.</span>
+<span class="sd">        mean (bool): Gradients mean flag. default: None.</span>
+<span class="sd">        degree (int): Device number. default: None.</span>
+<span class="sd">        max_accumulation_step (int): Max accumulation steps. default: 1.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor, Parameter, nn</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.ops as ops</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.boost.grad_freeze import freeze_cell</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self, in_features, out_features):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.weight = Parameter(Tensor(np.ones([in_features, out_features]).astype(np.float32)),</span>
+<span class="sd">        ...                                 name=&#39;weight&#39;)</span>
+<span class="sd">        ...         self.matmul = ops.MatMul()</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x):</span>
+<span class="sd">        ...         output = self.matmul(x, self.weight)</span>
+<span class="sd">        ...         return output</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; in_features, out_features = 16, 10</span>
+<span class="sd">        &gt;&gt;&gt; network = Net(in_features, out_features)</span>
+<span class="sd">        &gt;&gt;&gt; optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)</span>
+<span class="sd">        &gt;&gt;&gt; grad = ops.GradOperation(get_by_list=True, sens_param=True)</span>
+<span class="sd">        &gt;&gt;&gt; freeze_nets = freeze_cell(False, network, optimizer, 1.0, grad, False, None, None, 1)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">reducer_flag</span><span class="p">:</span>
+        <span class="n">param_processer</span> <span class="o">=</span> <span class="n">ParameterProcess</span><span class="p">()</span>
+        <span class="n">grad_reducers</span> <span class="o">=</span> <span class="p">(</span><span class="n">DistributedGradReducer</span><span class="p">(</span><span class="n">param_processer</span><span class="o">.</span><span class="n">assign_parameter_group</span><span class="p">(</span><span class="n">opt</span><span class="o">.</span><span class="n">parameters</span><span class="p">),</span>
+                                                <span class="n">mean</span><span class="p">,</span> <span class="n">degree</span><span class="p">)</span> <span class="k">for</span> <span class="n">opt</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">opts</span><span class="p">)</span>
+        <span class="n">freeze_nets</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_TrainFreezeCell</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">sens</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">reducer</span><span class="p">,</span>
+                                             <span class="n">use_grad_accumulation</span><span class="p">,</span> <span class="n">opt</span><span class="p">,</span> <span class="n">max_accumulation_step</span><span class="p">)</span>
+                            <span class="k">for</span> <span class="n">reducer</span><span class="p">,</span> <span class="n">opt</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">grad_reducers</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">opts</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">freeze_nets</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_TrainFreezeCell</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">sens</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">identity</span><span class="p">,</span>
+                                             <span class="n">use_grad_accumulation</span><span class="p">,</span> <span class="n">opt</span><span class="p">,</span> <span class="n">max_accumulation_step</span><span class="p">)</span>
+                            <span class="k">for</span> <span class="n">opt</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">opts</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">freeze_nets</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

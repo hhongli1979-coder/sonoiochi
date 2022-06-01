@@ -1,0 +1,1526 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.train.model &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.train.model</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.train.model</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Model.&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">collections.abc</span> <span class="kn">import</span> <span class="n">Iterable</span>
+<span class="kn">from</span> <span class="nn">functools</span> <span class="kn">import</span> <span class="n">wraps</span>
+
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">math</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">.serialization</span> <span class="kn">import</span> <span class="n">save_checkpoint</span><span class="p">,</span> <span class="n">load_checkpoint</span>
+<span class="kn">from</span> <span class="nn">.callback._checkpoint</span> <span class="kn">import</span> <span class="n">ModelCheckpoint</span>
+<span class="kn">from</span> <span class="nn">.callback._checkpoint</span> <span class="kn">import</span> <span class="n">_chg_ckpt_file_name_if_same_exist</span>
+<span class="kn">from</span> <span class="nn">..common.tensor</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">..nn.metrics</span> <span class="kn">import</span> <span class="n">get_metrics</span>
+<span class="kn">from</span> <span class="nn">.._checkparam</span> <span class="kn">import</span> <span class="n">check_input_data</span><span class="p">,</span> <span class="n">check_output_data</span><span class="p">,</span> <span class="n">Validator</span>
+<span class="kn">from</span> <span class="nn">.callback</span> <span class="kn">import</span> <span class="n">_InternalCallbackParam</span><span class="p">,</span> <span class="n">RunContext</span><span class="p">,</span> <span class="n">_CallbackManager</span><span class="p">,</span> <span class="n">Callback</span>
+<span class="kn">from</span> <span class="nn">..</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">..parallel._utils</span> <span class="kn">import</span> <span class="n">_get_parallel_mode</span><span class="p">,</span> <span class="n">_get_device_num</span><span class="p">,</span> <span class="n">_get_global_rank</span><span class="p">,</span> \
+    <span class="n">_get_parameter_broadcast</span><span class="p">,</span> <span class="n">_device_number_check</span><span class="p">,</span> <span class="n">_parameter_broadcast_check</span><span class="p">,</span> <span class="n">_parallel_predict_check</span>
+<span class="kn">from</span> <span class="nn">..parallel._ps_context</span> <span class="kn">import</span> <span class="n">_is_role_worker</span><span class="p">,</span> <span class="n">_is_role_pserver</span><span class="p">,</span> <span class="n">_is_role_sched</span>
+<span class="kn">from</span> <span class="nn">..nn.metrics</span> <span class="kn">import</span> <span class="n">Loss</span>
+<span class="kn">from</span> <span class="nn">..</span> <span class="kn">import</span> <span class="n">nn</span>
+<span class="kn">from</span> <span class="nn">..boost</span> <span class="kn">import</span> <span class="n">AutoBoost</span>
+<span class="kn">from</span> <span class="nn">..context</span> <span class="kn">import</span> <span class="n">ParallelMode</span>
+<span class="kn">from</span> <span class="nn">..parallel._cost_model_context</span> <span class="kn">import</span> <span class="n">_set_multi_subgraphs</span>
+<span class="kn">from</span> <span class="nn">..parallel._recovery_context</span> <span class="kn">import</span> <span class="n">_set_recovery_context</span><span class="p">,</span> <span class="n">_get_recovery_context</span>
+<span class="kn">from</span> <span class="nn">.dataset_helper</span> <span class="kn">import</span> <span class="n">DatasetHelper</span><span class="p">,</span> <span class="n">connect_network_with_dataset</span>
+<span class="kn">from</span> <span class="nn">.</span> <span class="kn">import</span> <span class="n">amp</span>
+<span class="kn">from</span> <span class="nn">..common.api</span> <span class="kn">import</span> <span class="n">_pynative_executor</span><span class="p">,</span> <span class="n">_cell_graph_executor</span>
+<span class="kn">from</span> <span class="nn">..dataset.engine.datasets</span> <span class="kn">import</span> <span class="n">_set_training_dataset</span><span class="p">,</span> <span class="n">_reset_training_dataset</span>
+
+<span class="k">def</span> <span class="nf">_transfer_tensor_to_tuple</span><span class="p">(</span><span class="n">inputs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    If the input is a tensor, convert it to a tuple. If not, the output is unchanged.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">inputs</span><span class="p">,)</span>
+
+    <span class="k">return</span> <span class="n">inputs</span>
+
+
+<span class="k">class</span> <span class="nc">_StepSync</span><span class="p">(</span><span class="n">Callback</span><span class="p">):</span>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">step_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">):</span>
+        <span class="n">_pynative_executor</span><span class="o">.</span><span class="n">sync</span><span class="p">()</span>
+
+
+<span class="k">def</span> <span class="nf">_save_final_ckpt</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Decorator function, which saves the current checkpoint when an exception occurs during training.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="nd">@wraps</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
+    <span class="k">def</span> <span class="nf">wrapper</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">obj</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;callbacks&#39;</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;callbacks&#39;</span><span class="p">],</span> <span class="n">ModelCheckpoint</span><span class="p">):</span>
+            <span class="n">obj</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;callbacks&#39;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;callbacks&#39;</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;callbacks&#39;</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;callbacks&#39;</span><span class="p">]:</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">ModelCheckpoint</span><span class="p">):</span>
+                    <span class="n">obj</span> <span class="o">=</span> <span class="n">item</span>
+        <span class="k">if</span> <span class="n">obj</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">_config</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">exception_save</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">func</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">prefix</span> <span class="o">=</span> <span class="n">_chg_ckpt_file_name_if_same_exist</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">_directory</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">_exception_prefix</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+                <span class="n">cur_ckpoint_file</span> <span class="o">=</span> <span class="n">prefix</span> <span class="o">+</span> <span class="s2">&quot;-&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_epoch_num</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;_&quot;</span> \
+                    <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_current_step_num</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;_breakpoint.ckpt&quot;</span>
+                <span class="n">cur_file</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">_directory</span><span class="p">,</span> <span class="n">cur_ckpoint_file</span><span class="p">)</span>
+                <span class="n">save_checkpoint</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span><span class="p">,</span> <span class="n">cur_file</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">integrated_save</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">async_save</span><span class="p">,</span>
+                                <span class="n">obj</span><span class="o">.</span><span class="n">_append_dict</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">enc_key</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">enc_mode</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">e</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">func</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">wrapper</span>
+
+
+<div class="viewcode-block" id="Model"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.Model.html#mindspore.Model">[docs]</a><span class="k">class</span> <span class="nc">Model</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    High-Level API for training or inference.</span>
+
+<span class="sd">    `Model` groups layers into an object with training and inference features based on the arguments.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        If use mixed precision functions, need to set parameter `optimizer` at the same time,</span>
+<span class="sd">        otherwise mixed precision functions do not take effect.</span>
+<span class="sd">        When uses mixed precision functions, `global_step` in optimizer may be different from `cur_step_num` in Model.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        network (Cell): A training or testing network.</span>
+<span class="sd">        loss_fn (Cell): Objective function. If `loss_fn` is None, the `network` should contain the calculation of loss</span>
+<span class="sd">                        and parallel if needed. Default: None.</span>
+<span class="sd">        optimizer (Cell): Optimizer for updating the weights. If `optimizer` is None, the `network` needs to</span>
+<span class="sd">                          do backpropagation and update weights. Default value: None.</span>
+<span class="sd">        metrics (Union[dict, set]): A Dictionary or a set of metrics for model evaluation.</span>
+<span class="sd">                                    eg: {&#39;accuracy&#39;, &#39;recall&#39;}. Default: None.</span>
+<span class="sd">        eval_network (Cell): Network for evaluation. If not defined, `network` and `loss_fn` would be wrapped as</span>
+<span class="sd">                             `eval_network` . Default: None.</span>
+<span class="sd">        eval_indexes (list): It is used when eval_network is defined. If `eval_indexes` is None by default, all outputs</span>
+<span class="sd">                             of the `eval_network` would be passed to metrics. If `eval_indexes` is set, it must contain</span>
+<span class="sd">                             three elements: the positions of loss value, predicted value and label in outputs of the</span>
+<span class="sd">                             `eval_network`. In this case, the loss value will be passed to the `Loss` metric, the</span>
+<span class="sd">                             predicted value and label will be passed to other metrics.</span>
+<span class="sd">                             :func: `mindindex.nn.metric.set_indexes` is recommended instead of `eval_indexes`.</span>
+<span class="sd">                             Default: None.</span>
+<span class="sd">        amp_level (str): Option for argument `level` in :func:`mindspore.build_train_network`, level for mixed</span>
+<span class="sd">            precision training. Supports [&quot;O0&quot;, &quot;O2&quot;, &quot;O3&quot;, &quot;auto&quot;]. Default: &quot;O0&quot;.</span>
+
+<span class="sd">            - &quot;O0&quot;: Do not change.</span>
+<span class="sd">            - &quot;O2&quot;: Cast network to float16, keep BatchNorm run in float32, using dynamic loss scale.</span>
+<span class="sd">            - &quot;O3&quot;: Cast network to float16, the BatchNorm is also cast to float16, loss scale will not be used.</span>
+<span class="sd">            - auto: Set level to recommended level in different devices. Set level to &quot;O2&quot; on GPU, set</span>
+<span class="sd">              level to &quot;O3&quot; on Ascend. The recommended level is chosen by the expert experience, not applicable to all</span>
+<span class="sd">              scenarios. User should specify the level for special network.</span>
+
+<span class="sd">            &quot;O2&quot; is recommended on GPU, &quot;O3&quot; is recommended on Ascend.</span>
+<span class="sd">            The BatchNorm strategy can be changed by `keep_batchnorm_fp32` settings in `kwargs`. `keep_batchnorm_fp32`</span>
+<span class="sd">            must be a bool. The loss scale strategy can be changed by `loss_scale_manager` setting in `kwargs`.</span>
+<span class="sd">            `loss_scale_manager` should be a subclass of :class:`mindspore.LossScaleManager`.</span>
+<span class="sd">            The more detailed explanation of `amp_level` setting can be found at `mindspore.build_train_network`.</span>
+
+<span class="sd">        boost_level (str): Option for argument `level` in `mindspore.boost`, level for boost mode</span>
+<span class="sd">            training. Supports [&quot;O0&quot;, &quot;O1&quot;, &quot;O2&quot;]. Default: &quot;O0&quot;.</span>
+
+<span class="sd">            - &quot;O0&quot;: Do not change.</span>
+<span class="sd">            - &quot;O1&quot;: Enable the boost mode, the performance is improved by about 20%, and</span>
+<span class="sd">              the accuracy is the same as the original accuracy.</span>
+<span class="sd">            - &quot;O2&quot;: Enable the boost mode, the performance is improved by about 30%, and</span>
+<span class="sd">              the accuracy is reduced by less than 3%.</span>
+
+<span class="sd">            If you want to config boost mode by yourself, you can set boost_config_dict as `boost.py`.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Model, nn</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self, num_class=10, num_channel=1):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.conv1 = nn.Conv2d(num_channel, 6, 5, pad_mode=&#39;valid&#39;)</span>
+<span class="sd">        ...         self.conv2 = nn.Conv2d(6, 16, 5, pad_mode=&#39;valid&#39;)</span>
+<span class="sd">        ...         self.fc1 = nn.Dense(16*5*5, 120, weight_init=&#39;ones&#39;)</span>
+<span class="sd">        ...         self.fc2 = nn.Dense(120, 84, weight_init=&#39;ones&#39;)</span>
+<span class="sd">        ...         self.fc3 = nn.Dense(84, num_class, weight_init=&#39;ones&#39;)</span>
+<span class="sd">        ...         self.relu = nn.ReLU()</span>
+<span class="sd">        ...         self.max_pool2d = nn.MaxPool2d(kernel_size=2, stride=2)</span>
+<span class="sd">        ...         self.flatten = nn.Flatten()</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x):</span>
+<span class="sd">        ...         x = self.max_pool2d(self.relu(self.conv1(x)))</span>
+<span class="sd">        ...         x = self.max_pool2d(self.relu(self.conv2(x)))</span>
+<span class="sd">        ...         x = self.flatten(x)</span>
+<span class="sd">        ...         x = self.relu(self.fc1(x))</span>
+<span class="sd">        ...         x = self.relu(self.fc2(x))</span>
+<span class="sd">        ...         x = self.fc3(x)</span>
+<span class="sd">        ...         return x</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; net = Net()</span>
+<span class="sd">        &gt;&gt;&gt; loss = nn.SoftmaxCrossEntropyWithLogits()</span>
+<span class="sd">        &gt;&gt;&gt; optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)</span>
+<span class="sd">        &gt;&gt;&gt; model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)</span>
+<span class="sd">        &gt;&gt;&gt; # For details about how to build the dataset, please refer to the function `create_dataset` in tutorial</span>
+<span class="sd">        &gt;&gt;&gt; # document on the official website:</span>
+<span class="sd">        &gt;&gt;&gt; # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html</span>
+<span class="sd">        &gt;&gt;&gt; dataset = create_custom_dataset()</span>
+<span class="sd">        &gt;&gt;&gt; model.train(2, dataset)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">network</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">eval_network</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">eval_indexes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">amp_level</span><span class="o">=</span><span class="s2">&quot;O0&quot;</span><span class="p">,</span> <span class="n">boost_level</span><span class="o">=</span><span class="s2">&quot;O0&quot;</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_network</span> <span class="o">=</span> <span class="n">network</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span> <span class="o">=</span> <span class="n">loss_fn</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span> <span class="o">=</span> <span class="n">optimizer</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager_set</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_keep_bn_fp32</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_amp_level</span> <span class="o">=</span> <span class="n">amp_level</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_boost_level</span> <span class="o">=</span> <span class="n">boost_level</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span> <span class="o">=</span> <span class="n">eval_network</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_process_amp_args</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span> <span class="o">=</span> <span class="n">_get_parallel_mode</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_device_number</span> <span class="o">=</span> <span class="n">_get_device_num</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_global_rank</span> <span class="o">=</span> <span class="n">_get_global_rank</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_broadcast</span> <span class="o">=</span> <span class="n">_get_parameter_broadcast</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_metrics</span> <span class="o">=</span> <span class="n">metrics</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_amp_level_arg</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">amp_level</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_for_graph_cell</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_build_boost_network</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_train_network</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_build_eval_network</span><span class="p">(</span><span class="n">metrics</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span><span class="p">,</span> <span class="n">eval_indexes</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_build_predict_network</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current_epoch_num</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_current_step_num</span> <span class="o">=</span> <span class="mi">0</span>
+
+    <span class="k">def</span> <span class="nf">_check_for_graph_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check for graph cell&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_network</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">GraphCell</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_amp_level</span> <span class="o">!=</span> <span class="s2">&quot;O0&quot;</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;amp_level will not work when network is a GraphCell.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;Model&#39;, &#39;loss_fn&#39; and &#39;optimizer&#39; should be None when network is a GraphCell, &quot;</span>
+                             <span class="s2">&quot;but got &#39;loss_fn&#39;: </span><span class="si">{}</span><span class="s2">, &#39;optimizer&#39;: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;Model&#39;, the &#39;**kwargs&#39; argument should be empty when network is a GraphCell.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_process_amp_args</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">if</span> <span class="s1">&#39;keep_batchnorm_fp32&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_keep_bn_fp32</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;keep_batchnorm_fp32&#39;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="s1">&#39;loss_scale_manager&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;loss_scale_manager&#39;</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager_set</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">_check_amp_level_arg</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">,</span> <span class="n">amp_level</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">amp_level</span> <span class="o">!=</span> <span class="s2">&quot;O0&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">&quot;Auto mixed precision will not work because &#39;optimizer&#39; is None.Please set amp_level=&#39;O0&#39; &quot;</span>
+                <span class="s2">&quot;to disable auto mixed precision or set &#39;optimizer&#39; not be None to use auto mixed precision.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_check_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">arg</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">&#39;loss_scale_manager&#39;</span><span class="p">,</span> <span class="s1">&#39;keep_batchnorm_fp32&#39;</span><span class="p">,</span> <span class="s1">&#39;boost_config_dict&#39;</span><span class="p">,</span> <span class="s1">&#39;acc_level&#39;</span><span class="p">]:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The argument in &#39;kwargs&#39; should be &#39;loss_scale_manager&#39; or &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;&#39;keep_batchnorm_fp32&#39; or &#39;boost_config_dict&#39; or &#39;acc_level&#39;, but got &#39;</span><span class="si">{</span><span class="n">arg</span><span class="si">}</span><span class="s2">&#39;.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_check_reuse_dataset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__model_hash__&#39;</span><span class="p">):</span>
+            <span class="n">dataset</span><span class="o">.</span><span class="n">__model_hash__</span> <span class="o">=</span> <span class="nb">hash</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s1">&#39;__model_hash__&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">dataset</span><span class="o">.</span><span class="n">__model_hash__</span> <span class="o">!=</span> <span class="nb">hash</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;The dataset object had been used in other model by model.train(...), &quot;</span>
+                               <span class="s2">&quot;please create a new dataset.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_build_boost_network</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Build the boost network.&quot;&quot;&quot;</span>
+        <span class="n">boost_config_dict</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="k">if</span> <span class="s1">&#39;boost_config_dict&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="n">boost_config_dict</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;boost_config_dict&#39;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="s1">&#39;acc_level&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_boost_level</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;acc_level&#39;</span><span class="p">]</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Next version acc_level will be removed, please replace with boost_level&quot;</span><span class="p">)</span>
+        <span class="n">processor</span> <span class="o">=</span> <span class="n">AutoBoost</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_boost_level</span><span class="p">,</span> <span class="n">boost_config_dict</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">processor</span><span class="o">.</span><span class="n">level</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;O1&quot;</span><span class="p">,</span> <span class="s2">&quot;O2&quot;</span><span class="p">]:</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;In boost mode, the optimizer must be defined.&quot;</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_metrics</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;In boost mode, the eval_network and metrics cannot be undefined at the same time.&quot;</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_network</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span> <span class="o">=</span> <span class="n">processor</span><span class="o">.</span><span class="n">network_auto_process_train</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_network</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span> <span class="o">=</span> <span class="n">processor</span><span class="o">.</span><span class="n">network_auto_process_eval</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_build_train_network</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Build train network&quot;&quot;&quot;</span>
+        <span class="n">network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_network</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;optimizer&#39; can not be None when set &#39;loss_scale_manager&#39;.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span><span class="p">:</span>
+            <span class="n">amp_config</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager_set</span><span class="p">:</span>
+                <span class="n">amp_config</span><span class="p">[</span><span class="s1">&#39;loss_scale_manager&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keep_bn_fp32</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">amp_config</span><span class="p">[</span><span class="s1">&#39;keep_batchnorm_fp32&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keep_bn_fp32</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">amp</span><span class="o">.</span><span class="n">build_train_network</span><span class="p">(</span><span class="n">network</span><span class="p">,</span>
+                                              <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span><span class="p">,</span>
+                                              <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span><span class="p">,</span>
+                                              <span class="n">level</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_amp_level</span><span class="p">,</span>
+                                              <span class="n">boost_level</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_boost_level</span><span class="p">,</span>
+                                              <span class="o">**</span><span class="n">amp_config</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span><span class="p">:</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">WithLossCell</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span><span class="p">)</span>
+        <span class="c1"># If need to check if loss_fn is not None, but optimizer is None</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">SEMI_AUTO_PARALLEL</span><span class="p">,</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">AUTO_PARALLEL</span><span class="p">):</span>
+            <span class="n">network</span><span class="o">.</span><span class="n">set_auto_parallel</span><span class="p">()</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="c1"># In this case, multiple optimizer(s) is supposed to be included in &#39;self._network&#39;</span>
+                <span class="n">_set_multi_subgraphs</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_network</span><span class="o">.</span><span class="n">get_inputs</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">network</span><span class="o">.</span><span class="n">set_inputs</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_network</span><span class="o">.</span><span class="n">get_inputs</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">network</span>
+
+    <span class="k">def</span> <span class="nf">_build_eval_network</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">metrics</span><span class="p">,</span> <span class="n">eval_network</span><span class="p">,</span> <span class="n">eval_indexes</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Build the network for evaluation.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_metric_fns</span> <span class="o">=</span> <span class="n">get_metrics</span><span class="p">(</span><span class="n">metrics</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_metric_fns</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="k">if</span> <span class="n">eval_network</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">eval_indexes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">eval_indexes</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">eval_indexes</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;eval_indexes&#39; must be a list or None. If &#39;eval_indexes&#39; is a list, &quot;</span>
+                                 <span class="s2">&quot;length of it must be three. But got &#39;eval_indexes&#39; </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">eval_indexes</span><span class="p">))</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span> <span class="o">=</span> <span class="n">eval_network</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_eval_indexes</span> <span class="o">=</span> <span class="n">eval_indexes</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;If `metrics` is set, `eval_network` must not be None. Do not set `metrics` if you&quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot; don&#39;t want an evaluation.</span><span class="se">\n</span><span class="s2">&quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;If evaluation is required, you need to specify `eval_network`, which will be used in&quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot; the framework to evaluate the model.</span><span class="se">\n</span><span class="s2">&quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;For the simple scenarios with one data, one label and one logits, `eval_network` is&quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot; optional, and then you can set `eval_network` or `loss_fn`. For the latter case,&quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot; framework will automatically build an evaluation network with `network` and&quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot; `loss_fn`.&quot;</span><span class="p">)</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">WithEvalCell</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_network</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_amp_level</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;O2&quot;</span><span class="p">,</span> <span class="s2">&quot;O3&quot;</span><span class="p">,</span> <span class="s2">&quot;auto&quot;</span><span class="p">])</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_eval_indexes</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">SEMI_AUTO_PARALLEL</span><span class="p">,</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">AUTO_PARALLEL</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="c1"># In this case, multiple optimizer(s) is supposed to be included in &#39;self._network&#39;</span>
+                <span class="n">_set_multi_subgraphs</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span><span class="o">.</span><span class="n">set_auto_parallel</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_build_predict_network</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Build the network for prediction.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_predict_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_network</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">SEMI_AUTO_PARALLEL</span><span class="p">,</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">AUTO_PARALLEL</span><span class="p">):</span>
+            <span class="c1"># Unlike the cases in build_train_network() and build_eval_network(), &#39;multi_subgraphs&#39; is not set</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_predict_network</span><span class="o">.</span><span class="n">set_auto_parallel</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_clear_metrics</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Clear metrics local values.&quot;&quot;&quot;</span>
+        <span class="k">for</span> <span class="n">metric</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_metric_fns</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="n">metric</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_update_metrics</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">outputs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Update metrics local values.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">outputs</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+            <span class="n">outputs</span> <span class="o">=</span> <span class="p">(</span><span class="n">outputs</span><span class="p">,)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">outputs</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The argument &#39;outputs&#39; should be tuple, but got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">outputs</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_indexes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">outputs</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The length of &#39;outputs&#39; must be &gt;= 3, but got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">outputs</span><span class="p">)))</span>
+
+        <span class="k">for</span> <span class="n">metric</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_metric_fns</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_indexes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">metric</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="o">*</span><span class="n">outputs</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metric</span><span class="p">,</span> <span class="n">Loss</span><span class="p">):</span>
+                    <span class="n">metric</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">outputs</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_eval_indexes</span><span class="p">[</span><span class="mi">0</span><span class="p">]])</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">metric</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">outputs</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_eval_indexes</span><span class="p">[</span><span class="mi">1</span><span class="p">]],</span> <span class="n">outputs</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_eval_indexes</span><span class="p">[</span><span class="mi">2</span><span class="p">]])</span>
+
+    <span class="k">def</span> <span class="nf">_get_metrics</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get metrics local values.&quot;&quot;&quot;</span>
+        <span class="n">metrics</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_metric_fns</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">metrics</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">metrics</span>
+
+    <span class="k">def</span> <span class="nf">_get_scaling_sens</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;get the scaling sens&quot;&quot;&quot;</span>
+        <span class="n">scaling_sens</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">scaling_sens</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span><span class="o">.</span><span class="n">get_loss_scale</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span> <span class="o">==</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">DATA_PARALLEL</span><span class="p">:</span>
+            <span class="n">scaling_sens</span> <span class="o">/=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_number</span>
+        <span class="k">return</span> <span class="n">scaling_sens</span>
+
+    <span class="k">def</span> <span class="nf">_exec_preprocess</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">is_train</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">epoch_num</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">dataset_helper</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initializes dataset.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">is_train</span><span class="p">:</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span>
+            <span class="n">phase</span> <span class="o">=</span> <span class="s1">&#39;train&#39;</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span>
+            <span class="n">phase</span> <span class="o">=</span> <span class="s1">&#39;eval&#39;</span>
+
+        <span class="k">if</span> <span class="n">dataset_sink_mode</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_train</span><span class="p">:</span>
+            <span class="n">dataset</span><span class="o">.</span><span class="n">__loop_size__</span> <span class="o">=</span> <span class="mi">1</span>
+
+        <span class="k">if</span> <span class="n">dataset_helper</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">dataset_helper</span> <span class="o">=</span> <span class="n">DatasetHelper</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch_num</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">connect_network_with_dataset</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">dataset_helper</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">is_train</span><span class="p">:</span>
+            <span class="n">_set_training_dataset</span><span class="p">(</span><span class="n">dataset_helper</span><span class="p">)</span>  <span class="c1"># pylint: disable=W0212</span>
+
+
+        <span class="n">network</span><span class="o">.</span><span class="n">set_train</span><span class="p">(</span><span class="n">is_train</span><span class="p">)</span>
+        <span class="n">network</span><span class="o">.</span><span class="n">phase</span> <span class="o">=</span> <span class="n">phase</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">SEMI_AUTO_PARALLEL</span><span class="p">,</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">AUTO_PARALLEL</span><span class="p">):</span>
+            <span class="n">network</span><span class="o">.</span><span class="n">set_auto_parallel</span><span class="p">()</span>
+
+        <span class="k">return</span> <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">network</span>
+
+    <span class="k">def</span> <span class="nf">_warmup_dataset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Trigger dataset pipeline running before graph compiling.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            epoch (int): Total number of iterations on the data.</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be</span>
+<span class="sd">                                     initialized. Default: None.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink. Default: -1.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+            <span class="n">epoch_num</span> <span class="o">=</span> <span class="n">epoch</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">epoch_num</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">epoch</span> <span class="o">*</span> <span class="n">sink_size</span> <span class="o">/</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">())</span>
+            <span class="n">train_dataset</span><span class="o">.</span><span class="n">__total_batch__</span> <span class="o">=</span> <span class="n">epoch</span> <span class="o">*</span> <span class="n">sink_size</span>
+        <span class="n">dataset_helper</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_preprocess</span><span class="p">(</span><span class="n">is_train</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                                  <span class="n">dataset</span><span class="o">=</span><span class="n">train_dataset</span><span class="p">,</span>
+                                                  <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                                  <span class="n">sink_size</span><span class="o">=</span><span class="n">sink_size</span><span class="p">,</span>
+                                                  <span class="n">epoch_num</span><span class="o">=</span><span class="n">epoch_num</span><span class="p">,</span>
+                                                  <span class="n">dataset_helper</span><span class="o">=</span><span class="n">dataset_helper</span><span class="p">)</span>
+        <span class="n">train_dataset</span><span class="o">.</span><span class="n">_dataset_helper</span> <span class="o">=</span> <span class="n">dataset_helper</span>
+        <span class="n">train_dataset</span><span class="o">.</span><span class="n">_warmup_epoch</span> <span class="o">=</span> <span class="n">epoch</span>
+
+    <span class="k">def</span> <span class="nf">_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_dataset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">valid_dataset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">epoch</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize compute graphs and data graphs with the sink mode.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            Pre-init process only supports `GRAPH_MODE` and `Ascend` target currently.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be</span>
+<span class="sd">                                     initialized. Default: None.</span>
+<span class="sd">            valid_dataset (Dataset): A evaluating dataset iterator. If `valid_dataset` is defined, evaluation graphs</span>
+<span class="sd">                                     will be initialized, and `metrics` in `Model` can not be None. Default: None.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink. Default: -1.</span>
+<span class="sd">            epoch (int): Total number of iterations on the data. Default: 1.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span> <span class="ow">or</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">&#39;Pre-init process only supports GRAPH MODE and Ascend target currently.&#39;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">train_dataset</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">valid_dataset</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;train_dataset&#39; and &#39;valid_dataset&#39; can not both be None or empty.&quot;</span><span class="p">)</span>
+
+        <span class="n">_device_number_check</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_number</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">train_dataset</span><span class="p">:</span>
+            <span class="n">_parameter_broadcast_check</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_broadcast</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_broadcast</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span><span class="o">.</span><span class="n">set_broadcast_flag</span><span class="p">()</span>
+
+            <span class="n">train_dataset</span><span class="o">.</span><span class="n">__no_send__</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">train_dataset_helper</span><span class="p">,</span> <span class="n">train_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_preprocess</span><span class="p">(</span><span class="n">is_train</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                                                        <span class="n">dataset</span><span class="o">=</span><span class="n">train_dataset</span><span class="p">,</span>
+                                                                        <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                                                        <span class="n">sink_size</span><span class="o">=</span><span class="n">sink_size</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_warmup_dataset</span><span class="p">(</span><span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_auto_parallel_context</span><span class="p">(</span><span class="s2">&quot;pipeline_stages&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">valid_dataset</span><span class="p">:</span>
+                <span class="n">train_network</span><span class="o">.</span><span class="n">add_flags_recursive</span><span class="p">(</span><span class="n">is_first_iteration</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">train_dataset_helper</span><span class="p">:</span>
+                <span class="n">train_network</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="o">*</span><span class="n">inputs</span><span class="p">)</span>
+                <span class="k">break</span>
+
+        <span class="k">if</span> <span class="n">valid_dataset</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_metric_fns</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;If define `valid_dataset`, metric fn can not be None or empty, &quot;</span>
+                                   <span class="s2">&quot;you should set the argument &#39;metrics&#39; for model.&quot;</span><span class="p">)</span>
+
+            <span class="n">valid_dataset</span><span class="o">.</span><span class="n">__no_send__</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">valid_dataset_helper</span><span class="p">,</span> <span class="n">eval_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_preprocess</span><span class="p">(</span><span class="n">is_train</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                                                                       <span class="n">dataset</span><span class="o">=</span><span class="n">valid_dataset</span><span class="p">,</span>
+                                                                       <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_auto_parallel_context</span><span class="p">(</span><span class="s2">&quot;pipeline_stages&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">eval_network</span><span class="o">.</span><span class="n">add_flags_recursive</span><span class="p">(</span><span class="n">is_first_iteration</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">valid_dataset_helper</span><span class="p">:</span>
+                <span class="n">eval_network</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="o">*</span><span class="n">inputs</span><span class="p">)</span>
+                <span class="k">break</span>
+
+    <span class="nd">@_save_final_ckpt</span>
+    <span class="k">def</span> <span class="nf">_train</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Training.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            epoch (int): Total number of iterations on the data.</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator. If there is no</span>
+<span class="sd">                                     loss_fn, a tuple with multiple data (data1, data2, data3, ...) will be</span>
+<span class="sd">                                     returned and passed to the network. Otherwise, a tuple (data, label) will</span>
+<span class="sd">                                     be returned. The data and label would be passed to the network and loss</span>
+<span class="sd">                                     function respectively.</span>
+<span class="sd">            callbacks (list): List of callback objects which should be executed while training. Default: None.</span>
+<span class="sd">            dataset_sink_mode (bool): Determine whether the data should be passed through the dataset channel.</span>
+<span class="sd">                                      Default: True.</span>
+<span class="sd">                                      Configure pynative mode or CPU, the training process will be performed with</span>
+<span class="sd">                                      dataset not sink.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink. Default: -1.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">epoch</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">epoch</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_broadcast</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span><span class="o">.</span><span class="n">set_broadcast_flag</span><span class="p">()</span>
+
+        <span class="n">cb_params</span> <span class="o">=</span> <span class="n">_InternalCallbackParam</span><span class="p">()</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">epoch_num</span> <span class="o">=</span> <span class="n">epoch</span>
+        <span class="k">if</span> <span class="n">dataset_sink_mode</span> <span class="ow">and</span> <span class="n">sink_size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">batch_num</span> <span class="o">=</span> <span class="n">sink_size</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">batch_num</span> <span class="o">=</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">=</span> <span class="s2">&quot;train&quot;</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">loss_fn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">parallel_mode</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">device_number</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_number</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">train_dataset</span> <span class="o">=</span> <span class="n">train_dataset</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">list_callback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_transform_callbacks</span><span class="p">(</span><span class="n">callbacks</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span><span class="p">:</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">list_callback</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">_StepSync</span><span class="p">())</span>
+            <span class="n">callbacks</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">list_callback</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">train_dataset_element</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_network</span>
+        <span class="k">if</span> <span class="n">_is_role_pserver</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_sched</span><span class="p">():</span>
+            <span class="n">epoch</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">last_save_ckpt_step</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="c1"># build callback list</span>
+        <span class="k">with</span> <span class="n">_CallbackManager</span><span class="p">(</span><span class="n">callbacks</span><span class="p">)</span> <span class="k">as</span> <span class="n">list_callback</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_check_reuse_dataset</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_train_process</span><span class="p">(</span><span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;CPU&quot;</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;The CPU cannot support dataset sink mode currently.&quot;</span>
+                            <span class="s2">&quot;So the training process will be performed with dataset not sink.&quot;</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_train_process</span><span class="p">(</span><span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_train_dataset_sink_process</span><span class="p">(</span><span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_transform_callbacks</span><span class="p">(</span><span class="n">callbacks</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Transform callback to a list.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">callbacks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">callbacks</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">callbacks</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="p">[</span><span class="n">callbacks</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">_train_dataset_sink_process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cb_params</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Training process. The data would be passed to network through dataset channel.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            epoch (int): Total number of iterations on the data.</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator. If there is no</span>
+<span class="sd">                                     loss_fn, a tuple with multiple data (data1, data2, data3, ...) should be</span>
+<span class="sd">                                     returned and passed to the network. Otherwise, a tuple (data, label) should</span>
+<span class="sd">                                     be returned. The data and label would be passed to the network and loss</span>
+<span class="sd">                                     function respectively.</span>
+<span class="sd">            list_callback (Callback): Executor of callback list. Default: None.</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters. Default: None.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink. Default: -1.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">is_graph</span> <span class="o">=</span> <span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+            <span class="n">epoch_num</span> <span class="o">=</span> <span class="n">epoch</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">epoch_num</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">epoch</span> <span class="o">*</span> <span class="n">sink_size</span> <span class="o">/</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">())</span>
+            <span class="n">train_dataset</span><span class="o">.</span><span class="n">__total_batch__</span> <span class="o">=</span> <span class="n">epoch</span> <span class="o">*</span> <span class="n">sink_size</span>
+
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="kc">True</span>
+
+        <span class="n">run_context</span> <span class="o">=</span> <span class="n">RunContext</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="c1"># used to stop training for early stop, such as stopAtTIme or stopATStep</span>
+        <span class="n">should_stop</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">dataset_helper</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">,</span> <span class="s1">&#39;_dataset_helper&#39;</span><span class="p">):</span>
+            <span class="n">dataset_helper</span> <span class="o">=</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">_dataset_helper</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">epoch_iter</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_enable_recovery</span><span class="p">()</span>
+        <span class="c1"># Used to check whether need perform recovery for process which is restarted.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_need_load_ckpt</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">(),</span> <span class="n">sink_size</span><span class="p">)</span>
+
+        <span class="k">while</span> <span class="bp">self</span><span class="o">.</span><span class="n">epoch_iter</span> <span class="o">&lt;</span> <span class="n">epoch</span><span class="p">:</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_epoch_num</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">epoch_iter</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_epoch_num</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_epoch_num</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_step_num</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">list_callback</span><span class="o">.</span><span class="n">epoch_begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+            <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">train_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_preprocess</span><span class="p">(</span><span class="n">is_train</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                                                  <span class="n">dataset</span><span class="o">=</span><span class="n">train_dataset</span><span class="p">,</span>
+                                                                  <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                                                  <span class="n">sink_size</span><span class="o">=</span><span class="n">sink_size</span><span class="p">,</span>
+                                                                  <span class="n">epoch_num</span><span class="o">=</span><span class="n">epoch_num</span><span class="p">,</span>
+                                                                  <span class="n">dataset_helper</span><span class="o">=</span><span class="n">dataset_helper</span><span class="p">)</span>
+
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span> <span class="o">=</span> <span class="n">train_network</span>
+
+            <span class="c1"># Perform recovery for process which is restarted.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reset_training_step_for_abnormal_process</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+            <span class="c1"># Perform recovery for process which is not restarted.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reset_training_step_for_normal_process</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="n">dataset_helper</span><span class="p">)</span>
+
+            <span class="c1"># For data sink dataset_helper only iter once, other wise iter epoch_size times.</span>
+            <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">dataset_helper</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">is_graph</span><span class="p">:</span>
+                    <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">+=</span> <span class="n">dataset_helper</span><span class="o">.</span><span class="n">sink_size</span><span class="p">()</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_current_step_num</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">batch_num</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">train_dataset_element</span> <span class="o">=</span> <span class="n">inputs</span>
+                <span class="n">list_callback</span><span class="o">.</span><span class="n">step_begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+                <span class="n">outputs</span> <span class="o">=</span> <span class="n">train_network</span><span class="p">(</span><span class="o">*</span><span class="n">inputs</span><span class="p">)</span>
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">net_outputs</span> <span class="o">=</span> <span class="n">outputs</span>
+                <span class="c1"># In disaster recovery scenarios, need not to execute callbacks if this step executes failed.</span>
+                <span class="n">need_exec_callback_step_end</span> <span class="o">=</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">enable_recovery</span> <span class="ow">and</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;need_reset&quot;</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">need_exec_callback_step_end</span><span class="p">:</span>
+                    <span class="n">list_callback</span><span class="o">.</span><span class="n">step_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+
+                <span class="k">if</span> <span class="n">_is_role_pserver</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_sched</span><span class="p">():</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">_exit</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+            <span class="n">dataset_helper</span><span class="o">.</span><span class="n">continue_send</span><span class="p">()</span>
+            <span class="c1"># In disaster recovery scenarios, need not to execute callbacks if this epoch executes failed.</span>
+            <span class="n">need_exec_callback_epoch_end</span> <span class="o">=</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">enable_recovery</span> <span class="ow">and</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;need_reset&quot;</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">need_exec_callback_epoch_end</span><span class="p">:</span>
+                <span class="n">list_callback</span><span class="o">.</span><span class="n">epoch_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+
+            <span class="n">should_stop</span> <span class="o">=</span> <span class="n">should_stop</span> <span class="ow">or</span> <span class="n">run_context</span><span class="o">.</span><span class="n">get_stop_requested</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">should_stop</span><span class="p">:</span>
+                <span class="k">break</span>
+
+            <span class="n">need_reset_to_beginning</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">enable_recovery</span> <span class="ow">and</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;need_reset&quot;</span><span class="p">)</span>\
+                                      <span class="ow">and</span> <span class="ow">not</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;latest_ckpt_file&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">need_reset_to_beginning</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">epoch_iter</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="k">continue</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">epoch_iter</span> <span class="o">+=</span> <span class="mi">1</span>
+
+        <span class="n">dataset_helper</span><span class="o">.</span><span class="n">stop_send</span><span class="p">()</span>
+        <span class="n">dataset_helper</span><span class="o">.</span><span class="n">release</span><span class="p">()</span>
+
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_check_enable_recovery</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check whether enable recovery and execution mode consistency.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="n">enable_recovery</span> <span class="o">=</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;enable_recovery&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">enable_recovery</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">enable_recovery</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Recovery for training only support graph mode currently.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">enable_recovery</span> <span class="o">=</span> <span class="n">enable_recovery</span> <span class="ow">and</span> <span class="n">_is_role_worker</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_check_need_load_ckpt</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">,</span> <span class="n">dataset_size</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check whether need to load checkpoint after abnormal process restart.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters.</span>
+<span class="sd">            dataset_size (int): The number of batches in a dataset.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink. Default: -1.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">enable_recovery</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">need_load_ckpt</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span> <span class="o">=</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;latest_ckpt_file&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span><span class="p">:</span>
+            <span class="n">recovery_epoch_num</span> <span class="o">=</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;latest_ckpt_epoch&quot;</span><span class="p">)</span>
+            <span class="n">recovery_step_num</span> <span class="o">=</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;latest_ckpt_step&quot;</span><span class="p">)</span>
+            <span class="n">dataset_sink_size</span> <span class="o">=</span> <span class="n">sink_size</span> <span class="k">if</span> <span class="n">sink_size</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">dataset_size</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">=</span> <span class="p">(</span><span class="n">recovery_epoch_num</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">dataset_sink_size</span> <span class="o">+</span> <span class="n">recovery_step_num</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">last_save_ckpt_step</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">epoch_iter</span> <span class="o">=</span> <span class="n">recovery_epoch_num</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">need_load_ckpt</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">need_load_ckpt</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span> <span class="nf">_reset_training_step_for_abnormal_process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Execute recovery for abnormal exit process when restart.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">need_load_ckpt</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">load_checkpoint</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span><span class="p">,</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="fm">__str__</span><span class="p">()</span> <span class="o">+</span> <span class="s2">&quot;, load ckpt failed and remove the ckpt: &quot;</span>\
+                                   <span class="o">+</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span><span class="p">)</span>
+            <span class="n">_reset_training_dataset</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">need_load_ckpt</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span>  <span class="nf">_reset_training_step_for_normal_process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">,</span> <span class="n">dataset_helper</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Execute recovery for normal process when there is process exit abnormally.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters.</span>
+<span class="sd">            dataset_helper (DatasetHelper): A class to process the MindData dataset,</span>
+<span class="sd">                it provides the type, shape and queue name of the dataset to wrap the `GetNext`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">enable_recovery</span> <span class="ow">and</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;need_reset&quot;</span><span class="p">):</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span> <span class="o">=</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;latest_ckpt_file&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">load_checkpoint</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span><span class="p">,</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span><span class="p">)</span>
+                    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="fm">__str__</span><span class="p">()</span> <span class="o">+</span> <span class="s2">&quot;, load ckpt failed and remove the ckpt: &quot;</span>\
+                         <span class="o">+</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">latest_ckpt_file</span><span class="p">)</span>
+
+                <span class="n">recovery_epoch_num</span> <span class="o">=</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;latest_ckpt_epoch&quot;</span><span class="p">)</span>
+                <span class="n">recovery_step_num</span> <span class="o">=</span> <span class="n">_get_recovery_context</span><span class="p">(</span><span class="s2">&quot;latest_ckpt_step&quot;</span><span class="p">)</span>
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">=</span> <span class="p">(</span><span class="n">recovery_epoch_num</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">dataset_helper</span><span class="o">.</span><span class="n">sink_size</span><span class="p">()</span> <span class="o">+</span> <span class="n">recovery_step_num</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">epoch_iter</span> <span class="o">=</span> <span class="n">recovery_epoch_num</span>
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_epoch_num</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">epoch_iter</span> <span class="o">+</span> <span class="mi">1</span>
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">last_save_ckpt_step</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span>
+                <span class="n">_reset_training_dataset</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">_reset_training_dataset</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+            <span class="n">_set_recovery_context</span><span class="p">(</span><span class="n">need_reset</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+
+    <span class="k">def</span> <span class="nf">_train_process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cb_params</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Training process. The data would be passed to network directly.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            epoch (int): Total number of iterations on the data.</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator. If there is no</span>
+<span class="sd">                                     loss_fn, a tuple with multiple data (data1, data2, data3, ...) should be</span>
+<span class="sd">                                     returned and passed to the network. Otherwise, a tuple (data, label) should</span>
+<span class="sd">                                     be returned. The data and label would be passed to the network and loss</span>
+<span class="sd">                                     function respectively.</span>
+<span class="sd">            list_callback (Callback): Executor of callback list. Default: None.</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters. Default: None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_preprocess</span><span class="p">(</span><span class="n">is_train</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                                  <span class="n">dataset</span><span class="o">=</span><span class="n">train_dataset</span><span class="p">,</span>
+                                                  <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                                                  <span class="n">epoch_num</span><span class="o">=</span><span class="n">epoch</span><span class="p">)</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">run_context</span> <span class="o">=</span> <span class="n">RunContext</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="c1"># used to stop training for early stop, such as stopAtTIme or stopATStep</span>
+        <span class="n">should_stop</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">epoch</span><span class="p">):</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_epoch_num</span> <span class="o">=</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_epoch_num</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_epoch_num</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_current_step_num</span> <span class="o">=</span> <span class="mi">0</span>
+
+            <span class="n">list_callback</span><span class="o">.</span><span class="n">epoch_begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+
+            <span class="k">for</span> <span class="n">next_element</span> <span class="ow">in</span> <span class="n">dataset_helper</span><span class="p">:</span>
+                <span class="n">len_element</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">next_element</span><span class="p">)</span>
+                <span class="n">next_element</span> <span class="o">=</span> <span class="n">_transfer_tensor_to_tuple</span><span class="p">(</span><span class="n">next_element</span><span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_fn</span> <span class="ow">and</span> <span class="n">len_element</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;When &#39;loss_fn&#39; is not None, &#39;train_dataset&#39; should return &quot;</span>
+                                     <span class="s2">&quot;two elements, but got </span><span class="si">{}</span><span class="s2">, please check the number of elements &quot;</span>
+                                     <span class="s2">&quot;returned by &#39;train_dataset&#39;&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">len_element</span><span class="p">))</span>
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_current_step_num</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">batch_num</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">train_dataset_element</span> <span class="o">=</span> <span class="n">next_element</span>
+                <span class="n">list_callback</span><span class="o">.</span><span class="n">step_begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+                <span class="n">outputs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span><span class="p">(</span><span class="o">*</span><span class="n">next_element</span><span class="p">)</span>
+                <span class="n">cb_params</span><span class="o">.</span><span class="n">net_outputs</span> <span class="o">=</span> <span class="n">outputs</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span><span class="o">.</span><span class="n">get_drop_overflow_update</span><span class="p">():</span>
+                    <span class="n">_</span><span class="p">,</span> <span class="n">overflow</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">outputs</span>
+                    <span class="n">overflow</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">overflow</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">())</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale_manager</span><span class="o">.</span><span class="n">update_loss_scale</span><span class="p">(</span><span class="n">overflow</span><span class="p">)</span>
+
+                <span class="n">list_callback</span><span class="o">.</span><span class="n">step_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">_is_role_pserver</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_sched</span><span class="p">():</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">_exit</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                <span class="n">should_stop</span> <span class="o">=</span> <span class="n">should_stop</span> <span class="ow">or</span> <span class="n">run_context</span><span class="o">.</span><span class="n">get_stop_requested</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">should_stop</span><span class="p">:</span>
+                    <span class="k">break</span>
+
+            <span class="n">train_dataset</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+
+            <span class="c1"># if param is cache enable, flush data from cache to host before epoch end</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_flush_from_cache</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+
+            <span class="n">list_callback</span><span class="o">.</span><span class="n">epoch_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+            <span class="n">should_stop</span> <span class="o">=</span> <span class="n">should_stop</span> <span class="ow">or</span> <span class="n">run_context</span><span class="o">.</span><span class="n">get_stop_requested</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">should_stop</span><span class="p">:</span>
+                <span class="k">break</span>
+
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Model.train"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.Model.html#mindspore.Model.train">[docs]</a>    <span class="k">def</span> <span class="nf">train</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">epoch</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Training API.</span>
+
+<span class="sd">        When setting pynative mode or CPU, the training process will be performed with dataset not sink.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            If dataset_sink_mode is True, data will be sent to device. If the device is Ascend, features</span>
+<span class="sd">            of data will be transferred one by one. The limitation of data transmission per time is 256M.</span>
+
+<span class="sd">            When dataset_sink_mode is True, the `step_end` method of the instance of Callback will be called at the end</span>
+<span class="sd">            of epoch.</span>
+
+<span class="sd">            If dataset_sink_mode is True, dataset will be bound to this model and cannot be used by other models.</span>
+
+<span class="sd">            If sink_size &gt; 0, each epoch of the dataset can be traversed unlimited times until you get sink_size</span>
+<span class="sd">            elements of the dataset. The next epoch continues to traverse from the end position of the previous</span>
+<span class="sd">            traversal.</span>
+
+<span class="sd">            The interface builds the computational graphs and then executes the computational graphs. However, when</span>
+<span class="sd">            the `Model.build` is executed first, it only performs the graphs execution.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            epoch (int): Total training epochs. Generally, train network will be trained on complete dataset per epoch.</span>
+<span class="sd">                         If `dataset_sink_mode` is set to True and `sink_size` is greater than 0, each epoch will</span>
+<span class="sd">                         train `sink_size` steps instead of total steps of dataset.</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator. If `loss_fn` is defined, the data and label will be</span>
+<span class="sd">                                     passed to the `network` and the `loss_fn` respectively, so a tuple (data, label)</span>
+<span class="sd">                                     should be returned from dataset. If there is multiple data or labels, set `loss_fn`</span>
+<span class="sd">                                     to None and implement calculation of loss in `network`,</span>
+<span class="sd">                                     then a tuple (data1, data2, data3, ...) with all data returned from dataset will be</span>
+<span class="sd">                                     passed to the `network`.</span>
+<span class="sd">            callbacks (Optional[list[Callback], Callback]): List of callback objects or callback object,</span>
+<span class="sd">                                                            which should be executed while training.</span>
+<span class="sd">                                                            Default: None.</span>
+<span class="sd">            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.</span>
+<span class="sd">                                      Configure pynative mode or CPU, the training process will be performed with</span>
+<span class="sd">                                      dataset not sink. Default: True.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink. `sink_size` is invalid if `dataset_sink_mode`</span>
+<span class="sd">                             is False.</span>
+<span class="sd">                             If sink_size = -1, sink the complete dataset for each epoch.</span>
+<span class="sd">                             If sink_size &gt; 0, sink sink_size data for each epoch.</span>
+<span class="sd">                             Default: -1.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Model, nn, FixedLossScaleManager</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; # For details about how to build the dataset, please refer to the tutorial</span>
+<span class="sd">            &gt;&gt;&gt; # document on the official website.</span>
+<span class="sd">            &gt;&gt;&gt; dataset = create_custom_dataset()</span>
+<span class="sd">            &gt;&gt;&gt; net = Net()</span>
+<span class="sd">            &gt;&gt;&gt; loss = nn.SoftmaxCrossEntropyWithLogits()</span>
+<span class="sd">            &gt;&gt;&gt; loss_scale_manager = FixedLossScaleManager()</span>
+<span class="sd">            &gt;&gt;&gt; optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)</span>
+<span class="sd">            &gt;&gt;&gt; model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)</span>
+<span class="sd">            &gt;&gt;&gt; model.train(2, dataset)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_bool</span><span class="p">(</span><span class="n">dataset_sink_mode</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">GraphCell</span><span class="p">)</span> <span class="ow">and</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Dataset sink mode is currently not supported when training with a GraphCell.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">,</span> <span class="s1">&#39;_warmup_epoch&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">_warmup_epoch</span> <span class="o">!=</span> <span class="n">epoch</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Use Model.build to initialize model, but the value of parameter `epoch` in Model.build &quot;</span>
+                             <span class="s2">&quot;is not equal to value in Model.train, got </span><span class="si">{}</span><span class="s2"> and </span><span class="si">{}</span><span class="s2"> separately.&quot;</span>
+                             <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">train_dataset</span><span class="o">.</span><span class="n">_warmup_epoch</span><span class="p">,</span> <span class="n">epoch</span><span class="p">))</span>
+
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_is_int</span><span class="p">(</span><span class="n">sink_size</span><span class="p">)</span>
+        <span class="n">dataset_size</span> <span class="o">=</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">dataset_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;There is no valid data in dataset, please check dataset file firstly.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+            <span class="n">sink_size</span> <span class="o">=</span> <span class="n">dataset_size</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">&lt;</span> <span class="o">-</span><span class="mi">1</span> <span class="ow">or</span> <span class="n">sink_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;sink_size&#39; must be -1 or positive, but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">sink_size</span><span class="p">))</span>
+
+        <span class="n">_device_number_check</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_number</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_train</span><span class="p">(</span><span class="n">epoch</span><span class="p">,</span>
+                    <span class="n">train_dataset</span><span class="p">,</span>
+                    <span class="n">callbacks</span><span class="o">=</span><span class="n">callbacks</span><span class="p">,</span>
+                    <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="n">dataset_sink_mode</span><span class="p">,</span>
+                    <span class="n">sink_size</span><span class="o">=</span><span class="n">sink_size</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Model.build"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.Model.html#mindspore.Model.build">[docs]</a>    <span class="k">def</span> <span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_dataset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">valid_dataset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">epoch</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">jit_config</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Build computational graphs and data graphs with the sink mode.</span>
+
+<span class="sd">        .. warning::</span>
+<span class="sd">            This is an experimental prototype that is subject to change or deletion.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            The interface builds the computational graphs, when the interface is executed first, &#39;Model.train&#39; only</span>
+<span class="sd">            performs the graphs execution. Pre-build process only supports `GRAPH_MODE` and `Ascend` target currently.</span>
+<span class="sd">            It only supports dataset sink mode.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator. If `train_dataset` is defined, training graphs will be</span>
+<span class="sd">                                     built. Default: None.</span>
+<span class="sd">            valid_dataset (Dataset): An evaluating dataset iterator. If `valid_dataset` is defined, evaluation graphs</span>
+<span class="sd">                                     will be built, and `metrics` in `Model` can not be None. Default: None.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink. Default: -1.</span>
+<span class="sd">            epoch (int): Control the training epochs. Default: 1.</span>
+<span class="sd">            jit_config (Union[str, str]): Control the jit config.</span>
+<span class="sd">                                          By default, if set to None, the graph will compile as the default behavior.</span>
+<span class="sd">                                          You can customize the compile config with a dictionary.</span>
+<span class="sd">                                          For example, you can set {&#39;jit_level&#39;: &#39;o0&#39;} to control the jit level.</span>
+<span class="sd">                                          The data that supports control is shown below. Default: None.</span>
+
+<span class="sd">                                          - jit_level (string): Control the graph compile optimize level.</span>
+<span class="sd">                                            Optional: o0/o1. Default: o1. If set to o0, the graph compiling will pass</span>
+<span class="sd">                                            the combine like graph phase.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Model, nn, FixedLossScaleManager</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; # For details about how to build the dataset, please refer to the tutorial</span>
+<span class="sd">            &gt;&gt;&gt; # document on the official website.</span>
+<span class="sd">            &gt;&gt;&gt; dataset = create_custom_dataset()</span>
+<span class="sd">            &gt;&gt;&gt; net = Net()</span>
+<span class="sd">            &gt;&gt;&gt; loss = nn.SoftmaxCrossEntropyWithLogits()</span>
+<span class="sd">            &gt;&gt;&gt; loss_scale_manager = FixedLossScaleManager()</span>
+<span class="sd">            &gt;&gt;&gt; optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)</span>
+<span class="sd">            &gt;&gt;&gt; model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)</span>
+<span class="sd">            &gt;&gt;&gt; model.build(dataset, epoch=2)</span>
+<span class="sd">            &gt;&gt;&gt; model.train(2, dataset)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">jit_config</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_cell_graph_executor</span><span class="o">.</span><span class="n">set_jit_config</span><span class="p">(</span><span class="n">jit_config</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_init</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">,</span> <span class="n">valid_dataset</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">,</span> <span class="n">epoch</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_eval_dataset_sink_process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">valid_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cb_params</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluation. The data would be passed to network through dataset channel.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            valid_dataset (Dataset): Dataset to evaluate the model.</span>
+<span class="sd">            list_callback (Callback): Executor of callback list. Default: None.</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters. Default: None.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dict, which returns the loss value and metrics values for the model in the test mode.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">run_context</span> <span class="o">=</span> <span class="n">RunContext</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+
+        <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">eval_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_preprocess</span><span class="p">(</span><span class="n">is_train</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                                                             <span class="n">dataset</span><span class="o">=</span><span class="n">valid_dataset</span><span class="p">,</span>
+                                                             <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">eval_network</span> <span class="o">=</span> <span class="n">eval_network</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">epoch_begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">dataset_helper</span><span class="p">:</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">list_callback</span><span class="o">.</span><span class="n">step_begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+            <span class="n">outputs</span> <span class="o">=</span> <span class="n">eval_network</span><span class="p">(</span><span class="o">*</span><span class="n">inputs</span><span class="p">)</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">net_outputs</span> <span class="o">=</span> <span class="n">outputs</span>
+            <span class="n">list_callback</span><span class="o">.</span><span class="n">step_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_update_metrics</span><span class="p">(</span><span class="n">outputs</span><span class="p">)</span>
+
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">epoch_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="n">metrics</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_metrics</span><span class="p">()</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">metrics</span> <span class="o">=</span> <span class="n">metrics</span>
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">metrics</span>
+
+    <span class="k">def</span> <span class="nf">_eval_process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">valid_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cb_params</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluation. The data would be passed to network directly.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            valid_dataset (Dataset): Dataset to evaluate the model.</span>
+<span class="sd">            list_callback (Callback): Executor of callback list. Default: None.</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters. Default: None.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dict, which returns the loss value and metrics values for the model in the test mode.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">run_context</span> <span class="o">=</span> <span class="n">RunContext</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="n">dataset_helper</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_preprocess</span><span class="p">(</span><span class="n">is_train</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                                                  <span class="n">dataset</span><span class="o">=</span><span class="n">valid_dataset</span><span class="p">,</span>
+                                                  <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">epoch_begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">next_element</span> <span class="ow">in</span> <span class="n">dataset_helper</span><span class="p">:</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">list_callback</span><span class="o">.</span><span class="n">step_begin</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+            <span class="n">next_element</span> <span class="o">=</span> <span class="n">_transfer_tensor_to_tuple</span><span class="p">(</span><span class="n">next_element</span><span class="p">)</span>
+            <span class="n">outputs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span><span class="p">(</span><span class="o">*</span><span class="n">next_element</span><span class="p">)</span>
+            <span class="n">cb_params</span><span class="o">.</span><span class="n">net_outputs</span> <span class="o">=</span> <span class="n">outputs</span>
+            <span class="n">list_callback</span><span class="o">.</span><span class="n">step_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_update_metrics</span><span class="p">(</span><span class="n">outputs</span><span class="p">)</span>
+
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">epoch_end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="n">valid_dataset</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+        <span class="n">metrics</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_metrics</span><span class="p">()</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">metrics</span> <span class="o">=</span> <span class="n">metrics</span>
+        <span class="n">list_callback</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="n">run_context</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">metrics</span>
+
+<div class="viewcode-block" id="Model.eval"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.Model.html#mindspore.Model.eval">[docs]</a>    <span class="k">def</span> <span class="nf">eval</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">valid_dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluation API.</span>
+
+<span class="sd">        Configure to pynative mode or CPU, the evaluating process will be performed with dataset non-sink mode.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            If dataset_sink_mode is True, data will be sent to device. At this point, the dataset will be bound to this</span>
+<span class="sd">            model, so the dataset cannot be used by other models. If the device is Ascend, features</span>
+<span class="sd">            of data will be transferred one by one. The limitation of data transmission per time is 256M.</span>
+
+<span class="sd">            The interface builds the computational graphs and then executes the computational graphs. However, when</span>
+<span class="sd">            the `Model.build` is executed first, it only performs the graphs execution.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            valid_dataset (Dataset): Dataset to evaluate the model.</span>
+<span class="sd">            callbacks (Optional[list(Callback), Callback]): List of callback objects or callback object,</span>
+<span class="sd">                                                            which should be executed while evaluation.</span>
+<span class="sd">                                                            Default: None.</span>
+<span class="sd">            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.</span>
+<span class="sd">                Default: True.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dict, the key is the metric name defined by users and the value is the metrics value for</span>
+<span class="sd">            the model in the test mode.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Model, nn</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; # For details about how to build the dataset, please refer to the tutorial</span>
+<span class="sd">            &gt;&gt;&gt; # document on the official website.</span>
+<span class="sd">            &gt;&gt;&gt; dataset = create_custom_dataset()</span>
+<span class="sd">            &gt;&gt;&gt; net = Net()</span>
+<span class="sd">            &gt;&gt;&gt; loss = nn.SoftmaxCrossEntropyWithLogits()</span>
+<span class="sd">            &gt;&gt;&gt; model = Model(net, loss_fn=loss, optimizer=None, metrics={&#39;acc&#39;})</span>
+<span class="sd">            &gt;&gt;&gt; acc = model.eval(dataset, dataset_sink_mode=False)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_bool</span><span class="p">(</span><span class="n">dataset_sink_mode</span><span class="p">)</span>
+
+        <span class="n">_device_number_check</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parallel_mode</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_number</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_metric_fns</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The model argument &#39;metrics&#39; can not be None or empty, &quot;</span>
+                             <span class="s2">&quot;you should set the argument &#39;metrics&#39; for model.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">GraphCell</span><span class="p">)</span> <span class="ow">and</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Sink mode is currently not supported when evaluating with a GraphCell.&quot;</span><span class="p">)</span>
+
+        <span class="n">cb_params</span> <span class="o">=</span> <span class="n">_InternalCallbackParam</span><span class="p">()</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">eval_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">valid_dataset</span> <span class="o">=</span> <span class="n">valid_dataset</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">batch_num</span> <span class="o">=</span> <span class="n">valid_dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">=</span> <span class="s2">&quot;eval&quot;</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">list_callback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_transform_callbacks</span><span class="p">(</span><span class="n">callbacks</span><span class="p">)</span>
+        <span class="n">cb_params</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_network</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clear_metrics</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;CPU&quot;</span> <span class="ow">and</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+            <span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;CPU cannot support dataset sink mode currently.&quot;</span>
+                        <span class="s2">&quot;So the evaluating process will be performed with dataset non-sink mode.&quot;</span><span class="p">)</span>
+
+        <span class="k">with</span> <span class="n">_CallbackManager</span><span class="p">(</span><span class="n">callbacks</span><span class="p">)</span> <span class="k">as</span> <span class="n">list_callback</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_dataset_sink_process</span><span class="p">(</span><span class="n">valid_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_process</span><span class="p">(</span><span class="n">valid_dataset</span><span class="p">,</span> <span class="n">list_callback</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Model.predict"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.Model.html#mindspore.Model.predict">[docs]</a>    <span class="k">def</span> <span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">predict_data</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate output predictions for the input samples.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,</span>
+<span class="sd">                a list of tensor, or a tuple of tensor.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Tensor, array(s) of predictions.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">            &gt;&gt;&gt; import mindspore as ms</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Model, Tensor</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)</span>
+<span class="sd">            &gt;&gt;&gt; model = Model(Net())</span>
+<span class="sd">            &gt;&gt;&gt; result = model.predict(input_data)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_predict_network</span><span class="o">.</span><span class="n">set_train</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">check_input_data</span><span class="p">(</span><span class="o">*</span><span class="n">predict_data</span><span class="p">,</span> <span class="n">data_class</span><span class="o">=</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">))</span>
+        <span class="n">_parallel_predict_check</span><span class="p">()</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict_network</span><span class="p">(</span><span class="o">*</span><span class="n">predict_data</span><span class="p">)</span>
+
+        <span class="n">check_output_data</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">result</span></div>
+
+    <span class="k">def</span> <span class="nf">_infer_train_check</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check arguments of training.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator.</span>
+<span class="sd">            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Pre-compile process that generate parameter layout for the train network &quot;</span>
+                               <span class="s2">&quot;only supports GRAPH MODE and Ascend target currently.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_get_parallel_mode</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">SEMI_AUTO_PARALLEL</span><span class="p">,</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">AUTO_PARALLEL</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;&#39;infer_train_layout&#39; only supports &#39;semi_auto_parallel&#39; and &#39;auto_parallel&#39; &quot;</span>
+                               <span class="s2">&quot;mode, but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">_get_parallel_mode</span><span class="p">()))</span>
+        <span class="n">dataset_sink_mode</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_bool</span><span class="p">(</span><span class="n">dataset_sink_mode</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Only dataset sink mode is supported for now.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">GraphCell</span><span class="p">)</span> <span class="ow">and</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Dataset sink mode is currently not supported when training with a GraphCell.&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_is_int</span><span class="p">(</span><span class="n">sink_size</span><span class="p">)</span>
+        <span class="n">dataset_size</span> <span class="o">=</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">dataset_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;There is no valid data in dataset, please check dataset file firstly.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+            <span class="n">sink_size</span> <span class="o">=</span> <span class="n">dataset_size</span>
+        <span class="k">if</span> <span class="n">sink_size</span> <span class="o">&lt;</span> <span class="o">-</span><span class="mi">1</span> <span class="ow">or</span> <span class="n">sink_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The &#39;sink_size&#39; must be -1 or positive, but got sink_size </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">sink_size</span><span class="p">))</span>
+
+<div class="viewcode-block" id="Model.infer_train_layout"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.Model.html#mindspore.Model.infer_train_layout">[docs]</a>    <span class="k">def</span> <span class="nf">infer_train_layout</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate parameter layout for the train network in &#39;AUTO_PARALLEL&#39; or &#39;SEMI_AUTO_PARALLEL&#39; mode.</span>
+<span class="sd">        Only dataset sink mode is supported for now.</span>
+
+<span class="sd">        .. warning::</span>
+<span class="sd">            This is an experimental prototype that is subject to change and/or deletion.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            This is a pre-compile function. The arguments should be the same as model.train() function.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            train_dataset (Dataset): A training dataset iterator. If there is no</span>
+<span class="sd">                         loss_fn, a tuple with multiple data (data1, data2, data3, ...) should be</span>
+<span class="sd">                         returned and passed to the network. Otherwise, a tuple (data, label) should</span>
+<span class="sd">                         be returned. The data and label would be passed to the network and loss</span>
+<span class="sd">                         function respectively.</span>
+<span class="sd">            dataset_sink_mode (bool): Determines whether to pass the data through dataset channel.</span>
+<span class="sd">                                      Configure pynative mode or CPU, the training process will be performed with</span>
+<span class="sd">                                      dataset not sink. Default: True.</span>
+<span class="sd">            sink_size (int): Control the amount of data in each sink.</span>
+<span class="sd">                             If sink_size = -1, sink the complete dataset for each epoch.</span>
+<span class="sd">                             If sink_size &gt; 0, sink sink_size data for each epoch.</span>
+<span class="sd">                             If dataset_sink_mode is False, set sink_size as invalid.</span>
+<span class="sd">                             Default: -1.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dict, Parameter layout dictionary used for load distributed checkpoint</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; # This example should be run with multiple devices. Refer to the tutorial &gt; Distributed Training on</span>
+<span class="sd">            &gt;&gt;&gt; # mindspore.cn.</span>
+<span class="sd">            &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">            &gt;&gt;&gt; import mindspore as ms</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Model, context, Tensor, nn, FixedLossScaleManager</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.context import ParallelMode</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.communication import init</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; context.set_context(mode=context.GRAPH_MODE)</span>
+<span class="sd">            &gt;&gt;&gt; init()</span>
+<span class="sd">            &gt;&gt;&gt; context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; # For details about how to build the dataset, please refer to the tutorial</span>
+<span class="sd">            &gt;&gt;&gt; # document on the official website.</span>
+<span class="sd">            &gt;&gt;&gt; dataset = create_custom_dataset()</span>
+<span class="sd">            &gt;&gt;&gt; net = Net()</span>
+<span class="sd">            &gt;&gt;&gt; loss = nn.SoftmaxCrossEntropyWithLogits()</span>
+<span class="sd">            &gt;&gt;&gt; loss_scale_manager = FixedLossScaleManager()</span>
+<span class="sd">            &gt;&gt;&gt; optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)</span>
+<span class="sd">            &gt;&gt;&gt; model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)</span>
+<span class="sd">            &gt;&gt;&gt; layout_dict = model.infer_train_layout(dataset)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_infer_train_check</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="p">,</span> <span class="n">sink_size</span><span class="p">)</span>
+
+        <span class="n">train_dataset</span><span class="o">.</span><span class="n">__no_send__</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">train_dataset_helper</span><span class="p">,</span> <span class="n">train_network</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_preprocess</span><span class="p">(</span><span class="n">is_train</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                                                    <span class="n">dataset</span><span class="o">=</span><span class="n">train_dataset</span><span class="p">,</span>
+                                                                    <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="n">dataset_sink_mode</span><span class="p">,</span>
+                                                                    <span class="n">sink_size</span><span class="o">=</span><span class="n">sink_size</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">train_dataset_helper</span><span class="p">:</span>
+            <span class="n">train_network</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="o">*</span><span class="n">inputs</span><span class="p">)</span>
+            <span class="k">break</span>
+        <span class="n">train_dataset</span><span class="o">.</span><span class="n">__model_hash__</span> <span class="o">=</span> <span class="nb">hash</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">train_network</span><span class="o">.</span><span class="n">parameter_layout_dict</span></div>
+
+<div class="viewcode-block" id="Model.infer_predict_layout"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.Model.html#mindspore.Model.infer_predict_layout">[docs]</a>    <span class="k">def</span> <span class="nf">infer_predict_layout</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">predict_data</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate parameter layout for the predict network in &#39;AUTO_PARALLEL&#39; or &#39;SEMI_AUTO_PARALLEL&#39; mode.</span>
+
+<span class="sd">        Data could be a single tensor or multiple tensors.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            Batch data should be put together in one tensor.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,</span>
+<span class="sd">                a list of tensor, or a tuple of tensor.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dict, Parameter layout dictionary used for load distributed checkpoint.</span>
+<span class="sd">            Using as one of input parameters of load_distributed_checkpoint, always.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            RuntimeError: If not in GRAPH_MODE.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; # This example should be run with multiple devices. Refer to the tutorial &gt; Distributed Training on</span>
+<span class="sd">            &gt;&gt;&gt; # mindspore.cn.</span>
+<span class="sd">            &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">            &gt;&gt;&gt; import mindspore as ms</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Model, context, Tensor</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.context import ParallelMode</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.communication import init</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; context.set_context(mode=context.GRAPH_MODE)</span>
+<span class="sd">            &gt;&gt;&gt; init()</span>
+<span class="sd">            &gt;&gt;&gt; context.set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)</span>
+<span class="sd">            &gt;&gt;&gt; input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)</span>
+<span class="sd">            &gt;&gt;&gt; model = Model(Net())</span>
+<span class="sd">            &gt;&gt;&gt; predict_map = model.infer_predict_layout(input_data)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Pre-compile process that generate parameter layout for the predict network &quot;</span>
+                               <span class="s2">&quot;only supports GRAPH MODE and Ascend target currently.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_get_parallel_mode</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">SEMI_AUTO_PARALLEL</span><span class="p">,</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">AUTO_PARALLEL</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">&#39;Infer predict layout only supports semi auto parallel and auto parallel mode.&#39;</span><span class="p">)</span>
+        <span class="n">_parallel_predict_check</span><span class="p">()</span>
+        <span class="n">check_input_data</span><span class="p">(</span><span class="o">*</span><span class="n">predict_data</span><span class="p">,</span> <span class="n">data_class</span><span class="o">=</span><span class="n">Tensor</span><span class="p">)</span>
+
+        <span class="n">predict_net</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict_network</span>
+        <span class="c1"># Unlike the cases in build_train_network() and build_eval_network(), &#39;multi_subgraphs&#39; is not set</span>
+        <span class="n">predict_net</span><span class="o">.</span><span class="n">set_auto_parallel</span><span class="p">()</span>
+        <span class="n">predict_net</span><span class="o">.</span><span class="n">set_train</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">predict_net</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="o">*</span><span class="n">predict_data</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">predict_net</span><span class="o">.</span><span class="n">parameter_layout_dict</span></div>
+
+    <span class="k">def</span> <span class="nf">_flush_from_cache</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Flush cache data to host if tensor is cache enable.&quot;&quot;&quot;</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span><span class="o">.</span><span class="n">get_parameters</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">param</span><span class="o">.</span><span class="n">cache_enable</span><span class="p">:</span>
+                <span class="n">Tensor</span><span class="p">(</span><span class="n">param</span><span class="p">)</span><span class="o">.</span><span class="n">flush_from_cache</span><span class="p">()</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">train_network</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the model&#39;s train network.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Object, the instance of train network.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_train_network</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">predict_network</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the model&#39;s predict network.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Object, the instance of predict network.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict_network</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">eval_network</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the model&#39;s eval network.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Object, the instance of evaluate network.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eval_network</span></div>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Model&quot;</span><span class="p">]</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

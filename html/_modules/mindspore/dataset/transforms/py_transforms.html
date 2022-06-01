@@ -1,0 +1,610 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.transforms.py_transforms &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.dataset.transforms.py_transforms</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.dataset.transforms.py_transforms</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2019 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ==============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">The module transforms.py_transform is implemented based on Python. It provides common</span>
+<span class="sd">operations including OneHotOp.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">json</span>
+<span class="kn">import</span> <span class="nn">sys</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">from</span> <span class="nn">.validators</span> <span class="kn">import</span> <span class="n">check_one_hot_op</span><span class="p">,</span> <span class="n">check_compose_list</span><span class="p">,</span> <span class="n">check_random_apply</span><span class="p">,</span> <span class="n">check_transforms_list</span><span class="p">,</span> \
+    <span class="n">check_compose_call</span>
+<span class="kn">from</span> <span class="nn">.</span> <span class="kn">import</span> <span class="n">py_transforms_util</span> <span class="k">as</span> <span class="n">util</span>
+<span class="kn">from</span> <span class="nn">.c_transforms</span> <span class="kn">import</span> <span class="n">TensorOperation</span>
+
+
+<span class="k">def</span> <span class="nf">not_random</span><span class="p">(</span><span class="n">function</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Specify the function as &quot;not random&quot;, i.e., it produces deterministic result.</span>
+<span class="sd">    A Python function can only be cached after it is specified as &quot;not random&quot;.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">function</span><span class="o">.</span><span class="n">random</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">function</span>
+
+
+<span class="k">class</span> <span class="nc">PyTensorOperation</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Base Python Tensor Operations class</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">to_json</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Base to_json for Python tensor operations class</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">json_obj</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">json_trans</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="s2">&quot;transforms&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="c1"># operations which have transforms as input, need to call _to_json() for each transform to serialize</span>
+            <span class="n">json_list</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">transform</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">:</span>
+                <span class="n">json_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">transform</span><span class="o">.</span><span class="n">to_json</span><span class="p">()))</span>
+            <span class="n">json_trans</span><span class="p">[</span><span class="s2">&quot;transforms&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">json_list</span>
+            <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;transforms&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;output_type&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="n">json_trans</span><span class="p">[</span><span class="s2">&quot;output_type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">&quot;output_type&quot;</span><span class="p">])</span><span class="o">.</span><span class="n">name</span>
+            <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;output_type&quot;</span><span class="p">)</span>
+        <span class="n">json_obj</span><span class="p">[</span><span class="s2">&quot;tensor_op_params&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span>
+        <span class="c1"># append transforms to the tensor_op_params of the operation</span>
+        <span class="n">json_obj</span><span class="p">[</span><span class="s2">&quot;tensor_op_params&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">json_trans</span><span class="p">)</span>
+        <span class="n">json_obj</span><span class="p">[</span><span class="s2">&quot;tensor_op_name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="n">json_obj</span><span class="p">[</span><span class="s2">&quot;python_module&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__module__</span>
+        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">json_obj</span><span class="p">)</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">from_json</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">json_string</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Base from_json for Python tensor operations class</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">json_obj</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">json_string</span><span class="p">)</span>
+        <span class="n">new_op</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+        <span class="n">new_op</span><span class="o">.</span><span class="vm">__dict__</span> <span class="o">=</span> <span class="n">json_obj</span>
+        <span class="k">if</span> <span class="s2">&quot;transforms&quot;</span> <span class="ow">in</span> <span class="n">json_obj</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="c1"># operations which have transforms as input, need to call _from_json() for each transform to deseriallize</span>
+            <span class="n">transforms</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">json_op</span> <span class="ow">in</span> <span class="n">json_obj</span><span class="p">[</span><span class="s2">&quot;transforms&quot;</span><span class="p">]:</span>
+                <span class="n">transforms</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span>
+                    <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">[</span><span class="n">json_op</span><span class="p">[</span><span class="s2">&quot;python_module&quot;</span><span class="p">]],</span> <span class="n">json_op</span><span class="p">[</span><span class="s2">&quot;tensor_op_name&quot;</span><span class="p">])</span><span class="o">.</span><span class="n">from_json</span><span class="p">(</span>
+                        <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">json_op</span><span class="p">[</span><span class="s2">&quot;tensor_op_params&quot;</span><span class="p">])))</span>
+            <span class="n">new_op</span><span class="o">.</span><span class="n">transforms</span> <span class="o">=</span> <span class="n">transforms</span>
+        <span class="k">if</span> <span class="s2">&quot;output_type&quot;</span> <span class="ow">in</span> <span class="n">json_obj</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="n">output_type</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">json_obj</span><span class="p">[</span><span class="s2">&quot;output_type&quot;</span><span class="p">])</span>
+            <span class="n">new_op</span><span class="o">.</span><span class="n">output_type</span> <span class="o">=</span> <span class="n">output_type</span>
+        <span class="k">return</span> <span class="n">new_op</span>
+
+
+<div class="viewcode-block" id="OneHotOp"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.py_transforms.OneHotOp.html#mindspore.dataset.transforms.py_transforms.OneHotOp">[docs]</a><span class="k">class</span> <span class="nc">OneHotOp</span><span class="p">(</span><span class="n">PyTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply one hot encoding transformation to the input label, make label be more smoothing and continuous.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_classes (int): Number of classes of objects in dataset.</span>
+<span class="sd">            It should be larger than the largest label number in the dataset.</span>
+<span class="sd">        smoothing_rate (float, optional): Adjustable hyperparameter for label smoothing level.</span>
+<span class="sd">            (Default=0.0 means no smoothing is applied.)</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: `num_classes` is not of type int.</span>
+<span class="sd">        TypeError: `smoothing_rate` is not of type float.</span>
+<span class="sd">        ValueError: `prob` is not in range [0.0, 1.0]。</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # Assume that dataset has 10 classes, thus the label ranges from 0 to 9</span>
+<span class="sd">        &gt;&gt;&gt; transforms_list = [py_transforms.OneHotOp(num_classes=10, smoothing_rate=0.1)]</span>
+<span class="sd">        &gt;&gt;&gt; transform = py_transforms.Compose(transforms_list)</span>
+<span class="sd">        &gt;&gt;&gt; mnist_dataset = mnist_dataset.map(input_columns=[&quot;label&quot;], operations=transform)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_one_hot_op</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">,</span> <span class="n">smoothing_rate</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span> <span class="o">=</span> <span class="n">num_classes</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">smoothing_rate</span> <span class="o">=</span> <span class="n">smoothing_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">random</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Call method.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            label (numpy.ndarray): label to be applied label smoothing.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            label (numpy.ndarray), label after being Smoothed.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">util</span><span class="o">.</span><span class="n">one_hot_encoding</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">smoothing_rate</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Compose"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.py_transforms.Compose.html#mindspore.dataset.transforms.py_transforms.Compose">[docs]</a><span class="k">class</span> <span class="nc">Compose</span><span class="p">(</span><span class="n">PyTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Compose a list of transforms.</span>
+
+<span class="sd">    .. Note::</span>
+<span class="sd">        Compose takes a list of transformations either provided in py_transforms or from user-defined implementation;</span>
+<span class="sd">        each can be an initialized transformation class or a lambda function, as long as the output from the last</span>
+<span class="sd">        transformation is a single tensor of type numpy.ndarray. See below for an example of how to use Compose</span>
+<span class="sd">        with py_transforms classes and check out FiveCrop or TenCrop for the use of them in conjunction with lambda</span>
+<span class="sd">        functions.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        transforms (list): List of transformations to be applied.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `transforms` is not of type list.</span>
+<span class="sd">        ValueError: If `transforms` is empty.</span>
+<span class="sd">        TypeError: If transformations in `transforms` are not Python callable objects.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset_dir = &quot;/path/to/image_folder_dataset_directory&quot;</span>
+<span class="sd">        &gt;&gt;&gt; # create a dataset that reads all files in dataset_dir with 8 threads</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = ds.ImageFolderDataset(image_folder_dataset_dir, num_parallel_workers=8)</span>
+<span class="sd">        &gt;&gt;&gt; # create a list of transformations to be applied to the image data</span>
+<span class="sd">        &gt;&gt;&gt; transform = py_transforms.Compose([py_vision.Decode(),</span>
+<span class="sd">        ...                                    py_vision.RandomHorizontalFlip(0.5),</span>
+<span class="sd">        ...                                    py_vision.ToTensor(),</span>
+<span class="sd">        ...                                    py_vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),</span>
+<span class="sd">        ...                                    py_vision.RandomErasing()])</span>
+<span class="sd">        &gt;&gt;&gt; # apply the transform to the dataset through dataset.map function</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=transform, input_columns=[&quot;image&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # Compose is also be invoked implicitly, by just passing in a list of ops</span>
+<span class="sd">        &gt;&gt;&gt; # the above example then becomes:</span>
+<span class="sd">        &gt;&gt;&gt; transforms_list = [py_vision.Decode(),</span>
+<span class="sd">        ...                    py_vision.RandomHorizontalFlip(0.5),</span>
+<span class="sd">        ...                    py_vision.ToTensor(),</span>
+<span class="sd">        ...                    py_vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),</span>
+<span class="sd">        ...                    py_vision.RandomErasing()]</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # apply the transform to the dataset through dataset.map()</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset_1 = image_folder_dataset_1.map(operations=transforms_list, input_columns=[&quot;image&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # Certain C++ and Python ops can be combined, but not all of them</span>
+<span class="sd">        &gt;&gt;&gt; # An example of combined operations</span>
+<span class="sd">        &gt;&gt;&gt; arr = [0, 1]</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.NumpySlicesDataset(arr, column_names=[&quot;cols&quot;], shuffle=False)</span>
+<span class="sd">        &gt;&gt;&gt; transformed_list = [py_transforms.OneHotOp(2), c_transforms.Mask(c_transforms.Relational.EQ, 1)]</span>
+<span class="sd">        &gt;&gt;&gt; dataset = dataset.map(operations=transformed_list, input_columns=[&quot;cols&quot;])</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # Here is an example of mixing vision ops</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; op_list=[c_vision.Decode(),</span>
+<span class="sd">        ...          c_vision.Resize((224, 244)),</span>
+<span class="sd">        ...          py_vision.ToPIL(),</span>
+<span class="sd">        ...          np.array, # need to convert PIL image to a NumPy array to pass it to C++ operation</span>
+<span class="sd">        ...          c_vision.Resize((24, 24))]</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=op_list,  input_columns=[&quot;image&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_compose_list</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transforms</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span> <span class="o">=</span> <span class="n">transforms</span>
+        <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="nb">hasattr</span><span class="p">(</span><span class="n">transform</span><span class="p">,</span> <span class="s2">&quot;random&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">transform</span><span class="o">.</span><span class="n">random</span> <span class="k">for</span> <span class="n">transform</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">random</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="nd">@check_compose_call</span>
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Call method.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            lambda function, Lambda function that takes in an args to apply transformations on.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">util</span><span class="o">.</span><span class="n">compose</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Compose.reduce"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.py_transforms.Compose.html#mindspore.dataset.transforms.py_transforms.Compose.reduce">[docs]</a>    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">reduce</span><span class="p">(</span><span class="n">operations</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Wraps adjacent Python operations in a Compose to allow mixing of Python and C++ operations.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            operations (list): list of tensor operations.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list, the reduced list of operations.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># import nn and ops locally for type check</span>
+        <span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">nn</span><span class="p">,</span> <span class="n">ops</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">operations</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">,</span> <span class="n">ops</span><span class="o">.</span><span class="n">Primitive</span><span class="p">)):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Input operations should not contain network computing operator like in &quot;</span>
+                                 <span class="s2">&quot;mindspore.nn or mindspore.ops, got operation:&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">operations</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">operations</span><span class="p">)</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;c_transform&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">operations</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">TensorOperation</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">operations</span>
+            <span class="k">return</span> <span class="p">[</span><span class="n">util</span><span class="o">.</span><span class="n">FuncWrapper</span><span class="p">(</span><span class="n">operations</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
+
+        <span class="n">new_ops</span><span class="p">,</span> <span class="n">start_ind</span><span class="p">,</span> <span class="n">end_ind</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">op</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">operations</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">op</span><span class="p">)</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;c_transform&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="c1"># reset counts</span>
+                <span class="k">if</span> <span class="n">start_ind</span> <span class="o">!=</span> <span class="n">end_ind</span><span class="p">:</span>
+                    <span class="n">new_ops</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Compose</span><span class="p">(</span><span class="n">operations</span><span class="p">[</span><span class="n">start_ind</span><span class="p">:</span><span class="n">end_ind</span><span class="p">]))</span>
+                <span class="n">new_ops</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">op</span><span class="p">)</span>
+                <span class="n">start_ind</span><span class="p">,</span> <span class="n">end_ind</span> <span class="o">=</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">end_ind</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="c1"># do additional check in case the last operation is a Python operation</span>
+        <span class="k">if</span> <span class="n">start_ind</span> <span class="o">!=</span> <span class="n">end_ind</span><span class="p">:</span>
+            <span class="n">new_ops</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Compose</span><span class="p">(</span><span class="n">operations</span><span class="p">[</span><span class="n">start_ind</span><span class="p">:</span><span class="n">end_ind</span><span class="p">]))</span>
+        <span class="k">return</span> <span class="n">new_ops</span></div></div>
+
+
+<div class="viewcode-block" id="RandomApply"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.py_transforms.RandomApply.html#mindspore.dataset.transforms.py_transforms.RandomApply">[docs]</a><span class="k">class</span> <span class="nc">RandomApply</span><span class="p">(</span><span class="n">PyTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Randomly perform a series of transforms with a given probability.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        transforms (list): List of transformations to apply.</span>
+<span class="sd">        prob (float, optional): The probability to apply the transformation list (default=0.5).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `transforms` is not of type list.</span>
+<span class="sd">        ValueError: If `transforms` is empty.</span>
+<span class="sd">        TypeError: If elements of `transforms` are neither Python callable objects nor data</span>
+<span class="sd">            processing operations in py_transforms.</span>
+<span class="sd">        TypeError: If `prob` is not of type float.</span>
+<span class="sd">        ValueError: If `prob` is not in range [0.0, 1.0].</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.transforms.py_transforms import Compose</span>
+<span class="sd">        &gt;&gt;&gt; transforms_list = [py_vision.RandomHorizontalFlip(0.5),</span>
+<span class="sd">        ...                    py_vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),</span>
+<span class="sd">        ...                    py_vision.RandomErasing()]</span>
+<span class="sd">        &gt;&gt;&gt; transforms = Compose([py_vision.Decode(),</span>
+<span class="sd">        ...                       py_transforms.RandomApply(transforms_list, prob=0.6),</span>
+<span class="sd">        ...                       py_vision.ToTensor()])</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=transforms, input_columns=[&quot;image&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_random_apply</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transforms</span><span class="p">,</span> <span class="n">prob</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span> <span class="o">=</span> <span class="n">transforms</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Call method.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            img (PIL image): Image to be randomly applied a list transformations.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            img (PIL image), Transformed image.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">util</span><span class="o">.</span><span class="n">random_apply</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="RandomChoice"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.py_transforms.RandomChoice.html#mindspore.dataset.transforms.py_transforms.RandomChoice">[docs]</a><span class="k">class</span> <span class="nc">RandomChoice</span><span class="p">(</span><span class="n">PyTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Randomly select one transform from a series of transforms and applies that on the image.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">         transforms (list): List of transformations to be chosen from to apply.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `transforms` is not of type list.</span>
+<span class="sd">        TypeError: If elements of `transforms` are neither Python callable objects nor data</span>
+<span class="sd">            processing operations in py_transforms.</span>
+<span class="sd">        ValueError: If `transforms` is empty.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.transforms.py_transforms import Compose</span>
+<span class="sd">        &gt;&gt;&gt; transforms_list = [py_vision.RandomHorizontalFlip(0.5),</span>
+<span class="sd">        ...                    py_vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),</span>
+<span class="sd">        ...                    py_vision.RandomErasing()]</span>
+<span class="sd">        &gt;&gt;&gt; transforms = Compose([py_vision.Decode(),</span>
+<span class="sd">        ...                       py_transforms.RandomChoice(transforms_list),</span>
+<span class="sd">        ...                       py_vision.ToTensor()])</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=transforms, input_columns=[&quot;image&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_transforms_list</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transforms</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span> <span class="o">=</span> <span class="n">transforms</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Call method.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            img (PIL image): Image to be applied transformation.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            img (PIL image), Transformed image.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">util</span><span class="o">.</span><span class="n">random_choice</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="RandomOrder"><a class="viewcode-back" href="../../../../api_python/dataset_transforms/mindspore.dataset.transforms.py_transforms.RandomOrder.html#mindspore.dataset.transforms.py_transforms.RandomOrder">[docs]</a><span class="k">class</span> <span class="nc">RandomOrder</span><span class="p">(</span><span class="n">PyTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Perform a series of transforms to the input PIL image in a random order.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        transforms (list): List of the transformations to apply.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `transforms` is not of type list.</span>
+<span class="sd">        TypeError: If elements of `transforms` are neither Python callable objects nor data</span>
+<span class="sd">            processing operations in py_transforms.</span>
+<span class="sd">        ValueError: If `transforms` is empty.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.transforms.py_transforms import Compose</span>
+<span class="sd">        &gt;&gt;&gt; transforms_list = [py_vision.RandomHorizontalFlip(0.5),</span>
+<span class="sd">        ...                    py_vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),</span>
+<span class="sd">        ...                    py_vision.RandomErasing()]</span>
+<span class="sd">        &gt;&gt;&gt; transforms = Compose([py_vision.Decode(),</span>
+<span class="sd">        ...                       py_transforms.RandomOrder(transforms_list),</span>
+<span class="sd">        ...                       py_vision.ToTensor()])</span>
+<span class="sd">        &gt;&gt;&gt; image_folder_dataset = image_folder_dataset.map(operations=transforms, input_columns=[&quot;image&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_transforms_list</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transforms</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span> <span class="o">=</span> <span class="n">transforms</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Call method.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            img (PIL image): Image to apply transformations in a random order.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            img (PIL image), Transformed image.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">util</span><span class="o">.</span><span class="n">random_order</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">transforms</span><span class="p">)</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

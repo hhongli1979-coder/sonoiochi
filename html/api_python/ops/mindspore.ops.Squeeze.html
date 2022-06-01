@@ -1,0 +1,413 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.ops.Squeeze &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mindspore.ops.StridedSlice" href="mindspore.ops.StridedSlice.html" />
+    <link rel="prev" title="mindspore.ops.SplitV" href="mindspore.ops.SplitV.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../mindspore.ops.html#operations">operations</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#neural-network-operators">Neural Network Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#math-operators">Math Operators</a></li>
+<li class="toctree-l3 current"><a class="reference internal" href="../mindspore.ops.html#array-operators">Array Operators</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyFtrl.html">mindspore.ops.ApplyFtrl</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Argmax.html">mindspore.ops.Argmax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ArgMaxWithValue.html">mindspore.ops.ArgMaxWithValue</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Argmin.html">mindspore.ops.Argmin</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ArgMinWithValue.html">mindspore.ops.ArgMinWithValue</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BatchToSpace.html">mindspore.ops.BatchToSpace</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BatchToSpaceND.html">mindspore.ops.BatchToSpaceND</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BroadcastTo.html">mindspore.ops.BroadcastTo</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Cast.html">mindspore.ops.Cast</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Concat.html">mindspore.ops.Concat</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DepthToSpace.html">mindspore.ops.DepthToSpace</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DType.html">mindspore.ops.DType</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DynamicShape.html">mindspore.ops.DynamicShape</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.EditDistance.html">mindspore.ops.EditDistance</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.EmbeddingLookup.html">mindspore.ops.EmbeddingLookup</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ExpandDims.html">mindspore.ops.ExpandDims</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ExtractVolumePatches.html">mindspore.ops.ExtractVolumePatches</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Eye.html">mindspore.ops.Eye</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Fill.html">mindspore.ops.Fill</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.FusedSparseFtrl.html">mindspore.ops.FusedSparseFtrl</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Gather.html">mindspore.ops.Gather</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.GatherD.html">mindspore.ops.GatherD</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.GatherNd.html">mindspore.ops.GatherNd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Identity.html">mindspore.ops.Identity</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.InplaceUpdate.html">mindspore.ops.InplaceUpdate</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.InvertPermutation.html">mindspore.ops.InvertPermutation</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.IsFinite.html">mindspore.ops.IsFinite</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.IsInstance.html">mindspore.ops.IsInstance</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.IsSubClass.html">mindspore.ops.IsSubClass</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MaskedFill.html">mindspore.ops.MaskedFill</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MaskedSelect.html">mindspore.ops.MaskedSelect</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Meshgrid.html">mindspore.ops.Meshgrid</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Ones.html">mindspore.ops.Ones</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.OnesLike.html">mindspore.ops.OnesLike</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Padding.html">mindspore.ops.Padding</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ParallelConcat.html">mindspore.ops.ParallelConcat</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Randperm.html">mindspore.ops.Randperm</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Rank.html">mindspore.ops.Rank</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Reshape.html">mindspore.ops.Reshape</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ResizeNearestNeighbor.html">mindspore.ops.ResizeNearestNeighbor</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReverseSequence.html">mindspore.ops.ReverseSequence</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReverseV2.html">mindspore.ops.ReverseV2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Rint.html">mindspore.ops.Rint</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SameTypeShape.html">mindspore.ops.SameTypeShape</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScalarCast.html">mindspore.ops.ScalarCast</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScalarToArray.html">mindspore.ops.ScalarToArray</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScalarToTensor.html">mindspore.ops.ScalarToTensor</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterAdd.html">mindspore.ops.ScatterAdd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterDiv.html">mindspore.ops.ScatterDiv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterMax.html">mindspore.ops.ScatterMax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterMin.html">mindspore.ops.ScatterMin</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterMul.html">mindspore.ops.ScatterMul</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterNd.html">mindspore.ops.ScatterNd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterNdAdd.html">mindspore.ops.ScatterNdAdd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterNdSub.html">mindspore.ops.ScatterNdSub</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterNdUpdate.html">mindspore.ops.ScatterNdUpdate</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterNonAliasingAdd.html">mindspore.ops.ScatterNonAliasingAdd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterSub.html">mindspore.ops.ScatterSub</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ScatterUpdate.html">mindspore.ops.ScatterUpdate</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Select.html">mindspore.ops.Select</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Shape.html">mindspore.ops.Shape</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Size.html">mindspore.ops.Size</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Slice.html">mindspore.ops.Slice</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Sort.html">mindspore.ops.Sort</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SpaceToBatch.html">mindspore.ops.SpaceToBatch</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SpaceToBatchND.html">mindspore.ops.SpaceToBatchND</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SpaceToDepth.html">mindspore.ops.SpaceToDepth</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SparseApplyFtrl.html">mindspore.ops.SparseApplyFtrl</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SparseApplyFtrlV2.html">mindspore.ops.SparseApplyFtrlV2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SparseGatherV2.html">mindspore.ops.SparseGatherV2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Split.html">mindspore.ops.Split</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SplitV.html">mindspore.ops.SplitV</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">mindspore.ops.Squeeze</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.StridedSlice.html">mindspore.ops.StridedSlice</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TensorScatterAdd.html">mindspore.ops.TensorScatterAdd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TensorScatterMax.html">mindspore.ops.TensorScatterMax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TensorScatterMin.html">mindspore.ops.TensorScatterMin</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TensorScatterSub.html">mindspore.ops.TensorScatterSub</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TensorScatterUpdate.html">mindspore.ops.TensorScatterUpdate</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Tile.html">mindspore.ops.Tile</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Transpose.html">mindspore.ops.Transpose</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TupleToArray.html">mindspore.ops.TupleToArray</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Unique.html">mindspore.ops.Unique</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.UniqueWithPad.html">mindspore.ops.UniqueWithPad</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.UnsortedSegmentMax.html">mindspore.ops.UnsortedSegmentMax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.UnsortedSegmentMin.html">mindspore.ops.UnsortedSegmentMin</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.UnsortedSegmentProd.html">mindspore.ops.UnsortedSegmentProd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.UnsortedSegmentSum.html">mindspore.ops.UnsortedSegmentSum</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Zeros.html">mindspore.ops.Zeros</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ZerosLike.html">mindspore.ops.ZerosLike</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#communication-operators">Communication Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#debug-operators">Debug Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#random-operators">Random Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#image-operators">Image Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#sparse-operators">Sparse Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#custom-operators">Custom Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#other-operators">Other Operators</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#composite">composite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#functional">functional</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#primitive">primitive</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#vm-impl-registry">vm_impl_registry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#op-info-register">op_info_register</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../mindspore.ops.html">mindspore.ops</a> &raquo;</li>
+        
+      <li>mindspore.ops.Squeeze</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/ops/mindspore.ops.Squeeze.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-ops-squeeze">
+<h1>mindspore.ops.Squeeze<a class="headerlink" href="#mindspore-ops-squeeze" title="Permalink to this headline">¶</a></h1>
+<dl class="class">
+<dt id="mindspore.ops.Squeeze">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.ops.</code><code class="sig-name descname">Squeeze</code><span class="sig-paren">(</span><em class="sig-param">axis=()</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/ops/operations/array_ops.html#Squeeze"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.ops.Squeeze" title="Permalink to this definition">¶</a></dt>
+<dd><p>Return the Tensor after deleting the dimension of size 1 in the specified <cite>axis</cite>.</p>
+<p>If <span class="math notranslate nohighlight">\(axis=()\)</span>, it will remove all the dimensions of size 1.
+If <cite>axis</cite> is specified, it will remove the dimensions of size 1 in the given <cite>axis</cite>.
+For example, if the dimension is not specified <span class="math notranslate nohighlight">\(axis=()\)</span>, input shape is (A, 1, B, C, 1, D),
+then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
+is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will not be
+changed when <span class="math notranslate nohighlight">\(axis=0\)</span> , but when <span class="math notranslate nohighlight">\(axis=1\)</span> , the shape of the input Tensor will be changed to (A, B).</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,</p></li>
+</ul>
+</div>
+<dl class="simple">
+<dt>and there is no Tensor data copy process.</dt><dd><ul class="simple">
+<li><p>The dimension index starts at 0 and must be in the range <cite>[-input.ndim, input.ndim]</cite>.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>axis</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a><em>(</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>)</em><em>]</em>) – Specifies the dimension indexes of shape to be removed, which will remove
+all the dimensions of size 1 in the given axis parameter. If specified, it must be int32 or int64.
+Default: (), an empty tuple.</p>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Inputs:</dt><dd><ul class="simple">
+<li><p><strong>input_x</strong> (Tensor) - The shape of tensor is <span class="math notranslate nohighlight">\((x_1, x_2, ..., x_R)\)</span>.</p></li>
+</ul>
+</dd>
+<dt>Outputs:</dt><dd><p>Tensor, the shape of tensor is <span class="math notranslate nohighlight">\((x_1, x_2, ..., x_S)\)</span>.</p>
+</dd>
+</dl>
+<dl class="field-list simple">
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If <cite>axis</cite> is neither an int nor tuple.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If <cite>axis</cite> is a tuple whose elements are not all int.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If the corresponding dimension of the specified axis isn’t equal to 1.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">input_x</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">shape</span><span class="o">=</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">]),</span> <span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">squeeze</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">squeeze</span><span class="p">(</span><span class="n">input_x</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+<span class="go">[[1. 1.]</span>
+<span class="go"> [1. 1.]</span>
+<span class="go"> [1. 1.]]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.ops.StridedSlice.html" class="btn btn-neutral float-right" title="mindspore.ops.StridedSlice" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.ops.SplitV.html" class="btn btn-neutral float-left" title="mindspore.ops.SplitV" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

@@ -1,0 +1,1111 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.optim.optimizer &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.optim.optimizer</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.optim.optimizer</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;optimizer&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">inspect</span>
+<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">Iterable</span>
+
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">import</span> <span class="nn">mindspore</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">functional</span> <span class="k">as</span> <span class="n">F</span><span class="p">,</span> <span class="n">composite</span> <span class="k">as</span> <span class="n">C</span><span class="p">,</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops.operations</span> <span class="kn">import</span> <span class="n">_inner_ops</span> <span class="k">as</span> <span class="n">inner</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.cell</span> <span class="kn">import</span> <span class="n">Cell</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.layer.container</span> <span class="kn">import</span> <span class="n">CellList</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.parameter</span> <span class="kn">import</span> <span class="n">Parameter</span><span class="p">,</span> <span class="n">ParameterTuple</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.initializer</span> <span class="kn">import</span> <span class="n">initializer</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.tensor</span> <span class="kn">import</span> <span class="n">Tensor</span><span class="p">,</span> <span class="n">RowTensor</span>
+<span class="kn">import</span> <span class="nn">mindspore.common.dtype</span> <span class="k">as</span> <span class="nn">mstype</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">mindspore.parallel._utils</span> <span class="kn">import</span> <span class="n">_get_global_rank</span><span class="p">,</span> <span class="n">_get_device_num</span><span class="p">,</span> <span class="n">_get_parallel_mode</span>
+<span class="kn">from</span> <span class="nn">mindspore.context</span> <span class="kn">import</span> <span class="n">ParallelMode</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.learning_rate_schedule</span> <span class="kn">import</span> <span class="n">LearningRateSchedule</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;Optimizer&#39;</span><span class="p">,</span> <span class="s1">&#39;opt_init_args_register&#39;</span><span class="p">]</span>
+
+
+<span class="k">def</span> <span class="nf">opt_init_args_register</span><span class="p">(</span><span class="n">fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Register optimizer init args.&quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="nf">deco</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">bound_args</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">fn</span><span class="p">)</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">bound_args</span><span class="o">.</span><span class="n">apply_defaults</span><span class="p">()</span>
+        <span class="n">arguments</span> <span class="o">=</span> <span class="n">bound_args</span><span class="o">.</span><span class="n">arguments</span>
+        <span class="n">arguments</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;self&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s1">&#39;params&#39;</span> <span class="ow">in</span> <span class="n">arguments</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;init_params&#39;</span><span class="p">,</span> <span class="nb">dict</span><span class="p">({</span><span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">arguments</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]}))</span>
+            <span class="n">arguments</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;params&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s1">&#39;optimizer&#39;</span> <span class="ow">in</span> <span class="n">arguments</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;init_params&#39;</span><span class="p">,</span> <span class="nb">dict</span><span class="p">({</span><span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">arguments</span><span class="p">[</span><span class="s1">&#39;optimizer&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">init_params</span><span class="p">[</span><span class="s2">&quot;params&quot;</span><span class="p">]}))</span>
+            <span class="n">arguments</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;optimizer&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s1">&#39;learning_rate&#39;</span> <span class="ow">in</span> <span class="n">arguments</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">arguments</span><span class="p">[</span><span class="s1">&#39;learning_rate&#39;</span><span class="p">],</span> <span class="n">Tensor</span><span class="p">):</span>
+                <span class="n">arguments</span><span class="p">[</span><span class="s1">&#39;learning_rate&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">arguments</span><span class="p">[</span><span class="s1">&#39;learning_rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">())</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">arguments</span><span class="p">[</span><span class="s1">&#39;learning_rate&#39;</span><span class="p">],</span> <span class="n">Cell</span><span class="p">):</span>
+                <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;init_learning_rate&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;init_learning_rate&#39;</span><span class="p">,</span> <span class="n">arguments</span><span class="p">[</span><span class="s1">&#39;learning_rate&#39;</span><span class="p">])</span>
+            <span class="n">arguments</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;learning_rate&#39;</span><span class="p">)</span>
+        <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;init_args&#39;</span><span class="p">,</span> <span class="n">arguments</span><span class="p">)</span>
+        <span class="n">fn</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">deco</span>
+
+
+<div class="viewcode-block" id="Optimizer"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer">[docs]</a><span class="k">class</span> <span class="nc">Optimizer</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Base class for updating parameters. Never use this class directly, but instantiate one of its subclasses instead.</span>
+
+<span class="sd">    Grouping parameters is supported. If parameters are grouped, different strategy of `learning_rate`, `weight_decay`</span>
+<span class="sd">    and `grad_centralization` can be applied to each group.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without</span>
+<span class="sd">        &#39;beta&#39; or &#39;gamma&#39; in their names. Users can group parameters to change the strategy of decaying weight. When</span>
+<span class="sd">        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be</span>
+<span class="sd">        applied.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]):</span>
+
+<span class="sd">            - float: The fixed learning rate value. Must be equal to or greater than 0.</span>
+
+<span class="sd">            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.</span>
+
+<span class="sd">            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.</span>
+<span class="sd">              For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.</span>
+
+<span class="sd">            - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.</span>
+
+<span class="sd">            - LearningRateSchedule: Learning rate is dynamic. During training, the optimizer calls the instance of</span>
+<span class="sd">              LearningRateSchedule with step as the input to get the learning rate of current step.</span>
+
+<span class="sd">        parameters (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the</span>
+<span class="sd">            `parameters` is a list of `dict`, the string &quot;params&quot;, &quot;lr&quot;, &quot;weight_decay&quot;, &quot;grad_centralization&quot; and</span>
+<span class="sd">            &quot;order_params&quot; are the keys can be parsed.</span>
+
+<span class="sd">            - params: Required. Parameters in current group. The value must be a list of `Parameter`.</span>
+
+<span class="sd">            - lr: Optional. If &quot;lr&quot; in the keys, the value of corresponding learning rate will be used.</span>
+<span class="sd">              If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.</span>
+
+<span class="sd">            - weight_decay: Optional. If &quot;weight_decay&quot; in the keys, the value of corresponding weight decay</span>
+<span class="sd">              will be used. If not, the `weight_decay` in the optimizer will be used.</span>
+
+<span class="sd">            - grad_centralization: Optional. Must be Boolean. If &quot;grad_centralization&quot; is in the keys, the set value</span>
+<span class="sd">              will be used. If not, the `grad_centralization` is False by default. This configuration only works on the</span>
+<span class="sd">              convolution layer.</span>
+
+<span class="sd">            - order_params: Optional. When parameters is grouped, this usually is used to maintain the order of</span>
+<span class="sd">              parameters that appeared in the network to improve performance. The value should be parameters whose</span>
+<span class="sd">              order will be followed in optimizer.</span>
+<span class="sd">              If `order_params` in the keys, other keys will be ignored and the element of &#39;order_params&#39; must be in</span>
+<span class="sd">              one group of `params`.</span>
+
+<span class="sd">        weight_decay (Union[float, int]): An int or a floating point value for the weight decay.</span>
+<span class="sd">            It must be equal to or greater than 0.</span>
+<span class="sd">            If the type of `weight_decay` input is int, it will be converted to float. Default: 0.0.</span>
+<span class="sd">        loss_scale (float): A floating point value for the loss scale. It must be greater than 0. If the</span>
+<span class="sd">            type of `loss_scale` input is int, it will be converted to float. In general, use the default value. Only</span>
+<span class="sd">            when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in</span>
+<span class="sd">            `FixedLossScaleManager` is set to False, this value needs to be the same as the `loss_scale` in</span>
+<span class="sd">            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.</span>
+<span class="sd">            Default: 1.0.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.</span>
+<span class="sd">        TypeError: If element of `parameters` is neither Parameter nor dict.</span>
+<span class="sd">        TypeError: If `loss_scale` is not a float.</span>
+<span class="sd">        TypeError: If `weight_decay` is neither float nor int.</span>
+<span class="sd">        ValueError: If `loss_scale` is less than or equal to 0.</span>
+<span class="sd">        ValueError: If `weight_decay` is less than 0.</span>
+<span class="sd">        ValueError: If `learning_rate` is a Tensor, but the dimension of tensor is greater than 1.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">loss_scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Optimizer</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">auto_prefix</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">parameters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameters_base_check</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="s2">&quot;parameters&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, all elements of the argument &#39;parameters&#39; must be &#39;Parameter&#39; or &#39;dict&#39;,&quot;</span>
+                            <span class="s2">&quot; please check the &#39;parameters&#39;.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">loss_scale</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="n">loss_scale</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">loss_scale</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;loss_scale&quot;</span><span class="p">,</span> <span class="n">loss_scale</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_float</span><span class="p">(</span><span class="n">loss_scale</span><span class="p">,</span> <span class="s2">&quot;loss_scale&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span> <span class="o">=</span> <span class="n">loss_scale</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_weight_decay</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grad_centralization</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_unique</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_target</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">assignadd</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">AssignAdd</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">global_step</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">initializer</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">mindspore</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s1">&#39;global_step&#39;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_group_params_ordered</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">learning_rate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_preprocess_single_lr</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameters</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">group_params</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">group_lr</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">group_weight_decay</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">group_grad_centralization</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_init_group_params</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad_centralization</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_init_opt_attrs</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_init_opt_attrs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;initialize optimizer attributions&quot;&quot;&quot;</span>
+        <span class="n">weight_decay</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_preprocess_weight_decay</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">CellList</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_lr</span><span class="p">,</span> <span class="n">auto_prefix</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span> \
+                <span class="k">else</span> <span class="n">ParameterTuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_lr</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_single_lr</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="s1">&#39;learning_rate&#39;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span> <span class="o">=</span> <span class="n">ParameterTuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_params</span><span class="p">)</span>
+            <span class="n">decay_filter</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">Cell</span><span class="p">)</span> <span class="ow">or</span> <span class="n">x</span> <span class="o">&gt;</span> <span class="mi">0</span>
+            <span class="n">dynamic_decay_filter</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">Cell</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">decay_filter</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">group_weight_decay</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_decay_flags</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">dynamic_decay_filter</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">group_weight_decay</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">x</span> <span class="k">if</span> <span class="n">flag</span> <span class="k">else</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+                                      <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">flag</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_weight_decay</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_decay_flags</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">exec_weight_decay</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">grad_centralization_flags</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_grad_centralization</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span> <span class="o">=</span> <span class="n">ParameterTuple</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span>
+            <span class="n">decay_filter</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="s1">&#39;beta&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">x</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="s1">&#39;gamma&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">x</span><span class="o">.</span><span class="n">name</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">decay_filter</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_decay_flags</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">Cell</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">exec_weight_decay</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">Cell</span><span class="p">)</span> <span class="ow">or</span> <span class="n">weight_decay</span> <span class="o">&gt;</span> <span class="mi">0</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_decay_flags</span> <span class="k">else</span> <span class="n">weight_decay</span>
+        <span class="c1"># when a parameter has been unique, there is no need do another unique in optimizer.</span>
+        <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">param</span><span class="o">.</span><span class="n">unique</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_unique</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="k">break</span>
+        <span class="c1"># set user&#39;s parameters as local parameters</span>
+        <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_user_parameters</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">ps_filter</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="o">.</span><span class="n">is_param_ps</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ps_parameters</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">ps_filter</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+        <span class="n">cache_filter</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="o">.</span><span class="n">cache_enable</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cache_enable</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">cache_filter</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reciprocal_scale</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">need_scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span> <span class="o">!=</span> <span class="mf">1.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">global_step_increase_tensor</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">param_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">map_</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">Map</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">map_reverse</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">Map</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">HyperMap</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map_reverse</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">HyperMap</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_use_parallel_optimizer</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">_use_parallel_optimizer</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Indicates whether to use automatic parallelism.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_auto_parallel_context</span><span class="p">(</span><span class="s2">&quot;enable_parallel_optimizer&quot;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">_get_parallel_mode</span><span class="p">()</span> <span class="o">==</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">DATA_PARALLEL</span> <span class="ow">and</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">use_parallel</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">elif</span> <span class="n">_get_parallel_mode</span><span class="p">()</span> <span class="o">==</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">DATA_PARALLEL</span> \
+                    <span class="ow">and</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For &quot;Optimizer&quot;, parallel optimizer only supports &quot;Ascend&quot; in data parallel mode, &#39;</span>
+                                   <span class="sa">f</span><span class="s1">&#39;but got </span><span class="si">{</span><span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span><span class="si">}</span><span class="s1">.&#39;</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">_get_parallel_mode</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">STAND_ALONE</span><span class="p">,</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">HYBRID_PARALLEL</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, parallel optimizer is not supported in </span><span class="si">{}</span><span class="s2">, you should set &quot;</span>
+                                   <span class="s2">&quot;parallel mode to &#39;data_parallel&#39;, &#39;semi_auto_parallel&#39; or &#39;auto_parallel&#39;.&quot;</span>
+                                   <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">_get_parallel_mode</span><span class="p">()))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">use_parallel</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">use_parallel</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_parallel</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;Lamb&quot;</span><span class="p">,</span> <span class="s2">&quot;AdamWeightDecay&quot;</span><span class="p">,</span> <span class="s2">&quot;AdaFactor&quot;</span><span class="p">]:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, parallel optimizer only support optimizer &#39;Lamb&#39; and &quot;</span>
+                                   <span class="s2">&quot;&#39;AdamWeightDecay&#39; and &#39;AdaFactor&#39;, but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dev_num</span> <span class="o">=</span> <span class="n">_get_device_num</span><span class="p">()</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dev_num</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">param_length</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Parallel optimizer can not be applied when the number of parameters </span><span class="si">{}</span><span class="s2"> is&quot;</span>
+                                   <span class="s2">&quot; less than the number of devices </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">param_length</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dev_num</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">param_rank</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_parameter_group_id</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">optim_filter</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span> <span class="o">==</span> <span class="n">_get_global_rank</span><span class="p">(),</span> <span class="bp">self</span><span class="o">.</span><span class="n">param_rank</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">param_names</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">param_names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">optim_filter</span> <span class="o">=</span> <span class="p">(</span><span class="kc">True</span><span class="p">,)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">param_length</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">unique</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Whether to make the gradients unique in optimizer. Generally, it is used in sparse networks. Set to True if the</span>
+<span class="sd">        gradients of the optimizer are sparse. Set to False if the forward network has made the parameters unique,</span>
+<span class="sd">        that is, the gradients of the optimizer is no longer sparse.</span>
+<span class="sd">        The default value is True when it is not set.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unique</span>
+
+    <span class="nd">@unique</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span> <span class="nf">unique</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Set the `unique` attribute.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the property &#39;unique&#39; must be bool, &quot;</span>
+                            <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_unique</span> <span class="o">=</span> <span class="n">value</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">target</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        The property is used to determine whether the parameter is updated on host or device. The input type is str</span>
+<span class="sd">        and can only be &#39;CPU&#39;, &#39;Ascend&#39; or &#39;GPU&#39;.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_target</span>
+
+    <span class="nd">@target</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span> <span class="nf">target</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        If the input value is set to &quot;CPU&quot;, the parameters will be updated on the host using the Fused</span>
+<span class="sd">        optimizer operation.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span>
+
+    <span class="k">def</span> <span class="nf">_set_base_target</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        If the input value is set to &quot;CPU&quot;, the parameters will be updated on the host using the Fused</span>
+<span class="sd">        optimizer operation.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the property &#39;target&#39; must be string, but got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)))</span>
+
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;CPU&#39;</span><span class="p">,</span> <span class="s1">&#39;Ascend&#39;</span><span class="p">,</span> <span class="s1">&#39;GPU&#39;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the property &#39;target&#39; must be one of [&#39;CPU&#39;, &#39;Ascend&#39; ,&#39;GPU&#39;], &quot;</span>
+                             <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_target</span> <span class="o">==</span> <span class="s2">&quot;CPU&quot;</span> <span class="ow">and</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;Ascend&#39;</span><span class="p">,</span> <span class="s1">&#39;GPU&#39;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the property &#39;target&#39; cannot be set to &#39;GPU&#39; or &#39;Ascend&#39; &quot;</span>
+                             <span class="s2">&quot;in the &#39;CPU&#39; environment.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_target</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span> <span class="ow">and</span> <span class="n">value</span> <span class="o">==</span> <span class="s1">&#39;GPU&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the property &#39;target&#39; cannot be set to &#39;GPU&#39; &quot;</span>
+                             <span class="s2">&quot;in the &#39;Ascend&#39; environment.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_target</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span> <span class="ow">and</span> <span class="n">value</span> <span class="o">==</span> <span class="s1">&#39;Ascend&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the property &#39;target&#39; cannot be set to &#39;Ascend&#39; &quot;</span>
+                             <span class="s2">&quot;in the &#39;GPU&#39; environment.&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_device</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="o">!=</span> <span class="s1">&#39;CPU&#39;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_target</span> <span class="o">=</span> <span class="n">value</span>
+
+<div class="viewcode-block" id="Optimizer.decay_weight"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer.decay_weight">[docs]</a>    <span class="k">def</span> <span class="nf">decay_weight</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gradients</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Weight decay.</span>
+
+<span class="sd">        An approach to reduce the overfitting of a deep learning neural network model. User-defined optimizers based</span>
+<span class="sd">        on :class:`mindspore.nn.Optimizer` can also call this interface to apply weight decay.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            gradients (tuple[Tensor]):The gradients of network parameters, and have the same shape as the parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            tuple[Tensor], The gradients after weight decay.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">exec_weight_decay</span><span class="p">:</span>
+            <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span>
+            <span class="n">weight_decay</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_weight_decay</span><span class="p">()</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span><span class="p">:</span>
+                <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">map_</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_apply_decay</span><span class="p">),</span> <span class="n">weight_decay</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">gradients</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">map_</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_apply_decay</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">gradients</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">gradients</span></div>
+
+<div class="viewcode-block" id="Optimizer.gradients_centralization"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer.gradients_centralization">[docs]</a>    <span class="k">def</span> <span class="nf">gradients_centralization</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gradients</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Gradients centralization.</span>
+
+<span class="sd">        A method for optimizing convolutional layer parameters to improve the training speed of a deep learning neural</span>
+<span class="sd">        network model. User-defined optimizers based on :class:`mindspore.nn.Optimizer` can also call this interface to</span>
+<span class="sd">        centralize gradients.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            gradients (tuple[Tensor]): The gradients of network parameters, and have the same shape as the parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            tuple[Tensor], The gradients after gradients centralization.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span><span class="p">:</span>
+            <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">map_</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_apply_grad_centralization</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad_centralization_flags</span><span class="p">,</span> <span class="n">gradients</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">gradients</span></div>
+
+<div class="viewcode-block" id="Optimizer.scale_grad"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer.scale_grad">[docs]</a>    <span class="k">def</span> <span class="nf">scale_grad</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gradients</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Restore gradients for mixed precision.</span>
+
+<span class="sd">        User-defined optimizers based on :class:`mindspore.nn.Optimizer` can also call this interface to restore</span>
+<span class="sd">        gradients.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            gradients (tuple[Tensor]): The gradients of network parameters, and have the same shape as the parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            tuple[Tensor], The gradients after loss scale.</span>
+
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">need_scale</span><span class="p">:</span>
+            <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">map_</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_grad_scale</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reciprocal_scale</span><span class="p">),</span> <span class="n">gradients</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">gradients</span></div>
+
+    <span class="k">def</span> <span class="nf">_grad_sparse_indices_deduplicate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gradients</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; In the case of using big operators, deduplicate the &#39;indexes&#39; in gradients.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_target</span> <span class="o">!=</span> <span class="s1">&#39;CPU&#39;</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unique</span><span class="p">:</span>
+            <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">map_</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_indices_deduplicate</span><span class="p">),</span> <span class="n">gradients</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">gradients</span>
+
+    <span class="k">def</span> <span class="nf">_preprocess_weight_decay</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;preprocess weight decay&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="nb">int</span><span class="p">)):</span>
+            <span class="n">weight_decay</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">)</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_non_negative_float</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="s2">&quot;weight_decay&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="n">weight_decay</span> <span class="o">=</span> <span class="n">weight_decay</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">Cell</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_weight_decay</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">weight_decay</span> <span class="o">=</span> <span class="n">_WrappedWeightDecay</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Weight decay should be int, float or Cell.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">weight_decay</span>
+
+    <span class="k">def</span> <span class="nf">_preprocess_grad_centralization</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">grad_centralization</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">grad_centralization</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the &#39;gradients_centralization&#39; should be bool type, &quot;</span>
+                            <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">grad_centralization</span><span class="p">)))</span>
+        <span class="k">return</span> <span class="n">grad_centralization</span>
+
+    <span class="k">def</span> <span class="nf">_preprocess_single_lr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check lr value, and convert lr to a float, a Tensor or a LearningRateSchedule.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="nb">int</span><span class="p">)):</span>
+            <span class="n">learning_rate</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_non_negative_float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="s2">&quot;learning rate&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">learning_rate</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">learning_rate</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, if &#39;learning_rate&#39; is Tensor type, then the dimension of it should &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;be 0 or 1, but got </span><span class="si">{</span><span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">size</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;If use `Tensor` type dynamic learning rate, please make sure that the number &quot;</span>
+                               <span class="s2">&quot;of elements in the tensor is greater than 1.&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">learning_rate</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">LearningRateSchedule</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">learning_rate</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, &#39;learning_rate&#39; should be int, float, Tensor, Iterable or &quot;</span>
+                        <span class="s2">&quot;LearningRateSchedule, but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)))</span>
+
+    <span class="k">def</span> <span class="nf">_build_single_lr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Build learning rate value, convert learning rate to a Parameter or a LearningRateSchedule.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="nb">float</span><span class="p">):</span>
+            <span class="n">learning_rate</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">Tensor</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span><span class="p">:</span>
+                <span class="n">learning_rate</span> <span class="o">=</span> <span class="n">_ConvertToCell</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">learning_rate</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">learning_rate</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span><span class="p">:</span>
+                <span class="n">learning_rate</span> <span class="o">=</span> <span class="n">_ConvertToCell</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">learning_rate</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_IteratorLearningRate</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">learning_rate</span>
+
+    <span class="k">def</span> <span class="nf">_parameters_base_check</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">param_info</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parameters base check.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">parameters</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the argument </span><span class="si">{</span><span class="n">param_info</span><span class="si">}</span><span class="s2"> can not be None.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the argument </span><span class="si">{</span><span class="n">param_info</span><span class="si">}</span><span class="s2"> must be Iterable type, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="n">parameters</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">parameters</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the argument </span><span class="si">{</span><span class="n">param_info</span><span class="si">}</span><span class="s2"> must not be empty.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">parameters</span>
+
+    <span class="k">def</span> <span class="nf">_check_group_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameters</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check group params.&quot;&quot;&quot;</span>
+        <span class="n">parse_keys</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">,</span> <span class="s1">&#39;lr&#39;</span><span class="p">,</span> <span class="s1">&#39;weight_decay&#39;</span><span class="p">,</span> <span class="s1">&#39;order_params&#39;</span><span class="p">,</span> <span class="s1">&#39;grad_centralization&#39;</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">group_param</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">:</span>
+            <span class="n">invalid_key</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">parse_keys</span><span class="p">,</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">()))</span>
+            <span class="k">if</span> <span class="n">invalid_key</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the key in group params should be one of in </span><span class="si">{</span><span class="n">parse_keys</span><span class="si">}</span><span class="s2">, &quot;</span>
+                               <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="n">invalid_key</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="s1">&#39;order_params&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the order params dict in group parameters should only &quot;</span>
+                                     <span class="sa">f</span><span class="s2">&quot;include the &#39;order_params&#39; key, but got </span><span class="si">{</span><span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;order_params&#39;</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the value of &#39;order_params&#39; in group parameters should &quot;</span>
+                                    <span class="s2">&quot;be Iterable type, but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;order_params&#39;</span><span class="p">])))</span>
+                <span class="k">continue</span>
+
+            <span class="n">parameters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameters_base_check</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">],</span> <span class="s2">&quot;group `params`&quot;</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parameters</span><span class="p">):</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">param</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the elemeter in group parameters must be Parameter type, &quot;</span>
+                                    <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">param</span><span class="p">)</span><span class="si">}</span><span class="s2"> at index </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_parse_group_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse group params.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_group_params</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">tensor_lr_length</span> <span class="o">=</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">size</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">tensor_lr_length</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="k">for</span> <span class="n">group_param</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s1">&#39;order_params&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the order params dict in group parameters should only include &quot;</span>
+                                     <span class="sa">f</span><span class="s2">&quot;the &#39;order_params&#39; key, but got </span><span class="si">{</span><span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;order_params&#39;</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the value of &#39;order_params&#39; in group parameters should be &quot;</span>
+                                    <span class="s2">&quot;Iterable type, but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;order_params&#39;</span><span class="p">])))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">is_group_params_ordered</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">continue</span>
+
+            <span class="k">if</span> <span class="s1">&#39;lr&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">group_lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_preprocess_single_lr</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;lr&#39;</span><span class="p">])</span>
+
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group_lr</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="n">group_lr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="n">group_lr_length</span> <span class="o">=</span> <span class="n">group_lr</span><span class="o">.</span><span class="n">size</span>
+                    <span class="k">if</span> <span class="n">tensor_lr_length</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                        <span class="n">tensor_lr_length</span> <span class="o">=</span> <span class="n">group_lr_length</span>
+                    <span class="k">elif</span> <span class="n">group_lr_length</span> <span class="o">!=</span> <span class="n">tensor_lr_length</span><span class="p">:</span>
+                        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the Tensor type dynamic learning rate in group should be &quot;</span>
+                                         <span class="s2">&quot;the same size as the argument &#39;learning_rate&#39;.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_init_group_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">,</span> <span class="n">grad_centralization</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize learning rate, weight decay or grad centralization in group params.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_parse_group_params</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">)</span>
+        <span class="n">default_lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_single_lr</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="s1">&#39;learning_rate&#39;</span><span class="p">)</span>
+
+        <span class="n">params_store</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">group_num</span><span class="p">,</span> <span class="n">group_param</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parameters</span><span class="p">):</span>
+            <span class="k">if</span> <span class="s1">&#39;order_params&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="n">ordered_parameters</span> <span class="o">=</span> <span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;order_params&#39;</span><span class="p">]</span>
+                <span class="k">continue</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">group_params</span> <span class="o">+=</span> <span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]</span>
+
+            <span class="k">if</span> <span class="s1">&#39;lr&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="n">lr_param_name</span> <span class="o">=</span> <span class="s1">&#39;learning_rate_group_&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">group_num</span><span class="p">)</span>
+                <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_preprocess_single_lr</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;lr&#39;</span><span class="p">])</span>
+                <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_single_lr</span><span class="p">(</span><span class="n">lr</span><span class="p">,</span> <span class="n">lr_param_name</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">lr</span> <span class="o">=</span> <span class="n">default_lr</span>
+
+            <span class="k">if</span> <span class="s1">&#39;weight_decay&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="n">weight_decay_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_preprocess_weight_decay</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;weight_decay&#39;</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">weight_decay_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_preprocess_weight_decay</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="s1">&#39;grad_centralization&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">grad_centralization</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_preprocess_grad_centralization</span><span class="p">(</span><span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;grad_centralization&#39;</span><span class="p">])</span>
+                <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]:</span>
+                    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;parameter&quot;</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="p">[</span><span class="n">Parameter</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+                    <span class="n">grad_centralization_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad_centralization</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">grad_centralization_</span> <span class="o">=</span> <span class="n">grad_centralization</span>
+
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;params&#39;</span><span class="p">,</span> <span class="s1">&#39;lr&#39;</span><span class="p">,</span> <span class="s1">&#39;weight_decay&#39;</span><span class="p">,</span> <span class="s1">&#39;grad_centralization&#39;</span><span class="p">):</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The optimizer cannot parse &#39;</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">&#39; when setting parameter groups.&quot;</span><span class="p">)</span>
+
+            <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]:</span>
+                <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;parameter&quot;</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="p">[</span><span class="n">Parameter</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">params_store</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the </span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> parameter already exists, it does not &quot;</span>
+                                       <span class="sa">f</span><span class="s2">&quot;support repeated setting. Please check whether the optimizer parameter &quot;</span>
+                                       <span class="sa">f</span><span class="s2">&quot;has been set multiple times.&quot;</span><span class="p">)</span>
+
+                <span class="n">params_store</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">group_lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lr</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">group_weight_decay</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">weight_decay_</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">group_grad_centralization</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">grad_centralization_</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_params_ordered</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_order_and_adjust_group_params</span><span class="p">(</span><span class="n">ordered_parameters</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_order_and_adjust_group_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ordered_parameters</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Order group parameter, learning rate, weight decay and grad centralization in group params.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">params_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_params</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ordered_parameters</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_params</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;,&quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;the length of order parameters should be the same as the length of group parameters, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got order parameters&#39; length </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ordered_parameters</span><span class="p">)</span><span class="si">}</span><span class="s2">, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;group parameters&#39; length </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_params</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="n">ordered_params</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">params_length</span>
+        <span class="n">ordered_learning_rate</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">params_length</span>
+        <span class="n">ordered_weight_decay</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">params_length</span>
+        <span class="n">ordered_grad_centralization</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">params_length</span>
+        <span class="n">params_name</span> <span class="o">=</span> <span class="p">[</span><span class="n">param</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">ordered_parameters</span><span class="p">]</span>
+
+        <span class="k">for</span> <span class="n">param</span><span class="p">,</span> <span class="n">lr</span><span class="p">,</span> <span class="n">wd</span><span class="p">,</span> <span class="n">gc</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">group_lr</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">group_weight_decay</span><span class="p">,</span>
+                                     <span class="bp">self</span><span class="o">.</span><span class="n">group_grad_centralization</span><span class="p">):</span>
+            <span class="n">index</span> <span class="o">=</span> <span class="n">params_name</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+            <span class="n">ordered_params</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">param</span>
+            <span class="n">ordered_learning_rate</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">lr</span>
+            <span class="n">ordered_weight_decay</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">wd</span>
+            <span class="n">ordered_grad_centralization</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">gc</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">group_params</span> <span class="o">=</span> <span class="n">ordered_params</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">group_lr</span> <span class="o">=</span> <span class="n">ordered_learning_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">group_weight_decay</span> <span class="o">=</span> <span class="n">ordered_weight_decay</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">group_grad_centralization</span> <span class="o">=</span> <span class="n">ordered_grad_centralization</span>
+
+
+<div class="viewcode-block" id="Optimizer.get_weight_decay"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer.get_weight_decay">[docs]</a>    <span class="k">def</span> <span class="nf">get_weight_decay</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        The optimizer calls this interface to get the weight decay value for the current step.</span>
+<span class="sd">        User-defined optimizers based on :class:`mindspore.nn.Optimizer` can also call this interface</span>
+<span class="sd">        before updating the parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            float, the weight decay value of current step.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_weight_decay</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span><span class="p">:</span>
+                <span class="n">weight_decay</span> <span class="o">=</span> <span class="p">()</span>
+                <span class="k">for</span> <span class="n">weight_decay_</span><span class="p">,</span> <span class="n">flag_</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_decay_flags</span><span class="p">):</span>
+                    <span class="n">current_weight_decay</span> <span class="o">=</span> <span class="n">weight_decay_</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">global_step</span><span class="p">)</span> <span class="k">if</span> <span class="n">flag_</span> <span class="k">else</span> <span class="n">weight_decay_</span>
+                    <span class="n">weight_decay</span> <span class="o">+=</span> <span class="p">(</span><span class="n">current_weight_decay</span><span class="p">,)</span>
+                <span class="k">return</span> <span class="n">weight_decay</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">global_step</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span></div>
+
+
+<div class="viewcode-block" id="Optimizer.get_lr"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer.get_lr">[docs]</a>    <span class="k">def</span> <span class="nf">get_lr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        The optimizer calls this interface to get the learning rate for the current step. User-defined optimizers based</span>
+<span class="sd">        on :class:`mindspore.nn.Optimizer` can also call this interface before updating the parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            float, the learning rate of current step.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span><span class="p">:</span>
+                <span class="n">lr</span> <span class="o">=</span> <span class="p">()</span>
+                <span class="k">for</span> <span class="n">learning_rate</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">:</span>
+                    <span class="n">current_dynamic_lr</span> <span class="o">=</span> <span class="n">learning_rate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">global_step</span><span class="p">)</span>
+                    <span class="n">lr</span> <span class="o">+=</span> <span class="p">(</span><span class="n">current_dynamic_lr</span><span class="p">,)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">global_step</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">assignadd</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">global_step</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">global_step_increase_tensor</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">lr</span></div>
+
+
+<div class="viewcode-block" id="Optimizer.get_lr_parameter"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer.get_lr_parameter">[docs]</a>    <span class="k">def</span> <span class="nf">get_lr_parameter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">param</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        When parameters is grouped and learning rate is different for each group. Get the learning rate of the specified</span>
+<span class="sd">        `param`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            param (Union[Parameter, list[Parameter]]): The `Parameter` or list of `Parameter`.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Parameter, single `Parameter` or `list[Parameter]` according to the input type. If learning rate is dynamic,</span>
+<span class="sd">            `LearningRateSchedule` or `list[LearningRateSchedule]` that used to calculate the learning rate will be</span>
+<span class="sd">            returned.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import nn</span>
+<span class="sd">            &gt;&gt;&gt; net = Net()</span>
+<span class="sd">            &gt;&gt;&gt; conv_params = list(filter(lambda x: &#39;conv&#39; in x.name, net.trainable_params()))</span>
+<span class="sd">            &gt;&gt;&gt; no_conv_params = list(filter(lambda x: &#39;conv&#39; not in x.name, net.trainable_params()))</span>
+<span class="sd">            &gt;&gt;&gt; group_params = [{&#39;params&#39;: conv_params, &#39;lr&#39;: 0.05},</span>
+<span class="sd">            ...                 {&#39;params&#39;: no_conv_params, &#39;lr&#39;: 0.01}]</span>
+<span class="sd">            &gt;&gt;&gt; optim = nn.Momentum(group_params, learning_rate=0.1, momentum=0.9, weight_decay=0.0)</span>
+<span class="sd">            &gt;&gt;&gt; conv_lr = optim.get_lr_parameter(conv_params)</span>
+<span class="sd">            &gt;&gt;&gt; print(conv_lr[0].asnumpy())</span>
+<span class="sd">            0.05</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">def</span> <span class="nf">get_lr_value</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="p">(</span><span class="n">_ConvertToCell</span><span class="p">,</span> <span class="n">_IteratorLearningRate</span><span class="p">)):</span>
+                <span class="k">return</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">learning_rate</span>
+
+            <span class="k">return</span> <span class="n">learning_rate</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">param</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">):</span>
+            <span class="n">param_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">param</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">param</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="n">param_list</span> <span class="o">=</span> <span class="n">param</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;get_lr_parameter&#39;, the &#39;param&#39; must be &#39;Parameter&#39; or &#39;list&#39; type, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">param</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="n">lr</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">param_list</span><span class="p">:</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;parameter&quot;</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="p">[</span><span class="n">Parameter</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;get_lr_parameter&#39;, the parameter </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not in optimizer, please check &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;whether the argument &#39;param&#39; is correct.&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span><span class="p">:</span>
+                <span class="n">index</span> <span class="o">=</span> <span class="n">ids</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">p</span><span class="p">))</span>
+                <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">get_lr_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">[</span><span class="n">index</span><span class="p">]))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">get_lr_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">))</span>
+
+        <span class="k">return</span> <span class="n">lr</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">param</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="n">lr</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></div>
+
+    <span class="k">def</span> <span class="nf">_get_parameter_group_id</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the parameter partition group id, which is less than the number of devices.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            tuple, the group id tuple of parameters.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">rank_list</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">param_length</span><span class="p">):</span>
+            <span class="n">rank_list</span> <span class="o">=</span> <span class="n">rank_list</span> <span class="o">+</span> <span class="p">(</span><span class="n">count</span><span class="p">,)</span>
+            <span class="n">count</span> <span class="o">=</span> <span class="n">count</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">count</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">dev_num</span><span class="p">:</span>
+                <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">return</span> <span class="n">rank_list</span>
+
+<div class="viewcode-block" id="Optimizer.broadcast_params"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Optimizer.html#mindspore.nn.Optimizer.broadcast_params">[docs]</a>    <span class="k">def</span> <span class="nf">broadcast_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">optim_result</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Apply Broadcast operations in the sequential order of parameter groups.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            optim_result(bool): The results of updating parameters. This input is used to ensure that the parameters are</span>
+<span class="sd">              updated before they are broadcast.</span>
+<span class="sd">        Returns:</span>
+<span class="sd">             bool, the status flag.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">param_group</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">key_group</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dev_num</span><span class="p">):</span>
+            <span class="n">param_group</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">make_tuple</span><span class="p">())</span>
+            <span class="n">key_group</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">make_tuple</span><span class="p">())</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">param_length</span><span class="p">):</span>
+            <span class="n">param_group</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">param_rank</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="o">=</span> <span class="n">param_group</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">param_rank</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="o">+</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">[</span><span class="n">i</span><span class="p">],)</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">MakeRefKey</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">param_names</span><span class="p">[</span><span class="n">i</span><span class="p">])()</span>
+            <span class="n">key_group</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">param_rank</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="o">=</span> <span class="n">key_group</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">param_rank</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="o">+</span> <span class="p">(</span><span class="n">key</span><span class="p">,)</span>
+        <span class="n">new_param_group</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dev_num</span><span class="p">):</span>
+            <span class="n">ops</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Broadcast</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">root</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">param_group</span><span class="p">[</span><span class="n">root</span><span class="p">]</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">depend</span><span class="p">(</span><span class="n">param_group</span><span class="p">[</span><span class="n">root</span><span class="p">],</span> <span class="n">new_param_group</span><span class="p">[</span><span class="n">root</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">param_group</span><span class="p">[</span><span class="n">root</span><span class="p">]</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">depend</span><span class="p">(</span><span class="n">param_group</span><span class="p">[</span><span class="n">root</span><span class="p">],</span> <span class="n">optim_result</span><span class="p">)</span>
+            <span class="n">next_params</span> <span class="o">=</span> <span class="n">ops</span><span class="p">(</span><span class="n">param_group</span><span class="p">[</span><span class="n">root</span><span class="p">])</span>
+            <span class="n">new_param_group</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">next_params</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">tuple_len</span><span class="p">(</span><span class="n">next_params</span><span class="p">)):</span>
+                <span class="n">F</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">key_group</span><span class="p">[</span><span class="n">root</span><span class="p">][</span><span class="n">i</span><span class="p">],</span> <span class="n">next_params</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">new_param_group</span></div>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">hyper_params</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
+
+
+<span class="n">op_add</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">AddN</span><span class="p">()</span>
+<span class="n">op_gather</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Gather</span><span class="p">()</span>
+<span class="n">op_mul</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span>
+<span class="n">op_gc</span> <span class="o">=</span> <span class="n">inner</span><span class="o">.</span><span class="n">Centralization</span><span class="p">()</span>
+
+<span class="n">_apply_decay</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">MultitypeFuncGraph</span><span class="p">(</span><span class="s2">&quot;apply_decay&quot;</span><span class="p">)</span>
+<span class="n">_apply_grad_centralization</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">MultitypeFuncGraph</span><span class="p">(</span><span class="s2">&quot;apply_grad_centralization&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@_apply_decay</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;RowTensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">_tensor_apply_decay_with_sparse</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">if_apply</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">gradient</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Get grad with weight_decay.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">if_apply</span><span class="p">:</span>
+        <span class="n">indices</span> <span class="o">=</span> <span class="n">gradient</span><span class="o">.</span><span class="n">indices</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">op_add</span><span class="p">((</span><span class="n">op_gather</span><span class="p">(</span><span class="n">weight</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">*</span> <span class="n">F</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">weight</span><span class="p">)),</span> <span class="n">gradient</span><span class="o">.</span><span class="n">values</span><span class="p">))</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">gradient</span><span class="o">.</span><span class="n">dense_shape</span>
+        <span class="k">return</span> <span class="n">RowTensor</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">shape</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">gradient</span>
+
+
+<span class="nd">@_apply_decay</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">_tensor_apply_decay</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">if_apply</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">gradient</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Get grad with weight_decay.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">if_apply</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">op_add</span><span class="p">((</span><span class="n">op_mul</span><span class="p">(</span><span class="n">weight</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">weight</span><span class="p">))),</span> <span class="n">gradient</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">gradient</span>
+
+
+<span class="nd">@_apply_grad_centralization</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;RowTensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">_tensor_apply_grad_centralization_with_sparse</span><span class="p">(</span><span class="n">if_apply</span><span class="p">,</span> <span class="n">gradient</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Get grad with grad_centralization.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">if_apply</span><span class="p">:</span>
+        <span class="n">indices</span> <span class="o">=</span> <span class="n">gradient</span><span class="o">.</span><span class="n">indices</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">gradient</span><span class="o">.</span><span class="n">dense_shape</span>
+        <span class="n">grad_shape</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">gradient</span><span class="p">)</span>
+        <span class="n">axis</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">grad_shape</span><span class="p">)):</span>
+            <span class="n">axis</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">axis</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">grad_shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">%</span> <span class="mi">16</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">gradient</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">op_gc</span><span class="p">(</span><span class="n">gradient</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">RowTensor</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">shape</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">gradient</span>
+
+
+<span class="nd">@_apply_grad_centralization</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">_tensor_apply_grad_centralization</span><span class="p">(</span><span class="n">if_apply</span><span class="p">,</span> <span class="n">gradient</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Get grad with grad_centralization.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">if_apply</span><span class="p">:</span>
+        <span class="n">axis</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">grad_shape</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">gradient</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">grad_shape</span><span class="p">)):</span>
+            <span class="n">axis</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">axis</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">grad_shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">%</span> <span class="mi">16</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">gradient</span>
+            <span class="k">return</span> <span class="n">op_gc</span><span class="p">(</span><span class="n">gradient</span><span class="p">,</span> <span class="n">axis</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">gradient</span>
+
+
+<span class="n">_grad_scale</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">MultitypeFuncGraph</span><span class="p">(</span><span class="s2">&quot;grad_scale&quot;</span><span class="p">)</span>
+<span class="n">_indices_deduplicate</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">MultitypeFuncGraph</span><span class="p">(</span><span class="s2">&quot;indices_deduplicate&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@_grad_scale</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Number&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">tensor_grad_scale</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="n">grad</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Get grad with scale.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">scale</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">grad</span>
+    <span class="k">return</span> <span class="n">op_mul</span><span class="p">(</span><span class="n">grad</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">grad</span><span class="p">)))</span>
+
+
+<span class="nd">@_grad_scale</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">tensor_grad_scale_with_tensor</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="n">grad</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Get grad with scale.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">op_mul</span><span class="p">(</span><span class="n">grad</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">grad</span><span class="p">)))</span>
+
+
+<span class="nd">@_grad_scale</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;RowTensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">tensor_grad_scale_with_sparse</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="n">grad</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Get grad with scale.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">RowTensor</span><span class="p">(</span><span class="n">grad</span><span class="o">.</span><span class="n">indices</span><span class="p">,</span> <span class="n">grad</span><span class="o">.</span><span class="n">values</span> <span class="o">*</span> <span class="n">F</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">grad</span><span class="o">.</span><span class="n">values</span><span class="p">)),</span> <span class="n">grad</span><span class="o">.</span><span class="n">dense_shape</span><span class="p">)</span>
+
+
+<span class="nd">@_indices_deduplicate</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;RowTensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">rowtensor_deduplicate_indices_slices</span><span class="p">(</span><span class="n">grad</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Unique the indices and sums the &#39;values&#39; corresponding to the duplicate indices.&quot;&quot;&quot;</span>
+    <span class="n">indices</span> <span class="o">=</span> <span class="n">grad</span><span class="o">.</span><span class="n">indices</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">grad</span><span class="o">.</span><span class="n">values</span>
+
+    <span class="n">unique_indices</span><span class="p">,</span> <span class="n">index_position</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Unique</span><span class="p">()(</span><span class="n">indices</span><span class="p">)</span>
+    <span class="n">summed_values</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">UnsortedSegmentSum</span><span class="p">()(</span><span class="n">values</span><span class="p">,</span> <span class="n">index_position</span><span class="p">,</span> <span class="n">P</span><span class="o">.</span><span class="n">TensorShape</span><span class="p">()(</span><span class="n">unique_indices</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+
+    <span class="k">return</span> <span class="n">RowTensor</span><span class="p">(</span><span class="n">unique_indices</span><span class="p">,</span> <span class="n">summed_values</span><span class="p">,</span> <span class="n">grad</span><span class="o">.</span><span class="n">dense_shape</span><span class="p">)</span>
+
+
+<span class="nd">@_indices_deduplicate</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Tensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">tensor_deduplicate_indice_slices</span><span class="p">(</span><span class="n">grad</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Return the input gradient directly in the dense sences.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">grad</span>
+
+
+<span class="k">class</span> <span class="nc">_ConvertToCell</span><span class="p">(</span><span class="n">LearningRateSchedule</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Inner api, convert learning rate of scalar to LearningRateSchedule.&quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">_ConvertToCell</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the argument &#39;learning_rate&#39; must be Parameter, &quot;</span>
+                            <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">learning_rate</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">global_step</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">+</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="mf">1.0</span>
+
+
+<span class="k">class</span> <span class="nc">_IteratorLearningRate</span><span class="p">(</span><span class="n">LearningRateSchedule</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Inner api, convert learning rate of Tensor(list) to LearningRateSchedule.&quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">_IteratorLearningRate</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Optimizer&#39;, the dimension of the argument &#39;learning_rate&#39; should &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;be 1, but got </span><span class="si">{</span><span class="n">learning_rate</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Optimizer&#39;, the argument &#39;learning_rate&#39; should be Tensor, &quot;</span>
+                            <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gather</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Gather</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">global_step</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">global_step</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_WrappedWeightDecay</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Inner api, a combination of dynamic or non-dynamic weight decay&quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">,</span> <span class="n">loss_scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">_WrappedWeightDecay</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span> <span class="o">=</span> <span class="n">weight_decay</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">loss_scale</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">global_step</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span><span class="p">(</span><span class="n">global_step</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

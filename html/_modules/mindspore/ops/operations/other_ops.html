@@ -1,0 +1,1204 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.ops.operations.other_ops &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.ops.operations.other_ops</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.ops.operations.other_ops</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+
+<span class="sd">&quot;&quot;&quot;Other operators.&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">functools</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">..</span> <span class="kn">import</span> <span class="n">signature</span> <span class="k">as</span> <span class="n">sig</span>
+<span class="kn">from</span> <span class="nn">..._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span><span class="p">,</span> <span class="n">Rel</span>
+<span class="kn">from</span> <span class="nn">...common</span> <span class="kn">import</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="kn">from</span> <span class="nn">..primitive</span> <span class="kn">import</span> <span class="n">Primitive</span><span class="p">,</span> <span class="n">PrimitiveWithCheck</span><span class="p">,</span> <span class="n">PrimitiveWithInfer</span><span class="p">,</span> <span class="n">prim_attr_register</span>
+<span class="kn">from</span> <span class="nn">._pyfunc_registry</span> <span class="kn">import</span> <span class="n">add_pyfunc</span>
+
+
+<div class="viewcode-block" id="Assign"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.Assign.html#mindspore.ops.Assign">[docs]</a><span class="k">class</span> <span class="nc">Assign</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Assigns `Parameter` with a value.</span>
+
+<span class="sd">    Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.</span>
+<span class="sd">    If they have different data types, the lower priority data type will be converted to</span>
+<span class="sd">    the relatively highest priority data type.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **variable** (Parameter) - The `Parameter`. :math:`(N,*)` where :math:`*` means,</span>
+<span class="sd">          any number of additional dimensions, its rank should be less than 8.</span>
+<span class="sd">        - **value** (Tensor) - The value to be assigned, has the same shape with `variable`.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, has the same data type and shape as original `variable`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `variable` is not a Parameter.</span>
+<span class="sd">        TypeError: If `value` is not a Tensor.</span>
+<span class="sd">        RuntimeError: If the data type of `variable` and `value` conversion of Parameter</span>
+<span class="sd">                      is required when data type conversion of Parameter is not supported.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; value = Tensor([2.0], mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; variable = mindspore.Parameter(Tensor([1.0], mindspore.float32), name=&quot;variable&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; assign = ops.Assign()</span>
+<span class="sd">        &gt;&gt;&gt; output = assign(variable, value)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [2.]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">__mindspore_signature__</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">sig</span><span class="o">.</span><span class="n">make_sig</span><span class="p">(</span><span class="s1">&#39;variable&#39;</span><span class="p">,</span> <span class="n">sig</span><span class="o">.</span><span class="n">sig_rw</span><span class="o">.</span><span class="n">RW_WRITE</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">sig</span><span class="o">.</span><span class="n">sig_dtype</span><span class="o">.</span><span class="n">T</span><span class="p">),</span>
+        <span class="n">sig</span><span class="o">.</span><span class="n">make_sig</span><span class="p">(</span><span class="s1">&#39;value&#39;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">sig</span><span class="o">.</span><span class="n">sig_dtype</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
+    <span class="p">)</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Assign.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;ref&#39;</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;side_effect_mem&#39;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">Load</span><span class="p">(</span><span class="n">PrimitiveWithCheck</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Load `Parameter` to a value.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **variable** (Parameter) - The `Parameter`.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor - The loaded parameter tensor value.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">__mindspore_signature__</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">sig</span><span class="o">.</span><span class="n">make_sig</span><span class="p">(</span><span class="s1">&#39;variable&#39;</span><span class="p">,</span> <span class="n">sig</span><span class="o">.</span><span class="n">sig_rw</span><span class="o">.</span><span class="n">RW_READ</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">sig</span><span class="o">.</span><span class="n">sig_dtype</span><span class="o">.</span><span class="n">T</span><span class="p">),</span>
+        <span class="n">sig</span><span class="o">.</span><span class="n">make_sig</span><span class="p">(</span><span class="s1">&#39;u&#39;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">sig</span><span class="o">.</span><span class="n">sig_dtype</span><span class="o">.</span><span class="n">T1</span><span class="p">)</span>
+    <span class="p">)</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Load.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;ref&#39;</span><span class="p">,</span> <span class="s1">&#39;u&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">check_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">variable</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">variable</span> <span class="o">!=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">type_refkey</span><span class="p">:</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_tensors_dtypes_same_and_valid</span><span class="p">({</span><span class="s2">&quot;variable&quot;</span><span class="p">:</span> <span class="n">variable</span><span class="p">},</span> <span class="n">mstype</span><span class="o">.</span><span class="n">number_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="BoundingBoxEncode"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.BoundingBoxEncode.html#mindspore.ops.BoundingBoxEncode">[docs]</a><span class="k">class</span> <span class="nc">BoundingBoxEncode</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Encodes bounding boxes locations.</span>
+
+<span class="sd">    This operator will calculate the offset between the predicted bounding boxes and the real bounding boxes,</span>
+<span class="sd">    and this offset will be used as a variable for the loss.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        means (tuple): Means for encoding bounding boxes calculation. Default: (0.0, 0.0, 0.0, 0.0).</span>
+<span class="sd">        stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **anchor_box** (Tensor) - Anchor boxes. The shape of anchor_box must be (n, 4).</span>
+<span class="sd">        - **groundtruth_box** (Tensor) - Ground truth boxes. Which has the same shape with anchor_box.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, encoded bounding boxes. It has the same data type and shape as input `anchor_box`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `means` or `stds` is not a tuple.</span>
+<span class="sd">        TypeError: If `anchor_box` or `groundtruth_box` is not a Tensor.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; anchor_box = Tensor([[2, 2, 2, 3], [2, 2, 2, 3]], mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; groundtruth_box = Tensor([[1, 2, 1, 4], [1, 2, 1, 4]], mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; boundingbox_encode = ops.BoundingBoxEncode(means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0))</span>
+<span class="sd">        &gt;&gt;&gt; output = boundingbox_encode(anchor_box, groundtruth_box)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [[ -1.  0.25  0.  0.40551758]</span>
+<span class="sd">         [ -1.  0.25  0.  0.40551758]]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">means</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">stds</span><span class="o">=</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize BoundingBoxEncode.&quot;&quot;&quot;</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;means&#39;</span><span class="p">,</span> <span class="n">means</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;stds&#39;</span><span class="p">,</span> <span class="n">stds</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">means</span><span class="p">):</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;means[</span><span class="si">%d</span><span class="s2">]&quot;</span> <span class="o">%</span> <span class="n">i</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">stds</span><span class="p">):</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;stds[</span><span class="si">%d</span><span class="s2">]&quot;</span> <span class="o">%</span> <span class="n">i</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">means</span><span class="p">),</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">&quot;means len&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">stds</span><span class="p">),</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">&quot;stds len&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">anchor_box</span><span class="p">,</span> <span class="n">groundtruth_box</span><span class="p">):</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s1">&#39;anchor_box shape[0]&#39;</span><span class="p">,</span> <span class="n">anchor_box</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s1">&#39;groundtruth_box shape[0]&#39;</span><span class="p">,</span> <span class="n">groundtruth_box</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;anchor_box rank&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">anchor_box</span><span class="p">),</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;groundtruth_box rank&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">groundtruth_box</span><span class="p">),</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="n">anchor_box</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">4</span><span class="p">,</span> <span class="s1">&#39;anchor_box shape[1]&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="n">groundtruth_box</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">4</span><span class="p">,</span> <span class="s1">&#39;groundtruth_box shape[1]&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">anchor_box</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">anchor_box</span><span class="p">,</span> <span class="n">groundtruth_box</span><span class="p">):</span>
+        <span class="n">args</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;anchor_box&quot;</span><span class="p">:</span> <span class="n">anchor_box</span><span class="p">,</span> <span class="s2">&quot;groundtruth_box&quot;</span><span class="p">:</span> <span class="n">groundtruth_box</span><span class="p">}</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_tensors_dtypes_same_and_valid</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">number_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">anchor_box</span></div>
+
+
+<div class="viewcode-block" id="BoundingBoxDecode"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.BoundingBoxDecode.html#mindspore.ops.BoundingBoxDecode">[docs]</a><span class="k">class</span> <span class="nc">BoundingBoxDecode</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Decodes bounding boxes locations.</span>
+
+<span class="sd">    The function of the operator is to calculate the offset, and this operator converts the offset into a Bbox,</span>
+<span class="sd">    which is used to mark the target in the subsequent images, etc.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        means (tuple): The means of deltas calculation. Default: (0.0, 0.0, 0.0, 0.0).</span>
+<span class="sd">        stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).</span>
+<span class="sd">        max_shape (tuple): The max size limit for decoding box calculation.</span>
+<span class="sd">        wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: 0.016.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **anchor_box** (Tensor) - Anchor boxes. The shape of `anchor_box` must be (n, 4).</span>
+<span class="sd">        - **deltas** (Tensor) - Delta of boxes. Which has the same shape with `anchor_box`.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, decoded boxes. It has the same data type and shape as `anchor_box`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `means`, `stds` or `max_shape` is not a tuple.</span>
+<span class="sd">        TypeError: If `wh_ratio_clip` is not a float.</span>
+<span class="sd">        TypeError: If `anchor_box` or `deltas` is not a Tensor.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; anchor_box = Tensor([[4, 1, 2, 1], [2, 2, 2, 3]], mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; deltas = Tensor([[3, 1, 2, 2], [1, 2, 1, 4]], mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; boundingbox_decode = ops.BoundingBoxDecode(means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0),</span>
+<span class="sd">        ...                                          max_shape=(768, 1280), wh_ratio_clip=0.016)</span>
+<span class="sd">        &gt;&gt;&gt; output = boundingbox_decode(anchor_box, deltas)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [[ 4.1953125  0.         0.         5.1953125]</span>
+<span class="sd">         [ 2.140625   0.         3.859375  60.59375  ]]</span>
+
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_shape</span><span class="p">,</span> <span class="n">means</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">stds</span><span class="o">=</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">wh_ratio_clip</span><span class="o">=</span><span class="mf">0.016</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize BoundingBoxDecode.&quot;&quot;&quot;</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;means&#39;</span><span class="p">,</span> <span class="n">means</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;stds&#39;</span><span class="p">,</span> <span class="n">stds</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">means</span><span class="p">):</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;means[</span><span class="si">%d</span><span class="s2">]&quot;</span> <span class="o">%</span> <span class="n">i</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">stds</span><span class="p">):</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;stds[</span><span class="si">%d</span><span class="s2">]&quot;</span> <span class="o">%</span> <span class="n">i</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;wh_ratio_clip&#39;</span><span class="p">,</span> <span class="n">wh_ratio_clip</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">means</span><span class="p">),</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">&quot;means len&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">stds</span><span class="p">),</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">&quot;stds len&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">max_shape</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;max_shape&#39;</span><span class="p">,</span> <span class="n">max_shape</span><span class="p">,</span> <span class="p">[</span><span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">max_shape</span><span class="p">),</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;max_shape len&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="CheckValid"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.CheckValid.html#mindspore.ops.CheckValid">[docs]</a><span class="k">class</span> <span class="nc">CheckValid</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Checks bounding box.</span>
+
+<span class="sd">    Checks whether the bounding box cross data and data border are valid.</span>
+
+<span class="sd">    .. warning::</span>
+<span class="sd">        specifying the valid boundary (heights x ratio, weights x ratio).</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4). Data type must be float16 or float32.</span>
+<span class="sd">        - **img_metas** (Tensor) - Raw image size information with the format of (height, width, ratio).</span>
+<span class="sd">          Data type must be float16 or float32.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, with shape of (N,) and dtype of bool.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `bboxes` or `img_metas` is not a Tensor.</span>
+<span class="sd">        TypeError: If dtype of `bboxes` or `img_metas` is neither float16 nor float32.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor, ops</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.check_valid = ops.CheckValid()</span>
+<span class="sd">        ...     def construct(self, x, y):</span>
+<span class="sd">        ...         valid_result = self.check_valid(x, y)</span>
+<span class="sd">        ...         return valid_result</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; bboxes = Tensor(np.linspace(0, 6, 12).reshape(3, 4), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; img_metas = Tensor(np.array([2, 1, 3]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; net = Net()</span>
+<span class="sd">        &gt;&gt;&gt; output = net(bboxes, img_metas)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [ True False False]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize CheckValid.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;bboxes&#39;</span><span class="p">,</span> <span class="s1">&#39;img_metas&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">bboxes_shape</span><span class="p">,</span> <span class="n">metas_shape</span><span class="p">):</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;bboxes rank&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">bboxes_shape</span><span class="p">),</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;bboxes_shape[-1]&quot;</span><span class="p">,</span> <span class="n">bboxes_shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;img_metas rank&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">metas_shape</span><span class="p">),</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;img_metas shape[0]&quot;</span><span class="p">,</span> <span class="n">metas_shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">bboxes_shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">bboxes_type</span><span class="p">,</span> <span class="n">metas_type</span><span class="p">):</span>
+        <span class="n">valid_type</span> <span class="o">=</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float16</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int16</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">uint8</span><span class="p">]</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;bboxes_type&quot;</span><span class="p">,</span> <span class="n">bboxes_type</span><span class="p">,</span> <span class="n">valid_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;metas_type&quot;</span><span class="p">,</span> <span class="n">metas_type</span><span class="p">,</span> <span class="n">valid_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">bool_</span></div>
+
+
+<div class="viewcode-block" id="IOU"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.IOU.html#mindspore.ops.IOU">[docs]</a><span class="k">class</span> <span class="nc">IOU</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates intersection over union for boxes.</span>
+
+<span class="sd">    Computes the intersection over union (IOU) or the intersection over foreground (IOF) based on the ground-truth and</span>
+<span class="sd">    predicted regions.</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}</span>
+
+<span class="sd">        \text{IOF} = \frac{\text{Area of Overlap}}{\text{Area of Ground Truth}}</span>
+
+<span class="sd">    .. warning::</span>
+<span class="sd">        In Ascend, only computation of float16 data is supported. To avoid overflow, the input length</span>
+<span class="sd">        and width are scaled by 0.2 internally.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        mode (string): The mode is used to specify the calculation method,</span>
+<span class="sd">                       now supporting &#39;iou&#39; (intersection over union) or &#39;iof&#39;</span>
+<span class="sd">                       (intersection over foreground) mode. Default: &#39;iou&#39;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **anchor_boxes** (Tensor) - Anchor boxes, tensor of shape (N, 4). &quot;N&quot; indicates the number of anchor boxes,</span>
+<span class="sd">          and the value &quot;4&quot; refers to &quot;x0&quot;, &quot;y0&quot;, &quot;x1&quot;, and &quot;y1&quot;. Data type must be float16 or float32.</span>
+<span class="sd">        - **gt_boxes** (Tensor) - Ground truth boxes, tensor of shape (M, 4). &quot;M&quot; indicates the number of ground</span>
+<span class="sd">          truth boxes, and the value &quot;4&quot; refers to &quot;x0&quot;, &quot;y0&quot;, &quot;x1&quot;, and &quot;y1&quot;. Data type must be float16 or float32.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, the &#39;iou&#39; values, tensor of shape (M, N), with the same data type as `anchor_boxes`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        KeyError: When `mode` is not &#39;iou&#39; or &#39;iof&#39;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; iou = ops.IOU()</span>
+<span class="sd">        &gt;&gt;&gt; anchor_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)</span>
+<span class="sd">        &gt;&gt;&gt; gt_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)</span>
+<span class="sd">        &gt;&gt;&gt; output = iou(anchor_boxes, gt_boxes)</span>
+<span class="sd">        &gt;&gt;&gt; print(output.shape)</span>
+<span class="sd">        (3, 3)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s1">&#39;iou&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize IOU.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">&#39;iou&#39;</span><span class="p">,</span> <span class="s1">&#39;iof&#39;</span><span class="p">}:</span>
+            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, only &#39;iou&#39; or &#39;iof&#39; are supported, but got &#39;mode&#39;: </span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;anchor_boxes&#39;</span><span class="p">,</span> <span class="s1">&#39;gt_boxes&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;overlap&#39;</span><span class="p">])</span></div>
+
+
+<div class="viewcode-block" id="Partial"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.Partial.html#mindspore.ops.Partial">[docs]</a><span class="k">class</span> <span class="nc">Partial</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Makes a partial function instance. Partial function can be used to derived specialized</span>
+<span class="sd">    functions from general functions by fixing the value of certain number of arguments.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **args** (Union[FunctionType, Tensor]) - The function and bind arguments.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        FunctionType, partial function bound with arguments.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.ops import operations as P</span>
+<span class="sd">        &gt;&gt;&gt; def show_input(x, y, z):</span>
+<span class="sd">        ...     return x, y, z</span>
+<span class="sd">        &gt;&gt;&gt; partial = P.Partial()</span>
+<span class="sd">        &gt;&gt;&gt; partial_show_input = partial(show_input, Tensor(1))</span>
+<span class="sd">        &gt;&gt;&gt; output1 = partial_show_input(Tensor(2), Tensor(3))</span>
+<span class="sd">        &gt;&gt;&gt; print(output1)</span>
+<span class="sd">        (Tensor(shape=[], dtype=Int64, value= 1), Tensor(shape=[], dtype=Int64, value= 2), Tensor(shape=[], dtype=Int64,</span>
+<span class="sd">         value= 3))</span>
+<span class="sd">        &gt;&gt;&gt; output2 = partial_show_input(Tensor(3), Tensor(4))</span>
+<span class="sd">        &gt;&gt;&gt; print(output2)</span>
+<span class="sd">        (Tensor(shape=[], dtype=Int64, value= 1), Tensor(shape=[], dtype=Int64, value= 3), Tensor(shape=[], dtype=Int64,</span>
+<span class="sd">         value= 4))</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="c1"># Side effect will propagated from the first argument to return value.</span>
+    <span class="n">side_effect_propagate</span> <span class="o">=</span> <span class="mi">1</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Partial.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;side_effect_propagate&#39;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="n">func</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="fm">__call__</span>
+        <span class="n">partial_func</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+        <span class="k">return</span> <span class="n">partial_func</span></div>
+
+
+<div class="viewcode-block" id="Depend"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.Depend.html#mindspore.ops.Depend">[docs]</a><span class="k">class</span> <span class="nc">Depend</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Depend is used for processing dependency operations.</span>
+
+<span class="sd">    In most scenarios, if operators have IO side effects or memory side effects,</span>
+<span class="sd">    they will be executed according to the user&#39;s semantics. In some scenarios,</span>
+<span class="sd">    if the two operators A and B have no order dependency, and A must be executed</span>
+<span class="sd">    before B, we recommend using Depend to specify their execution order. The</span>
+<span class="sd">    usage method is as follows::</span>
+
+<span class="sd">        a = A(x)                ---&gt;        a = A(x)</span>
+<span class="sd">        b = B(y)                ---&gt;        y = Depend(y, a)</span>
+<span class="sd">                                ---&gt;        b = B(y)</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **value** (Tensor) - the real value to return for depend operator.</span>
+<span class="sd">        - **expr** (Expression) - the expression to execute with no outputs.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, the value passed by last operator.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.ops as ops</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.softmax = ops.Softmax()</span>
+<span class="sd">        ...         self.depend = ops.Depend()</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x, y):</span>
+<span class="sd">        ...         mul = x * y</span>
+<span class="sd">        ...         y = self.depend(y, mul)</span>
+<span class="sd">        ...         ret = self.softmax(y)</span>
+<span class="sd">        ...         return ret</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([4, 5]), dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; y = Tensor(np.ones([4, 5]), dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; net = Net()</span>
+<span class="sd">        &gt;&gt;&gt; output = net(x, y)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [[0.2 0.2 0.2 0.2 0.2]</span>
+<span class="sd">         [0.2 0.2 0.2 0.2 0.2]</span>
+<span class="sd">         [0.2 0.2 0.2 0.2 0.2]</span>
+<span class="sd">         [0.2 0.2 0.2 0.2 0.2]]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="c1"># Side effect will propagated from the first argument to return value.</span>
+    <span class="n">side_effect_propagate</span> <span class="o">=</span> <span class="mi">1</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Depend.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;side_effect_propagate&#39;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">expr</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">value</span></div>
+
+
+<span class="k">class</span> <span class="nc">UpdateState</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    UpdateState is used for update side-effect state.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **value** (State) - the state value to be updated.</span>
+<span class="sd">        - **expr** (Expression) - the expression to evaluate before state changes.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        State, the updated state value.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">pass</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">expr</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">state</span>
+
+
+<div class="viewcode-block" id="CheckBprop"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.CheckBprop.html#mindspore.ops.CheckBprop">[docs]</a><span class="k">class</span> <span class="nc">CheckBprop</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Checks whether the data type and the shape of corresponding elements from tuples x and y are the same.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        prim_to_check (str): The name of the primitive being checked. Default: &#39;&#39;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **input_x** (tuple[Tensor]) - The `input_x` contains the outputs of bprop to be checked.</span>
+<span class="sd">        - **input_y** (tuple[Tensor]) - The `input_y` contains the inputs of bprop to check against.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tuple[Tensor], the `input_x`,</span>
+<span class="sd">        if data type and shape of corresponding elements from `input_x` and `input_y` are the same.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `input_x` or `input_y` is not a Tensor.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.op = ops.CheckBprop()</span>
+<span class="sd">        ...     def construct(self, x, y):</span>
+<span class="sd">        ...         return self.op(x, y)</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; net = Net()</span>
+<span class="sd">        &gt;&gt;&gt; input_x = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)</span>
+<span class="sd">        &gt;&gt;&gt; input_y = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)</span>
+<span class="sd">        &gt;&gt;&gt; output = net(input_x, input_y)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        (Tensor(shape=[2, 2], dtype=Float32, value=</span>
+<span class="sd">        [[ 2.00000000e+00,  2.00000000e+00],</span>
+<span class="sd">         [ 2.00000000e+00,  2.00000000e+00]]),)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prim_to_check</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize CheckBprop&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prim_to_check</span> <span class="o">=</span> <span class="n">prim_to_check</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xshapes</span><span class="p">,</span> <span class="n">yshapes</span><span class="p">):</span>
+        <span class="n">tips</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;user defined method &#39;bprop&#39;&quot;</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;grads&#39;</span><span class="p">,</span> <span class="n">xshapes</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,),</span> <span class="n">tips</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;params&#39;</span><span class="p">,</span> <span class="n">yshapes</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,),</span> <span class="n">tips</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">xshapes</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">yshapes</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For </span><span class="si">{</span><span class="n">tips</span><span class="si">}</span><span class="s2"> the number of return values(gradients) should be equal to &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;the number of input arguments except &#39;out&#39; and &#39;dout&#39;, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;which is:</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">yshapes</span><span class="p">)</span><span class="si">}</span><span class="s2"> but got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">xshapes</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="n">checking_range</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">yshapes</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">checking_range</span><span class="p">):</span>
+            <span class="n">xshape</span> <span class="o">=</span> <span class="n">xshapes</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="n">yshape</span> <span class="o">=</span> <span class="n">yshapes</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">xshape</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">yshape</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">xshape</span> <span class="o">!=</span> <span class="n">yshape</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For </span><span class="si">{</span><span class="n">tips</span><span class="si">}</span><span class="s2">, the </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">th return value(gradient of the </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">th argument) &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;should have the same shape as the </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">th argument, &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;which is:</span><span class="si">{</span><span class="n">yshape</span><span class="si">}</span><span class="s2">, but got: </span><span class="si">{</span><span class="n">xshape</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">xshapes</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xdtypes</span><span class="p">,</span> <span class="n">ydtypes</span><span class="p">):</span>
+        <span class="n">tips</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;user defined method &#39;bprop&#39;&quot;</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;grads&#39;</span><span class="p">,</span> <span class="n">xdtypes</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,),</span> <span class="n">tips</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;params&#39;</span><span class="p">,</span> <span class="n">ydtypes</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,),</span> <span class="n">tips</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">xdtypes</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">ydtypes</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For </span><span class="si">{</span><span class="n">tips</span><span class="si">}</span><span class="s2">, the number of return values(gradients) should be equal to &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;the number of input arguments except &#39;out&#39; and &#39;dout&#39;, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;which is:</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ydtypes</span><span class="p">)</span><span class="si">}</span><span class="s2"> but got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">xdtypes</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="n">checking_range</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ydtypes</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">checking_range</span><span class="p">):</span>
+            <span class="n">xdtype</span> <span class="o">=</span> <span class="n">xdtypes</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="n">ydtype</span> <span class="o">=</span> <span class="n">ydtypes</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">xdtype</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">anything_type</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ydtype</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">anything_type</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ydtype</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">function_type</span><span class="p">):</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">xdtype</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">env_type_type</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For </span><span class="si">{</span><span class="n">tips</span><span class="si">}</span><span class="s2">, the </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">th return value(gradient of the </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">th argument) type &quot;</span>
+                                    <span class="sa">f</span><span class="s2">&quot;should be </span><span class="si">{</span><span class="n">mstype</span><span class="o">.</span><span class="n">env_type_type</span><span class="si">}</span><span class="s2">, but got </span><span class="si">{</span><span class="n">xdtype</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">xdtype</span> <span class="o">!=</span> <span class="n">ydtype</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For </span><span class="si">{</span><span class="n">tips</span><span class="si">}</span><span class="s2">, the </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">th return value(gradient of the </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">th argument) &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;should have the same dtype as the </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">th argument, &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;which is:</span><span class="si">{</span><span class="n">ydtype</span><span class="si">}</span><span class="s2">, but got: </span><span class="si">{</span><span class="n">xdtype</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">xdtypes</span></div>
+
+
+<span class="k">class</span> <span class="nc">ConfusionMatrix</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates the confusion matrix from labels and predictions.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_classes (int): The num of classes.</span>
+<span class="sd">        dtype (str): Data type of confusion matrix. Default: &#39;int32&#39;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **labels** (Tensor) - real labels, tensor of 1-D. the dtype must be non-negative Integer.</span>
+<span class="sd">        - **predictions** (Tensor) - the labels from prediction, tensor of 1-D.</span>
+<span class="sd">          the shape same as `labels` and the dtype must be non-negative Integer.</span>
+<span class="sd">        - **weights** (Tensor) - tensor of 1-D. the shape same as `predictions`.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, the confusion matrix, with shape (`num_classes`, `num_classes`).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `num_classes` is not an int.</span>
+<span class="sd">        TypeError: If `dtype` is not a str.</span>
+<span class="sd">        TypeError: If `labels`, `predictions` or weight` is not a Tensor.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; confusion_matrix = ops.ConfusionMatrix(4)</span>
+<span class="sd">        &gt;&gt;&gt; labels = Tensor([0, 1, 1, 3], mindspore.int32)</span>
+<span class="sd">        &gt;&gt;&gt; predictions = Tensor([1, 2, 1, 3], mindspore.int32)</span>
+<span class="sd">        &gt;&gt;&gt; output = confusion_matrix(labels, predictions)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [[0 1 0 0]</span>
+<span class="sd">         [0 1 1 0]</span>
+<span class="sd">         [0 0 0 0]</span>
+<span class="sd">         [0 0 0 1]]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;int32&quot;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize ConfusionMatrix.&quot;&quot;&quot;</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;num_classes&quot;</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">predictions</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s1">&#39;labels dimension&#39;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">),</span> <span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s1">&#39;labels shape&#39;</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="s1">&#39;predictions shape&#39;</span><span class="p">,</span> <span class="n">predictions</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s1">&#39;labels shape&#39;</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="s1">&#39;weights shape&#39;</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">ret</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ret</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">predictions</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_subclass</span><span class="p">(</span><span class="s1">&#39;labels&#39;</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">tensor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_subclass</span><span class="p">(</span><span class="s1">&#39;predictions&#39;</span><span class="p">,</span> <span class="n">predictions</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">tensor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">validator</span><span class="o">.</span><span class="n">check_subclass</span><span class="p">(</span><span class="s1">&#39;weights&#39;</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">tensor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">args</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;labels&quot;</span><span class="p">:</span> <span class="n">labels</span><span class="p">,</span> <span class="s2">&quot;predictions&quot;</span><span class="p">:</span> <span class="n">predictions</span><span class="p">}</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_tensors_dtypes_same_and_valid</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">number_type</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">labels</span>
+
+
+<div class="viewcode-block" id="PopulationCount"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.PopulationCount.html#mindspore.ops.PopulationCount">[docs]</a><span class="k">class</span> <span class="nc">PopulationCount</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates population count.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **input** (Tensor) -  The data type must be int16 or uint16.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, with the same shape as the input.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `input` is not a Tensor.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; population_count = ops.PopulationCount()</span>
+<span class="sd">        &gt;&gt;&gt; x_input = Tensor([0, 1, 3], mindspore.int16)</span>
+<span class="sd">        &gt;&gt;&gt; output = population_count(x_input)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [0 1 2]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">pass</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x_shape</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">x_shape</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x_dtype</span><span class="p">):</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="n">x_dtype</span><span class="p">,</span> <span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">int16</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">uint16</span><span class="p">,),</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">tensor_type</span><span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">Push</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Pushes the inputs of the corresponding optimizer to parameter server.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        optim_type (string): The optimizer type. Default: &#39;ApplyMomentum&#39;.</span>
+<span class="sd">        only_shape_indices (list): The indices of input of which only shape</span>
+<span class="sd">                                   will be pushed to parameter server. Default: None.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **optim_inputs** (tuple) - The inputs for this kind of optimizer.</span>
+<span class="sd">        - **optim_input_shapes** (tuple) - The shapes of the inputs.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, the key of the weight which needs to be updated.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">optim_type</span><span class="o">=</span><span class="s1">&#39;ApplyMomentum&#39;</span><span class="p">,</span> <span class="n">only_shape_indices</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Push&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;optim_inputs&#39;</span><span class="p">,</span> <span class="s1">&#39;optim_input_shapes&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;key&#39;</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_hidden&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="n">shapes</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="n">shapes</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">uint64</span>
+
+
+<span class="k">class</span> <span class="nc">Pull</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Pulls weight from parameter server.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **key** (Tensor) - The key of the weight.</span>
+<span class="sd">        - **weight** (Tensor) - The weight to be updated.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        None.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Pull&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;key&#39;</span><span class="p">,</span> <span class="s1">&#39;weight&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key_shape</span><span class="p">,</span> <span class="n">weight_shape</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key_dtype</span><span class="p">,</span> <span class="n">weight_dtype</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">PullWeight</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Pull weight by its names from server.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **weight** (Tensor) - The weight to be pulled.</span>
+<span class="sd">        - **name** (String) - The full name of the weight.</span>
+<span class="sd">        - **index** (Int) - The index of the weight.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        None.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize PullWeight&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;weight&#39;</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;index&quot;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">PushWeight</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Upload weight by its names to server.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **weight** (Tensor) - The weight to be uploaded.</span>
+<span class="sd">        - **name** (String) - The full name of the weight.</span>
+<span class="sd">        - **index** (Int) - The index of the weight.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        None.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize PushWeight&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;weight&quot;</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;index&quot;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;output&quot;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">ps_key</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">PushMetrics</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Push metrics like loss and accuracy for federated learning worker.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **loss** (Tensor) - The loss.</span>
+<span class="sd">        - **accuracy** (Tensor) - The accuracy.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        None.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize PushMetrics&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_mem&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;loss&quot;</span><span class="p">,</span> <span class="s2">&quot;accuracy&quot;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;result&quot;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loss</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loss</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">StartFLJob</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    StartFLJob for federated learning worker.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data_size</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;data_size&quot;</span><span class="p">,</span> <span class="n">data_size</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;result&quot;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">UpdateModel</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    UpdateModel for federated learning worker.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">encrypt_mode</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;side_effect_mem&#39;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;encrypt_mode&#39;</span><span class="p">,</span> <span class="n">encrypt_mode</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;weights&quot;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;result&quot;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">GetModel</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    GetModel for federated learning worker.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;side_effect_mem&#39;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;weights&quot;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;result&quot;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">ExchangeKeys</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Exchange pairwise public keys for federated learning worker.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;side_effect_mem&#39;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;result&quot;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">GetKeys</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get pairwise public keys for federated learning worker.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;side_effect_mem&#39;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;result&quot;</span><span class="p">])</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+
+
+<span class="k">class</span> <span class="nc">identity</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Makes a identify primitive, used for pynative mode.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Any) - identity input value.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        The same as input.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="c1"># Side effect will propagated from the first argument to return value.</span>
+    <span class="n">side_effect_propagate</span> <span class="o">=</span> <span class="mi">1</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize identity.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;side_effect_propagate&#39;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">x</span>
+
+
+<span class="k">class</span> <span class="nc">PyFunc</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Execute Python function.</span>
+
+<span class="sd">    `PyFunc` encapsulates Python functions as an operator which could be compiled into computation graph.</span>
+<span class="sd">    Unlike normal operators, it cannot be exported to MindIR as it is executed in current Python context.</span>
+<span class="sd">    As only the weights of the network is stored in the checkpoint, network include `PyFunc` could save</span>
+<span class="sd">    checkpoint and load to the network again, but will lose any Python function state.</span>
+
+<span class="sd">    .. warning::</span>
+<span class="sd">        This is an experimental prototype that is subject to change and/or deletion.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        fn (function): Python function which inputs and outputs should be Python built-in scalar or numpy ndarray.</span>
+<span class="sd">        in_types (list[:class:`mindspore.dtype`]): The type of the inputs.</span>
+<span class="sd">        in_shapes (list[tuple[int]]): The dimensionality of the inputs. An empty list represents a scalar, otherwise it</span>
+<span class="sd">                                      represent a numpy array.</span>
+<span class="sd">        out_types (list[:class:`mindspore.dtype`]): The type of the outputs.</span>
+<span class="sd">        out_shapes (list[tuple[int]]): The dimensionality of the outputs. An empty list represents a scalar, otherwise</span>
+<span class="sd">                                       it represent a numpy array.</span>
+<span class="sd">        stateful (bool): Whether the function is stateful or not.</span>
+<span class="sd">                         If True, the execution order is same with model definition.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **input_x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list</span>
+<span class="sd">          is made up of multiple tensors.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        tuple[Tensor], execution results Python functions.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: The Python function execution failed.</span>
+<span class="sd">        TypeError: The attributes(in_types/in_shapes/out_types/out_shapes) are inconsistent with Python function</span>
+<span class="sd">                   specifications.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; def func(x1, x2):</span>
+<span class="sd">        &gt;&gt;&gt;     return x1 + x2</span>
+<span class="sd">        &gt;&gt;&gt; x1 = Tensor(np.array([1, 2, 3]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; x2 = Tensor(np.array([1, 2, 3]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; op = P.PyFunc(func, [x1.dtype, x2.dtype], [x1.shape, x2.shape], [x1.dtype], [x1.dtype])</span>
+<span class="sd">        &gt;&gt;&gt; output = op((x1, x2))</span>
+<span class="sd">        &gt;&gt;&gt; print(output[0].asnumpy())</span>
+<span class="sd">        [2. 4. 6.]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fn</span><span class="p">,</span> <span class="n">in_types</span><span class="p">,</span> <span class="n">in_shapes</span><span class="p">,</span> <span class="n">out_types</span><span class="p">,</span> <span class="n">out_shapes</span><span class="p">,</span> <span class="n">stateful</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">PyFunc</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+        <span class="n">add_pyfunc</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">fn</span><span class="p">),</span> <span class="n">fn</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;fn_id&#39;</span><span class="p">,</span> <span class="nb">id</span><span class="p">(</span><span class="n">fn</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;in_types&#39;</span><span class="p">,</span> <span class="n">in_types</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;in_shapes&#39;</span><span class="p">,</span> <span class="n">in_shapes</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;out_types&#39;</span><span class="p">,</span> <span class="n">out_types</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;out_shapes&#39;</span><span class="p">,</span> <span class="n">out_shapes</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;in_types&quot;</span><span class="p">,</span> <span class="n">in_types</span><span class="p">,</span> <span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;in_shapes&quot;</span><span class="p">,</span> <span class="n">in_shapes</span><span class="p">,</span> <span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;in_types length&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">in_types</span><span class="p">),</span> <span class="s2">&quot;in_shapes length&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">in_shapes</span><span class="p">),</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;out_types&quot;</span><span class="p">,</span> <span class="n">out_types</span><span class="p">,</span> <span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;out_shapes&quot;</span><span class="p">,</span> <span class="n">out_shapes</span><span class="p">,</span> <span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;out_types length&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">out_types</span><span class="p">),</span> <span class="s2">&quot;out_shapes length&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">out_shapes</span><span class="p">),</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;side_effect_io&quot;</span><span class="p">,</span> <span class="n">stateful</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;primitive_target&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">)</span>
+        <span class="n">fake_output</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">single_scalar_output</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">out_types</span><span class="p">:</span>
+            <span class="n">fake_output</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">out_shapes</span><span class="p">:</span>
+            <span class="n">single_scalar_output</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;fake_output&quot;</span><span class="p">,</span> <span class="n">fake_output</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;single_scalar_output&quot;</span><span class="p">,</span> <span class="n">single_scalar_output</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">infer_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">out_shapes</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">out_shapes</span><span class="p">)</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The function output are empty tuple. Add a placeholder instead. &quot;</span>
+                       <span class="s2">&quot;Do not use it as it could be any uninitialized data.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">((</span><span class="mi">1</span><span class="p">,),)</span>
+
+    <span class="k">def</span> <span class="nf">infer_dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">out_shapes</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">out_types</span><span class="p">)</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The function output are empty tuple. Add a placeholder instead. &quot;</span>
+                       <span class="s2">&quot;Do not use it as it could be any uninitialized data.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,)</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

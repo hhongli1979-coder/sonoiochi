@@ -1,0 +1,508 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.audio.utils &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.dataset.audio.utils</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.dataset.audio.utils</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ==============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Enum for audio ops.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">enum</span> <span class="kn">import</span> <span class="n">Enum</span>
+
+<span class="kn">import</span> <span class="nn">mindspore._c_dataengine</span> <span class="k">as</span> <span class="nn">cde</span>
+<span class="kn">from</span> <span class="nn">mindspore.dataset.core.validator_helpers</span> <span class="kn">import</span> <span class="n">check_non_negative_float32</span><span class="p">,</span> <span class="n">check_non_negative_int32</span><span class="p">,</span> \
+    <span class="n">check_pos_float32</span><span class="p">,</span> <span class="n">check_pos_int32</span><span class="p">,</span> <span class="n">type_check</span>
+
+
+<span class="k">class</span> <span class="nc">BorderType</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Padding Mode, BorderType Type.</span>
+
+<span class="sd">    Possible enumeration values are: BorderType.CONSTANT, BorderType.EDGE, BorderType.REFLECT, BorderType.SYMMETRIC.</span>
+
+<span class="sd">    - BorderType.CONSTANT: means it fills the border with constant values.</span>
+<span class="sd">    - BorderType.EDGE: means it pads with the last value on the edge.</span>
+<span class="sd">    - BorderType.REFLECT: means it reflects the values on the edge omitting the last value of edge.</span>
+<span class="sd">    - BorderType.SYMMETRIC: means it reflects the values on the edge repeating the last value of edge.</span>
+
+<span class="sd">    Note: This class derived from class str to support json serializable.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">CONSTANT</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;constant&quot;</span>
+    <span class="n">EDGE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;edge&quot;</span>
+    <span class="n">REFLECT</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;reflect&quot;</span>
+    <span class="n">SYMMETRIC</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;symmetric&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">DensityFunction</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Density Functions.</span>
+
+<span class="sd">    Possible enumeration values are: DensityFunction.TPDF, DensityFunction.RPDF,</span>
+<span class="sd">    DensityFunction.GPDF.</span>
+
+<span class="sd">    - DensityFunction.TPDF: means triangular probability density function.</span>
+<span class="sd">    - DensityFunction.RPDF: means rectangular probability density function.</span>
+<span class="sd">    - DensityFunction.GPDF: means gaussian probability density function.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">TPDF</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;TPDF&quot;</span>
+    <span class="n">RPDF</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;RPDF&quot;</span>
+    <span class="n">GPDF</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;GPDF&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">FadeShape</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Fade Shapes.</span>
+
+<span class="sd">    Possible enumeration values are: FadeShape.QUARTER_SINE, FadeShape.HALF_SINE, FadeShape.LINEAR,</span>
+<span class="sd">    FadeShape.LOGARITHMIC, FadeShape.EXPONENTIAL.</span>
+
+<span class="sd">    - FadeShape.QUARTER_SINE: means the fade shape is quarter_sine mode.</span>
+<span class="sd">    - FadeShape.HALF_SINE: means the fade shape is half_sine mode.</span>
+<span class="sd">    - FadeShape.LINEAR: means the fade shape is linear mode.</span>
+<span class="sd">    - FadeShape.LOGARITHMIC: means the fade shape is logarithmic mode.</span>
+<span class="sd">    - FadeShape.EXPONENTIAL: means the fade shape is exponential mode.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">QUARTER_SINE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;quarter_sine&quot;</span>
+    <span class="n">HALF_SINE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;half_sine&quot;</span>
+    <span class="n">LINEAR</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;linear&quot;</span>
+    <span class="n">LOGARITHMIC</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;logarithmic&quot;</span>
+    <span class="n">EXPONENTIAL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;exponential&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">GainType</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;&quot;</span>
+<span class="sd">    Gain Types.</span>
+
+<span class="sd">    Possible enumeration values are: GainType.AMPLITUDE, GainType.POWER, GainType.DB.</span>
+
+<span class="sd">    - GainType.AMPLITUDE: means input gain type is amplitude.</span>
+<span class="sd">    - GainType.POWER: means input gain type is power.</span>
+<span class="sd">    - GainType.DB: means input gain type is decibel.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">AMPLITUDE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;amplitude&quot;</span>
+    <span class="n">POWER</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;power&quot;</span>
+    <span class="n">DB</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;db&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">Interpolation</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Interpolation Type.</span>
+
+<span class="sd">    Possible enumeration values are: Interpolation.LINEAR, Interpolation.QUADRATIC.</span>
+
+<span class="sd">    - Interpolation.LINEAR: means input interpolation type is linear.</span>
+<span class="sd">    - Interpolation.QUADRATIC: means input interpolation type is quadratic.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">LINEAR</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;linear&quot;</span>
+    <span class="n">QUADRATIC</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;quadratic&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">MelType</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Mel Types.</span>
+
+<span class="sd">    Possible enumeration values are: MelType.HTK, MelType.SLANEY.</span>
+
+<span class="sd">    - MelType.NONE: scale the input data with htk.</span>
+<span class="sd">    - MelType.ORTHO: scale the input data with slaney.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">HTK</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;htk&quot;</span>
+    <span class="n">SLANEY</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;slaney&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">Modulation</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Modulation Type.</span>
+
+<span class="sd">    Possible enumeration values are: Modulation.SINUSOIDAL, Modulation.TRIANGULAR.</span>
+
+<span class="sd">    - Modulation.SINUSOIDAL: means input modulation type is sinusoidal.</span>
+<span class="sd">    - Modulation.TRIANGULAR: means input modulation type is triangular.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">SINUSOIDAL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;sinusoidal&quot;</span>
+    <span class="n">TRIANGULAR</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;triangular&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">NormMode</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Norm Types.</span>
+
+<span class="sd">    Possible enumeration values are: NormMode.ORTHO, NormMode.NONE.</span>
+
+<span class="sd">    - NormMode.ORTHO: means the mode of input audio is ortho.</span>
+<span class="sd">    - NormMode.NONE: means the mode of input audio is none.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">ORTHO</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;ortho&quot;</span>
+    <span class="n">NONE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;none&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">NormType</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Norm Types.</span>
+
+<span class="sd">    Possible enumeration values are: NormType.SLANEY, NormType.NONE.</span>
+
+<span class="sd">    - NormType.SLANEY: norm the input data with slaney.</span>
+<span class="sd">    - NormType.NONE: norm the input data with none.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">SLANEY</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;slaney&quot;</span>
+    <span class="n">NONE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;none&quot;</span>
+
+
+<div class="viewcode-block" id="ScaleType"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.utils.ScaleType.html#mindspore.dataset.audio.utils.ScaleType">[docs]</a><span class="k">class</span> <span class="nc">ScaleType</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Scale Types.</span>
+
+<span class="sd">    Possible enumeration values are: ScaleType.POWER, ScaleType.MAGNITUDE.</span>
+
+<span class="sd">    - ScaleType.POWER: means the scale of input audio is power.</span>
+<span class="sd">    - ScaleType.MAGNITUDE: means the scale of input audio is magnitude.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">POWER</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;power&quot;</span>
+    <span class="n">MAGNITUDE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;magnitude&quot;</span></div>
+
+
+<span class="k">class</span> <span class="nc">WindowType</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Window Function types,</span>
+
+<span class="sd">    Possible enumeration values are: WindowType.BARTLETT, WindowType.BLACKMAN, WindowType.HAMMING, WindowType.HANN,</span>
+<span class="sd">    WindowType.KAISER.</span>
+
+<span class="sd">    - WindowType.BARTLETT: means the type of window function is Bartlett.</span>
+<span class="sd">    - WindowType.BLACKMAN: means the type of window function is Blackman.</span>
+<span class="sd">    - WindowType.HAMMING: means the type of window function is Hamming.</span>
+<span class="sd">    - WindowType.HANN: means the type of window function is Hann.</span>
+<span class="sd">    - WindowType.KAISER: means the type of window function is Kaiser, currently not supported on macOS.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">BARTLETT</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;bartlett&quot;</span>
+    <span class="n">BLACKMAN</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;blackman&quot;</span>
+    <span class="n">HAMMING</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;hamming&quot;</span>
+    <span class="n">HANN</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;hann&quot;</span>
+    <span class="n">KAISER</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;kaiser&quot;</span>
+
+
+<span class="n">DE_C_NORM_MODE</span> <span class="o">=</span> <span class="p">{</span><span class="n">NormMode</span><span class="o">.</span><span class="n">ORTHO</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">NormMode</span><span class="o">.</span><span class="n">DE_NORM_MODE_ORTHO</span><span class="p">,</span>
+                  <span class="n">NormMode</span><span class="o">.</span><span class="n">NONE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">NormMode</span><span class="o">.</span><span class="n">DE_NORM_MODE_NONE</span><span class="p">}</span>
+
+
+<span class="k">def</span> <span class="nf">create_dct</span><span class="p">(</span><span class="n">n_mfcc</span><span class="p">,</span> <span class="n">n_mels</span><span class="p">,</span> <span class="n">norm</span><span class="o">=</span><span class="n">NormMode</span><span class="o">.</span><span class="n">NONE</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Create a DCT transformation matrix with shape (n_mels, n_mfcc), normalized depending on norm.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        n_mfcc (int): Number of mfc coefficients to retain, the value must be greater than 0.</span>
+<span class="sd">        n_mels (int): Number of mel filterbanks, the value must be greater than 0.</span>
+<span class="sd">        norm (NormMode): Normalization mode, can be NormMode.NONE or NormMode.ORTHO (default=NormMode.NONE).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        numpy.ndarray, the transformation matrix, to be right-multiplied to row-wise data of size (n_mels, n_mfcc).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.audio import create_dct, NormMode</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; dct = create_dct(100, 200, NormMode.NONE)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_mfcc</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;n_mfcc with value </span><span class="si">{0}</span><span class="s2"> is not of type </span><span class="si">{1}</span><span class="s2">, but got </span><span class="si">{2}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+            <span class="n">n_mfcc</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">n_mfcc</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_mels</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;n_mels with value </span><span class="si">{0}</span><span class="s2"> is not of type </span><span class="si">{1}</span><span class="s2">, but got </span><span class="si">{2}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+            <span class="n">n_mels</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">n_mels</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">norm</span><span class="p">,</span> <span class="n">NormMode</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;norm with value </span><span class="si">{0}</span><span class="s2"> is not of type </span><span class="si">{1}</span><span class="s2">, but got </span><span class="si">{2}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+            <span class="n">norm</span><span class="p">,</span> <span class="n">NormMode</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">norm</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="n">n_mfcc</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;n_mfcc must be greater than 0, but got </span><span class="si">{0}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">n_mfcc</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">n_mels</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;n_mels must be greater than 0, but got </span><span class="si">{0}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">n_mels</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">create_dct</span><span class="p">(</span><span class="n">n_mfcc</span><span class="p">,</span> <span class="n">n_mels</span><span class="p">,</span> <span class="n">DE_C_NORM_MODE</span><span class="p">[</span><span class="n">norm</span><span class="p">])</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span>
+
+
+<span class="n">DE_C_MEL_TYPE</span> <span class="o">=</span> <span class="p">{</span><span class="n">MelType</span><span class="o">.</span><span class="n">HTK</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">MelType</span><span class="o">.</span><span class="n">DE_MEL_TYPE_HTK</span><span class="p">,</span>
+                 <span class="n">MelType</span><span class="o">.</span><span class="n">SLANEY</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">MelType</span><span class="o">.</span><span class="n">DE_MEL_TYPE_SLANEY</span><span class="p">}</span>
+
+<span class="n">DE_C_NORM_TYPE</span> <span class="o">=</span> <span class="p">{</span><span class="n">NormType</span><span class="o">.</span><span class="n">SLANEY</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">NormType</span><span class="o">.</span><span class="n">DE_NORM_TYPE_SLANEY</span><span class="p">,</span>
+                  <span class="n">NormType</span><span class="o">.</span><span class="n">NONE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">NormType</span><span class="o">.</span><span class="n">DE_NORM_TYPE_NONE</span><span class="p">}</span>
+
+
+<span class="k">def</span> <span class="nf">melscale_fbanks</span><span class="p">(</span><span class="n">n_freqs</span><span class="p">,</span> <span class="n">f_min</span><span class="p">,</span> <span class="n">f_max</span><span class="p">,</span> <span class="n">n_mels</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">norm</span><span class="o">=</span><span class="n">NormType</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span> <span class="n">mel_type</span><span class="o">=</span><span class="n">MelType</span><span class="o">.</span><span class="n">HTK</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Create a frequency transformation matrix with shape (n_freqs, n_mels).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        n_freqs (int): Number of frequency.</span>
+<span class="sd">        f_min (float): Minimum of frequency in Hz.</span>
+<span class="sd">        f_max (float): Maximum of frequency in Hz.</span>
+<span class="sd">        n_mels (int): Number of mel filterbanks.</span>
+<span class="sd">        sample_rate (int): Sample rate.</span>
+<span class="sd">        norm (NormType, optional): Norm to use, can be NormType.NONE or NormType.SLANEY (Default: NormType.NONE).</span>
+<span class="sd">        mel_type (MelType, optional): Scale to use, can be MelType.HTK or MelType.SLANEY (Default: NormType.SLANEY).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        numpy.ndarray, the frequency transformation matrix.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.audio import melscale_fbanks</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; fbanks = melscale_fbanks(n_freqs=4096, f_min=0, f_max=8000, n_mels=40, sample_rate=16000)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">type_check</span><span class="p">(</span><span class="n">n_freqs</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,),</span> <span class="s2">&quot;n_freqs&quot;</span><span class="p">)</span>
+    <span class="n">check_non_negative_int32</span><span class="p">(</span><span class="n">n_freqs</span><span class="p">,</span> <span class="s2">&quot;n_freqs&quot;</span><span class="p">)</span>
+
+    <span class="n">type_check</span><span class="p">(</span><span class="n">f_min</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,),</span> <span class="s2">&quot;f_min&quot;</span><span class="p">)</span>
+    <span class="n">check_non_negative_float32</span><span class="p">(</span><span class="n">f_min</span><span class="p">,</span> <span class="s2">&quot;f_min&quot;</span><span class="p">)</span>
+
+    <span class="n">type_check</span><span class="p">(</span><span class="n">f_max</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,),</span> <span class="s2">&quot;f_max&quot;</span><span class="p">)</span>
+    <span class="n">check_pos_float32</span><span class="p">(</span><span class="n">f_max</span><span class="p">,</span> <span class="s2">&quot;f_max&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">f_min</span> <span class="o">&gt;</span> <span class="n">f_max</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">&quot;Input f_min should be no more than f_max, but got f_min: </span><span class="si">{0}</span><span class="s2"> and f_max: </span><span class="si">{1}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">f_min</span><span class="p">,</span> <span class="n">f_max</span><span class="p">))</span>
+
+    <span class="n">type_check</span><span class="p">(</span><span class="n">n_mels</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,),</span> <span class="s2">&quot;n_mels&quot;</span><span class="p">)</span>
+    <span class="n">check_pos_int32</span><span class="p">(</span><span class="n">n_mels</span><span class="p">,</span> <span class="s2">&quot;n_mels&quot;</span><span class="p">)</span>
+
+    <span class="n">type_check</span><span class="p">(</span><span class="n">sample_rate</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,),</span> <span class="s2">&quot;sample_rate&quot;</span><span class="p">)</span>
+    <span class="n">check_pos_int32</span><span class="p">(</span><span class="n">sample_rate</span><span class="p">,</span> <span class="s2">&quot;sample_rate&quot;</span><span class="p">)</span>
+
+    <span class="n">type_check</span><span class="p">(</span><span class="n">norm</span><span class="p">,</span> <span class="p">(</span><span class="n">NormType</span><span class="p">,),</span> <span class="s2">&quot;norm&quot;</span><span class="p">)</span>
+    <span class="n">type_check</span><span class="p">(</span><span class="n">mel_type</span><span class="p">,</span> <span class="p">(</span><span class="n">MelType</span><span class="p">,),</span> <span class="s2">&quot;mel_type&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">melscale_fbanks</span><span class="p">(</span><span class="n">n_freqs</span><span class="p">,</span> <span class="n">f_min</span><span class="p">,</span> <span class="n">f_max</span><span class="p">,</span> <span class="n">n_mels</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">DE_C_NORM_TYPE</span><span class="p">[</span><span class="n">norm</span><span class="p">],</span>
+                               <span class="n">DE_C_MEL_TYPE</span><span class="p">[</span><span class="n">mel_type</span><span class="p">])</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

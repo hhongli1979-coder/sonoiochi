@@ -1,0 +1,684 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.ops.operations.image_ops &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.ops.operations.image_ops</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.ops.operations.image_ops</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+
+<span class="sd">&quot;&quot;&quot;image_ops&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">...</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">..._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">..._checkparam</span> <span class="kn">import</span> <span class="n">Rel</span>
+<span class="kn">from</span> <span class="nn">...common</span> <span class="kn">import</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="kn">from</span> <span class="nn">..primitive</span> <span class="kn">import</span> <span class="n">PrimitiveWithInfer</span><span class="p">,</span> <span class="n">prim_attr_register</span><span class="p">,</span> <span class="n">Primitive</span>
+
+
+<span class="k">class</span> <span class="nc">AdjustHue</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Adjust hue of RGB images.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        This is a convenience method that converts an RGB image to float</span>
+<span class="sd">        representation, converts it to HSV, adds an offset to the</span>
+<span class="sd">        hue channel, converts back to RGB and then back to the original</span>
+<span class="sd">        data type. If several adjustments are chained it is advisable to minimize</span>
+<span class="sd">        the number of redundant conversions.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **image** (Tensor): RGB image or images. The size of the last dimension must be 3.</span>
+<span class="sd">          the dtype is float16 or float32.  At least 3-D.</span>
+<span class="sd">        - **delta** (Tensor): How much to add to the hue channel, the dtype is float32. Must be 0-D.</span>
+
+<span class="sd">    Output:</span>
+<span class="sd">        Adjusted image(s), same shape and dtype as `image`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If neither `image` nor `delta` is a tensor.</span>
+<span class="sd">        TypeError: If the dtype of image not float16 or float32.</span>
+<span class="sd">        TypeError: If the dtype of delta not float32.</span>
+<span class="sd">        ValueError: If image have at less than 3 dimensions.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">         &gt;&gt;&gt; class AdjustHue(nn.Cell):</span>
+<span class="sd">         ...   def __init__(self):</span>
+<span class="sd">         ...     super(AdjustHue, self).__init__()</span>
+<span class="sd">         ...     self.adjustHue = P.AdjustHue()</span>
+<span class="sd">         ...   def construct(self, image, delta):</span>
+<span class="sd">         ...     return self.adjustHue(image, delta)</span>
+<span class="sd">         ...</span>
+<span class="sd">         &gt;&gt;&gt; image = np.array([[[1, 2, 3], [4, 5, 6]],</span>
+<span class="sd">         ...                   [[7, 8, 9], [10, 11, 12]],</span>
+<span class="sd">         ...                   [[13, 14, 15], [16, 17, 18]]]).astype(np.float32)</span>
+<span class="sd">         &gt;&gt;&gt; delta = 0.2</span>
+<span class="sd">         &gt;&gt;&gt; adjust_hue = AdjustHue()</span>
+<span class="sd">         &gt;&gt;&gt; output = adjust_hue(Tensor(image), Tensor(delta))</span>
+<span class="sd">         &gt;&gt;&gt; print(&quot;output&quot;, output)</span>
+<span class="sd">         output [[[ 2.3999996  1.         3.       ]</span>
+<span class="sd">                  [ 5.3999996  4.         6.       ]]</span>
+<span class="sd">                 [[ 8.4        7.         9.       ]</span>
+<span class="sd">                  [11.4       10.        12.       ]]</span>
+<span class="sd">                 [[14.4       13.        15.       ]</span>
+<span class="sd">                  [17.4       16.        18.       ]]]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize AdjustHue&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;images&#39;</span><span class="p">,</span> <span class="s1">&#39;delta&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;y&#39;</span><span class="p">])</span>
+
+
+<div class="viewcode-block" id="CropAndResize"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.CropAndResize.html#mindspore.ops.CropAndResize">[docs]</a><span class="k">class</span> <span class="nc">CropAndResize</span><span class="p">(</span><span class="n">PrimitiveWithInfer</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Extracts crops from the input image tensor and resizes them.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        In case that the output shape depends on crop_size, the crop_size must be constant.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        method (str): An optional string that specifies the sampling method for resizing.</span>
+<span class="sd">            It can be &quot;bilinear&quot;, &quot;nearest&quot; or &quot;bilinear_v2&quot;. The option &quot;bilinear&quot; stands for standard bilinear</span>
+<span class="sd">            interpolation algorithm, while &quot;bilinear_v2&quot; may result in better result in some cases. Default: &quot;bilinear&quot;</span>
+<span class="sd">        extrapolation_value (float): An optional float value used extrapolation, if applicable. Default: 0.0.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - The input image must be a 4-D tensor of shape [batch, image_height, image_width, depth].</span>
+<span class="sd">          Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.</span>
+<span class="sd">        - **boxes** (Tensor) - A 2-D tensor of shape [num_boxes, 4].</span>
+<span class="sd">          The i-th row of the tensor specifies the coordinates of a box in the box_ind[i] image</span>
+<span class="sd">          and is specified in normalized coordinates [y1, x1, y2, x2]. A normalized coordinate value of y is mapped to</span>
+<span class="sd">          the image coordinate at y * (image_height - 1), so as the [0, 1] interval of normalized image height is</span>
+<span class="sd">          mapped to [0, image_height - 1] in image height coordinates. We do allow y1 &gt; y2, in which case the sampled</span>
+<span class="sd">          crop is an up-down flipped version of the original image. The width dimension is treated similarly.</span>
+<span class="sd">          Normalized coordinates outside the [0, 1] range are allowed, in which case we use extrapolation_value to</span>
+<span class="sd">          extrapolate the input image values. Types allowed: float32.</span>
+<span class="sd">        - **box_index** (Tensor) - A 1-D tensor of shape [num_boxes] with int32 values in [0, batch).</span>
+<span class="sd">          The value of box_ind[i] specifies the image that the i-th box refers to. Types allowed: int32.</span>
+<span class="sd">        - **crop_size** (Tuple[int]) - A tuple of two int32 elements: (crop_height, crop_width).</span>
+<span class="sd">          Only constant value is allowed. All cropped image patches are resized to this size.</span>
+<span class="sd">          The aspect ratio of the image content is not preserved. Both crop_height and crop_width need to be positive.</span>
+<span class="sd">    Outputs:</span>
+<span class="sd">        A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth] with type: float32.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `method` is not a str.</span>
+<span class="sd">        TypeError: If `extrapolation_value` is not a float.</span>
+<span class="sd">        ValueError: If `method` is not one of &#39;bilinear&#39;, &#39;nearest&#39;, &#39;bilinear_v2&#39;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; class CropAndResizeNet(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self, crop_size):</span>
+<span class="sd">        ...         super(CropAndResizeNet, self).__init__()</span>
+<span class="sd">        ...         self.crop_and_resize = ops.CropAndResize()</span>
+<span class="sd">        ...         self.crop_size = crop_size</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x, boxes, box_index):</span>
+<span class="sd">        ...         return self.crop_and_resize(x, boxes, box_index, self.crop_size)</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; BATCH_SIZE = 1</span>
+<span class="sd">        &gt;&gt;&gt; NUM_BOXES = 5</span>
+<span class="sd">        &gt;&gt;&gt; IMAGE_HEIGHT = 256</span>
+<span class="sd">        &gt;&gt;&gt; IMAGE_WIDTH = 256</span>
+<span class="sd">        &gt;&gt;&gt; CHANNELS = 3</span>
+<span class="sd">        &gt;&gt;&gt; image = np.random.normal(size=[BATCH_SIZE, IMAGE_HEIGHT, IMAGE_WIDTH, CHANNELS]).astype(np.float32)</span>
+<span class="sd">        &gt;&gt;&gt; boxes = np.random.uniform(size=[NUM_BOXES, 4]).astype(np.float32)</span>
+<span class="sd">        &gt;&gt;&gt; box_index = np.random.uniform(size=[NUM_BOXES], low=0, high=BATCH_SIZE).astype(np.int32)</span>
+<span class="sd">        &gt;&gt;&gt; crop_size = (24, 24)</span>
+<span class="sd">        &gt;&gt;&gt; crop_and_resize = CropAndResizeNet(crop_size=crop_size)</span>
+<span class="sd">        &gt;&gt;&gt; output = crop_and_resize(Tensor(image), Tensor(boxes), Tensor(box_index))</span>
+<span class="sd">        &gt;&gt;&gt; print(output.shape)</span>
+<span class="sd">        (5, 24, 24, 3)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">&quot;bilinear&quot;</span><span class="p">,</span> <span class="n">extrapolation_value</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize CropAndResize&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;boxes&#39;</span><span class="p">,</span> <span class="s1">&#39;box_index&#39;</span><span class="p">,</span> <span class="s1">&#39;crop_size&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;y&#39;</span><span class="p">])</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;method&quot;</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;bilinear&quot;</span><span class="p">,</span> <span class="s2">&quot;nearest&quot;</span><span class="p">,</span> <span class="s2">&quot;bilinear_v2&quot;</span><span class="p">],</span> <span class="s2">&quot;method&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="n">method</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;extrapolation_value&quot;</span><span class="p">,</span> <span class="n">extrapolation_value</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">extrapolation_value</span> <span class="o">=</span> <span class="n">extrapolation_value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_ge</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_ge&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__infer__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">boxes</span><span class="p">,</span> <span class="n">box_index</span><span class="p">,</span> <span class="n">crop_size</span><span class="p">):</span>
+        <span class="c1"># get shape</span>
+        <span class="n">x_shape</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">])</span>
+        <span class="n">boxes_shape</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">boxes</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">])</span>
+        <span class="n">box_index_shape</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">box_index</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">])</span>
+        <span class="c1"># get value</span>
+        <span class="k">if</span> <span class="n">crop_size</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;, the &#39;crop_size&#39; cannot be None, but got </span><span class="si">{</span><span class="n">crop_size</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="n">crop_size_value</span> <span class="o">=</span> <span class="n">crop_size</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span>
+        <span class="c1"># get dtype</span>
+        <span class="n">x_dtype</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="s1">&#39;dtype&#39;</span><span class="p">]</span>
+        <span class="n">boxes_dtype</span> <span class="o">=</span> <span class="n">boxes</span><span class="p">[</span><span class="s1">&#39;dtype&#39;</span><span class="p">]</span>
+        <span class="n">box_index_dtype</span> <span class="o">=</span> <span class="n">box_index</span><span class="p">[</span><span class="s1">&#39;dtype&#39;</span><span class="p">]</span>
+        <span class="n">crop_size_dtype</span> <span class="o">=</span> <span class="n">crop_size</span><span class="p">[</span><span class="s1">&#39;dtype&#39;</span><span class="p">]</span>
+        <span class="c1"># check dytpe</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="n">x_dtype</span><span class="p">,</span>
+                                           <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">int8</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int16</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float16</span><span class="p">,</span>
+                                            <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">uint8</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">uint16</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;boxes&quot;</span><span class="p">,</span> <span class="n">boxes_dtype</span><span class="p">,</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_tensor_dtype_valid</span><span class="p">(</span><span class="s2">&quot;box_index&quot;</span><span class="p">,</span> <span class="n">box_index_dtype</span><span class="p">,</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;crop_size&quot;</span><span class="p">,</span> <span class="n">crop_size_value</span><span class="p">,</span> <span class="p">[</span><span class="nb">tuple</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="c1"># check input shape rank</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;x rank&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">x_shape</span><span class="p">),</span> <span class="s2">&quot;expected&quot;</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;boxes rank&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">boxes_shape</span><span class="p">),</span> <span class="s2">&quot;expected&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;box_index rank&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">box_index_shape</span><span class="p">),</span> <span class="s2">&quot;expected&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;crop_size size&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">crop_size_value</span><span class="p">),</span> <span class="s2">&quot;expected&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;boxes dim_0&quot;</span><span class="p">,</span> <span class="n">boxes_shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;box_index dim_0&quot;</span><span class="p">,</span> <span class="n">box_index_shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;boxes dim_1&quot;</span><span class="p">,</span> <span class="n">boxes_shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;expected&quot;</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">EQ</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="c1"># check crop_size_value</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;crop_height&quot;</span><span class="p">,</span> <span class="n">crop_size_value</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;minimum&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GT</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;crop_width&quot;</span><span class="p">,</span> <span class="n">crop_size_value</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;minimum&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GT</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="c1"># check crop_size element type</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;crop_height dtype&quot;</span><span class="p">,</span> <span class="n">crop_size_dtype</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;expected&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int64</span><span class="p">],</span> <span class="n">Rel</span><span class="o">.</span><span class="n">IN</span><span class="p">,</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s2">&quot;crop_width dtype&quot;</span><span class="p">,</span> <span class="n">crop_size_dtype</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;expected&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int64</span><span class="p">],</span> <span class="n">Rel</span><span class="o">.</span><span class="n">IN</span><span class="p">,</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+        <span class="n">num_boxes</span> <span class="o">=</span> <span class="n">boxes_shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">crop_height</span> <span class="o">=</span> <span class="n">crop_size_value</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">crop_width</span> <span class="o">=</span> <span class="n">crop_size_value</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">depth</span> <span class="o">=</span> <span class="n">x_shape</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span>
+        <span class="n">out_shape</span> <span class="o">=</span> <span class="p">(</span><span class="n">num_boxes</span><span class="p">,</span> <span class="n">crop_height</span><span class="p">,</span> <span class="n">crop_width</span><span class="p">,</span> <span class="n">depth</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_ge</span><span class="p">:</span>
+            <span class="n">out_shape</span> <span class="o">=</span> <span class="p">(</span><span class="n">num_boxes</span><span class="p">,</span> <span class="n">x_shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">crop_height</span><span class="p">,</span> <span class="n">crop_width</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s1">&#39;shape&#39;</span><span class="p">:</span> <span class="n">out_shape</span><span class="p">,</span>
+                <span class="s1">&#39;dtype&#39;</span><span class="p">:</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+                <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span></div>
+
+
+<span class="k">class</span> <span class="nc">NonMaxSuppressionV3</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Greedily selects a subset of bounding boxes in descending order of score.</span>
+
+<span class="sd">    .. warning::</span>
+<span class="sd">        When input &quot;max_output_size&quot; is negative, it will be treated as 0.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        This algorithm is agnostic to where the origin is in the coordinate system.</span>
+<span class="sd">        This algorithm is invariant to orthogonal transformations and translations of the coordinate system;</span>
+<span class="sd">        thus translating or reflections of the coordinate system result in the same boxes being</span>
+<span class="sd">        selected by the algorithm.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **boxes** (Tensor) - A 2-D Tensor of shape [num_boxes, 4].</span>
+<span class="sd">        - **scores** (Tensor) - A 1-D Tensor of shape [num_boxes] representing a single score</span>
+<span class="sd">          corresponding to each box (each row of boxes), the num_boxes of &quot;scores&quot; must be equal to</span>
+<span class="sd">          the num_boxes of &quot;boxes&quot;.</span>
+<span class="sd">        - **max_output_size** (Union[Tensor, Number.Int]) - A scalar integer Tensor representing the maximum</span>
+<span class="sd">          number of boxes to be selected by non max suppression.</span>
+<span class="sd">        - **iou_threshold** (Union[Tensor, Number.Float]) - A 0-D float tensor representing the threshold for</span>
+<span class="sd">          deciding whether boxes overlap too much with respect to IOU, and iou_threshold must be equal or greater</span>
+<span class="sd">          than 0 and be equal or smaller than 1.</span>
+<span class="sd">        - **score_threshold** (Union[Tensor, Number.Float]) - A 0-D float tensor representing the threshold for</span>
+<span class="sd">          deciding when to remove boxes based on score.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        A 1-D integer Tensor of shape [M] representing the selected indices from the boxes tensor,</span>
+<span class="sd">        where M &lt;= max_output_size.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If the dtype of `boxes` and `scores` is different.</span>
+<span class="sd">        TypeError: If the dtype of `iou_threshold` and `score_threshold` is different.</span>
+<span class="sd">        TypeError: If `boxes` is not tensor or its dtype is not float16 or float32.</span>
+<span class="sd">        TypeEroor: If `scores` is not tensor or its dtype is not float16 or float32.</span>
+<span class="sd">        TypeError: If `max_output_size` is not tensor or scalar.If `max_output_size` is not int32 or int64.</span>
+<span class="sd">        TypeError: If `iou_threshold` is not tensor or scalar. If its type is not float16 or float32.</span>
+<span class="sd">        TypeError: If `score_threshold` is not tensor or scalar. If its type is not float16 or float32.</span>
+<span class="sd">        ValueError: If the size of shape of `boxes` is not 2 or the second value of its shape is not 4.</span>
+<span class="sd">        ValueError: If the size of shape of `scores` is not 1.</span>
+<span class="sd">        ValueError: If each of the size of shape of `max_output_size`, `iou_threshold`, `score_threshold` is not 0.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; boxes = Tensor(np.array([[1, 2, 3, 4], [1, 3, 3, 4], [1, 3, 4, 4],</span>
+<span class="sd">        ...                          [1, 1, 4, 4], [1, 1, 3, 4]]), mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; scores = Tensor(np.array([0.4, 0.5, 0.72, 0.9, 0.45]), mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; max_output_size = Tensor(5, mstype.int32)</span>
+<span class="sd">        &gt;&gt;&gt; iou_threshold = Tensor(0.5, mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; score_threshold = Tensor(0, mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; nonmaxsuppression = ops.NonMaxSuppressionV3()</span>
+<span class="sd">        &gt;&gt;&gt; output = nonmaxsuppression(boxes, scores, max_output_size, iou_threshold, score_threshold)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [3 2 0]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize NonMaxSuppressionV3&quot;&quot;&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">HSVToRGB</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert one or more images from HSV to RGB. The format of the image(s) should be NHWC.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - The input image must be a 4-D tensor of shape [batch, image_height, image_width, channel].</span>
+<span class="sd">          Number of channel must be 3.</span>
+<span class="sd">          Types allowed: float16, float32, float64.</span>
+<span class="sd">    Outputs:</span>
+<span class="sd">        A 4-D tensor of shape [batch, image_height, image_width, channel] with same type of input.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `x` is not a Tensor.</span>
+<span class="sd">        TypeError: If the dtype of `x` is not float16, float32, float64.</span>
+<span class="sd">        ValueError: If rank of the `x` is not equal to 4.</span>
+<span class="sd">        ValueError: If the last dimension of `x` is not equal to 3.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; image = np.array([0.5, 0.5, 0.5]).astype(np.float32).reshape([1, 1, 1, 3])</span>
+<span class="sd">        &gt;&gt;&gt; hsv_to_rgb = P.HSVToRGB()</span>
+<span class="sd">        &gt;&gt;&gt; output = hsv_to_rgb(Tensor(image))</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [[[[0.25 0.5  0.5 ]]]]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">pass</span>
+
+
+<span class="k">class</span> <span class="nc">CropAndResizeGradBoxes</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Computes the gradient of the CropAndResize op with respect to the input boxes tensor.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        Input images and grads must be a 4-D tensor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        method (str): A string specifying the interpolation method. Only &quot;bilinear&quot; is supported for now.</span>
+<span class="sd">            Default: &quot;bilinear&quot;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **grads** (Tensor) - A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth].</span>
+<span class="sd">          The format must be NHWC. Types allowed: float32.</span>
+<span class="sd">        - **images** (Tensor) - A 4-D tensor of shape [batch, image_height, image_width, depth].</span>
+<span class="sd">          The format must be NHWC. Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.</span>
+<span class="sd">          Both image_height and image_width need to be positive.</span>
+<span class="sd">        - **boxes** (Tensor) - A 2-D tensor of shape [num_boxes, 4].</span>
+<span class="sd">          The i-th row of the tensor specifies the coordinates of a box in the box_index[i] image</span>
+<span class="sd">          and is specified in normalized coordinates [y1, x1, y2, x2]. A normalized coordinate value of y is mapped to</span>
+<span class="sd">          the image coordinate at y * (image_height - 1), so as the [0, 1] interval of normalized image height is</span>
+<span class="sd">          mapped to [0, image_height - 1] in image height coordinates. We do allow y1 &gt; y2, in which case the sampled</span>
+<span class="sd">          crop is an up-down flipped version of the original image. The width dimension is treated similarly.</span>
+<span class="sd">          Normalized coordinates outside the [0, 1] range are allowed, in which case we use extrapolation_value to</span>
+<span class="sd">          extrapolate the input image values. Types allowed: float32.</span>
+<span class="sd">        - **box_index** (Tensor) - A 1-D tensor of shape [num_boxes] with int32 values in [0, batch).</span>
+<span class="sd">          The value of box_index[i] specifies the image that the i-th box refers to. Types allowed: int32.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        A 2-D tensor of shape [num_boxes, 4] with type: float32.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `method` is not a str.</span>
+<span class="sd">        TypeError: If `grads` is not tensor or its dtype is not float32.</span>
+<span class="sd">        TypeError: If `images` is not tensor or its dtype is incorrect.</span>
+<span class="sd">        TypeError: If `boxes` is not tensor or its dtype is not float32.</span>
+<span class="sd">        TypeError: If `box_index` is not tensor or its dtype is not int32.</span>
+<span class="sd">        ValueError: If `method` is not &#39;bilinear&#39;.</span>
+<span class="sd">        ValueError: If the size of `grads` tensor shape is not equal to 4.</span>
+<span class="sd">        ValueError: If the size of `images` tensor shape is not equal to 4.</span>
+<span class="sd">        ValueError: If the value of image_height or image_width of `image` tensor shape is not positive.</span>
+<span class="sd">        ValueError: If the size of `boxes` tensor shape is not equal to 2.</span>
+<span class="sd">        ValueError: If the length of the second dimension of `boxes` is not equal to 4.</span>
+<span class="sd">        ValueError: If the size of `box_index` tensor shape is not equal to 1.</span>
+<span class="sd">        ValueError: If the length of `box_index` is not equal to num_boxes.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; crop_and_resize_grad_boxes = ops.CropAndResizeGradBoxes(method = &quot;bilinear&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; grads = Tensor(np.array([[[[2.0], [5.0]], [[1.0], [4.0]]]]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; image = Tensor(np.array([[[[9.0], [5.0], [2.0], [1.0]],</span>
+<span class="sd">        ...                           [[6.0], [1.0], [9.0], [7.0]],</span>
+<span class="sd">        ...                           [[6.0], [0.0], [2.0], [9.0]],</span>
+<span class="sd">        ...                           [[1.0], [2.0], [6.0], [7.0]]]]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; boxes = Tensor(np.array([[0.3, 0.8, 0.3, 0.8]]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; box_index = Tensor(np.array([0]), mindspore.int32)</span>
+<span class="sd">        &gt;&gt;&gt; output = crop_and_resize_grad_boxes(grads, image, boxes, box_index)</span>
+<span class="sd">        &gt;&gt;&gt; print(output.asnumpy())</span>
+<span class="sd">        [138.6,-17.1,99.0,-51.300003]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">&quot;bilinear&quot;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize CropAndResizeGradBoxes&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">init_prim_io_names</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;grads&#39;</span><span class="p">,</span> <span class="s1">&#39;images&#39;</span><span class="p">,</span> <span class="s1">&#39;boxes&#39;</span><span class="p">,</span> <span class="s1">&#39;box_index&#39;</span><span class="p">],</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;y&#39;</span><span class="p">])</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;method&quot;</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;bilinear&quot;</span><span class="p">],</span> <span class="s2">&quot;method&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="n">method</span>
+
+<div class="viewcode-block" id="CombinedNonMaxSuppression"><a class="viewcode-back" href="../../../../api_python/ops/mindspore.ops.CombinedNonMaxSuppression.html#mindspore.ops.CombinedNonMaxSuppression">[docs]</a><span class="k">class</span> <span class="nc">CombinedNonMaxSuppression</span><span class="p">(</span><span class="n">Primitive</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Greedily selects a subset of bounding boxes in descending order of score.</span>
+
+<span class="sd">    .. warning::</span>
+<span class="sd">        When input &quot;max_output_size&quot; is negative, it will be treated as 0.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        This algorithm is agnostic to where the origin is in the coordinate system.</span>
+<span class="sd">        This algorithm is invariant to orthogonal transformations and translations of the coordinate system;</span>
+<span class="sd">        The output of this operation is the final boxes,</span>
+<span class="sd">        scores and classes tensor returned after performing non_max_suppression.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **boxes** (Tensor) - A Tensor of type float32 and shape (batch_size, num_boxes, x, 4).</span>
+<span class="sd">         If x is 1, otherwise the same box shall be used for all classes,</span>
+<span class="sd">         if x is equal to the number of classes, class-specific cells shall be used.</span>
+
+<span class="sd">        - **scores** (Tensor) - A Tensor of type float32 and shape (batch_size, num_boxes, num_classes)</span>
+<span class="sd">          representing a single score corresponding to each box (each row of boxes).</span>
+
+<span class="sd">        - **max_output_size_per_class** (Tensor) - A 0-D Tensor of type int32, indicates the maximum number of boxes</span>
+<span class="sd">          by non max suppression per class.</span>
+
+<span class="sd">        - **max_total_size** (Tensor) - A 0-D Tensor of type int32 indicates the maximum number of boxes</span>
+<span class="sd">          retained over all classes.</span>
+
+<span class="sd">        - **iou_threshold**  (Tensor) - A 0-D float32 tensor representing the threshold for deciding</span>
+<span class="sd">          whether boxes overlap too much with respect to IOU.</span>
+
+<span class="sd">        - **score_threshold** (Tensor) - A 0-D float32 tensor representing the threshold for deciding when to remove</span>
+<span class="sd">          boxes.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        - **nmsed_boxes** - A Tensor of float32 with shape of (batch_size, num_detection, 4). Where num_detection is</span>
+<span class="sd">          equal to max_total_size if pad_per_class is false, otherwise it is equal to the minimum of max_total_size</span>
+<span class="sd">          and the product of max_output_size_per_class and num_class. It contains the non-max suppressed boxes.</span>
+<span class="sd">        - **nmsed_scores** - A Tensor of float32 with shape of (batch_size, num_detection), which contains</span>
+<span class="sd">          the classes for the boxes.</span>
+<span class="sd">        - **nmsed_classes** - A Tensor of float32 with shape of (batch_size, num_detection), which contains</span>
+<span class="sd">          the scores for the boxes.</span>
+<span class="sd">        - **valid_detections** - A Tensor of int32 (batch_size,), which indicates</span>
+<span class="sd">          the number of valid detections per batch item.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If the dtype of `boxes` `scores` `iou_threshold` `score threshold` are not float32.</span>
+<span class="sd">        TypeError: If the dtype of `max_output_size_per_class` and `max_total_size` are not int32.</span>
+<span class="sd">        ValueError: If `boxes` is not 4D.</span>
+<span class="sd">        ValueError: If `max_output_size_per_class`, `max_total_size`, `iou_threshold` and `score threshold` are not 0D.</span>
+<span class="sd">        ValueError: If shape[0] of `boxes` is not same with the shape[0] of `scores`.</span>
+<span class="sd">        ValueError: If `scores` is not 3D.</span>
+<span class="sd">        ValueError: If shape[1] of `boxes` is not same with the shape[1] of `scores`.</span>
+<span class="sd">        ValueError: If shape[2] of `boxes` is not same with the shape[2] of `scores` or 1.</span>
+<span class="sd">        ValueError: If shape[3] of `boxes` is not equal to 4.</span>
+<span class="sd">        ValueError: If `max_total_size` &lt; 0.</span>
+<span class="sd">        ValueError: If `iou_threshold` not in [0, 1].</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend````CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; boxes = Tensor(np.array([[[[200, 100, 150, 100]], \</span>
+<span class="sd">                                      [[220, 120, 150, 100]], \</span>
+<span class="sd">                                      [[190, 110, 150, 100]], \</span>
+<span class="sd">                                      [[210, 112, 150, 100]]]])).astype(&#39;float32&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; scores = Tensor(np.array([[[0.2000, 0.7000, 0.1000],[0.1000, 0.8000, 0.1000],[0.3000, 0.6000, 0.1000], \</span>
+<span class="sd">                                       [0.0500, 0.9000, 0.0500]]])).astype(&#39;float32&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; max_output_size_per_class = Tensor(4, mstype.int32)</span>
+<span class="sd">        &gt;&gt;&gt; max_total_size = Tensor(1, mstype.int32)</span>
+<span class="sd">        &gt;&gt;&gt; iou_threshold = Tensor(0.2, mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; score_threshold = Tensor(0.2, mstype.float32)</span>
+<span class="sd">        &gt;&gt;&gt; net = P.CombinedNonMaxSuppression()</span>
+<span class="sd">        &gt;&gt;&gt; out = net(boxes, scores, max_output_size_per_class, max_total_size, iou_threshold, score_threshold)</span>
+<span class="sd">        &gt;&gt;&gt; print(out)</span>
+<span class="sd">        [[[1., 1., 1., 1.]]], [[0.9]], [[1.]], [1]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@prim_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pad_per_class</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">clip_boxes</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize CombinedNonMaxSuppression&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;cust_aicpu&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;max_length&quot;</span><span class="p">,</span> <span class="mi">10000</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad_per_class</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;pad_per_class&quot;</span><span class="p">,</span> <span class="n">pad_per_class</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;pad_per_class&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_per_class</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clip_boxes</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;clip_boxes&quot;</span><span class="p">,</span> <span class="n">clip_boxes</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s1">&#39;clip_boxes&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_boxes</span><span class="p">)</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>
