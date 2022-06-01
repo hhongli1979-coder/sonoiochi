@@ -1410,8 +1410,17 @@ def test_setitem():
         df[0] = pandas.Series(np.random.rand(100))
         return df
 
+    def test_setitem_column_wise_series_ms(df):
+        df[0] = ms_pd.Series(np.random.rand(100))
+        return df
+
+
     def test_setitem_column_wise_dataframe(df):
         df[0] = pandas.DataFrame(np.random.rand(100, 1))
+        return df
+    
+    def test_setitem_column_wise_dataframe_ms(df):
+        df[0] = ms_pd.DataFrame(np.random.rand(100, 1))
         return df
 
     def test_setitem_new_column(df):
@@ -1433,17 +1442,24 @@ def test_setitem():
     def test_setitem_to_const(df):
         df["C"] = 1
         return df
+    
+    def test_setitem_to_const_new_column(df):
+        df['new'] = 1
+        return df
 
     TESTUTIL.compare(test_setitem_column_wise_small, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_setitem_column_wise_ndarray, create_fn=TESTUTIL.create_df_array)
     TESTUTIL.compare(test_setitem_column_wise_series, create_fn=TESTUTIL.create_df_array)
+    TESTUTIL.compare(test_setitem_column_wise_series_ms, create_fn=TESTUTIL.create_df_array)
     TESTUTIL.compare(test_setitem_column_wise_dataframe, create_fn=TESTUTIL.create_df_array)
+    TESTUTIL.compare(test_setitem_column_wise_dataframe_ms, create_fn=TESTUTIL.create_df_array)
     TESTUTIL.compare(test_setitem_new_column, create_fn=TESTUTIL.create_df_array)
     TESTUTIL.compare(test_setitem_series, create_fn=TESTUTIL.create_series_range)
     TESTUTIL.compare(test_setitem_series, create_fn=TESTUTIL.create_series_unique)
     TESTUTIL.compare(test_setitem_element_wise, create_fn=TESTUTIL.create_df_array)
     TESTUTIL.compare(test_setitem_to_series)
     TESTUTIL.compare(test_setitem_to_const)
+    TESTUTIL.compare(test_setitem_to_const_new_column)
 
 
 def test_copy():
