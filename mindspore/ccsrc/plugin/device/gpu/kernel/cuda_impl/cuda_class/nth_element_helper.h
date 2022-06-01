@@ -123,6 +123,10 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
                                        "cudaMemcpyAsync input_n failed");
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaDeviceSynchronize(), "cudaDeviceSyncFailed - NthElement");
 
+    if (input_n < 0 || input_n >= static_cast<int>(input_shape_.back())) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of input n must be in [0, input.shape[-1]), "
+                        << "but got " << input_n << ".";
+    }
     int outer_size = 1;
     for (int i = 0; i < static_cast<int>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];
