@@ -2263,6 +2263,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
 
     Raises:
+        TypeError: If `input_x` and `segment_ids` is not an Tensor.
         TypeError: If `num_segments` is not an int.
         ValueError: If length of shape of `segment_ids` is less than 1.
 
@@ -2287,62 +2288,8 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize UnsortedSegmentSum"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
-
-    def __infer__(self, x, segment_ids, num_segments):
-        x_type = x['dtype']
-        x_shp = x['shape']
-        validator.check_subclass("input_x", x_type, mstype.tensor, self.name)
-        validator.check_value_type("x_shape", x_shp, [list], self.name)
-        x_shp_len = len(x_shp)
-        validator.check_positive_int(x_shp_len, "rank of input_x", self.name)
-        segment_ids_shp = segment_ids['shape']
-        segment_ids_type = segment_ids['dtype']
-        validator.check_subclass("segment_ids", segment_ids_type, mstype.tensor, self.name)
-        validator.check_value_type("segment_ids", segment_ids_shp, [list], self.name)
-        segment_ids_shp_len = len(segment_ids_shp)
-        validator.check_positive_int(segment_ids_shp_len, "rank of segment_ids", self.name)
-        validator.check(f'rank of input_x', len(x_shp),
-                        'rank of segments_id', len(segment_ids_shp), Rel.GE, self.name)
-        if -1 not in x_shp and -1 not in segment_ids_shp:
-            # only validate when both shapes fully known
-            for i, value in enumerate(segment_ids_shp):
-                validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
-        num_segments_v = num_segments['value']
-        num_segments_type = num_segments['dtype']
-        validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
-        if isinstance(num_segments_type, type(mstype.tensor)):
-            validator.check_tensor_dtype_valid("num_segments", num_segments_type, [mstype.int32, mstype.int64],
-                                               self.name)
-            shp = [-1]
-        else:
-            validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-            validator.check_positive_int(num_segments_v, "num_segments", self.name)
-            shp = [num_segments_v]
-
-        shp += x_shp[segment_ids_shp_len:]
-        if "max_value" in num_segments and "min_value" in num_segments:
-            output_max_shape = list(num_segments['max_value'])
-            output_min_shape = list(num_segments['min_value'])
-        else:
-            output_max_shape = [num_segments_v]
-            output_min_shape = [num_segments_v]
-            if num_segments_v is None:
-                output_max_shape = []
-                output_min_shape = []
-        if 'max_shape' in x and 'min_shape' in x:
-            max_output_incoming = x['max_shape']
-            min_output_incoming = x['min_shape']
-        else:
-            max_output_incoming = x_shp
-            min_output_incoming = x_shp
-        output_max_shape += max_output_incoming[segment_ids_shp_len:]
-        output_min_shape += min_output_incoming[segment_ids_shp_len:]
-        return {'shape': shp,
-                'max_shape': output_max_shape,
-                'min_shape': output_min_shape,
-                'dtype': mstype.tensor_type(x_type.element_type()),
-                'value': None}
 
 
 class UnsortedSegmentMin(PrimitiveWithCheck):
@@ -2545,7 +2492,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
         validator.check_positive_int(num_segments_v, "num_segments", self.name)
 
 
-class UnsortedSegmentProd(PrimitiveWithInfer):
+class UnsortedSegmentProd(Primitive):
     """
     Computes the product of a tensor along segments.
 
@@ -2565,6 +2512,7 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
         Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
 
     Raises:
+        TypeError: If `input_x` and `segment_ids` is not an Tensor.
         TypeError: If `num_segments` is not an int.
         ValueError: If length of shape of `segment_ids` is not equal to 1.
 
@@ -2585,30 +2533,8 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize UnsortedSegmentProd"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
-
-    def __infer__(self, x, segment_ids, num_segments):
-        x_type = x['dtype']
-        x_shape = x['shape']
-        segment_ids_shape = segment_ids['shape']
-        validator.check_subclass("input_x", x_type, mstype.tensor, self.name)
-        validator.check_value_type("x_shape", x_shape, [list], self.name)
-        valid_type = [mstype.float16, mstype.float32, mstype.int32]
-        validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
-        validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32], self.name)
-        validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
-        validator.check(f'first shape of input_x', x_shape[0],
-                        'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
-        num_segments_v = num_segments['value']
-        validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-        validator.check_positive_int(num_segments_v, "num_segments", self.name)
-        segment_ids_shape_len = len(segment_ids_shape)
-        out_shape = [num_segments_v]
-        out_shape += x_shape[segment_ids_shape_len:]
-        out = {'shape': out_shape,
-               'dtype': mstype.tensor_type(x_type.element_type()),
-               'value': None}
-        return out
 
 
 class Concat(PrimitiveWithInfer):

@@ -25,8 +25,5 @@
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
-namespace ops {
-MIND_API_OPERATOR_IMPL(UnsortedSegmentSum, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameUnsortedSegmentSum, UnsortedSegmentSum);
-}  // namespace ops
+namespace ops {}  // namespace ops
 }  // namespace mindspore

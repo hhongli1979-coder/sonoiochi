@@ -21,6 +21,7 @@
 #include "ops/unsorted_segment_max.h"
 #include "ops/unsorted_segment_min.h"
 #include "ops/unsorted_segment_prod.h"
+#include "ops/unsorted_segment_sum.h"
 
 namespace mindspore {
 namespace ops {
@@ -35,6 +36,10 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
   MS_EXCEPTION_IF_NULL(segment_ids_shape_ptr);
   auto num_segments_shape_ptr = input_args[kInputIndex2]->BuildShape();
   MS_EXCEPTION_IF_NULL(num_segments_shape_ptr);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  auto ids_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  (void)CheckAndConvertUtils::CheckInteger("input_x shape size", SizeToLong(x_shape.size()), kGreaterThan, 0,
+                                           prim_name);
 
   auto num_segments = input_args[kInputIndex2]->cast<abstract::AbstractScalarPtr>();
   int64_t num_segments_value = 0;
@@ -60,9 +65,6 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
     MS_EXCEPTION(TypeError) << "For '" << prim_name
                             << "', num_segments value must be greater than 0, but got: " << num_segments_value << ".";
   }
-
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  auto ids_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
 
   for (auto ids_shape_value : ids_shape) {
     if (ids_shape_value < 0) {
@@ -102,18 +104,8 @@ TypePtr UnsortedSegmentArithmeticInferType(const PrimitivePtr &primitive,
     MS_EXCEPTION(TypeError) << "For '" << prim_name
                             << "', segment_ids must be a tensor, but got: " << ids_ptr->ToString() << ".";
   }
-  std::set<TypePtr> ids_type_set = {kInt32, kInt64};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("segment_ids type", ids_ptr, ids_type_set, prim_name);
-
-  /* check num_segments */
-  auto num_ptr = input_args[kInputIndex1]->BuildType();
-  MS_EXCEPTION_IF_NULL(num_ptr);
-  if (!num_ptr->isa<TensorType>()) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name
-                            << "', num_segments must be a tensor, but got: " << num_ptr->ToString() << ".";
-  }
-  std::set<TypePtr> num_type_set = {kInt32, kInt64};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("num_segments type", num_ptr, num_type_set, prim_name);
+  const std::set<TypePtr> valid_segment_ids_types = {kInt32, kInt64};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("segment_ids type", ids_ptr, valid_segment_ids_types, prim_name);
 
   /* check input_x */
   auto in_type_ptr = input_args[kInputIndex0]->BuildType();
@@ -122,16 +114,17 @@ TypePtr UnsortedSegmentArithmeticInferType(const PrimitivePtr &primitive,
     MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a tensor, but got: " << in_type_ptr->ToString()
                             << ".";
   }
-  std::set<TypePtr> in_type_set = {kFloat16, kFloat32, kInt32};
-  return CheckAndConvertUtils::CheckTensorTypeValid("x", in_type_ptr, in_type_set, prim_name);
+  return CheckAndConvertUtils::CheckSubClass("x", in_type_ptr, {kTensorType}, prim_name);
 }
 }  // namespace
 
 AbstractBasePtr UnsortedSegmentArithmeticInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t kInputNum = 3;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputIndex3, primitive->name());
   auto infer_type = UnsortedSegmentArithmeticInferType(primitive, input_args);
   auto infer_shape = UnsortedSegmentArithmeticInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
@@ -140,6 +133,7 @@ AbstractBasePtr UnsortedSegmentArithmeticInfer(const abstract::AnalysisEnginePtr
 MIND_API_OPERATOR_IMPL(UnsortedSegmentMax, BaseOperator);
 MIND_API_OPERATOR_IMPL(UnsortedSegmentMin, BaseOperator);
 MIND_API_OPERATOR_IMPL(UnsortedSegmentProd, BaseOperator);
+MIND_API_OPERATOR_IMPL(UnsortedSegmentSum, BaseOperator);
 
 REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentMax, prim::kPrimUnsortedSegmentMax, UnsortedSegmentArithmeticInfer, nullptr,
                              true);
@@ -147,5 +141,7 @@ REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentMin, prim::kPrimUnsortedSegmentMin, 
                              true);
 REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentProd, prim::kPrimUnsortedSegmentProd, UnsortedSegmentArithmeticInfer,
                              nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentSum, prim::kPrimUnsortedSegmentSum, UnsortedSegmentArithmeticInfer, nullptr,
+                             true);
 }  // namespace ops
 }  // namespace mindspore
