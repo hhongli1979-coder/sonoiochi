@@ -47,7 +47,6 @@ __forceinline__ __device__ void SumTreeInsert(SumTree *tree, size_t idx, float p
   size_t parent = idx >> 1;
   while (parent >= kRootIdx) {
     size_t left_child = parent << 1;
-    // TODO(WilfChen): Different thead may rewrite same node parallel since indices maybe repeat.
     tree[parent].sum = tree[left_child].sum + tree[left_child + 1].sum;
     tree[parent].min = min(tree[left_child].min, tree[left_child + 1].min);
     parent >>= 1;
