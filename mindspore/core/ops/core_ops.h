@@ -102,6 +102,7 @@ constexpr auto kBernoulli = "Bernoulli";
 constexpr auto kCross = "Cross";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kSparseSegmentMean = "SparseSegmentMean";
+constexpr auto kMatrixLogarithm = "MatrixLogarithm";
 
 // Arrays
 constexpr auto kSegmentMax = "SegmentMax";
