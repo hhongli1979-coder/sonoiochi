@@ -141,7 +141,7 @@ int ApplyProximalAdagradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   }
 
   input_elements_ =
-    std::accumulate(var_shape.begin() + (batch_size_ - 1), var_shape.end(), batch_size_, std::multiplies<int64_t>());
+    std::accumulate(var_shape.begin() + (batch_size_ - 1), var_shape.end(), 1, std::multiplies<int64_t>());
   return ret;
 }
 
@@ -151,35 +151,30 @@ bool ApplyProximalAdagradCpuKernelMod::Launch(const std::vector<kernel::AddressP
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kApplyProximalAdagradInputsNum, kernel_name_);
   auto var = reinterpret_cast<float *>(inputs[kVarIndex]->addr);
   auto accum = reinterpret_cast<float *>(inputs[kAccIndex]->addr);
-  auto lr = reinterpret_cast<float *>(inputs[kLRIndex]->addr)[0];
-  auto l1 = reinterpret_cast<float *>(inputs[kL1Index]->addr)[0];
-  auto l2 = reinterpret_cast<float *>(inputs[kL2Index]->addr)[0];
+  auto lr = reinterpret_cast<float *>(inputs[kLRIndex]->addr);
+  auto l1 = reinterpret_cast<float *>(inputs[kL1Index]->addr);
+  auto l2 = reinterpret_cast<float *>(inputs[kL2Index]->addr);
   auto grad = reinterpret_cast<float *>(inputs[kGradIndex]->addr);
 
   for (int64_t b = 0; b < batch_size_; b++) {
-    auto offset = b * input_elements_;
-    var = var + offset;
-    accum = accum + offset;
-    grad = grad + offset;
-    lr = lr + b;
-    l1 = l1 + b;
-    l2 = l2 + b;
-
     size_t i = 0;
-    MS_SIMD_RUN_NO_SCALAR(ApplyProximalAdagradCalc, input_elements_, var, accum, lr, l1, l2, grad);
+    MS_SIMD_RUN_NO_SCALAR(ApplyProximalAdagradCalc, input_elements_, var, accum, lr[b], l1[b], l2[b], grad);
 
     for (; i < input_elements_; ++i) {
       accum[i] += grad[i] * grad[i];
-      auto learning_rate = lr / std::sqrt(accum[i]);
+      auto learning_rate = lr[b] / std::sqrt(accum[i]);
       auto prox_v = var[i];
       prox_v -= grad[i] * learning_rate;
 
       if (l1 > 0) {
-        var[i] = sinf(prox_v) * std::fmax(std::fabs(prox_v) - learning_rate * l1, 0.0) / (1 + l2 * learning_rate);
+        var[i] = sinf(prox_v) * std::fmax(std::fabs(prox_v) - learning_rate * l1[b], 0.0) / (1 + l2[b] * learning_rate);
       } else {
-        var[i] = prox_v / (1 + l2 * learning_rate);
+        var[i] = prox_v / (1 + l2[b] * learning_rate);
       }
     }
+    var = var + input_elements_;
+    accum = accum + input_elements_;
+    grad = grad + input_elements_;
   }
   return true;
 }
