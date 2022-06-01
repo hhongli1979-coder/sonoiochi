@@ -452,11 +452,14 @@ void Tensor::DecRefCount() {
   if (this->IsConst() || this->IsGraphInput()) {
     return;
   }
+  auto data_ptr = this->data_;
   int tensor_ref_count = --ref_count_;
   if (tensor_ref_count <= 0) {
     FreeData(false);
-  } else if (allocator_ != nullptr) {
-    (void)allocator_->DecRefCount(this->data_, 1);
+  } else if ((allocator_ != nullptr) && (data_ptr != nullptr)) {
+    if (allocator_->DecRefCount(data_ptr, 1) <= 0) {
+      allocator_->Free(data_ptr);
+    }
   }
 }
 
