@@ -1122,7 +1122,9 @@ class DataFrame(PlanOpMixin):
             duplicates = index[index.duplicated()].unique()
             raise ValueError(f"Index has duplicate keys: {duplicates}")
 
-        if not inplace:
+        if inplace:
+            self.backend_frame = output_dataframe.backend_frame
+        else:
             return output_dataframe
 
     def squeeze(self, axis=None):
