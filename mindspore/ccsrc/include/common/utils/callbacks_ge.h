@@ -21,8 +21,8 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "include/transform/graph_ir/types.h"
-#include "include/transform/graph_ir/util.h"
+#include "include/transform/graph_ir/ascend/types.h"
+#include "include/transform/graph_ir/ascend/util.h"
 #include "ir/tensor.h"
 #include "include/common/visible.h"
 

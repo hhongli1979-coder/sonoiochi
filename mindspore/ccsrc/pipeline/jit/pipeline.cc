@@ -83,7 +83,7 @@
 #ifdef ENABLE_D
 #include "pipeline/jit/pipeline_ge.h"
 #include "include/transform/graph_ir/convert.h"
-#include "include/transform/graph_ir/df_graph_manager.h"
+#include "include/transform/graph_ir/ascend/df_graph_manager.h"
 #include "include/transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"

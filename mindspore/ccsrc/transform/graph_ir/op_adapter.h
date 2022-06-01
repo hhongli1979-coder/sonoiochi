@@ -25,6 +25,7 @@
 #include "transform/graph_ir/op_adapter_util.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "include/common/utils/utils.h"
+
 namespace mindspore {
 namespace transform {
 class OpAdapterImpl {
@@ -62,44 +63,46 @@ class OpAdapterImpl {
     MS_EXCEPTION_IF_NULL(name_counts_);
     MS_EXCEPTION_IF_NULL(adpt_);
   }
-  ~OpAdapterImpl() {}
-  bool IsCustomOp(const OperatorPtr &op);
+  virtual ~OpAdapterImpl() {}
+  bool IsCustomOp(const BaseOpPtr &op);
+  Status GenerateCustomOpInputMap(const BaseOpPtr &op, const PrimitivePtr &prim);
+  Status GenerateCustomOpOutputMap(const BaseOpPtr &op, const PrimitivePtr &prim);
+  BaseOpPtr GenerateCustomOp(const AnfNodePtr anf);
   std::string GetCustomOpType(const PrimitivePtr &prim) const;
-  Status GenerateCustomOpInputMap(const CusOperatorPtr &op, const PrimitivePtr &prim);
-  Status GenerateCustomOpOutputMap(const CusOperatorPtr &op, const PrimitivePtr &prim);
-  OperatorPtr GenerateCustomOp(const AnfNodePtr anf);
-  Status SetOpSubgraphFunc(const OperatorPtr &op, const std::shared_ptr<std::vector<DfGraph>> &subgraphs);
-  Status SetOpSubgraphFunc(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<DfGraph>> &branches);
-  Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OperatorPtr &input);
-  Status SetNormalOpInput(const OperatorPtr &op, int index, const OperatorPtr &input);
-  int setInput(const OperatorPtr &op, int index, const OperatorPtr &input);
-  Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OutHandler &handle);
-  Status SetNormalOpInput(const OperatorPtr &op, int index, const OutHandler &handle);
-  int setInput(const OperatorPtr &op, int index, const OutHandler &handle);
-  int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
-  OutHandler getOutput(const OperatorPtr &op, int index);
-  OutHandler getCustomOutput(const OperatorPtr &op, int index);
-  OutHandler getNormalOutput(const OperatorPtr &op, int index);
-  Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+  Status SetOpSubgraphFunc(const BaseOpPtr &op, int index, const std::shared_ptr<std::vector<BaseGraphPtr>> &branches);
+  Status SetOpSubgraphFunc(const BaseOpPtr &op, const std::shared_ptr<std::vector<BaseGraphPtr>> &branches);
+  Status SetCustomOpInput(const BaseOpPtr &op, int index, const BaseOpPtr &input);
+  Status SetNormalOpInput(const BaseOpPtr &op, int index, const BaseOpPtr &input);
+  Status SetCustomOpInput(const BaseOpPtr &op, int index, const OutHandler &handle);
+  Status SetNormalOpInput(const BaseOpPtr &op, int index, const OutHandler &handle);
+  OutHandler GetOutput(const BaseOpPtr &op, int index);
+  OutHandler GetCustomOutput(const BaseOpPtr &op, int index);
+  OutHandler GetNormalOutput(const BaseOpPtr &op, int index);
+  Status UpdateSingleOutputDesc(const BaseOpPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const std::string &format);
-  size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op);
-  std::shared_ptr<GeTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
-                                                 const std::string &format);
-  Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                               const std::string &format);
-  std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format);
-  void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr &node, const std::string format);
-  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format);
-  void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node);
-  void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                        const AnfNodePtr &node);
-  int setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value);
-  int SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim);
-  int SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim);
-  int setAttr(const OperatorPtr &op, const PrimitivePtr &prim);
-  int setAttr(const OperatorPtr &op, const AnfNodePtr &node);
 
- private:
+  size_t GetCustomOpOutputSize(const BaseOpPtr &cus_op);
+  std::shared_ptr<BaseTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
+                                                   const std::string &format);
+
+  Status UpdateMultiOutputDesc(const BaseOpPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+                               const std::string &format);
+  std::shared_ptr<BaseTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format);
+  void UpdateNormalOpInputDesc(const BaseOpPtr &op, const AnfNodePtr &node, const std::string format);
+  void UpdateCustomOpInputDesc(const BaseOpPtr &op, const AnfNodePtr &node, const std::string format);
+  void UpdateInputDesc(const BaseOpPtr &op, const AnfNodePtr &node);
+  void UpdateOutputDesc(const BaseOpPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+                        const AnfNodePtr &node);
+  int SetInput(const BaseOpPtr &op, int index, const BaseOpPtr &input);
+  int SetInput(const BaseOpPtr &op, int index, const OutHandler &handle);
+  int SetInput(const BaseOpPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
+  int SetCustomOpAttr(const BaseOpPtr &op, const PrimitivePtr &prim);
+  int SetNormalOpAttr(const BaseOpPtr &op, const PrimitivePtr &prim);
+  int SetAttr(const BaseOpPtr &op, const std::string &attr_key, const ValuePtr &attr_value);
+  int SetAttr(const BaseOpPtr &op, const PrimitivePtr &prim);
+  int SetAttr(const BaseOpPtr &op, const AnfNodePtr &node);
+
+ protected:
   const mindspore::HashMap<int, InputDesc> &input_map_;
   const mindspore::HashMap<int, DynInputDesc> &dyn_input_map_;
   const mindspore::HashMap<int, OutputDesc> &output_map_;
@@ -116,10 +119,17 @@ class OpAdapterImpl {
   BaseOpAdapter *const adpt_;
 };
 
-template <typename T>
+/*
+ * K: all op's base class. if op has not base class, K is real op class
+ * L: real op class
+ * U: op adapter impl for different chip
+ * */
+template <typename K, typename T, typename U>
 class OpAdapter : public BaseOpAdapter {
  public:
+  using OpBaseType = K;
   using OpType = T;
+  using OpAdapterImpl = U;
   OpAdapter()
       : impl_(std::make_shared<OpAdapterImpl>(input_map_, dyn_input_map_, output_map_, dyn_output_map_, subgraph_map_,
                                               dyn_subgraph_map_, attr_map_, enum_map_, input_attr_map_, &cus_input_map_,
@@ -135,45 +145,45 @@ class OpAdapter : public BaseOpAdapter {
   }
   ~OpAdapter() override {}
 
-  bool IsCustomOp(const OperatorPtr &op) { return impl_->IsCustomOp(op); }
+  bool IsCustomOp(const BaseOpPtr &op) { return impl_->IsCustomOp(op); }
 
-  Status GenerateCustomOpInputMap(const CusOperatorPtr &op, const PrimitivePtr &prim) {
+  Status GenerateCustomOpInputMap(const BaseOpPtr &op, const PrimitivePtr &prim) {
     return impl_->GenerateCustomOpInputMap(op, prim);
   }
 
-  Status GenerateCustomOpOutputMap(const CusOperatorPtr &op, const PrimitivePtr &prim) {
+  Status GenerateCustomOpOutputMap(const BaseOpPtr &op, const PrimitivePtr &prim) {
     return impl_->GenerateCustomOpOutputMap(op, prim);
   }
 
-  // Convert ME UserCustom AnfNode to GE CustomOp. And set it's attrs.
-  OperatorPtr GenerateCustomOp(const AnfNodePtr anf) { return impl_->GenerateCustomOp(anf); }
+  BaseOpPtr GenerateCustomOp(const AnfNodePtr anf) { return impl_->GenerateCustomOp(anf); }
 
-  OperatorPtr GenerateNormalOp(const AnfNodePtr &anf) {
-    OperatorPtr op = nullptr;
-    // There are duplicate names in ANF graph, do not assign ANF node name to GE
-    // GE will generate unique name automatically
+  BaseOpPtr GenerateNormalOp(const AnfNodePtr &anf) {
+    std::shared_ptr<OpType> op_impl = nullptr;
+    string name = "";
     if (anf != nullptr && anf->fullname_with_scope() != "") {
-      auto name = anf->fullname_with_scope();
+      name = anf->fullname_with_scope();
       MS_LOG(DEBUG) << name;
       string user_data_key = "subgraph_node";
       if (anf->has_user_data(user_data_key) && *(anf->user_data<bool>(user_data_key))) {
-        auto norm_name = TransformUtil::NormOpName(name);
+        auto norm_name = TransformUtilBase::NormOpName(name);
         if (norm_name != name) {
           MS_LOG(DEBUG) << "normalize anf name : " << name << " to operator name : " << norm_name;
         }
         name = norm_name;
       }
-      op = std::make_shared<OpType>(name);
+      op_impl = std::make_shared<OpType>(name);
     } else {
       MS_LOG(DEBUG) << "no fullname_with_scope";
-      op = std::make_shared<OpType>();
+      op_impl = std::make_shared<OpType>();
     }
 
+    BaseOpPtr op = std::make_shared<OpGen<OpBaseType>>(op_impl);
+
     // set dynamic output num if op use DYNAMIC_OUTPUT
-    if ((op != nullptr) && (!dyn_output_map_.empty()) && (anf != nullptr)) {
+    if ((op_impl != nullptr) && (!dyn_output_map_.empty()) && (anf != nullptr)) {
       TypePtr type = anf->Type();
       if (type == nullptr) {
-        MS_LOG(EXCEPTION) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
+        MS_LOG(EXCEPTION) << "Dynamic output node: " << name << "'s Type is a nullptr!";
       }
       size_t num = type->isa<Tuple>() ? (type->cast<std::shared_ptr<Tuple>>()->size()) : 1;
       MS_LOG(INFO) << "create_dyn_output for node:" << anf->ToString() << ", type:" << type->ToString()
@@ -183,30 +193,28 @@ class OpAdapter : public BaseOpAdapter {
     return op;
   }
 
-  OperatorPtr GenerateDynamicOutputOp(const AnfNodePtr &anf) {
-    OperatorPtr op = nullptr;
-    // There are duplicate names in ANF graph, do not assign ANF node name to GE
-    // GE will generate unique name automatically
+  BaseOpPtr GenerateDynamicOutputOp(const AnfNodePtr &anf) {
+    std::shared_ptr<OpType> op_impl = nullptr;
+    BaseOpPtr op = nullptr;
     if (anf != nullptr && anf->fullname_with_scope() != "") {
       MS_LOG(DEBUG) << anf->fullname_with_scope();
-      op = std::make_shared<OpType>(anf->fullname_with_scope());
+      op_impl = std::make_shared<OpType>(anf->fullname_with_scope());
     } else {
       MS_LOG(DEBUG) << "no fullname_with_scope";
-      op = std::make_shared<OpType>();
+      op_impl = std::make_shared<OpType>();
     }
-    return op;
+    return std::make_shared<OpGen<OpBaseType>>(op_impl);
   }
 
-  void setDynamicOutputNum(const OperatorPtr &op, size_t dyn_output_size) override {
+  void SetDynamicOutputNum(const BaseOpPtr &op, size_t dyn_output_size) override {
     // set dynamic output num if op use DYNAMIC_OUTPUT
     if ((op != nullptr) && (!dyn_output_map_.empty())) {
-      MS_LOG(DEBUG) << "create_dyn_output for node:" << op->GetName() << ", num:" << dyn_output_size;
       dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(dyn_output_size));
     }
   }
 
-  OperatorPtr generate(const AnfNodePtr &anf) override {
-    OperatorPtr op = nullptr;
+  BaseOpPtr Generate(const AnfNodePtr &anf) override {
+    BaseOpPtr op = nullptr;
     if (IsCustomCNode(anf)) {
       op = GenerateCustomOp(anf);
     } else {
@@ -218,10 +226,13 @@ class OpAdapter : public BaseOpAdapter {
     return op;
   }
 
-  OperatorPtr generate(const std::string &op_name) override { return std::make_shared<OpType>(op_name); }
+  BaseOpPtr Generate(const std::string &op_name) override {
+    auto op = std::make_shared<OpType>(op_name);
+    return std::make_shared<OpGen<OpBaseType>>(op);
+  }
 
-  OperatorPtr generateDynOutputOp(const AnfNodePtr &anf) override {
-    OperatorPtr op = nullptr;
+  BaseOpPtr GenerateDynOutputOp(const AnfNodePtr &anf) override {
+    BaseOpPtr op = nullptr;
     op = GenerateDynamicOutputOp(anf);
     if (op == nullptr) {
       MS_LOG(EXCEPTION) << "Can not generate op for " << anf->fullname_with_scope();
@@ -229,255 +240,114 @@ class OpAdapter : public BaseOpAdapter {
     return op;
   }
 
-  const mindspore::HashMap<int, InputDesc> &getInputMap() override { return input_map_; }
-  const mindspore::HashMap<unsigned int, AttrDesc> &getInputAttrMap() override { return input_attr_map_; }
-  const mindspore::HashMap<int, DynInputDesc> &getDynInputMap() override { return dyn_input_map_; }
-  const mindspore::HashMap<int, SubGraphDesc> &getSubgraphMap() override { return subgraph_map_; }
-  const mindspore::HashMap<int, OutputDesc> &getOutputMap() override { return output_map_; }
-  const mindspore::HashMap<int, DynSubGraphDesc> &getDynSubgraphMap() override { return dyn_subgraph_map_; }
+  const mindspore::HashMap<int, InputDesc> &GetInputMap() override { return input_map_; }
+  const mindspore::HashMap<unsigned int, AttrDesc> &GetInputAttrMap() override { return input_attr_map_; }
+  const mindspore::HashMap<int, DynInputDesc> &GetDynInputMap() override { return dyn_input_map_; }
+  const mindspore::HashMap<int, SubGraphDesc> &GetSubgraphMap() override { return subgraph_map_; }
+  const mindspore::HashMap<int, OutputDesc> &GetOutputMap() override { return output_map_; }
+  const mindspore::HashMap<int, DynSubGraphDesc> &GetDynSubgraphMap() override { return dyn_subgraph_map_; }
 
-  Status SetOpSubgraphFunc(const OperatorPtr &op, std::shared_ptr<std::vector<DfGraph>> subgraphs) {
+  Status SetOpSubgraphFunc(const BaseOpPtr &op, std::shared_ptr<std::vector<BaseGraphPtr>> subgraphs) {
     return impl_->SetOpSubgraphFunc(op, subgraphs);
   }
 
-  int setSubgraph(const OperatorPtr &op, std::shared_ptr<std::vector<DfGraph>> subgraphs) override {
+  int SetSubgraph(const BaseOpPtr &op, std::shared_ptr<std::vector<BaseGraphPtr>> subgraphs) override {
     return static_cast<int>(SetOpSubgraphFunc(op, subgraphs));
   }
 
-  Status SetOpSubgraphFunc(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<DfGraph>> &branches) {
+  Status SetOpSubgraphFunc(const BaseOpPtr &op, int index, const std::shared_ptr<std::vector<BaseGraphPtr>> &branches) {
     return impl_->SetOpSubgraphFunc(op, index, branches);
   }
 
-  int setSubgraph(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<DfGraph>> &branches) override {
+  int SetSubgraph(const BaseOpPtr &op, int index, const std::shared_ptr<std::vector<BaseGraphPtr>> &branches) override {
     return static_cast<int>(SetOpSubgraphFunc(op, index, branches));
   }
 
-  Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OperatorPtr &input) {
+  Status SetCustomOpInput(const BaseOpPtr &op, int index, const BaseOpPtr &input) {
     return impl_->SetCustomOpInput(op, index, input);
   }
 
-  Status SetNormalOpInput(const OperatorPtr &op, int index, const OperatorPtr &input) {
+  Status SetNormalOpInput(const BaseOpPtr &op, int index, const BaseOpPtr &input) {
     return impl_->SetNormalOpInput(op, index, input);
   }
 
-  int setInput(const OperatorPtr &op, int index, const OperatorPtr &input) override {
-    return impl_->setInput(op, index, input);
-  }
-
-  Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OutHandler &handle) {
+  Status SetCustomOpInput(const BaseOpPtr &op, int index, const OutHandler &handle) {
     return impl_->SetCustomOpInput(op, index, handle);
   }
 
-  Status SetNormalOpInput(const OperatorPtr &op, int index, const OutHandler &handle) {
+  Status SetNormalOpInput(const BaseOpPtr &op, int index, const OutHandler &handle) {
     return impl_->SetNormalOpInput(op, index, handle);
   }
 
-  int setInput(const OperatorPtr &op, int index, const OutHandler &handle) override {
-    return impl_->setInput(op, index, handle);
+  int SetInput(const BaseOpPtr &op, int index, const BaseOpPtr &input) override {
+    return impl_->SetInput(op, index, input);
   }
 
-  int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec) override {
-    return impl_->setInput(op, index, handler_vec);
+  int SetInput(const BaseOpPtr &op, int index, const OutHandler &handle) override {
+    return impl_->SetInput(op, index, handle);
   }
 
-  OutHandler getOutput(const OperatorPtr &op, int index) override { return impl_->getOutput(op, index); }
+  int SetInput(const BaseOpPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec) override {
+    return impl_->SetInput(op, index, handler_vec);
+  }
 
-  OutHandler getCustomOutput(const OperatorPtr &op, int index) { return impl_->getCustomOutput(op, index); }
+  OutHandler GetOutput(const BaseOpPtr &op, int index) override { return impl_->GetOutput(op, index); }
 
-  OutHandler getNormalOutput(const OperatorPtr &op, int index) { return impl_->getNormalOutput(op, index); }
+  OutHandler GetCustomOutput(const BaseOpPtr &op, int index) { return impl_->GetCustomOutput(op, index); }
 
-  Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+  OutHandler GetNormalOutput(const BaseOpPtr &op, int index) { return impl_->GetNormalOutput(op, index); }
+
+  Status UpdateSingleOutputDesc(const BaseOpPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const std::string &format) {
     return impl_->UpdateSingleOutputDesc(op, shp, type, format);
   }
 
-  size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) { return impl_->GetCustomOpOutputSize(cus_op); }
+  size_t GetCustomOpOutputSize(const BaseOpPtr &cus_op) { return impl_->GetCustomOpOutputSize(cus_op); }
 
-  std::shared_ptr<GeTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
-                                                 const std::string &format) {
+  std::shared_ptr<BaseTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
+                                                   const std::string &format) {
     return impl_->CreateOutputDesc(shape_ptr, type, format);
   }
 
-  Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+  Status UpdateMultiOutputDesc(const BaseOpPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                const std::string &format) {
     return impl_->UpdateMultiOutputDesc(op, shp, type, format);
   }
 
-  std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format) {
+  BaseTensorDescPtr CreateNodeDesc(const AnfNodePtr &node, const std::string &format) {
     return impl_->CreateNodeDesc(node, format);
   }
 
-  void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr node, const std::string format) {
+  void UpdateNormalOpInputDesc(const BaseOpPtr &op, const AnfNodePtr node, const std::string format) {
     return impl_->UpdateNormalOpInputDesc(op, node, format);
   }
 
-  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format) {
+  void UpdateCustomOpInputDesc(const BaseOpPtr &op, const AnfNodePtr &node, const std::string format) {
     return impl_->UpdateCustomOpInputDesc(op, node, format);
   }
 
-  void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node) { impl_->updateInputDesc(op, node); }
+  void UpdateInputDesc(const BaseOpPtr &op, const AnfNodePtr &node) { impl_->UpdateInputDesc(op, node); }
 
-  void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+  void UpdateOutputDesc(const BaseOpPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                         const AnfNodePtr &node) override {
-    impl_->updateOutputDesc(op, shp, type, node);
+    impl_->UpdateOutputDesc(op, shp, type, node);
   }
 
-  int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) override {
-    return impl_->setAttr(op, attrKey, attrValue);
+  int SetCustomOpAttr(const BaseOpPtr &op, const PrimitivePtr &prim) { return impl_->SetCustomOpAttr(op, prim); }
+
+  int SetNormalOpAttr(const BaseOpPtr &op, const PrimitivePtr &prim) { return impl_->SetNormalOpAttr(op, prim); }
+
+  int SetAttr(const BaseOpPtr &op, const std::string &attrKey, const ValuePtr &attrValue) override {
+    return impl_->SetAttr(op, attrKey, attrValue);
   }
 
-  int SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim) { return impl_->SetCustomOpAttr(op, prim); }
+  int SetAttr(const BaseOpPtr &op, const PrimitivePtr &prim) override { return impl_->SetAttr(op, prim); }
 
-  int SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim) { return impl_->SetNormalOpAttr(op, prim); }
-
-  int setAttr(const OperatorPtr &op, const PrimitivePtr &prim) override { return impl_->setAttr(op, prim); }
-
-  int setAttr(const OperatorPtr &op, const AnfNodePtr &node) override { return impl_->setAttr(op, node); }
+  int SetAttr(const BaseOpPtr &op, const AnfNodePtr &node) override { return impl_->SetAttr(op, node); }
 
   mindspore::HashMap<std::string, ValuePtr> GetExtraAttr() override { return extra_attr_; }
 
  private:
-  template <typename S>
-  static S ConvertAny(const ValuePtr &value, const AnyTraits<S> &) {
-    return GetValue<S>(value);
-  }
-
-  // specialization for reverse bool
-  static bool ConvertAny(const ValuePtr &value, const AnyTraits<bool> &, bool reverse) {
-    return reverse != GetValue<bool>(value);
-  }
-
-  template <typename P, typename Q>
-  static Q ConvertAny(const ValuePtr &value, const AnyTraits<P> &traits_from, const AnyTraits<Q> &traits_to) {
-    return ConvertAnyUtil(value, traits_from, traits_to);
-  }
-
-  // specialization for tensor
-  static GeTensor ConvertAny(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits) {
-    // To-DO the format may read from ME tensor
-    return ConvertAnyUtil(value, traits);
-  }
-
-  // specialization for int
-  static int64_t ConvertAny(const ValuePtr &value, const AnyTraits<int64_t>) {
-    return static_cast<int64_t>(GetValue<int64_t>(value));
-  }
-
-  // specialization for int or tuple broadcast to Vector
-  static std::vector<int64_t> ConvertAny(const ValuePtr &value, const std::string &name,
-                                         const AnyTraits<std::vector<int64_t>> anyTraitsInt) {
-    return ConvertAnyUtil(value, name, anyTraitsInt);
-  }
-
-  static std::vector<std::vector<int64_t>> ConvertAny(const ValuePtr &value,
-                                                      const AnyTraits<std::vector<std::vector<int64_t>>>) {
-    MS_EXCEPTION_IF_NULL(value);
-    MS_LOG(INFO) << "Value: " << value->type_name();
-    std::vector<std::vector<int64_t>> list;
-    if (!value->isa<ValueTuple>()) {
-      MS_LOG(EXCEPTION) << "Value should be ValueTuple, but got " << value->type_name();
-    }
-    auto vec = value->cast<ValueTuplePtr>();
-    MS_EXCEPTION_IF_NULL(vec);
-    for (auto &it : vec->value()) {
-      MS_EXCEPTION_IF_NULL(it);
-      if (!it->isa<ValueTuple>()) {
-        MS_LOG(EXCEPTION) << "It should be ValueTuple, but got " << it->type_name();
-      }
-      auto sub_vector = it->cast<ValueTuplePtr>();
-      std::vector<int64_t> sublist;
-      for (auto &item : sub_vector->value()) {
-        sublist.push_back(static_cast<int64_t>(GetValue<int64_t>(item)));
-      }
-      list.push_back(sublist);
-    }
-    return list;
-  }
-
-  static std::vector<int64_t> ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<std::vector<int64_t>>>,
-                                         const AnyTraits<std::vector<int64_t>>) {
-    MS_EXCEPTION_IF_NULL(value);
-    MS_LOG(DEBUG) << "Value: " << value->type_name();
-    if (!value->isa<ValueList>()) {
-      MS_LOG(EXCEPTION) << "Value should be ValueList, but got " << value->type_name();
-    }
-    auto vec = value->cast<ValueListPtr>();
-    std::vector<int64_t> list;
-    for (auto &it : vec->value()) {
-      MS_EXCEPTION_IF_NULL(it);
-      if (!it->isa<ValueList>()) {
-        MS_LOG(EXCEPTION) << "It should be ValueList, but got " << it->type_name();
-      }
-      auto sub_vector = it->cast<ValueListPtr>();
-      for (auto &item : sub_vector->value()) {
-        list.push_back(static_cast<int64_t>(GetValue<int64_t>(item)));
-      }
-    }
-    return list;
-  }
-
-  static std::vector<int64_t> ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<int64_t>>,
-                                         const AnyTraits<std::vector<int64_t>>) {
-    MS_EXCEPTION_IF_NULL(value);
-    MS_LOG(INFO) << "Value: " << value->type_name();
-    std::vector<int64_t> list;
-    if (value->isa<ValueSequence>()) {
-      auto vec = value->cast<ValueSequencePtr>();
-      MS_EXCEPTION_IF_NULL(vec);
-      for (auto &it : vec->value()) {
-        list.push_back(static_cast<int64_t>(GetValue<int64_t>(it)));
-      }
-      return list;
-    }
-    if (value->isa<Scalar>()) {
-      list.push_back(static_cast<int64_t>(GetValue<int64_t>(value)));
-      return list;
-    }
-    MS_LOG(EXCEPTION) << "Value should be ValueTuple or Scalar, but got " << value->type_name();
-  }
-
-  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<int64_t>> anyTraitsVec,
-                                const AnyTraits<std::string> anyTraitsStr) {
-    return ConvertAnyUtil(value, anyTraitsVec, anyTraitsStr);
-  }
-
-  static std::vector<float> ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<float>> anyTraitsVec,
-                                       const AnyTraits<float> anyTraitsFlo) {
-    return ConvertAnyUtil(value, anyTraitsVec, anyTraitsFlo);
-  }
-
-  static std::vector<int64_t> ConvertAny(const ValuePtr &value, const std::string &format,
-                                         const AnyTraits<std::vector<int64_t>> anyTraitsVec,
-                                         const AnyTraits<int64_t> anyTraitsInt) {
-    return ConvertAnyUtil(value, format, anyTraitsVec, anyTraitsInt);
-  }
-
-  // convert value list for value tuple to vector
-  template <typename P, typename Q>
-  static std::vector<Q> ConvertAny(const ValuePtr &value, const AnyTraits<P> &anyTraitsP,
-                                   const AnyTraits<std::vector<Q>> anyTraitsQ) {
-    return ConvertAnyUtil(value, anyTraitsP, anyTraitsQ);
-  }
-
-  static int64_t ConvertAny(const ValuePtr &value, const AnyTraits<GeEnum>) {
-    auto name = GetValue<std::string>(value);
-    auto it = enum_map_.find(name);
-    int v = 0;
-    if (it != enum_map_.end()) {
-      v = it->second;
-    }
-    return v;
-  }
-
-  static GeDataType ConvertAny(const ValuePtr &value, const AnyTraits<GEType> anyTraitsGE) {
-    return ConvertAnyUtil(value, anyTraitsGE);
-  }
-
-  // convert any value to tensor
-  static GeTensor ConvertAny(const ValuePtr &value, const AnyTraits<AnyValue> anyTraitsValue) {
-    return ConvertAnyUtil(value, anyTraitsValue);
-  }
-
   static const mindspore::HashMap<int, InputDesc> input_map_;
   static const mindspore::HashMap<int, DynInputDesc> dyn_input_map_;
   static const mindspore::HashMap<int, OutputDesc> output_map_;
@@ -495,29 +365,28 @@ class OpAdapter : public BaseOpAdapter {
   const std::shared_ptr<OpAdapterImpl> impl_;
 };
 
-template <typename T>
-const mindspore::HashMap<int, InputDesc> OpAdapter<T>::input_map_;
-template <typename T>
-const mindspore::HashMap<int, DynInputDesc> OpAdapter<T>::dyn_input_map_;
-template <typename T>
-const mindspore::HashMap<int, OutputDesc> OpAdapter<T>::output_map_;
-template <typename T>
-const mindspore::HashMap<int, DynOutputDesc> OpAdapter<T>::dyn_output_map_;
-template <typename T>
-const mindspore::HashMap<int, SubGraphDesc> OpAdapter<T>::subgraph_map_;
-template <typename T>
-const mindspore::HashMap<int, DynSubGraphDesc> OpAdapter<T>::dyn_subgraph_map_;
-template <typename T>
-const mindspore::HashMap<std::string, AttrDesc> OpAdapter<T>::attr_map_;
-template <typename T>
-const mindspore::HashMap<std::string, int> OpAdapter<T>::enum_map_;
-template <typename T>
-const mindspore::HashMap<unsigned int, AttrDesc> OpAdapter<T>::input_attr_map_;
-template <typename T>
-mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<T>::cus_input_map_;
-template <typename T>
-mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<T>::cus_output_map_;
-
+template <typename K, typename T, typename U>
+const mindspore::HashMap<int, InputDesc> OpAdapter<K, T, U>::input_map_;
+template <typename K, typename T, typename U>
+const mindspore::HashMap<int, DynInputDesc> OpAdapter<K, T, U>::dyn_input_map_;
+template <typename K, typename T, typename U>
+const mindspore::HashMap<int, OutputDesc> OpAdapter<K, T, U>::output_map_;
+template <typename K, typename T, typename U>
+const mindspore::HashMap<int, DynOutputDesc> OpAdapter<K, T, U>::dyn_output_map_;
+template <typename K, typename T, typename U>
+const mindspore::HashMap<int, SubGraphDesc> OpAdapter<K, T, U>::subgraph_map_;
+template <typename K, typename T, typename U>
+const mindspore::HashMap<int, DynSubGraphDesc> OpAdapter<K, T, U>::dyn_subgraph_map_;
+template <typename K, typename T, typename U>
+const mindspore::HashMap<std::string, AttrDesc> OpAdapter<K, T, U>::attr_map_;
+template <typename K, typename T, typename U>
+const mindspore::HashMap<std::string, int> OpAdapter<K, T, U>::enum_map_;
+template <typename K, typename T, typename U>
+const mindspore::HashMap<unsigned int, AttrDesc> OpAdapter<K, T, U>::input_attr_map_;
+template <typename K, typename T, typename U>
+mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<K, T, U>::cus_input_map_;
+template <typename K, typename T, typename U>
+mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<K, T, U>::cus_output_map_;
 // specialization for method
 }  // namespace transform
 }  // namespace mindspore

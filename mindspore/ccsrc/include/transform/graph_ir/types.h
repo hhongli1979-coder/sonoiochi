@@ -26,43 +26,32 @@
 #include "ir/dtype.h"
 #include "ir/tensor.h"
 
-#include "graph/tensor.h"
-#include "external/ge/ge_api.h"
-
-using GeTensor = ge::Tensor;
-
 namespace mindspore {
 namespace transform {
+using std::shared_ptr;
 enum Status : int { SUCCESS = 0, FAILED, INVALID_ARGUMENT, ALREADY_EXISTS, NOT_FOUND };
 
 using MeTensor = mindspore::tensor::Tensor;
 using MeTensorPtr = std::shared_ptr<MeTensor>;
 using MeDataType = mindspore::TypeId;
-using GeDataType = ge::DataType;
-using GeFormat = ge::Format;
-using GeShape = ge::Shape;
-using GeTensorPtr = std::shared_ptr<GeTensor>;
-using GeTensorDesc = ge::TensorDesc;
 using AnfGraph = FuncGraph;
 using AnfGraphPtr = FuncGraphPtr;
-using Operator = ge::Operator;
-using OperatorPtr = std::shared_ptr<ge::Operator>;
-using DfGraph = ge::Graph;
-using DfGraphPtr = std::shared_ptr<DfGraph>;
 using TensorMap = mindspore::HashMap<std::string, std::shared_ptr<MeTensor>>;
 
+class BaseOp;
+
 struct OutHandler {
-  OperatorPtr op;
+  shared_ptr<BaseOp> op;
   std::string out;
   AnfNodePtr node;
   OutHandler() : op(nullptr), out(""), node(nullptr) {}
-  OutHandler(const OperatorPtr &op, const std::string out, const AnfNodePtr &node = nullptr)
+  OutHandler(const shared_ptr<BaseOp> &op, std::string out, const AnfNodePtr &node = nullptr)
       : op(op), out(out), node(node) {}
 };
 
 struct ControlEdge {
-  OperatorPtr src_op;
-  OperatorPtr dest_op;
+  shared_ptr<BaseOp> src_op;
+  shared_ptr<BaseOp> dest_op;
 };
 }  // namespace transform
 }  // namespace mindspore

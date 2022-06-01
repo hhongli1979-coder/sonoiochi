@@ -31,8 +31,8 @@
 #include "common/util/error_manager/error_manager.h"
 #endif
 #ifdef ENABLE_D
-#include "include/transform/graph_ir/df_graph_manager.h"
 #include "debug/data_dump/dump_json_parser.h"
+#include "include/transform/graph_ir/ascend/df_graph_manager.h"
 #endif
 #include "profiler/device/profiling.h"
 

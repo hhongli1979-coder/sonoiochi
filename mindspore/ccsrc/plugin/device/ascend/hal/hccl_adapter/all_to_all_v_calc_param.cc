@@ -19,7 +19,7 @@
 #include <string>
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/transform/graph_ir/util.h"
+#include "include/transform/graph_ir/ascend/util.h"
 #include "runtime/device/memory_manager.h"
 
 namespace mindspore::hccl {

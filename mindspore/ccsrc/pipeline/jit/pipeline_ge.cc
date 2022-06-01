@@ -24,10 +24,10 @@
 #include "utils/hash_map.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "ir/tensor.h"
-#include "include/transform/graph_ir/convert.h"
-#include "include/transform/graph_ir/df_graph_manager.h"
-#include "include/transform/graph_ir/graph_builder.h"
-#include "include/transform/graph_ir/graph_runner.h"
+#include "include/transform/graph_ir/ascend/df_convert.h"
+#include "include/transform/graph_ir/ascend/df_graph_manager.h"
+#include "include/transform/graph_ir/ascend/graph_builder.h"
+#include "include/transform/graph_ir/ascend/graph_runner.h"
 #include "include/common/debug/draw.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/convert_utils_py.h"
@@ -219,15 +219,17 @@ bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::di
 #endif
   std::string init_graph = "init_subgraph." + net_id;
   std::string checkpoint_name = "save." + net_id;
+  using transform::DfGraph;
   if (phase.find("train") != std::string::npos) {
-    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph(), {{"ge.exec.variable_acc", "1"}});
+    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph<DfGraph>(),
+                                                 {{"ge.exec.variable_acc", "1"}});
   } else {
-    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph());
+    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph<DfGraph>());
   }
-  (void)DfGraphManager::GetInstance().AddGraph(init_graph, converter.GetInitGraph());
-  (void)DfGraphManager::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, converter.GetBroadcastGraph());
+  (void)DfGraphManager::GetInstance().AddGraph(init_graph, converter.GetInitGraph<DfGraph>());
+  (void)DfGraphManager::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, converter.GetBroadcastGraph<DfGraph>());
 
-  Status ret = DfGraphManager::GetInstance().AddGraph(checkpoint_name, converter.GetSaveCheckpointGraph());
+  Status ret = DfGraphManager::GetInstance().AddGraph(checkpoint_name, converter.GetSaveCheckpointGraph<DfGraph>());
   if (ret == Status::SUCCESS) {
     DfGraphManager::GetInstance().SetAnfGraph(checkpoint_name, anf_graph);
   }

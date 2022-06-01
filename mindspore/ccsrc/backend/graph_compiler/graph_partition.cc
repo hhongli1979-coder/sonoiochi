@@ -658,7 +658,7 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
 #ifdef ENABLE_D
     if (backend_name_ == kGeVm) {
       auto name = GetCNodeFuncName(cnode);
-      auto adpt = transform::DfGraphConvertor::FindAdapter(name);
+      auto adpt = transform::GraphConvertor::FindAdapter(name);
       if (adpt == nullptr) {
         return true;
       }
