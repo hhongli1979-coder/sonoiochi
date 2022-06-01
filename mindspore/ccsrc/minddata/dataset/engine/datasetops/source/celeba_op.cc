@@ -18,12 +18,12 @@
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
-#include "utils/file_utils.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/util/path.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 #include "minddata/dataset/engine/data_schema.h"
 #include "minddata/dataset/engine/execution_tree.h"
+#include "minddata/dataset/util/path.h"
+#include "utils/file_utils.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
 #else
@@ -32,6 +32,22 @@
 
 namespace mindspore {
 namespace dataset {
+#ifdef ENABLE_PYTHON
+CelebAOp::CelebAOp(int32_t num_workers, const std::string &dir, int32_t queue_size, bool decode,
+                   const std::string &usage, const std::set<std::string> &exts, std::unique_ptr<DataSchema> schema,
+                   std::shared_ptr<SamplerRT> sampler, py::function decrypt)
+    : MappableLeafOp(num_workers, queue_size, std::move(sampler)),
+      folder_path_(dir),
+      decode_(decode),
+      extensions_(exts),
+      data_schema_(std::move(schema)),
+      num_rows_in_attr_file_(0),
+      attr_file_(""),
+      usage_(usage),
+      decrypt_(std::move(decrypt)) {
+  attr_info_queue_ = std::make_unique<Queue<std::vector<std::string>>>(queue_size);
+}
+#else
 CelebAOp::CelebAOp(int32_t num_workers, const std::string &dir, int32_t queue_size, bool decode,
                    const std::string &usage, const std::set<std::string> &exts, std::unique_ptr<DataSchema> schema,
                    std::shared_ptr<SamplerRT> sampler)
@@ -45,6 +61,7 @@ CelebAOp::CelebAOp(int32_t num_workers, const std::string &dir, int32_t queue_si
       usage_(usage) {
   attr_info_queue_ = std::make_unique<Queue<std::vector<std::string>>>(queue_size);
 }
+#endif
 
 Status CelebAOp::RegisterAndLaunchThreads() {
   ParallelOp::RegisterAndLaunchThreads();
@@ -68,8 +85,8 @@ Status CelebAOp::ParseAttrFile() {
   std::ifstream attr_file(realpath.value());
   if (!attr_file.is_open()) {
     std::string attr_file_name = (folder_path / "list_attr_celeba.txt").ToString();
-    return Status(StatusCode::kMDFileNotExist, __LINE__, __FILE__,
-                  "Invalid attr file, failed to open: " + attr_file_name + ", permission denied.");
+    RETURN_STATUS_ERROR(StatusCode::kMDFileNotExist,
+                        "Invalid attr file, failed to open: " + attr_file_name + ", permission denied.");
   }
 
   attr_file_ = (folder_path / "list_attr_celeba.txt").ToString();
@@ -237,14 +254,19 @@ Status CelebAOp::LoadTensorRow(row_id_type row_id, TensorRow *row) {
 
   Path path(folder_path_);
   Path image_path = path / image_label.first;
+
+#ifdef ENABLE_PYTHON
+  RETURN_IF_NOT_OK(MappableLeafOp::ImageDecrypt(image_path.ToString(), &image, decrypt_));
+#else
   RETURN_IF_NOT_OK(Tensor::CreateFromFile(image_path.ToString(), &image));
+#endif
   if (decode_ == true) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
       image = nullptr;
       std::string err_msg =
         "Invalid image, " + image_path.ToString() + " decode failed, the image is broken or permission denied.";
-      return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
+      RETURN_STATUS_UNEXPECTED(err_msg);
     }
   }
 

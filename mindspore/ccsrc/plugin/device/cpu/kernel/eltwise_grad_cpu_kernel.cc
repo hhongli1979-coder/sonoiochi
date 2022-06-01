@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <utility>
 #include <string>
-#include <map>
+#include <functional>
 #include "include/common/thread_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "nnacl/fp32_grad/activation_grad.h"
@@ -35,7 +35,6 @@ constexpr auto kSigmoidGrad = "SigmoidGrad";
 constexpr auto kSqrtGrad = "SqrtGrad";
 constexpr auto kTanhGrad = "TanhGrad";
 constexpr auto kGeLUGrad = "GeLUGrad";
-constexpr auto kFastGeLUGrad = "FastGeLUGrad";
 constexpr auto kAsinGrad = "AsinGrad";
 constexpr auto kACosGrad = "ACosGrad";
 constexpr auto kAtanGrad = "AtanGrad";
@@ -50,12 +49,12 @@ class EltWiseGradCpuTypeFunc : public CpuKernelFunc {
  public:
   EltWiseGradCpuTypeFunc() = default;
   ~EltWiseGradCpuTypeFunc() override = default;
-  void InitFunc(const CNodePtr &kernel_node) override;
+  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                const std::vector<KernelTensorPtr> &outputs) override;
   bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                const std::vector<AddressPtr> &outputs) override;
 
  private:
-  void InitComputeFunc();
   void ReluGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
   void ReLU6Grad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
   void AbsGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
@@ -64,7 +63,6 @@ class EltWiseGradCpuTypeFunc : public CpuKernelFunc {
   void RsqrtGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
   void TanhGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
   void GeluGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
-  void FastGeluGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
   void AsinGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
   void ACosGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
   void AtanGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const;
@@ -82,13 +80,15 @@ class EltWiseGradCpuTypeFunc : public CpuKernelFunc {
 
 template <typename T>
 void EltWiseGradCpuTypeFunc<T>::ReluGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const {
-  if constexpr (!std::is_same<T, float>::value) {
-    MS_LOG(EXCEPTION) << "For 'ReLUGrad', the dtype of input must be float.";
-  }
-
-  int ret = ::ReluGrad(input1 + start, input2 + start, end - start, out + start);
-  if (ret == NNACL_ERR) {
-    MS_LOG(EXCEPTION) << "ReLUGrad execute failed. Error no: " << ret;
+  if constexpr (std::is_same<T, float>::value) {
+    int ret = ::ReluGrad(input1 + start, input2 + start, end - start, out + start);
+    if (ret == NNACL_ERR) {
+      MS_LOG(EXCEPTION) << "For 'ReLUGrad', execute failed. Error no: " << ret;
+    }
+  } else {
+    for (size_t i = start; i < end; i++) {
+      out[i] = (input2[i] > T(0)) ? input1[i] : static_cast<T>(0);
+    }
   }
 }
 
@@ -100,7 +100,7 @@ void EltWiseGradCpuTypeFunc<T>::ReLU6Grad(const T *input1, const T *input2, T *o
 
   int ret = ::Relu6Grad(input1 + start, input2 + start, end - start, out + start);
   if (ret == NNACL_ERR) {
-    MS_LOG(EXCEPTION) << "ReLU6Grad execute failed. Error no: " << ret;
+    MS_LOG(EXCEPTION) << "For 'ReLU6Grad', execute failed. Error no: " << ret;
   }
 }
 
@@ -109,10 +109,11 @@ void EltWiseGradCpuTypeFunc<T>::AbsGrad(const T *input1, const T *input2, T *out
   if constexpr (std::is_same<T, float>::value) {
     int ret = ::ElementAbsGrad(input1 + start, input2 + start, out + start, end - start);
     if (ret == NNACL_ERR) {
-      MS_LOG(EXCEPTION) << "AbsGrad execute failed. Error no: " << ret;
+      MS_LOG(EXCEPTION) << "For 'AbsGrad', execute failed. Error no: " << ret;
     }
   } else {
     for (size_t i = start; i < end; i++) {
+      // cppcheck-suppress unsignedLessThanZero
       out[i] = (input1[i] < 0) ? -input2[i] : ((input1[i] > 0) ? input2[i] : 0);
     }
   }
@@ -126,7 +127,7 @@ void EltWiseGradCpuTypeFunc<T>::SigmoidGrad(const T *input1, const T *input2, T 
 
   int ret = ::SigmoidGrad(input2 + start, input1 + start, end - start, out + start);
   if (ret == NNACL_ERR) {
-    MS_LOG(EXCEPTION) << "SigmoidGrad execute failed. Error no: " << ret;
+    MS_LOG(EXCEPTION) << "For 'SigmoidGrad', execute failed. Error no: " << ret;
   }
 }
 
@@ -160,7 +161,7 @@ void EltWiseGradCpuTypeFunc<T>::TanhGrad(const T *input1, const T *input2, T *ou
 
   int ret = ::TanhGrad(input2 + start, input1 + start, end - start, out + start);
   if (ret == NNACL_ERR) {
-    MS_LOG(EXCEPTION) << "TanhGrad execute failed. Error no: " << ret;
+    MS_LOG(EXCEPTION) << "For 'TanhGrad', execute failed. Error no: " << ret;
   }
 }
 
@@ -173,24 +174,6 @@ void EltWiseGradCpuTypeFunc<T>::GeluGrad(const T *input1, const T *input2, T *ou
     T mul_right = static_cast<T>(0.7978845608 + 0.1070322244 * double_x * double_x);
     T y_res = ((static_cast<T>(1.0) + tanh_res) + x * (static_cast<T>(1.0) - tanh_res * tanh_res) * mul_right) /
               static_cast<T>(2.0);
-    out[i] = input1[i] * y_res;
-  }
-}
-
-template <typename T>
-void EltWiseGradCpuTypeFunc<T>::FastGeluGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const {
-  if constexpr (!std::is_same<T, float>::value && !std::is_same<T, float16>::value) {
-    MS_LOG(EXCEPTION) << "For 'FastGeluGrad', the dtype of input must be float or float16.";
-  }
-
-  for (size_t i = start; i < end; i++) {
-    T x = input2[i];
-    double double_x = static_cast<double>(x);
-    T res_e = static_cast<T>(std::exp(-1.702 * double_x));
-    T res_e_two = static_cast<T>(std::exp(1.702 * (double_x - std::abs(double_x))));
-    T div_up = res_e + static_cast<T>(1.702) * x * res_e + res_e_two;
-    T div_down = (res_e + static_cast<T>(1)) * (res_e + static_cast<T>(1));
-    T y_res = div_up / div_down;
     out[i] = input1[i] * y_res;
   }
 }
@@ -346,13 +329,14 @@ void EltWiseGradCpuTypeFunc<T>::SoftplusGrad(const T *input1, const T *input2, T
 
   int ret = ::SoftplusGrad(input1 + start, input2 + start, end - start, out + start);
   if (ret == NNACL_ERR) {
-    MS_LOG(EXCEPTION) << "SoftplusGrad execute failed. Error no: " << ret;
+    MS_LOG(EXCEPTION) << "For 'SoftplusGrad', execute failed. Error no: " << ret;
   }
 }
 
 template <typename T>
-void EltWiseGradCpuTypeFunc<T>::InitFunc(const CNodePtr &kernel_node) {
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+void EltWiseGradCpuTypeFunc<T>::InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &,
+                                         const std::vector<KernelTensorPtr> &) {
+  kernel_name_ = base_operator->name();
   if constexpr (std::is_same_v<T, double>) {
     static const std::map<std::string,
                           std::function<void(EltWiseGradCpuTypeFunc *, const T *, const T *, T *, size_t, size_t)>>
@@ -365,9 +349,10 @@ void EltWiseGradCpuTypeFunc<T>::InitFunc(const CNodePtr &kernel_node) {
               {prim::kPrimAsinhGrad->name(), &EltWiseGradCpuTypeFunc<T>::AsinhGrad},
               {prim::kPrimInvGrad->name(), &EltWiseGradCpuTypeFunc<T>::InvGrad},
               {prim::kPrimAcoshGrad->name(), &EltWiseGradCpuTypeFunc<T>::AcoshGrad},
-              {prim::kPrimAbsGrad->name(), &EltWiseGradCpuTypeFunc<T>::AbsGrad}};
+              {prim::kPrimAbsGrad->name(), &EltWiseGradCpuTypeFunc<T>::AbsGrad},
+              {prim::kPrimReluGrad->name(), &EltWiseGradCpuTypeFunc<T>::ReluGrad}};
     if (elt_map.find(kernel_name_) == elt_map.end()) {
-      MS_LOG(EXCEPTION) << "EltWiseGradCpu does not support " << kernel_name_ << " with double as input.";
+      MS_LOG(EXCEPTION) << "For 'EltWiseGrad', it does not support " << kernel_name_ << " with double as input.";
     }
     compute_func_ = elt_map.at(kernel_name_);
     return;
@@ -375,7 +360,7 @@ void EltWiseGradCpuTypeFunc<T>::InitFunc(const CNodePtr &kernel_node) {
   if constexpr (std::is_same_v<T, float16>) {
     static const std::map<std::string,
                           std::function<void(EltWiseGradCpuTypeFunc *, const T *, const T *, T *, size_t, size_t)>>
-      elt_map{{prim::kPrimFastGeLUGrad->name(), &EltWiseGradCpuTypeFunc<T>::FastGeluGrad}};
+      elt_map{{prim::kPrimReluGrad->name(), &EltWiseGradCpuTypeFunc<T>::ReluGrad}};
     if (elt_map.find(kernel_name_) == elt_map.end()) {
       MS_LOG(EXCEPTION) << "EltWiseGradCpu does not support " << kernel_name_ << " with float as input.";
     }
@@ -392,7 +377,6 @@ void EltWiseGradCpuTypeFunc<T>::InitFunc(const CNodePtr &kernel_node) {
               {prim::kPrimTanhGrad->name(), &EltWiseGradCpuTypeFunc<T>::TanhGrad},
               {prim::kPrimSqrtGrad->name(), &EltWiseGradCpuTypeFunc<T>::SqrtGrad},
               {prim::kPrimGeLUGrad->name(), &EltWiseGradCpuTypeFunc<T>::GeluGrad},
-              {prim::kPrimFastGeLUGrad->name(), &EltWiseGradCpuTypeFunc<T>::FastGeluGrad},
               {prim::kPrimAsinGrad->name(), &EltWiseGradCpuTypeFunc<T>::AsinGrad},
               {prim::kPrimACosGrad->name(), &EltWiseGradCpuTypeFunc<T>::ACosGrad},
               {prim::kPrimAtanGrad->name(), &EltWiseGradCpuTypeFunc<T>::AtanGrad},
@@ -400,23 +384,36 @@ void EltWiseGradCpuTypeFunc<T>::InitFunc(const CNodePtr &kernel_node) {
               {prim::kPrimInvGrad->name(), &EltWiseGradCpuTypeFunc<T>::InvGrad},
               {prim::kPrimRsqrtGrad->name(), &EltWiseGradCpuTypeFunc<T>::RsqrtGrad},
               {prim::kPrimAcoshGrad->name(), &EltWiseGradCpuTypeFunc<T>::AcoshGrad},
-              {prim::kPrimSoftplusGrad->name(), &EltWiseGradCpuTypeFunc<T>::SoftplusGrad}};
+              {prim::kPrimSoftplusGrad->name(), &EltWiseGradCpuTypeFunc<T>::SoftplusGrad},
+              {prim::kPrimReluGrad->name(), &EltWiseGradCpuTypeFunc<T>::ReluGrad}};
     if (elt_map.find(kernel_name_) == elt_map.end()) {
-      MS_LOG(EXCEPTION) << "EltWiseGradCpu does not support " << kernel_name_ << " with float as input.";
+      MS_LOG(EXCEPTION) << "For 'EltWiseGrad', it does not support " << kernel_name_ << " with float as input.";
     }
     compute_func_ = elt_map.at(kernel_name_);
     return;
   }
-  if constexpr ((std::is_same_v<T, int>) || (std::is_same_v<T, int8_t>)) {
+  if constexpr ((std::is_same_v<T, int>) || (std::is_same_v<T, int8_t>) || (std::is_same_v<T, int16_t>) ||
+                (std::is_same_v<T, int64_t>)) {
     static const std::map<std::string,
                           std::function<void(EltWiseGradCpuTypeFunc *, const T *, const T *, T *, size_t, size_t)>>
       elt_map{{prim::kPrimAbsGrad->name(), &EltWiseGradCpuTypeFunc<T>::AbsGrad},
               {prim::kPrimInvGrad->name(), &EltWiseGradCpuTypeFunc<T>::InvGrad},
-              {prim::kPrimRsqrtGrad->name(), &EltWiseGradCpuTypeFunc<T>::RsqrtGrad}};
+              {prim::kPrimRsqrtGrad->name(), &EltWiseGradCpuTypeFunc<T>::RsqrtGrad},
+              {prim::kPrimReluGrad->name(), &EltWiseGradCpuTypeFunc<T>::ReluGrad}};
     if (elt_map.find(kernel_name_) == elt_map.end()) {
-      MS_LOG(EXCEPTION) << "EltWiseGradCpu does not support " << kernel_name_ << " with int as input.";
+      MS_LOG(EXCEPTION) << "For 'EltWiseGrad', it does not support " << kernel_name_ << " with int as input.";
     }
     compute_func_ = elt_map.at(kernel_name_);
+  }
+  if constexpr ((std::is_same_v<T, uint8_t>) || (std::is_same_v<T, uint16_t>)) {
+    static const std::map<std::string,
+                          std::function<void(EltWiseGradCpuTypeFunc *, const T *, const T *, T *, size_t, size_t)>>
+      elt_map{{prim::kPrimReluGrad->name(), &EltWiseGradCpuTypeFunc<T>::ReluGrad}};
+    if (elt_map.find(kernel_name_) == elt_map.end()) {
+      MS_LOG(EXCEPTION) << "EltWiseGradCpu does not support " << kernel_name_ << " with uint as input.";
+    }
+    compute_func_ = elt_map.at(kernel_name_);
+    return;
   }
   if constexpr ((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>)) {
     static const std::map<std::string,
@@ -425,7 +422,7 @@ void EltWiseGradCpuTypeFunc<T>::InitFunc(const CNodePtr &kernel_node) {
               {prim::kPrimAsinhGrad->name(), &EltWiseGradCpuTypeFunc<T>::ComplexAsinhGrad},
               {prim::kPrimRsqrtGrad->name(), &EltWiseGradCpuTypeFunc<T>::RsqrtGrad}};
     if (elt_map.find(kernel_name_) == elt_map.end()) {
-      MS_LOG(EXCEPTION) << "EltWiseGradCpu does not support " << kernel_name_;
+      MS_LOG(EXCEPTION) << "For 'EltWiseGrad', it does not support " << kernel_name_;
     }
     compute_func_ = elt_map.at(kernel_name_);
   }
@@ -452,8 +449,24 @@ std::shared_ptr<CpuKernelFunc> SpecializeEltWiseGradFunc() {
 using FuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
 static std::map<std::string, std::vector<std::pair<KernelAttr, FuncCreator>>> kernel_attr_list_map = {
   {kReluGrad,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     &SpecializeEltWiseGradFunc<float>}}},
+   {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+     &SpecializeEltWiseGradFunc<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+     &SpecializeEltWiseGradFunc<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+     &SpecializeEltWiseGradFunc<int32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+     &SpecializeEltWiseGradFunc<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+     &SpecializeEltWiseGradFunc<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+     &SpecializeEltWiseGradFunc<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &SpecializeEltWiseGradFunc<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &SpecializeEltWiseGradFunc<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &SpecializeEltWiseGradFunc<double>}}},
   {kReLU6Grad,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &SpecializeEltWiseGradFunc<float>}}},
@@ -484,11 +497,6 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, FuncCreator>>> ke
        .AddInputAttr(kNumberTypeFloat32)
        .AddOutputAttr(kNumberTypeFloat32),
      &SpecializeEltWiseGradFunc<float>}}},
-  {kFastGeLUGrad,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     &SpecializeEltWiseGradFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-     &SpecializeEltWiseGradFunc<float16>}}},
   {kAsinGrad,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &SpecializeEltWiseGradFunc<float>},
@@ -565,33 +573,52 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, FuncCreator>>> ke
      &SpecializeEltWiseGradFunc<complex64>}}}};
 }  // namespace
 
-void EltWiseGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (kernel_name_ != kernel_type_) {
-    MS_LOG(EXCEPTION) << "Need to be " << kernel_type_ << " but got kernel name as " << kernel_name_;
+bool EltWiseGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  auto iter = kernel_attr_list_map.find(kernel_name_);
+  if (iter == kernel_attr_list_map.end()) {
+    MS_LOG(ERROR) << "For 'EltWiseGrad', the kernel name must be in " << kernel::Map2Str(kernel_attr_list_map)
+                  << ", but got " << kernel_name_;
+    return false;
   }
 
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "EltWiseGrad does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "For 'EltWiseGrad', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
 
-  func_obj_ = kernel_attr_list_map[kernel_type_][index].second();
-  func_obj_->InitFunc(kernel_node);
+  func_obj_ = kernel_attr_list_map[kernel_name_][index].second();
+  func_obj_->InitFunc(base_operator, inputs, outputs);
+  return true;
+}
+
+int EltWiseGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs,
+                                    const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  auto input_shape = inputs.at(kIndex0)->GetShapeVector();
+  auto input_element_num = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<size_t>());
+  is_null_input_ = (input_element_num == 0);
+  if (is_null_input_) {
+    return KRET_OK;
+  }
+  return KRET_OK;
 }
 
 std::vector<KernelAttr> EltWiseGradCpuKernelMod::GetOpSupport() {
-  auto iter = kernel_attr_list_map.find(kernel_type_);
+  auto iter = kernel_attr_list_map.find(kernel_name_);
   if (iter == kernel_attr_list_map.end()) {
-    MS_LOG(EXCEPTION) << "EltWiseGrad does not support " << kernel_type_;
+    MS_LOG(ERROR) << "For 'EltWiseGrad', it does not support " << kernel_name_;
+    return std::vector<KernelAttr>{};
   }
-
   std::vector<KernelAttr> support_list;
   (void)std::transform(iter->second.begin(), iter->second.end(), std::back_inserter(support_list),
                        [](const std::pair<KernelAttr, FuncCreator> &pair) { return pair.first; });
-
   return support_list;
 }
 
@@ -610,8 +637,6 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, TanhGrad,
                                  []() { return std::make_shared<EltWiseGradCpuKernelMod>(kTanhGrad); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, GeLUGrad,
                                  []() { return std::make_shared<EltWiseGradCpuKernelMod>(kGeLUGrad); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, FastGeLUGrad,
-                                 []() { return std::make_shared<EltWiseGradCpuKernelMod>(kFastGeLUGrad); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, AsinGrad,
                                  []() { return std::make_shared<EltWiseGradCpuKernelMod>(kAsinGrad); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ACosGrad,

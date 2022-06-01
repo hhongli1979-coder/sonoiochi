@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,6 +19,158 @@ from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
+
+
+class AdjustSaturation(Primitive):
+    """
+    Adjust saturation of RGB images.
+
+    Note:
+        This is a convenience method that converts RGB images to float representation, converts them to HSV,
+        adds an offset to the saturation channel, converts back to RGB and then back to the original data type.
+        If several adjustments are chained it is advisable to minimize the number of redundant conversions.
+
+    inputs:
+        - **image** (Tensor): Images to adjust. Must be one of the following types: float16, float32.
+           At least 3-D.The last dimension is interpreted as channels, and must be three.
+        - **scale** (Tensor): A float scale to add to the saturation. A Tensor of type float32. Must be 0-D.
+
+    Output:
+        Adjusted image(s), same shape and dtype as `image`.
+
+    Raises:
+        TypeError: If any iput is not Tensor.
+        TypeError: If the type of `image` is not one of the following dtype: float16, float32.
+        TypeError: If the type of `scale` is not float32.
+        ValueError: If the dimension of the 'image' is less than 3, or the last dimension of the 'image' is not 3.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+      >>> x = Tensor([[[1.0, 2.0, 3.0],
+      ...       [4.0, 5.0, 6.0]],
+      ...     [[7.0, 8.0, 9.0],
+      ...       [10.0, 11.0, 12.0]]])
+      >>> scale = Tensor(float(0.5))
+      >>> adjustsaturation = AdjustSaturation()
+      >>> output = adjustsaturation(x, scale)
+      >>> print(output)
+             [[[ 2.         2.4999998  3.       ]
+          [ 5.         5.5        6.       ]]
+         [[ 8.         8.5        9.       ]
+          [11.        11.5       12.       ]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdjustSaturation"""
+        self.init_prim_io_names(inputs=['images', 'scale'], outputs=['y'])
+
+
+class AdjustContrastv2(Primitive):
+    """
+    Adjust contrastv2 of images.
+
+    Note:
+        images is a tensor of at least 3 dimensions.
+        The last 3 dimensions are interpreted as [height, width, channels].
+        The other dimensions only represent a collection of images, such as [batch, height, width, channels].
+        Contrast is adjusted independently for each channel of each image.
+
+    inputs:
+        -**images**(tensor): Images to adjust. Must be one of the following types: float16, float32.
+          At least 3-D.The last dimension is interpreted as channels, and must be three.
+        -**contrast_factor**(tensor): A float multiplier for adjusting contrast. A Tensor of type float32. Must be 0-D.
+
+    Output:
+        Adjusted image(s), same shape and dtype as `images`.
+
+    Raises:
+        TypeError: If any input is not Tensor.
+        TypeError: If the type of `images` is not one of the following dtype: float16, float32.
+        TypeError: If the type of `contrast_factor` is not float32.
+        ValueError: If the dimension of the 'images' is less than 3, or the last dimension of the 'images' is not 3.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+    >>> images = Tensor([[[1.0, 2.0, 3.0],
+    ...       [4.0, 5.0, 6.0]],
+    ...     [[7.0, 8.0, 9.0],
+    ...       [10.0, 11.0, 12.0]]], mstype.float32)
+    >>> contrast_factor = Tensor(2., mstype.float32)
+    >>> adjustcontrastv2 = AdjustContrastv2()
+    >>> output = adjustcontrastv2(images, contrast_factor)
+    >>> print(output)
+    [[[-3.5 -2.5 -1.5]
+      [ 2.5  3.5  4.5]]
+    <BLANKLINE>
+     [[ 8.5  9.5 10.5]
+      [14.5 15.5 16.5]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdjustContrastv2"""
+        self.init_prim_io_names(inputs=['images', 'contrast_factor'], outputs=['y'])
+
+
+class AdjustHue(Primitive):
+    """
+    Adjust hue of RGB images.
+
+    Note:
+        A convenience method that transform an RGB image to float representation.
+        The image is adjusted by transforming the image to HSV and shifting the intensities in the hue channel,
+        then transform back to original data mode.
+        It is recommended to minimize the number of redundant transformations when several adjustments are chained.
+
+    Inputs:
+        - **image** (Tensor): RGB image or images. The size of the last dimension must be 3.
+          the dtype is float16 or float32.  At least 3-D.
+        - **delta** (Tensor): How much to add to the hue channel, the dtype is float32. Must be 0-D.
+
+    Output:
+        Adjusted image(s), same shape and dtype as `image`.
+
+    Raises:
+        TypeError: If neither `image` nor `delta` is a tensor.
+        TypeError: If the dtype of image not float16 or float32.
+        TypeError: If the dtype of delta not float32.
+        ValueError: If image have at less than 3 dimensions.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+         >>> class AdjustHue(nn.Cell):
+         ...   def __init__(self):
+         ...     super(AdjustHue, self).__init__()
+         ...     self.adjustHue = P.AdjustHue()
+         ...   def construct(self, image, delta):
+         ...     return self.adjustHue(image, delta)
+         ...
+         >>> image = np.array([[[1, 2, 3], [4, 5, 6]],
+         ...                   [[7, 8, 9], [10, 11, 12]],
+         ...                   [[13, 14, 15], [16, 17, 18]]]).astype(np.float32)
+         >>> delta = 0.2
+         >>> adjust_hue = AdjustHue()
+         >>> output = adjust_hue(Tensor(image), Tensor(delta))
+         >>> print("output", output)
+         output [[[ 2.3999996  1.         3.       ]
+                  [ 5.3999996  4.         6.       ]]
+                 [[ 8.4        7.         9.       ]
+                  [11.4       10.        12.       ]]
+                 [[14.4       13.        15.       ]
+                  [17.4       16.        18.       ]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdjustHue"""
+        self.init_prim_io_names(inputs=['images', 'delta'], outputs=['y'])
 
 
 class CropAndResize(PrimitiveWithInfer):

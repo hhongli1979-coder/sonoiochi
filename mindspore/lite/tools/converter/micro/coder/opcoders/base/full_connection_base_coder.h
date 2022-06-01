@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_BASE_FULLY_CONNECTED_BASE_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_BASE_FULLY_CONNECTED_BASE_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_BASE_FULL_CONNECTION_BASE_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_BASE_FULL_CONNECTION_BASE_CODER_H_
 
 #include <vector>
 #include "coder/opcoders/op_coder.h"
@@ -25,7 +25,7 @@ namespace mindspore::lite::micro {
 class FullConnectionBaseCoder : public OperatorCoder {
  public:
   FullConnectionBaseCoder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                          const Model::Node *node, size_t node_index, Target target)
+                          const LiteGraph::Node *node, size_t node_index, Target target)
       : OperatorCoder(in_tensors, out_tensors, node, node_index, target) {}
 
   ~FullConnectionBaseCoder() override;
@@ -40,4 +40,4 @@ class FullConnectionBaseCoder : public OperatorCoder {
   int thread_stride_{0};
 };
 }  // namespace mindspore::lite::micro
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_BASE_FULLY_CONNECTED_BASE_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_BASE_FULL_CONNECTION_BASE_CODER_H_

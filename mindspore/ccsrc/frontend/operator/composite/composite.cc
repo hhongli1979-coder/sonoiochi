@@ -59,6 +59,7 @@ using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
 using mindspore::abstract::AbstractUndetermined;
+using mindspore::abstract::EnvSetSparseResultMgr;
 using mindspore::abstract::FuncGraphAbstractClosure;
 
 void HyperMap::Init() {
@@ -446,8 +447,9 @@ bool IsTupleAllTensor(const AbstractTuplePtr &tuple_arg) {
   return true;
 }
 
-bool EnableGradFirstForTuple(const AbstractBasePtr &abs, bool enable_tuple_grad) {
-  return abs->isa<AbstractTuple>() && enable_tuple_grad && IsTupleAllTensor(abs->cast<AbstractTuplePtr>());
+bool EnableGradFirstForTuple(const AbstractTuplePtr &tuple_arg, bool enable_tuple_grad) {
+  return tuple_arg->size() > 1 && (*tuple_arg)[1]->isa<AbstractTuple>() && enable_tuple_grad &&
+         IsTupleAllTensor((*tuple_arg)[1]->cast<AbstractTuplePtr>());
 }
 
 bool EnableGradForScalar(const AbstractBasePtr &abs) {
@@ -477,6 +479,9 @@ void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr 
     MS_EXCEPTION_IF_NULL(val);
     auto int_val = LongToSize(dyn_cast<Int64Imm>(val)->value());
     ++int_val;  // Ignore the env position.
+    if (int_val >= tuple_arg->size()) {
+      MS_EXCEPTION(IndexError) << "The index " << (int_val - 1) << " is out of range [0, " << tuple_arg->size() << ").";
+    }
     if (!CanGradArgument(tuple_arg, int_val)) {
       continue;
     }
@@ -551,7 +556,7 @@ FuncGraphPtr Tail::GenerateGradFuncGraph(const AbstractTuplePtr &tuple_arg, cons
   if (tail_type_ == kGradFirst) {
     AnfNodePtr tuple_parameter = fg->add_parameter();
     PrimitivePtr getitem_op = prim::kPrimTupleGetItem;
-    if (CanGradArgument(tuple_arg, 1) || EnableGradFirstForTuple((*tuple_arg)[1], enable_tuple_grad_first_)) {
+    if (CanGradArgument(tuple_arg, 1) || EnableGradFirstForTuple(tuple_arg, enable_tuple_grad_first_)) {
       fg->set_output(fg->NewCNode({NewValueNode(getitem_op), tuple_parameter, NewValueNode(SizeToLong(1))}));
     } else {
       fg->set_output(NewValueNode(std::make_shared<ValueTuple>(ValuePtrList())));
@@ -641,19 +646,12 @@ GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_
 }
 
 FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                                    const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad,
-                                    const std::vector<AnfNodePtr> &weight_args) {
+                                    const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad) {
   FuncGraphPtr k_child = std::make_shared<FuncGraph>();
   k_child->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   k_child->set_flag(FUNC_GRAPH_FLAG_K_GRAPH, true);
 
-  AnfNodePtr weights_node = nullptr;
   AnfNodePtr position_node = nullptr;
-  if (weights != nullptr) {
-    weights_node = weights;
-  } else if (!weight_args.empty()) {
-    weights_node = k_child->NewCNodeInOrder(weight_args);
-  }
   if (position != nullptr) {
     position_node = position;
   }
@@ -669,7 +667,7 @@ FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weigh
   auto f_app = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(0))});
   auto bprop = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(1))});
 
-  GradByParameter(k_child, f_app, bprop, weights_node, position_node, enable_tuple_grad);
+  GradByParameter(k_child, f_app, bprop, weights, position_node, enable_tuple_grad);
   return k_child;
 }
 
@@ -736,6 +734,38 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
   k_child->set_output(k_child->NewCNodeInOrder({NewValueNode(tail_grad_first), b_app}));
 }
 
+namespace {
+// Check if primal func graph has the primitive returned sparse result in its bprop().
+void CheckPrimBpropReturnSparse(const FuncGraphPtr &primal_graph) {
+  bool has_sparse_bprop_prim = false;
+  (void)TopoSort(primal_graph->return_node(), SuccDeeperSimple,
+                 [&has_sparse_bprop_prim](const AnfNodePtr &node) -> IncludeType {
+                   MS_EXCEPTION_IF_NULL(node);
+                   if (has_sparse_bprop_prim) {
+                     return EXCLUDE;
+                   }
+                   auto prim = GetCNodePrimitive(node);
+                   if (prim != nullptr) {
+                     auto do_signature = dyn_cast<mindspore::prim::DoSignaturePrimitive>(prim);
+                     if (do_signature != nullptr) {
+                       prim = dyn_cast<Primitive>(do_signature->function());
+                     }
+                     bool sparse_bprop = GetPrimitiveFlag(prim, GRAPH_FLAG_BPROP_RETURN_SPARSE);
+                     if (sparse_bprop) {
+                       MS_LOG(DEBUG) << "prim: " << prim->ToString() << " has attr 'bprop_return_sparse'";
+                       has_sparse_bprop_prim = true;
+                       return EXCLUDE;
+                     }
+                   }
+                   return FOLLOW;
+                 });
+  if (has_sparse_bprop_prim) {
+    primal_graph->set_flag(FUNC_GRAPH_FLAG_SPARSE_BPROP, true);
+    EnvSetSparseResultMgr::GetInstance().Set(true);
+  }
+}
+}  // namespace
+
 // Generate the graph.
 FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
   if (args_spec_list.empty()) {
@@ -757,6 +787,10 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   FuncGraphPtr forward_graph = real_fn->func_graph();
   MS_EXCEPTION_IF_NULL(forward_graph);
   forward_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+
+  // Check if primal func graph has the primitive returned sparse result in its bprop().
+  CheckPrimBpropReturnSparse(forward_graph);
+
   FuncGraphPtr grad_fg = nullptr;
   {
     TraceGuard g(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
@@ -1035,7 +1069,7 @@ FuncGraphPtr TupleAdd::GenerateFuncGraph(const AbstractBasePtrList &args_spec_li
       return stub;
     }
     MS_LOG(EXCEPTION) << "The type of argument in TupleAdd operator should be tuple, but the first argument is "
-                      << args_spec_list[0]->ToString() << ", the second argument is" << args_spec_list[1]->ToString();
+                      << args_spec_list[0]->ToString() << ", the second argument is " << args_spec_list[1]->ToString();
   }
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
@@ -1324,14 +1358,10 @@ FuncGraphPtr ListSliceSetItem::BuildFuncGraph(int64_t start_index, int64_t stop_
 
 void ListSliceSetItem::CheckAssignRange(int64_t start_index, int64_t stop_index, int64_t step_value) {
   if (step_value != kStepDefault) {
-    int64_t start_include = 0;
-    if (start_index < SizeToLong(sequence_->size()) && start_index >= -SizeToLong(sequence_->size())) {
-      start_include = 1;
-    }
-    auto assign_size = ((stop_index - start_index - 1) / step_value) + start_include;
-    if (step_value < 0) {
-      assign_size = ((start_index - stop_index) / -step_value) + start_include;
-    }
+    auto range = stop_index - start_index;
+    int include_start = (range % step_value) == 0 ? 0 : 1;
+    auto assign_size = (range / step_value) + include_start;
+    assign_size = assign_size > 0 ? assign_size : 0;
     if (assign_size != SizeToLong(value_list_->size())) {
       MS_EXCEPTION(ValueError) << "attempt to assign sequence of size " << value_list_->size()
                                << " to extended slice of size " << assign_size;

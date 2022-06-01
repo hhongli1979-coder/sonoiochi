@@ -209,7 +209,7 @@ class TransformerOpParallelConfig(_Config):
             optimizer_shard (bool): Whether to enable optimizer shard. Default False.
             gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
             recompute (Union[TransformerRecomputeConfig, bool]): The configuration of recomputation for
-                the transformer block. Default: The default configuration of TransformerRecomputeConfig.
+                the transformer block. Default: An instance of TransformerRecomputeConfig with default values.
             vocab_emb_dp (bool): Shard embedding in model parallel or data parallel. Default: True.
 
         Supported Platforms:
@@ -353,8 +353,8 @@ class FeedForward(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             expert_num: (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
                 and the first dimension in BatchMatMul indicate expert_num. Default: 1.
-            param_init_type: (dtype.Number): The parameter initialization type. Should be dtype.float32 or
-                dtype.float16. Default: dtype.float32.
+            param_init_type: (dtype.Number): The parameter initialization type. Should be mstype.float32 or
+                mstype.float16. Default: mstype.float32.
             parallel_config (OpParallelConfig, MoEParallelConfig): The config of parallel setting, see
                 `OpParallelConfig` or `MoEParallelConfig`. When MoE is applied, MoEParallelConfig is effective,
                 otherwise OpParallelConfig is effective. Default `default_dpmp_config`,
@@ -673,13 +673,13 @@ class VocabEmbedding(Cell):
         self.embedding_table = Parameter(initializer(param_init, [self.vocab_size, self.embedding_size]),
                                          name='embedding_table', parallel_optimizer=False)
         if parallel_config.vocab_emb_dp:
-            self.gather = P.GatherV2().shard(((1, 1), (parallel_config.data_parallel, 1)))
+            self.gather = P.Gather().shard(((1, 1), (parallel_config.data_parallel, 1)))
             logger.info(f"Using {parallel_config.data_parallel} data parallel for the embedding lookup.")
         else:
             if self.vocab_size % parallel_config.model_parallel != 0:
                 raise ValueError(f"The vocab size of the embedding {self.vocab_size} must be a "
                                  f"multiple of parallel_config.model_parallel {parallel_config.model_parallel}.")
-            self.gather = P.GatherV2().shard(((parallel_config.model_parallel, 1), (1, 1)))
+            self.gather = P.Gather().shard(((parallel_config.model_parallel, 1), (1, 1)))
             logger.info(f"Using {parallel_config.data_parallel} model parallel for the embedding lookup.")
 
     def construct(self, input_ids):
@@ -710,12 +710,12 @@ class MultiHeadAttention(Cell):
             num_heads(int): The number of the heads.
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
-            compute_dtype(dtype.Number): The computation type of dense. Default dtype.float16.
-                Should be dtype.float32 or dtype.float16.
-            softmax_compute_type(dtype.Number): The type of softmax computation module. Default dtype.float32.
-                Should be dtype.float32 or dtype.float16.
-            param_init_type(dtype.Number): The parameter initialization type of the module. Default dtype.float32.
-                Should be dtype.float32 or dtype.float16.
+            compute_dtype(dtype.Number): The computation type of dense. Default mstype.float16.
+                Should be mstype.float32 or mstype.float16.
+            softmax_compute_type(dtype.Number): The type of softmax computation module. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16.
+            param_init_type(dtype.Number): The parameter initialization type of the module. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16.
             use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
                 words and want to generate the ten more words. We just need to compute the two words' state only once,
                 and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
@@ -843,6 +843,7 @@ class MultiHeadAttention(Cell):
                  use_past=False,
                  parallel_config=default_dpmp_config):
         super(MultiHeadAttention, self).__init__()
+        self._is_ascend = context.get_context('device_target') in ["Ascend"]
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             _check_config(parallel_config)
             self.is_parallel_mode = _get_parallel_mode() in (
@@ -903,6 +904,7 @@ class MultiHeadAttention(Cell):
             self.dropout = _Dropout(1 - hidden_dropout_rate)
             self.prob_dropout = _Dropout(1 - attention_dropout_rate)
             self.softmax = nn.Softmax().to_float(softmax_compute_type)
+            self.softmax_3d = nn.Softmax().to_float(softmax_compute_type)
             self.expand_dims = P.ExpandDims()
 
             # Query
@@ -1010,6 +1012,8 @@ class MultiHeadAttention(Cell):
                 ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
             self.softmax = nn.Softmax().to_float(softmax_compute_type)
             self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
+            self.softmax_3d = nn.Softmax().to_float(softmax_compute_type)
+            self.softmax_3d.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
             self.expand_dims = P.ExpandDims().shard(((parallel_config.data_parallel, 1, 1),))
 
             # Query
@@ -1215,6 +1219,24 @@ class MultiHeadAttention(Cell):
         x_merge = self.reshape(x, new_shape)
         return x_merge
 
+    def _softmax(self, attention_scores):
+        """
+        For the consideration of the performance, do softmax according to different situations
+        :param attention_scores: a 3d tensor before softmax
+        :return: the attention scores.
+        """
+
+        if self._is_ascend and self.softmax_dtype == mstype.float16 or not self._is_ascend:
+            attention_probs = self.softmax(attention_scores)
+        else:
+            shape = F.shape(attention_scores)
+            # attention probs
+            attention_probs = self.softmax_3d(
+                F.reshape(attention_scores,
+                          (shape[0], -1, shape[-1])))
+            attention_probs = F.reshape(attention_probs, shape)
+        return attention_probs
+
     def _attn(self, query, key, value, attention_mask):
         """
         Get the weighted score along the seq_length
@@ -1262,7 +1284,7 @@ class MultiHeadAttention(Cell):
         attention_scores = self.add(adder, score)
 
         # attention probs
-        attention_probs = self.softmax(attention_scores)
+        attention_probs = self._softmax(attention_scores)
         attention_probs = P.Cast()(attention_probs, ori_dtype)
 
         attention_probs = self.prob_dropout(attention_probs)
@@ -1287,11 +1309,11 @@ class TransformerEncoderLayer(Cell):
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
@@ -2206,11 +2228,11 @@ class TransformerEncoder(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the
                 user wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a
                 function that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
@@ -2455,11 +2477,11 @@ class TransformerDecoder(Cell):
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.

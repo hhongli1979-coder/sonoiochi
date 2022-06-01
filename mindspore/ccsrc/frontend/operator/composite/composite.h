@@ -114,7 +114,7 @@ class Tail : public MetaFuncGraph {
 
  private:
   FuncGraphPtr GenerateTailFuncGraph(const abstract::AbstractSequencePtr &sequence_arg) const;
-  FuncGraphPtr GenerateGradFuncGraph(const abstract::AbstractTuplePtr &sequeue,
+  FuncGraphPtr GenerateGradFuncGraph(const abstract::AbstractTuplePtr &sequence,
                                      const abstract::AbstractTuplePtr &position = nullptr) const;
 
   TailType tail_type_;
@@ -150,8 +150,7 @@ class GradOperation : public MetaFuncGraph {
   MS_DECLARE_PARENT(GradOperation, MetaFuncGraph)
 
   FuncGraphPtr GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad_first,
-                       const std::vector<AnfNodePtr> &weight_args = {});
+                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad_first);
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 

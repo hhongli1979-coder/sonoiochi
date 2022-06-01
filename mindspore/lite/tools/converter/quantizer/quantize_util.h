@@ -18,9 +18,7 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_
 
 #ifndef _MSC_VER
-
 #include <dirent.h>
-
 #endif
 
 #include <sys/stat.h>
@@ -49,11 +47,13 @@
 #include "tools/converter/quantizer/huffman_encode.h"
 #include "tools/converter/quantizer/bitpacking.h"
 #include "tools/converter/quantizer/mixed_bit_weight_quantizer.h"
-#include "src/lite_session.h"
+#include "src/runtime/lite_session.h"
 #include "tools/converter/graphdef_transform.h"
 #include "src/common/file_utils.h"
 #include "src/common/quant_utils.h"
 #include "include/api/model.h"
+#include "tools/converter/cxx_api/converter_para.h"
+#include "tools/common/string_util.h"
 
 namespace mindspore::lite::quant {
 enum WeightQuantType {
@@ -67,14 +67,10 @@ constexpr size_t k10Bit = 10;
 constexpr size_t k16Bit = 16;
 constexpr size_t k32Bit = 32;
 constexpr size_t kMaxNum1024 = 1024;
-constexpr float kPercentBase = 100.0;
 constexpr size_t kMillisecondsBase = 10;
 constexpr float kDelta = 0.1;
 constexpr float kRatio = 10.0;
-constexpr int kPercent = 10;
 constexpr int kCpuBindMode = 1;
-constexpr int kAnfWeightIndex = 2;
-constexpr int kAnfBiasIndex = 3;
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
@@ -188,10 +184,7 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
 std::string NodePrimitiveType(const CNodePtr &cnode);
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const converter::Flags &flags);
-
-Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const converter::Flags &flags, int *size);
+                             const std::shared_ptr<mindspore::ConverterPara> &param, int *size);
 
 mindspore::lite::Tensor *MSTensorToLiteTensor(const mindspore::MSTensor &tensor);
 

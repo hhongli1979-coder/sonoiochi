@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CONVOLUTION_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CONVOLUTION_BASE_H_
 
 #include <vector>
 #include <unordered_map>
@@ -27,11 +27,11 @@
 #include <android/log.h>
 #endif
 #endif
-#include "src/lite_kernel.h"
-#include "src/pack_weight_manager.h"
+#include "src/runtime/lite_kernel.h"
+#include "src/runtime/pack_weight_manager.h"
 #include "include/context.h"
 #include "src/runtime/kernel/cpu/base/layout_transform.h"
-#include "src/weight_decoder.h"
+#include "src/runtime/weight_decoder.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::InnerContext;
@@ -94,4 +94,4 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CONVOLUTION_BASE_H_

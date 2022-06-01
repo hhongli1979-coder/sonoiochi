@@ -27,7 +27,7 @@ namespace {
 constexpr size_t kSliceGradDynamicInputsNum = 4;
 constexpr size_t kStridedSliceGradDynamicInputsNum = 5;
 constexpr size_t kOutputsNum = 1;
-constexpr size_t kSliceGradMaxInputShapeSize = 4;
+constexpr size_t kSliceGradMaxInputShapeSize = 8;
 }  // namespace
 
 void SliceGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
@@ -37,7 +37,7 @@ void SliceGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   ClearVectors();
   auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   if (input_shape.size() > kSliceGradMaxInputShapeSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input tensor must be 4D or lower, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input tensor must be 8D or lower, but got "
                       << input_shape.size() << "D.";
   }
   output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
@@ -53,7 +53,7 @@ void SliceGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
   MS_EXCEPTION_IF_NULL(prim);
   auto strides = prim->GetAttr(STRIDES);
-  if (strides != nullptr) {
+  if (strides != nullptr) {  // StridedSliceGrad
     std::vector<int64_t> strides_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);
     std::vector<int64_t> end_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, END);
     (void)std::transform(strides_me.begin(), strides_me.end(), std::back_inserter(strides_),
@@ -67,7 +67,7 @@ void SliceGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
                         << ", and the dimension of output: " << output_shape_.size();
     }
     FormatArgs(true);
-  } else {
+  } else {  // SliceGrad
     std::vector<int64_t> size_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, SIZE);
     (void)std::transform(size_me.begin(), size_me.end(), std::back_inserter(size_),
                          [](const int64_t &value) { return LongToInt(value); });
@@ -78,8 +78,8 @@ void SliceGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     }
     FormatArgs(false);
   }
+  ExpandAllMemberDims(kSliceGradMaxInputShapeSize);
 
-  ExpandAllMemberDims();
   CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
   CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
 }
@@ -95,9 +95,8 @@ void SliceGradCpuKernelMod::ClearVectors() {
   output_shape_.clear();
 }
 
-void SliceGradCpuKernelMod::ExpandAllMemberDims() {
+void SliceGradCpuKernelMod::ExpandAllMemberDims(size_t expand_dims) {
   auto output_len = output_shape_.size();
-  constexpr size_t expand_dims = 4;
   if (output_len < expand_dims) {
     for (size_t i = 0; i < expand_dims - output_len; ++i) {
       (void)output_shape_.insert(output_shape_.begin(), 1);
@@ -127,7 +126,7 @@ void SliceGradCpuKernelMod::InitParams(const std::vector<kernel::AddressPtr> &in
   std::vector<int32_t> begin{begin_ptr, begin_ptr + begin_shape[0]};
   (void)std::transform(begin.begin(), begin.end(), std::back_inserter(begin_),
                        [](const int32_t &value) { return value; });
-  if (kernel_name == prim::kPrimStridedSliceGrad->name()) {
+  if (kernel_name == prim::kPrimStridedSliceGrad->name()) {  // StridedSliceGrad
     auto end_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 3);
     auto stride_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 4);
     if (begin_shape.size() != 1 || end_shape.size() != 1 || stride_shape.size() != 1) {
@@ -153,7 +152,7 @@ void SliceGradCpuKernelMod::InitParams(const std::vector<kernel::AddressPtr> &in
                         << ", and the dimension of output: " << output_shape_.size();
     }
     FormatArgs(true);
-  } else {
+  } else {  // SliceGrad
     auto size_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 3);
     if (begin_shape.size() != 1 || size_shape.size() != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -171,7 +170,8 @@ void SliceGradCpuKernelMod::InitParams(const std::vector<kernel::AddressPtr> &in
     }
     FormatArgs(false);
   }
-  ExpandAllMemberDims();
+  ExpandAllMemberDims(kSliceGradMaxInputShapeSize);
+
   CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
   CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
 }
@@ -216,17 +216,29 @@ bool SliceGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', output buff memset failed. Error no: " << ret;
     return false;
   }
-  bool can_copy_memory[3] = {CanCopyMemoryOnAxis(0), CanCopyMemoryOnAxis(1), CanCopyMemoryOnAxis(2)};
-  int stride_signs[4] = {SignOfStride(0), SignOfStride(1), SignOfStride(2), SignOfStride(3)};
-  size_t out_start_offset[3] = {IntToSize(begin_[0]) * output_element_num_[0],
-                                IntToSize(begin_[1]) * output_element_num_[1],
-                                IntToSize(begin_[2]) * output_element_num_[2]};
-  size_t out_step_size[3] = {IntToSize(strides_[0]) * output_element_num_[0],
-                             IntToSize(strides_[1]) * output_element_num_[1],
-                             IntToSize(strides_[2]) * output_element_num_[2]};
-  size_t in_n_offset = 0;
+  return SliceGrad8D<T>(inputs, outputs, input_addr, output_addr);
+}
+
+template <typename T>
+bool SliceGradCpuKernelMod::SliceGrad8D(const std::vector<kernel::AddressPtr> &inputs,
+                                        const std::vector<kernel::AddressPtr> &outputs, T *input_addr, T *output_addr) {
+  bool can_copy_memory[7] = {CanCopyMemoryOnAxis(0), CanCopyMemoryOnAxis(1), CanCopyMemoryOnAxis(2),
+                             CanCopyMemoryOnAxis(3), CanCopyMemoryOnAxis(4), CanCopyMemoryOnAxis(5),
+                             CanCopyMemoryOnAxis(6)};
+  int stride_signs[8] = {SignOfStride(0), SignOfStride(1), SignOfStride(2), SignOfStride(3),
+                         SignOfStride(4), SignOfStride(5), SignOfStride(6), SignOfStride(7)};
+  size_t out_start_offset[7] = {
+    IntToSize(begin_[0]) * output_element_num_[0], IntToSize(begin_[1]) * output_element_num_[1],
+    IntToSize(begin_[2]) * output_element_num_[2], IntToSize(begin_[3]) * output_element_num_[3],
+    IntToSize(begin_[4]) * output_element_num_[4], IntToSize(begin_[5]) * output_element_num_[5],
+    IntToSize(begin_[6]) * output_element_num_[6]};
+  size_t out_step_size[7] = {
+    IntToSize(strides_[0]) * output_element_num_[0], IntToSize(strides_[1]) * output_element_num_[1],
+    IntToSize(strides_[2]) * output_element_num_[2], IntToSize(strides_[3]) * output_element_num_[3],
+    IntToSize(strides_[4]) * output_element_num_[4], IntToSize(strides_[5]) * output_element_num_[5],
+    IntToSize(strides_[6]) * output_element_num_[6]};
+  size_t in_n_offset = 0, input_index = 0;
   size_t out_n_offset = out_start_offset[0];
-  size_t input_index = 0;
   for (int i = begin_[0]; stride_signs[0] * i < stride_signs[0] * end_[0];
        i += strides_[0], in_n_offset += input_element_num_[0], out_n_offset += out_step_size[0]) {
     if (can_copy_memory[0]) {
@@ -251,8 +263,57 @@ bool SliceGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
                               out_n_offset + out_c_offset + out_h_offset, input_element_num_[2], 2);
           continue;
         }
-        for (int m = begin_[3]; stride_signs[3] * m < stride_signs[3] * end_[3]; m += strides_[3]) {
-          output_addr[out_n_offset + out_c_offset + out_h_offset + IntToSize(m)] = input_addr[input_index++];
+        size_t in_w_offset = 0;
+        size_t out_w_offset = out_start_offset[3];
+        for (int l = begin_[3]; stride_signs[3] * l < stride_signs[3] * end_[3];
+             l += strides_[3], in_w_offset += input_element_num_[3], out_w_offset += out_step_size[3]) {
+          if (can_copy_memory[3]) {
+            CopyDataToOutput<T>(inputs, in_n_offset + in_c_offset + in_h_offset + in_w_offset, outputs,
+                                out_n_offset + out_c_offset + out_h_offset + out_w_offset, input_element_num_[3], 3);
+            continue;
+          }
+          size_t in_4_offset = 0;
+          size_t out_4_offset = out_start_offset[4];
+          for (int m = begin_[4]; stride_signs[4] * m < stride_signs[4] * end_[4];
+               m += strides_[4], in_4_offset += input_element_num_[4], out_4_offset += out_step_size[4]) {
+            if (can_copy_memory[4]) {
+              CopyDataToOutput<T>(inputs, in_n_offset + in_c_offset + in_h_offset + in_w_offset + in_4_offset, outputs,
+                                  out_n_offset + out_c_offset + out_h_offset + out_w_offset + out_4_offset,
+                                  input_element_num_[4], 4);
+              continue;
+            }
+            size_t in_5_offset = 0;
+            size_t out_5_offset = out_start_offset[5];
+            for (int n = begin_[5]; stride_signs[5] * n < stride_signs[5] * end_[5];
+                 n += strides_[5], in_5_offset += input_element_num_[5], out_5_offset += out_step_size[5]) {
+              if (can_copy_memory[5]) {
+                CopyDataToOutput<T>(
+                  inputs, in_n_offset + in_c_offset + in_h_offset + in_w_offset + in_4_offset + in_5_offset, outputs,
+                  out_n_offset + out_c_offset + out_h_offset + out_w_offset + out_4_offset + out_5_offset,
+                  input_element_num_[5], 5);
+                continue;
+              }
+              size_t in_6_offset = 0;
+              size_t out_6_offset = out_start_offset[6];
+              for (int o = begin_[6]; stride_signs[6] * o < stride_signs[6] * end_[6];
+                   o += strides_[6], in_6_offset += input_element_num_[6], out_6_offset += out_step_size[6]) {
+                if (can_copy_memory[6]) {
+                  CopyDataToOutput<T>(
+                    inputs,
+                    in_n_offset + in_c_offset + in_h_offset + in_w_offset + in_4_offset + in_5_offset + in_6_offset,
+                    outputs,
+                    out_n_offset + out_c_offset + out_h_offset + out_w_offset + out_4_offset + out_5_offset +
+                      out_6_offset,
+                    input_element_num_[6], 6);
+                  continue;
+                }
+                for (int p = begin_[7]; stride_signs[7] * p < stride_signs[7] * end_[7]; p += strides_[7]) {
+                  output_addr[out_n_offset + out_c_offset + out_h_offset + out_w_offset + out_4_offset + out_5_offset +
+                              out_6_offset + IntToSize(p)] = input_addr[input_index++];
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -260,8 +321,8 @@ bool SliceGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
   return true;
 }
 
-bool SliceGradCpuKernelMod::CanCopyMemoryOnAxis(size_t dim) const {
-  for (size_t i = dim + 1; i < 4; ++i) {
+bool SliceGradCpuKernelMod::CanCopyMemoryOnAxis(size_t dim, size_t max_dim) const {
+  for (size_t i = dim + 1; i < max_dim; ++i) {
     if (begin_[i] != 0 || end_[i] != SizeToInt(output_shape_[i]) || strides_[i] != 1) {
       return false;
     }

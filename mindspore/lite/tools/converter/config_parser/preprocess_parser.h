@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_PREPROCESS_PARSER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_PREPROCESS_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_PREPROCESS_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_PREPROCESS_PARSER_H_
 #include <string>
 #include <map>
 #include <vector>
@@ -24,6 +24,8 @@
 
 namespace mindspore {
 namespace lite {
+constexpr int kDotDirCount = 2;
+constexpr int kFileCountLimit = 100000;
 class PreprocessParser {
  public:
   static int ParsePreprocess(const DataPreProcessString &data_pre_process_str,
@@ -50,7 +52,9 @@ class PreprocessParser {
 
   static int CollectCalibInputs(const std::map<std::string, std::string> &calibrate_data_path, size_t limited_count,
                                 std::map<std::string, std::vector<std::string>> *inputs);
+
+  static int ReadDirectory(const std::string &path, std::vector<std::string> *file_names);
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_PREPROCESS_PARSER_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_PREPROCESS_PARSER_H_

@@ -15,6 +15,7 @@
  */
 
 #define USE_DEPRECATED_API
+
 #include "tools/converter/quantizer/quant_strategy.h"
 #include <set>
 #include "tools/converter/quantizer/quantize_util.h"
@@ -62,7 +63,7 @@ bool QuantStrategy::CanTensorQuantized(const CNodePtr &cnode, const AnfNodePtr &
     MS_LOG(ERROR) << "Get element num from shape failed.";
     return ret;
   }
-  if (total_shape_size < 0 || static_cast<size_t>(total_shape_size) < min_quant_weight_size_) {
+  if (total_shape_size < 0 || static_cast<size_t>(total_shape_size) <= min_quant_weight_size_) {
     MS_LOG(INFO) << "shape_size " << total_shape_size << " less min_quant_weight_size_ " << min_quant_weight_size_;
     return false;
   }
@@ -87,8 +88,7 @@ bool QuantStrategy::CanOpFullQuantized(const CNodePtr &cnode, const std::set<Pri
     return false;
   }
   auto type = NodePrimitiveType(cnode);
-  auto is_support_node = CheckNodeInSet(cnode, support_int8_ops);
-  if (!is_support_node) {
+  if (!support_int8_ops.empty() && !CheckNodeInSet(cnode, support_int8_ops)) {
     MS_LOG(WARNING) << "node:" << cnode->fullname_with_scope() << " type:" << type << " will not quantify.";
     return false;
   }

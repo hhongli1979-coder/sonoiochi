@@ -25,20 +25,25 @@ ControlActor::ControlActor(const std::string &name, KernelTransformType type, co
   input_partials_.resize(parameters.size());
   input_device_tensors_.resize(parameters.size());
   backend_parameters_.resize(parameters.size());
+  output_data_by_output_index_.resize(parameters.size());
 }
 
 void ControlActor::Init() {
-  output_data_by_output_index_.resize(formal_parameters_.size());
+  InitOutputData();
+  if (output_data_.size() != output_data_arrows_.size()) {
+    MS_LOG(EXCEPTION) << "The output data size is wrong: " << GetAID().Name();
+  }
+
+  size_t output_data_index = 0;
   for (auto &data_arrow : output_data_arrows_) {
+    auto data = output_data_[output_data_index].first.get();
+    MS_EXCEPTION_IF_NULL(data);
     MS_EXCEPTION_IF_NULL(data_arrow);
-    if (IntToSize(data_arrow->from_output_index_) >= formal_parameters_.size()) {
+    if (IntToSize(data_arrow->from_output_index_) >= output_data_by_output_index_.size()) {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID();
     }
-
-    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data.get());
-    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
-    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
+    (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data);
+    ++output_data_index;
   }
 }
 
@@ -208,9 +213,9 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
     if (device_tensors.empty()) {
       auto &device_context = device_contexts_[device_tensor_store_key.first];
       MS_EXCEPTION_IF_NULL(device_context);
-      std::string error_info =
-        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
-        ", device type:" + std::to_string(static_cast<int>(device_context->GetDeviceAddressType()));
+      std::string error_info = GetAID().Name() +
+                               " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
+                               ", device type:" + std::to_string(static_cast<int>(device_context->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
@@ -383,11 +388,11 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
     }
 
     // Copy from the real parameter to formal parameter and insert the device tensor copy store.
-    if ((device_tensor->format() != data->format()) || (device_tensor->DeviceType() != data->DeviceType())) {
+    if ((device_tensor->format() != data->format()) || (device_tensor->GetDeviceType() != data->GetDeviceType())) {
       MS_LOG(INFO) << GetAID().Name() << " the input position:" << formal_parameter_position
-                   << " copy from real parameter address:" << data << ", type:" << data->DeviceType()
+                   << " copy from real parameter address:" << data << ", type:" << data->GetDeviceType()
                    << ", format:" << data->format() << " to formal parameter address:" << device_tensor.get()
-                   << ", type:" << device_tensor->DeviceType() << ", format:" << device_tensor->format()
+                   << ", type:" << device_tensor->GetDeviceType() << ", format:" << device_tensor->format()
                    << ", formal parameter name:" << formal_parameter.first->DebugString();
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {device_tensor->device_name(), device_tensor->device_id()});

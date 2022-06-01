@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include "runtime/hardware/device_type.h"
 #include "runtime/device/device_address.h"
 #include "runtime/device/bucket.h"
 #include "runtime/collective/collective_communication_lib.h"
@@ -61,22 +62,16 @@ class DeviceContext {
   // Destroy device context and release device resource.
   virtual void Destroy() {}
 
-  // Partition the function graph through the device capability and return the partition segments.
-  // The second parameter is the default partition segments which are provided by the framework.
-  // Device can reprocess the default partition segments to new segments, also can partition the function graph again.
-  // If Device can launch the whole graph and not expect partitioning the function graph, then return the empty
-  // segments. The default behavior is return the default partition segments.
-  virtual std::vector<GraphSegmentPtr> PartitionGraph(const FuncGraphPtr &func_graph,
-                                                      const std::vector<GraphSegmentPtr> &default_partition_segments) {
-    return default_partition_segments;
-  }
+  // Analysis the function graph to check whether all nodes are supported, if yes, return true, if no, return false and
+  // mark the unsupported node as "NotSupport" through SetCNodeNotSupported()
+  virtual bool PartitionGraph(const FuncGraphPtr &func_graph) const { return false; }
 
-  // Relevant function to allocate and free device memory of DeviceAddress.
-  virtual bool AllocateMemory(DeviceAddress *const &address, size_t size) const = 0;
-  virtual void FreeMemory(DeviceAddress *const &address) const = 0;
+  // Analysis the function graph and select the appropriate run mode for the graph
+  virtual RunMode GetRunMode(const FuncGraphPtr &func_graph) const { return RunMode::kKernelMode; }
+
   // Relevant function to allocate and free device memory of raw ptr.
   virtual void *AllocateMemory(size_t size) const = 0;
-  virtual void FreeMemory(void *const ptr) const = 0;
+  virtual void FreeMemory(void *ptr) const = 0;
 
   // Allocate continuous device memory according to size list.
   // Communication operators may need continuous memory for input and output
@@ -90,47 +85,30 @@ class DeviceContext {
   virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                TypeId type_id, const ShapeVector &shape) const = 0;
 
-  // Get device address type according different device type, such GPU, Ascend.
-  virtual DeviceAddressType GetDeviceAddressType() const = 0;
-
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const { opt::CommonUnifyMindIR(graph); }
 
   // Optimize the kernel graph for graph mode.
   virtual void OptimizeGraph(const KernelGraphPtr &graph) const {}
 
-  // Optimize the single operator graph for PyNative mode.
-  virtual void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {}
-
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const = 0;
 
-  // Adjust kernel graph before run graph, used in Graph Mode.
-  virtual void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {}
-  // Adjust single op kernel graph before run graph, used in PyNative Mode.
-  virtual void PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {}
-
-  // Infer kernel shape and update abstract info for dynamic shape kernel.
-  virtual void UpdateDynamicShape(const CNodePtr &kernel) const { AnfAlgo::InferShape(kernel); }
-
-  // Whether the graph sink executing through the device capability, the default behavior is not sink and return false.
-  virtual bool IsExecutingSink(const KernelGraphPtr &graph) const { return false; }
-  // Whether the graph loop sink executing through the device capability, the default behavior is not loop sink and
-  // return false.
-  virtual bool IsLoopCountSink(const KernelGraphPtr &graph) const { return false; }
+  // Adjust kernel graph before run graph.
+  virtual void PreprocessBeforeRun(const KernelGraphPtr &graph) const {}
 
   // Launch graph, device such as Ascend support the whole graph sink to the device executing.
   virtual bool LaunchGraph(const KernelGraphPtr &graph) const { return true; }
 
   // Launch a kernel via 'KernelMod' of the kernel.
   virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                            const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                            bool is_dynamic_shape) const {
+                            const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const {
     return true;
   }
 
-  virtual bool LaunchCustomFunc(const AnfNodePtr &kernel) const { return true; }
+  // Bind device to current thread to gain device control privileges
+  virtual bool BindDeviceToCurrentThread() const { return true; }
 
   // Create a stream with assigning a stream id, the assigned stream id will be written to the variable '*stream_id';
   bool CreateStream(size_t *stream_id);
@@ -145,22 +123,34 @@ class DeviceContext {
   // Destroy all streams created by 'CreateStream'.
   bool DestroyAllStreams();
 
-  // Get device_context_key_ to obtain device name and device id.
-  const DeviceContextKey &device_context_key() const { return device_context_key_; }
+  // Get physical stream based on logical stream id.
+  void *GetStream(size_t stream_id) const;
 
   // Get rank id for distributed training.
+  // It is deprecated and will be removed in a future version
   virtual uint32_t GetRankID() const { return 0; }
 
   // Create and initialize bucket for every allreduce operator. Bucket is used in PyNative distributed training mode,
   // one bucket handles all resource to launch and sync allreduce operator.
+  // It is deprecated and will be removed in a future version
   virtual std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const { return nullptr; }
 
-  // Dynamically load collecitve communication library.
-  // Currently four types are supported: OpenMPI and self developed framework for CPU. NCCL for GPU. HCCL for Ascend.
+  // Dynamically load collective communication library.
+  // Currently, four types are supported: OpenMPI and self developed framework for CPU. NCCL for GPU. HCCL for Ascend.
   virtual bool LoadCollectiveCommLib() { return true; }
 
   // Return collective communication object for caller to access
   CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
+
+  // Get device_context_key_ to obtain device name and device id.
+  const DeviceContextKey &device_context_key() const { return device_context_key_; }
+
+  // Get device address type according different device type, such GPU, Ascend.
+  DeviceType GetDeviceType() const { return GetDeviceTypeByName(device_context_key_.device_name_); }
+
+  // Relevant function to allocate and free device memory of DeviceAddress.
+  bool AllocateMemory(DeviceAddress *const &address, size_t size) const;
+  void FreeMemory(DeviceAddress *const &address) const;
 
  protected:
   // Create a stream on the device of this device context.

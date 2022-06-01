@@ -33,21 +33,23 @@ void SuperKernelActor::Init() {
   // Set the number of actor running dependent messages.
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
 
+  // Init the output data.
+  InitOutputData();
   if (output_data_arrows_.size() != output_data_nodes_.size()) {
     MS_LOG(EXCEPTION) << "The size of output data arrows is not equal to the output data nodes.";
   }
-  // Init the output data.
+  if (output_data_arrows_.size() != output_data_.size()) {
+    MS_LOG(EXCEPTION) << "The size of output data arrows is not equal to the output data.";
+  }
   for (size_t i = 0; i < output_data_arrows_.size(); ++i) {
     auto &data_arrow = output_data_arrows_[i];
     auto &output_node = output_data_nodes_[i];
+    auto data = output_data_[i].first.get();
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(output_node);
-
+    MS_EXCEPTION_IF_NULL(data);
     auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, data_arrow->from_output_index_, false);
-    auto data =
-      std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, device_address.get(), data_arrow->to_input_index_);
-    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
-    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
+    data->data_ = device_address.get();
   }
 }
 
@@ -146,8 +148,8 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
 
     MS_LOG(INFO) << "The input data of node:" << input_node->DebugString()
                  << " need copy from address:" << input_device_tensor->GetPtr()
-                 << ", type:" << input_device_tensor->DeviceType() << " to address:" << device_address->GetPtr()
-                 << ", type:" << device_address->DeviceType() << ".";
+                 << ", type:" << input_device_tensor->GetDeviceType() << " to address:" << device_address->GetPtr()
+                 << ", type:" << device_address->GetDeviceType() << ".";
     if (!Copy(device_address.get(), input_device_tensor)) {
       MS_LOG(ERROR) << "Copy data failed.";
       return false;
@@ -160,7 +162,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
   // Check device tensor store.
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
     auto input_device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
-                                                                      device_contexts_[0]->GetDeviceAddressType());
+                                                                      device_contexts_[0]->GetDeviceType());
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     if (device_tensor_store_key.first >= input_nodes.size()) {
       MS_LOG(ERROR) << "The input index:" << device_tensor_store_key.first << "is out of range:" << input_nodes.size();
@@ -179,9 +181,9 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
     if (input_device_tensor->GetPtr() != device_address->GetPtr()) {
       MS_LOG(ERROR) << "The input data of node:" << input_node->DebugString()
                     << " device address:" << input_device_tensor->GetPtr()
-                    << ", type:" << input_device_tensor->DeviceType()
+                    << ", type:" << input_device_tensor->GetDeviceType()
                     << " is not equal to the graph node device address:" << device_address->GetPtr()
-                    << ", type:" << device_address->DeviceType() << ".";
+                    << ", type:" << device_address->GetDeviceType() << ".";
       return false;
     }
   }

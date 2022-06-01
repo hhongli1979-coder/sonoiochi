@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_UTILS_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_UTILS_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_UTILS_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_UTILS_H_
 
 #include <string>
 #include <vector>
@@ -23,7 +23,7 @@
 #include "CL/cl2.hpp"
 #include "src/common/log_adapter.h"
 #include "nnacl/op_base.h"
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 #include "src/common/utils.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 
@@ -105,4 +105,4 @@ std::vector<T> MatrixMultiply(const T A[], const T B[], int M, int N, int K) {
 
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_UTILS_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_UTILS_H_

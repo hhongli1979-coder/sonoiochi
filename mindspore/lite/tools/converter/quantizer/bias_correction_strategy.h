@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIASCORRECTION_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIASCORRECTION_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIAS_CORRECTION_STRATEGY_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIAS_CORRECTION_STRATEGY_H_
 
 #include <memory>
 #include <map>
@@ -39,10 +39,10 @@ enum CallBackType {
 
 class BiasCorrectionStrategy {
  public:
-  BiasCorrectionStrategy(const converter::Flags &flags, const std::shared_ptr<Calibrator> &calibrator,
+  BiasCorrectionStrategy(const std::shared_ptr<ConverterPara> &param, const std::shared_ptr<Calibrator> &calibrator,
                          const std::shared_ptr<QuantStrategy> &quant_strategy,
                          std::shared_ptr<mindspore::Model> fp32_ms_model, int activation_q_min, int activation_q_max)
-      : flags_(flags),
+      : param_(param),
         calibrator_(calibrator),
         quant_strategy_(quant_strategy),
         fp32_ms_model_(fp32_ms_model),
@@ -133,7 +133,7 @@ class BiasCorrectionStrategy {
   }
 
  private:
-  converter::Flags flags_;
+  const std::shared_ptr<ConverterPara> param_;
   std::shared_ptr<Calibrator> calibrator_{nullptr};
   std::shared_ptr<QuantStrategy> quant_strategy_{nullptr};
   std::shared_ptr<mindspore::Model> fp32_ms_model_{nullptr};
@@ -152,4 +152,4 @@ class BiasCorrectionStrategy {
   std::mutex mutex_op_output_;
 };
 }  // namespace mindspore::lite::quant
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIASCORRECTION_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIAS_CORRECTION_STRATEGY_H_

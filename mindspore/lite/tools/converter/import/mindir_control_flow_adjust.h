@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_MINDIR_CONTROL_FLOW_ADJUST_H_
-#define MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_MINDIR_CONTROL_FLOW_ADJUST_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_IMPORT_MINDIR_CONTROL_FLOW_ADJUST_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_IMPORT_MINDIR_CONTROL_FLOW_ADJUST_H_
 
 #include <string>
 #include <vector>
 #include <set>
-#include "tools/converter/converter_flags.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "include/registry/converter_context.h"
 
 using mindspore::converter::FmkType;
 using mindspore::schema::QuantType;
@@ -46,4 +46,4 @@ class MindIRControlFlowAdjust {
   int status_ = RET_OK;
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_MINDIR_CONTROL_FLOW_ADJUST_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_IMPORT_MINDIR_CONTROL_FLOW_ADJUST_H_

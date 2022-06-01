@@ -143,11 +143,6 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs) = 0;
 
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
-
   // Must be called before Init.
   void SetThreadPool(ThreadPool *pool) { pool_ = pool; }
 
@@ -171,8 +166,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
  private:
   std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
   std::vector<KernelAttr> GetSupportFromOpLib(const std::string &kernel_name);
-  static std::map<std::string, std::vector<KernelAttr>> support_map_;
-  static std::set<std::string> initialize_;
+  static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
 };
 
 class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
@@ -216,15 +210,32 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
   std::vector<TypeId> GetOutputDtypes(const CNodePtr &kernel_node);
 };
 
-class CpuKernelFunc {
+class DeprecatedCpuKernelFunc {
  public:
-  CpuKernelFunc() = default;
-  virtual ~CpuKernelFunc() = default;
+  DeprecatedCpuKernelFunc() = default;
+  virtual ~DeprecatedCpuKernelFunc() = default;
   virtual bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                        const std::vector<AddressPtr> &outputs) = 0;
   virtual void InitFunc(const CNodePtr &kernel_node) {}
   virtual void InitInputOutputSize(const CNodePtr &kernel_node, std::vector<size_t> *input_size_list,
                                    std::vector<size_t> *output_size_list, std::vector<size_t> *workspace_size_list) {}
+  ParallelSearchInfo parallel_search_info_;
+};
+
+class CpuKernelFunc {
+ public:
+  CpuKernelFunc() = default;
+  virtual ~CpuKernelFunc() = default;
+  virtual void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                        const std::vector<KernelTensorPtr> &outputs) {}
+  virtual int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) {
+    return KRET_OK;
+  }
+  virtual bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                       const std::vector<AddressPtr> &outputs) = 0;
   ParallelSearchInfo parallel_search_info_;
 };
 
@@ -238,6 +249,7 @@ class CPUKernelUtils {
   static std::vector<size_t> FlatShapeByAxis(const std::vector<size_t> &shape, int axis);
   static std::vector<size_t> GetBroadcastShape(const std::vector<size_t> &x, const std::vector<size_t> &y);
   static void ParallelForAutoSearch(const CTask &task, size_t count, ParallelSearchInfo *parallel_search_info);
+  static size_t CalcElementNum(const std::vector<size_t> &shape);
 };
 
 class BroadcastIterator {
@@ -350,6 +362,58 @@ class AxisIterator {
   size_t axis_offset_{0};
 };
 
+template <size_t Ndim>
+class NdTensorIterator {
+ public:
+  template <typename... Indexes>
+  NdTensorIterator(int64_t first_dim, Indexes... rest_dims)
+      : dims_{{first_dim, rest_dims...}}, size_{(first_dim * ... * rest_dims)} {
+    static_assert(sizeof...(rest_dims) + 1 == Ndim, "Input dimensions should match Ndim");
+  }
+
+  template <typename... Indexes>
+  int64_t operator()(const Indexes... dims) const {
+    static_assert(sizeof...(dims) == Ndim, "Input dimensions should match Ndim");
+    return CalIndex(0, dims...);
+  }
+
+  template <typename... Indexes>
+  int64_t at(const Indexes... dims) const {
+    static_assert(sizeof...(dims) == Ndim, "Input dimensions should match Ndim");
+    const int64_t index = CalIndex<true>(0, dims...);
+    if (index > size_) {
+      MS_LOG(ERROR) << "Pos " << index << " is larger than array size " << size_;
+    }
+    return index;
+  }
+
+ private:
+  template <bool CheckParam = false, typename... Indexes>
+  int64_t CalIndex(const int64_t sum, const int64_t first_dim, const Indexes... rest_dims) const {
+    constexpr auto n = Ndim - sizeof...(rest_dims);
+    if constexpr (CheckParam) {
+      if (first_dim >= std::get<n - 1>(dims_)) {
+        MS_LOG(ERROR) << "Error on index " << (n - 1) << ", " << first_dim << " should be lower than "
+                      << std::get<n - 1>(dims_);
+      }
+    }
+    return CalIndex<CheckParam>((sum + first_dim) * std::get<n>(dims_), rest_dims...);
+  }
+
+  template <bool CheckParam = false>
+  int64_t CalIndex(const int64_t sum, const int64_t first_dim) const {
+    if constexpr (CheckParam) {
+      if (first_dim >= std::get<Ndim - 1>(dims_)) {
+        MS_LOG(ERROR) << "Error on index " << (Ndim - 1) << ", " << first_dim << " should be lower than "
+                      << std::get<Ndim - 1>(dims_);
+      }
+    }
+    return sum + first_dim;
+  }
+
+  const std::array<int64_t, Ndim> dims_;
+  const int64_t size_;
+};
 int Sign(float x);
 }  // namespace kernel
 }  // namespace mindspore

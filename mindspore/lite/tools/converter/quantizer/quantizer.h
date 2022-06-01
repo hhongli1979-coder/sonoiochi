@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZER_H_
 #include <unordered_map>
 #include <utility>
 #include <memory>
@@ -24,20 +24,20 @@
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "base/base.h"
-#include "tools/converter/converter_flags.h"
 #include "tools/converter/quant_param_holder.h"
+#include "tools/converter/cxx_api/converter_para.h"
 
 namespace mindspore::lite::quant {
 class Quantizer {
  public:
-  explicit Quantizer(const converter::Flags &config) : flags_(config) {}
+  explicit Quantizer(const std::shared_ptr<mindspore::ConverterPara> &param) : param_(param) {}
 
   virtual ~Quantizer() = default;
 
   virtual int DoQuantize(FuncGraphPtr func_graph) = 0;
 
  protected:
-  converter::Flags flags_;
+  const std::shared_ptr<mindspore::ConverterPara> param_;
 };
 }  // namespace mindspore::lite::quant
 #endif

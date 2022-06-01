@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H_
 
 #include <string>
 #include <memory>
@@ -28,7 +28,6 @@
 #include "ops/primitive_c.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/quantizer/quantizer.h"
-#include "include/ms_tensor.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/preprocess/preprocess_param.h"
@@ -40,8 +39,8 @@
 namespace mindspore::lite::quant {
 class FullQuantQuantizer : public Quantizer {
  public:
-  explicit FullQuantQuantizer(const converter::Flags &flags) : Quantizer(flags) {
-    bit_num_ = flags.commonQuantParam.bit_num;
+  explicit FullQuantQuantizer(const std::shared_ptr<ConverterPara> &param) : Quantizer(param) {
+    bit_num_ = param_->commonQuantParam.bit_num;
   }
 
   ~FullQuantQuantizer() override;
@@ -82,6 +81,8 @@ class FullQuantQuantizer : public Quantizer {
 
   void InitKirinConfig();
 
+  void InitDSPConfig();
+
   int MarkQuantNode(const FuncGraphPtr &func_graph);
 
   int QuantWithKL();
@@ -115,4 +116,4 @@ class FullQuantQuantizer : public Quantizer {
   std::map<std::string, std::vector<schema::QuantParamT>> weight_quant_params_bak_;
 };
 }  // namespace mindspore::lite::quant
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H_

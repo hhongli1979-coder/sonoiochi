@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_UTIL_CUH_
 #include <cuda_fp16.h>
 #include <algorithm>
+#include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 #define kThreadsPerBlock (256)
@@ -34,7 +35,7 @@ struct MsAtomicBinaryOpImpl;
 
 template <typename Func, typename T>
 struct MsAtomicBinaryOpImpl<Func, T, OneByte> {
-  __device__ __forceinline__ T operator()(T *address, const T val) {
+  __device__ __forceinline__ T operator()(T *address, T val) {
     // We use cuda's atomicCAS(unsigned int*, unsigned int, unsigned int) to
     // implement MsAtomicAdd. An unsigned char may not be 4 byte aligned, but
     // unsigned int* must be 4 byte aligned. This variable contains the offset,
@@ -85,7 +86,7 @@ struct MsAtomicBinaryOpImpl<Func, T, OneByte> {
 
 template <typename Func, typename T>
 struct MsAtomicBinaryOpImpl<Func, T, TwoByte> {
-  __device__ __forceinline__ T operator()(T *address, const T val) {
+  __device__ __forceinline__ T operator()(T *address, T val) {
     bool is_4_byte_aligned = (reinterpret_cast<size_t>(address) & 2) == 0;
     unsigned int *aligned = reinterpret_cast<unsigned int *>(reinterpret_cast<size_t>(address) & ~2);
     unsigned int old = *aligned;
@@ -119,7 +120,7 @@ struct MsAtomicBinaryOpImpl<Func, T, TwoByte> {
 
 template <typename Func, typename T>
 struct MsAtomicBinaryOpImpl<Func, T, FourByte> {
-  __device__ __forceinline__ T operator()(T *address, const T val) {
+  __device__ __forceinline__ T operator()(T *address, T val) {
     unsigned int *address_as_uint32 = reinterpret_cast<unsigned int *>(address);
     unsigned int old = *address_as_uint32;
     unsigned int assumed;
@@ -139,7 +140,7 @@ struct MsAtomicBinaryOpImpl<Func, T, FourByte> {
 
 template <typename Func, typename T>
 struct MsAtomicBinaryOpImpl<Func, T, EightByte> {
-  __device__ __forceinline__ T operator()(T *address, const T val) {
+  __device__ __forceinline__ T operator()(T *address, T val) {
     unsigned long long int *address_as_uint64 = reinterpret_cast<unsigned long long int *>(address);  // NOLINT
     unsigned long long int old = *address_as_uint64;                                                  // NOLINT
     unsigned long long int assumed;                                                                   // NOLINT
@@ -180,8 +181,19 @@ struct Mul {
 
 struct Div {
   template <typename T>
-  __device__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
-    return lhs / rhs;
+  __device__ __forceinline__ T operator()(const T &dividend, const T &divisor) {
+    const T zero = T(0);
+    if (divisor == zero) {
+      if (dividend == zero) {
+        return std::numeric_limits<T>::quiet_NaN();
+      }
+      if (std::numeric_limits<T>::has_infinity) {
+        return dividend > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
+      } else {
+        return dividend > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
+      }
+    }
+    return dividend / divisor;
   }
 };
 
@@ -202,7 +214,7 @@ struct Max {
 
 // atomic add
 template <typename T>
-__device__ __forceinline__ T MsAtomicAdd(T *address, const T val) {
+__device__ __forceinline__ T MsAtomicAdd(T *address, T val) {
   return atomic::MsAtomicBinaryOpImpl<atomic::Add, T>()(address, val);
 }
 
@@ -224,7 +236,7 @@ __device__ __forceinline__ unsigned long long int MsAtomicAdd(unsigned long long
 }
 
 template <>
-__device__ __forceinline__ float MsAtomicAdd(float *address, const float val) {
+__device__ __forceinline__ float MsAtomicAdd(float *address, float val) {
   return atomicAdd(address, val);
 }
 
@@ -236,7 +248,7 @@ __device__ __forceinline__ bool MsAtomicAdd(bool *address, bool val) {
 
 // atomic sub
 template <typename T>
-__device__ __forceinline__ T MsAtomicSub(T *address, const T val) {
+__device__ __forceinline__ T MsAtomicSub(T *address, T val) {
   return atomic::MsAtomicBinaryOpImpl<atomic::Sub, T>()(address, val);
 }
 
@@ -248,7 +260,7 @@ __device__ __forceinline__ unsigned int MsAtomicSub(unsigned int *address, unsig
 
 // atomic min
 template <typename T>
-__device__ __forceinline__ T MsAtomicMin(T *address, const T val) {
+__device__ __forceinline__ T MsAtomicMin(T *address, T val) {
   return atomic::MsAtomicBinaryOpImpl<atomic::Min, T>()(address, val);
 }
 
@@ -276,7 +288,7 @@ __device__ __forceinline__ long long int MsAtomicMin(long long int *address, lon
 
 // atomic max
 template <typename T>
-__device__ __forceinline__ T MsAtomicMax(T *address, const T val) {
+__device__ __forceinline__ T MsAtomicMax(T *address, T val) {
   return atomic::MsAtomicBinaryOpImpl<atomic::Max, T>()(address, val);
 }
 
@@ -304,7 +316,7 @@ __device__ __forceinline__ long long int MsAtomicMax(long long int *address, lon
 
 // atomic mul
 template <typename T>
-__device__ __forceinline__ T MsAtomicMul(T *address, const T val) {
+__device__ __forceinline__ T MsAtomicMul(T *address, T val) {
   return atomic::MsAtomicBinaryOpImpl<atomic::Mul, T>()(address, val);
 }
 
@@ -316,13 +328,55 @@ __device__ __forceinline__ bool MsAtomicMul(bool *address, bool val) {
 
 // atomic div
 template <typename T>
-__device__ __forceinline__ T MsAtomicDiv(T *address, const T val) {
+__device__ __forceinline__ T MsAtomicDiv(T *address, T val) {
   return atomic::MsAtomicBinaryOpImpl<atomic::Div, T>()(address, val);
 }
 
 __device__ __forceinline__ unsigned BallotSync(int predicate, unsigned mask = 0xffffffff) {
   return __ballot_sync(mask, predicate);
 }
+
+struct MsAtomicAddFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicAdd(address, val);
+  }
+};
+
+struct MsAtomicSubFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicSub(address, val);
+  }
+};
+
+struct MsAtomicMulFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicMul(address, val);
+  }
+};
+
+struct MsAtomicDivFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicDiv(address, val);
+  }
+};
+
+struct MsAtomicMinFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicMin(address, val);
+  }
+};
+
+struct MsAtomicMaxFunctor {
+  template <typename T>
+  __device__ __forceinline__ T operator()(T *address, T val) {
+    return MsAtomicMax(address, val);
+  }
+};
 
 enum : unsigned { warp_size = 32, log_wap_size = 5 };
 __device__ __forceinline__ unsigned LaneId() { return threadIdx.x & (warp_size - 1); }

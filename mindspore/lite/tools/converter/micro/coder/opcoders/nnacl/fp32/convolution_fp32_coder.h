@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_FP32_CONVOLUTION_FP32_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_FP32_CONVOLUTION_FP32_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_CONVOLUTION_FP32_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_CONVOLUTION_FP32_CODER_H_
 
 #include <vector>
 #include <string>
@@ -27,7 +27,7 @@ namespace mindspore::lite::micro::nnacl {
 class ConvolutionFP32Coder final : public Conv2DBaseCoder {
  public:
   ConvolutionFP32Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                       const Model::Node *node, size_t node_index, Target target)
+                       const LiteGraph::Node *node, size_t node_index, Target target)
       : Conv2DBaseCoder(in_tensors, out_tensors, node, node_index, target) {}
 
   int Prepare(CoderContext *const context) override;
@@ -61,4 +61,4 @@ class ConvolutionFP32Coder final : public Conv2DBaseCoder {
   size_t pack_weight_size_{0};
 };
 }  // namespace mindspore::lite::micro::nnacl
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_FP32_CONVOLUTION_FP32_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_CONVOLUTION_FP32_CODER_H_

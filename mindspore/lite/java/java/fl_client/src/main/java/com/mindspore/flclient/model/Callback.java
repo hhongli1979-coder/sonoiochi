@@ -16,11 +16,13 @@
 
 package com.mindspore.flclient.model;
 
+import com.mindspore.Model;
 import com.mindspore.flclient.Common;
 import com.mindspore.flclient.common.FLLoggerGenerater;
-import com.mindspore.lite.LiteSession;
-import com.mindspore.lite.MSTensor;
+import com.mindspore.MSTensor;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
@@ -33,7 +35,7 @@ import java.util.logging.Logger;
 public abstract class Callback {
     private static final Logger logger = FLLoggerGenerater.getModelLogger(LossCallback.class.toString());
 
-    protected LiteSession session;
+    protected Model model;
 
     public int steps = 0;
 
@@ -42,17 +44,25 @@ public abstract class Callback {
     /**
      * Defining a constructor of  Callback.
      */
-    public Callback(LiteSession session) {
-        this.session = session;
+    public Callback(Model model) {
+        this.model = model;
     }
 
+    /**
+     * searchOutputsForSize MSTensor need call MSTensor.free to recycle memory
+     * this function is Deprecated, now you can use getOutputsBySize instead.
+     *
+     * @param size
+     * @return
+     */
+    @Deprecated
     protected Optional<MSTensor> searchOutputsForSize(int size) {
-        if (session == null) {
+        if (model == null) {
             logger.severe("trainSession cannot be null");
             return Optional.empty();
         }
-        Map<String, MSTensor> outputs = session.getOutputMapByTensor();
-        for (MSTensor tensor : outputs.values()) {
+        List<MSTensor> outputs = model.getOutputs();
+        for (MSTensor tensor : outputs) {
             if (tensor == null) {
                 logger.severe("tensor cannot be null");
                 return Optional.empty();
@@ -63,6 +73,24 @@ public abstract class Callback {
         }
         logger.severe("can not find output the tensor,element num is " + size);
         return Optional.empty();
+    }
+
+    protected Map<String, float[]> getOutputsBySize(int size) {
+        if (model == null) {
+            throw new RuntimeException("model cannot be null");
+        }
+        HashMap<String, float[]> mapOutputs = new HashMap<>();
+        List<MSTensor> outputs = model.getOutputs();
+        for (MSTensor tensor : outputs) {
+            if (tensor == null) {
+                logger.severe("tensor cannot be null");
+            }
+            if (tensor.elementsNum() == size) {
+                mapOutputs.put(tensor.tensorName(), tensor.getFloatData());
+            }
+            tensor.free();
+        }
+        return mapOutputs;
     }
 
     /**

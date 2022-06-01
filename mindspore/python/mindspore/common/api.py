@@ -29,15 +29,15 @@ import mindspore as ms
 from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
-from .tensor import Tensor as MsTensor
-from .tensor import CSRTensor as MsCSRTensor
-from .tensor import COOTensor as MsCOOTensor
-from .tensor import RowTensor as MsRowTensor
+from .tensor import Tensor as PythonTensor
+from .tensor import CSRTensor as PythonCSRTensor
+from .tensor import COOTensor as PythonCOOTensor
+from .tensor import RowTensor as PythonRowTensor
 from .initializer import initializer
 from .._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, RowTensor, COOTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
 from ..parallel._tensor import _load_tensor_by_layout
-from ..parallel._ps_context import _is_role_pserver, _is_role_sched
+from ..parallel._ps_context import _is_role_pserver, _is_role_sched, _enable_distributed_mindrt
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast, _get_pipeline_stages
 from .._checkparam import Validator
@@ -60,14 +60,14 @@ def _convert_python_data(data):
     Returns:
         data, a data convert C++ to python
     """
-    if isinstance(data, Tensor) and not isinstance(data, MsTensor):
-        return MsTensor(data, internal=True)
-    if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
-        return MsCSRTensor(csr_tensor=data)
-    if isinstance(data, COOTensor) and not isinstance(data, MsCOOTensor):
-        return MsCOOTensor(coo_tensor=data)
-    if isinstance(data, RowTensor) and not isinstance(data, MsRowTensor):
-        return MsRowTensor(row_tensor=data)
+    if isinstance(data, Tensor) and not isinstance(data, PythonTensor):
+        return PythonTensor(data, internal=True)
+    if isinstance(data, CSRTensor) and not isinstance(data, PythonCSRTensor):
+        return PythonCSRTensor(csr_tensor=data)
+    if isinstance(data, COOTensor) and not isinstance(data, PythonCOOTensor):
+        return PythonCOOTensor(coo_tensor=data)
+    if isinstance(data, RowTensor) and not isinstance(data, PythonRowTensor):
+        return PythonRowTensor(row_tensor=data)
     if isinstance(data, tuple):
         return tuple(_convert_python_data(x) for x in data)
     if isinstance(data, list):
@@ -290,6 +290,8 @@ class _MindsporeFunctionExecutor:
                         str(self.fn.__code__.co_firstlineno) + '.' + str(id(self.fn))
         if _pynative_executor.grad_flag():
             generate_name = generate_name + ".grad"
+        if is_pynative_parallel():
+            generate_name = generate_name[:generate_name.rfind(str(id(self.fn)))] + str(id(self.shard_parent_obj))
         self.fn.__parse_method__ = method_name
 
         # Add key with obj
@@ -341,9 +343,9 @@ class _MindsporeFunctionExecutor:
             device_num = context.get_auto_parallel_context('device_num')
             new_args_list = ()
             for arg in args_list:
-                if isinstance(arg, MsTensor):
+                if isinstance(arg, PythonTensor):
                     new_shape = (arg.shape[0] * device_num,) + arg.shape[1:]
-                    new_args_list += (MsTensor(np.zeros(shape=new_shape), arg.dtype),)
+                    new_args_list += (PythonTensor(np.zeros(shape=new_shape), arg.dtype),)
                 else:
                     new_args_list += (arg,)
             phase = self.compile(new_args_list, self.fn.__name__)
@@ -355,6 +357,8 @@ class _MindsporeFunctionExecutor:
         new_inputs = []
         for i in args_list:
             if isinstance(i, (Tensor, CSRTensor, COOTensor)):
+                new_inputs.append(i)
+            elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
@@ -369,25 +373,22 @@ class _MindsporeFunctionExecutor:
 
     def _generate_compile_args(self, args_list):
         """Chose dynamic shape tensors or actual input tensors as compile args."""
-        compile_args = args_list
+        # Case: If the shape of input args is dynamic, get dynamic shape tensor from context and use it to compile.
+        compile_args = _pynative_executor.get_dynamic_input(args_list)
         # Case: The `set_inputs()` of Cell object has been set, using these dynamic shape args as compile args.
         if isinstance(self.obj, ms.nn.Cell) and self.obj.get_inputs():
             compile_args = self.obj.get_inputs()
             for args in compile_args:
-                if not isinstance(args, MsTensor):
-                    raise TypeError(f"The args in `set_inputs()` of Cell object should be a Tensor, "
-                                    f"but got {type(args)}.")
+                Validator.check_isinstance("args set in `set_inputs()` of Cell", args, PythonTensor)
             Validator.check_dynamic_shape(compile_args, args_list)
-        # Case: The dynamic shape tensors have been assigned to `input_signature`, they are preferred as compile args.
+        # Case: If dynamic shape tensors have been assigned to `input_signature`, they are preferred as compile args.
         if self.input_signature is not None:
             if not isinstance(self.input_signature, (tuple, list)):
                 self.input_signature = (self.input_signature,)
             self.input_signature = list(self.input_signature)
             dyn_shape = False
             for sig_args in self.input_signature:
-                if not isinstance(sig_args, (MetaTensor, MsTensor)):
-                    raise TypeError(f"The args in `input_signature` of `ms_function` should be a Tensor, "
-                                    f"but got {type(sig_args)}.")
+                Validator.check_isinstance("args in `input_signature` of `ms_function`", sig_args, MetaTensor)
                 if -1 in sig_args.shape:
                     dyn_shape = True
             if not dyn_shape:
@@ -397,12 +398,12 @@ class _MindsporeFunctionExecutor:
                 # Checkout whether the `sens` has been added to args_list.
                 if len(self.input_signature) == len(args_list) - 1:
                     logger.warning(f"The number of actual input args `{len(args_list)}` is one more than the number "
-                                   f"of dynamic shape args `{len(self.input_signature)}`. The last actual args may be "
-                                   f" `sens` and added to compile args.")
+                                   f"of input_signature args `{len(self.input_signature)}`. The last actual args may "
+                                   f"be `sens` and added it to compile args.")
                     self.input_signature.append(args_list[-1])
                 Validator.check_dynamic_shape(self.input_signature, args_list)
-                compile_args = self.input_signature
-        return tuple(compile_args)
+                compile_args = tuple(self.input_signature)
+        return compile_args
 
 
 # The attributes used to identify a given object.
@@ -430,7 +431,7 @@ def _get_ms_function_hash(hash_input):
     return _get_obj_id(hash_input)
 
 
-def ms_function(fn=None, obj=None, input_signature=None, hash_args=None):
+def ms_function(fn=None, input_signature=None, hash_args=None):
     """
     Create a callable MindSpore graph from a Python function.
 
@@ -438,7 +439,6 @@ def ms_function(fn=None, obj=None, input_signature=None, hash_args=None):
 
     Args:
         fn (Function): The Python function that will be run as a graph. Default: None.
-        obj (Object): The Python object is used to distinguish the compiled function. Default: None.
         input_signature (Tensor): The Tensor which describes the input arguments. The shape and dtype of the Tensor
             will be supplied to this function. If input_signature is specified, each input to `fn` must be a `Tensor`.
             And the input parameters of `fn` cannot accept `**kwargs`. The shape and dtype of actual inputs should
@@ -512,14 +512,12 @@ def ms_function(fn=None, obj=None, input_signature=None, hash_args=None):
 
         @wraps(func)
         def staging_specialize(*args):
-            if obj is not None:
-                logger.warning("Obj is no longer in use, and the function's own object has been used to \
-                                distinguish whether it has been compiled.")
             process_obj = None
-            if args and not isinstance(args[0], MsTensor) and hasattr(args[0], func.__name__):
+            if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
                 process_obj = args[0]
-            if process_obj is None and is_pynative_parallel():
-                process_obj = obj
+            if is_pynative_parallel():
+                process_obj = args[0]
+                args = args[1:]
             out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj)(*args)
             return out
 
@@ -884,6 +882,18 @@ class _PynativeExecutor:
         """
         self._executor.set_dynamic_input(obj, *args)
 
+    def get_dynamic_input(self, *actual_args):
+        """
+        Get dynamic shape arguments according to actual input arguments.
+
+        Args:
+            actual_args(tuple): Actual input arguments of Function or Cell.
+
+        Return:
+            dynamic_shape_args(tuple): Dynamic shape arguments of Function or Cell.
+        """
+        return self._executor.get_dynamic_input(*actual_args)
+
     def is_first_cell(self):
         """
         The flag of first cell instance.
@@ -1138,7 +1148,8 @@ class _CellGraphExecutor:
         return self._graph_executor.get_allreduce_fusion(real_phase)
 
     def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only") or _is_role_pserver() or _is_role_sched():
+        if context.get_context("precompile_only") or\
+           (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
             return None
         return self.run(obj, *args, phase=phase)
 

@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,8 +18,8 @@ Testing CutOut op in DE
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import visualize_image, visualize_list, diff_mse, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -32,7 +32,9 @@ GENERATE_GOLDEN = False
 
 def test_cut_out_op(plot=False):
     """
-    Test CutOut
+    Feature: CutOut op
+    Description: Test CutOut op by comparing between Python and Cpp implementation
+    Expectation: Both outputs are equal to each other
     """
     logger.info("test_cut_out")
 
@@ -44,7 +46,7 @@ def test_cut_out_op(plot=False):
         vision.ToTensor(),
         vision.RandomErasing(value='random')
     ]
-    transform_1 = mindspore.dataset.transforms.transforms.Compose(transforms_1)
+    transform_1 = mindspore.dataset.transforms.Compose(transforms_1)
     data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
@@ -80,7 +82,9 @@ def test_cut_out_op(plot=False):
 
 def test_cut_out_op_multicut(plot=False):
     """
-    Test CutOut
+    Feature: CutOut op
+    Description: Test CutOut where Python is implemented without RandomErasing and Cpp is implemented with num_patches
+    Expectation: Both outputs are equal to each other
     """
     logger.info("test_cut_out")
 
@@ -91,7 +95,7 @@ def test_cut_out_op_multicut(plot=False):
         vision.Decode(True),
         vision.ToTensor(),
     ]
-    transform_1 = mindspore.dataset.transforms.transforms.Compose(transforms_1)
+    transform_1 = mindspore.dataset.transforms.Compose(transforms_1)
     data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
@@ -128,7 +132,9 @@ def test_cut_out_op_multicut(plot=False):
 
 def test_cut_out_md5():
     """
-    Test CutOut with md5 check
+    Feature: CutOut op
+    Description: Test CutOut with md5 comparison check
+    Expectation: Passes the md5 check test
     """
     logger.info("test_cut_out_md5")
     original_seed = config_get_set_seed(2)
@@ -147,7 +153,7 @@ def test_cut_out_md5():
         vision.ToTensor(),
         vision.CutOut(100, is_hwc=False)
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data2 = data2.map(operations=transform, input_columns=["image"])
 
     # Compare with expected md5 from images
@@ -165,7 +171,7 @@ def test_cut_out_comp_hwc(plot=False):
     """
     Feature: CutOut op
     Description: Test CutOut with HWC input, Decode(to_pil=True) & ToTensor versus Decode(to_pil=False) comparison
-    Expectation: Test succeeds. Manual confirmation of logged info. Manual visualization confirmation.
+    Expectation: Test succeeds. Manual confirmation of logged info. Manual visualization confirmation
     """
     logger.info("test_cut_out_comp")
 
@@ -177,7 +183,7 @@ def test_cut_out_comp_hwc(plot=False):
         vision.ToTensor(),
         vision.CutOut(250, is_hwc=False)
     ]
-    transform_1 = mindspore.dataset.transforms.transforms.Compose(transforms_1)
+    transform_1 = mindspore.dataset.transforms.Compose(transforms_1)
     data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
@@ -210,12 +216,12 @@ def test_cut_out_comp_hwc(plot=False):
         visualize_list(image_list_1, image_list_2, visualize_mode=2)
 
 
-def skip_test_cut_out_comp_chw():
+def test_cut_out_comp_chw():
     """
     Feature: CutOut op
     Description: Test CutOut with CHW input, Decode(to_pil=True) & ToTensor versus Decode(to_pil=False) & HWC2CHW
-                 comparison.
-    Expectation: Test succeeds.  Manual confirmation of logged info.
+                 comparison
+    Expectation: Test succeeds. Manual confirmation of logged info
     """
     logger.info("test_cut_out_comp_chw")
 
@@ -227,7 +233,7 @@ def skip_test_cut_out_comp_chw():
         vision.HWC2CHW(),
         vision.CutOut(200, is_hwc=False)
     ]
-    transform_1 = mindspore.dataset.transforms.transforms.Compose(transforms_1)
+    transform_1 = mindspore.dataset.transforms.Compose(transforms_1)
     data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
@@ -265,4 +271,4 @@ if __name__ == "__main__":
     test_cut_out_op_multicut(plot=True)
     test_cut_out_md5()
     test_cut_out_comp_hwc(plot=True)
-    skip_test_cut_out_comp_chw()
+    test_cut_out_comp_chw()

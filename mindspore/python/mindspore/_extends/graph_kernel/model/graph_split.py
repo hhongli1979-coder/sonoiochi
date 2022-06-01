@@ -103,16 +103,40 @@ class CommonPattern:
         if dom.pattern != PrimLib.RESHAPE or len(dom.ops) != 1:
             return []
         for a, _ in dom.out_relations.items():
-            if dom.check_acyclic(a):
+            if a.mode == GraphSplitByPattern.Area.MODE_COMPOSITE and dom.check_acyclic(a):
                 return [a], False
         for a, _ in dom.in_relations.items():
-            if a.check_acyclic(dom):
+            if a.mode == GraphSplitByPattern.Area.MODE_COMPOSITE and a.pattern <= PrimLib.BROADCAST and \
+                    a.check_acyclic(dom):
                 return [a], True
         return []
 
     @staticmethod
     def elemwise_depth(dom):
         """fuse strategy in depth for elemwise dom"""
+        if dom.pattern != PrimLib.ELEMWISE or len(dom.in_relations) != 1:
+            return []
+        a, r = list(dom.in_relations.items())[0]
+        if a.pattern > PrimLib.ELEMWISE or len(a.out_relations) != 1 or r > PrimLib.ELEMWISE or \
+                tensor_size(a.dom_op().output) != tensor_size(dom.dom_op().output):
+            return []
+        return [a], True
+
+    @staticmethod
+    def elemwise_width(dom):
+        """fuse strategy in width for elemwise dom"""
+        if dom.pattern != PrimLib.ELEMWISE:
+            return []
+        fused = []
+        for a, r in dom.in_relations.items():
+            if a.pattern <= PrimLib.ELEMWISE and r <= PrimLib.ELEMWISE and a.check_acyclic(dom) and \
+                    tensor_size(a.dom_op().output) == tensor_size(dom.dom_op().output):
+                fused.append(a)
+        return fused, True
+
+    @staticmethod
+    def broadcast_depth(dom):
+        """fuse strategy in depth for broadcast dom"""
         if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.in_relations) != 1:
             return []
         a, r = list(dom.in_relations.items())[0]
@@ -122,8 +146,8 @@ class CommonPattern:
         return [a], True
 
     @staticmethod
-    def elemwise_width(dom):
-        """fuse strategy in width for elemwise dom"""
+    def broadcast_width(dom):
+        """fuse strategy in width for broadcast dom"""
         if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST):
             return []
         fused = []
@@ -142,6 +166,153 @@ class CommonPattern:
         for a, _ in dom.in_relations.items():
             fused.append(a)
         return fused, True
+
+
+class ReshapeElimChecker:
+    """ check reshape elim """
+
+    def __init__(self, reshape):
+        def _get_remap_axis(in_shape, out_shape):
+            rin, rout = [], []
+            in_prod, out_prod, out_idx = 1, out_shape[-1], -1
+            in_ext, out_ext = -len(in_shape)-1, -len(out_shape)-1
+            for in_idx in range(-1, in_ext, -1):
+                in_prod = in_prod * in_shape[in_idx]
+                while out_prod < in_prod:
+                    rout.append(out_idx)
+                    out_idx = out_idx - 1
+                    out_prod = out_prod * out_shape[out_idx]
+                if out_prod == in_prod and out_idx > out_ext and out_shape[out_idx] == in_shape[in_idx]:
+                    out_idx = out_idx - 1
+                    if out_idx > out_ext:
+                        out_prod = out_prod * out_shape[out_idx]
+                else:
+                    rin.append(in_idx)
+            if out_idx > out_ext:
+                rout.extend([i for i in range(out_idx, out_ext, -1)])
+            return rin, rout
+        remap_in, remap_out = _get_remap_axis(reshape.inputs[0].shape, reshape.output.shape)
+        self.exc_fwd = self._collect_exc_ops(reshape, remap_in, True)
+        self.exc_bwd = self._collect_exc_ops(reshape, remap_out, False)
+
+    @staticmethod
+    def _collect_exc_ops(reshape, remap_axis, is_fwd):
+        """collect exclude ops of reshape"""
+        def _propagate(remap, src, des):
+            out_remap = []
+            src_prod, des_prod, des_idx = 1, 1, 0
+            for src_idx in range(-1, -len(src)-1, -1):
+                src_prod = src_prod * src[src_idx]
+                if src_idx in remap:
+                    while des_prod < src_prod:
+                        des_idx = des_idx - 1
+                        des_prod = des_prod * des[des_idx]
+                        out_remap.append(des_idx)
+                else:
+                    while des_prod < src_prod:
+                        prod = des_prod * des[des_idx - 1]
+                        if prod > src_prod:
+                            break
+                        des_idx, des_prod = des_idx - 1, prod
+            return out_remap
+
+        def _remap_check(op, remap, iter_type):
+            if iter_type not in (PrimLib.ELEMWISE, PrimLib.BROADCAST):
+                return False
+            for t in op.inputs:
+                for i in remap:
+                    if -i <= len(t.shape) and t.shape[i] != op.output.shape[i]:
+                        return False
+            return True
+
+        def push_stack(op, remap):
+            stack.append((op, remap))
+            visited.add(op)
+
+        def _visit_fwd(op, remap):
+            for t in op.inputs:
+                if t.op is None:
+                    _visit_bwd(t, remap)
+                elif tensor_size(t) > 1 and t.op not in visited:  # all broadcast
+                    iter_type = PrimLib.iter_type(t.op)
+                    if iter_type == PrimLib.RESHAPE:
+                        new_remap = _propagate(remap, t.shape, t.op.inputs[0].shape)
+                        push_stack(t.op, new_remap)
+                    elif _remap_check(t.op, remap, iter_type):
+                        push_stack(t.op, remap)
+                    else:
+                        exc_ops.add(t.op)
+
+        def _visit_bwd(t, remap):
+            for op in t.to_ops:
+                if op not in visited:
+                    iter_type = PrimLib.iter_type(op)
+                    if iter_type == PrimLib.REDUCE and tensor_size(op.output) == 1:  # all reduce
+                        continue
+                    if iter_type == PrimLib.RESHAPE:
+                        new_remap = _propagate(remap, t.shape, op.output.shape)
+                        push_stack(op, new_remap)
+                    elif _remap_check(op, remap, iter_type):
+                        push_stack(op, remap)
+                    else:
+                        exc_ops.add(op)
+        exc_ops, stack, visited = set(), [], {reshape}
+        if is_fwd:
+            _visit_fwd(reshape, remap_axis)
+        else:
+            _visit_bwd(reshape.output, remap_axis)
+        while stack:
+            top, remap = stack.pop()
+            _visit_bwd(top.output, remap)
+            _visit_fwd(top, remap)
+        return exc_ops
+
+    def check(self, ops, is_fwd):
+        """ fuse check """
+        if is_fwd:
+            fwd_res = all([op not in self.exc_fwd for op in ops]) if self.exc_fwd is not None else False
+            bwd_res = self.exc_bwd is not None
+        else:
+            fwd_res = self.exc_fwd is not None
+            bwd_res = all([op not in self.exc_bwd for op in ops]) if self.exc_bwd is not None else False
+        return [fwd_res, bwd_res] if fwd_res or bwd_res else False
+
+    def commit(self, res):
+        """ commit fuse result """
+        if not res[0] and self.exc_fwd is not None:
+            self.exc_fwd = None
+        if not res[1] and self.exc_bwd is not None:
+            self.exc_bwd = None
+
+
+class ReduceOutFuseChecker:
+    """Reduce output fuse checker """
+
+    def __init__(self, red_op):
+        self.output_excluded = set()
+        recursion_stack = [red_op]
+        while recursion_stack:
+            op = recursion_stack.pop()
+            for to in op.output.to_ops:
+                idx = to.inputs.index(op.output)
+                if PrimLib.iter_type(to) > PrimLib.ELEMWISE or \
+                   tensor_size(to.inputs[idx]) != tensor_size(to.output):
+                    self.output_excluded.add(to)
+                else:
+                    recursion_stack.append(to)
+
+    def check(self, ops, is_fwd):
+        """ fuse check """
+        if not is_fwd and self.output_excluded:
+            for op in self.output_excluded:
+                if op in ops:
+                    return False
+        return True
+
+    def commit(self, res):
+        """ commit fuse result """
+        del res
+        return self.output_excluded  # I'm not static
 
 
 class GraphSplitByPattern:
@@ -200,32 +371,23 @@ class GraphSplitByPattern:
                 """check stitch_op exists"""
                 return self.stitch_ops or self.stitch_atomic_ops
 
-        def __init__(self, init_op, is_output, unique_id, reach_tab, recompute_ops=None):
+        def __init__(self, init_op, is_output, unique_id, reach_tab):
             self.pattern = PrimLib.iter_type(init_op) if init_op is not None else PrimLib.UNKNOWN
             self.ops = [] if init_op is None else [init_op]
             self.in_relations = dict()  # {area1: relation1, area2: relation2, ...}
             self.out_relations = dict()  # {area1: relation1, area2: relation2, ...}
             self.mode = None
             self.stitch_info = self.StitchInfo()
-            self.recompute_ops = [] if recompute_ops is None else recompute_ops
-            self.ori_op_map = {}
-            self.is_recompute = False
+            self.recompute_ops = []
             self.is_output = is_output
             self.output_excluded = set()
-            if self.pattern == PrimLib.REDUCE:
-                def _gather_reduce_exclude():
-                    recursion_stack = [init_op]
-                    while recursion_stack:
-                        op = recursion_stack.pop()
-                        for to in op.output.to_ops:
-                            idx = to.inputs.index(op.output)
-                            if self.get_relation(to, idx) > PrimLib.ELEMWISE:
-                                self.output_excluded.add(to)
-                            else:
-                                recursion_stack.append(to)
-                _gather_reduce_exclude()
             self.unique_id = unique_id
             self.reach_tab = reach_tab
+            self.checkers = []
+            if self.pattern == PrimLib.RESHAPE:
+                self.checkers.append(ReshapeElimChecker(init_op))
+            elif self.pattern == PrimLib.REDUCE:
+                self.checkers.append(ReduceOutFuseChecker(init_op))
 
         def __str__(self):
             return '<' + '-'.join((op.output.name for op in self.ops)) + '>'
@@ -266,6 +428,35 @@ class GraphSplitByPattern:
             if stitch_info.stitch_atomic_ops:
                 self.stitch_info.stitch_atomic_ops.update(stitch_info.stitch_atomic_ops)
 
+        def fuse_confirm(self, area):
+            """confirm if area can be fused"""
+            def _check(a, b, res, fwd):
+                for checker in a.checkers:
+                    r = checker.check(b.ops, fwd)
+                    if not r:
+                        return False
+                    res.append(r)
+                return True
+
+            def _commit(a, res):
+                for i, checker in enumerate(a.checkers):
+                    checker.commit(res[i])
+            res1, res2 = [], []
+            if not _check(self, area, res1, True) or not _check(area, self, res2, False):
+                return False
+            _commit(self, res1)
+            _commit(area, res2)
+            return True
+
+        def fuse_prepare(self, dom):
+            """do some prepare before fused to dom"""
+            del dom
+            return self.unique_id  # I'm not static method
+
+        def fuse_done(self, dom):
+            """do some thing after fused to dom"""
+            dom.reach_tab.fuse(dom.unique_id, self.unique_id)
+
         def fuse(self, area):
             """Fuse `area` to `self`"""
 
@@ -291,8 +482,7 @@ class GraphSplitByPattern:
                     r = rels.pop(area)
                     _update_relation(rels, self, r)
 
-            if area.is_recompute:
-                self.cp_ops(area)
+            area.fuse_prepare(self)
             if self.pattern >= area.pattern:
                 self.ops.extend(area.ops)
             else:
@@ -308,12 +498,10 @@ class GraphSplitByPattern:
                 self.mode = self.MODE_COMPOSITE
             if area.is_output and not self.is_output:
                 self.is_output = True
-            if area.output_excluded:
-                self.output_excluded.update(area.output_excluded)
             self.update_stitch_info(area.stitch_info)
-            if not area.is_recompute:
-                self.reach_tab.fuse(self.unique_id, area.unique_id)
             self.recompute_ops.extend(area.recompute_ops)
+            self.checkers.extend(area.checkers)
+            area.fuse_done(self)
 
         def check_acyclic(self, to):
             """Check circle. It returns false if circle exists"""
@@ -326,35 +514,40 @@ class GraphSplitByPattern:
             """Get dom op"""
             return self.ops[0]
 
-        def reduce_out_exclude(self, area):
-            """Check whether op is reduce_out_exclude """
-            if self.output_excluded:
-                for op in self.output_excluded:
-                    if op in area.ops:
-                        return True
-            return False
+    class RecomputeArea(Area):
+        """RecomputeArea"""
 
-        def cp_ops(self, area):
+        def __init__(self, unique_id, reach_tab):
+            super().__init__(None, False, unique_id, reach_tab)
+            self.recom_pre = None
+            self.recom_user = None
+            self.recom_dom = None
+            self.dom_user_r = PrimLib.UNKNOWN
+            self.ori_op_map = {}
+            self.recom_map = {}
+            self.fuse_success = False
+
+        def fuse_prepare(self, dom):
             """copy recompute_ops in area to ops, self is area's user"""
-            tail_tensor = area.recompute_ops[-1].output
+            tail_tensor = self.recompute_ops[-1].output
             # copy tensors, all copied are Tensor.PARA_NONE
             tensor_map = {}
-            if area.recompute_ops[0].inputs:
-                tensor_map[area.recompute_ops[0].inputs[0]] = area.recompute_ops[0].inputs[0]
-            for op in area.recompute_ops:
+            if self.recompute_ops[0].inputs:
+                tensor_map[self.recompute_ops[0].inputs[0]] = self.recompute_ops[0].inputs[0]
+            for op in self.recompute_ops:
                 orig_tensor = op.output
                 cp_tensor = Tensor(orig_tensor.name, orig_tensor.shape, orig_tensor.dtype, orig_tensor.data_format)
                 tensor_map[orig_tensor] = cp_tensor
             # copy ops
             cp_ops = []
-            for op in area.recompute_ops:
+            for op in self.recompute_ops:
                 inputs = [tensor_map.get(op.inputs[0])] if op.inputs else []
                 cp_op = Operator(op.prim, inputs, tensor_map.get(op.output), op.attrs)
                 cp_op.all_inputs = cp_op.inputs
                 cp_ops.append(cp_op)
-                area.ori_op_map[cp_op] = op
+                self.ori_op_map[cp_op] = op
             # connect copied ops
-            for op in self.ops:
+            for op in dom.ops:
                 if tail_tensor in op.inputs:
                     op.inputs.remove(tail_tensor)
                     op.inputs.append(tensor_map.get(tail_tensor))
@@ -362,12 +555,59 @@ class GraphSplitByPattern:
                     tensor_map.get(tail_tensor).to_ops.append(op)
             # fill cp_ops in self.recompute_area
             cp_dom_op = None
-            for cp, ori in area.ori_op_map.items():
-                if ori == area.dom_op():
+            for cp, ori in self.ori_op_map.items():
+                if ori == self.dom_op():
                     cp_dom_op = cp
-            area.ops.clear()
-            area.ops.append(cp_dom_op)
-            area.ops.extend((op for op in cp_ops if op != cp_dom_op))
+            self.ops.clear()
+            self.ops.append(cp_dom_op)
+            self.ops.extend((op for op in cp_ops if op != cp_dom_op))
+
+        def fuse_done(self, dom):
+            """do some thing after fused to dom"""
+            del dom
+            self.fuse_success = True
+
+        def reset(self, dom_area, ops, user_area, pre_area):
+            """set the recompute area and connect with other areas"""
+            self.recompute_ops.extend(ops)
+            # recom_area: set dom_op and correct ops length
+            patterns = list(PrimLib.iter_type(op) for op in ops)
+            self.pattern = max(patterns)
+            for i, pat in enumerate(patterns):
+                if pat == self.pattern:
+                    self.ops = [ops[i]] * len(ops)
+                    break
+            # disconnect dom_area and user_area
+            self.dom_user_r = dom_area.out_relations[user_area]
+            dom_area.out_relations.pop(user_area)
+            user_area.in_relations.pop(dom_area)
+            # connect recom_area and user_area
+            user_area.in_relations[self] = self.dom_user_r
+            self.out_relations[user_area] = self.dom_user_r
+            # connect recom_pre and recom_area
+            self.recom_pre = pre_area
+            if self.recom_pre is not None:
+                self.in_relations[self.recom_pre] = dom_area.in_relations[self.recom_pre]
+                self.recom_pre.out_relations[self] = dom_area.in_relations[self.recom_pre]
+            # set related areas
+            self.recom_user = user_area
+            self.recom_dom = dom_area
+            self.fuse_success = False
+
+        def clear(self):
+            """disconnect recom_area from other areas, and clear recom_area"""
+            self.out_relations.clear()
+            self.in_relations.clear()
+            if not self.fuse_success:
+                self.recom_user.in_relations.pop(self)
+                self.recom_user.in_relations[self.recom_dom] = self.dom_user_r
+                self.recom_dom.out_relations[self.recom_user] = self.dom_user_r
+                if self.recom_pre:
+                    self.recom_pre.out_relations.pop(self)
+            self.ops.clear()
+            self.recompute_ops.clear()
+            self.recom_map.update(self.ori_op_map)
+            self.ori_op_map.clear()
 
     def __init__(self, graph, flags):
         self.graph = graph
@@ -392,14 +632,7 @@ class GraphSplitByPattern:
         for i in range(len(self.areas) - 1, -1, -1):
             self.areas[i].link_output()
         if self.enable_recompute:
-            self.recom_area = self.Area(None, False, idx, self.reach_tab)
-            self.recom_area.is_recompute = True
-            self.recom_pre = None
-            self.recom_user = None
-            self.recom_dom = None
-            self.dom_user_r = PrimLib.UNKNOWN
-            self.recom_res = False
-            self.orig_op_map = {}
+            self.recom_area = self.RecomputeArea(idx, self.reach_tab)
 
     def set_area_map(self, ops, area):
         """update area_map after op fused to area"""
@@ -427,7 +660,7 @@ class GraphSplitByPattern:
             new_fuse_areas.append(area)
         return new_fuse_areas
 
-    def fuse(self, selector):
+    def fuse(self, selector, is_stitch=False):
         """Fuse areas"""
 
         def _fuse_area():
@@ -436,22 +669,29 @@ class GraphSplitByPattern:
                 if not result or not result[0]:
                     continue
                 fuse_areas, is_forward = result
-                fuse_areas = self.limit_area_size(dominant, fuse_areas)
-                if not fuse_areas:
-                    continue
+                if not is_stitch:
+                    fuse_areas = self.limit_area_size(dominant, fuse_areas)
+                    if not fuse_areas:
+                        continue
+                changed = False
                 if is_forward:
                     for area in fuse_areas:
-                        dominant.fuse(area)
-                        self.set_area_map(area.ops, dominant)
-                        self.areas.remove(area)
+                        if is_stitch or dominant.fuse_confirm(area):
+                            dominant.fuse(area)
+                            self.set_area_map(area.ops, dominant)
+                            self.areas.remove(area)
+                            changed = True
                 else:
                     forward_area = dominant
                     for area in fuse_areas:
-                        area.fuse(forward_area)
-                        self.set_area_map(forward_area.ops, area)
-                        self.areas.remove(forward_area)
-                        forward_area = area
-                return True
+                        if is_stitch or area.fuse_confirm(forward_area):
+                            area.fuse(forward_area)
+                            self.set_area_map(forward_area.ops, area)
+                            self.areas.remove(forward_area)
+                            forward_area = area
+                            changed = True
+                if changed:
+                    return True
             return False
 
         changed, do_again = False, True
@@ -467,7 +707,7 @@ class GraphSplitByPattern:
                 dom = areas[i]
                 for a in areas[i + 1:]:
                     if dom.check_acyclic(a) and a.check_acyclic(dom) and \
-                            selector(dom, a) and self.limit_area_size(dom, [a], 64):
+                            selector(dom, a) and self.limit_area_size(dom, [a], 64) and dom.fuse_confirm(a):
                         dom.fuse(a)
                         self.set_area_map(a.ops, dom)
                         self.areas.remove(a)
@@ -502,17 +742,17 @@ class GraphSplitByPattern:
 
     def fuse_recom(self, selector):
         """Fuse recompute area to its user"""
-        for dominant in [self.recom_area, self.recom_user]:
+        user = self.recom_area.recom_user
+        for dominant in [self.recom_area, user]:
             result = selector(dominant)
             if result and result[0]:
                 fuse_areas, _ = result
                 fuse_areas = self.limit_area_size(dominant, fuse_areas)
                 if not fuse_areas:
                     continue
-                if fuse_areas[0] in [self.recom_area, self.recom_user]:
-                    self.recom_user.fuse(self.recom_area)
-                    self.set_area_map(self.recom_area.ops, self.recom_user)
-                    self.recom_res = True
+                if fuse_areas[0] in [self.recom_area, user] and user.fuse_confirm(self.recom_area):
+                    user.fuse(self.recom_area)
+                    self.set_area_map(self.recom_area.ops, user)
                     return True
         return False
 
@@ -521,8 +761,8 @@ class GraphSplitByPattern:
         ids = {}
         for i, op in enumerate(self.graph.ops):
             ids[op] = i
-        if hasattr(self, 'orig_op_map'):
-            for k, v in self.orig_op_map.items():
+        if self.enable_recompute:
+            for k, v in self.recom_area.recom_map.items():
                 ids[k] = ids.get(v)
         return ids
 
@@ -545,165 +785,87 @@ class GraphSplitByPattern:
     def split(self):
         """Split graph by pattern"""
         self.pattern_fuse()
-        self.recompute_fuse()
+        if self.enable_recompute:
+            self.recompute_fuse()
         subgraphs, graphmodes = self.to_subgraphs()
         return subgraphs, graphmodes
-
-    def set_recompute(self, dom_area, ops, user_area):
-        """set the recompute area and connect with other areas"""
-        self.recom_area.recompute_ops.extend(ops)
-        # recom_area: set dom_op and correct ops length
-        patterns = list(PrimLib.iter_type(op) for op in ops)
-        self.recom_area.pattern = max(patterns)
-        for i, pat in enumerate(patterns):
-            if pat == self.recom_area.pattern:
-                self.recom_area.ops = [ops[i]] * len(ops)
-                break
-        # disconnect dom_area and user_area
-        self.dom_user_r = dom_area.out_relations[user_area]
-        dom_area.out_relations.pop(user_area)
-        user_area.in_relations.pop(dom_area)
-        # connect recom_area and user_area
-        user_area.in_relations[self.recom_area] = self.dom_user_r
-        self.recom_area.out_relations[user_area] = self.dom_user_r
-        # connect recom_pre and recom_area
-        self.recom_pre = self.area_map.get(ops[0].inputs[0].op) if ops[0].inputs and ops[0].inputs[0].op else None
-        if self.recom_pre is not None:
-            self.recom_area.in_relations[self.recom_pre] = dom_area.in_relations[self.recom_pre]
-            self.recom_pre.out_relations[self.recom_area] = dom_area.in_relations[self.recom_pre]
-        # set related areas
-        self.recom_user = user_area
-        self.recom_dom = dom_area
-        self.recom_res = False
-
-    def clear_recompute(self):
-        """disconnect recom_area from other areas, and clear recom_area"""
-        self.recom_area.out_relations.clear()
-        self.recom_area.in_relations.clear()
-        if not self.recom_res:
-            self.recom_user.in_relations.pop(self.recom_area)
-            self.recom_user.in_relations[self.recom_dom] = self.dom_user_r
-            self.recom_dom.out_relations[self.recom_user] = self.dom_user_r
-            if self.recom_pre:
-                self.recom_pre.out_relations.pop(self.recom_area)
-        self.recom_area.ops.clear()
-        self.recom_area.recompute_ops.clear()
-        self.orig_op_map.update(self.recom_area.ori_op_map)
-        self.recom_area.ori_op_map.clear()
-
-    def to_subgraph(self, dom):
-        """Transform area to subgraphs"""
-        ids = self.index_op()
-        dom_ops = list()
-        dom_ops.extend(dom.ops)
-        dom_ops.sort(key=ids.get)
-        subgraph = []
-        subgraph = Graph('{}_area'.format(self.graph.name), dom_ops)
-        return subgraph
-
-    def find_cheap_regions(self, dom):
-        """extract all the cheap regions in dom area, toposort each region before return"""
-
-        def _grow_region(region_ops, candidate_op, inputs):
-            """include op to region_ops if region grow"""
-            op = candidate_op
-            max_weight = 20
-            weight = 1
-            while weight <= max_weight:
-                # region successfully ends at inputs
-                if not op.inputs:
-                    region_ops.append(op)
-                    return True
-                if op.inputs[0] in inputs and len(op.inputs) == 1 and \
-                        PrimLib.iter_type(op) <= PrimLib.BROADCAST:
-                    region_ops.append(op)
-                    return True
-                # region fails to grow
-                if len(op.inputs) > 1 or PrimLib.iter_type(op) > PrimLib.BROADCAST:
-                    return False
-                # region grows successfully
-                weight = weight + 1
-                region_ops.append(op)
-                op = op.inputs[0].op
-            return False
-
-        def _find_cheap_regions(dom):
-            sub = self.to_subgraph(dom)
-            inputs, outputs = sub.deduce_parameters()
-            if not inputs:
-                return list()
-            cheap_regions = []
-            for output in outputs:
-                #  tensor should have user other than user_area to be fused
-                if len(output.to_ops) < 2:
-                    continue
-                region_ops = []
-                if _grow_region(region_ops, output.op, inputs):
-                    region_ops.reverse()
-                    # tensor size should equal or becomes larger(cast up, broadcast)
-                    if region_ops[0].inputs and region_ops[0].inputs[0].get_size() > region_ops[-1].output.get_size():
-                        continue
-                    cheap_regions.append(region_ops)
-            return cheap_regions
-
-        return _find_cheap_regions(dom)
-
-    def select_user_area(self, tail_tensor):
-        """select the user area has only one edge to dom area"""
-
-        def _get_edge_num(dom_area, user_area):
-            """get edge num between two areas"""
-            dom_graph = self.to_subgraph(dom_area)
-            _, dom_outputs = dom_graph.deduce_parameters()
-            user_graph = self.to_subgraph(user_area)
-            user_inputs, _ = user_graph.deduce_parameters()
-            return len(list(t for t in dom_outputs if t in user_inputs))
-
-        def _select_user_area(tail_tensor):
-            user_areas = []
-            for user_op in tail_tensor.to_ops:
-                user_area = self.area_map.get(user_op)
-                if user_area.pattern == PrimLib.RESHAPE:
-                    continue
-                edge_num = _get_edge_num(self.area_map.get(tail_tensor.op), user_area)
-                if edge_num == 1 and not user_area in user_areas:
-                    user_areas.append(user_area)
-            return user_areas
-
-        return _select_user_area(tail_tensor)
 
     def recompute_fuse(self):
         """find recompute regions and copy them out to new Areas"""
 
-        def do_recompute_fuse():
-            """split the unfusing pattern by add recompute area"""
+        def _get_prods(area, border):
+            """get producer region of border op"""
+            max_weight = 10
+            stack = [border]
+            ops, inputs = [], []
+            while stack:
+                op = stack.pop()
+                if len(op.inputs) > 1 or PrimLib.iter_type(op) > PrimLib.BROADCAST or len(ops) > max_weight:
+                    return None
+                ops.append(op)
+                for t in op.inputs:
+                    if t.op in area.ops:
+                        stack.append(t.op)
+                    else:
+                        inputs.append(t)
+            return ops, inputs
 
-            def recompute_cheap_region(dom):
-                for cheap_region in cheap_regions:
-                    user_areas = self.select_user_area(cheap_region[-1].output)
-                    if not user_areas:
+        def _get_border_info(area):
+            """get border information"""
+            prods, users = {}, {}
+            for op in area.ops:
+                if len(op.output.to_ops) <= 1 and op.output.para_type != Tensor.PARA_OUTPUT:
+                    continue
+                for to in op.output.to_ops:
+                    if to in area.ops:
                         continue
-                    for user_area in user_areas:
-                        self.set_recompute(dom, cheap_region, user_area)
-                        self.pattern_fuse(self.fuse_recom)
-                        self.clear_recompute()
-                        if self.recom_res:
-                            return True
-                return False
+                    user = self.area_map.get(to)
+                    if user.pattern > PrimLib.RESHAPE:
+                        if user in users:
+                            users.get(user).append(op)
+                        else:
+                            users[user] = [op]
+                        if op not in prods:
+                            prods[op] = _get_prods(area, op)
+            return prods, users
 
-            recompute_suc = False
+        def _get_cheap_region(prods, borders):
+            """get cheap region of border ops"""
+            if len(borders) > 1:
+                return []
+            result = []
+            for op in borders:
+                if prods[op]:
+                    prod_ops, inputs = prods[op]
+                    in_size = sum([t.get_size() for t in inputs])
+                    out_size = op.output.get_size()
+                    if in_size <= out_size:
+                        pred = self.area_map.get(inputs[0].op) if inputs and inputs[0].op else None
+                        result.append([pred, prod_ops[::-1]])
+            return result
+
+        def _do_recompute(area):
+            """split the unfusing pattern by add recompute area"""
+            prods, users = _get_border_info(area)
+            for user, borders in users.items():
+                result = _get_cheap_region(prods, borders)
+                for pred, region in result:
+                    self.recom_area.reset(area, region, user, pred)
+                    self.pattern_fuse(self.fuse_recom)
+                    self.recom_area.clear()
+                    if self.recom_area.fuse_success:
+                        return True
+            return False
+
+        changed = True
+        while changed:
+            changed = False
             orig_areas = []
             orig_areas.extend(self.areas)
-            for dom in orig_areas:
-                if dom not in self.areas or not dom.out_relations:
-                    continue
-                cheap_regions = self.find_cheap_regions(dom)
-                if recompute_cheap_region(dom):
-                    recompute_suc = True
-            return recompute_suc
-
-        if self.enable_recompute:
-            while do_recompute_fuse():
+            for area in orig_areas:
+                if area in self.areas and area.out_relations:
+                    changed = _do_recompute(area) or changed
+            if changed:
                 self.pattern_fuse()
 
 
@@ -729,7 +891,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                 return dom.pattern > PrimLib.ELEMWISE or r > PrimLib.ELEMWISE
             return a.pattern > PrimLib.REDUCE or r > PrimLib.BROADCAST
 
-        def _broadcast_depth(dom):
+        def _broadcast_bwd_depth(dom):
             if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.out_relations) != 1 or \
                     dom.is_output or len(dom.ops) > self.BROADCAST_FUSE_DEPTH:
                 return []
@@ -738,14 +900,14 @@ class GraphSplitGpu(GraphSplitByPattern):
                 return []
             return [a], False
 
-        def _broadcast_width(dom):
+        def _broadcast_bwd_width(dom):
             if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or \
                     dom.is_output or len(dom.ops) > self.BROADCAST_FUSE_DEPTH:
                 return []
             fused = []
             for a, r in dom.out_relations.items():
                 if _broadcast_pat_exclude(dom, a, r) or not dom.check_acyclic(a) or \
-                        (fused and fused[0].dom_op().output.shape != a.dom_op().output.shape):
+                        (fused and tensor_size(fused[0].dom_op().output) != tensor_size(a.dom_op().output)):
                     return []
                 fused.append(a)
             return fused, False
@@ -809,8 +971,7 @@ class GraphSplitGpu(GraphSplitByPattern):
 
             fused = []
             for a, r in dom.out_relations.items():
-                if a.pattern <= PrimLib.BROADCAST and r <= PrimLib.BROADCAST and \
-                        dom.check_acyclic(a) and not dom.reduce_out_exclude(a):
+                if a.pattern <= PrimLib.BROADCAST and r <= PrimLib.BROADCAST and dom.check_acyclic(a):
                     fused.append(a)
             return fused, False
 
@@ -970,12 +1131,13 @@ class GraphSplitGpu(GraphSplitByPattern):
             fuse_tensor = dom.dom_op().inputs[arg_idx]
 
             for a, _ in dom.in_relations.items():
+                if not a.check_acyclic(dom):
+                    continue
                 # Rule 1: Same type with at lease one same input.
                 if a.dom_op().prim == dom.dom_op().prim and _same_input(dom.dom_op(), a.dom_op()):
                     return [a], True
                 # Rule 2: Fuse op(reshape/elementwise/broadcast) in specified position inputs.
-                if a.pattern <= PrimLib.BROADCAST and dom.check_acyclic(a) and \
-                        any((op.output in fuse_tensor for op in a.ops)):
+                if a.pattern <= PrimLib.BROADCAST and any((op.output in fuse_tensor for op in a.ops)):
                     return [a], True
             return []
 
@@ -1000,8 +1162,8 @@ class GraphSplitGpu(GraphSplitByPattern):
                 return None
 
             fused = []
-            for a, _ in dom.in_relations.items():
-                if a.pattern <= PrimLib.BROADCAST and a.check_acyclic(dom):
+            for a, r in dom.in_relations.items():
+                if a.pattern < PrimLib.BROADCAST and r <= PrimLib.ELEMWISE and a.check_acyclic(dom):
                     fused.append(a)
 
             return fused, True
@@ -1010,17 +1172,16 @@ class GraphSplitGpu(GraphSplitByPattern):
             """Fuse rule for injective """
             injective_ops = {"Transpose", "StridedSlice"}
             if dom.dom_op().prim not in injective_ops:
-                return None
+                return []
             to_ops = dom.dom_op().output.to_ops
             if dom.is_output or len(to_ops) != 1 or len(dom.out_relations) != 1:
-                return None
+                return []
             to_area = list(dom.out_relations.keys())[0]
             if (to_area.pattern > PrimLib.REDUCE and to_area.dom_op().prim not in injective_ops) or \
                     to_ops[0] not in to_area.ops:
-                return None
-            if len(to_area.ops) > self.TRANSPOSE_FUSE_DEPTH or \
-                    any((PrimLib.iter_type(op) == PrimLib.RESHAPE for op in to_area.ops)):
-                return None
+                return []
+            if len(to_area.ops) > self.TRANSPOSE_FUSE_DEPTH:
+                return []
             return [to_area], False
 
         def _h_broadcast(dom, a):
@@ -1046,25 +1207,25 @@ class GraphSplitGpu(GraphSplitByPattern):
                 dom.ops[0].inputs[0].shape == a.ops[0].inputs[0].shape
 
         def _fuse_loop():
-            changed = True
-            while changed:
-                changed = self.fuse(CommonPattern.reshape)
-                changed = self.fuse(CommonPattern.assign) or changed
-                changed = self.fuse(CommonPattern.elemwise_depth) or changed
-                changed = self.fuse(CommonPattern.elemwise_width) or changed
-                changed = self.fuse(_reduce_depth) or changed
-                changed = self.fuse(_reduce_width) or changed
-                changed = self.fuse(_broadcast_depth) or changed
-                changed = self.fuse(_broadcast_width) or changed
-                changed = self.fuse(_strided_slice) or changed
-                changed = self.fuse(partial(_broadcast_onehot, fwd=True)) or changed
-                changed = self.fuse(partial(_broadcast_onehot, fwd=False)) or changed
-                changed = self.fuse(_broadcast_tot) or changed
-                changed = self.fuse(partial(_gather_output, reduce_fusion=False)) or changed
-                changed = self.fuse(partial(_gather_output, reduce_fusion=True)) or changed
-                changed = self.fuse(_reduce_output) or changed
-                if self.enable_stitch_fusion:
-                    changed = self.fuse(_reduce_stitch) or changed
+            self.fuse(CommonPattern.reshape)
+            self.fuse(CommonPattern.assign)
+            self.fuse(CommonPattern.elemwise_depth)
+            self.fuse(CommonPattern.elemwise_width)
+            self.fuse(_broadcast_tot)
+            self.fuse(CommonPattern.broadcast_depth)
+            self.fuse(CommonPattern.broadcast_width)
+            self.fuse(_reduce_depth)
+            self.fuse(_reduce_width)
+            self.fuse(_broadcast_bwd_depth)
+            self.fuse(_broadcast_bwd_width)
+            self.fuse(_strided_slice)
+            self.fuse(partial(_broadcast_onehot, fwd=True))
+            self.fuse(partial(_broadcast_onehot, fwd=False))
+            self.fuse(partial(_gather_output, reduce_fusion=False))
+            self.fuse(partial(_gather_output, reduce_fusion=True))
+            self.fuse(_reduce_output)
+            if self.enable_stitch_fusion:
+                self.fuse(_reduce_stitch, True)
             self.fuse(_transpose)
             self.fuse(_injective_output)
             self.fuse(CommonPattern.isolate_reshape)
@@ -1075,14 +1236,15 @@ class GraphSplitGpu(GraphSplitByPattern):
             self.fuse(_elemwise_elemany)
 
         def _fuse_once(fuse_func):
-            if fuse_func(CommonPattern.reshape) or fuse_func(CommonPattern.elemwise_depth) or \
-                    fuse_func(CommonPattern.elemwise_width) or fuse_func(_reduce_depth) or \
-                    fuse_func(_reduce_width) or fuse_func(_broadcast_depth) or fuse_func(_broadcast_width):
+            if fuse_func(CommonPattern.reshape) or \
+                    fuse_func(CommonPattern.elemwise_depth) or fuse_func(CommonPattern.elemwise_width) or \
+                    fuse_func(CommonPattern.broadcast_depth) or fuse_func(CommonPattern.broadcast_width) or \
+                    fuse_func(_reduce_depth) or fuse_func(_reduce_width) or \
+                    fuse_func(_broadcast_bwd_depth) or fuse_func(_broadcast_bwd_width):
                 return
-            if fuse_func(_reduce_output) or (self.enable_stitch_fusion and fuse_func(_reduce_stitch)):
+            if fuse_func(_reduce_output):
                 return
             fuse_func(_transpose)
-            return
 
         if fuse_func is None:
             _fuse_loop()
@@ -1125,7 +1287,7 @@ class GraphSplitAscend(GraphSplitByPattern):
                 return True
             return a.pattern > PrimLib.REDUCE or r > PrimLib.BROADCAST
 
-        def _broadcast_depth(dom):
+        def _broadcast_bwd_depth(dom):
             if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST) or len(dom.out_relations) != 1:
                 return []
             a, r = list(dom.out_relations.items())[0]
@@ -1133,13 +1295,13 @@ class GraphSplitAscend(GraphSplitByPattern):
                 return []
             return [a], False
 
-        def _broadcast_width(dom):
+        def _broadcast_bwd_width(dom):
             if dom.pattern not in (PrimLib.ELEMWISE, PrimLib.BROADCAST):
                 return []
             fused = []
             for a, r in dom.out_relations.items():
                 if _broadcast_pat_exclude(dom, a, r) or not dom.check_acyclic(a) or \
-                        (fused and fused[0].dom_op().output.shape != a.dom_op().output.shape):
+                        (fused and tensor_size(fused[0].dom_op().output) != tensor_size(a.dom_op().output)):
                     return []
                 fused.append(a)
             return fused, False
@@ -1265,26 +1427,28 @@ class GraphSplitAscend(GraphSplitByPattern):
             return fused, True
 
         def _fuse_loop():
-            changed = True
-            while changed:
-                changed = self.fuse(CommonPattern.reshape)
-                changed = self.fuse(CommonPattern.assign) or changed
-                changed = self.fuse(CommonPattern.elemwise_depth) or changed
-                changed = self.fuse(CommonPattern.elemwise_width) or changed
-                changed = self.fuse(_reduce_depth) or changed
-                changed = self.fuse(_reduce_width) or changed
-                changed = self.fuse(_broadcast_depth) or changed
-                changed = self.fuse(_broadcast_width) or changed
-                changed = self.fuse(_matmul_depth) or changed
-                changed = self.fuse(_reduce_output) or changed
-                if self.enable_stitch_fusion:
-                    changed = self.fuse(_reduce_stitch) or changed
+            self.fuse(CommonPattern.reshape)
+            self.fuse(CommonPattern.assign)
+            self.fuse(CommonPattern.elemwise_depth)
+            self.fuse(CommonPattern.elemwise_width)
+            self.fuse(CommonPattern.broadcast_depth)
+            self.fuse(CommonPattern.broadcast_width)
+            self.fuse(_reduce_depth)
+            self.fuse(_reduce_width)
+            self.fuse(_broadcast_bwd_depth)
+            self.fuse(_broadcast_bwd_width)
+            self.fuse(_matmul_depth)
+            self.fuse(_reduce_output)
+            if self.enable_stitch_fusion:
+                self.fuse(_reduce_stitch, True)
             self.fuse(_transdata)
 
         def _fuse_once(fuse_func):
-            if fuse_func(CommonPattern.reshape) or fuse_func(CommonPattern.elemwise_depth) or \
-                    fuse_func(CommonPattern.elemwise_width) or fuse_func(_reduce_depth) or \
-                    fuse_func(_reduce_width) or fuse_func(_broadcast_depth) or fuse_func(_broadcast_width) or \
+            if fuse_func(CommonPattern.reshape) or \
+                    fuse_func(CommonPattern.elemwise_depth) or fuse_func(CommonPattern.elemwise_width) or \
+                    fuse_func(CommonPattern.broadcast_depth) or fuse_func(CommonPattern.broadcast_width) or \
+                    fuse_func(_reduce_depth) or fuse_func(_reduce_width) or \
+                    fuse_func(_broadcast_bwd_depth) or fuse_func(_broadcast_bwd_width) or \
                     fuse_func(_matmul_depth) or fuse_func(_reduce_output) or fuse_func(_transdata):
                 pass
 

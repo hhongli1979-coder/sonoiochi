@@ -20,6 +20,7 @@ import inspect
 from mindspore.nn import Cell
 from mindspore.ops import Primitive
 from mindspore import log as logger
+from .._checkparam import Validator, Rel
 from .ast_helpers import AstModifier
 from .api.scoped_value import ScopedValue, ValueType
 from .api.node_type import NodeType
@@ -66,7 +67,7 @@ class Node:
                  func: Optional[ScopedValue], args: [ScopedValue], kwargs: {str: ScopedValue}, name: str, instance):
         """
         Constructor of Node. Rewrite recommend invoking class method of Node to instantiate an instance of Node such
-        as `create_call_buildin_op`, `create_call_method`, `create_python_node`, `create_input_node` and
+        as `create_call_op`, `create_call_method`, `create_python_node`, `create_input_node` and
         `create_output_node`, etc. rather than invoking constructor of Node directly.
 
         Args:
@@ -88,8 +89,8 @@ class Node:
         self._name = name
         self._func: Optional[ScopedValue] = func
         self._targets: [ScopedValue] = targets
-        self._args_num = len(args)
-        self._kwargs_num = len(kwargs)
+        self._args_num = len(args) if args is not None else 0
+        self._kwargs_num = len(kwargs) if kwargs is not None else 0
         self._normalized_args_keys = []  # for saving args' order
         self._normalized_args = self._get_normalized_args(args, kwargs)
         # edge of node
@@ -102,9 +103,9 @@ class Node:
         self._belong_tree = None
 
     @classmethod
-    def create_call_buildin_op(cls, op: Union[Cell, Primitive], ast_node: Optional[ast.AST],
-                               targets: [Union[ScopedValue, str]], func: Union[ScopedValue, str],
-                               args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None, name: str = ""):
+    def create_call_buildin_op(cls, op: Union[Cell, Primitive], ast_node: Optional[ast.AST], targets: [ScopedValue],
+                               func: ScopedValue, args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None,
+                               name: str = ""):
         """
         Class method of Node. Instantiate an instance of node whose type is `CallCell` or `CallPrimitive`.
         A `CallCell` node represents an invoking to cell-op.
@@ -124,22 +125,15 @@ class Node:
 
         if not isinstance(op, (Cell, Primitive)):
             raise ValueError("Input op is not a buildin op(Cell or Primitive): ", type(op))
-        if args is None:
-            args = []
-        if kwargs is None:
-            kwargs = {}
-        if isinstance(func, str):
-            func = ScopedValue.create_naming_value(func)
         non_custom_args = Node._handle_custom_obj_in_args(args)
         non_custom_kwargs = Node._handle_custom_obj_in_kwargs(kwargs)
-        new_targets = Node._handle_targets(targets)
         if ast_node is None:
-            ast_node = AstModifier.create_call_assign(new_targets, func, non_custom_args, non_custom_kwargs)
+            ast_node = AstModifier.create_call_assign(targets, func, non_custom_args, non_custom_kwargs)
         if isinstance(op, Cell):
             node_type = NodeType.CallCell
         else:
             node_type = NodeType.CallPrimitive
-        return cls(node_type, ast_node, new_targets, func, args, kwargs, name, op)
+        return cls(node_type, ast_node, targets, func, args, kwargs, name, op)
 
     @classmethod
     def create_call_method(cls, ast_node: Optional[ast.AST], targets: [Union[ScopedValue, str]],
@@ -226,9 +220,9 @@ class Node:
                    name, None)
 
     @staticmethod
-    def create_call_op(op: Union[Cell, Primitive], ast_node: Optional[ast.AST],
-                       targets: [Union[ScopedValue, str]], func: Union[ScopedValue, str],
-                       args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None, name: str = ""):
+    def create_call_op(op: Union[Cell, Primitive], ast_node: Optional[ast.AST], targets: [Union[ScopedValue, str]],
+                       func: Union[ScopedValue, str], args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None,
+                       name: str = "", is_sub_net: bool = False):
         """
         Static method of Node. Instantiate an instance of node whose type is `CallCell` or `CallPrimitive`.
         If op is custom defined, it is treated by TreeNode.
@@ -245,20 +239,36 @@ class Node:
                 class.
             name (str): A string represents name of node. Name of node will be unique when inserted into `SymbolTree`.
                 Name of node also used as field name in network class.
+            is_sub_net (bool): Indicate that is `cell` a network. If `is_sub_net` is true, Rewrite will try to parse the
+                `cell` to a TreeNode, else a CallCell Node. Default is a False.
         """
+        Validator.check_value_type("op", op, [Cell, Primitive], "Node")
+        if ast_node is not None:
+            Validator.check_value_type("ast_node", ast_node, [ast.AST], "Node")
+        Validator.check_element_type_of_iterable("targets", targets, [ScopedValue, str], "Node")
+        Validator.check_value_type("func", func, [ScopedValue, str], "Node")
+        if args is not None:
+            Validator.check_element_type_of_iterable("args", args, [ScopedValue], "Node")
+        if kwargs is not None:
+            Validator.check_element_type_of_dict("kwargs", kwargs, [str], [ScopedValue], "Node")
         cls_name = type(op).__name__
 
-        if is_subtree(cls_name):
+        if args is None:
+            args = []
+        if kwargs is None:
+            kwargs = {}
+        if isinstance(func, str):
+            func = ScopedValue.create_naming_value(func)
+        new_targets = Node._handle_targets(targets)
+        if is_sub_net and is_subtree(cls_name):
             from .symbol_tree_builder import SymbolTreeBuilder
             stb = SymbolTreeBuilder(op)
             stree = stb.build()
             replacer = AstReplacer(stree.get_class_ast())
             replacer.replace_all(stree.get_ori_cls_name(), stree.get_opt_cls_name())
-            return TreeNode.create_tree_node(stree, None, targets, ScopedValue.create_naming_value(name, "self"),
-                                             args, kwargs, name, op)
+            return TreeNode.create_tree_node(stree, ast_node, new_targets, func, args, kwargs, name, op)
 
-        return Node.create_call_buildin_op(op, None, targets, ScopedValue.create_naming_value(name, "self"),
-                                           args, kwargs, name)
+        return Node.create_call_buildin_op(op, ast_node, new_targets, func, args, kwargs, name)
 
     @staticmethod
     def _get_construct_arg_names(parameters):
@@ -361,46 +371,6 @@ class Node:
             normalized_args[sorted_kwarg[0]] = sorted_kwarg[1]
             normalized_args_keys.append(sorted_kwarg[0])
 
-    def _get_normalized_args(self, args: [ScopedValue], kwargs: {str: ScopedValue}) -> dict:
-        """
-        Merge args and kwargs to normalized args.
-        The keys of args are obtained from the construct function of type(self._instance).
-
-        Args:
-            args (list[ScopedValue]): A list of instance of ScopedValue. See detail in docstring of Node class.
-            kwargs (dict{str: ScopedValue}): A list of instance of ScopedValue. See detail in docstring of Node class.
-
-        Raises:
-            RuntimeError: Input args are invalid.
-            RuntimeError: Arg name already exist in kwargs.
-
-        Returns:
-            The normalized args.
-        """
-        if not args:
-            args = []
-        if not kwargs:
-            kwargs = {}
-        normalized_args: dict = dict()
-        if self._instance and hasattr(type(self._instance), "construct"):
-            parameters = inspect.signature(type(self._instance).construct).parameters
-            names = Node._get_construct_arg_names(parameters)
-            Node._map_args_names(names, args, kwargs, self._normalized_args_keys, normalized_args)
-        else:
-            logger.debug("fail to get arg name from op, using arg_xx for args' name")
-            arg_temp_name, suffix = "arg", 0
-            for arg in args:
-                arg_key = "{}_{}".format(arg_temp_name, suffix)
-                while arg_key in kwargs.keys() or arg_key in normalized_args.keys():
-                    suffix += 1
-                    arg_key = "{}_{}".format(arg_temp_name, suffix)
-                normalized_args[arg_key] = arg
-                self._normalized_args_keys.append(arg_key)
-            for arg_key, value in kwargs.items():
-                normalized_args[arg_key] = value
-                self._normalized_args_keys.append(arg_key)
-        return normalized_args
-
     @staticmethod
     def _handle_custom_obj_in_args(args: [ScopedValue]) -> [ScopedValue]:
         """
@@ -417,7 +387,7 @@ class Node:
             if not isinstance(arg, ScopedValue):
                 raise TypeError("arg should be ScopedValue, got: ", type(arg))
             if arg.type == ValueType.CustomObjValue:
-                logger.warning("custom-object exist in args, should be replace before compile")
+                logger.info("custom-object exist in args, should be replace before compile")
                 result.append(ScopedValue.create_naming_value("custom-object", "self"))
             else:
                 result.append(arg)
@@ -468,6 +438,27 @@ class Node:
                 raise RuntimeError("Invalid symbol type: ", target)
         return results
 
+    @staticmethod
+    def _get_cell_or_prim_op_attribute(obj) -> dict:
+        """
+        Find attributes of cell-op or primitive-op.
+
+        Args:
+            obj: A cell-op or a primitive-op.
+
+        Returns:
+            A dict represents attributes of input 'obj'.
+        """
+        attributes = {}
+        if obj is None:
+            return attributes
+        for k, v in obj.__dict__.items():
+            if k.startswith("_"):
+                continue
+            attributes[k] = v
+        attributes["cls"] = obj.__class__
+        return attributes
+
     def get_prev(self) -> 'Node':
         """
         Get previous node of current node in source code order.
@@ -477,10 +468,6 @@ class Node:
         """
         return self._prev
 
-    def set_prev(self, prev):
-        """Set previous node of current node in source code order. """
-        self._prev = prev
-
     def get_next(self) -> 'Node':
         """
         Get next node of current node in source code order.
@@ -489,10 +476,6 @@ class Node:
             An instance of Node as next node.
         """
         return self._next
-
-    def set_next(self, _next):
-        """Set next node of current node in source code order."""
-        self._next = _next
 
     def has_same_ast(self, node: Union['Node', ast.AST]) -> bool:
         """
@@ -505,7 +488,7 @@ class Node:
             A bool.
         """
         if isinstance(node, Node):
-            return self.has_same_ast(node.get_ast())
+            return self.has_same_ast(node._ast_node)
         if isinstance(node, ast.AST):
             return id(self._ast_node) == id(node)
         return False
@@ -536,165 +519,14 @@ class Node:
     def set_belong_symbol_tree(self, symbol_tree):
         self._belong_tree = symbol_tree
 
-    def _sync_assign_func_to_ast(self):
-        """Sync func of ast.Call of ast.Assign from self._name when NodeType is CallCell or CallPrimitive."""
-        if self._ast_node is None:
-            return
-        assign_ast = self._ast_node
-        if not isinstance(assign_ast, ast.Assign):
-            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
-        call_ast = assign_ast.value
-        if not isinstance(call_ast, ast.Call):
-            raise TypeError("call_ast should be ast.Call, got: ", type(call_ast))
-        func_ast = call_ast.func
-        if not self._func.value:
-            if isinstance(func_ast, ast.Name):
-                func_ast.id = self._func.value
-            else:
-                call_ast.func = ast.Name(self._func.value, ast.Store())
-        else:
-            if isinstance(func_ast, ast.Attribute):
-                func_value = func_ast.value
-                if not isinstance(func_value, ast.Name):
-                    raise RuntimeError("Only support ast.Name as value of attribute ", type(func_ast.value))
-                func_value.id = self._func.scope
-                func_ast.attr = self._func.value
-            else:
-                call_ast.func = ast.Attribute(ast.Name(self._func.scope, ast.Load()), self._func.value, ast.Store())
-        ast.fix_missing_locations(assign_ast)
-
-    def _sync_assign_targets_to_ast(self):
-        """Sync targets of ast.Assign from self._targets when NodeType is CallCell, CallPrimitive or CallMethod."""
-        if self._ast_node is None:
-            return
-        assign_ast = self._ast_node
-        if not isinstance(assign_ast, ast.Assign):
-            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
-        # update targets
-        targets_ast = assign_ast.targets
-        if isinstance(targets_ast[0], ast.Tuple) and len(self._targets) != len(targets_ast[0].elts):
-            raise RuntimeError("self._targets should have the same length as targets_ast's elts")
-        if not isinstance(targets_ast[0], ast.Tuple) and len(self._targets) != len(targets_ast):
-            raise RuntimeError("self._targets should have targets_ast same length")
-        for i in range(0, len(self._targets)):
-            target = self._targets[i]
-            target_ast = targets_ast[0]
-            if isinstance(target_ast, ast.Name):
-                target_ast.id = target.value
-            elif isinstance(target_ast, ast.Tuple):
-                if not isinstance(target_ast.elts[i], ast.Name):
-                    raise TypeError("target should be ast.Name, got:", type(target_ast.elts[i]))
-                target_ast.elts[i].id = target.value
-            else:
-                raise TypeError("target_ast should be ast.Name or ast.Tuple, got: ", type(target_ast))
-            target_ast.id = target.value
-        ast.fix_missing_locations(assign_ast)
-
-    def _sync_call_cell_args_to_ast(self):
-        """Sync args of ast.Cell of ast.Assign from self._normalized_args when NodeType is CallCell or CallPrimitive."""
-        if self._ast_node is None:
-            return
-        assign_ast = self._ast_node
-        if not isinstance(assign_ast, ast.Assign):
-            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
-        assign_value = assign_ast.value
-        if not isinstance(assign_value, ast.Call):
-            return
-        keywords_ast = assign_value.keywords
-        args_ast = assign_value.args
-        if len(self._normalized_args_keys) != (len(keywords_ast) + len(args_ast)):
-            raise RuntimeError("ast keywords plus args len is not equal to self._normalized_args value")
-
-        for arg_index in range(self._args_num):
-            arg_ast = args_ast[arg_index]
-            AstModifier.update_arg_value(self._normalized_args.get(self._normalized_args_keys[arg_index]), arg_ast)
-
-        # the order of kwargs may not the same as that in keywords_ast
-        keyword_map_index = {}
-        for index, keyword_ast in enumerate(keywords_ast):
-            keyword_map_index[keyword_ast.arg] = index
-        for keyword_index in range(self._kwargs_num):
-            key = self._normalized_args_keys[keyword_index + self._args_num]
-            AstModifier.update_arg_value(self._normalized_args.get(key),
-                                         keywords_ast[keyword_map_index.get(key)].value)
-
-    def _sync_call_method_args_to_ast(self):
-        """Sync args of ast.Cell of ast.Assign from self._normalized_args when NodeType is CallMethod."""
-        if self._ast_node is None:
-            return
-        assign_ast = self._ast_node
-        if not isinstance(assign_ast, ast.Assign):
-            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
-        assign_value = assign_ast.value
-        if self._func == PASS_THROUGH_METHOD:
-            if isinstance(assign_value, ast.Name):
-                if len(self._normalized_args_keys) != 1:
-                    raise RuntimeError("self._normalized_args_keys should have 1 elements")
-                arg = self._normalized_args.get(self._normalized_args_keys[0])
-                if arg.type != ValueType.NamingValue:
-                    raise RuntimeError("arg.type should equal to ValueType.NamingValue")
-                if arg.scope != "":
-                    raise RuntimeError("arg.scope should be empty")
-                assign_value.id = arg.value
-            elif isinstance(assign_value, ast.Attribute):
-                if len(self._normalized_args_keys) != 1:
-                    raise RuntimeError("self._normalized_args_keys should have 1 elements")
-                arg = self._normalized_args.get(self._normalized_args_keys[0])
-                if arg.type != ValueType.NamingValue:
-                    raise RuntimeError("arg.type should equal to ValueType.NamingValue")
-                assign_value.attr = arg.value
-                assign_value_value = assign_value.value
-                if not isinstance(assign_value_value, ast.Name):
-                    raise RuntimeError("Only support ast.Name as value of attribute ", type(assign_value_value))
-                assign_value_value.id = arg.scope
-            else:
-                if len(self._normalized_args_keys) != 1:
-                    raise RuntimeError("self._normalized_args_keys should have 1 elements")
-                arg = self._normalized_args.get(self._normalized_args_keys[0])
-                if arg.type not in (ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue):
-                    raise RuntimeError("arg should be an IntValue, FloatValue or StringValue")
-                if arg.scope != "":
-                    raise RuntimeError("arg.scope should be empty")
-                assign_value.value = arg.value
-        else:
-            raise RuntimeError("Only support pass_through method as call_method now, ", self._func.value)
-
-    def _sync_return_node_to_ast(self):
-        """Sync return value of ast.Return from self._normalized_args when NodeType is Output."""
-        if self._ast_node is None:
-            return
-        return_ast = self._ast_node
-        if not isinstance(return_ast, ast.Return):
-            raise TypeError("return_ast should be ast.Return, got: ", type(return_ast))
-        # update args
-        return_value_ast = return_ast.value
-        if isinstance(return_value_ast, ast.Name):
-            if len(self._normalized_args_keys) != 1:
-                raise RuntimeError("self._normalized_args_keys should have 1 elements")
-            return_value_ast.id = self._normalized_args.get(self._normalized_args_keys[0]).value
-        elif isinstance(return_value_ast, ast.Tuple):
-            elements = return_value_ast.elts
-            if len(self._normalized_args.values()) != len(elements):
-                raise RuntimeError("self._normalized_args.values() should have elements same length")
-            for elt_index, elt in enumerate(elements):
-                if not isinstance(elt, ast.Name):
-                    raise RuntimeError("Only support ast.Name as return value: ", elt)
-                arg = self._normalized_args.get(self._normalized_args_keys[elt_index])
-                if not isinstance(arg, ScopedValue):
-                    raise TypeError("arg should be ScopedValue, got: ", type(arg))
-                elt.id = arg.value
-        else:
-            raise RuntimeError("Unsupported return value type: ", return_value_ast)
-        ast.fix_missing_locations(return_ast)
-
     def isolate(self):
         """Link prev node to next node and isolate node from source code order list."""
         origin_prev: Optional[Node] = self._prev
         origin_next: Optional[Node] = self._next
         if origin_prev is not None:
-            origin_prev.set_next(origin_next)
+            origin_prev._next = origin_next
         if origin_next is not None:
-            origin_next.set_prev(origin_prev)
+            origin_next._prev = origin_prev
         self._prev = None
         self._next = None
 
@@ -708,9 +540,9 @@ class Node:
         node.isolate()
         origin_prev: Optional[Node] = self._prev
         if origin_prev is not None:
-            origin_prev.set_next(node)
-        node.set_prev(origin_prev)
-        node.set_next(self)
+            origin_prev._next = node
+        node._prev = origin_prev
+        node._next = self
         self._prev = node
 
     def insert_after(self, node: 'Node'):
@@ -723,10 +555,10 @@ class Node:
         node.isolate()
         origin_next: Optional[Node] = self._next
         self._next = node
-        node.set_prev(self)
-        node.set_next(origin_next)
+        node._prev = self
+        node._next = origin_next
         if origin_next is not None:
-            origin_next.set_prev(node)
+            origin_next._prev = node
 
     def get_inputs(self) -> ['Node']:
         """
@@ -867,15 +699,6 @@ class Node:
         """
         return self._instance
 
-    def _sync_arg(self):
-        """Sync _normalized_args to corresponding ast node when updated."""
-        if self._node_type in (NodeType.CallCell, NodeType.CallPrimitive, NodeType.Tree):
-            self._sync_call_cell_args_to_ast()
-        elif self._node_type == NodeType.Output:
-            self._sync_return_node_to_ast()
-        elif self._node_type == NodeType.CallMethod:
-            self._sync_call_method_args_to_ast()
-
     def set_arg_by_node(self, arg_idx: int, node: 'Node', out_idx: Optional[int] = None):
         """
         Set argument by another Node.
@@ -884,30 +707,27 @@ class Node:
         Args:
             arg_idx (int): Indicate which input being modified.
             node (Node): Node as new input. Can be a node or name of node.
-            out_idx ([int, optional]): Indicate which output of 'node' as new argument. Default is None which means use
-                first output of 'node_to_link' as new input.
+            out_idx ([int, optional]): Indicate which output of `node` as new argument. Default is None which means use
+                first output of `node_to_link` as new input.
 
         Raises:
-            RuntimeError: If 'arg_idx' is out of range.
-            RuntimeError: If 'node' has multi-outputs while 'out_idx' is None or 'out_idx' is not offered.
+            ValueError: If `arg_idx` is out of range.
+            ValueError: If `node` has multi-outputs while `out_idx` is None or `out_idx` is not offered.
         """
-        if not isinstance(node, Node):
-            raise TypeError("node should be Node, got: ", type(node))
-        if arg_idx >= self._args_num or arg_idx < 0:
-            raise RuntimeError("arg_idx out of range: ", arg_idx)
+        Validator.check_value_type("node", node, [Node], "Node")
+        Validator.check_int_range(arg_idx, 0, self._args_num, Rel.INC_LEFT, "arg_idx")
         if out_idx is None:
-            if len(node.get_targets()) != 1:
+            if len(node._targets) != 1:
                 raise RuntimeError("node should has one output when out_idx is not provided")
             out_idx = 0
-        if out_idx >= len(node.get_targets()):
-            raise RuntimeError("out_idx out of range: ", out_idx)
-        new_arg = node.get_targets()[out_idx]
+        Validator.check_int_range(out_idx, 0, len(node._targets), Rel.INC_LEFT, "arg_idx")
+        new_arg = node._targets[out_idx]
         self._normalized_args[self._normalized_args_keys[arg_idx]] = new_arg
         self._sync_arg()
 
     def set_arg(self, arg: Union[ScopedValue, str], index: int) -> (ScopedValue, ScopedValue):
         """
-        Set argument of 'node'.
+        Set argument of `node`.
         Note that when _normalized_args is updated, corresponding ast node would be updated also.
 
         Args:
@@ -915,10 +735,10 @@ class Node:
             arg (Union[ScopedValue, str]): New argument to been set.
 
         Raises:
-            RuntimeError: If 'index' is out of range.
+            ValueError: If `index` is out of range.
         """
-        if index < 0 or index >= self._args_num:
-            raise RuntimeError("index error", index)
+        Validator.check_int_range(index, 0, self._args_num, Rel.INC_LEFT, "index")
+        Validator.check_value_type("arg", arg, [ScopedValue, str], "Node")
         if isinstance(arg, str):
             arg = ScopedValue.create_naming_value(arg)
         old_arg = self._normalized_args.get(self._normalized_args_keys[index])
@@ -928,7 +748,7 @@ class Node:
 
     def set_args(self, args: [ScopedValue]):
         """
-        Set arguments of 'node'.
+        Set arguments of `node`.
         Note that when _normalized_args is updated, corresponding ast node would be updated also.
 
         Args:
@@ -937,8 +757,8 @@ class Node:
         Raises:
             TypeError: Element of new argument is not an instance of ScopedValue.
         """
-        if len(args) != self._args_num:
-            raise RuntimeError("Length of args should be equal to _args_num, ", len(args), " vs ", self._args_num)
+        Validator.check_int_range(len(args), 0, self._args_num, Rel.INC_LEFT, "Length of args")
+        Validator.check_element_type_of_iterable("args", args, [ScopedValue], "Node")
         for arg_index, arg in enumerate(args):
             if not isinstance(arg, ScopedValue):
                 raise TypeError("arg should be ScopedValue, got: ", type(arg))
@@ -957,9 +777,8 @@ class Node:
             TypeError: Value of new argument is not an instance of ScopedValue.
             RuntimeError: Length of new arguments is not equal to length of old arguments.
         """
-        if len(kwargs) != self._kwargs_num:
-            raise RuntimeError("Length of kwargs should be equal to _kwargs_num, ", len(kwargs), " vs ",
-                               self._kwargs_num)
+        Validator.check_int_range(len(kwargs), 0, self._kwargs_num, Rel.INC_LEFT, "Length of kwargs")
+        Validator.check_element_type_of_dict("kwargs", kwargs, [str], [ScopedValue], "Node")
         for key, arg in kwargs.items():
             if key not in self._normalized_args.keys() or key not in self._normalized_args_keys:
                 raise RuntimeError("Input key is not exist, ", key)
@@ -1091,32 +910,237 @@ class Node:
         """
         return self._attribute.get(key)
 
-    @staticmethod
-    def _get_cell_or_prim_op_attribute(obj) -> dict:
+    def _get_normalized_args(self, args: [ScopedValue], kwargs: {str: ScopedValue}) -> dict:
         """
-        Find attributes of cell-op or primitive-op.
+        Merge args and kwargs to normalized args.
+        The keys of args are obtained from the construct function of type(self._instance).
 
         Args:
-            obj: A cell-op or a primitive-op.
+            args (list[ScopedValue]): A list of instance of ScopedValue. See detail in docstring of Node class.
+            kwargs (dict{str: ScopedValue}): A list of instance of ScopedValue. See detail in docstring of Node class.
+
+        Raises:
+            RuntimeError: Input args are invalid.
+            RuntimeError: Arg name already exist in kwargs.
 
         Returns:
-            A dict represents attributes of input 'obj'.
+            The normalized args.
         """
-        attributes = {}
-        if obj is None:
-            return attributes
-        for k, v in obj.__dict__.items():
-            if k.startswith("_"):
-                continue
-            attributes[k] = v
-        attributes["cls"] = obj.__class__
-        return attributes
+        if not args:
+            args = []
+        if not kwargs:
+            kwargs = {}
+        normalized_args: dict = dict()
+        if self._instance and hasattr(type(self._instance), "construct"):
+            parameters = inspect.signature(type(self._instance).construct).parameters
+            names = Node._get_construct_arg_names(parameters)
+            Node._map_args_names(names, args, kwargs, self._normalized_args_keys, normalized_args)
+        else:
+            logger.debug("fail to get arg name from op, using arg_xx for args' name")
+            arg_temp_name, suffix = "arg", 0
+            for arg in args:
+                arg_key = "{}_{}".format(arg_temp_name, suffix)
+                while arg_key in kwargs.keys() or arg_key in normalized_args.keys():
+                    suffix += 1
+                    arg_key = "{}_{}".format(arg_temp_name, suffix)
+                normalized_args[arg_key] = arg
+                self._normalized_args_keys.append(arg_key)
+            for arg_key, value in kwargs.items():
+                normalized_args[arg_key] = value
+                self._normalized_args_keys.append(arg_key)
+        return normalized_args
+
+    def _sync_assign_func_to_ast(self):
+        """Sync func of ast.Call of ast.Assign from self._name when NodeType is CallCell or CallPrimitive."""
+        if self._ast_node is None:
+            return
+        assign_ast = self._ast_node
+        if not isinstance(assign_ast, ast.Assign):
+            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
+        call_ast = assign_ast.value
+        if not isinstance(call_ast, ast.Call):
+            raise TypeError("call_ast should be ast.Call, got: ", type(call_ast))
+        func_ast = call_ast.func
+        if not self._func.value:
+            if isinstance(func_ast, ast.Name):
+                func_ast.id = self._func.value
+            else:
+                call_ast.func = ast.Name(self._func.value, ast.Store())
+        else:
+            if isinstance(func_ast, ast.Attribute):
+                func_value = func_ast.value
+                if not isinstance(func_value, ast.Name):
+                    raise RuntimeError("Only support ast.Name as value of attribute ", type(func_ast.value))
+                func_value.id = self._func.scope
+                func_ast.attr = self._func.value
+            else:
+                call_ast.func = ast.Attribute(ast.Name(self._func.scope, ast.Load()), self._func.value, ast.Store())
+        ast.fix_missing_locations(assign_ast)
+
+    def _sync_assign_targets_to_ast(self):
+        """Sync targets of ast.Assign from self._targets when NodeType is CallCell, CallPrimitive or CallMethod."""
+        if self._ast_node is None:
+            return
+        assign_ast = self._ast_node
+        if not isinstance(assign_ast, ast.Assign):
+            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
+        # update targets
+        targets_ast = assign_ast.targets
+        if isinstance(targets_ast[0], ast.Tuple) and len(self._targets) != len(targets_ast[0].elts):
+            raise RuntimeError("self._targets should have the same length as targets_ast's elts")
+        if not isinstance(targets_ast[0], ast.Tuple) and len(self._targets) != len(targets_ast):
+            raise RuntimeError("self._targets should have targets_ast same length")
+        for i in range(0, len(self._targets)):
+            target = self._targets[i]
+            target_ast = targets_ast[0]
+            if isinstance(target_ast, ast.Name):
+                target_ast.id = target.value
+            elif isinstance(target_ast, ast.Tuple):
+                if not isinstance(target_ast.elts[i], ast.Name):
+                    raise TypeError("target should be ast.Name, got:", type(target_ast.elts[i]))
+                target_ast.elts[i].id = target.value
+            else:
+                raise TypeError("target_ast should be ast.Name or ast.Tuple, got: ", type(target_ast))
+            target_ast.id = target.value
+        ast.fix_missing_locations(assign_ast)
+
+    def _sync_call_cell_args_to_ast(self):
+        """Sync args of ast.Cell of ast.Assign from self._normalized_args when NodeType is CallCell or CallPrimitive."""
+        if self._ast_node is None:
+            return
+        assign_ast = self._ast_node
+        if not isinstance(assign_ast, ast.Assign):
+            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
+        assign_value = assign_ast.value
+        if not isinstance(assign_value, ast.Call):
+            return
+        keywords_ast = assign_value.keywords
+        args_ast = assign_value.args
+        if len(self._normalized_args_keys) != (len(keywords_ast) + len(args_ast)):
+            raise RuntimeError("ast keywords plus args len is not equal to self._normalized_args value")
+
+        for arg_index in range(self._args_num):
+            arg_ast = args_ast[arg_index]
+            AstModifier.update_arg_value(self._normalized_args.get(self._normalized_args_keys[arg_index]), arg_ast)
+
+        # the order of kwargs may not the same as that in keywords_ast
+        keyword_map_index = {}
+        for index, keyword_ast in enumerate(keywords_ast):
+            keyword_map_index[keyword_ast.arg] = index
+        for keyword_index in range(self._kwargs_num):
+            key = self._normalized_args_keys[keyword_index + self._args_num]
+            AstModifier.update_arg_value(self._normalized_args.get(key),
+                                         keywords_ast[keyword_map_index.get(key)].value)
+
+    def _sync_call_pass_through_method_args_to_ast(self, assign_value):
+        """
+        Sync args of PASS_THROUGH_METHOD type ast.Cell of ast.Assign from self._normalized_args when NodeType is
+        CallMethod.
+        """
+        if isinstance(assign_value, ast.Name):
+            if len(self._normalized_args_keys) != 1:
+                raise RuntimeError("self._normalized_args_keys should have 1 elements")
+            arg = self._normalized_args.get(self._normalized_args_keys[0])
+            if arg.type != ValueType.NamingValue:
+                raise RuntimeError("arg.type should equal to ValueType.NamingValue")
+            if arg.scope != "":
+                raise RuntimeError("arg.scope should be empty")
+            assign_value.id = arg.value
+        elif isinstance(assign_value, ast.Attribute):
+            if len(self._normalized_args_keys) != 1:
+                raise RuntimeError("self._normalized_args_keys should have 1 elements")
+            arg = self._normalized_args.get(self._normalized_args_keys[0])
+            if arg.type != ValueType.NamingValue:
+                raise RuntimeError("arg.type should equal to ValueType.NamingValue")
+            assign_value.attr = arg.value
+            assign_value_value = assign_value.value
+            if not isinstance(assign_value_value, ast.Name):
+                raise RuntimeError("Only support ast.Name as value of attribute ", type(assign_value_value))
+            assign_value_value.id = arg.scope
+        else:
+            if len(self._normalized_args_keys) != 1:
+                raise RuntimeError("self._normalized_args_keys should have 1 elements")
+            arg = self._normalized_args.get(self._normalized_args_keys[0])
+            if arg.type not in (ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue):
+                raise RuntimeError("arg should be an IntValue, FloatValue or StringValue")
+            if arg.scope != "":
+                raise RuntimeError("arg.scope should be empty")
+            assign_value.value = arg.value
+
+    def _sync_call_method_args_to_ast(self):
+        """Sync args of ast.Cell of ast.Assign from self._normalized_args when NodeType is CallMethod."""
+        if self._ast_node is None:
+            return
+        assign_ast = self._ast_node
+        if not isinstance(assign_ast, ast.Assign):
+            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
+        assign_value = assign_ast.value
+        if self._func == PASS_THROUGH_METHOD:
+            self._sync_call_pass_through_method_args_to_ast(assign_value)
+        elif self._func.value == "tuple":
+            tuple_ast: ast.Tuple = assign_value
+            if len(self._normalized_args_keys) != len(tuple_ast.elts):
+                raise RuntimeError("size of self._normalized_args_keys should be equal to size of elements of tuple")
+            for index, elt in enumerate(tuple_ast.elts):
+                scoped_value: ScopedValue = self._normalized_args.get(self._normalized_args_keys[index])
+                if isinstance(elt, ast.Constant):
+                    elt.value = scoped_value.value
+                elif isinstance(elt, (ast.Str, ast.Bytes)):
+                    elt.s = scoped_value.value
+                elif isinstance(elt, ast.Num):
+                    elt.n = scoped_value.value
+                elif isinstance(elt, ast.Name):
+                    elt.id = scoped_value.value
+                elif isinstance(elt, ast.Attribute) and isinstance(elt.value, ast.Name):
+                    elt.value.id = scoped_value.scope
+                    elt.value = scoped_value.value
+                else:
+                    raise RuntimeError("Only support constant or symbol in tuple now")
+        else:
+            raise RuntimeError("Only support pass_through or tuple method as call_method now, ", self._func.value)
+
+    def _sync_return_node_to_ast(self):
+        """Sync return value of ast.Return from self._normalized_args when NodeType is Output."""
+        if self._ast_node is None:
+            return
+        return_ast = self._ast_node
+        if not isinstance(return_ast, ast.Return):
+            raise TypeError("return_ast should be ast.Return, got: ", type(return_ast))
+        # update args
+        return_value_ast = return_ast.value
+        if isinstance(return_value_ast, ast.Name):
+            if len(self._normalized_args_keys) != 1:
+                raise RuntimeError("self._normalized_args_keys should have 1 elements")
+            return_value_ast.id = self._normalized_args.get(self._normalized_args_keys[0]).value
+        elif isinstance(return_value_ast, ast.Tuple):
+            elements = return_value_ast.elts
+            if len(self._normalized_args.values()) != len(elements):
+                raise RuntimeError("self._normalized_args.values() should have elements same length")
+            for elt_index, elt in enumerate(elements):
+                if not isinstance(elt, ast.Name):
+                    raise RuntimeError("Only support ast.Name as return value: ", elt)
+                arg = self._normalized_args.get(self._normalized_args_keys[elt_index])
+                if not isinstance(arg, ScopedValue):
+                    raise TypeError("arg should be ScopedValue, got: ", type(arg))
+                elt.id = arg.value
+        else:
+            raise RuntimeError("Unsupported return value type: ", return_value_ast)
+        ast.fix_missing_locations(return_ast)
+
+    def _sync_arg(self):
+        """Sync _normalized_args to corresponding ast node when updated."""
+        if self._node_type in (NodeType.CallCell, NodeType.CallPrimitive, NodeType.Tree):
+            self._sync_call_cell_args_to_ast()
+        elif self._node_type == NodeType.Output:
+            self._sync_return_node_to_ast()
+        elif self._node_type == NodeType.CallMethod:
+            self._sync_call_method_args_to_ast()
 
 
 class TreeNode(Node):
     """Tree type Node who holds a handler of SymbolTree."""
 
-    def __init__(self, tree, ast_node: ast.AST, targets: [ScopedValue], func: Union[ScopedValue, str],
+    def __init__(self, tree, ast_node: ast.AST, targets: [ScopedValue], func: ScopedValue,
                  args: [ScopedValue], kwargs: {str: ScopedValue}, name: str, instance):
         """
         Constructor of Node. Rewrite recommend to invoking class method of Node to instantiate an instance of Node such
@@ -1140,7 +1164,7 @@ class TreeNode(Node):
         self.symbol_tree = tree
 
     @classmethod
-    def create_tree_node(cls, tree, ast_node: ast.AST, targets: [ScopedValue], func: Union[ScopedValue, str],
+    def create_tree_node(cls, tree, ast_node: ast.AST, targets: Union[ScopedValue, str], func: Union[ScopedValue, str],
                          args: [ScopedValue], kwargs: {str: ScopedValue}, name: str = "", instance=None):
         """
         Class method of TreeNode. Instantiate an instance of node whose type is Tree. A Tree node represents an invoking
@@ -1157,4 +1181,14 @@ class TreeNode(Node):
                 Name of node also used as field name in network class.
             instance: Object in network corresponding to this node.
         """
-        return cls(tree, ast_node, targets, func, args, kwargs, name, instance)
+
+        if not isinstance(instance, Cell):
+            raise ValueError("Argument instance should be a Cell: ", type(instance))
+        non_custom_args = Node._handle_custom_obj_in_args(args)
+        non_custom_kwargs = Node._handle_custom_obj_in_kwargs(kwargs)
+        new_targets = Node._handle_targets(targets)
+        if isinstance(func, str):
+            func = ScopedValue.create_naming_value(func)
+        if ast_node is None:
+            ast_node = AstModifier.create_call_assign(new_targets, func, non_custom_args, non_custom_kwargs)
+        return cls(tree, ast_node, new_targets, func, args, kwargs, name, instance)

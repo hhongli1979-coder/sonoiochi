@@ -93,16 +93,19 @@ class MatrixInfo {
   }
   ~MatrixInfo() = default;
   bool SetIndex(size_t start, size_t end) {
-    // check data from start to end whether valid.
+    // Check data from start to end whether valid.
     if (start < min_index || end > max_index_ || start >= end) {
       return false;
     }
-    // initial current indexes.
+    // Initial current indexes.
     int last_rank = SizeToInt(current_indexes_.size()) - 1;
-    for (int i = last_rank; start != 0 && i >= 0; --i) {
+    for (int i = last_rank; i >= 0; --i) {
       size_t position = IntToSize(i);
       current_indexes_[position] = start % shapes_.at(position);
       start = start / shapes_.at(position);
+      if (start == 0) {
+        break;
+      }
     }
     return true;
   }
@@ -147,6 +150,7 @@ void SaveJsonInfo(const std::string &json_name, const std::string &info, const s
 std::string GetProcessor(const AnfNodePtr &anf_node);
 Processor GetProcessor(const string &processor);
 bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &shape_b);
+bool IsSameShape(const std::vector<int64_t> &shape_a, const std::vector<int64_t> &shape_b);
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
                                                           const std::vector<AnfNodePtr> &input_list,
                                                           const std::vector<AnfNodePtr> &output_list);
@@ -307,6 +311,40 @@ inline std::map<uint32_t, tensor::TensorPtr> GetKernelDepends(const CNodePtr &cn
   }
   return std::map<uint32_t, tensor::TensorPtr>();
 }
+
+template <typename Derived>
+class MatchKernelHelper {
+ public:
+  MatchKernelHelper() = default;
+  virtual ~MatchKernelHelper() = default;
+
+  using KernelRunFunc = std::function<bool(Derived *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                                           const std::vector<AddressPtr> &)>;
+  virtual const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const = 0;
+
+ protected:
+  std::vector<KernelAttr> OpSupport() const {
+    auto &func_list = static_cast<const Derived *>(this)->GetFuncList();
+    std::vector<KernelAttr> support_list;
+    (void)std::transform(func_list.begin(), func_list.end(), std::back_inserter(support_list),
+                         [](const std::pair<KernelAttr, KernelRunFunc> &pair) { return pair.first; });
+    return support_list;
+  }
+  bool MatchKernelFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                       const std::vector<KernelTensorPtr> &outputs) {
+    auto kernel_name = base_operator->name();
+    auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+    auto &func_list = static_cast<Derived *>(this)->GetFuncList();
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, OpSupport());
+    if (!is_match) {
+      MS_LOG(ERROR) << "The kernel '" << kernel_name << "' does not support this kernel data type: " << kernel_attr;
+      return false;
+    }
+    kernel_func_ = func_list[index].second;
+    return true;
+  }
+  KernelRunFunc kernel_func_;
+};
 
 #define CHECK_KERNEL_INPUTS_NUM(actual_inputs_num, expect_inputs_num, kernel_name)                     \
   do {                                                                                                 \

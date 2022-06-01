@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,11 +16,10 @@
 Testing UniformAugment in DE
 """
 import numpy as np
-import pytest
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import visualize_list, diff_mse
 
@@ -29,7 +28,9 @@ DATA_DIR = "../data/dataset/testImageNetData/train/"
 
 def test_uniform_augment_callable(num_ops=2):
     """
-    Test UniformAugment is callable
+    Feature: UniformAugment
+    Description: Test UniformAugment under normal test case
+    Expectation: Output's shape is the same as expected output's shape
     """
     logger.info("test_uniform_augment_callable")
     img = np.fromfile("../data/dataset/apple.jpg", dtype=np.uint8)
@@ -48,16 +49,18 @@ def test_uniform_augment_callable(num_ops=2):
 
 def test_uniform_augment(plot=False, num_ops=2):
     """
-    Test UniformAugment
+    Feature: UniformAugment
+    Description: Test UniformAugment using Python implementation
+    Expectation: Output is the same as expected output
     """
     logger.info("Test UniformAugment")
 
     # Original Images
     data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_original = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                           vision.Resize((224, 224)),
-                                                                           vision.ToTensor()])
+    transforms_original = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                                vision.Resize((224, 224)),
+                                                                vision.ToTensor()])
 
     ds_original = data_set.map(operations=transforms_original, input_columns="image")
 
@@ -82,11 +85,11 @@ def test_uniform_augment(plot=False, num_ops=2):
                       vision.Equalize()]
 
     transforms_ua = \
-        mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                         vision.Resize((224, 224)),
-                                                         vision.UniformAugment(transforms=transform_list,
-                                                                               num_ops=num_ops),
-                                                         vision.ToTensor()])
+        mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                              vision.Resize((224, 224)),
+                                              vision.UniformAugment(transforms=transform_list,
+                                                                    num_ops=num_ops),
+                                              vision.ToTensor()])
 
     ds_ua = data_set.map(operations=transforms_ua, input_columns="image")
 
@@ -112,7 +115,9 @@ def test_uniform_augment(plot=False, num_ops=2):
 
 def test_cpp_uniform_augment(plot=False, num_ops=2):
     """
-    Test UniformAugment
+    Feature: UniformAugment
+    Description: Test UniformAugment using Cpp implementation
+    Expectation: Output is the same as expected output
     """
     logger.info("Test CPP UniformAugment")
 
@@ -169,29 +174,11 @@ def test_cpp_uniform_augment(plot=False, num_ops=2):
     logger.info("MSE= {}".format(str(np.mean(mse))))
 
 
-def skip_test_cpp_uniform_augment_exception_pyops(num_ops=2):
-    """
-    Test UniformAugment invalid op in operations
-    """
-    logger.info("Test CPP UniformAugment invalid OP exception")
-
-    transforms_ua = [vision.RandomCrop(size=[224, 224], padding=[32, 32, 32, 32]),
-                     vision.RandomHorizontalFlip(),
-                     vision.RandomVerticalFlip(),
-                     vision.RandomColorAdjust(),
-                     vision.RandomRotation(degrees=45),
-                     vision.Invert()]
-
-    with pytest.raises(TypeError) as e:
-        vision.UniformAugment(transforms=transforms_ua, num_ops=num_ops)
-
-    logger.info("Got an exception in DE: {}".format(str(e)))
-    assert "Type of Transforms[5] must be c_transform" in str(e.value)
-
-
 def test_cpp_uniform_augment_exception_large_numops(num_ops=6):
     """
-    Test UniformAugment invalid large number of ops
+    Feature: UniformAugment
+    Description: Test UniformAugment using invalid large number of ops
+    Expectation: Exception is raised as expected
     """
     logger.info("Test CPP UniformAugment invalid large num_ops exception")
 
@@ -211,7 +198,9 @@ def test_cpp_uniform_augment_exception_large_numops(num_ops=6):
 
 def test_cpp_uniform_augment_exception_nonpositive_numops(num_ops=0):
     """
-    Test UniformAugment invalid non-positive number of ops
+    Feature: UniformAugment
+    Description: Test UniformAugment using invalid non-positive num_ops
+    Expectation: Exception is raised as expected
     """
     logger.info("Test CPP UniformAugment invalid non-positive num_ops exception")
 
@@ -231,7 +220,9 @@ def test_cpp_uniform_augment_exception_nonpositive_numops(num_ops=0):
 
 def test_cpp_uniform_augment_exception_float_numops(num_ops=2.5):
     """
-    Test UniformAugment invalid float number of ops
+    Feature: UniformAugment
+    Description: Test UniformAugment using invalid float num_ops
+    Expectation: Exception is raised as expected
     """
     logger.info("Test CPP UniformAugment invalid float num_ops exception")
 
@@ -251,7 +242,9 @@ def test_cpp_uniform_augment_exception_float_numops(num_ops=2.5):
 
 def test_cpp_uniform_augment_random_crop_badinput(num_ops=1):
     """
-    Test UniformAugment with greater crop size
+    Feature: UniformAugment
+    Description: Test UniformAugment with greater crop size
+    Expectation: Exception is raised as expected
     """
     logger.info("Test CPP UniformAugment with random_crop bad input")
     batch_size = 2
@@ -280,7 +273,6 @@ if __name__ == "__main__":
     test_uniform_augment_callable(num_ops=2)
     test_uniform_augment(num_ops=1, plot=True)
     test_cpp_uniform_augment(num_ops=1, plot=True)
-    test_cpp_uniform_augment_exception_pyops(num_ops=1)
     test_cpp_uniform_augment_exception_large_numops(num_ops=6)
     test_cpp_uniform_augment_exception_nonpositive_numops(num_ops=0)
     test_cpp_uniform_augment_exception_float_numops(num_ops=2.5)

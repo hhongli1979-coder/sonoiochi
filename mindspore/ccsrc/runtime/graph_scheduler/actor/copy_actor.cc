@@ -34,16 +34,15 @@ void CopyActor::Init() {
   input_device_tensor_.resize(kDeviceTensorNum);
   output_device_tensor_.resize(kDeviceTensorNum);
 
-  // Init output data.
+  // Check output data index.
   for (auto &data_arrow : output_data_arrows_) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     if (IntToSize(data_arrow->from_output_index_) != 0) {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID().Name();
     }
-    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
-    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
   }
+
+  InitOutputData();
 }
 
 void CopyActor::Run(OpContext<DeviceTensor> *const context) {
@@ -92,21 +91,21 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
   if (device_tensor_store_keys_.size() > 0) {
     const auto &device_tensor_store_node = device_tensor_store_keys_[0].second;
     MS_EXCEPTION_IF_NULL(device_tensor_store_node);
-    input_device_tensor_[0] = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(),
-                                                                     input_device_context->GetDeviceAddressType());
+    input_device_tensor_[0] =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(), input_device_context->GetDeviceType());
     if (input_device_tensor_[0] == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_node->fullname_with_scope() +
-        ", device type:" + std::to_string(static_cast<int>(input_device_context->GetDeviceAddressType()));
+        ", device type:" + std::to_string(static_cast<int>(input_device_context->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
-    output_device_tensor_[0] = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(),
-                                                                      output_device_context->GetDeviceAddressType());
+    output_device_tensor_[0] =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(), output_device_context->GetDeviceType());
     if (output_device_tensor_[0] == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_node->fullname_with_scope() +
-        ", device type:" + std::to_string(static_cast<int>(output_device_context->GetDeviceAddressType()));
+        ", device type:" + std::to_string(static_cast<int>(output_device_context->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   } else {

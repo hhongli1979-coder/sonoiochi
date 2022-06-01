@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 #include <iostream>
 #include <memory>
 #include <vector>
+#include <string>
 
 #include "common/common_test.h"
 #include "common/py_func_graph_fetcher.h"
@@ -28,7 +29,6 @@ using mindspore::tensor::TensorPy;
 
 namespace mindspore {
 namespace tensor {
-
 class TestMetaTensor : public UT::Common {
  public:
   TestMetaTensor() {}
@@ -374,5 +374,64 @@ TEST_F(TestTensor, TensorPyCast) {
   ASSERT_EQ(shape, shape3);
 }
 
+/// Feature: Tensor
+/// Description: Test user data for Tensor.
+/// Expectation: user data works as expected.
+TEST_F(TestTensor, TensorWithUserData) {
+  auto tensor = std::make_shared<Tensor>(3.14f);
+  auto mydata = std::make_shared<std::string>("mydata");
+
+  // Set user data.
+  tensor->set_user_data("mykey", mydata);
+  ASSERT_TRUE(tensor->has_user_data("mykey"));
+  ASSERT_EQ(tensor->user_data<std::string>("mykey"), mydata);
+
+  // Copy with user data.
+  auto tensor1 = std::make_shared<Tensor>(*tensor);
+  ASSERT_TRUE(tensor1->has_user_data("mykey"));
+  ASSERT_EQ(tensor1->user_data<std::string>("mykey"), mydata);
+
+  // Erase user data.
+  tensor->set_user_data<std::string>("mykey", nullptr);
+  ASSERT_FALSE(tensor->has_user_data("mykey"));
+  ASSERT_EQ(tensor->user_data<std::string>("mykey"), nullptr);
+
+  // user data in tensor1 is not removed.
+  ASSERT_TRUE(tensor1->has_user_data("mykey"));
+  ASSERT_EQ(tensor1->user_data<std::string>("mykey"), mydata);
+}
+
+/// Feature: Tensor
+/// Description: Test set new shape for tensor.
+/// Expectation: Tensor's shape will be changed and data will be reinitialized.
+TEST_F(TestTensor, TensorSetShapeDataTest) {
+  // Create a Tensor with wanted data type and shape
+  std::vector<int64_t> old_shape({2, 3});
+  Tensor tensor(TypeId::kNumberTypeInt64, std::vector<int64_t>(old_shape));
+  tensor.set_shape(old_shape);
+  ASSERT_EQ(6, tensor.DataSize());
+  ASSERT_EQ(nullptr, tensor.data().const_data());
+
+  // Init a data buffer
+  int64_t ge_tensor_data[] = {1, 2, 3, 4, 5, 6};
+  // Get the writable data pointer from the tensor
+  int64_t *tensor_data = reinterpret_cast<int64_t *>(tensor.data_c());
+  // Copy data from buffer to tensor's data
+  errno_t ret = memcpy_s(tensor_data, tensor.data().nbytes(), ge_tensor_data, sizeof(ge_tensor_data));
+  ASSERT_EQ(0, ret);
+  ASSERT_NE(nullptr, tensor.data().const_data());
+
+  // Shape change larger
+  std::vector<int64_t> large_shape({3, 4});
+  tensor.set_shape(large_shape);
+  ASSERT_EQ(12, tensor.DataSize());
+  ASSERT_EQ(nullptr, tensor.data().const_data());
+
+  // Shape change litter
+  std::vector<int64_t> little_shape({1, 2});
+  tensor.set_shape(little_shape);
+  ASSERT_EQ(2, tensor.DataSize());
+  ASSERT_EQ(nullptr, tensor.data().const_data());
+}
 }  // namespace tensor
 }  // namespace mindspore
