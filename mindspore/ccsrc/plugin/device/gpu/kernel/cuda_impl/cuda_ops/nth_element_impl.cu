@@ -212,6 +212,7 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, T *input, T *o
         threadK, threadV, &ceil_K, &ceil_V, &k_prime);
     } while (k_prime < k_cut);
   }
+  __syncthreads();
   for (int i = 0; i < outer_size; i++) {
     nth_output[i] = output[i * inner_size + k_cut - 1];
   }
