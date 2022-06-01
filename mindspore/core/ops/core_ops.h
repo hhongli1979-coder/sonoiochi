@@ -566,6 +566,8 @@ GVAR_DEF(PrimitivePtr, kPrimSoftMarginLossGrad, std::make_shared<Primitive>("Sof
 GVAR_DEF(PrimitivePtr, kPrimSoftmaxCrossEntropyWithLogits,
          std::make_shared<Primitive>("SoftmaxCrossEntropyWithLogits"));
 GVAR_DEF(PrimitivePtr, kPrimL2Loss, std::make_shared<Primitive>("L2Loss"));
+GVAR_DEF(PrimitivePtr, kPrimNLLLoss, std::make_shared<Primitive>("NLLLoss"));
+GVAR_DEF(PrimitivePtr, kPrimNLLLossGrad, std::make_shared<Primitive>("NLLLossGrad"));
 GVAR_DEF(PrimitivePtr, kPrimSigmoidCrossEntropyWithLogits,
          std::make_shared<Primitive>("SigmoidCrossEntropyWithLogits"));
 GVAR_DEF(PrimitivePtr, kPrimSigmoidCrossEntropyWithLogitsGrad,
