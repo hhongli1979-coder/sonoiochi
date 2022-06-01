@@ -825,7 +825,7 @@ LocationPtr Parser::GetLocation(const py::object &node) const {
 void Parser::UpdateBlockPyParams(const FunctionBlockPtr &block, const FunctionBlockPtr &pre_block) {
   block->UpdateGlobalPyParam(pre_block->global_py_params());
   const auto &[keys, values] = pre_block->local_py_params();
-  block->UpdateLocalPyParam(keys, values);
+  block->UpdateLocalPyParam(keys, values, pre_block->deleted_local_key_names());
 }
 
 void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const FunctionBlockPtr &true_block,
