@@ -68,6 +68,9 @@ struct NodeInfo {
   explicit NodeInfo(std::string id) { node_id = id; }
   std::string node_id;
 
+  // The local host name of the cluster node.
+  std::string host_name;
+
   // The timestamp of last heartbeat.
   // This timestamp is considered the health state of the node.
   time_t last_update;
@@ -124,6 +127,9 @@ class MetaServerNode : public NodeBase {
   // Process user-defined metadata writing and reading requests.
   MessageBase *const ProcessWriteMetadata(MessageBase *const message);
   MessageBase *const ProcessReadMetadata(MessageBase *const message);
+
+  // Gather all the hostname of registered compute graph nodes.
+  MessageBase *const ProcessGetHostNames(MessageBase *const message);
 
   // Maintain the state which is type of `TopoState` of this cluster topology.
   void UpdateTopoState();

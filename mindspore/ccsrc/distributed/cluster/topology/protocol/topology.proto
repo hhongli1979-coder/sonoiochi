@@ -19,6 +19,7 @@ package mindspore.distributed.cluster.topology;
 
 message RegistrationMessage {
   string node_id = 1;
+  string host_name = 2;
 }
 
 message RegistrationRespMessage {

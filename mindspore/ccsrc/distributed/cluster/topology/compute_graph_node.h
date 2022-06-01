@@ -20,6 +20,7 @@
 #include <string>
 #include <memory>
 #include <thread>
+#include <vector>
 #include "distributed/cluster/topology/common.h"
 #include "distributed/rpc/tcp/tcp_client.h"
 #include "distributed/cluster/topology/node_base.h"
@@ -51,6 +52,9 @@ class ComputeGraphNode : public NodeBase {
   bool PutMetadata(const std::string &name, const void *value, const size_t &size);
 
   std::string GetMetadata(const std::string &name, uint32_t timeout = 5);
+
+  // Get all the hostnames of compute graph nodes.
+  std::vector<std::string> GetHostNames();
 
  private:
   // Send the register message to the meta server node when this node process startup.
