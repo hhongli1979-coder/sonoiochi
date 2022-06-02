@@ -244,7 +244,7 @@ void NthElement(const int outer_size, const int inner_size, T *input, int32_t in
   cudaDeviceSetLimit(cudaLimitMallocHeapSize,1024*1024*sizeof(double));
   cudaDeviceGetLimit(&size, cudaLimitMallocHeapSize);
   printf("Heap size found to be %dn",(int)size);
-  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(
+  GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size/2), CUDA_THREADS(device_id), 0, stream>>>(
     outer_size, inner_size, input, nth_output, input_n);
   return;
 }
