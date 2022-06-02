@@ -90,16 +90,15 @@ PYBIND_REGISTER(
       }));
   }));
 
-PYBIND_REGISTER(
-  AdjustSaturationOperation, 1, ([](const py::module *m) {
-    (void)py::class_<vision::AdjustSaturationOperation, TensorOperation, std::shared_ptr<vision::AdjustSaturationOperation>>(
-      *m, "AdjustSaturationOperation")
-      .def(py::init([](float saturation_factor) {
-        auto ajust_saturation = std::make_shared<vision::AdjustSaturationOperation>(saturation_factor);
-        THROW_IF_ERROR(ajust_saturation->ValidateParams());
-        return ajust_saturation;
-      }));
-  }));
+PYBIND_REGISTER(AdjustSaturationOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::AdjustSaturationOperation, TensorOperation,
+                                   std::shared_ptr<vision::AdjustSaturationOperation>>(*m, "AdjustSaturationOperation")
+                    .def(py::init([](float saturation_factor) {
+                      auto ajust_saturation = std::make_shared<vision::AdjustSaturationOperation>(saturation_factor);
+                      THROW_IF_ERROR(ajust_saturation->ValidateParams());
+                      return ajust_saturation;
+                    }));
+                }));
 
 PYBIND_REGISTER(
   AutoAugmentOperation, 1, ([](const py::module *m) {
