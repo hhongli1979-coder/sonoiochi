@@ -120,6 +120,12 @@ struct FlexArray {
   char contents[];
 };
 
+struct GlobalWorkspaceStatus {
+  size_t size;
+  size_t type;
+  bool is_overflow = false;
+};
+
 struct KernelJsonInfo {
   std::string bin_file_name;
   std::string bin_file_suffix;
@@ -129,6 +135,7 @@ struct KernelJsonInfo {
   std::vector<size_t> parameters;
   std::string sha256;
   std::vector<size_t> workspaces;
+  GlobalWorkspaceStatus global_workspace_status;
   bool has_kernel_list = false;
   uint32_t op_para_size;
   KernelJsonInfo() : block_dim(0), op_para_size(0) {}
