@@ -3,6 +3,7 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 
 set(DATASET_KERNELS_IR_VISION_SRC_FILES
         adjust_gamma_ir.cc
+        adjust_saturation_ir.cc
         affine_ir.cc
         auto_augment_ir.cc
         auto_contrast_ir.cc

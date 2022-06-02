@@ -68,6 +68,35 @@ class MS_API AdjustGamma final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+class MS_API AdjustSaturation final : public TensorTransform {
+ public:
+   /// \brief Constructor.
+  /// \param[in] saturation_factor Non negative real number
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto adjust_saturation_op = vision::AdjustSaturation(2.0);
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, adjust_saturation_op},  // operations
+  ///                            {"image"});                   // input columns
+  /// \endcode
+  explicit AdjustSaturation(float saturation_factor);
+
+  /// \brief Destructor.
+  ~AdjustSaturation() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Apply AutoAugment data augmentation method.
 class MS_API AutoAugment final : public TensorTransform {
  public:

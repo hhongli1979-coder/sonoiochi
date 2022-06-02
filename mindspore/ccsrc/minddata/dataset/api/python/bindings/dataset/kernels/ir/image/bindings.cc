@@ -21,6 +21,7 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_saturation_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
@@ -86,6 +87,17 @@ PYBIND_REGISTER(
         auto ajust_gamma = std::make_shared<vision::AdjustGammaOperation>(gamma, gain);
         THROW_IF_ERROR(ajust_gamma->ValidateParams());
         return ajust_gamma;
+      }));
+  }));
+
+PYBIND_REGISTER(
+  AdjustSaturationOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::AdjustSaturationOperation, TensorOperation, std::shared_ptr<vision::AdjustSaturationOperation>>(
+      *m, "AdjustSaturationOperation")
+      .def(py::init([](float saturation_factor) {
+        auto ajust_saturation = std::make_shared<vision::AdjustSaturationOperation>(saturation_factor);
+        THROW_IF_ERROR(ajust_saturation->ValidateParams());
+        return ajust_saturation;
       }));
   }));
 
