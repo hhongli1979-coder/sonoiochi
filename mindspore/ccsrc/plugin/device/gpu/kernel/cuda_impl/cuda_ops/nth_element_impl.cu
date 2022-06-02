@@ -214,9 +214,6 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, T *input, T *o
   }
   __syncthreads();
   for (int i = 0; i < outer_size; i++) {
-    if(i==outer_size-1){
-      printf("index=%d",output_index[i * inner_size + k_cut - 1]);
-    }
     //nth_output[i] = output[i * inner_size + k_cut - 1];
     nth_output[i] = input[i * outer_size + output_index[i * inner_size + k_cut - 1]];
   }
