@@ -172,6 +172,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__le__", std::string("le")},                                      // C.le
        {"__ge__", std::string("ge")},                                      // C.ge
        {"expand_as", std::string("expand_tensor_as")},                     // C.expand_as
+       {"broadcast_to", std::string("broadcast_to")},                      // P.BroadcastTo
        {"view", std::string("view")},                                      // C.view
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
@@ -199,6 +200,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"astype", std::string("astype")},                                  // P.cast()
        {"cumsum", std::string("cumsum")},                                  // P.cumsum()
        {"copy", std::string("copy")},                                      // copy()
+       {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
+       {"inplace_add", std::string("inplace_add")},                        // P.InplaceAdd
+       {"inplace_sub", std::string("inplace_sub")},                        // P.InplaceSub
        {"lerp", std::string("lerp")},                                      // lerp()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
        {"matrix_determinant", std::string("matrix_determinant")},          // log_matrix_determinant()
@@ -232,6 +236,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"tensor_scatter_min", std::string("tensor_scatter_min")},          // P.TensorScatterMin()
        {"tensor_scatter_div", std::string("tensor_scatter_div")},          // P.TensorScatterDiv()
        {"lp_norm", std::string("lp_norm")},                                // lp_norm()
+       {"renorm", std::string("renorm")},                                  // renorm()
        {"trace", std::string("trace")},                                    // P.Eye()
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum

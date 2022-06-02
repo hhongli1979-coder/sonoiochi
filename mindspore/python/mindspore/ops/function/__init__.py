@@ -82,6 +82,7 @@ from .array_func import (
     masked_select,
     meshgrid,
     fills,
+    broadcast_to,
     adaptive_max_pool2d,
 )
 from .parameter_func import (
@@ -142,13 +143,18 @@ from .math_func import (
     logaddexp,
     logaddexp2,
     mv,
+    inplace_add,
+    inplace_sub,
+    inplace_update,
     inv,
     invert,
     minimum,
+    renorm,
     floor,
     logical_not,
     logical_or,
     logical_and,
+    logsumexp,
     sin,
     cos,
     tan,
@@ -192,6 +198,8 @@ from .nn_func import (
     hardshrink,
     softsign,
     pdist,
+    nll_loss,
+    cross_entropy,
 )
 from .linalg_func import (
     svd,

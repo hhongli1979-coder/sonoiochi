@@ -2427,6 +2427,10 @@ class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
     The zoom-out and zoom-in multiples of the image length and width should in the range [1/32, 16].
     Only images with an even resolution can be output. The output of odd resolution is not supported.
 
+    Note:
+        SoftDvppDecodeRandomCropResizeJpeg is not supported as of 1.8 version.
+        Please use RandomCropDecodeResize instead.
+
     Args:
         size (Union[int, Sequence[int]]): The size of the output image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
@@ -2463,17 +2467,13 @@ class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
         ...                                                     input_columns=["image"])
     """
 
-    @check_soft_dvpp_decode_random_crop_resize_jpeg
     def __init__(self, size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.), max_attempts=10):
-        if isinstance(size, int):
-            size = (size, size)
-        self.size = size
-        self.scale = scale
-        self.ratio = ratio
-        self.max_attempts = max_attempts
+        raise NotImplementedError("SoftDvppDecodeRandomCropResizeJpeg is not supported as of 1.8 version. "
+                                  "Please use RandomCropDecodeResize instead.")
 
     def parse(self):
-        return cde.SoftDvppDecodeRandomCropResizeJpegOperation(self.size, self.scale, self.ratio, self.max_attempts)
+        raise NotImplementedError("SoftDvppDecodeRandomCropResizeJpeg is not supported as of 1.8 version. "
+                                  "Please use RandomCropDecodeResize instead.")
 
 
 class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
@@ -2487,6 +2487,9 @@ class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
     and the input image size should be in range [32*32, 8192*8192].
     The zoom-out and zoom-in multiples of the image length and width should in the range [1/32, 16].
     Only images with an even resolution can be output. The output of odd resolution is not supported.
+
+    Note:
+        SoftDvppDecodeResizeJpeg is not supported as of 1.8 version. Please use Decode and Resize instead.
 
     Args:
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
@@ -2513,14 +2516,13 @@ class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
         ...                                                     input_columns=["image"])
     """
 
-    @check_resize
     def __init__(self, size):
-        if isinstance(size, int):
-            size = (size,)
-        self.size = size
+        raise NotImplementedError("SoftDvppDecodeResizeJpeg is not supported as of 1.8 version. "
+                                  "Please use Decode and Resize instead.")
 
     def parse(self):
-        return cde.SoftDvppDecodeResizeJpegOperation(self.size)
+        raise NotImplementedError("SoftDvppDecodeResizeJpeg is not supported as of 1.8 version. "
+                                  "Please use Decode and Resize instead.")
 
 
 class UniformAugment(ImageTensorOperation):
