@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -27,7 +27,8 @@ from mindspore import log as logger
 from mindspore.profiler.parser.framework_struct import TASK_DESC_STRUCT
 from mindspore.profiler.parser.framework_struct import TENSOR_DATA_STRUCT
 from mindspore.profiler.parser.framework_struct import STEP_INFO_STRUCT
-from mindspore.profiler.parser.framework_enum import VmDataType, VmFormat, FileDataType
+from mindspore.profiler.parser.framework_enum import VmDataType, VmFormat, FileDataType, MSPROF_DIFFERENCE
+from mindspore.profiler.parser.framework_enum import MSPROF_MIX_DATA_STRING
 from mindspore.profiler.common.struct_type import StructType
 from mindspore.profiler.common.util import combine_stream_task_id
 from mindspore.profiler.common.exceptions.exceptions import ProfilerDirNotFoundException
@@ -253,7 +254,7 @@ class FrameworkParser:
         # skip rsv data, rsv has 7 bytes
         skip_size = 8
         remain_size = data_size - skip_size
-        if flag == 0:
+        if flag == MSPROF_MIX_DATA_STRING:
             unpack_data = struct.unpack(StructType.CHAR.value * remain_size,
                                         item_binary_data[cursor + skip_size:cursor + data_size])
             unpack_data = ''.join(list(map(lambda c: c.decode(), filter(lambda c: c != b'\x00', unpack_data))))
@@ -316,6 +317,20 @@ class FrameworkParser:
         return point_info
 
     @staticmethod
+    def _get_vm_data_type(msprof_data_type):
+        """Get the mapped vm data type of msprof."""
+        if msprof_data_type >= MSPROF_DIFFERENCE:
+            return msprof_data_type - MSPROF_DIFFERENCE
+        return msprof_data_type
+
+    @staticmethod
+    def _get_vm_op_format(msprof_op_format):
+        """Get the mapped op format type of msprof."""
+        if msprof_op_format >= MSPROF_DIFFERENCE:
+            return msprof_op_format - MSPROF_DIFFERENCE
+        return msprof_op_format
+
+    @staticmethod
     def _construct_task_id_op_attr_dict(prof_tensor_data):
         """prof_tensor_data is a list[tensor_data], tensor_data is a dict, key is same as TENSOR_DATA_STRUCT."""
         task_id_op_attr_dict = defaultdict(list)
@@ -323,11 +338,11 @@ class FrameworkParser:
             task_id = combine_stream_task_id(tensor_data['streamId'], tensor_data['taskId'])
             for tensor_attr in tensor_data['tensorData']:
                 tensor_type = 'input' if tensor_attr['tensorType'] == 0 else 'output'
-                tensor_format = VmFormat.get_format_name(tensor_attr['format'])
+                tensor_format = VmFormat.get_format_name(FrameworkParser._get_vm_data_type(tensor_attr['format']))
                 op_attr = dict(
                     tensor_type=tensor_type,
                     format=tensor_format,
-                    data_type=VmDataType.get_data_type_name(tensor_attr['dataType']),
+                    data_type=VmDataType.get_data_type_name(FrameworkParser._get_vm_op_format(tensor_attr['dataType'])),
                     shape=tensor_attr['shape']
                 )
                 task_id_op_attr_dict[task_id].append(op_attr)
@@ -422,6 +437,7 @@ class GpuFrameWorkParser:
         elif isinstance(self.op_names, list):
             for op_name in self.op_names:
                 self.combine_performance_data(op_name)
+        self.operation_info["device_id"] = self._dev_id
         return json.dumps(self.operation_info)
 
     def get_framework_summary(self):
@@ -432,7 +448,7 @@ class GpuFrameWorkParser:
             framework_file_path = validate_and_normalize_path(framework_file_path)
             with open(framework_file_path, 'r') as f_obj:
                 framework_info = f_obj.readlines()
-                for line_info in framework_info[1:]:
+                for line_info in framework_info:
                     line_info = line_info.strip(' ').strip('\n').split(';')
                     input_shape = ':'.join(line_info[2:]).split(':')[1::2]
                     # line_info[0]: op_type, line_info[1]: op_name, line_info[2]: input_shape;
@@ -500,7 +516,22 @@ class GpuFrameWorkParser:
 
     def get_device_target_filename(self):
         """Get device target filename."""
-        for file_name in os.listdir(self._output_path):
+        gpu_framework_file = f'gpu_framework_{self._dev_id}.txt'
+        cpu_framework_file = f'cpu_framework_{self._dev_id}.txt'
+        gpu_op_detail_file = f'gpu_op_detail_info_{self._dev_id}.csv'
+        cpu_op_detail_file = f'cpu_op_detail_info_{self._dev_id}.csv'
+        all_file = os.listdir(self._output_path)
+        if not all_file:
+            logger.error(f'No profiler file is found in the path <%s>. '
+                         f'Check whether the profiler path is correct.' % self._output_path)
+        if gpu_op_detail_file in all_file and gpu_framework_file not in all_file:
+            logger.error(f'The output file <%s> is not found.' % gpu_framework_file)
+        if cpu_op_detail_file in all_file and cpu_framework_file not in all_file:
+            logger.error(f'The output file <%s> is not found.' % cpu_framework_file)
+        if gpu_op_detail_file not in all_file and cpu_op_detail_file not in all_file:
+            logger.error(f'The profiling data of this card which device_id is equal to {self._dev_id} does not exist.'
+                         f' Check whether device_id is correct.')
+        for file_name in all_file:
             if file_name.endswith(f'detail_info_{self._dev_id}.csv'):
                 self.detail_info_dir.append(file_name)
             if file_name.endswith(f'framework_{self._dev_id}.txt'):

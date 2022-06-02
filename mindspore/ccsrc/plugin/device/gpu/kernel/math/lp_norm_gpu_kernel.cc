@@ -27,162 +27,145 @@
 
 namespace mindspore {
 namespace kernel {
-void LpNormGpuKernelMod::GetLpNormAttr() {
-  const std::string axis = "axis";
-  if (!kernel_ptr_->HasAttr(axis)) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' has no kernel attribute: " << axis;
+bool LpNormGpuKernelMod::GetLpNormAttr(const BaseOperatorPtr &base_operator) {
+  if (kernel_name_ != prim::kPrimLpNorm->name()) {
+    MS_LOG(ERROR) << "For '" << prim::kPrimLpNorm->name() << "' , it's kernel name must be equal to LpNorm, but got "
+                  << kernel_name_;
+    return false;
   }
-  axis_ = GetValue<std::vector<int64_t>>(kernel_ptr_->GetAttr(axis));
-  const std::string p = "p";
-  if (!kernel_ptr_->HasAttr(p)) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' has no kernel attribute: " << p;
+  auto kernel_ptr = std::make_shared<ops::LpNorm>(base_operator->GetPrim());
+
+  axis_ = kernel_ptr->get_axis();
+  int64_t p = kernel_ptr->get_p();
+  if (p == 0) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it's op attribute 'p' equals to zero, which is invalid.";
+    return false;
   }
-  p_ = static_cast<float>(GetValue<int64_t>(kernel_ptr_->GetAttr(p)));
-  if (p_ == 0.0f) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "''s op attribute " << p << " equals to zero is invalid.";
+  p_ = LongToFloat(p);
+  epsilon_ = kernel_ptr->get_epsilon();
+  return true;
+}
+
+void LpNormGpuKernelMod::InitWorkSpaceSizeList() {
+  // The workspace for device input shape.
+  const size_t device_input_shape_size = input_shape_.size() * sizeof(size_t);
+  // The workspace for device output axis.
+  const size_t device_axis_shape_size = output_axis_.size() * sizeof(size_t);
+  // The workspace for device output stride.
+  const size_t device_output_stride_size = output_stride_.size() * sizeof(size_t);
+
+  workspace_size_list_.clear();
+  workspace_size_list_ = {device_input_shape_size, device_axis_shape_size, device_output_stride_size};
+  // If in half, ms need high precision, so malloc device middle output.
+  if (data_type_ == kNumberTypeFloat16) {
+    constexpr auto high_precision_unit = 2;
+    const size_t device_middle_output = output_elements_ * sizeof(half) * high_precision_unit;
+    workspace_size_list_.emplace_back(device_middle_output);
   }
-  const std::string epsilon = "epsilon";
-  if (!kernel_ptr_->HasAttr(epsilon)) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' has no kernel attribute: " << epsilon;
-  }
-  epsilon_ = GetValue<float>(kernel_ptr_->GetAttr(epsilon));
 }
 
 bool LpNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
   if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
   }
-
-  // A Code Block For getting launch_kernel function.
-  {
-    kernel_ptr_ = std::make_shared<ops::LpNorm>(base_operator->GetPrim());
-    kernel_name_ = kernel_ptr_->name();
-    auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-    if (!is_match) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
-      return false;
-    }
-    kernel_func_ = func_list_[index].second;
-    unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
+    return false;
   }
-
-  GetLpNormAttr();
-
-  // A Code Block For setting input and output shape.
-  {
-    input_shape_ = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                       inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-    input_elements_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
-    is_null_input_ = (input_elements_ == 0);
-    if (is_null_input_) {
-      InitSizeLists();
-      return true;
-    }
-
-    outputs_ = outputs;
-    output_shape_ = std::vector<size_t>(outputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                        outputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-
-    std::vector<size_t> output_shape;
-    // Ignore dim equal to one.
-    std::copy_if(output_shape_.begin(), output_shape_.end(), std::back_inserter(output_shape),
-                 [](size_t dim) { return dim != 1; });
-    output_shape_ = output_shape;
-    std::set<size_t> axis_set(axis_.begin(), axis_.end());
-    for (size_t i = 0; i < input_shape_.size(); ++i) {
-      if (!axis_set.count(i)) {
-        output_axis_.emplace_back(i);
-      }
-    }
-    output_stride_.resize(output_shape_.size());
-    output_stride_[output_stride_.size() - 1] = 1;
-    for (int i = static_cast<int>(output_stride_.size() - 2); i >= 0; --i) {
-      output_stride_[i] = output_stride_[i + 1] * output_shape[i + 1];
-    }
-    output_elements_ = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<size_t>());
-    InitSizeLists();
-  }
-
-  // A Code Block For dealing with input_dynamic_shape.
-  {
-    if (!is_input_dynamic_shape_.has_value()) {
-      bool is_input_dynamic_shape = false;
-      for (const auto &input : inputs) {
-        auto input_shape = input->GetShapeVector();
-        if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim) { return dim < 0; })) {
-          is_input_dynamic_shape = true;
-          break;
-        }
-      }
-      is_input_dynamic_shape_ = is_input_dynamic_shape;
-    }
-  }
-  return true;
+  kernel_func_ = func_list_[index].second;
+  return GetLpNormAttr(base_operator);
 }
 
 int LpNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs,
-                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
-    DestroyResource();
-    ResetResource();
-    if (!Init(base_operator, inputs, outputs)) {
-      return KRET_RESIZE_FAILED;
-    }
-    return 0;
-  } else {
-    kernel_ptr_ = base_operator;
-    outputs_ = outputs;
-    return 0;
+                               const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
   }
+  data_type_ = inputs.at(kIndex0)->GetDtype();
+  input_shape_.clear();
+  auto input_shape = inputs.at(kIndex0)->GetShapeVector();
+  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
+  input_elements_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  is_null_input_ = CHECK_SHAPE_NULL(input_shape_, kernel_name_, "input shape");
+  if (is_null_input_) {
+    return KRET_OK;
+  }
+
+  output_shape_.clear();
+  auto output_shape = outputs.at(kIndex0)->GetShapeVector();
+  // Ignore dim equal to one.
+  for (const auto &dim : output_shape) {
+    if (dim != 1) {
+      output_shape_.emplace_back(LongToSize(dim));
+    }
+  }
+
+  output_axis_.clear();
+  std::set<size_t> axis_set(axis_.begin(), axis_.end());
+  for (size_t i = 0; i < input_shape_.size(); ++i) {
+    if (!axis_set.count(i)) {
+      output_axis_.emplace_back(i);
+    }
+  }
+
+  output_stride_.clear();
+  output_stride_.resize(output_shape_.size());
+  output_stride_[output_stride_.size() - 1] = 1;
+  for (int i = static_cast<int>(output_stride_.size() - 2); i >= 0; --i) {
+    output_stride_[i] = output_stride_[i + 1] * output_shape[i + 1];
+  }
+  output_elements_ = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<size_t>());
+  InitWorkSpaceSizeList();
+  return KRET_OK;
 }
 
 template <typename T>
 bool LpNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) {
-  auto input = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
-
-  auto device_input_shape = reinterpret_cast<size_t *>(workspace.at(kIndex0)->addr);
-  auto device_axis_output = reinterpret_cast<size_t *>(workspace.at(kIndex1)->addr);
-  auto device_output_stride = reinterpret_cast<size_t *>(workspace.at(kIndex2)->addr);
-  auto output = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
-
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(device_input_shape, &input_shape_[0], input_shape_.size() * sizeof(size_t), cudaMemcpyHostToDevice,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "cudaMemcpyAsync input_shape_ failed");
+  auto input = GetDeviceAddress<T>(inputs, kIndex0);
+  auto device_input_shape = GetDeviceAddress<size_t>(workspace, kIndex0);
+  auto device_axis_output = GetDeviceAddress<size_t>(workspace, kIndex1);
+  auto device_output_stride = GetDeviceAddress<size_t>(workspace, kIndex2);
+  auto output = GetDeviceAddress<T>(outputs, kIndex0);
 
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(device_axis_output, &output_axis_[0], output_axis_.size() * sizeof(size_t), cudaMemcpyHostToDevice,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "cudaMemcpyAsync output_axis_ failed");
-
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(device_output_stride, &output_stride_[0], output_stride_.size() * sizeof(size_t),
+    cudaMemcpyAsync(device_input_shape, input_shape_.data(), input_shape_.size() * sizeof(size_t),
                     cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "cudaMemcpyAsync output_shape_ failed");
+    "LpNormGpuKernelMod cudaMemcpyAsync input_shape_ failed");
+
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(device_axis_output, output_axis_.data(), output_axis_.size() * sizeof(size_t),
+                    cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    "LpNormGpuKernelMod cudaMemcpyAsync output_axis_ failed");
+
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(device_output_stride, output_stride_.data(), output_stride_.size() * sizeof(size_t),
+                    cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    "LpNormGpuKernelMod cudaMemcpyAsync output_shape_ failed");
+
+  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(output, 0, output_elements_ * sizeof(float)),
+                                    "LpNormGpuKernelMod failed  to set output cuda memory to zeros.");
 
   // The workspace for device output high precision.
   if constexpr (std::is_same_v<T, half>) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                       "cudaStremSynchronize failed");
-    constexpr auto high_precision_unit = 2;
-    size_t device_output_stride_size = output_elements_ * unit_size_ * high_precision_unit;
-    float *middle_output = nullptr;
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMalloc(&middle_output, device_output_stride_size),
-                                       "cudaMalloc output_shape_ failed");
+    auto middle_output = GetDeviceAddress<float>(workspace, kIndex3);
+    auto middle_output_size = output_elements_ * sizeof(float);
+    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(middle_output, 0, middle_output_size),
+                                      "LpNormGpuKernelMod failed  to set middle output cuda memory to zeros.");
     CalLpNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axis_output, device_output_stride,
-              output_axis_.size(), output_elements_, p_, epsilon_, middle_output, output,
+              output_axis_.size(), output_elements_, p_, epsilon_, middle_output, output, device_id_,
               reinterpret_cast<cudaStream_t>(cuda_stream_));
   } else {
     CalLpNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axis_output, device_output_stride,
-              output_axis_.size(), output_elements_, p_, epsilon_, nullptr, output,
+              output_axis_.size(), output_elements_, p_, epsilon_, nullptr, output, device_id_,
               reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
-
   return true;
 }
 

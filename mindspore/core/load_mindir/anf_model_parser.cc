@@ -283,6 +283,30 @@ abstract::AbstractBasePtr MSANFModelParser::GetNodeAbstractFromAttrProtoWithType
       const mind_ir::TensorProto &attr_tensor = attr_proto.tensors(0);
       return GetAbsTensorFromTensorProto(attr_tensor);
     }
+    case mind_ir::AttributeProto_AttributeType_CSR_TENSOR: {
+      std::vector<abstract::AbstractBasePtr> vec;
+      for (int i = 0; i < attr_proto.values_size(); ++i) {
+        auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto.values(i));
+        if (abs == nullptr) {
+          MS_LOG(WARNING) << "Failed to get the CSRTensor's abstract from AttrProto. " << attr_proto.DebugString();
+          return nullptr;
+        }
+        (void)vec.emplace_back(abs);
+      }
+      return std::make_shared<abstract::AbstractCSRTensor>(vec);
+    }
+    case mind_ir::AttributeProto_AttributeType_COO_TENSOR: {
+      std::vector<abstract::AbstractBasePtr> vec;
+      for (int i = 0; i < attr_proto.values_size(); ++i) {
+        auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto.values(i));
+        if (abs == nullptr) {
+          MS_LOG(WARNING) << "Failed to get the COOTensor's abstract from AttrProto. " << attr_proto.DebugString();
+          return nullptr;
+        }
+        (void)vec.emplace_back(abs);
+      }
+      return std::make_shared<abstract::AbstractCOOTensor>(vec);
+    }
     case mind_ir::AttributeProto_AttributeType_TUPLE: {
       std::vector<abstract::AbstractBasePtr> vec;
       for (int i = 0; i < attr_proto.values_size(); ++i) {
@@ -414,8 +438,7 @@ abstract::AbstractTensorPtr MSANFModelParser::GetAbsTensorFromTensorProto(const 
   auto tensor_info = std::make_shared<abstract::AbstractTensor>(TypeIdToType(iter->second), tensor_shape);
   if (tensor_proto.has_ref_key()) {
     auto ref_key = std::make_shared<RefKey>(tensor_proto.ref_key());
-    auto abs_ref_key = ref_key->ToAbstract();
-    auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, tensor_info);
+    auto abs_ref = std::make_shared<abstract::AbstractRefTensor>(tensor_info, ref_key);
     return abs_ref;
   }
   return tensor_info;
@@ -548,9 +571,10 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
       auto parameters = top_graph_->parameters();
       for (auto parameter : parameters) {
         auto parameter_abs = parameter->abstract();
-        if (parameter_abs->isa<abstract::AbstractRef>()) {
+        if (parameter_abs->isa<abstract::AbstractRefTensor>()) {
           auto parameter_abs_value = parameter_abs->cast<abstract::AbstractRefPtr>()->ref_key_value();
-          if (parameter_abs_value->name() == tensor_proto.ref_key()) {
+          auto ref_key_value = parameter_abs_value->cast<StringImmPtr>();
+          if (ref_key_value != nullptr && ref_key_value->value() == tensor_proto.ref_key()) {
             node->set_default_param(parameter->cast<ParameterPtr>()->default_param());
             break;
           }
@@ -1488,7 +1512,7 @@ bool MSANFModelParser::MSANFParseModelConfigureInfo(const mind_ir::ModelProto &m
 
 bool MSANFModelParser::SetValueForTopGraphParameter(const FuncGraphPtr &topGraph,
                                                     const std::map<std::string, ValuePtr> &weights) {
-  size_t hyper_param_count = 0;
+  size_t fv_param_count = 0;
   auto parameters = topGraph->parameters();
   for (int i = parameters.size() - 1; i >= 0; --i) {
     size_t index = IntToSize(i);
@@ -1512,9 +1536,9 @@ bool MSANFModelParser::SetValueForTopGraphParameter(const FuncGraphPtr &topGraph
       return false;
     }
     parameter->set_default_param(weights_iter->second);
-    hyper_param_count++;
+    fv_param_count++;
   }
-  topGraph->set_hyper_param_count(hyper_param_count);
+  topGraph->set_fv_param_count(fv_param_count);
   return true;
 }
 

@@ -46,13 +46,16 @@
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass/row_tensor_eliminate.h"
 #include "frontend/optimizer/irpass/sparse_tensor_eliminate.h"
+#include "frontend/optimizer/irpass/make_sparse_tensor_to_make_tuple.h"
 #include "frontend/optimizer/irpass/stack_unstack_eliminate.h"
 #include "frontend/optimizer/irpass/switch_or_switch_layer_defer_inline.h"
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
 #include "frontend/optimizer/irpass/recompute_prepare.h"
 #include "frontend/optimizer/irpass/real_op_eliminate.h"
-#include "frontend/optimizer/irpass/ge_tensor_array.h"
-#include "frontend/optimizer/irpass/sparse_softmax_cross_entropy_with_logits_split.h"
+#include "frontend/optimizer/irpass/ge/ge_tensor_array.h"
+#include "frontend/optimizer/irpass/ge/sparse_softmax_cross_entropy_with_logits_split.h"
+#include "frontend/optimizer/irpass/ge/avg_pool_grad_for_ge.h"
+#include "frontend/optimizer/irpass/ge/dropout_for_ge.h"
 
 namespace mindspore {
 namespace opt {
@@ -159,6 +162,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // branch culling
   switch_simplify_ = MakeSubstitution(std::make_shared<SwitchSimplify>(), "switch_simplify", prim::kPrimSwitch);
+  compare_switch_simplify_ =
+    MakeSubstitution(std::make_shared<CompareSwitchSimplify>(), "compare_switch_simplify", prim::kPrimSwitch);
   float_tuple_getitem_switch_ = MakeSubstitution(std::make_shared<FloatTupleGetItemSwitch>(),
                                                  "float_tuple_getitem_switch", prim::kPrimTupleGetItem);
   float_environ_get_switch_ =
@@ -254,6 +259,11 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     std::make_shared<SparseTensorEliminater>(), "sparse_tensor_eliminate",
     {prim::kPrimCOOTensorGetIndices, prim::kPrimCOOTensorGetValues, prim::kPrimCOOTensorGetDenseShape});
 
+  // MakeSparseTensor to MakeTuple
+  make_sparse_tensor_to_make_tuple_ =
+    MakeSubstitution(std::make_shared<MakeSparseTensorToMakeTuple>(), "make_sparse_tensor_to_make_tuple",
+                     {prim::kPrimMakeRowTensor, prim::kPrimMakeCOOTensor, prim::kPrimMakeCSRTensor});
+
   // Value_Based Eliminate
   value_based_eliminate_ = MakeSubstitution(std::make_shared<ValueBasedEliminate>(), "value_based_eliminate",
                                             {prim::kPrimSelect, prim::kPrimMinimum, prim::kPrimMaximum});
@@ -283,6 +293,14 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // sparse_softmax_cross_entropy_with_logits split for ge
   sparse_softmax_cross_entropy_with_logits_ = MakeSubstitution(
     std::make_shared<SparseSoftmaxCrossEntropyWithLogitsSplit>(), "sparse_softmax_cross_entropy_with_logits_", IsCNode);
+  // process AvgPoolGrad for ge
+  avg_pool_grad_for_ge_ =
+    MakeSubstitution(std::make_shared<AvgPoolGradForGE>(), "avg_pool_grad_for_ge", prim::kPrimAvgPoolGrad);
+
+  // process Dropout and DropoutGrad for ge
+  dropout_for_ge_ = MakeSubstitution(std::make_shared<DropoutForGE>(), "dropout_for_ge", prim::kPrimDropout);
+  dropout_grad_for_ge_ =
+    MakeSubstitution(std::make_shared<DropoutGradForGE>(), "dropout_grad_for_ge", prim::kPrimDropoutGrad);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

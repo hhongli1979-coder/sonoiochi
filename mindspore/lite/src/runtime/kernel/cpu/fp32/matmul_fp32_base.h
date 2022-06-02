@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_MATMUL_FP32_BASE_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_MATMUL_FP32_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_MATMUL_FP32_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_MATMUL_FP32_BASE_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/pack_weight_manager.h"
+#include "src/runtime/lite_kernel.h"
+#include "src/runtime/pack_weight_manager.h"
 #include "nnacl/matmul_parameter.h"
 #include "include/errorcode.h"
 #include "src/common/common.h"
@@ -30,7 +30,8 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 using MatrixPackFun = void (*)(const float *src_ptr, float *dst_ptr, int row, int col);
-using GemmIsNotPackFun = void (*)(const float *a, const float *b, float *c, const float *bias, int m, int k);
+using GemmIsNotPackFun = void (*)(const float *a, const float *b, float *c, const float *bias, int m, int k,
+                                  int act_type);
 
 class MatmulFp32BaseCPUKernel : public LiteKernel {
  public:
@@ -79,6 +80,7 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
 
  protected:
   MatMulParameter *params_ = nullptr;
+  GemmIsNotPackFun gemmIsNotPackFun = nullptr;
   int a_batch_ = 1;
   int b_batch_ = 1;
   std::vector<int> a_offset_;
@@ -95,7 +97,6 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   float *output_data_ = nullptr;
   bool out_need_aligned_ = false;
   int col_step_ = 0;
-  GemmIsNotPackFun gemmIsNotPackFun = nullptr;
   std::vector<int> split_points_;
   MatrixInfo matrix_a_;
   MatrixInfo matrix_b_;
@@ -105,4 +106,4 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   MatrixPackFun matrix_b_pack_fun_ = nullptr;
 };
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_MATMUL_FP32_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_MATMUL_FP32_BASE_H_

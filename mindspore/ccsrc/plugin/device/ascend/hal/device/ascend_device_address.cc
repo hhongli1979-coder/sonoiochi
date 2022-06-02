@@ -467,9 +467,10 @@ bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync 
   BindDevice();
   auto host_shape = src_device_address->host_shape();
   if (host_shape.empty()) {
-    MS_LOG(ERROR) << "host shape is empty, please check whether the host shape of source device address"
-                  << src_device_address << " is set.";
-    return false;
+    MS_LOG(WARNING) << "Host shape of source device address is empty, emplace back shape [1],  device address size: "
+                    << src_device_address->GetSize()
+                    << ", device address type: " << TypeIdLabel(src_device_address->type_id());
+    host_shape.emplace_back(1);
   }
   auto host_tensor = std::make_shared<tensor::Tensor>(src_device_address->type_id(), host_shape);
   auto host_tensor_size = LongToSize(host_tensor->data().nbytes());
@@ -494,10 +495,10 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
                                                 src_device_address->type_id(), src_device_address->GetPtr(),
                                                 src_device_address->format());
   } else {
-    MS_LOG(WARNING) << "Can not copy from device to device directly, format or type is different, src(format:"
-                    << src_device_address->format() << ", type_id:" << TypeIdLabel(src_device_address->type_id())
-                    << "), dst(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
-                    << ", use the intermediate Tensor copy instead.";
+    MS_LOG(INFO) << "Can not copy from device to device directly, format or type is different, src(format:"
+                 << src_device_address->format() << ", type_id:" << TypeIdLabel(src_device_address->type_id())
+                 << "), dst(format:" << format_ << ", type_id:" << TypeIdLabel(type_id_)
+                 << ", use the intermediate Tensor copy instead.";
     return SyncDeviceToDeviceWithDiffFormatType(src_device_addr);
   }
 }
@@ -523,6 +524,34 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector &shape, size_t s
     sync_ok = false;
   }
   return sync_ok;
+}
+
+bool AscendDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
+                                            void *stream) const {
+  MS_ERROR_IF_NULL(host_ptr);
+  MS_ERROR_IF_NULL(ptr_);
+  MS_ERROR_IF_NULL(stream);
+
+  auto ret = aclrtMemcpyAsync(ptr_, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to device failed, the error num[" << ret << "]";
+    return false;
+  }
+  return true;
+}
+
+bool AscendDeviceAddress::AsyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr,
+                                            void *stream) const {
+  MS_ERROR_IF_NULL(host_ptr);
+  MS_ERROR_IF_NULL(ptr_);
+  MS_ERROR_IF_NULL(stream);
+
+  auto ret = aclrtMemcpyAsync(host_ptr, size, ptr_, size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call aclrtMemcpyAsync device to host failed, the error num[" << ret << "]";
+    return false;
+  }
+  return true;
 }
 
 bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size,

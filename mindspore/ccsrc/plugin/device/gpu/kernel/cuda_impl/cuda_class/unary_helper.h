@@ -40,14 +40,17 @@ enum UnaryOptype {
   UNARY_OP_RSQRT,
   UNARY_OP_SIN,
   UNARY_OP_COS,
+  UNARY_OP_TAN,
   UNARY_OP_COSH,
   UNARY_OP_ASIN,
   UNARY_OP_ACOS,
   UNARY_OP_ATAN,
   UNARY_OP_ASINH,
   UNARY_OP_ACOSH,
+  UNARY_OP_ATANH,
   UNARY_OP_ABS,
   UNARY_OP_FLOOR,
+  UNARY_OP_CEIL,
   UNARY_OP_RINT,
   UNARY_OP_ROUND,
   UNARY_OP_SIGN,
@@ -69,10 +72,12 @@ static const std::map<std::string, UnaryOptype> kUnaryOpTypeMap = {
   {"Asin", UNARY_OP_ASIN},     {"ACos", UNARY_OP_ACOS},
   {"Atan", UNARY_OP_ATAN},     {"Asinh", UNARY_OP_ASINH},
   {"Acosh", UNARY_OP_ACOSH},   {"Abs", UNARY_OP_ABS},
-  {"Floor", UNARY_OP_FLOOR},   {"Rint", UNARY_OP_RINT},
-  {"Round", UNARY_OP_ROUND},   {"Real", UNARY_OP_REAL},
-  {"Imag", UNARY_OP_IMAG},     {"Sign", UNARY_OP_SIGN},
-  {"Conj", UNARY_OP_CONJ}};
+  {"Floor", UNARY_OP_FLOOR},   {"Ceil", UNARY_OP_CEIL},
+  {"Rint", UNARY_OP_RINT},     {"Round", UNARY_OP_ROUND},
+  {"Real", UNARY_OP_REAL},     {"Imag", UNARY_OP_IMAG},
+  {"Sign", UNARY_OP_SIGN},     {"Conj", UNARY_OP_CONJ},
+  {"Atanh", UNARY_OP_ATANH},   {"Tan", UNARY_OP_TAN},
+};
 
 template <typename T>
 class UnaryHelperGpuKernel : public GpuKernelHelperBase {
@@ -118,8 +123,11 @@ class UnaryHelperGpuKernel : public GpuKernelHelperBase {
       {UNARY_OP_ASIN, Asin<T>},       {UNARY_OP_ACOS, ACos<T>},
       {UNARY_OP_ATAN, Atan<T>},       {UNARY_OP_ASINH, Asinh<T>},
       {UNARY_OP_ACOSH, Acosh<T>},     {UNARY_OP_ABS, Abs<T>},
-      {UNARY_OP_FLOOR, Floor<T>},     {UNARY_OP_RINT, Rint<T>},
-      {UNARY_OP_ROUND, Round<T>},     {UNARY_OP_SIGN, Sign<T>}};
+      {UNARY_OP_FLOOR, Floor<T>},     {UNARY_OP_CEIL, Ceil<T>},
+      {UNARY_OP_RINT, Rint<T>},       {UNARY_OP_ROUND, Round<T>},
+      {UNARY_OP_SIGN, Sign<T>},       {UNARY_OP_ATANH, Atanh<T>},
+      {UNARY_OP_TAN, Tan<T>},
+    };
 
     auto iter = func_map.find(unary_op_type_);
     if (iter != func_map.end()) {

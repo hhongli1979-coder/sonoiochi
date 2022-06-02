@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_
 #include <map>
 #include <string>
 #include <vector>
@@ -32,6 +32,7 @@ enum TargetDevice {
   CPU,
   KIRIN,
   NVGPU,
+  DSP,
 };
 
 enum DebugMode {
@@ -59,10 +60,9 @@ struct MixedBitWeightQuantParam {
 struct FullQuantParam {
   ActivationQuantizedMethod activation_quant_method = MAX_MIN;
   bool bias_correction = true;
-  bool cle = false;
   bool per_channel = true;
   TargetDevice target_device = CPU;
 };
 }  // namespace mindspore::lite::quant
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_

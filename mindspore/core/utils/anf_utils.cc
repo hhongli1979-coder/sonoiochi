@@ -18,8 +18,10 @@
 #include <memory>
 #include <string>
 #include <list>
+#include <algorithm>
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/trace_base.h"
+#include "utils/hash_map.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
@@ -142,6 +144,10 @@ bool AnfUtils::IsShapeDynamic(const std::vector<size_t> &shape) {
   return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
 }
 
+bool AnfUtils::IsShapeDynamic(const std::vector<int64_t> &shape) {
+  return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
+}
+
 bool AnfUtils::IsNodeOutputDynamicShape(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto base_shape = node->Shape();
@@ -195,13 +201,15 @@ bool AnfUtils::IsRealKernel(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
 #ifndef ENABLE_SECURITY
   static const PrimitiveSet virtual_prims = {
-    prim::kPrimImageSummary, prim::kPrimScalarSummary, prim::kPrimTensorSummary, prim::kPrimHistogramSummary,
-    prim::kPrimMakeTuple,    prim::kPrimStateSetItem,  prim::kPrimTupleGetItem,  prim::kPrimReturn,
-    prim::kPrimPartial,      prim::kPrimDepend,        prim::kPrimUpdateState,   prim::kPrimLoad};
+    prim::kPrimImageSummary,    prim::kPrimScalarSummary, prim::kPrimTensorSummary, prim::kPrimHistogramSummary,
+    prim::kPrimMakeTuple,       prim::kPrimStateSetItem,  prim::kPrimTupleGetItem,  prim::kPrimReturn,
+    prim::kPrimPartial,         prim::kPrimDepend,        prim::kPrimUpdateState,   prim::kPrimLoad,
+    prim::kPrimDynamicLossScale};
 #else
-  static const PrimitiveSet virtual_prims = {prim::kPrimMakeTuple,   prim::kPrimStateSetItem, prim::kPrimTupleGetItem,
-                                             prim::kPrimReturn,      prim::kPrimPartial,      prim::kPrimDepend,
-                                             prim::kPrimUpdateState, prim::kPrimLoad};
+  static const PrimitiveSet virtual_prims = {
+    prim::kPrimMakeTuple,   prim::kPrimStateSetItem, prim::kPrimTupleGetItem,
+    prim::kPrimReturn,      prim::kPrimPartial,      prim::kPrimDepend,
+    prim::kPrimUpdateState, prim::kPrimLoad,         prim::kPrimDynamicLossScale};
 #endif
   auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
@@ -575,5 +583,81 @@ mindspore::HashMap<size_t, std::pair<AnfNodeWeakPtr, size_t>> &AnfUtils::GetReal
     cnode->set_user_data(real_input_info);
   }
   return real_input_info->real_input_nodes;
+}
+
+std::vector<size_t> AnfUtils::TransShapeToSizet(const abstract::ShapePtr &shape) {
+  MS_EXCEPTION_IF_NULL(shape);
+  std::vector<size_t> shape_size_t;
+  if (AnfUtils::IsShapeDynamic(shape)) {
+    if (std::all_of(shape->max_shape().begin(), shape->max_shape().end(), [](int64_t s) { return s >= 0; })) {
+      std::transform(shape->max_shape().begin(), shape->max_shape().end(), std::back_inserter(shape_size_t),
+                     LongToSize);
+    } else {
+      MS_LOG(EXCEPTION) << "Invalid Max Shape";
+    }
+  } else {
+    std::transform(shape->shape().begin(), shape->shape().end(), std::back_inserter(shape_size_t), LongToSize);
+  }
+  return shape_size_t;
+}
+
+void FlatParameterFinder::AddParameter(const ParameterPtr &param) {
+  auto tensor = dyn_cast<tensor::Tensor>(param->default_param());
+  if (tensor == nullptr) {
+    return;
+  }
+  auto [chunk, offset] = tensor->GetChunkOffset();
+  if (chunk != nullptr) {
+    (void)param_to_flat_param_.emplace(param, FlatParamInfo{nullptr, chunk, offset});
+    return;
+  }
+  if (tensor->shape_c().size() == 1) {
+    (void)candidate_flat_params_.emplace(tensor->data_c(), param);
+  }
+}
+
+void FlatParameterFinder::AddNodes(const std::vector<AnfNodePtr> &nodes) {
+  for (auto &node : nodes) {
+    auto param = dyn_cast<Parameter>(node);
+    if (param != nullptr) {
+      AddParameter(param);
+    }
+  }
+}
+
+void FlatParameterFinder::UpdateFlatParameters() {
+  if (candidate_flat_params_.empty()) {
+    return;
+  }
+  for (auto &entry : param_to_flat_param_) {
+    auto &info = entry.second;
+    if (info.flat_param == nullptr) {
+      auto iter = candidate_flat_params_.find(info.chunk);
+      if (iter != candidate_flat_params_.end()) {
+        (void)flat_params_.emplace(iter->second);
+        info.flat_param = iter->second;
+      }
+    }
+  }
+  candidate_flat_params_.clear();
+}
+
+std::pair<ParameterPtr, size_t> FlatParameterFinder::FindFlatParameter(const ParameterPtr &param) {
+  UpdateFlatParameters();
+  auto iter = param_to_flat_param_.find(param);
+  if (iter == param_to_flat_param_.end()) {
+    return {nullptr, 0};
+  }
+  auto &flat_param = iter->second.flat_param;
+  if (flat_param == nullptr) {
+    MS_LOG(WARNING) << "Find flat Parameter for " << param->ToString() << " failed";
+    return {nullptr, 0};
+  }
+  return {flat_param, iter->second.offset};
+}
+
+const std::set<ParameterPtr> &FlatParameterFinder::GetFlatParameters() {
+  UpdateFlatParameters();
+  return flat_params_;
 }
 }  // namespace mindspore

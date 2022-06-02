@@ -15,13 +15,21 @@
 """
 Model API.
 """
+import os
 from enum import Enum
+
+from ._checkparam import check_isinstance
+from .context import Context
 from .lib import _c_lite_wrapper
 from .tensor import Tensor
-from .context import Context
+
+__all__ = ['ModelType', 'Model', 'RunnerConfig', 'ModelParallelRunner']
 
 
 class ModelType(Enum):
+    """
+    The MoedelType is used to define the model type.
+    """
     MINDIR = 0
     MINDIR_LITE = 4
 
@@ -34,9 +42,9 @@ class Model:
 
     Examples:
         >>> import mindspore_lite as mslite
-        >>> model = mslite.model.Model()
-        >>> context.append_device_info(mslite.context.CPUDeviceInfo())
-        >>> model.build_from_file("model.ms", mslite.model.ModelType.MINDIR_LITE, context)
+        >>> model = mslite.Model()
+        >>> context.append_device_info(mslite.CPUDeviceInfo())
+        >>> model.build_from_file("mnist.tflite.ms", mslite.ModelType.MINDIR_LITE, context)
     """
 
     def __init__(self):
@@ -62,22 +70,22 @@ class Model:
             RuntimeError: build model failed.
 
         Examples:
-            >>> model.build_from_file("model.ms", mslite.model.ModelType.MINDIR_LITE, context)
+            >>> model.build_from_file("mnist.tflite.ms", mslite.ModelType.MINDIR_LITE, context)
         """
-        if not isinstance(model_path, str):
-            raise TypeError("model_path must be str, but got {}.".format(type(model_path)))
-        if not isinstance(model_type, ModelType):
-            raise TypeError("model_type must be ModelType, but got {}.".format(type(model_type)))
-        if not isinstance(context, Context):
-            raise TypeError("context must be Context, but got {}.".format(type(context)))
+        check_isinstance("model_path", model_path, str)
+        check_isinstance("model_type", model_type, ModelType)
+        check_isinstance("context", context, Context)
+        if model_path != "":
+            if not os.path.exists(model_path):
+                raise RuntimeError(f"build_from_file failed! model_path is not exist!")
 
         self.model_path_ = model_path
         model_type_ = _c_lite_wrapper.ModelType.kMindIR_Lite
         if model_type is ModelType.MINDIR:
             model_type_ = _c_lite_wrapper.ModelType.kMindIR
         ret = self._model.build_from_file(self.model_path_, model_type_, context._context)
-        if ret != 0:
-            raise RuntimeError(f"build_from_file failed! Error code is {ret}")
+        if not ret.IsOk():
+            raise RuntimeError(f"build_from_file failed! Error is {ret.ToString()}")
 
     def resize(self, inputs, dims):
         """
@@ -98,25 +106,31 @@ class Model:
         if not isinstance(inputs, list):
             raise TypeError("inputs must be list, but got {}.".format(type(inputs)))
         _inputs = []
+        if not isinstance(dims, list):
+            raise TypeError("dims must be list, but got {}.".format(type(dims)))
         for i, element in enumerate(inputs):
             if not isinstance(element, Tensor):
                 raise TypeError(f"inputs element must be Tensor, but got "
                                 f"{type(element)} at index {i}.")
-            _inputs.append(element._tensor)
-        if not isinstance(dims, list):
-            raise TypeError("dims must be list, but got {}.".format(type(dims)))
         for i, element in enumerate(dims):
             if not isinstance(element, list):
                 raise TypeError(f"dims element must be list, but got "
                                 f"{type(element)} at index {i}.")
             for j, dim in enumerate(element):
                 if not isinstance(dim, int):
-                    raise TypeError(f"shape element must be int, but got "
-                                    f"{type(dim)} at index {j}.")
-
+                    raise TypeError(f"dims element's element must be int, but got "
+                                    f"{type(dim)} at {i}th dims element's {j}th element.")
+        if len(inputs) != len(dims):
+            raise ValueError(f"inputs's size does not match dims's size, but got "
+                             f"inputs: {len(inputs)} and dims: {len(dims)}.")
+        for i, element in enumerate(inputs):
+            if len(element.get_shape()) != len(dims[i]):
+                raise ValueError(f"one of inputs's size does not match one of dims's size, but got "
+                                 f"input: {element.get_shape()} and dim: {len(dims[i])} at {i} index.")
+            _inputs.append(element._tensor)
         ret = self._model.resize(_inputs, dims)
-        if ret != 0:
-            raise RuntimeError(f"resize failed! Error code is {ret}")
+        if not ret.IsOk():
+            raise RuntimeError(f"resize failed! Error is {ret.ToString()}")
 
     def predict(self, inputs, outputs):
         """
@@ -153,8 +167,8 @@ class Model:
             _outputs.append(element._tensor)
 
         ret = self._model.predict(_inputs, _outputs, None, None)
-        if ret != 0:
-            raise RuntimeError(f"predict failed! Error code is {ret}")
+        if not ret.IsOk():
+            raise RuntimeError(f"predict failed! Error is {ret.ToString()}")
 
     def get_inputs(self):
         """
@@ -202,9 +216,10 @@ class Model:
         Examples:
             >>> input = model.get_input_by_tensor_name("tensor_in")
         """
-        if not isinstance(tensor_name, str):
-            raise TypeError("tensor_name must be str, but got {}.".format(type(tensor_name)))
+        check_isinstance("tensor_name", tensor_name, str)
         _tensor = self._model.get_input_by_tensor_name(tensor_name)
+        if _tensor.is_null():
+            raise RuntimeError(f"get_input_by_tensor_name failed!")
         return Tensor(_tensor)
 
     def get_output_by_tensor_name(self, tensor_name):
@@ -223,9 +238,10 @@ class Model:
         Examples:
             >>> output = model.get_output_by_tensor_name("tensor_out")
         """
-        if not isinstance(tensor_name, str):
-            raise TypeError("tensor_name must be str, but got {}.".format(type(tensor_name)))
+        check_isinstance("tensor_name", tensor_name, str)
         _tensor = self._model.get_output_by_tensor_name(tensor_name)
+        if _tensor.is_null():
+            raise RuntimeError(f"get_output_by_tensor_name failed!")
         return Tensor(_tensor)
 
 
@@ -242,15 +258,22 @@ class RunnerConfig:
 
     Examples:
         >>> import mindspore_lite as mslite
-        >>> runner_config = mslite.model.RunnerConfig(context, 4)
+        >>> runner_config = mslite.RunnerConfig(context, 4)
     """
 
     def __init__(self, context, workers_num):
-        if not isinstance(context, Context):
-            raise TypeError("context must be Context, but got {}.".format(type(context)))
-        if not isinstance(workers_num, int):
-            raise TypeError("workers_num must be int, but got {}.".format(type(workers_num)))
-        self._runner_config = _c_lite_wrapper.RunnerConfigBind(context._context, workers_num)
+        check_isinstance("context", context, Context)
+        check_isinstance("workers_num", workers_num, int)
+        if workers_num < 0:
+            raise ValueError(f"RunnerConfig's init failed! workers_num must be positive.")
+        self._runner_config = _c_lite_wrapper.RunnerConfigBind()
+        self._runner_config.set_workers_num(workers_num)
+        self._runner_config.set_context(context._context)
+
+    def __str__(self):
+        res = f"workers num: {self._runner_config.get_workers_num()}, " \
+              f"context: {self._runner_config.get_context_info()}."
+        return res
 
 
 class ModelParallelRunner:
@@ -262,7 +285,7 @@ class ModelParallelRunner:
 
     Examples:
         >>> import mindspore_lite as mslite
-        >>> model_parallel_runner = mslite.model.ModelParallelRunner()
+        >>> model_parallel_runner = mslite.ModelParallelRunner()
     """
 
     def __init__(self):
@@ -285,17 +308,17 @@ class ModelParallelRunner:
             RuntimeError: init ModelParallelRunner failed.
 
         Examples:
-            >>> model_parallel_runner.init("test.ms", runner_config)
+            >>> model_parallel_runner.init("mnist.tflite.ms", runner_config)
         """
-        if not isinstance(model_path, str):
-            raise TypeError("model_path must be str, but got {}.".format(type(model_path)))
-        if not isinstance(runner_config, RunnerConfig):
-            raise TypeError("runner_config must be RunnerConfig, but got {}.".format(type(runner_config)))
-
+        check_isinstance("model_path", model_path, str)
+        check_isinstance("runner_config", runner_config, RunnerConfig)
+        if model_path != "":
+            if not os.path.exists(model_path):
+                raise RuntimeError(f"ModelParallelRunner's init failed! model_path is not exist!")
         self.model_path_ = model_path
         ret = self._model.init(self.model_path_, runner_config._runner_config)
-        if ret != 0:
-            raise RuntimeError(f"init failed! Error code is {ret}")
+        if not ret.IsOk():
+            raise RuntimeError(f"ModelParallelRunner's init failed! Error is {ret.ToString()}")
 
     def predict(self, inputs, outputs):
         """
@@ -332,8 +355,8 @@ class ModelParallelRunner:
             _outputs.append(element._tensor)
 
         ret = self._model.predict(_inputs, _outputs, None, None)
-        if ret != 0:
-            raise RuntimeError(f"predict failed! Error code is {ret}")
+        if not ret.IsOk():
+            raise RuntimeError(f"predict failed! Error is {ret.ToString()}")
 
     def get_inputs(self):
         """

@@ -37,9 +37,9 @@ bool IsOutputAddressPersisted(const DeviceTensor *output_device_tensor, const An
     return true;
   }
 
-  // In the input as output scenario.
-  // If the input node is the weight of graph, its output device tensor does not need to be replaced.
-  if (output_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(output_node->cast<ParameterPtr>())) {
+  // The device address of parameter may come from the device address of input tensor.
+  // In order to avoid mistakenly cleaning up the device data of input tensor, return it as persisted address.
+  if (output_node->isa<Parameter>()) {
     return true;
   }
 
@@ -79,7 +79,8 @@ void OutputActor::FreeOutputNodeMem() {
   for (size_t i = 0; i < output_nodes_.size(); ++i) {
     auto &output_node = output_nodes_[i].first;
     auto &output_device_tensor = output_device_tensors_[i];
-    if ((output_node == nullptr) || (output_device_tensor == nullptr)) {
+    // The output_device_tensor may be repeated.
+    if ((output_node == nullptr) || (output_device_tensor == nullptr) || (output_device_tensor->GetPtr() == nullptr)) {
       return;
     }
     if (!IsOutputAddressPersisted(output_device_tensor, output_node)) {
@@ -103,8 +104,8 @@ void OutputActor::ClearOutputCache() {
 
 void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-
   ++current_count_;
+  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op control and current count:" << current_count_;
 
   // Trigger disaster recovery and return empty output.
   if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
@@ -145,6 +146,8 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
     SET_OPCONTEXT_SUCCESS_RET((*context));
   }
 
+  // Maybe the output node is the dynamic shape, need free the output node address to alloc new address by the new shape
+  // and size in the next step running.
   FreeOutputNodeMem();
 
   // Send control arrow to trigger next step running.
@@ -158,6 +161,8 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
+                << ") receive the input op data and output position:" << input_data->index_;
 
   auto output_position = IntToSize(input_data->index_);
   if (output_position >= outputs_.size()) {
@@ -205,12 +210,12 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
-  if (device_context->GetDeviceAddressType() != device_tensor->DeviceType()) {
+  if (device_context->GetDeviceType() != device_tensor->GetDeviceType()) {
     auto old_device_context = device_context;
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
-    MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceAddressType()
-                 << " to:" << device_context->GetDeviceAddressType();
+    MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceType()
+                 << " to:" << device_context->GetDeviceType();
   }
 
   // Create the device address and put it into host tensor.
@@ -272,7 +277,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
                           << "B.";
       }
       if (!tensor_device_address->SyncDeviceToDevice(device_tensor)) {
-        MS_LOG(EXCEPTION) << "Sync device to device failed, device type: " << tensor_device_address->DeviceType();
+        MS_LOG(EXCEPTION) << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType()
+                          << ", output node: " << output_node->fullname_with_scope();
       }
     } else {
       // Move the device ptr from device_tensor to tensor_device_address.

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_UNIFY_FORMAT_PASS_H_
-#define MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_UNIFY_FORMAT_PASS_H_
+#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_DECREASE_TRANSPOSE_ALGO_H_
+#define MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_DECREASE_TRANSPOSE_ALGO_H_
 
 #include <vector>
 #include <memory>
@@ -24,7 +24,6 @@
 #include <unordered_map>
 #include "backend/common/optimizer/optimizer.h"
 #include "include/common/utils/utils.h"
-#include "tools/converter/converter_flags.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "tools/optimizer/format/delete_redundant_transpose.h"
 #include "tools/optimizer/graph/transpose_strategy.h"
@@ -66,4 +65,4 @@ class DecreaseTransposeAlgo : public Pass {
 }  // namespace opt
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_UNIFY_FORMAT_PASS_H_
+#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_DECREASE_TRANSPOSE_ALGO_H_

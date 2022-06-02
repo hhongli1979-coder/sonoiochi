@@ -374,6 +374,7 @@ SeenNum NewSeenGeneration() {
 
 namespace id_generator {
 static mindspore::HashMap<std::string, int> node_ids;
+static int offset = 0;
 std::string get_id(const AnfNodePtr &node) {
   auto type_name = node->type_name();
   if (node_ids.find(type_name) == node_ids.end()) {
@@ -381,14 +382,38 @@ std::string get_id(const AnfNodePtr &node) {
   } else {
     node_ids[type_name]++;
   }
-  return std::to_string(node_ids[type_name]);
+  std::string base_id = std::to_string(node_ids[type_name]);
+  // The id with offset means the user called reset_id_with_offset() and expect the operated id generated from 0 with an
+  // identified offset.
+  if (offset != 0) {
+    return std::to_string(offset) + "_" + base_id;
+  }
+  return base_id;
 }
 
 void reset_id() { node_ids.clear(); }
+
+void reset_id_with_offset() {
+  node_ids.clear();
+  offset++;
+}
 }  // namespace id_generator
 auto constexpr kTargetUnDefined = "kTargetUnDefined";
 auto constexpr kPrimitiveTarget = "primitive_target";
+auto constexpr kNotSupportOpForDevice = "not_support_op_for_device";
 namespace {
+__attribute__((unused)) void SetCNodeNotSupported(const CNodePtr &node, std::string device_name) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto primitive = GetCNodePrimitive(node);
+  if (primitive != nullptr) {
+    auto value = MakeValue(device_name);
+    primitive->set_attr(kNotSupportOpForDevice, value);
+  } else {
+    MS_LOG(ERROR) << "Get cnode " << node->fullname_with_scope() << "'s primitive failed in device " << device_name;
+  }
+  MS_LOG(INFO) << "Cnode " << node->fullname_with_scope() << " is not supported for device " << device_name;
+}
+
 PrimitivePtr GetPrimitiveFromValueNode(const AnfNodePtr &node) {
   if (node == nullptr) {
     return nullptr;
@@ -705,13 +730,21 @@ void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new
 
   SetSequenceElementsUseFlags(abs, new_flag);
 
-  // Check its elements if it's sequence node.
+  // Check its elements if it's a sequence node.
   auto sequence_abs = dyn_cast<abstract::AbstractSequence>(abs);
-  if (sequence_abs == nullptr) {
+  if (sequence_abs != nullptr) {
+    for (auto &element : sequence_abs->elements()) {
+      SetSequenceElementsUseFlagsRecursively(element, new_flag);
+    }
     return;
   }
-  for (auto &element : sequence_abs->elements()) {
-    SetSequenceElementsUseFlagsRecursively(element, new_flag);
+
+  // Check its elements if it's a dictionary node.
+  auto dictionary_abs = dyn_cast<abstract::AbstractDictionary>(abs);
+  if (dictionary_abs != nullptr) {
+    for (auto &element : dictionary_abs->elements()) {
+      SetSequenceElementsUseFlagsRecursively(element.second, new_flag);
+    }
   }
 }
 }  // namespace mindspore

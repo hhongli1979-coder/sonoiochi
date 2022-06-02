@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SUBGRAPH_OPENCL_KERNEL_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SUBGRAPH_OPENCL_KERNEL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_OPENCL_SUBGRAPH_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_OPENCL_SUBGRAPH_H_
 
 #include <memory>
 #include <set>
 #include <vector>
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "src/runtime/gpu/opencl/opencl_allocator.h"
-#include "src/runtime/gpu/opencl/opencl_executor.h"
-#include "src/sub_graph_kernel.h"
+#include "src/runtime/kernel/gpu/opencl/opencl_allocator.h"
+#include "src/runtime/kernel/gpu/opencl/opencl_executor.h"
+#include "src/runtime/sub_graph_kernel.h"
 
 namespace mindspore::kernel {
 class OpenCLSubGraph : public SubGraphKernel {
@@ -100,4 +100,4 @@ class OpenCLSubGraph : public SubGraphKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SUBGRAPH_OPENCL_KERNEL_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_OPENCL_SUBGRAPH_H_

@@ -120,13 +120,17 @@ static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrC
   {"DepthwiseConv2dNativeBackpropInput", FormatAndPadAttrMap},
   {"DepthwiseConv2dNativeBackpropFilter", FormatAndPadAttrMap},
   {"AvgPool", FormatAndPadUpperAttrMap},
+  {"MaxPoolV1", FormatAndPadUpperAttrMap},
   {"MaxPool", FormatAndPadUpperAttrMap},
   {"MaxPoolWithArgmax", FormatAndPadUpperAttrMap},
   {"AvgPoolGrad", FormatAndPadUpperAttrMap},
   {"AvgPoolGradVm", FormatAndPadUpperAttrMap},
   {"AvgPoolGradGpu", FormatAndPadUpperAttrMap},
   {"AvgPoolGradCpu", FormatAndPadUpperAttrMap},
+  {"AvgPoolV1", FormatAndPadUpperAttrMap},
+  {"AvgPoolGradV1", FormatAndPadUpperAttrMap},
   {"MaxPoolGrad", FormatAndPadUpperAttrMap},
+  {"MaxPoolGradV1", FormatAndPadUpperAttrMap},
   {"MaxPoolGradGrad", FormatAndPadUpperAttrMap},
   {"MaxPoolGradWithArgmax", FormatAndPadUpperAttrMap},
   {"MaxPoolGradGradWithArgmax", FormatAndPadUpperAttrMap},
@@ -505,7 +509,7 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
       buffer << "] must be all tensor and those type must be same.";
       for (const auto &type_info : types) {
         if (!type_info.second->isa<TensorType>()) {
-          buffer << "But got input argument[" << type_info.first << "]"
+          buffer << " But got input argument[" << type_info.first << "]"
                  << ":" << type_info.second->ToString() << "\n";
         }
       }
@@ -534,6 +538,7 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
 
 TypePtr CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, const TypePtr &type,
                                                    const std::set<TypePtr> &check_list, const std::string &prim_name) {
+  // note that the return type might be different from input type
   MS_EXCEPTION_IF_NULL(type);
   if (!type->isa<TensorType>()) {
     MS_EXCEPTION(TypeError) << "For Primitive[" << prim_name << "], the input argument[" << type_name
@@ -627,7 +632,7 @@ TypePtr CheckAndConvertUtils::CheckTensorSubClass(const string &type_name, const
   }
   if (is_mix) {
     for (const auto &item : template_types) {
-      buffer << " " << item->ToString() << "],";
+      buffer << " " << item->ToString() << ",";
     }
   }
   buffer << "}, but got " << type->ToString();

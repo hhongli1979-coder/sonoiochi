@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -104,3 +104,8 @@ class VmFormat(IntEnum):
         """
         format_name = cls._value2member_map_.get(num)
         return 'UNKNOWN' if format_name is None else format_name.name
+
+
+MSPROF_DIFFERENCE = 200
+MSPROF_MIX_DATA_HASH_ID = 0
+MSPROF_MIX_DATA_STRING = 1

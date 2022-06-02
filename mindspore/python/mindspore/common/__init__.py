@@ -25,10 +25,7 @@ from .dump import set_dump
 from .parameter import Parameter, ParameterTuple
 from .seed import set_seed, get_seed
 from .tensor import Tensor, RowTensor, SparseTensor, COOTensor, CSRTensor
-from .variable import Variable
-from .initializer import Initializer, TruncatedNormal, Normal, \
-    Uniform, HeUniform, HeNormal, XavierUniform, One, Zero, Constant, Identity, \
-    Sparse, Dirac, Orthogonal, VarianceScaling
+from .mutable import mutable
 
 # symbols from dtype
 __all__ = [
@@ -53,14 +50,7 @@ __all__ = [
     "complex64", "complex128",
     # __method__ from dtype
     "dtype_to_nptype", "issubclass_", "dtype_to_pytype",
-    "pytype_to_dtype", "get_py_obj_dtype", 'Initializer',
-    'TruncatedNormal', 'Normal',
-    'Uniform', 'HeUniform',
-    'HeNormal', 'XavierUniform',
-    'One', 'Zero',
-    'Constant', 'Identity',
-    'Sparse', 'Dirac',
-    'Orthogonal', 'VarianceScaling'
+    "pytype_to_dtype", "get_py_obj_dtype"
 ]
 
 __all__.extend([
@@ -71,5 +61,5 @@ __all__.extend([
     "set_seed", "get_seed",  # random seed
     "set_dump",
     "ms_memory_recycle",
-    "Variable"
+    "mutable"
 ])

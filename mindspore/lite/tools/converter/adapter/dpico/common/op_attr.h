@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef DPICO_COMMON_OP_ATTR_H_
-#define DPICO_COMMON_OP_ATTR_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_COMMON_OP_ATTR_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_COMMON_OP_ATTR_H_
 
 namespace mindspore {
 namespace dpico {
@@ -73,6 +73,7 @@ constexpr auto kLstmWeightOrderIofcFlag = "lstm_weight_order_iofc_flag";
 constexpr auto kMultiples = "multiples";
 constexpr auto kNearest = "nearest";
 constexpr auto kNegativeSlope = "negative_slope";
+constexpr auto kNetType = "net_type";
 constexpr auto kNormalizeVariance = "normalize_variance";
 constexpr auto kNumAnchors = "num_anchors";
 constexpr auto kNumAxes = "num_axes";
@@ -117,4 +118,4 @@ constexpr auto kUseGlobalStats = "use_global_stats";
 constexpr auto kZoomFactor = "zoom_factor";
 }  // namespace dpico
 }  // namespace mindspore
-#endif  // DPICO_COMMON_OP_ATTR_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_COMMON_OP_ATTR_H_

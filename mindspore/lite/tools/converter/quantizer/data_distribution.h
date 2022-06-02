@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H_
 #include <vector>
 #include <utility>
 #include "tools/converter/quantizer/quant_params.h"
@@ -83,7 +83,7 @@ class DataDistribution {
   CNodePtr cnode_;
   int bin_num_ = 0;
   float interval_ = 0;
-  float real_max_ = FLT_MIN;
+  float real_max_ = -FLT_MAX;
   float real_min_ = FLT_MAX;
   float best_T_ = 0.0f;
   size_t bit_num_ = 0;
@@ -100,4 +100,4 @@ class DataDistribution {
   bool symmetric_ = true;
 };
 }  // namespace mindspore::lite::quant
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DATA_DISTRIBUTION_H_

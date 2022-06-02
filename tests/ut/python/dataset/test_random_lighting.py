@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,14 +13,15 @@
 # limitations under the License.
 # ==============================================================================
 """
+
 Testing RandomLighting op in DE
 """
 import numpy as np
 import pytest
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import visualize_list, diff_mse, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -34,18 +35,17 @@ GENERATE_GOLDEN = False
 def test_random_lighting_py(alpha=1, plot=False):
     """
     Feature: RandomLighting
-    Description: test RandomLighting Python implementation
-    Expectation: equal results
+    Description: Test RandomLighting Python implementation
+    Expectation: Equal results
     """
     logger.info("Test RandomLighting Python implementation")
 
     # Original Images
     data = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_original = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                           vision.Resize(
-                                                                               (224, 224)),
-                                                                           vision.ToTensor()])
+    transforms_original = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                                vision.Resize((224, 224)),
+                                                                vision.ToTensor()])
 
     ds_original = data.map(
         operations=transforms_original, input_columns="image")
@@ -65,11 +65,10 @@ def test_random_lighting_py(alpha=1, plot=False):
     alpha = alpha if alpha is not None else 0.05
     py_op = vision.RandomLighting(alpha)
 
-    transforms_random_lighting = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                                  vision.Resize(
-                                                                                      (224, 224)),
-                                                                                  py_op,
-                                                                                  vision.ToTensor()])
+    transforms_random_lighting = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                                       vision.Resize((224, 224)),
+                                                                       py_op,
+                                                                       vision.ToTensor()])
     ds_random_lighting = data.map(
         operations=transforms_random_lighting, input_columns="image")
 
@@ -96,8 +95,8 @@ def test_random_lighting_py(alpha=1, plot=False):
 def test_random_lighting_py_md5():
     """
     Feature: RandomLighting
-    Description: test RandomLighting Python implementation with md5 comparison
-    Expectation: same MD5
+    Description: Test RandomLighting Python implementation with md5 comparison
+    Expectation: Same MD5
     """
     logger.info("Test RandomLighting Python implementation with md5 comparison")
     original_seed = config_get_set_seed(140)
@@ -110,7 +109,7 @@ def test_random_lighting_py_md5():
         vision.RandomLighting(1),
         vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
 
     #  Generate dataset
     data = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
@@ -128,8 +127,8 @@ def test_random_lighting_py_md5():
 def test_random_lighting_c(alpha=1, plot=False):
     """
     Feature: RandomLighting
-    Description: test RandomLighting cpp op
-    Expectation: equal results from Mindspore and benchmark
+    Description: Test RandomLighting cpp op
+    Expectation: Equal results from Mindspore and benchmark
     """
     logger.info("Test RandomLighting cpp op")
     # Original Images
@@ -183,8 +182,8 @@ def test_random_lighting_c(alpha=1, plot=False):
 def test_random_lighting_c_py(alpha=1, plot=False):
     """
     Feature: RandomLighting
-    Description: test Random Lighting Cpp and Python Op
-    Expectation: equal results from Cpp and Python
+    Description: Test Random Lighting Cpp and Python Op
+    Expectation: Equal results from Cpp and Python
     """
     logger.info("Test RandomLighting Cpp and python Op")
 
@@ -196,9 +195,9 @@ def test_random_lighting_c_py(alpha=1, plot=False):
     python_op = vision.RandomLighting(alpha)
     c_op = vision.RandomLighting(alpha)
 
-    transforms_op = mindspore.dataset.transforms.transforms.Compose([lambda img: vision.ToPIL()(img.astype(np.uint8)),
-                                                                     python_op,
-                                                                     np.array])
+    transforms_op = mindspore.dataset.transforms.Compose([lambda img: vision.ToPIL()(img.astype(np.uint8)),
+                                                          python_op,
+                                                          np.array])
 
     ds_random_lighting_py = data.map(
         operations=transforms_op, input_columns="image")
@@ -243,8 +242,8 @@ def test_random_lighting_c_py(alpha=1, plot=False):
 def test_random_lighting_invalid_params():
     """
     Feature: RandomLighting
-    Description: test RandomLighting with invalid input parameters
-    Expectation: throw ValueError or TypeError
+    Description: Test RandomLighting with invalid input parameters
+    Expectation: Throw correct error and message
     """
     logger.info("Test RandomLighting with invalid input parameters.")
     with pytest.raises(ValueError) as error_info:

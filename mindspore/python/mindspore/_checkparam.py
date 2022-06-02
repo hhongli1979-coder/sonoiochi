@@ -150,15 +150,15 @@ def check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=N
     Check argument integer.
 
     Usage:
-    - number = check_number(number, 0, Rel.GE, "number", None)
+    - arg_value = check_number(arg_value, 2, Rel.GT, int, "value", None)
     """
     rel_fn = Rel.get_fns(rel)
-    prim_name = f"For \'{prim_name}\', the" if prim_name else 'The'
+    prim_name = f"For \'{prim_name}\', the " if prim_name else 'The '
     arg_name = f"\'{arg_name}\'" if arg_name else 'input value'
     prim_info = f'{prim_name}' + f'{arg_name}'
     if isinstance(arg_value, arg_type):
         if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
-            raise ValueError(f"'{prim_info}' must be a legal value, but got '{arg_value}'.")
+            raise ValueError(f"{prim_info} must be a legal value, but got '{arg_value}'.")
     else:
         raise TypeError(f"{prim_info} must be {arg_type.__name__}, but got '{type(arg_value).__name__}'")
 
@@ -435,7 +435,7 @@ class Validator:
         if isinstance(arg_value, str) and arg_value in valid_values:
             return arg_value
         arg_name = arg_name if arg_name else "parameter"
-        msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
+        msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
         raise ValueError(f"{msg_prefix} '{arg_name}' must be str and must be in '{valid_values}',"
                          f" but got '{arg_value}'.")
 
@@ -493,12 +493,14 @@ class Validator:
         if not hit:
             if addition_error_info is None:
                 addition_error_info = ''
-            type_str = (type(type_).__name__ if isinstance(type_, (tuple, list)) else "") + str(type_)
+            else:
+                addition_error_info = ' ' + addition_error_info
+            type_str = (f"type '{type(type_).__name__}'" if isinstance(type_, (tuple, list)) else str(type_))
             raise TypeError(f"For '{prim_name}', the type of '{arg_name}'"
                             f" must be {'one of ' if len(template_types) > 1 else ''}"
                             f"{', '.join((str(x) for x in template_types))}, but got {type_str}"
-                            f" {addition_error_info}. The supported data types depend on the hardware that"
-                            f" executes the operator, for more details, please refer to the Mindspore official "
+                            f"{addition_error_info}.The supported data types depend on the hardware that"
+                            f" executes the operator, for more details, please refer to the MindSpore official "
                             f"website to get more information about the data type.")
 
     @staticmethod
@@ -617,7 +619,7 @@ class Validator:
             msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
             raise TypeError(f"{msg_prefix} '{arg_name}' should be {'one of ' if num_types > 1 else ''}"
                             f"{type_names if num_types > 1 else type_names[0]}, "
-                            f"but got {arg_type.__name__ if hasattr(arg_type, '__name__') else repr(arg_type)}.")
+                            f"but got '{arg_type.__name__ if hasattr(arg_type, '__name__') else repr(arg_type)}'.")
 
         if isinstance(arg_type, type(mstype.tensor)):
             arg_type = arg_type.element_type()
@@ -784,7 +786,7 @@ class Validator:
                 Validator.check_axis_in_range(axis, ndim)
             axes = tuple(map(lambda x: x % ndim, axes))
             if any(axes.count(el) > 1 for el in axes):
-                raise ValueError("The element of parameter 'axis' can not be duplicate, but got {axes}.")
+                raise ValueError(f"The element of parameter 'axis' can not be duplicate, but got {axes}.")
             return axes
         Validator.check_axis_in_range(axes, ndim)
         return (axes % ndim,)
@@ -879,38 +881,36 @@ class Validator:
     def check_sparse_tensor_input(indices, values, shape):
         """Common input check for SparseTensors."""
         if not isinstance(indices, Tensor_):
-            raise TypeError(f"For SparseTensors, indices must be Tensor, but got {type(indices)}.")
+            raise TypeError(f"For SparseTensors, 'indices' must be Tensor, but got {type(indices)}.")
         if not isinstance(values, Tensor_):
-            raise TypeError(f"For SparseTensors, values must be Tensor, but got {type(values)}.")
+            raise TypeError(f"For SparseTensors, 'values' must be Tensor, but got {type(values)}.")
         if not isinstance(shape, tuple):
-            raise TypeError(f"For SparseTensors, shape must be tuple, but got {type(shape)}.")
+            raise TypeError(f"For SparseTensors, 'shape' must be tuple, but got {type(shape)}.")
 
     @staticmethod
     def check_csr_tensor_input(indptr, indices, values, shape):
         """Checks inputs type for CSRTensor."""
         if not isinstance(indptr, Tensor_):
-            raise TypeError(f"For CSRTensor, indptr must be Tensor, but got {type(indptr)}.")
+            raise TypeError(f"For CSRTensor, 'indptr' must be Tensor, but got {type(indptr)}.")
         Validator.check_sparse_tensor_input(indices, values, shape)
 
     @staticmethod
     def check_csr_tensor_shape(indptr_shp, indices_shp, values_shp, csr_shp):
         """Checks input tensors' shapes for CSRTensor."""
-        if len(csr_shp) != 2:
-            raise ValueError(f"For CSRTensor, currently only supports 2-dimensional csr tensor, "
-                             f"but got shape length={len(csr_shp)}.")
         shape_size = 1
+        val_shp_size = 1
         for item in csr_shp:
             if item <= 0:
                 raise ValueError(f"For CSRTensor, the element of shape must be positive, but got {item}")
             if not isinstance(item, int):
                 raise TypeError(f"For CSRTensor, the element type of shape must be int, but got {type(item)}")
             shape_size *= item
-        if shape_size < values_shp[0]:
-            raise ValueError(f"For CSRTensor, shape total size: {shape_size} is too small"
-                             f" to hold {values_shp[0]} non-zero values.")
-        if len(values_shp) != 1:
-            raise ValueError(f"For CSRTensor, values must be a 1-dimensional tensor, "
-                             f"but got a {len(values_shp)} dimension tensor.")
+        for item in values_shp:
+            if item <= 0:
+                raise ValueError(f"The element of shape must be positive, but got {item}")
+            val_shp_size *= item
+        if shape_size < val_shp_size:
+            raise ValueError(f"Shape total size: {shape_size} is too small to hold {val_shp_size} non-zero values.")
         if len(indices_shp) != 1:
             raise ValueError(f"For CSRTensor, indices must be a 1-dimensional tensor, "
                              f"but got a {len(indices_shp)} dimension tensor.")
@@ -924,6 +924,10 @@ class Validator:
             err_msg1 = "For CSRTensor, indices and values must equal in their shape, "
             err_msg2 = f"but got indices shape: {indices_shp[0]}, values shape: {values_shp[0]}."
             raise ValueError(err_msg1 + err_msg2)
+        if values_shp[1: ] != csr_shp[2: ]:
+            raise ValueError(f"csr_tensor's shape[2: ] must be equal to  value's shape[1: ],"\
+                            f"but csr_tensor's shape[2: ] got: {csr_shp[2: ]} and value's shape[1: ]"\
+                            f"got: {values_shp[1: ]}")
 
     @staticmethod
     def check_csr_tensor_dtype(indptr_dtype, indices_dtype):
@@ -952,10 +956,10 @@ class Validator:
                 raise TypeError(f"For COOTensor, the element type of 'shape' must be int, but got {type(sh)}")
         if len(indices_shp) != 2:
             raise ValueError(f"For COOTensor, 'indices' must be a 2-dimensional tensor, but got a {len(indices_shp)}"
-                             f"dimension tensor.")
+                             f"-dimensional tensor.")
         if len(values_shp) != 1:
             raise ValueError(f"For COOTensor, 'values' must be a 1-dimensional tensor, but got a {len(values_shp)}"
-                             f"dimension tensor.")
+                             f"-dimensional tensor.")
         if indices_shp[0] != values_shp[0]:
             raise ValueError(f"For COOTensor, 'indices.shape[0]' must be euqal to 'values.shape[0]', but got "
                              f"'indices.shape[0]' = {indices_shp[0]} and 'values.shape[0]' = {values_shp[0]}.")
@@ -972,33 +976,66 @@ class Validator:
     @staticmethod
     def check_dynamic_shape(dyn_inputs, actual_inputs):
         """Check the consistency of dynamic shape tensors and actual input tensors."""
-        dyn_inputs_size = len(dyn_inputs)
-        actual_inputs_size = len(actual_inputs)
-        if dyn_inputs_size != actual_inputs_size:
-            raise ValueError(f"The number of actual input tensors must be equal to dynamic shape tensors, but got "
-                             f"actual input tensors: {actual_inputs_size}, dynamic shape tensors: {dyn_inputs_size}.")
-        for i in range(dyn_inputs_size):
-            if dyn_inputs[i].dtype is not actual_inputs[i].dtype:
-                raise TypeError(f"The element with index '{i}' of actual input tensors must have the "
-                                f"same type with '{dyn_inputs[i].dtype}', "
-                                f"but got actual input tensors type : {actual_inputs[i].dtype}, "
-                                f"dynamic shape tensors type: {dyn_inputs[i].dtype}")
-            if len(dyn_inputs[i].shape) != len(actual_inputs[i].shape):
-                raise TypeError(f"The element with index '{i}' of actual input tensors must have the "
-                                f"same dimension with '{len(dyn_inputs[i].shape)}', "
-                                f"but got actual input tensors dimension : {len(actual_inputs[i].shape)}, "
-                                f"dynamic shape tensors dimension: {len(dyn_inputs[i].shape)}")
-            check_dyn_shape_value_equal(i, dyn_inputs[i].shape, actual_inputs[i].shape)
-        return True
+        if len(dyn_inputs) != len(actual_inputs):
+            raise ValueError(f"The number of actual input tensors: {len(actual_inputs)} is not equal to the number of "
+                             f"dynamic shape tensors: {len(dyn_inputs)}.")
+        for i, dyn_elem in enumerate(dyn_inputs):
+            if dyn_elem.dtype is not actual_inputs[i].dtype:
+                raise TypeError(f"The data type of `{i}`th args in actual input tensors should be `{dyn_elem.dtype}`, "
+                                f"but got `{actual_inputs[i].dtype}`.")
+            if dyn_elem.ndim != actual_inputs[i].ndim:
+                raise ValueError(f"The dimension of `{i}`th args in actual input tensors should be `{dyn_elem.ndim}`, "
+                                 f"but got `{actual_inputs[i].ndim}`.")
+            check_dyn_shape_value_equal(i, dyn_elem.shape, actual_inputs[i].shape)
+
+    @staticmethod
+    def check_element_type_of_iterable(arg_name, arg_value, valid_types, prim_name=None):
+        """Check type of the element of a iterabel object, execpt dict."""
+        Validator.check_value_type(arg_name, arg_value, [list, tuple], prim_name)
+        type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in valid_types]
+        num_types = len(valid_types)
+        msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+        for element in arg_value:
+            if not isinstance(element, tuple(valid_types)):
+                raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}"
+                                f"{type_names if num_types > 1 else type_names[0]}, "
+                                f"but got '{element}' with type '{type(element).__name__}'.")
+
+    @staticmethod
+    def check_element_type_of_dict(arg_name, arg_value, key_types, value_types, prim_name=None):
+        """Check the type of key and value of a dict."""
+        Validator.check_value_type(arg_name, arg_value, [dict], prim_name)
+        msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+        type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in key_types]
+        num_types = len(key_types)
+        for element in arg_value.keys():
+            if not isinstance(element, tuple(key_types)):
+                raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}"
+                                f"{type_names if num_types > 1 else type_names[0]}, "
+                                f"but got '{element}' with type '{type(element).__name__}'.")
+
+        type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in value_types]
+        num_types = len(value_types)
+        for element in arg_value.values():
+            if not isinstance(element, tuple(value_types)):
+                raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}"
+                                f"{type_names if num_types > 1 else type_names[0]}, "
+                                f"but got '{element}' with type '{type(element).__name__}'.")
+
+    @staticmethod
+    def check_size_and_element_type_of_tuple(arg_name, arg_value, expect_size, expect_element_type, prim_name=None):
+        """Check the size and element type of a tuple."""
+        Validator.check_value_type(arg_name, arg_value, [tuple], prim_name)
+        Validator.check_equal_int(len(arg_value), expect_size, arg_name + ' size', prim_name)
+        Validator.check_element_type_of_iterable('arg_name', arg_value, [expect_element_type], prim_name)
 
 
 def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):
     """Check the consistency of dynamic shape and actual input shape."""
     for i, x in enumerate(dyn_shape):
         if x not in (-1, actual_shape[i]):
-            raise ValueError(f"The {i}th value in shape of index '{index}' parameter must be '{x}', but got "
-                             f"'{actual_shape[i]}'.")
-    return True
+            raise ValueError(f"The {i}th shape value of `{index}`th actual input args should be `{x}`, but got "
+                             f"`{actual_shape[i]}`.")
 
 
 def check_input_format(input_param):
@@ -1107,7 +1144,7 @@ def args_type_check(*type_args, **type_kwargs):
             for name, value in argument_dict.items():
                 if name in bound_types:
                     if value is not None and not isinstance(value, bound_types[name]):
-                        raise TypeError("The parameter {} must be {}, but got {}"
+                        raise TypeError("The parameter '{}' must be {}, but got {}"
                                         .format(name, bound_types[name], type(value)))
             return func(*args, **kwargs)
 

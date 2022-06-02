@@ -15,7 +15,7 @@
  */
 #include "src/runtime/kernel/cpu/base/split_with_over_lap_base.h"
 #include "schema/model_generated.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "src/tensor.h"
 #include "nnacl/errorcode.h"
 
@@ -35,6 +35,7 @@ int SplitWithOverlapBaseCPUKernel::CalculateSplitedShapes(const std::vector<int>
   for (auto i = 0; i < param_->num_split_; i++) {
     total_block_count += param_->ratio_[i];
   }
+  NNACL_CHECK_ZERO_RETURN_ERR(total_block_count);
   CHECK_LESS_RETURN(static_cast<int>(shape.size()), param_->split_dim_ + 1);
   auto split_dim_size = shape[param_->split_dim_];
 

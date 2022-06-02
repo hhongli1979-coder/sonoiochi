@@ -19,19 +19,71 @@
 #include <fstream>
 #include <map>
 #include "tools/converter/quantizer/debug_info_manager.h"
-#include "src/weight_decoder.h"
+#include "src/runtime/tensor_category.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "tools/converter/preprocess/image_preprocess.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "src/common/file_utils.h"
+#include "src/runtime/weight_decoder.h"
 #include "tools/common/string_util.h"
 
 namespace mindspore::lite {
 namespace {
 constexpr int kNumUsPerMs = 1000;
 }  // namespace
+std::vector<LiteQuantParam> DebugInfoManager::ConvertTensorsQuantParam(const mindspore::schema::Tensor *src_tensor) {
+  MS_ASSERT(src_tensor != nullptr);
+  auto quant_params = src_tensor->quantParams();
+  std::vector<LiteQuantParam> lite_quant_params;
+  if (quant_params != nullptr) {
+    for (size_t j = 0; j < quant_params->size(); j++) {
+      auto quant_param = quant_params->Get(j);
+      LiteQuantParam quant_arg{};
+      if (quant_param == nullptr) {
+        quant_arg.inited = false;
+      } else {
+        quant_arg.inited = true;
+        quant_arg.bitNum = quant_param->numBits();
+        quant_arg.scale = quant_param->scale();
+        quant_arg.zeroPoint = quant_param->zeroPoint();
+        quant_arg.var_corr = quant_param->varCorr();
+        quant_arg.mean_corr = quant_param->meanCorr();
+        quant_arg.roundType = quant_param->roundType();
+        quant_arg.multiplier = quant_param->multiplier();
+        quant_arg.dstDtype = quant_param->dstDtype();
+        quant_arg.min = quant_param->min();
+        quant_arg.max = quant_param->max();
+      }
+      lite_quant_params.push_back(quant_arg);
+    }
+  }
+  return lite_quant_params;
+}
+
+void DebugInfoManager::AddQuantParamExtend(const mindspore::lite::LiteGraph::Node *node,
+                                           const mindspore::schema::Tensor *tensor) {
+  auto q_param = ConvertTensorsQuantParam(tensor);
+  if (!q_param.empty()) {
+    QuantParamExtend quant_param_extend;
+    quant_param_extend.quant_params = q_param;
+    quant_param_extend.node_name = node->name_;
+    quant_param_extend.tensor_name = tensor->name()->str();
+    quant_param_extend.node_type = schema::EnumNamePrimitiveType(static_cast<PrimitiveType>(node->node_type_));
+    std::vector<int> dims;
+    int element_num = 1;
+    for (size_t j = 0; j < tensor->dims()->size(); j++) {
+      auto dim = tensor->dims()->data()[j];
+      dims.push_back(dim);
+      element_num *= dim;
+    }
+    quant_param_extend.dims = dims;
+    quant_param_extend.element_num = element_num;
+    quant_params_.push_back(quant_param_extend);
+  }
+}
+
 std::string DebugInfoManager::ParseInOutTensorToString(InOutFlag in_out_flag) {
   switch (in_out_flag) {
     case INPUT:
@@ -171,11 +223,12 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
 int DebugInfoManager::SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor,
                                           const quant::DebugMode &debug_mode) {
   if (debug_mode == quant::DETAIL) {
-    if (tensor.data_type() == kNumberTypeFloat32) {
+    TypeId data_type = tensor.data_type();
+    if (data_type == kNumberTypeFloat32) {
       GetStatByTensor<float>(static_cast<float *>(tensor.data()), tensor.ElementsNum(), quant_debug_info);
-    } else if (tensor.data_type() == kNumberTypeInt32) {
+    } else if (data_type == kNumberTypeInt32) {
       GetStatByTensor<int>(static_cast<int *>(tensor.data()), tensor.ElementsNum(), quant_debug_info);
-    } else if (tensor.data_type() == kNumberTypeInt8) {
+    } else if (data_type == kNumberTypeInt8) {
       GetStatByTensor<int8_t>(static_cast<int8_t *>(tensor.data()), tensor.ElementsNum(), quant_debug_info);
     } else {
       MS_LOG(ERROR) << tensor.tensor_name() << " unsupported data type " << tensor.data_type();
@@ -196,7 +249,7 @@ int DebugInfoManager::SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, cons
   }
   quant_debug_info->tensor_data.data_type = tensor.data_type();
   quant_debug_info->tensor_data.size = tensor.Size();
-  quant_debug_info->tensor_data.elements_num = tensor.ElementsNum();
+  quant_debug_info->tensor_data.elements_num = static_cast<size_t>(tensor.ElementsNum());
   return RET_OK;
 }
 
@@ -236,7 +289,7 @@ int DebugInfoManager::SetQuantStaticInfo(const std::vector<mindspore::lite::Tens
   }
   quant_debug_info->tensor_data.data_type = kNumberTypeFloat32;
   quant_debug_info->tensor_data.size = buf_size;
-  quant_debug_info->tensor_data.elements_num = tensor.ElementsNum();
+  quant_debug_info->tensor_data.elements_num = static_cast<size_t>(tensor.ElementsNum());
   return RET_OK;
 }
 
@@ -312,10 +365,10 @@ int DebugInfoManager::AddComparedInfo(const mindspore::MSCallBackParam &call_bac
 std::map<std::string, mindspore::schema::Tensor *> DebugInfoManager::ParseInputTensors(
   const mindspore::lite::LiteModel &model) {
   std::map<std::string, mindspore::schema::Tensor *> maps;
-  for (auto node : model.all_nodes_) {
-    for (auto index : node->input_indices_) {
-      auto tensor_name = model.all_tensors_[index]->name()->str();
-      maps[tensor_name] = model.all_tensors_[index];
+  for (auto &node : model.graph_.all_nodes_) {
+    for (auto &index : node->input_indices_) {
+      auto tensor_name = model.graph_.all_tensors_[index]->name()->str();
+      maps[tensor_name] = model.graph_.all_tensors_[index];
     }
   }
   return maps;
@@ -323,10 +376,10 @@ std::map<std::string, mindspore::schema::Tensor *> DebugInfoManager::ParseInputT
 
 std::map<std::string, mindspore::schema::Tensor *> DebugInfoManager::ParseOutputTensorFromModel(const Model &model) {
   std::map<std::string, mindspore::schema::Tensor *> maps;
-  for (auto node : model.all_nodes_) {
-    for (auto index : node->output_indices_) {
-      auto tensor_name = model.all_tensors_[index]->name()->str();
-      maps[tensor_name] = model.all_tensors_[index];
+  for (auto &node : model.graph_.all_nodes_) {
+    for (auto &index : node->output_indices_) {
+      auto tensor_name = model.graph_.all_tensors_[index]->name()->str();
+      maps[tensor_name] = model.graph_.all_tensors_[index];
     }
   }
   return maps;
@@ -373,7 +426,7 @@ int DebugInfoManager::GetConstTensor(const std::map<std::string, mindspore::sche
   }
   new_tensor->set_data_type(static_cast<TypeId>(iter->second->dataType()));
   new_tensor->set_shape(tensor->shape());
-  new_tensor->set_quant_params(tensor->quant_params());
+  new_tensor->set_quant_params(ConvertTensorsQuantParam(iter->second));
   new_tensor->set_tensor_name(tensor->tensor_name());
   new_tensor->set_category(static_cast<mindspore::lite::Tensor *>(tensor)->category());
   new_tensor->set_format(tensor->format());
@@ -431,16 +484,6 @@ MSKernelCallBack DebugInfoManager::GetQuantBeforeCallBack(
     for (size_t i = 0; i < inputs.size(); ++i) {
       auto tensor = inputs.at(i);
       auto lite_tensor = quant::MSTensorToLiteTensor(tensor);
-      if (save_flag_ && !tensor.QuantParams().empty()) {
-        QuantParamExtend quant_param;
-        quant_param.node_name = call_param.node_name;
-        quant_param.node_type = call_param.node_type;
-        quant_param.quant_params = lite_tensor->quant_params();
-        quant_param.tensor_name = lite_tensor->tensor_name();
-        quant_param.element_num = lite_tensor->ElementsNum();
-        quant_param.dims = lite_tensor->shape();
-        quant_params_.push_back(quant_param);
-      }
       if (debug_mode == quant::FAST && (origin_outputs_.find(tensor.Name()) == origin_outputs_.end())) {
         continue;
       }
@@ -494,16 +537,6 @@ MSKernelCallBack DebugInfoManager::GetAfterCallBack(const std::map<std::string, 
       for (size_t i = 0; i < outputs.size(); ++i) {
         auto tensor = outputs.at(i);
         auto lite_tensor = quant::MSTensorToLiteTensor(tensor);
-        if (save_flag_ && !tensor.QuantParams().empty()) {
-          QuantParamExtend quant_param;
-          quant_param.node_name = call_param.node_name;
-          quant_param.node_type = call_param.node_type;
-          quant_param.quant_params = lite_tensor->quant_params();
-          quant_param.tensor_name = lite_tensor->tensor_name();
-          quant_param.element_num = lite_tensor->ElementsNum();
-          quant_param.dims = lite_tensor->shape();
-          quant_params_.push_back(quant_param);
-        }
         // subgraph isolation by appending "_duplicate" to output tensor
         std::string delimiter = "_duplicate";
         std::vector<std::string> tensor_names = SplitStringToVector(tensor.Name(), delimiter);
@@ -521,7 +554,10 @@ MSKernelCallBack DebugInfoManager::GetAfterCallBack(const std::map<std::string, 
       // all outputs are same dtype.
       for (size_t i = 0; i < outputs.size(); ++i) {
         auto tensor = outputs.at(i);
-        if (debug_mode == quant::FAST && (origin_outputs_.find(tensor.Name()) == origin_outputs_.end())) {
+        // subgraph isolation by appending "_duplicate" to output tensor
+        std::string delimiter = "_duplicate";
+        std::vector<std::string> tensor_names = SplitStringToVector(tensor.Name(), delimiter);
+        if (debug_mode == quant::FAST && (origin_outputs_.find(tensor_names[0]) == origin_outputs_.end())) {
           continue;
         }
         MS_LOG(INFO) << " Get output " << tensor.Name() << " statistics info.";
@@ -549,7 +585,7 @@ void DebugInfoManager::PrintQuantParam() {
       std::cout << quant_param.node_type << ",";
       std::cout << quant_param.tensor_name << ",";
       std::cout << quant_param.element_num << ",";
-      for (auto dim : quant_param.dims) {
+      for (auto &dim : quant_param.dims) {
         std::cout << dim << " ";
       }
       std::cout << ",";
@@ -581,7 +617,7 @@ int DebugInfoManager::SaveQuantParam(const std::string &file_path) {
       out_file << quant_param.node_type << ",";
       out_file << quant_param.tensor_name << ",";
       out_file << quant_param.element_num << ",";
-      for (auto dim : quant_param.dims) {
+      for (auto &dim : quant_param.dims) {
         out_file << dim << " ";
       }
       out_file << ",";
@@ -625,7 +661,10 @@ int DebugInfoManager::GetClipAndCos(const quant::DebugMode &debug_mode) {
 int DebugInfoManager::GetOutputInfo() {
   std::vector<QuantDebugInfo> output_info;
   for (auto iter = compared_info_.begin(); iter != compared_info_.end(); ++iter) {
-    if (origin_outputs_.find(iter->tensor_name) != origin_outputs_.end() && iter->primary_key.in_out_flag == OUTPUT) {
+    // subgraph isolation by appending "_duplicate" to output tensor
+    std::string delimiter = "_duplicate";
+    std::vector<std::string> tensor_names = SplitStringToVector(iter->tensor_name, delimiter);
+    if (origin_outputs_.find(tensor_names[0]) != origin_outputs_.end() && iter->primary_key.in_out_flag == OUTPUT) {
       MS_LOG(INFO) << "output tensor name: " << iter->tensor_name << " data_type_flag: " << iter->data_type_flag;
       output_info.push_back(*iter);
     }
@@ -661,11 +700,11 @@ int DebugInfoManager::SaveOutputInfo(const std::string &file_path) {
 
 int DebugInfoManager::StatisticsDataPerRound(
   const std::shared_ptr<mindspore::Model> &origin, const std::shared_ptr<mindspore::Model> &quant,
-  const std::map<std::string, OpParameter *> &op_parameters, const converter::Flags &config,
+  const std::map<std::string, OpParameter *> &op_parameters, const std::shared_ptr<ConverterPara> &param,
   const std::map<std::string, mindspore::schema::Tensor *> &origin_input_tensor_map,
   const std::map<std::string, mindspore::schema::Tensor *> &quant_input_tensor_map, const int &round) {
   int ret;
-  auto data_preprocess = config.dataPreProcessParam;
+  auto data_preprocess = param->dataPreProcessParam;
   for (auto tensor : origin->GetInputs()) {
     if (data_preprocess.calibrate_size > 0) {
       ret = preprocess::PreProcess(data_preprocess, tensor.Name(), round, &tensor);
@@ -679,8 +718,8 @@ int DebugInfoManager::StatisticsDataPerRound(
   }
   std::cout << "Statistics the original data distribution. Round " << round << std::endl;
   auto origin_before_callBack =
-    GetBeforeCallBack(origin_input_tensor_map, op_parameters, true, config.commonQuantParam.debug_mode);
-  auto origin_after_callBack = GetAfterCallBack(op_parameters, true, config.commonQuantParam.debug_mode);
+    GetBeforeCallBack(origin_input_tensor_map, op_parameters, true, param->commonQuantParam.debug_mode);
+  auto origin_after_callBack = GetAfterCallBack(op_parameters, true, param->commonQuantParam.debug_mode);
   auto origin_outputs = origin->GetOutputs();
   auto status = origin->Predict(origin->GetInputs(), &origin_outputs, origin_before_callBack, origin_after_callBack);
   if (status != kSuccess) {
@@ -690,9 +729,9 @@ int DebugInfoManager::StatisticsDataPerRound(
 
   std::cout << "Statistics the quant data distribution. Round " << round << std::endl;
   auto quant_before_callBack =
-    GetBeforeCallBack(quant_input_tensor_map, op_parameters, false, config.commonQuantParam.debug_mode);
-  auto quant_after_callBack = GetAfterCallBack(op_parameters, false, config.commonQuantParam.debug_mode);
-  for (auto tensor : quant->GetInputs()) {
+    GetBeforeCallBack(quant_input_tensor_map, op_parameters, false, param->commonQuantParam.debug_mode);
+  auto quant_after_callBack = GetAfterCallBack(op_parameters, false, param->commonQuantParam.debug_mode);
+  for (auto &tensor : quant->GetInputs()) {
     auto tensor_data = tensor.MutableData();
     CHECK_NULL_RETURN(tensor_data);
     ret = memcpy_s(tensor_data, tensor.DataSize(), origin->GetInputByTensorName(tensor.Name()).Data().get(),
@@ -711,51 +750,67 @@ int DebugInfoManager::StatisticsDataPerRound(
   return RET_OK;
 }
 
+void DebugInfoManager::CollectQuantParam(const mindspore::lite::LiteModel &quant_lite_model) {
+  for (auto &node : quant_lite_model.graph_.all_nodes_) {
+    for (auto &index : node->input_indices_) {
+      auto tensor = quant_lite_model.graph_.all_tensors_[index];
+      AddQuantParamExtend(node, tensor);
+    }
+    for (auto &index : node->output_indices_) {
+      auto tensor = quant_lite_model.graph_.all_tensors_[index];
+      AddQuantParamExtend(node, tensor);
+    }
+  }
+}
+
 std::string DebugInfoManager::CreateFilePath(const std::string &dir_path, const std::string &file_name) {
   auto real_path = RealPath(dir_path.c_str());
-  std::string file_path{};
-#ifdef _WIN32
-  file_path = real_path + "\\" + file_name;
-#else
-  file_path = real_path + "/" + file_name;
-#endif
+  std::string file_path = real_path + FILE_SEPARATOR + file_name;
   return file_path;
 }
 
 int DebugInfoManager::CompareOriginWithQuant(const std::shared_ptr<mindspore::Model> &origin,
                                              const std::shared_ptr<mindspore::Model> &quant,
                                              const std::map<std::string, OpParameter *> &op_parameters,
-                                             const converter::Flags &config,
+                                             const std::shared_ptr<ConverterPara> &param,
                                              const mindspore::lite::LiteModel &origin_lite_model,
                                              const mindspore::lite::LiteModel &quant_lite_model) {
   auto begin = GetTimeUs();
+  CollectQuantParam(quant_lite_model);
+  std::string file_name = "quant_param.csv";
+  auto quant_param_save_path = CreateFilePath(param->commonQuantParam.debug_info_save_path, file_name);
+  auto ret = SaveQuantParam(quant_param_save_path);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Failed to save quant param to " + quant_param_save_path;
+    return ret;
+  }
+
   auto origin_input_tensor_map = ParseInputTensors(origin_lite_model);
   auto quant_input_tensor_map = ParseInputTensors(quant_lite_model);
-  for (auto tensor : origin->GetOutputs()) {
+  for (auto &tensor : origin->GetOutputs()) {
     origin_outputs_[tensor.Name()] = tensor;
   }
-  int ret;
-  auto data_preprocess = config.dataPreProcessParam;
+  auto data_preprocess = param->dataPreProcessParam;
   // When the calibration data set does not exist, use 1 round of random numbers for comparison
   int rounds = data_preprocess.calibrate_size > 0 ? data_preprocess.calibrate_size : 1;
   for (int round = 0; round < rounds; round++) {
-    ret = StatisticsDataPerRound(origin, quant, op_parameters, config, origin_input_tensor_map, quant_input_tensor_map,
+    ret = StatisticsDataPerRound(origin, quant, op_parameters, param, origin_input_tensor_map, quant_input_tensor_map,
                                  round);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Statistics Data failed for round: " << round;
       FreeBuffer();
       return RET_ERROR;
     }
-    ret = GetClipAndCos(config.commonQuantParam.debug_mode);
+    ret = GetClipAndCos(param->commonQuantParam.debug_mode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Get clip and cos failed.";
       FreeBuffer();
       return ret;
     }
     GetOutputInfo();
-    if (config.commonQuantParam.debug_mode == quant::DETAIL) {
-      auto file_name = "round_" + std::to_string(round) + ".csv";
-      auto file_path = CreateFilePath(config.commonQuantParam.debug_info_save_path, file_name);
+    if (param->commonQuantParam.debug_mode == quant::DETAIL) {
+      file_name = "round_" + std::to_string(round) + ".csv";
+      auto file_path = CreateFilePath(param->commonQuantParam.debug_info_save_path, file_name);
       ret = SaveInfo(file_path);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Failed to save debug info to " + file_path;
@@ -764,19 +819,10 @@ int DebugInfoManager::CompareOriginWithQuant(const std::shared_ptr<mindspore::Mo
       }
     }
     FreeBuffer();
-    save_flag_ = false;
   }
 
-  auto file_name = "quant_param.csv";
-  auto quant_param_save_path = CreateFilePath(config.commonQuantParam.debug_info_save_path, file_name);
-  ret = SaveQuantParam(quant_param_save_path);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Failed to save quant param to " + quant_param_save_path;
-    return ret;
-  }
-
-  file_name = "output_param.csv";
-  auto output_param_save_path = CreateFilePath(config.commonQuantParam.debug_info_save_path, file_name);
+  file_name = "output_summary.csv";
+  auto output_param_save_path = CreateFilePath(param->commonQuantParam.debug_info_save_path, file_name);
   ret = SaveOutputInfo(output_param_save_path);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed to save output param to " + output_param_save_path;

@@ -39,6 +39,15 @@ using mindspore::kernel::Address;
 using mindspore::kernel::KernelLaunchInfo;
 using mindspore::tensor::TensorPtr;
 
+struct InputDataInfo {
+  InputDataInfo(const std::string &format, const ShapeVector &shape, size_t size, TypeId type_id)
+      : format_(format), shape_(shape), size_(size), type_id_(type_id) {}
+  std::string format_;
+  ShapeVector shape_;
+  size_t size_;
+  TypeId type_id_;
+};
+
 // The kernel actor is used to receive the device tensors and control info to luanch kernel.
 // The processing flow is RunOpData/RunOpControl -> CheckRunningCondition -> SendMemoryAllocReq
 // -> OnMemoryAllocFinish -> LaunchKernel -> SendMemoryFreeReq -> SendOutput.
@@ -50,9 +59,9 @@ class KernelActor : public DebugAwareActor {
               const std::set<size_t> &modifiable_ref_output_indexes,
               const KernelTransformType &type = KernelTransformType::kKernelActor)
       : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid),
-        kernel_info_(nullptr),
         kernel_(kernel),
         is_dynamic_shape_(false),
+        kernel_info_(nullptr),
         real_input_num_(0),
         strategy_(strategy),
         modifiable_ref_input_indexes_(modifiable_ref_input_indexes),
@@ -60,10 +69,6 @@ class KernelActor : public DebugAwareActor {
     (void)device_contexts_.emplace_back(device_context);
   }
   ~KernelActor() override = default;
-
-  // The kernel actor run when receive the input control and input tensors, used in step mode.
-  void RunOpControlWithInputTensor(AID *const input_control, OpContext<DeviceTensor> *const context,
-                                   const std::vector<TensorPtr> *input_tensors);
 
   // The memory related operation interface.
   void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
@@ -86,6 +91,9 @@ class KernelActor : public DebugAwareActor {
   void Run(OpContext<DeviceTensor> *const context) override;
   void SendRecorderInfo(OpContext<DeviceTensor> *const context) const override;
 
+  // The info of kernel.
+  CNodePtr kernel_;
+  bool is_dynamic_shape_;
   KernelInfo *kernel_info_;
   // The kernel launch info is fetched by the device tensors.
   KernelLaunchInfo launch_info_;
@@ -110,10 +118,6 @@ class KernelActor : public DebugAwareActor {
   // Back refresh the dynamic device tensor stores that have been triggered copy.
   void RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context);
 
-  // The info of kernel.
-  CNodePtr kernel_;
-  bool is_dynamic_shape_;
-
   // The real input number of kernel launch.
   size_t real_input_num_;
 
@@ -129,8 +133,8 @@ class KernelActor : public DebugAwareActor {
   // The received input device type and format may be different from the formal parameter in the control flow scenarios,
   // so it needs to be copied from the input data to real data that kernel launch needs.
   std::vector<DeviceTensorPtr> copy_input_device_tensors_;
-  // Real data info <format, host_shape> that kernel launch needs, used to check the consistency of received input data.
-  std::vector<std::pair<std::string, ShapeVector>> real_input_data_infos_;
+  // Real data info that kernel launch needs, used to check the consistency of received input data.
+  std::vector<std::shared_ptr<InputDataInfo>> real_input_data_infos_;
 
   // The device tensors for memory alloc and free.
   // output + workspace

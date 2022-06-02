@@ -21,6 +21,8 @@
 
 namespace mindspore {
 namespace trans {
+auto SHP_ANY = abstract::Shape::SHP_ANY;
+
 const int b1 = 1;
 const int b2 = 2;
 const int b4 = 4;
@@ -46,7 +48,15 @@ const size_t fz_n0 = 1;
 const size_t fz_ni = 2;
 const size_t fz_c0 = 3;
 bool HasShapeDynamic(const ShapeVector &shape_list) {
-  return std::any_of(shape_list.begin(), shape_list.end(), [](int64_t v) { return v == abstract::Shape::SHP_ANY; });
+  return std::any_of(shape_list.begin(), shape_list.end(), [](int64_t v) { return v == SHP_ANY; });
+}
+
+inline int64_t CalMaxShape(int64_t ori_val, int64_t new_val) {
+  if (ori_val < 0) {
+    return SHP_ANY;
+  }
+
+  return new_val;
 }
 
 template <typename T>
@@ -99,7 +109,7 @@ int64_t GetCubeSizeByType(const TypeId &data_type) {
   return kCube16;
 }
 
-RangePair PaddingRangeTo5D(const RangePair &ori_range) {
+RangePair PaddingRangeTo5dDefault(const RangePair &ori_range) {
   RangePair dst_range(kNcdhw, std::pair<int64_t, int64_t>(1, 1));
   switch (ori_range.size()) {
     case N_ncdhw:
@@ -128,7 +138,21 @@ RangePair PaddingRangeTo5D(const RangePair &ori_range) {
   return dst_range;
 }
 
-RangePair PaddingRangeTo4D(const RangePair &ori_range) {
+RangePair PaddingRangeTo5D(const RangePair &ori_range, const std::string &padding_str = {""}) {
+  std::vector<Axis5D> padding_axis;
+  StringToAxisVector5D(padding_str, &padding_axis);
+  if (padding_axis.empty() || ori_range.size() != padding_axis.size()) {
+    return PaddingRangeTo5dDefault(ori_range);
+  }
+
+  RangePair dst_range(kNcdhw, std::pair<int64_t, int64_t>(1, 1));
+  for (size_t index = 0; index < padding_axis.size(); index++) {
+    dst_range[padding_axis[index]] = ori_range[index];
+  }
+  return dst_range;
+}
+
+RangePair PaddingRangeTo4dDefault(const RangePair &ori_range) {
   RangePair dst_range(kNchwDims, std::pair<int64_t, int64_t>(1, 1));
   switch (ori_range.size()) {
     case kN:
@@ -150,6 +174,20 @@ RangePair PaddingRangeTo4D(const RangePair &ori_range) {
       break;
     default:
       MS_LOG(EXCEPTION) << "Unexpected range size: " << ori_range.size();
+  }
+  return dst_range;
+}
+
+RangePair PaddingRangeTo4D(const RangePair &ori_range, const std::string &padding_str = {""}) {
+  std::vector<Axis> padding_axis;
+  StringToAxisVector4D(padding_str, &padding_axis);
+  if (padding_axis.empty() || ori_range.size() != padding_axis.size()) {
+    return PaddingRangeTo4dDefault(ori_range);
+  }
+
+  RangePair dst_range(kNchwDims, std::pair<int64_t, int64_t>(1, 1));
+  for (size_t index = 0; index < padding_axis.size(); index++) {
+    dst_range[padding_axis[index]] = ori_range[index];
   }
   return dst_range;
 }
@@ -237,7 +275,17 @@ ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
       MS_LOG(EXCEPTION) << " The node[ " << node->DebugString() << "]'s cannot convert ";
     }
     auto shape_temp = tensor->shape();
-    (void)std::transform(shape_temp.begin(), shape_temp.end(), std::back_inserter(host_shape), LongToSize);
+    if (AnfUtils::IsShapeDynamic(shape_temp)) {
+      auto base_shape = tensor->base_shape_ptr();
+      MS_EXCEPTION_IF_NULL(base_shape);
+      if (base_shape->cast<abstract::ShapePtr>() == nullptr) {
+        MS_LOG(EXCEPTION) << "Tensor with dynamic shape should be ShapePtr type.";
+      }
+      host_shape = AnfUtils::TransShapeToSizet(base_shape->cast<abstract::ShapePtr>());
+    } else {
+      (void)std::transform(shape_temp.begin(), shape_temp.end(), std::back_inserter(host_shape), LongToSize);
+    }
+
     if (host_shape.empty()) {
       host_shape.push_back(1);
     }
@@ -1729,7 +1777,8 @@ int64_t FormatTransfer::Common4DCheck(const FormatArgs &args) {
 }
 
 // ########################  RANGE TRANS ########################
-RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type) {
+RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type,
+                                           const std::string &padding_str) {
   const std::set<std::string> no_need_change = {kOpFormat_ND, kOpFormat_DEFAULT, kOpFormat_NCHW, kOpFormat_NCDHW};
   using RangeTransfer = std::function<RangePair(const RangePair &, const TypeId &)>;
   const std::map<std::string, RangeTransfer> format_range_map = {{kOpFormat_NHWC, NHWCRange},
@@ -1754,11 +1803,11 @@ RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std
   auto temp_range = ori_range;
   if (ori_range.size() < kDim4 && k3DFormatSet.find(format) == k3DFormatSet.end()) {
     MS_LOG(DEBUG) << "A special format:" << format << " with a range size less than 4, so padding the range firstly";
-    temp_range = PaddingRangeTo4D(ori_range);
+    temp_range = PaddingRangeTo4D(ori_range, padding_str);
   }
   if (ori_range.size() < kDim5 && k3DFormatSet.find(format) != k3DFormatSet.end()) {
     MS_LOG(DEBUG) << "A special format:" << format << " with a range size less than 5, so padding the range firstly";
-    temp_range = PaddingRangeTo5D(ori_range);
+    temp_range = PaddingRangeTo5D(ori_range, padding_str);
   }
   auto iter = format_range_map.find(format);
   if (iter == format_range_map.end()) {
@@ -1789,7 +1838,8 @@ RangePair ShapeRangeTransfer::HWCNRange(const RangePair &ori_range, const TypeId
 RangePair ShapeRangeTransfer::NC1HWC04Range(const RangePair &ori_range, const TypeId &) {
   RangePair dst_range;
   const std::pair<int64_t, int64_t> c0 = {k4, k4};
-  const std::pair<int64_t, int64_t> c1 = {(ori_range[kC].first + k4 - 1) / k4, (ori_range[kC].second + k4 - 1) / k4};
+  auto tmp_max = CalMaxShape(ori_range[kC].second, (ori_range[kC].second + k4 - 1) / k4);
+  const std::pair<int64_t, int64_t> c1 = {(ori_range[kC].first + k4 - 1) / k4, tmp_max};
   dst_range.push_back(ori_range[kN]);
   dst_range.push_back(c1);
   dst_range.push_back(ori_range[kH]);
@@ -1802,11 +1852,14 @@ RangePair ShapeRangeTransfer::FRAC_ZC04Range(const RangePair &ori_range, const T
   RangePair dst_range;
   const std::pair<int64_t, int64_t> c0 = {k4, k4};
   const std::pair<int64_t, int64_t> c16 = {kNiSize, kNiSize};
+
+  auto tmp_max = CalMaxShape(c0.second * ori_range[kH].second * ori_range[kW].second,
+                             (c0.second * ori_range[kH].second * ori_range[kW].second + kNiSize - 1) / kNiSize);
   const std::pair<int64_t, int64_t> first_dim = {
-    (c0.first * ori_range[kH].first * ori_range[kW].first + kNiSize - 1) / kNiSize,
-    (c0.second * ori_range[kH].second * ori_range[kW].second + kNiSize - 1) / kNiSize};
-  const std::pair<int64_t, int64_t> no = {(ori_range[kN].first + kNiSize - 1) / kNiSize,
-                                          (ori_range[kN].second + kNiSize - 1) / kNiSize};
+    (c0.first * ori_range[kH].first * ori_range[kW].first + kNiSize - 1) / kNiSize, tmp_max};
+
+  tmp_max = CalMaxShape(ori_range[kN].second, (ori_range[kN].second + kNiSize - 1) / kNiSize);
+  const std::pair<int64_t, int64_t> no = {(ori_range[kN].first + kNiSize - 1) / kNiSize, tmp_max};
   dst_range.push_back(first_dim);
   dst_range.push_back(no);
   dst_range.push_back(c16);
@@ -1818,13 +1871,20 @@ RangePair ShapeRangeTransfer::FRAC_ZRange(const RangePair &ori_range, const Type
   RangePair dst_range;
   auto cube = GetCubeSizeByType(type);
   const std::pair<int64_t, int64_t> c0 = {cube, cube};
-  const std::pair<int64_t, int64_t> cout16 = {((ori_range[kN].first + kNiSize - 1) / kNiSize) * kNiSize,
-                                              ((ori_range[kN].second + kNiSize - 1) / kNiSize) * kNiSize};
-  const std::pair<int64_t, int64_t> cin16 = {((ori_range[kC].first + cube - 1) / cube) * cube,
-                                             ((ori_range[kC].second + cube - 1) / cube) * cube};
-  const std::pair<int64_t, int64_t> r0 = {ori_range[kH].first * ori_range[kW].first * cin16.first / cube,
-                                          ori_range[kH].second * ori_range[kW].second * cin16.second / cube};
-  const std::pair<int64_t, int64_t> r1 = {cout16.first / kNiSize, cout16.second / kNiSize};
+
+  auto tmp_max = CalMaxShape(ori_range[kN].second, ((ori_range[kN].second + kNiSize - 1) / kNiSize) * kNiSize);
+
+  const std::pair<int64_t, int64_t> cout16 = {((ori_range[kN].first + kNiSize - 1) / kNiSize) * kNiSize, tmp_max};
+
+  tmp_max = CalMaxShape(ori_range[kC].second, ((ori_range[kC].second + cube - 1) / cube) * cube);
+  const std::pair<int64_t, int64_t> cin16 = {((ori_range[kC].first + cube - 1) / cube) * cube, tmp_max};
+
+  tmp_max = CalMaxShape(ori_range[kH].second * ori_range[kW].second * cin16.second,
+                        ori_range[kH].second * ori_range[kW].second * cin16.second / cube);
+  const std::pair<int64_t, int64_t> r0 = {ori_range[kH].first * ori_range[kW].first * cin16.first / cube, tmp_max};
+
+  tmp_max = CalMaxShape(cin16.second, cout16.second / kNiSize);
+  const std::pair<int64_t, int64_t> r1 = {cout16.first / kNiSize, tmp_max};
   const std::pair<int64_t, int64_t> co = {kNiSize, kNiSize};
   dst_range.push_back(r0);
   dst_range.push_back(r1);
@@ -1859,8 +1919,8 @@ RangePair ShapeRangeTransfer::NC1HWC0Range(const RangePair &ori_range, const Typ
   RangePair dst_range;
   auto cube = GetCubeSizeByType(type);
   const std::pair<int64_t, int64_t> c0 = {cube, cube};
-  const std::pair<int64_t, int64_t> c1 = {(ori_range[kC].first + cube - 1) / cube,
-                                          (ori_range[kC].second + cube - 1) / cube};
+  auto tmp_max = CalMaxShape(ori_range[kC].second, (ori_range[kC].second + cube - 1) / cube);
+  const std::pair<int64_t, int64_t> c1 = {(ori_range[kC].first + cube - 1) / cube, tmp_max};
   dst_range.push_back(ori_range[kN]);
   dst_range.push_back(c1);
   dst_range.push_back(ori_range[kH]);
@@ -1873,13 +1933,19 @@ RangePair ShapeRangeTransfer::FRAC_ZN_LSTMRange(const RangePair &ori_range, cons
   RangePair dst_range;
   const std::pair<int64_t, int64_t> c0 = {k4, k4};
   const std::pair<int64_t, int64_t> c16 = {k4, k4};
-  const std::pair<int64_t, int64_t> h = {ori_range[kN].first / c0.first, ori_range[kN].second / c0.second};
-  const std::pair<int64_t, int64_t> i = {ori_range[kC].first - h.first, ori_range[kC].second - h.second};
-  const std::pair<int64_t, int64_t> first_dim = {
-    (i.first + kCube16 - 1) / kCube16 + (h.first + kCube16 - 1) / kCube16,
-    (i.second + kCube16 - 1) / kCube16 + (h.second + kCube16 - 1) / kCube16};
-  const std::pair<int64_t, int64_t> second = {c0.first * ((h.first + kCube16 - 1) / kCube16),
-                                              c0.second * ((h.second + kCube16 - 1) / kCube16)};
+
+  auto tmp_max = CalMaxShape(ori_range[kN].second, ori_range[kN].second / c0.second);
+  const std::pair<int64_t, int64_t> h = {ori_range[kN].first / c0.first, tmp_max};
+
+  tmp_max = CalMaxShape(ori_range[kC].second * h.second, ori_range[kC].second - h.second);
+  const std::pair<int64_t, int64_t> i = {ori_range[kC].first - h.first, tmp_max};
+
+  tmp_max = CalMaxShape(i.second * h.second, (i.second + kCube16 - 1) / kCube16 + (h.second + kCube16 - 1) / kCube16);
+  const std::pair<int64_t, int64_t> first_dim = {(i.first + kCube16 - 1) / kCube16 + (h.first + kCube16 - 1) / kCube16,
+                                                 tmp_max};
+
+  tmp_max = CalMaxShape(h.second, c0.second * ((h.second + kCube16 - 1) / kCube16));
+  const std::pair<int64_t, int64_t> second = {c0.first * ((h.first + kCube16 - 1) / kCube16), tmp_max};
   dst_range.push_back(first_dim);
   dst_range.push_back(second);
   dst_range.push_back(c16);
@@ -1891,8 +1957,8 @@ RangePair ShapeRangeTransfer::NDC1HWC0Range(const RangePair &ori_range, const Ty
   RangePair dst_range;
   auto cube = GetCubeSizeByType(type);
   const std::pair<int64_t, int64_t> c0 = {cube, cube};
-  const std::pair<int64_t, int64_t> c1 = {(ori_range[C_ncdhw].first + cube - 1) / cube,
-                                          (ori_range[C_ncdhw].second + cube - 1) / cube};
+  auto tmp_max = CalMaxShape(ori_range[C_ncdhw].second, (ori_range[C_ncdhw].second + cube - 1) / cube);
+  const std::pair<int64_t, int64_t> c1 = {(ori_range[C_ncdhw].first + cube - 1) / cube, tmp_max};
   dst_range.push_back(ori_range[N_ncdhw]);
   dst_range.push_back(ori_range[D_ncdhw]);
   dst_range.push_back(c1);
@@ -1906,7 +1972,8 @@ RangePair ShapeRangeTransfer::C1HWNCOC0Range(const RangePair &ori_range, const T
   RangePair dst_range;
   auto cube = GetCubeSizeByType(type);
   const std::pair<int64_t, int64_t> c0 = {cube, cube};
-  const std::pair<int64_t, int64_t> r1 = {(ori_range[kC].first - 1) / cube + 1, (ori_range[kC].second - 1) / cube + 1};
+  auto tmp_max = CalMaxShape(ori_range[kC].second, (ori_range[kC].second - 1) / cube + 1);
+  const std::pair<int64_t, int64_t> r1 = {(ori_range[kC].first - 1) / cube + 1, tmp_max};
   dst_range.push_back(r1);
   dst_range.push_back(ori_range[kH]);
   dst_range.push_back(ori_range[kW]);
@@ -1920,12 +1987,16 @@ RangePair ShapeRangeTransfer::FRAC_Z_3DRange(const RangePair &ori_range, const T
   RangePair dst_range;
   auto cube = GetCubeSizeByType(type);
   const std::pair<int64_t, int64_t> c0 = {cube, cube};
-  const std::pair<int64_t, int64_t> c1 = {(ori_range[C_ncdhw].first + cube - 1) / cube,
-                                          (ori_range[C_ncdhw].second + cube - 1) / cube};
-  const std::pair<int64_t, int64_t> n1 = {(ori_range[N_ncdhw].first + kNiSize - 1) / kNiSize,
-                                          (ori_range[N_ncdhw].second + kNiSize - 1) / kNiSize};
+  auto tmp_max = CalMaxShape(ori_range[C_ncdhw].second, (ori_range[C_ncdhw].second + cube - 1) / cube);
+  const std::pair<int64_t, int64_t> c1 = {(ori_range[C_ncdhw].first + cube - 1) / cube, tmp_max};
+
+  tmp_max = CalMaxShape(ori_range[N_ncdhw].second, (ori_range[N_ncdhw].second + kNiSize - 1) / kNiSize);
+  const std::pair<int64_t, int64_t> n1 = {(ori_range[N_ncdhw].first + kNiSize - 1) / kNiSize, tmp_max};
+
   const int64_t r1_0 = ori_range[D_ncdhw].first * c1.first * ori_range[H_ncdhw].first * ori_range[W_ncdhw].first;
-  const int64_t r1_1 = ori_range[D_ncdhw].second * c1.second * ori_range[H_ncdhw].second * ori_range[W_ncdhw].second;
+  const int64_t r1_1 =
+    CalMaxShape(ori_range[D_ncdhw].second * c1.second * ori_range[H_ncdhw].second * ori_range[W_ncdhw].second,
+                ori_range[D_ncdhw].second * c1.second * ori_range[H_ncdhw].second * ori_range[W_ncdhw].second);
   const std::pair<int64_t, int64_t> r1 = {r1_0, r1_1};
   dst_range.push_back(r1);
   dst_range.push_back(n1);

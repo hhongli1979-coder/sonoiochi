@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_PARTIAL_FUSION_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_PARTIAL_FUSION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_PARTIAL_FUSION_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_PARTIAL_FUSION_H_
 
 #include <vector>
 #include "src/tensor.h"
-#include "src/kernel_exec.h"
+#include "src/runtime/kernel_exec.h"
 
 // this file is going to be removed when move create actor before schedule.
 namespace mindspore::kernel {
@@ -39,4 +39,4 @@ class PartialFusionKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_PARTIAL_FUSION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_PARTIAL_FUSION_H_

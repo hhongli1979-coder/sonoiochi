@@ -222,6 +222,71 @@ AbstractBasePtr InferImplUnique(const AnalysisEnginePtr &, const PrimitivePtr &p
   return std::make_shared<AbstractTuple>(elements);
 }
 
+AbstractBasePtr InferImplUniqueConsecutive(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  // Infer output tensor.
+  auto shape = input->shape();
+  MS_EXCEPTION_IF_NULL(shape);
+  ShapeVector out_shape = {Shape::SHP_ANY};
+  ShapeVector min_shape = {1};
+  ShapeVector max_shape = shape->max_shape();
+  if (max_shape.empty()) {
+    max_shape = shape->shape();
+  }
+  auto out =
+    std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(out_shape, min_shape, max_shape));
+  AbstractBasePtrList elements = {out};
+
+  // Currently we choose the same data type as input for the idx.
+  TypePtr idx_type = kInt32;
+  MS_EXCEPTION_IF_NULL(input->element());
+  MS_EXCEPTION_IF_NULL(input->element()->GetTypeTrack());
+  if (input->element()->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+    idx_type = kInt64;
+  }
+  // Check return_idx.
+  auto attr_idx = primitive->GetAttr("return_idx");
+  if (attr_idx == nullptr) {
+    MS_LOG(EXCEPTION) << "The attr(return_idx) of operator(" << op_name << ") not exist";
+  }
+  bool return_idx = GetValue<bool>(attr_idx);
+  if (return_idx) {
+    ShapeVector idx_shape = shape->shape();
+    ShapeVector idx_min_shape = shape->min_shape();
+    if (idx_min_shape.empty()) {
+      idx_min_shape = shape->shape();
+    }
+    ShapeVector idx_max_shape = shape->max_shape();
+    if (idx_max_shape.empty()) {
+      idx_max_shape = shape->shape();
+    }
+    auto idx = std::make_shared<AbstractTensor>(idx_type, idx_shape);
+    idx->set_shape(std::make_shared<Shape>(idx_shape, idx_min_shape, idx_max_shape));
+    (void)elements.emplace_back(idx);
+  } else {
+    ShapeVector idx_shape = {0};
+    (void)elements.emplace_back(std::make_shared<AbstractTensor>(idx_type, idx_shape));
+  }
+
+  // Check return_counts.
+  auto attr_counts = primitive->GetAttr("return_counts");
+  if (attr_counts == nullptr) {
+    MS_LOG(EXCEPTION) << "The attr(attr_counts) of operator(" << op_name << ") not exist";
+  }
+  bool return_counts = GetValue<bool>(attr_counts);
+  if (return_counts) {
+    auto counts = std::make_shared<AbstractTensor>(idx_type, std::make_shared<Shape>(out_shape, min_shape, max_shape));
+    (void)elements.emplace_back(counts);
+  } else {
+    ShapeVector counts_shape = {0};
+    (void)elements.emplace_back(std::make_shared<AbstractTensor>(idx_type, counts_shape));
+  }
+  return std::make_shared<AbstractTuple>(elements);
+}
+
 AbstractBasePtr InferImplPadAndShift(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
   // inputs: a 1-d Tensor
@@ -819,6 +884,12 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
+  // padding_axis_value is for the condition that the number of -1 in shape > 1, , but just paddingshape
+  std::vector<int> padding_axis_value;
+  ValuePtr padding_axis = primitive->GetAttr("reshape_padding_axis");
+  if (padding_axis != nullptr) {
+    padding_axis_value = GetValue<std::vector<int>>(padding_axis);
+  }
 
   ShapeVector shape = GetShape(primitive, args_spec_list, op_name);
   ShapeVector x_shape = x->shape()->shape();
@@ -848,25 +919,34 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
 
   auto it_first = find(shape.begin(), shape.end(), -1);
   if (it_first != shape.end()) {
-    auto it_second = find(it_first + 1, shape.end(), -1);
-    if (it_second != shape.end()) {
-      MS_LOG(EXCEPTION) << "At most one component of input shape can be -1, but got " << shape;
-    }
-    auto index = LongToSize(std::distance(shape.begin(), it_first));
-    int64_t infer_value = x_num;
-    int64_t infer_min_value = x_min_num;
-    int64_t infer_max_value = x_max_num;
-    for (size_t i = 0; i < shape.size(); ++i) {
-      int64_t value = shape[i];
-      if (value != -1 && value != 0) {
-        infer_value = infer_value / value;
-        infer_min_value = infer_min_value / value;
-        infer_max_value = infer_max_value / value;
+    if (!padding_axis_value.empty()) {
+      // the condition that the number of -1 in shape is > 1, but just paddingshape
+      for (size_t index = 0; index < padding_axis_value.size(); ++index) {
+        shape[padding_axis_value[index]] = x_shape[index];
+        min_shape[padding_axis_value[index]] = x_min_shape[index];
+        max_shape[padding_axis_value[index]] = x_max_shape[index];
       }
+    } else {
+      auto it_second = find(it_first + 1, shape.end(), -1);
+      if (it_second != shape.end()) {
+        MS_LOG(EXCEPTION) << "At most one component of input shape can be -1, but got " << shape;
+      }
+      auto index = LongToSize(std::distance(shape.begin(), it_first));
+      int64_t infer_value = x_num;
+      int64_t infer_min_value = x_min_num;
+      int64_t infer_max_value = x_max_num;
+      for (size_t i = 0; i < shape.size(); ++i) {
+        int64_t value = shape[i];
+        if (value != -1 && value != 0) {
+          infer_value = infer_value / value;
+          infer_min_value = infer_min_value / value;
+          infer_max_value = infer_max_value / value;
+        }
+      }
+      shape[index] = infer_value;
+      min_shape[index] = infer_min_value;
+      max_shape[index] = infer_max_value;
     }
-    shape[index] = infer_value;
-    min_shape[index] = infer_min_value;
-    max_shape[index] = infer_max_value;
   }
 
   int64_t shape_num = 1;
@@ -1103,6 +1183,62 @@ AbstractBasePtr InferImplConcat(const AnalysisEnginePtr &, const PrimitivePtr &p
   return ret;
 }
 
+// Helper struct for FlattenConcat infer.
+struct ChunkInfo {
+  size_t bytes{0};  // number of bytes.
+  size_t size{0};   // number of elements.
+};
+
+using ChunkMap = std::map<TypeId, std::vector<ChunkInfo>>;
+
+// Group inputs by data type and fusion size.
+static ChunkMap GroupingAbstractTensors(const AbstractBasePtrList &elements, size_t fusion_size,
+                                        const std::string &prim_name) {
+  ChunkMap chunk_map;
+  for (auto &element : elements) {
+    auto abs_tensor = dyn_cast<abstract::AbstractTensor>(element);
+    if (abs_tensor == nullptr) {
+      MS_LOG(EXCEPTION) << "The input element for '" << prim_name << "' should be Tensor, but got "
+                        << element->type_name() << ".";
+    }
+    // Calculate data size (number of elements) by shape.
+    auto base_shape = abs_tensor->BuildShape();
+    MS_EXCEPTION_IF_NULL(base_shape);
+    auto shape = base_shape->cast<ShapePtr>();
+    if (shape == nullptr) {
+      MS_LOG(EXCEPTION) << "The input tensors for '" << prim_name << "' should have shape, but got "
+                        << base_shape->ToString() << ".";
+    }
+    auto data_size = SizeOf(shape->shape());
+    if (data_size == 0) {
+      MS_LOG(EXCEPTION) << "The input tensors for '" << prim_name << "'should have static shape, but got "
+                        << shape->ToString() << ".";
+    }
+    // Find data type from the AbstractTensor.
+    const auto &element_abs = abs_tensor->element();
+    MS_EXCEPTION_IF_NULL(element_abs);
+    auto dtype = element_abs->BuildType();
+    MS_EXCEPTION_IF_NULL(dtype);
+    const auto type_id = dtype->type_id();
+    const auto data_bytes = data_size * abstract::TypeIdSize(type_id);
+    if (fusion_size != 0 && fusion_size < data_bytes) {
+      MS_LOG(EXCEPTION) << "Fusion size " << fusion_size << " is too small for a tensor size " << data_bytes << ".";
+    }
+    // Group them by data type and fusion size.
+    auto &chunks = chunk_map[type_id];
+    if (chunks.empty()) {
+      (void)chunks.emplace_back();
+    }
+    if (fusion_size != 0 && chunks.back().bytes + data_bytes > fusion_size) {
+      (void)chunks.emplace_back();
+    }
+    auto &chunk = chunks.back();
+    chunk.bytes += data_bytes;
+    chunk.size += data_size;
+  }
+  return chunk_map;
+}
+
 AbstractBasePtr InferImplFlattenConcat(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   CheckArgsSize(primitive->name(), args_spec_list, 1);
@@ -1111,42 +1247,20 @@ AbstractBasePtr InferImplFlattenConcat(const AnalysisEnginePtr &, const Primitiv
     MS_LOG(EXCEPTION) << "The input for '" << primitive->name() << "' should be tuple or list, but got "
                       << args_spec_list[0]->type_name();
   }
-  // Group inputs by data type and calculate their chunk sizes.
-  std::map<TypeId, size_t> chunks;
-  for (auto &element : seq->elements()) {
-    auto abs_tensor = dyn_cast<abstract::AbstractTensor>(element);
-    if (abs_tensor == nullptr) {
-      MS_LOG(EXCEPTION) << "The input element for '" << primitive->name() << "' should be Tensor, but got "
-                        << element->type_name();
-    }
-    // Calculate data size (number of elements) by shape.
-    auto base_shape = abs_tensor->BuildShape();
-    MS_EXCEPTION_IF_NULL(base_shape);
-    auto shape = base_shape->cast<ShapePtr>();
-    if (shape == nullptr) {
-      MS_LOG(EXCEPTION) << "The input tensors for '" << primitive->name() << "' should have shape, but got "
-                        << base_shape->ToString();
-    }
-    auto data_size = SizeOf(shape->shape());
-    if (data_size == 0) {
-      MS_LOG(EXCEPTION) << "The input tensors for '" << primitive->name() << "'should have static shape, but got "
-                        << shape->ToString();
-    }
-    // Find data type from the AbstractTensor.
-    const auto &element_abs = abs_tensor->element();
-    MS_EXCEPTION_IF_NULL(element_abs);
-    auto dtype = element_abs->BuildType();
-    MS_EXCEPTION_IF_NULL(dtype);
-    // Group them by data type.
-    chunks[dtype->type_id()] += data_size;
-  }
-  // Make result AbstractTuple.
+  // Get fusion size from primitive attribute.
+  const auto fusion_size_attr = primitive->GetAttr("fusion_size");
+  const size_t fusion_size = static_cast<size_t>(fusion_size_attr != nullptr ? GetValue<int64_t>(fusion_size_attr) : 0);
+  // Group inputs by data type and fusion size.
+  auto chunk_map = GroupingAbstractTensors(seq->elements(), fusion_size, primitive->name());
+  // Make result AbstractTuple according to the grouping result.
   AbstractBasePtrList tuple_element;
-  tuple_element.reserve(chunks.size());
-  for (auto &chunk : chunks) {
-    ShapeVector shape_vec{static_cast<int64_t>(chunk.second)};
-    auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(chunk.first), shape_vec);
-    (void)tuple_element.emplace_back(abs);
+  for (auto &entry : chunk_map) {
+    auto dtype = TypeIdToType(entry.first);
+    for (auto &chunk : entry.second) {
+      ShapeVector shape_vec{static_cast<int64_t>(chunk.size)};
+      auto abs = std::make_shared<abstract::AbstractTensor>(dtype, shape_vec);
+      (void)tuple_element.emplace_back(abs);
+    }
   }
   return std::make_shared<abstract::AbstractTuple>(std::move(tuple_element));
 }

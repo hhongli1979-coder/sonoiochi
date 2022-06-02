@@ -57,7 +57,12 @@ def _environment_check():
 
 class Profiler:
     """
-    MindSpore users can use this class to collect the performance of neural networks.
+    This class to enable the profiling of MindSpore neural networks.
+    MindSpore users can import the mindspore.Profiler, initialize the Profiler object to start profiling,
+    and use Profiler.analyse() to stop profiling and analyse the results.
+    Users can visualize the results using the MindInsight tool.
+    Now, Profiler supports AICORE operator, AICPU operator, HostCPU operator, memory,
+    correspondence, cluster, etc data analysis.
 
     Args:
         output_path (str, optional): Output data path. Default: "./data".
@@ -158,24 +163,26 @@ class Profiler:
         if self.start_profile:
             self.start()
 
-    def op_analyse(self, op_name, **kwargs):
+    def op_analyse(self, op_name, device_id=None):
         """
         Profiler users can use this interface to obtain operator performance data.
 
         Args:
-            op_name (str, list): The primitive operator name.
-            device_id (int): ID of the target device, operator performance data of a specified card is analyzed using
-                the device_id parameter. Default: 0.
+            op_name (str or list): The primitive operator name to query.
+            device_id (int, optional): ID of the target device. This parameter is optional during network training or
+                inference, and users can use device_id parameter to specify which card operator performance data to
+                parse. If this interface is used for offline data parsing, Default: 0.
 
         Raises:
-            TypeError: If the op_name parameter type is incorrect,
-                Profiler cannot parse the generated operator performance data.
+            TypeError: If the op_name parameter type is incorrect.
+            TypeError: If the device_id parameter type is incorrect.
+            RunTimeError: If MindSpore runs on Ascend, this interface cannot be used.
 
         Supported Platforms:
             ``GPU`` ``CPU``
 
         Examples:
-            >>> from mindspore.profiler import Profiler
+            >>> from mindspore import Profiler
             >>>
             ...     # Profiler init.
             ...     profiler = Profiler()
@@ -190,14 +197,17 @@ class Profiler:
             ...     profiler.op_analyse(op_name=["BiasAdd", "Conv2D"])
 
         Examples:
-            >>> from mindspore.profiler import Profiler
+            >>> from mindspore import Profiler
             >>>
             ...     # Profiler init.
             ...     profiler = Profiler(output_path="my_profiler_path")
             ...     profiler.op_analyse(op_name="Conv2D")
         """
-
-        device_id = kwargs.pop("device_id", None)
+        if self._device_target == 'ascend':
+            raise RuntimeError("The Interface 'Profiler.op_analyse()' is not supported on Ascend currently.")
+        if device_id and not isinstance(device_id, int):
+            raise TypeError(f"For 'Profiler.op_analyse()', the parameter device_id must be int, "
+                            f"but got type {type(device_id)}")
         self._dev_id = self._dev_id if device_id is None else device_id
         if self._dev_id is None:
             self._dev_id = 0

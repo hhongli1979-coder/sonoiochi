@@ -34,6 +34,7 @@
 #include "ir/value.h"
 #include "ir/tensor.h"
 #include "abstract/dshape.h"
+#include "abstract/utils.h"
 #include "utils/shape_utils.h"
 
 namespace mindspore {
@@ -847,7 +848,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
 using AbstractSequencePtr = std::shared_ptr<AbstractSequence>;
 
 /// \brief Class AbstractTuple describes a tuple.
-class MS_CORE_API AbstractTuple final : public AbstractSequence {
+class MS_CORE_API AbstractTuple : public AbstractSequence {
  public:
   /// \brief Constructor of AbstractTuple.
   ///
@@ -903,6 +904,11 @@ class MS_CORE_API AbstractTuple final : public AbstractSequence {
   bool operator==(const AbstractTuple &other) const;
 
   bool operator==(const AbstractBase &other) const override;
+
+  template <typename T>
+  const T GetAbsPtrAt(size_t index) const;
+  /// \brief If any element is a tuple, get every element shape in it.
+  BaseShapePtrList ElementsShapeTupleRecursive() const;
 
  protected:
   ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueTuple>(); }
@@ -1233,67 +1239,18 @@ class MS_CORE_API AbstractEllipsis final : public AbstractBase {
 };
 using AbstractEllipsisPtr = std::shared_ptr<AbstractEllipsis>;
 
-/// \brief Class AbstractRefKey describes a RefKey node's abstract value.
-class MS_CORE_API AbstractRefKey final : public AbstractBase {
- public:
-  /// \brief Constructor of AbstractRefKey.
-  AbstractRefKey() : AbstractBase(), ref_key_value_(nullptr) { set_type(std::make_shared<RefKeyType>()); }
-
-  /// \brief Destructor of AbstractRefKey.
-  ~AbstractRefKey() override = default;
-  MS_DECLARE_PARENT(AbstractRefKey, AbstractBase)
-
-  TypePtr BuildType() const override { return std::make_shared<RefKeyType>(); }
-
-  /// \brief Overwrite the operator '==' to compare other v.
-  ///
-  /// \param[in] other The other instance of AbstractTimeOut.
-  ///
-  /// \return A boolean, which indicates whether the other abstract is same.
-  bool operator==(const AbstractRefKey &other) const;
-
-  bool operator==(const AbstractBase &other) const override;
-
-  AbstractBasePtr Clone() const override {
-    auto cloned = std::make_shared<AbstractRefKey>();
-    cloned->set_value(GetValueTrack());
-    return cloned;
-  }
-
-  inline void set_value(const ValuePtr &value) {
-    AbstractBase::set_value(value);
-    if (value != nullptr) {
-      ref_key_value_ = value->cast<RefKeyPtr>();
-    }
-  }
-
-  /// \brief Get the ref key.
-  ///
-  /// \return The pointer to RefKey.
-  RefKeyPtr ref_key_value() const { return ref_key_value_; }
-
-  AbstractBasePtr Join(const AbstractBasePtr &other) override;
-
-  std::string ToString() const override;
-
- private:
-  // cache for ref_key after build value, when value is null, return nullptr.
-  RefKeyPtr ref_key_value_{nullptr};
-};
-using AbstractRefKeyPtr = std::shared_ptr<AbstractRefKey>;
-
 /// \brief Class AbstractRef describes a RefTensor's abstract value.
-class MS_CORE_API AbstractRef final : public AbstractTensor {
+class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
  public:
   /// \brief Constructor of AbstractRef.
   ///
   /// \param[in] ref_key The ref key of tensor.
   /// \param[in] ref_value The tensor.
-  AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value);
+  AbstractRefTensor(const AbstractTensorPtr &ref_value, const ValuePtr &ref_key_value);
 
   /// \brief Destructor of AbstractEllipsis.
-  ~AbstractRef() override = default;
-  MS_DECLARE_PARENT(AbstractRef, AbstractTensor)
+  ~AbstractRefTensor() override = default;
+  MS_DECLARE_PARENT(AbstractRefTensor, AbstractTensor)
 
   TypePtr BuildType() const override;
 
@@ -1302,17 +1259,11 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
   /// \param[in] other The other instance of AbstractTimeOut.
   ///
   /// \return A boolean, which indicates whether the other abstract is same.
-  bool operator==(const AbstractRef &other) const;
+  bool operator==(const AbstractRefTensor &other) const;
 
   bool operator==(const AbstractBase &other) const override;
 
-  AbstractBasePtr Clone() const override {
-    auto abs_tensor = AbstractTensor::Clone()->cast<AbstractTensorPtr>();
-    if (abs_tensor == nullptr) {
-      return nullptr;
-    }
-    return std::make_shared<AbstractRef>(ref_key_->Clone(), abs_tensor);
-  }
+  AbstractBasePtr Clone() const override;
 
   /// \brief Use parent's AbstractTensor::Clone() to clone an abstract.
   ///
@@ -1326,35 +1277,23 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
   /// \return A pointer to the abstract tensor.
   inline AbstractTensorPtr ref() { return shared_from_base<AbstractTensor>(); }
 
-  /// \brief Get the ref key.
-  ///
-  /// \return A pointer to the abstract key.
-  inline AbstractBasePtr ref_key() const { return ref_key_; }
-
-  /// \brief Get the ref key value.
+  /// \brief Get the ref key value, ref key is string actually.
   ///
   /// \return A point to the RefKey.
-  inline RefKeyPtr ref_key_value() const { return ref_key_value_; }
+  inline ValuePtr ref_key_value() const { return ref_key_value_; }
 
-  AbstractBasePtr Broaden() const override {
-    // always broaden for ref
-    auto abs_tensor = AbstractTensor::Broaden()->cast<AbstractTensorPtr>();
-    if (abs_tensor == nullptr) {
-      return nullptr;
-    }
-    return std::make_shared<AbstractRef>(ref_key_->Broaden(), abs_tensor);
-  }
+  AbstractBasePtr Broaden() const override;
 
+  virtual AbstractBasePtr Join(const std::shared_ptr<AbstractRefTensor> &other);
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   AbstractBasePtr PartialBroaden() const override;
 
  private:
-  AbstractBasePtr ref_key_;
-  // cache for ref_key after build value, when value is null, return nullptr.
-  RefKeyPtr ref_key_value_;
+  // ref_key_value is the reference key of AbstractRef, the value can be a string value or kAnyValue
+  ValuePtr ref_key_value_;
 };
-using AbstractRefPtr = std::shared_ptr<AbstractRef>;
+using AbstractRefPtr = std::shared_ptr<AbstractRefTensor>;
 
 /// \brief Compute the hash of a list of abstracts.
 ///
@@ -1454,108 +1393,65 @@ class MS_CORE_API AbstractRowTensor final : public AbstractUndetermined {
   AbstractTuplePtr dense_shape_;
 };
 
-/// \brief Class AbstractCOOTensor describes a COOTensor's abstract value.
-class MS_CORE_API AbstractCOOTensor final : public AbstractUndetermined {
+// COOTensor is a Tuple with fixed number of elements and specific meaning of each position.
+class MS_CORE_API AbstractCOOTensor : public AbstractTuple {
  public:
-  /// \brief Constructor of AbstractCOOTensor.
-  ///
-  /// \param[in] element The abstract which is wrapped to be the abstract value of COOTensor.
-  /// \param[in] shape The dimension of the abstract.
-  explicit AbstractCOOTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
-      : AbstractUndetermined(element, shape) {}
+  explicit AbstractCOOTensor(AbstractBasePtrList &&elements,
+                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractTuple(std::move(elements), tuple_nodes) {}
 
-  /// \brief Constructor of AbstractCOOTensor.
-  ///
-  /// \param[in] element_type The type of COOTensor.
-  /// \param[in] shape The dimension of COOTensor.
-  AbstractCOOTensor(const TypePtr &element_type, const ShapeVector &shape)
-      : AbstractUndetermined(element_type, shape) {}
+  explicit AbstractCOOTensor(const AbstractBasePtrList &elements,
+                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractTuple(elements, tuple_nodes) {}
 
-  /// \brief Destructor of AbstractCOOTensor.
   ~AbstractCOOTensor() override = default;
-  MS_DECLARE_PARENT(AbstractCOOTensor, AbstractUndetermined)
+  MS_DECLARE_PARENT(AbstractCOOTensor, AbstractTuple)
 
-  /// \brief Get the indices of COOTensor.
-  ///
-  /// \return A pointer to the abstract tensor.
-  const AbstractTensorPtr indices() const { return indices_; }
+  const AbstractTensorPtr indices() const;
+  const AbstractTensorPtr values() const;
+  const AbstractTuplePtr shape() const;
 
-  /// \brief Set the indices for the abstract.
-  ///
-  /// \param[in] indices The indices.
-  void set_indices(const AbstractTensorPtr &indices) { indices_ = indices; }
-
-  /// \brief Get the values.
-  ///
-  /// \return A pointer to the abstract tensor.
-  const AbstractTensorPtr values() const { return values_; }
-
-  /// \brief Set the values.
-  ///
-  /// \param[in] values The values of COOTensor.
-  void set_values(const AbstractTensorPtr &values) { values_ = values; }
-
-  /// \brief Get the dense shape.
-  ///
-  /// \return A pointer to the tuple of abstracts.
-  const AbstractTuplePtr dense_shape() const { return dense_shape_; }
-
-  /// \brief Set the dense shape.
-  ///
-  /// \param[in] dense_shape The dense shape of COOTensor.
-  void set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
-
+  BaseShapePtr BuildShape() const override { return std::make_shared<TupleShape>(ElementsShapeTupleRecursive()); }
+  const TypeId GetTypeIdAt(size_t index) const;
   TypePtr BuildType() const override;
-
   AbstractBasePtr Clone() const override;
-
   AbstractBasePtr Broaden() const override;
-
-  /// \brief Broaden the abstract with the shape not changing.
-  ///
-  /// \return A pointer to the broadened abstract.
-  AbstractBasePtr BroadenWithShape() const;
-
   std::string ToString() const override;
 
- private:
-  AbstractTensorPtr indices_;
-  AbstractTensorPtr values_;
-  AbstractTuplePtr dense_shape_;
+ public:
+  static constexpr size_t kIndicesIdx = 0;
+  static constexpr size_t kValuesIdx = 1;
+  static constexpr size_t kShapeIdx = 2;
 };
 using AbstractCOOTensorPtr = std::shared_ptr<AbstractCOOTensor>;
 
-// CSRTensor
-class MS_CORE_API AbstractCSRTensor : public AbstractUndetermined {
+// CSRTensor is a Tuple with fixed number of elements and specific meaning of each position.
+class MS_CORE_API AbstractCSRTensor : public AbstractTuple {
  public:
-  explicit AbstractCSRTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
-      : AbstractUndetermined(element, shape) {}
-  AbstractCSRTensor(const TypePtr &element_type, const ShapeVector &shape)
-      : AbstractUndetermined(element_type, shape) {}
-  ~AbstractCSRTensor() override = default;
-  MS_DECLARE_PARENT(AbstractCSRTensor, AbstractUndetermined)
+  explicit AbstractCSRTensor(AbstractBasePtrList &&elements,
+                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractTuple(std::move(elements), tuple_nodes) {}
 
-  const AbstractTensorPtr indptr() const { return indptr_; }
-  void set_indptr(const AbstractTensorPtr &indptr) { indptr_ = indptr; }
-  const AbstractTensorPtr indices() const { return indices_; }
-  void set_indices(const AbstractTensorPtr &indices) { indices_ = indices; }
-  const AbstractTensorPtr values() const { return values_; }
-  void set_values(const AbstractTensorPtr &values) { values_ = values; }
-  const AbstractTuplePtr dense_shape() const { return dense_shape_; }
-  void set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
+  explicit AbstractCSRTensor(const AbstractBasePtrList &elements,
+                             const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractTuple(elements, tuple_nodes) {}
+
+  ~AbstractCSRTensor() override = default;
+  MS_DECLARE_PARENT(AbstractCSRTensor, AbstractTuple)
+
+  const AbstractTensorPtr indptr() const;
+  const AbstractTensorPtr indices() const;
+  const AbstractTensorPtr values() const;
+  const AbstractTuplePtr shape() const;
+
+  const TypeId GetTypeIdAt(size_t index) const;
+  BaseShapePtr BuildShape() const override { return std::make_shared<TupleShape>(ElementsShapeTupleRecursive()); };
   TypePtr BuildType() const override;
   AbstractBasePtr Clone() const override;
   AbstractBasePtr Broaden() const override;
-  AbstractBasePtr BroadenWithShape() const;
-  const AbstractTensorPtr GetAbsTensorAt(size_t index) const;
-  const TypeId GetTypeIdAt(size_t index) const;
   std::string ToString() const override;
 
- private:
-  AbstractTensorPtr indptr_;
-  AbstractTensorPtr indices_;
-  AbstractTensorPtr values_;
-  AbstractTuplePtr dense_shape_;
+ public:
   static constexpr size_t kIndptrIdx = 0;
   static constexpr size_t kIndicesIdx = 1;
   static constexpr size_t kValuesIdx = 2;

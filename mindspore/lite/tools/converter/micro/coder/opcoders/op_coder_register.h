@@ -14,20 +14,20 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_OP_CODER_REGISTER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_OP_CODER_REGISTER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_OP_CODER_REGISTER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_OP_CODER_REGISTER_H_
 
 #include <map>
 #include <vector>
 #include <memory>
 #include <string>
-#include "src/kernel_exec.h"
+#include "src/runtime/kernel_exec.h"
 #include "include/model.h"
 #include "tools/converter/micro/coder/config.h"
 namespace mindspore::lite::micro {
 class OperatorCoder;
 using CoderCreatorFunc = std::function<std::unique_ptr<OperatorCoder>(
-  const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors, const Model::Node *node,
+  const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors, const LiteGraph::Node *node,
   size_t node_index, Target target, int schema_version)>;
 
 class CoderKey {
@@ -82,4 +82,4 @@ class OpCoderRegister {
 #define REG_OPERATOR_CODER(target, data_type, operator_type, creator_func) \
   static OpCoderRegister g_##target##data_type##operator_type##Creator(target, data_type, operator_type, creator_func);
 }  // namespace mindspore::lite::micro
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_OP_CODER_REGISTER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_OP_CODER_REGISTER_H_

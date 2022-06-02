@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_PRIMITIVE_ADJUST_PASS_H
-#define MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_PRIMITIVE_ADJUST_PASS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_IMPORT_PRIMITIVE_ADJUST_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_IMPORT_PRIMITIVE_ADJUST_H_
 
 #include <map>
 #include <string>
 #include <vector>
 #include "backend/common/optimizer/pass.h"
-#include "tools/converter/converter_flags.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "include/registry/converter_context.h"
 
 using mindspore::converter::FmkType;
 namespace mindspore {
@@ -76,4 +76,4 @@ class PrimitiveAdjust {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_PRIMITIVE_ADJUST_PASS_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_IMPORT_PRIMITIVE_ADJUST_H_

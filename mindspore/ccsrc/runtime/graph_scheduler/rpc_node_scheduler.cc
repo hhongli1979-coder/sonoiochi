@@ -15,6 +15,7 @@
  */
 
 #include "runtime/graph_scheduler/rpc_node_scheduler.h"
+#include "distributed/cluster/topology/compute_graph_node.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -71,7 +72,8 @@ void RpcNodeScheduler::Link(const ActorSet *actor_set) {
     auto send_dst_roles = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(rpc_send_kernel, kAttrSendDstRoles);
     std::string send_src_node_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_send_kernel, kAttrSendSrcNodeName);
     std::string send_dst_node_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_send_kernel, kAttrSendDstNodeName);
-    std::string edge_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_send_kernel, kAttrInterProcessEdgeName);
+    std::vector<std::string> edge_names =
+      common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(rpc_send_kernel, kAttrInterProcessEdgeNames);
 
     if (send_dst_ranks.empty() || send_dst_roles.empty()) {
       MS_LOG(EXCEPTION) << "The attributes of send node " << rpc_send_kernel->fullname_with_scope()
@@ -79,7 +81,7 @@ void RpcNodeScheduler::Link(const ActorSet *actor_set) {
                         << ", send_src_node_name: " << send_src_node_name
                         << ", send_dst_node_name: " << send_dst_node_name;
     }
-    send_actor->set_inter_process_edge_name(edge_name);
+    send_actor->set_inter_process_edge_names(edge_names);
     send_actor->SetRouteInfo(send_dst_ranks[0], send_dst_roles[0], send_src_node_name, send_dst_node_name);
   }
   for (auto &recv_actor : recv_actors) {
@@ -90,7 +92,8 @@ void RpcNodeScheduler::Link(const ActorSet *actor_set) {
     auto recv_src_roles = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(rpc_recv_kernel, kAttrRecvSrcRoles);
     std::string recv_src_node_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_recv_kernel, kAttrRecvSrcNodeName);
     std::string recv_dst_node_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_recv_kernel, kAttrRecvDstNodeName);
-    std::string edge_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_recv_kernel, kAttrInterProcessEdgeName);
+    std::vector<std::string> edge_names =
+      common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(rpc_recv_kernel, kAttrInterProcessEdgeNames);
 
     if (recv_src_ranks.empty() || recv_src_roles.empty()) {
       MS_LOG(EXCEPTION) << "The attributes of recv node " << rpc_recv_kernel->fullname_with_scope()
@@ -98,7 +101,7 @@ void RpcNodeScheduler::Link(const ActorSet *actor_set) {
                         << ", recv_src_node_name: " << recv_src_node_name
                         << ", recv_dst_node_name: " << recv_dst_node_name;
     }
-    recv_actor->set_inter_process_edge_name(edge_name);
+    recv_actor->set_inter_process_edge_names(edge_names);
     recv_actor->SetRouteInfo(recv_src_ranks[0], recv_src_roles[0], recv_src_node_name, recv_dst_node_name);
   }
 }
@@ -155,9 +158,9 @@ void RpcNodeScheduler::ResetOpcontext(const RpcActorSetPtr &rpc_actors) {
 ActorRouteTableProxyPtr RpcNodeScheduler::CreateRouteTableProxy() {
   ActorRouteTableProxyPtr actor_route_table_proxy;
   if (!ClusterContext::instance()->IsScheduler()) {
-    auto node = ClusterContext::instance()->node();
-    actor_route_table_proxy =
-      std::make_shared<ActorRouteTableProxy>(std::dynamic_pointer_cast<ps::core::AbstractNode>(node));
+    auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
+      ClusterContext::instance()->node_base());
+    actor_route_table_proxy = std::make_shared<ActorRouteTableProxy>(cgn);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy);
   }
   return actor_route_table_proxy;

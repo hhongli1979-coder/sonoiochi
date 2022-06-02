@@ -21,49 +21,21 @@
 #include <cmath>
 #include <map>
 #include <set>
+#include <numeric>
 
 #include "utils/profile.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 
 namespace mindspore {
 namespace kernel {
-int NativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                               const std::vector<KernelTensorPtr> &outputs,
-                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  int ret = KRET_OK;
-  workspace_size_list_.clear();
-  input_size_list_.clear();
-  for (auto &input : inputs) {
-    size_t type_size = GetTypeByte(TypeIdToType(input->GetDtype()));
-    auto shape = input->GetShapeVector();
-    if (!IsValidShape(shape)) {
-      ret = KRET_INVALID_SHAPE;
-    }
-    size_t tensor_size =
-      shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-    tensor_size = std::max(tensor_size, type_size);
-    input_size_list_.emplace_back(tensor_size);
-  }
-  output_size_list_.clear();
-  for (auto &output : outputs) {
-    size_t type_size = GetTypeByte(TypeIdToType(output->GetDtype()));
-    auto shape = output->GetShapeVector();
-    size_t tensor_size =
-      shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-    tensor_size = std::max(tensor_size, type_size);
-    output_size_list_.emplace_back(tensor_size);
-  }
-  return ret;
-}
-
 std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::string &kernel_name) {
-  if (initialize_.count(kernel_name) == 0) {
+  auto iter = support_map_.find(kernel_name);
+  if (iter == support_map_.end()) {
     std::vector<KernelAttr> kernel_attrs;
     auto kernel_support = GetOpSupport();
     (void)kernel_attrs.insert(kernel_attrs.end(), kernel_support.begin(), kernel_support.end());
     if (!kernel_attrs.empty() && kernel_attrs[0].GetSkipCheck()) {
       (void)support_map_.emplace(kernel_name, kernel_attrs);
-      (void)initialize_.insert(kernel_name);
       return support_map_[kernel_name];
     }
     if (kernel_attrs.empty()) {
@@ -71,7 +43,6 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::strin
       (void)kernel_attrs.insert(kernel_attrs.end(), oplib_support.begin(), oplib_support.end());
     }
     (void)support_map_.emplace(kernel_name, kernel_attrs);
-    (void)initialize_.insert(kernel_name);
   }
 
   return support_map_[kernel_name];
@@ -117,8 +88,7 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::strin
   return support_kernel_attrs;
 }
 
-std::map<std::string, std::vector<KernelAttr>> NativeCpuKernelMod::support_map_{};
-std::set<std::string> NativeCpuKernelMod::initialize_{};
+mindspore::HashMap<std::string, std::vector<KernelAttr>> NativeCpuKernelMod::support_map_{};
 
 int DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                          const std::vector<KernelTensorPtr> &inputs,
@@ -280,7 +250,7 @@ void CPUKernelUtils::ParallelFor(const CTask &task, size_t count, float block_si
     (void)tasks.emplace_back(block);
     start += once_compute_size;
   }
-  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+  ParallelLaunch(tasks);
 }
 
 // Search for best block_size to get best thread num : 1 2 4 8 16 23(32)
@@ -315,6 +285,11 @@ void CPUKernelUtils::ParallelForAutoSearch(const CTask &task, size_t count, Para
   } else {
     ParallelFor(task, count, parallel_search_info->best_block_size);
   }
+}
+
+size_t CPUKernelUtils::CalcElementNum(const std::vector<size_t> &shape) {
+  size_t total = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>());
+  return total;
 }
 
 ActorThreadPool *GetActorMgrInnerThreadPool() {

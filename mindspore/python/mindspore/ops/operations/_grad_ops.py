@@ -101,22 +101,12 @@ class SoftmaxGrad(ReciprocalGrad):
     """Performs grad of Softmax operation."""
 
 
-class SqrtGrad(PrimitiveWithInfer):
+class SqrtGrad(Primitive):
     """Performs grad of Sqrt operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize SqrtGrad"""
-
-    def infer_shape(self, x_shape, dout_shape):
-        validator.check("x shape", x_shape, "dout shape", dout_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, dout_dtype):
-        args = {"x": x_dtype, "dout": dout_dtype}
-        valid_types = [mstype.float16, mstype.float32, mstype.float64]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
-        return x_dtype
 
 
 class BatchNormGrad(Primitive):
@@ -136,7 +126,7 @@ class SyncBatchNormGrad(PrimitiveWithInfer):
     def __init__(self, epsilon=1e-5, group="group0", device_num=2):
         validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         if not isinstance(group, str):
-            raise TypeError("The group attr of SyncBatchNormGrad should be str.")
+            raise TypeError("The group attr of SyncBatchNormGrad must be str.")
         validator.check_int(device_num, 2, Rel.GE, "device_num", self.name)
 
     def infer_shape(self, y_backprop_shape, x_shape, scale_shape, save_mean_shape, save_variance_shape):
@@ -313,7 +303,7 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
         if self.pad_mode != 'pad' and self.pad_list != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', when pad is not 0, pad_mode should be set as 'pad'.")
+            raise ValueError(f"For '{self.name}', when pad is not 0, pad_mode must be set as 'pad'.")
         if self.pad_mode == 'pad':
             for item in pad:
                 validator.check_non_negative_int(item, 'pad item', self.name)
@@ -755,7 +745,7 @@ class _PoolGrad(PrimitiveWithInfer):
 
         def _grad_check_int_or_tuple(arg_name, arg_val, is_argmax):
             validator.check_value_type(arg_name, arg_val, (int, tuple), self.name)
-            error_msg = ValueError(f"For '{self.name}' the '{arg_name}' should be an positive int number "
+            error_msg = ValueError(f"For '{self.name}' the '{arg_name}' must be an positive int number "
                                    f"or a tuple of two or four positive int numbers, but got {arg_val}")
             if isinstance(arg_val, int):
                 ret = (1, arg_val, arg_val, 1) if is_argmax else (1, 1, arg_val, arg_val)
@@ -799,6 +789,23 @@ class AvgPoolGradVm(_PoolGrad):
         return out
 
 
+class AvgPoolGradGe(_PoolGrad):
+    """Gradients of the avg pool operation for ge."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
+        super(AvgPoolGradGe, self).__init__(kernel_size, strides, pad_mode, data_format)
+
+    def __infer__(self, origin_input, dout):
+        out = {
+            'value': None,
+            'shape': tuple(origin_input['value']),
+            'dtype': dout['dtype'],
+        }
+
+        return out
+
+
 class AvgPoolGrad(_PoolGrad):
     """Gradients of the avg pool operation."""
 
@@ -811,6 +818,58 @@ class AvgPoolGrad(_PoolGrad):
 
     def infer_dtype(self, x1_dtype, x2_dtype, grad_dtype):
         return x1_dtype
+
+
+class AvgPoolGradV1(Primitive):
+    """Gradients of the AvgPoolV1 operation."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('strides', strides, [int, tuple], self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.add_prim_attr("pad_mode", self.pad_mode)
+        self.format = validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.add_prim_attr('data_format', self.format)
+
+        def _avgpoolgrad_check_int_or_tuple(argname, argval):
+            validator.check_value_type(argname, argval, (int, tuple), self.name)
+            errormsg = ValueError(f"For '{self.name}' the '{argname}' should be an positive int number "
+                                  f"or a tuple of two or four positive int numbers, but got {argval}")
+            if isinstance(argval, int):
+                ret = (1, 1, argval, argval)
+            elif len(argval) == 2:
+                ret = (1, 1, argval[0], argval[1])
+            elif len(argval) == 4:
+                ret = argval
+            else:
+                raise errormsg
+            # whether all elements of tuple are positive integers?
+            for it in ret:
+                if not isinstance(it, int) or it <= 0:
+                    raise errormsg
+            return ret
+
+        self.kernel_size = _avgpoolgrad_check_int_or_tuple(
+            "kernel_size", kernel_size)
+        self.strides = _avgpoolgrad_check_int_or_tuple("strides", strides)
+
+        self.kernel_size_adapt = self.kernel_size if self.format == "NCHW" else (
+            self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
+        self.strides_adapt = self.strides if self.format == "NCHW" else (
+            self.strides[0], self.strides[2], self.strides[3], self.strides[1])
+
+        # If length of some attrs is 4 we regard it as legal, either by using the op directly,
+        # or passed from an instance of forward op AvgPoolV1.
+        if len(self.kernel_size) == 4:
+            self.kernel_size_adapt = self.kernel_size
+        if len(self.strides) == 4:
+            self.strides_adapt = self.strides
+
+        self.add_prim_attr("kernel_size", self.kernel_size_adapt)
+        self.add_prim_attr("strides", self.strides_adapt)
 
 
 class AdaptiveAvgPool2DGrad(PrimitiveWithInfer):
@@ -865,6 +924,59 @@ class MaxPoolGrad(_PoolGrad):
 
     def infer_dtype(self, x1_dtype, x2_dtype, grad_dtype):
         return x1_dtype
+
+
+class MaxPoolGradV1(Primitive):
+    """Performs gradients of the MaxPoolV1 operation."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
+        self.init_prim_io_names(
+            inputs=['x_origin', 'out_origin', 'grad'], outputs=['output'])
+
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('strides', strides, [int, tuple], self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.add_prim_attr("pad_mode", self.pad_mode)
+        self.format = validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.add_prim_attr('data_format', self.format)
+
+        def _grad_check_int_or_tuple(arg_name, arg_val):
+            validator.check_value_type(
+                arg_name, arg_val, (int, tuple), self.name)
+            error_msg = ValueError(f"For '{self.name}' the '{arg_name}' should be an positive int number "
+                                   f"or a tuple of two or four positive int numbers, but got {arg_val}")
+            if isinstance(arg_val, int):
+                ret = (1, 1, arg_val, arg_val)
+            elif len(arg_val) == 2:
+                ret = (1, 1, arg_val[0], arg_val[1])
+            elif len(arg_val) == 4:
+                ret = arg_val
+            else:
+                raise error_msg
+            # whether all elements of tuple are positive integers
+            for item in ret:
+                if not isinstance(item, int) or item <= 0:
+                    raise error_msg
+            return ret
+
+        self.kernel_size = _grad_check_int_or_tuple("kernel_size", kernel_size)
+        self.strides = _grad_check_int_or_tuple("strides", strides)
+
+        kernel_size_adapted = self.kernel_size if self.format == 'NCHW' else (
+            self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
+        strides_adapted = self.strides if self.format == 'NCHW' else (
+            self.strides[0], self.strides[2], self.strides[3], self.strides[1])
+
+        if len(kernel_size) == 4:
+            kernel_size_adapted = kernel_size
+        if len(strides) == 4:
+            strides_adapted = strides
+
+        self.add_prim_attr("kernel_size", kernel_size_adapted)
+        self.add_prim_attr("strides", strides_adapted)
 
 
 class MaxPoolGradGrad(_PoolGrad):
@@ -963,10 +1075,10 @@ class MaxPool3DGrad(PrimitiveWithInfer):
         if len(self.pad_list) == 3:
             self.pad_list = (pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[3])
         if len(self.pad_list) != 3 and len(self.pad_list) != 6:
-            raise ValueError(f"For `maxpool3d` attr 'pad_list' should be an positive int number or a tuple of "
+            raise ValueError(f"For `maxpool3d` attr 'pad_list' must be an positive int number or a tuple of "
                              f"three or six positive int numbers, but got `{len(self.pad_list)}` numbers.")
         if self.pad_mode != 'CALCULATED' and self.pad_list != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', when pad_list is not 0, pad_mode should be set as 'pad'.")
+            raise ValueError(f"For '{self.name}', when pad_list is not 0, pad_mode must be set as 'pad'.")
         if self.pad_mode == 'CALCULATED':
             for item in self.pad_list:
                 validator.check_non_negative_int(item, 'pad_list item', self.name)
@@ -1036,7 +1148,7 @@ class MaxPoolGradWithArgmax(_PoolGrad):
 
     def infer_shape(self, x_shape, grad_shape, argmax_shape):
         if not grad_shape:
-            raise TypeError("The dout of MaxPoolGradWithArgmax should be a Tensor.")
+            raise TypeError("The dout of MaxPoolGradWithArgmax must be a Tensor.")
         return x_shape
 
     def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
@@ -1082,7 +1194,7 @@ class MaxPoolGradGradWithArgmax(_PoolGrad):
 
     def infer_shape(self, x_shape, grad_shape, argmax_shape):
         if not grad_shape:
-            raise TypeError("The dout of MaxPoolGradGradWithArgmax should be a Tensor.")
+            raise TypeError("The dout of MaxPoolGradGradWithArgmax must be a Tensor.")
         return x_shape
 
     def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
@@ -1703,7 +1815,7 @@ class ResizeBilinearGrad(PrimitiveWithInfer):
         self.half_pixel_centers = validator.check_value_type("half_pixel_centers",
                                                              half_pixel_centers, [bool], self.name)
         if half_pixel_centers and align_corners:
-            raise ValueError(f"If half_pixel_centers is True, align_corners should be False, but got {align_corners}")
+            raise ValueError(f"If half_pixel_centers is True, align_corners must be False, but got {align_corners}")
         target = context.get_context("device_target")
         if half_pixel_centers and target.lower() != "ascend":
             raise ValueError(f"Currently `half_pixel_centers`=True only support in Ascend device_target, "
@@ -2292,7 +2404,7 @@ class HShrinkGrad(Primitive):
         TypeError: If dtype of `gradients` or `features` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
     """
 
     @prim_attr_register
@@ -2334,7 +2446,7 @@ class ParallelResizeBilinearGrad(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid("grad_dtype", grad_dtype, [mstype.float16, mstype.float32], self.name)
         validator.check_tensor_dtype_valid("x_dtype", x_dtype, [mstype.float16, mstype.float32], self.name)
         if size_val is None:
-            raise ValueError("size should be const input")
+            raise ValueError("size must be const input")
         output_shape = [grad_shape[0], grad_shape[1], x_shape[2], x_shape[3]]
 
         return {'shape': output_shape,
@@ -2395,7 +2507,7 @@ class FractionalMaxPoolGrad(Primitive):
     """Computes gradients for FractionalMaxPool operation."""
 
     @prim_attr_register
-    def  __init__(self, overlapping=False):
+    def __init__(self, overlapping=False):
         self.init_prim_io_names(inputs=["orig_input", "orig_output", "out_backprop",
                                         "row_pooling_sequence", "col_pooling_sequence"],
                                 outputs=["y"])
@@ -2446,7 +2558,6 @@ class PSROIPoolingGrad(Primitive):
         self.add_prim_attr('output_dim', self.output_dim)
 
 
-
 class TraceGrad(Primitive):
     """
     Computes grad for Trace operation.
@@ -2474,3 +2585,152 @@ class TraceGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         pass
+
+
+class IgammaGradA(Primitive):
+    r"""
+    Computes the gradient of igamma(a, x) wrt a.
+
+    Inputs:
+        - **a** (Tensor) - The input tensor. With float32 or float 64 data type.
+        - **x** (Tensor) - The input tensor. With float32 data or float64 type. `x` should have
+          the same dtype with `a`.
+
+    Outputs:
+        Tensor, has the same dtype as `a` and `x`.
+
+    Raises:
+        TypeError: If a or grad is not a Tensor.
+        TypeError: If dtype of input x and a is not float32 nor float64.
+        TypeError: If x has different dtype with a.
+        ValueError: If `a` could not be broadcast to a tensor with shape of `x`.
+
+    Supported Platforms:
+        ``Ascend````CPU``
+
+    Examples:
+        >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
+        >>> igammagrada = G.IgammaGradA()
+        >>> output = igammagrada(a, x)
+        >>> print (output)
+        [-0.2940046  -0.20153049 -0.13028376 -0.08352186]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize IgammaGradA"""
+        self.init_prim_io_names(inputs=['a', 'x'], outputs=['z'])
+
+
+class DeformableOffsetsGrad(Primitive):
+    r"""
+    Computes gradients of DeformableOffsets operation.
+    Args:
+        strides (tuple[int, int ,int ,int]): A tuple of 4 integers. The stride of sliding windows for height
+            and width for H/W dimension.
+        pads (tuple[int, int ,int ,int]): A tuple of 4 integers.Padding added to H/W dimension of the input.The number
+            of pixels to add to each (top, bottom, left,right) side of the input
+        kernel_size (tuple[int, int]): Kernel size, a tuple of 2 integers.
+        dilations (tuple[int, int, int, int]): A tuple of 4 integers. The dilation factor for each dimension of
+            input. Default:(1, 1, 1, 1)
+        data_format (str): An optional string from:"NCHW", "NHWC".Specify the data format of the input x. Default:
+            "NCHW".
+        deformable_groups (int): Specify the C-axis grouping number of input x. Default: 1.
+        modulated (bool): Specify version of DeformableOffsetsGrad, true means v2, false means v1. Default: true.
+
+    Inputs:
+        - **grad** (Tensor) - The input grad tensor. With float16 or float32 data type.
+        - **x** (Tensor) - The input `x` of DeformableOffsets with data type of float16 or float32.
+        - **offsets** (Tensor) - The input 'offsets' of DeformableOffsets with data type of float16 or float32.
+
+    Outputs:
+        - **grad_x** (Tensor) - The output grad of input `x`. With same dtype and shape of input `x`.
+        - ""grad_offsets** (Tensor) - The output grad of input `offsets`. With same dtype and shape of input `offsets`.
+
+    Supported Platforms:
+        ``Ascend````GPU````CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 strides,
+                 pads,
+                 kernel_size,
+                 dilations=(1, 1, 1, 1),
+                 data_format="NCHW",
+                 deformable_groups=1,
+                 modulated=True):
+        """Initialize DeformableOffsetsGrad"""
+        self.init_prim_io_names(inputs=['out_backprop', 'input', 'offsets'], outputs=['out_grad'])
+
+        self.strides = _check_positive_int_or_tuple('strides', strides, self.name, allow_four=True, ret_four=True)
+        self.add_prim_attr('strides', self.strides)
+
+        self.pads = pads
+        self.add_prim_attr('pads', self.pads)
+
+        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name, allow_four=True,
+                                                        ret_four=False)
+        self.add_prim_attr('ksize', self.kernel_size)
+
+        self.dilations = _check_positive_int_or_tuple('dilations', dilations, self.name, allow_four=True, ret_four=True)
+        self.add_prim_attr('dilations', dilations)
+
+        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.add_prim_attr('data_format', self.data_format)
+
+        self.deformable_groups = validator.check_positive_int(deformable_groups, 'deformable_groups', self.name)
+        self.add_prim_attr('deformable_groups', self.deformable_groups)
+
+        self.modulated = validator.check_bool(modulated, 'modulated', self.name)
+        self.add_prim_attr('modulated', self.modulated)
+
+
+class GridSampler2DGrad(Primitive):
+    """
+    Computes gradients for GridSampler2D operation.
+
+    Args:
+        interpolation_mode (str): An optional string specifying the interpolation method. The optional values are
+            "bilinear" or "nearest". Default: "bilinear".
+        padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
+            "reflection". Default: "zeros".
+        align_corners (bool): An optional bool. If "true", the centers of the corner pixels of the input and output
+            tensors are aligned. Defaults to "false".
+
+    Inputs:
+        - **grad** (Tensor) - A 4-D tensor whose dtype is float16 or float32 and whose shape is :math:`(N, C,
+          H_{out}, W_{out})`. The shape is inconsistent with the shape of the output result of forward calculation.
+        - **input_x** (Tensor) - A 4-D tensor whose dtype is the same as `grad` and whose shape is :math:`(N, C,
+         H_{in}, W_{in})`.
+        - **grid** (Tensor) - A 4-D tensor whose dtype is the same as `grad` and whose
+         shape is :math:`(N, H_{out}, W_{out}, 2)`.
+
+    Outputs:
+        - **dx** (Tensor) - A 4-D tensor whose dtype and shape are the same as `input_x`.
+        - **dgrid** (Tensor) - A 4-D tensor whose dtype and shape are the same as `grid`.
+
+    Raises:
+        TypeError: If `grad`, `input_x` or `grid` is not a Tensor.
+        TypeError: If the dtypes of `grad`, `input_x` and `grid` are inconsistent.
+        TypeError: If the dtype of `grad`, `input_x` or `grid` is not a valid type.
+        TypeError: If `align_corners` is not a boolean value.
+        ValueError: If the rank of `grad`, `input_x` or `grid` is not equal to 4.
+        ValueError: If the first dimension of `grad`, `input_x` and `grid` are inconsistent.
+        ValueError: If the last dimension of `grid` is not equal to 2.
+        ValueError: If `interpolation_mode` is not "bilinear", "nearest" or a string value.
+        ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
+        ValueError: If the shape of `grad` is inconsistent with the shape of the output result of forward calculation.
+
+    Supported Platforms:
+        ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, interpolation_mode='bilinear', padding_mode='zeros', align_corners=False):
+        """Initialize GridSampler2DGrad."""
+        validator.check_string(interpolation_mode, ['bilinear', 'nearest'], 'interpolation_mode', self.name)
+        validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
+        validator.check_bool(align_corners, 'align_corners', self.name)
+        self.init_prim_io_names(inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])

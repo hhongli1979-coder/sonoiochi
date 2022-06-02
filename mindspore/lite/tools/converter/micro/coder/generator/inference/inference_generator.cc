@@ -35,9 +35,6 @@ int InferenceGenerator::CodeNetHFile() {
   if (is_get_quant_args_) {
     CodeGraphQuantArgsState(ofs);
   }
-  if (config_->target() != kARM32M) {
-    CodeInitWeightState(ofs);
-  }
   CodeManageResourceState(ofs);
   CodeInferenceState(ofs);
   ofs << kEndExternCpp;
@@ -62,7 +59,7 @@ int InferenceGenerator::CodeNetCFile() {
   CodeInputImplement(ofs, ctx_);
   CodeCopyOutputsImplement(ofs, ctx_);
   CodeInitResourceImplement(ofs, ctx_);
-  CodeFreeResourceImplement(ofs, ctx_);
+  CodeFreeResourceImplement(ofs, ctx_, *config_);
   if (is_get_quant_args_) {
     CodeGraphQuantArgsImplement(ofs, ctx_);
   }

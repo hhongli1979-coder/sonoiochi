@@ -123,6 +123,7 @@ std::string GetPyObjId(const py::object &obj) {
   }
   return out.cast<std::string>();
 }
+
 // If any mixed precision flag add a cast node after the parameter node.
 // argument obj should be python Parameter object
 // it will be converted to Parameter node here
@@ -174,14 +175,9 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
     }
   }
   if (para_node == nullptr) {
-    auto node = top_func_graph->AddWeightParameter(param_name);
     auto value = py::cast<tensor::MetaTensorPtr>(obj);
+    para_node = top_func_graph->AddFvParameter(param_name, value);
     param_obj_ids.emplace_back(obj_id);
-    node->set_default_param(value);
-    // Set abstract for parameter
-    auto abs = value->ToAbstract();
-    node->set_abstract(abs);
-    para_node = node;
     MS_LOG(DEBUG) << "Created a new weight parameter for " << func_graph->ToString()
                   << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
   }
@@ -223,8 +219,8 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
 
       // Update top_graph
       top_graph->add_parameter(param_ptr);
-      size_t hyper_param_count = top_graph->hyper_param_count();
-      top_graph->set_hyper_param_count(hyper_param_count + 1);
+      size_t fv_param_count = top_graph->fv_param_count();
+      top_graph->set_fv_param_count(fv_param_count + 1);
     } else {
       input_params.push_back(param_ptr);
     }
@@ -233,7 +229,10 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
   BroadenCNodeAbstract(resolved_graph);
 }
 
-bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, AnfNodePtr *const node) {
+bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, AnfNodePtr *const node) {
+  MS_EXCEPTION_IF_NULL(origin_node);
+  auto func_graph = origin_node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   AnfNodePtr output = nullptr;
   if (py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj)) {
     auto param = ResolveParameterObj(func_graph, obj);
@@ -249,22 +248,31 @@ bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, 
     args.push_back(NewValueNode(prim::kPrimMakeTuple));
     for (size_t it = 0; it < tuple.size(); ++it) {
       AnfNodePtr out = nullptr;
-      bool success = ResolveObjectToNode(func_graph, tuple[it], &out);
+      bool success = ResolveObjectToNode(origin_node, tuple[it], &out);
       if (!success) {
         MS_LOG(ERROR) << "Resolve object to node failed";
         return false;
       }
       args.push_back(out);
     }
+    // The ParameterTuple will not be added in order list,
+    // since we don't want to deal with its RefTensor elements during auto_monad procedure.
     output = NewCNode(std::move(args), func_graph);
   } else {
     ValuePtr convert_result = nullptr;
-    bool converted = ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve());
+    // When the cell is set recomputed, it should not use old scope from cache.
+    auto scope = origin_node->scope();
+    bool has_recompute_scope = (scope == nullptr) ? false : scope->name().find(kAttrRecompute) == 0;
+    bool converted =
+      ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve(), nullptr, has_recompute_scope);
     if (!converted) {
       MS_LOG(ERROR) << "Convert data failed";
       return false;
     }
     MS_EXCEPTION_IF_NULL(convert_result);
+    if (convert_result->isa<FuncGraph>() && has_recompute_scope) {
+      UpdateDebugInfo(convert_result->cast<FuncGraphPtr>(), origin_node->scope(), origin_node->debug_info());
+    }
     ConvertLoadedGraph(func_graph, convert_result);
     output = NewValueNode(convert_result);
     if (convert_result->isa<tensor::Tensor>()) {
@@ -347,7 +355,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   MS_EXCEPTION_IF_NULL(node);
   ScopeGuard scope_guard(node->scope());
   AnfNodePtr resolved_node = nullptr;
-  bool success = ResolveObjectToNode(node->func_graph(), obj, &resolved_node);
+  bool success = ResolveObjectToNode(node, obj, &resolved_node);
   if (!success) {
     MS_LOG(EXCEPTION) << "Parse Resolve covert failed.";
   }

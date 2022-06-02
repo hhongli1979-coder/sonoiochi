@@ -19,49 +19,22 @@ import mindspore.numpy as mnp
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import constexpr
+from mindspore.common import Tensor
+from mindspore.ops.operations.math_ops import Lerp
+from mindspore.ops.operations.math_ops import LpNorm
+from mindspore.ops.operations import linalg_ops
+from mindspore.ops.operations import _grad_ops as G
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
-    get_unop_vmap_rule, _raise_value_error, _bdim_at_front
+    get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting, \
+    get_unary_grad_vmap_rule
+from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
+                                   BesselK1e)
 
 
 @constexpr
 def _broadcast_shape(nd, x_ndim, x_shape):
     return x_shape + (1,) * (nd - x_ndim)
-
-
-@constexpr
-def _get_broadcast_shape(x_shape, y_shape):
-    """Get the broadcast shape for _handle_broadcasting."""
-    x_len = len(x_shape)
-    y_len = len(y_shape)
-
-    if x_len >= y_len:
-        return x_shape
-
-    # scalar case
-    if not x_len:
-        return (1,) * y_len
-
-    broadcast_shape = ()
-    x_index = x_len - 1
-
-    for i in range(y_len - 1, 0, -1):
-        if x_index == 0:
-            broadcast_shape = (1,) + broadcast_shape
-        elif x_shape[x_index] == y_shape[i] or y_shape[i] == 1 or x_shape[x_index] == 1:
-            broadcast_shape = (x_shape[x_index],) + broadcast_shape
-            x_index -= 1
-        else:
-            broadcast_shape = (1,) + broadcast_shape
-
-    finnal_shape = (x_shape[0],) + tuple(broadcast_shape)
-    return finnal_shape
-
-
-def _handle_broadcasting(x, x_shape, y_shape):
-    """Handle the broadcasting for the broadcast_binary_op."""
-    broadcast_shape = _get_broadcast_shape(x_shape, y_shape)
-    return F.reshape(x, broadcast_shape)
 
 
 @vmap_rules_getters.register(P.Add)
@@ -113,6 +86,80 @@ def get_broadcast_binary_op_vmap_rule(prim, axis_size):
 
         out = prim(x, y)
         return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(Lerp)
+def get_lerp_vamp_rule(prim, axis_size):
+    """VmapRule for ternary operations with broadcasting, such as `Lerp` ."""
+
+    def broadcast_a_b_shape(a_bdim, b_bdim):
+        a, a_dim = a_bdim
+        b, b_dim = b_bdim
+        if F.rank(a):
+            a = _bdim_at_front(a, a_dim, 1)
+
+        if F.rank(b):
+            b = _bdim_at_front(b, b_dim, 1)
+        a_shape = F.shape(a)
+        b_shape = F.shape(b)
+        a = _handle_broadcasting(a, a_shape, b_shape)
+        b = _handle_broadcasting(b, b_shape, a_shape)
+        return a, b
+
+    def vmap_rule(start_bdim, end_bdim, weight_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, start_bdim, end_bdim, weight_bdim)
+        if is_all_none:
+            return result
+        start, start_dim = start_bdim
+        end, end_dim = end_bdim
+        weight, weight_dim = weight_bdim
+        start_shape = F.shape(start)
+        end_shape = F.shape(end)
+        # Just broadcast end shape to start.
+        if not isinstance(weight, Tensor):
+            if start_dim == end_dim and start_shape == end_shape:
+                out = prim(start, end, weight)
+                return out, start_dim
+            start, end = broadcast_a_b_shape(start_bdim, end_bdim)
+        # Both broadcast end and weight to start.
+        else:
+            weight_shape = F.shape(weight)
+            if (start_dim == end_dim and start_dim == weight_dim) and (
+                    start_shape == end_shape and start_shape == weight_shape):
+                out = prim(start, end, weight)
+                return out, start_dim
+            start, end = broadcast_a_b_shape(start_bdim, end_bdim)
+            start, weight = broadcast_a_b_shape(start_bdim, weight_bdim)
+        out = prim(start, end, weight)
+        return out, 0
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(Bernoulli)
+def get_bernoulli_op_vmap_rule(prim, axis_size):
+    """VmapRule for Bernoulli operation."""
+
+    def vmap_rule(x_bdim, p_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, p_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        p, p_dim = p_bdim
+        if F.rank(x):
+            x = _bdim_at_front(x, x_dim, 1)
+
+        if isinstance(p, Tensor) and F.rank(p):
+            p = _bdim_at_front(p, p_dim, 1)
+            x_shape = F.shape(x)
+            p_shape = F.shape(p)
+            p = _handle_broadcasting(p, p_shape, x_shape)
+
+        out = prim(x, p)
+        return out, 0
 
     return vmap_rule
 
@@ -197,7 +244,8 @@ def get_broadcast_to_vmap_rule(prim, axis_size):
 @constexpr
 def _get_reduce_batch_axis(axis, x_dim, x_ndim):
     """get batch_axis for reduce* operation."""
-    if not isinstance(axis, tuple):
+    # For axis, it's value in Union[int, list, tuple]
+    if isinstance(axis, int):
         axis = (axis,)
 
     batch_axis = ()
@@ -260,8 +308,107 @@ def get_reducer_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.IndexAdd)
+def get_index_add_vmap_rule(prim, axis_size):
+    """VmapRule for IndexAdd."""
+    axis = prim.axis
+
+    @constexpr
+    def _get_index_add_batch_axis(axis, x_dim, x_ndim):
+        """get batch_axis for IndexAdd."""
+        # case1: batch not exists
+        if x_dim is None:
+            return axis
+        # case2: batch exists
+        if axis < -x_ndim or x_dim >= x_ndim:
+            raise ValueError("'axis' of 'IndexAdd' should be in range [{}, {}), but got {}"\
+                .format(-x_ndim, x_ndim, axis))
+        if axis < 0:
+            axis = axis + x_ndim
+        if x_dim > axis:
+            return axis
+        return axis + 1
+
+    def vmap_rule(x_bdim, indices_bdim, y_bdim, u_monad):
+        x, x_dim = x_bdim
+        indices, indices_dim = indices_bdim
+        y, y_dim = y_bdim
+
+        if indices_dim is not None:
+            _raise_value_error("The batch dimension of 'indices' in 'IndexAdd' must be None, but got {}."
+                               .format(indices_dim))
+        if x_dim is None and y_dim is not None:
+            _raise_value_error("The batch dimension of 'x' in 'IndexAdd' is None, so the batch dimension of 'y' "
+                               "must be None, but got {}. ".format(y_dim))
+
+        # update axis
+        new_axis = _get_index_add_batch_axis(axis, x_dim, F.rank(x))
+        op = P.IndexAdd(new_axis)
+
+        if x_dim == y_dim:
+            out = op(x, indices, y, u_monad)
+            return (out, x_dim)
+        if y_dim is None:
+            y = _broadcast_by_axis(y, x_dim, axis_size)
+        else:
+            y = mnp.moveaxis(y, y_dim, x_dim)
+        out = op(x, indices, y, u_monad)
+        return (out, x_dim)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(linalg_ops.Svd)
+def get_svd_vmap_rule(prim, axis_size):
+    """VmapRule for 'Svd' operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+        compute_uv = True
+    else:
+        compute_uv = prim.compute_uv
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        s, u, v = prim(x)
+        if compute_uv:
+            return (s, 0), (u, 0), (v, 0)
+        return (s, 0), (u, None), (v, None)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(LpNorm)
+def get_lp_norm_vmap_rule(prim, axis_size):
+    """VmapRule for 'LpNorm' operation."""
+    axis = prim.axis
+    p = prim.p
+    keep_dims = prim.keep_dims
+    epsilon = prim.epsilon
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x_ndim = F.rank(x)
+        # LpNorm is a reduction class op, so just reuse the common function.
+        batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
+        lp_norm_op = LpNorm(batch_axis, p, keep_dims, epsilon)
+        out = lp_norm_op(x)
+        out_dim = _get_reduce_out_dim(keep_dims, x_dim, x_ndim, batch_axis)
+        return out, out_dim
+
+    return vmap_rule
+
+
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignAdd)(get_assign_vmap_rule)
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignSub)(get_assign_vmap_rule)
+# Unary vmap
 get_unop_vmap_rule = vmap_rules_getters.register(P.Abs)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.ACos)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Acosh)(get_unop_vmap_rule)
@@ -287,7 +434,10 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Log1p)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.LogicalNot)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Neg)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Reciprocal)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.Inv)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.Invert)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Rint)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.Round)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Rsqrt)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Sigmoid)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Sqrt)(get_unop_vmap_rule)
@@ -297,3 +447,17 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Imag)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.IsNan)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.IsInf)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.IsFinite)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(BesselJ0)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(BesselJ1)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.BesselI0)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.BesselI0e)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(BesselK0)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(BesselK0e)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(BesselY0)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(BesselY1)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.BesselI1)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.BesselI1e)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(BesselK1)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(BesselK1e)(get_unop_vmap_rule)
+# UnaryGrad vmap
+get_unary_grad_vmap_rule = vmap_rules_getters.register(G.InvGrad)(get_unary_grad_vmap_rule)

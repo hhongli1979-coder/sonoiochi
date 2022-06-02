@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_OPENCL_KERNEL_H_
-#define MINDSPORE_LITE_SRC_OPENCL_KERNEL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_OPENCL_KERNEL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_OPENCL_KERNEL_H_
 #define MAX_PROFILING_TIME_MILLI_SECOND 10 * 1000  // 10 seconds
 #include <vector>
 #include <set>
@@ -23,10 +23,11 @@
 #include <memory>
 #include <string>
 #include <cfloat>
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
+#include "src/runtime/kernel_exec.h"
 #include "include/errorcode.h"
-#include "src/runtime/gpu/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/weight_decoder.h"
+#include "src/runtime/kernel/gpu/opencl/opencl_runtime.h"
+#include "mindspore/lite/src/runtime/tensor_category.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "nnacl/resize_parameter.h"
 
@@ -382,4 +383,4 @@ kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &input
 }
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_OPENCL_KERNEL_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_OPENCL_KERNEL_H_

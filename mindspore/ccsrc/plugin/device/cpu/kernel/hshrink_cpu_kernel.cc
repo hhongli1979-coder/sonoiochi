@@ -17,7 +17,7 @@
 #include "plugin/device/cpu/kernel/hshrink_cpu_kernel.h"
 #include <algorithm>
 #include "mindspore/core/ops/hshrink.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -25,42 +25,31 @@ namespace {
 constexpr size_t kHShrinkInputsNum = 1;
 constexpr size_t kHShrinkOutputsNum = 1;
 }  // namespace
-
-std::vector<KernelAttr> HShrinkCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, HShrinkFunc> &pair) { return pair.first; });
-  return support_list;
-}
-
 bool HShrinkCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::HShrink>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "Cast HShrink ops failed!";
-    return false;
-  }
-  kernel_name_ = kernel_ptr->name();
+  kernel_name_ = base_operator->name();
   if (inputs.size() != kHShrinkInputsNum || outputs.size() != kHShrinkOutputsNum) {
     MS_LOG(ERROR) << kernel_name_ << ": input and output size should be " << kHShrinkInputsNum << " and "
                   << kHShrinkOutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
     return false;
   }
+
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::HShrink>(base_operator);
+  if (!kernel_ptr) {
+    MS_LOG(ERROR) << "Cast HShrink ops failed!";
+    return false;
+  }
   lambd_ = kernel_ptr->get_lambd();
 
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  auto pair = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!pair.first) {
-    MS_LOG(ERROR) << "'" << kernel_name_ << "' does not support this kernel data type: " << kernel_attr;
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }
 
-  kernel_func_ = func_list_[pair.second].second;
   return true;
 }
 
 template <typename T>
-bool HShrinkCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+bool HShrinkCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                        const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kHShrinkInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kHShrinkOutputsNum, kernel_name_);
@@ -70,26 +59,28 @@ bool HShrinkCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
   MS_ERROR_IF_NULL_W_RET_VAL(output, false);
 
   size_t lens = inputs[0]->size > 0 ? static_cast<size_t>(inputs[0]->size / sizeof(T)) : 1;
-  auto task = [input, output, this](size_t start, size_t end) {
+  const float &lambd = this->lambd_;
+  auto task = [input, output, &lambd](size_t start, size_t end) {
+    const T positive_lambd = static_cast<T>(lambd);
+    const T negative_lambd = static_cast<T>(-1 * lambd);
+    const T zero = static_cast<T>(0);
     for (size_t i = start; i < end; i++) {
-      if (input[i] >= static_cast<T>(-1 * this->lambd_) && input[i] <= static_cast<T>(this->lambd_)) {
-        output[i] = static_cast<T>(0);
-      } else {
-        output[i] = input[i];
-      }
+      output[i] = (input[i] >= negative_lambd && input[i] <= positive_lambd) ? zero : input[i];
     }
   };
   ParallelLaunchAutoSearch(task, lens, this, &parallel_search_info_);
   return true;
 }
 
-std::vector<std::pair<KernelAttr, HShrinkCpuKernelMod::HShrinkFunc>> HShrinkCpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-   &HShrinkCpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-   &HShrinkCpuKernelMod::LaunchKernel<float16>},
-};
-
+const std::vector<std::pair<KernelAttr, HShrinkCpuKernelMod::KernelRunFunc>> &HShrinkCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, HShrinkCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &HShrinkCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &HShrinkCpuKernelMod::LaunchKernel<float16>},
+  };
+  return func_list;
+}
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, HShrink, HShrinkCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

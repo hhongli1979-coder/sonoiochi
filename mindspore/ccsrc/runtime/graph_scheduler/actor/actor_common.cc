@@ -166,24 +166,24 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
   if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
-    MS_LOG(WARNING) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
-                    << ", output size:" << dst_device_tensor->GetSize();
+    MS_LOG(INFO) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
+                 << ", output size:" << dst_device_tensor->GetSize();
   }
 
   // Exist the size alignment in some device, so get the min device size.
   size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
 
-  if (dst_device_tensor->DeviceType() == src_device_tensor->DeviceType()) {
+  if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
     return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
-  } else if (src_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
+  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // CPU device tensor copy to other device tensor.
     return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
-  } else if (dst_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
+  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // Other device tensor copy to CPU device tensor.
     return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
   } else {
-    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->DeviceType()
-                  << ", dst device type: " << dst_device_tensor->DeviceType();
+    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
+                  << ", dst device type: " << dst_device_tensor->GetDeviceType();
     return false;
   }
 }
@@ -207,7 +207,7 @@ void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_c
 void FreeMemory(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
-  if ((device_context == nullptr) || (device_context->GetDeviceAddressType() != device_tensor->DeviceType())) {
+  if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
     const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(new_device_context);
@@ -226,7 +226,21 @@ void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext
     device_tensor->DecreaseRefCount();
     if (device_tensor->ref_count() == 0) {
       if (device_tensor->GetPtr() != nullptr) {
-        FreeMemory(device_tensor, device_context);
+        auto from_tensors = device_tensor->from_tensors();
+        if (from_tensors.empty()) {
+          FreeMemory(device_tensor, device_context);
+        } else {
+          std::for_each(from_tensors.begin(), from_tensors.end(), [](const std::weak_ptr<tensor::Tensor> &t) {
+            auto tensor = t.lock();
+            if (tensor != nullptr) {
+              tensor->set_device_address(nullptr);
+            }
+          });
+          device_tensor->clear_from_tensors();
+          // Reset device address status
+          device_tensor->set_original_ref_count(SIZE_MAX);
+          device_tensor->ResetRefCount();
+        }
       }
       device_tensor->ResetRefCount();
     }
@@ -256,7 +270,7 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
 
   // In sink mode, the data exchange between child graphs is expressed as parameters. These parameters are stored
   // in the graph and should be obtained from the super kernel actor.
-  if (kernel_graph->is_executing_sink() &&
+  if (kernel_graph->is_graph_run_mode() &&
       ((node == nullptr) || node->isa<CNode>() || kernel_graph->IsChildGraphResult(node))) {
     return KernelTransformType::kSuperKernelActor;
   }

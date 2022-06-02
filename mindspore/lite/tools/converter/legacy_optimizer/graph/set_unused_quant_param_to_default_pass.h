@@ -13,26 +13,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef LITE_UNUSED_QUANT_PARAM_DATA_REMOVE_PASS_H
-#define LITE_UNUSED_QUANT_PARAM_DATA_REMOVE_PASS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_SET_UNUSED_QUANT_PARAM_TO_DEFAULT_PASS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_SET_UNUSED_QUANT_PARAM_TO_DEFAULT_PASS_H_
 #include <memory>
 #include "tools/converter/optimizer.h"
-#include "tools/converter/converter_flags.h"
 #include "tools/common/graph_util.h"
+#include "tools/converter/cxx_api/converter_para.h"
+
 namespace mindspore {
 namespace lite {
 class SetUnusedQuantParamToDefaultPass : public GraphPass {
  public:
   SetUnusedQuantParamToDefaultPass() {}
-  explicit SetUnusedQuantParamToDefaultPass(const converter::Flags &ctx) : ctx_(ctx) {}
+  explicit SetUnusedQuantParamToDefaultPass(const std::shared_ptr<ConverterPara> &param) : param_(param) {}
 
   ~SetUnusedQuantParamToDefaultPass() override = default;
 
   STATUS Run(schema::MetaGraphT *graph) override;
 
  private:
-  converter::Flags ctx_;
+  const std::shared_ptr<ConverterPara> param_;
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // LITE_UNUSED_QUANT_PARAM_DATA_REMOVE_PASS_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_SET_UNUSED_QUANT_PARAM_TO_DEFAULT_PASS_H_

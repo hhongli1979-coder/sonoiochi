@@ -17,13 +17,11 @@
 #include <cmath>
 #include <memory>
 #include "schema/inner/model_generated.h"
-#include "mindspore/lite/include/model.h"
 #include "common/common_test.h"
-#include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include "src/lite_session.h"
+#include "src/runtime/lite_session.h"
 #include "src/common/file_utils.h"
 
 namespace mindspore {
@@ -104,7 +102,7 @@ TEST_F(InferTest, TestConvNode) {
   device_list.push_back(device_ctx);
   context->thread_num_ = 4;
   ASSERT_EQ(lite::RET_OK, context->Init());
-  auto session = session::LiteSession::CreateSession(context);
+  auto session = lite::LiteSession::CreateSession(context);
   ASSERT_NE(nullptr, session);
   auto ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
@@ -200,7 +198,7 @@ TEST_F(InferTest, TestAddNode) {
   device_list.push_back(device_ctx);
   context->thread_num_ = 4;
   ASSERT_EQ(lite::RET_OK, context->Init());
-  auto session = session::LiteSession::CreateSession(context);
+  auto session = lite::LiteSession::CreateSession(context);
   ASSERT_NE(nullptr, session);
   auto ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
@@ -236,7 +234,7 @@ TEST_F(InferTest, TestModel) {
   context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 4;
   ASSERT_EQ(lite::RET_OK, context->Init());
-  auto session = session::LiteSession::CreateSession(context);
+  auto session = lite::LiteSession::CreateSession(context);
   ASSERT_NE(nullptr, session);
   auto ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);

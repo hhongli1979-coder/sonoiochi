@@ -39,8 +39,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"__bool__", std::string("none_bool")}  // C.none_bool
      }},
     {kObjectTypeFunction,
-     {{"__bool__", std::string("func_bool")},  // C.str_bool
-      {"__is_csr_func__", prim::kPrimIsCSRFunc}}},
+     {
+       {"__bool__", std::string("func_bool")}  // C.str_bool
+     }},
     {kNumberTypeBool,
      {
        {"__and__", prim::kPrimBoolAnd},     // P.bool_and
@@ -111,7 +112,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__lt__", prim::kPrimScalarLt},                  // P.scalar_lt,
        {"__gt__", prim::kPrimScalarGt},                  // P.scalar_gt,
        {"__le__", prim::kPrimScalarLe},                  // P.scalar_le,
-       {"__ge__", prim::kPrimScalarGe},                  // P.scalar_ge,
+       {"__ge__", prim::kPrimScalarGe},                  // P.scalar_ge,mindspore/ccsrc/pipeline/jit/resource.cc
        {"__bool__", std::string("float_bool")},          // C.float_bool
        {"__ms_to_array__", prim::kPrimScalarToArray},    // P.scalar_to_array,
      }},
@@ -149,71 +150,102 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeTensorType,
      {
-       {"all", std::string("all_")},                               // C.reduce_all
-       {"any", std::string("any_")},                               // C.reduce_any
-       {"__add__", std::string("add")},                            // C.add
-       {"__sub__", std::string("sub")},                            // C.sub
-       {"__mul__", std::string("mul")},                            // C.mul
-       {"abs", std::string("abs_")},                               // C.abs_
-       {"mean", std::string("mean")},                              // C.mean
-       {"__truediv__", std::string("truediv")},                    // C.truediv
-       {"__floordiv__", std::string("floordiv")},                  // C.floordiv
-       {"__mod__", std::string("mod")},                            // C.mod
-       {"__pow__", std::string("pow_")},                           // C.pow
-       {"__floor__", std::string("array_floor")},                  // C.array_floor
-       {"__trunc__", std::string("array_trunc")},                  // C.array_trunc
-       {"__pos__", std::string("array_uadd")},                     // C.array_uadd
-       {"__neg__", std::string("array_usub")},                     // C.array_usub
-       {"__eq__", std::string("eq")},                              // C.eq
-       {"__ne__", std::string("ne")},                              // C.ne
-       {"__lt__", std::string("lt")},                              // C.lt
-       {"__gt__", std::string("gt")},                              // C.gt
-       {"__le__", std::string("le")},                              // C.le
-       {"__ge__", std::string("ge")},                              // C.ge
-       {"expand_as", std::string("expand_tensor_as")},             // C.expand_as
-       {"view", std::string("view")},                              // C.view
-       {"__len__", prim::kPrimArrayLen},                           // P.array_len,
-       {"__getitem__", prim::kPrimArrayGetItem},                   // P.array_getitem,
-       {"__setitem__", prim::kPrimArraySetItem},                   // P.array_setitem,
-       {"__ms_iter__", std::string("array_iter")},                 // C.array_iter
-       {"__ms_to_array__", prim::kPrimIdentity},                   // P.identity,
-       {"item", std::string("item")},                              // P.item,
-       {"itemset", std::string("itemset")},                        // P.itemset,
-       {"transpose", std::string("transpose")},                    // P.transpose
-       {"flatten", std::string("flatten")},                        // P.reshape(,-1)
-       {"reshape", std::string("reshape")},                        // P.reshape()
-       {"bitwise_and", std::string("bitwise_and")},                // P.BitwiseAnd()
-       {"bitwise_or", std::string("bitwise_or")},                  // P.BitwiseOr()
-       {"bitwise_xor", std::string("bitwise_xor")},                // P.BitwiseXor()
-       {"ravel", std::string("ravel")},                            // P.reshape(,(-1,))
-       {"swapaxes", std::string("swapaxes")},                      // P.transpose()
-       {"narrow", std::string("narrow")},                          // narrow()
-       {"masked_fill", std::string("masked_fill")},                // masked_fill()
-       {"expand_dims", std::string("expand_dims")},                // P.expand_dims()
-       {"squeeze", std::string("squeeze")},                        // P.squeeze()
-       {"astype", std::string("astype")},                          // P.cast()
-       {"cumsum", std::string("cumsum")},                          // P.cumsum()
-       {"copy", std::string("copy")},                              // copy()
-       {"max", std::string("max")},                                // P.reduce_max()
-       {"min", std::string("min")},                                // P.reduce_min()
-       {"fill", std::string("fill")},                              // P.fill()
-       {"ptp", std::string("ptp")},                                // P.reduce_max() - P.reduce_min()
-       {"clip", std::string("clip")},                              // P.maximum(P.minimum)
-       {"__bool__", std::string("tensor_bool")},                   // C.tensor_bool
-       {"argmax", std::string("argmax")},                          // P.Argmax()
-       {"argmin", std::string("argmin")},                          // P.Argmax()
-       {"resize", std::string("resize")},                          // P.Reshape()
-       {"choose", std::string("choose")},                          // P.Select()
-       {"diagonal", std::string("diagonal")},                      // P.Eye()
-       {"searchsorted", std::string("searchsorted")},              // P.Select()
-       {"take", std::string("take")},                              // P.GatherNd()
-       {"tensor_scatter_add", std::string("tensor_scatter_add")},  // P.TensorScatterAdd()
-       {"tensor_scatter_div", std::string("tensor_scatter_div")},  // P.TensorScatterDiv()
-       {"trace", std::string("trace")},                            // P.Eye()
-       {"var", std::string("var")},                                // P.ReduceSum
-       {"std", std::string("std")},                                // P.ReduceSum
-       {"sum", std::string("sum")},                                // P.ReduceSum
-       {"repeat", std::string("repeat")},                          // C.repeat_elements
+       {"all", std::string("all_")},                                       // C.reduce_all
+       {"any", std::string("any_")},                                       // C.reduce_any
+       {"__add__", std::string("add")},                                    // C.add
+       {"__sub__", std::string("sub")},                                    // C.sub
+       {"__mul__", std::string("mul")},                                    // C.mul
+       {"abs", std::string("abs_")},                                       // C.abs_
+       {"mean", std::string("mean")},                                      // C.mean
+       {"__truediv__", std::string("truediv")},                            // C.truediv
+       {"__floordiv__", std::string("floordiv")},                          // C.floordiv
+       {"__mod__", std::string("mod")},                                    // C.mod
+       {"__pow__", std::string("pow_")},                                   // C.pow
+       {"__floor__", std::string("array_floor")},                          // C.array_floor
+       {"__trunc__", std::string("array_trunc")},                          // C.array_trunc
+       {"__pos__", std::string("array_uadd")},                             // C.array_uadd
+       {"__neg__", std::string("array_usub")},                             // C.array_usub
+       {"__eq__", std::string("eq")},                                      // C.eq
+       {"__ne__", std::string("ne")},                                      // C.ne
+       {"__lt__", std::string("lt")},                                      // C.lt
+       {"__gt__", std::string("gt")},                                      // C.gt
+       {"__le__", std::string("le")},                                      // C.le
+       {"__ge__", std::string("ge")},                                      // C.ge
+       {"expand_as", std::string("expand_tensor_as")},                     // C.expand_as
+       {"view", std::string("view")},                                      // C.view
+       {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
+       {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
+       {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
+       {"__ms_iter__", std::string("array_iter")},                         // C.array_iter
+       {"__ms_to_array__", prim::kPrimIdentity},                           // P.identity,
+       {"item", std::string("item")},                                      // P.item,
+       {"itemset", std::string("itemset")},                                // P.itemset,
+       {"transpose", std::string("transpose")},                            // P.transpose
+       {"flatten", std::string("flatten")},                                // P.reshape(,-1)
+       {"reshape", std::string("reshape")},                                // P.reshape()
+       {"bitwise_and", std::string("bitwise_and")},                        // P.BitwiseAnd()
+       {"bitwise_or", std::string("bitwise_or")},                          // P.BitwiseOr()
+       {"bitwise_xor", std::string("bitwise_xor")},                        // P.BitwiseXor()
+       {"tan", std::string("tan")},                                        // P.Tan()
+       {"ger", std::string("ger")},                                        // P.Ger()
+       {"ravel", std::string("ravel")},                                    // P.reshape(,(-1,))
+       {"swapaxes", std::string("swapaxes")},                              // P.transpose()
+       {"narrow", std::string("narrow")},                                  // narrow()
+       {"masked_fill", std::string("masked_fill")},                        // masked_fill()
+       {"masked_select", std::string("masked_select")},                    // masked_select()
+       {"nonzero", std::string("nonzero")},                                // nonzero()
+       {"expand_dims", std::string("expand_dims")},                        // P.expand_dims()
+       {"squeeze", std::string("squeeze")},                                // P.squeeze()
+       {"astype", std::string("astype")},                                  // P.cast()
+       {"cumsum", std::string("cumsum")},                                  // P.cumsum()
+       {"copy", std::string("copy")},                                      // copy()
+       {"lerp", std::string("lerp")},                                      // lerp()
+       {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
+       {"matrix_determinant", std::string("matrix_determinant")},          // log_matrix_determinant()
+       {"max", std::string("max")},                                        // P.reduce_max()
+       {"min", std::string("min")},                                        // P.reduce_min()
+       {"pow", std::string("pow")},                                        // P.Pow()
+       {"cosh", std::string("cosh")},                                      // P.Cosh()
+       {"round", std::string("round")},                                    // P.Round()
+       {"fill", std::string("fill")},                                      // P.fill()
+       {"fills", std::string("fills")},                                    // P.fills
+       {"ptp", std::string("ptp")},                                        // P.reduce_max() - P.reduce_min()
+       {"clip", std::string("clip")},                                      // P.maximum(P.minimum)
+       {"__bool__", std::string("tensor_bool")},                           // C.tensor_bool
+       {"argmax", std::string("argmax")},                                  // P.Argmax()
+       {"argmin", std::string("argmin")},                                  // P.Argmax()
+       {"resize", std::string("resize")},                                  // P.Reshape()
+       {"select", std::string("select")},                                  // P.Select()
+       {"space_to_batch_nd", std::string("space_to_batch_nd")},            // P.SpaceToBatchND
+       {"choose", std::string("choose")},                                  // P.Select()
+       {"diagonal", std::string("diagonal")},                              // P.Eye()
+       {"matrix_diag", std::string("matrix_diag")},                        // matrix_diag()
+       {"inv", std::string("inv")},                                        // inv()
+       {"invert", std::string("invert")},                                  // invert()
+       {"matrix_band_part", std::string("matrix_band_part")},              // matrix_band_part()
+       {"padding", std::string("padding")},                                // padding()
+       {"searchsorted", std::string("searchsorted")},                      // P.Select()
+       {"take", std::string("take")},                                      // P.GatherNd()
+       {"tensor_scatter_add", std::string("tensor_scatter_add")},          // P.TensorScatterAdd()
+       {"tensor_scatter_mul", std::string("tensor_scatter_mul")},          // tensor_scatter_mul()
+       {"tensor_scatter_sub", std::string("tensor_scatter_sub")},          // P.TensorScatterSub()
+       {"tensor_scatter_min", std::string("tensor_scatter_min")},          // P.TensorScatterMin()
+       {"tensor_scatter_div", std::string("tensor_scatter_div")},          // P.TensorScatterDiv()
+       {"lp_norm", std::string("lp_norm")},                                // lp_norm()
+       {"trace", std::string("trace")},                                    // P.Eye()
+       {"var", std::string("var")},                                        // P.ReduceSum
+       {"std", std::string("std")},                                        // P.ReduceSum
+       {"sum", std::string("sum")},                                        // P.ReduceSum
+       {"repeat", std::string("repeat")},                                  // C.repeat_elements
+       {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
+       {"cdist", std::string("cdist")},                                    // P.cdist
+       {"hardshrink", std::string("hardshrink")},                          // P.hshrink
+       {"one_hot", std::string("one_hot")},                                // P.OneHot
+       {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
+       {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()
+       {"diag", std::string("diag")},                                      // P.Diag()
+       {"pdist", std::string("pdist")},                                    // F.pdist()
+       {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
      }},
     {kObjectTypeRowTensorType,
      {
@@ -390,7 +422,7 @@ void Resource::CacheFuncGraph() const {
 
 void Resource::Clean() {
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
-  args_spec_.clear();
+  args_abs_.clear();
   source_input_ = py::none();
   // Context with AbstractBasePtrList may be saved in GraphEvaluator
   // some Evaluator like ResolveEvaluator may save Python object in cache,

@@ -17,7 +17,7 @@
 #include "src/control_flow/actor/exit_actor.h"
 #include <algorithm>
 #include "src/control_flow/kernel/exit_subgraph_kernel.h"
-#include "src/kernel_exec_util.h"
+#include "src/runtime/kernel_exec_util.h"
 #include "src/common/tensor_util.h"
 
 namespace {
@@ -117,7 +117,7 @@ void LiteExitOpActor::AsyncOutput(OpContext<Tensor> *context) {
       continue;
     }
     auto data = outputs_data_.at(i);
-    Async(to_op_id, &mindspore::OpActor<Tensor>::RunOpData, data.get(), context);
+    Async(to_op_id, get_actor_mgr(), &mindspore::OpActor<Tensor>::RunOpData, data.get(), context);
   }
 }
 

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 #include <vector>
 #include <algorithm>
 #include <unordered_map>
+#include "mindspore/core/ops/core_ops.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/anf.h"
@@ -71,34 +72,34 @@ FuncGraphPtr ZerosLikePrimOptPass(const pipeline::ResourcePtr &res) {
   return func_graph;
 }
 
-FuncGraphPtr GetZerosLike(const abstract::AbstractBasePtrList &args_spec) {
+FuncGraphPtr GetZerosLike(const abstract::AbstractBasePtrList &args_abs) {
   if (zeros_like_ops == nullptr) {
     zeros_like_ops = prim::GetPythonOps("zeros_like");
   }
-  auto iter = zeros_like_funcgraph_cache.find(args_spec);
+  auto iter = zeros_like_funcgraph_cache.find(args_abs);
   if (iter != zeros_like_funcgraph_cache.end()) {
-    MS_LOG(DEBUG) << "Cache hit for zeros_like: " << mindspore::ToString(args_spec);
+    MS_LOG(DEBUG) << "Cache hit for zeros_like: " << mindspore::ToString(args_abs);
     return BasicClone(iter->second);
   }
   if (!zeros_like_ops->isa<MetaFuncGraph>()) {
     MS_LOG(EXCEPTION) << "zeros_like is not a MetaFuncGraph";
   }
   auto zeros_like = zeros_like_ops->cast<MetaFuncGraphPtr>();
-  auto zeros_like_fg = zeros_like->GenerateFuncGraph(args_spec);
+  auto zeros_like_fg = zeros_like->GenerateFuncGraph(args_abs);
   MS_EXCEPTION_IF_NULL(zeros_like_fg);
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
-  auto specialized_zeros_like_fg = pipeline::Renormalize(resource, zeros_like_fg, args_spec);
+  auto specialized_zeros_like_fg = pipeline::Renormalize(resource, zeros_like_fg, args_abs);
   MS_EXCEPTION_IF_NULL(specialized_zeros_like_fg);
   auto opted_zeros_like_fg = ZerosLikePrimOptPass(resource);
   MS_EXCEPTION_IF_NULL(opted_zeros_like_fg);
   auto enable_grad_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (enable_grad_cache) {
-    zeros_like_funcgraph_cache[args_spec] = BasicClone(opted_zeros_like_fg);
+    zeros_like_funcgraph_cache[args_abs] = BasicClone(opted_zeros_like_fg);
   }
   return opted_zeros_like_fg;
 }
 
-FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_spec) {
+FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_abs) {
   if (add_ops == nullptr) {
     add_ops = prim::GetPythonOps("hyper_add");
   }
@@ -106,18 +107,18 @@ FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_spec) {
     MS_LOG(EXCEPTION) << "add is not a MetaFuncGraph";
   }
   auto add = add_ops->cast<MetaFuncGraphPtr>();
-  auto add_fg = add->GenerateFuncGraph(args_spec);
+  auto add_fg = add->GenerateFuncGraph(args_abs);
   MS_EXCEPTION_IF_NULL(add_fg);
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
-  auto specialized_add_fg = pipeline::Renormalize(resource, add_fg, args_spec);
+  auto specialized_add_fg = pipeline::Renormalize(resource, add_fg, args_abs);
   MS_EXCEPTION_IF_NULL(specialized_add_fg);
   return specialized_add_fg;
 }
 
 AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) {
   // Build zeros_like(node) as dout
-  abstract::AbstractBasePtrList args_spec{node->abstract()->Broaden()};
-  auto zeros_like_fg = GetZerosLike(args_spec);
+  abstract::AbstractBasePtrList args_abs{node->abstract()->Broaden()};
+  auto zeros_like_fg = GetZerosLike(args_abs);
   auto zeros_like_node = tape->NewCNode({NewValueNode(zeros_like_fg), node});
   zeros_like_node->set_abstract(zeros_like_fg->output()->abstract());
   return zeros_like_node;
@@ -125,42 +126,65 @@ AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) 
 
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
   // Build zeros_like(out) as dout
-  abstract::AbstractBasePtrList args_spec{out->ToAbstract()->Broaden()};
-  auto zeros_like_fg = GetZerosLike(args_spec);
+  abstract::AbstractBasePtrList args_abs{out->ToAbstract()->Broaden()};
+  auto zeros_like_fg = GetZerosLike(args_abs);
   auto zeros_like_value = tape->NewCNode({NewValueNode(zeros_like_fg), NewValueNode(out)});
   zeros_like_value->set_abstract(zeros_like_fg->output()->abstract());
   return zeros_like_value;
 }
 
-FuncGraphPtr GetOnesLike(const abstract::AbstractBasePtrList &args_spec) {
+FuncGraphPtr GetOnesLike(const abstract::AbstractBasePtrList &args_abs) {
   if (ones_like_ops == nullptr) {
     ones_like_ops = prim::GetPythonOps("ones_like");
   }
-  auto iter = ones_like_funcgraph_cache.find(args_spec);
+  auto iter = ones_like_funcgraph_cache.find(args_abs);
   if (iter != ones_like_funcgraph_cache.end()) {
-    MS_LOG(DEBUG) << "Cache hit for ones_like: " << mindspore::ToString(args_spec);
+    MS_LOG(DEBUG) << "Cache hit for ones_like: " << mindspore::ToString(args_abs);
     return BasicClone(iter->second);
   }
   if (!ones_like_ops->isa<MetaFuncGraph>()) {
     MS_LOG(EXCEPTION) << "ones_like is not a MetaFuncGraph";
   }
   auto ones_like = ones_like_ops->cast<MetaFuncGraphPtr>();
-  auto ones_like_fg = ones_like->GenerateFuncGraph(args_spec);
+  auto ones_like_fg = ones_like->GenerateFuncGraph(args_abs);
   MS_EXCEPTION_IF_NULL(ones_like_fg);
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
-  auto specialized_ones_like_fg = pipeline::Renormalize(resource, ones_like_fg, args_spec);
+  auto specialized_ones_like_fg = pipeline::Renormalize(resource, ones_like_fg, args_abs);
   MS_EXCEPTION_IF_NULL(specialized_ones_like_fg);
   auto enable_grad_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (enable_grad_cache) {
-    ones_like_funcgraph_cache[args_spec] = BasicClone(specialized_ones_like_fg);
+    ones_like_funcgraph_cache[args_abs] = BasicClone(specialized_ones_like_fg);
   }
   return specialized_ones_like_fg;
 }
 
-AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
-  // Build ones_like(out) as dout
-  abstract::AbstractBasePtrList args_spec{out->ToAbstract()->Broaden()};
-  auto ones_like_fg = GetOnesLike(args_spec);
+bool ValueHasDynamicShape(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    return value->cast<tensor::TensorPtr>()->base_shape_ptr() != nullptr;
+  } else if (value->isa<ValueSequence>()) {
+    auto value_seq = value->cast<ValueSequencePtr>();
+    return std::any_of(value_seq->value().begin(), value_seq->value().end(),
+                       [](const ValuePtr &elem) { return ValueHasDynamicShape(elem); });
+  } else {
+    return false;
+  }
+}
+
+AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out, const ValuePtr &sens_value) {
+  // Build ones_like(out) as dout, shape is same with out.sens_value its id hold by pynative execute, which can be
+  // replace forward, but out is not.
+  if (ValueHasDynamicShape(out)) {
+    auto value_node = NewValueNode(sens_value);
+    auto value_node_abs = sens_value->ToAbstract()->Broaden();
+    MS_LOG(DEBUG) << "Sens value abstract " << value_node_abs->ToString();
+    value_node->set_abstract(value_node_abs);
+    auto ones_like_value = tape->NewCNode({NewValueNode(prim::kPrimOnesLike), value_node});
+    ones_like_value->set_abstract(value_node_abs);
+    return ones_like_value;
+  }
+  abstract::AbstractBasePtrList args_abs{out->ToAbstract()->Broaden()};
+  auto ones_like_fg = GetOnesLike(args_abs);
   auto ones_like_value = tape->NewCNode({NewValueNode(ones_like_fg), NewValueNode(out)});
   ones_like_value->set_abstract(ones_like_fg->output()->abstract());
   return ones_like_value;
@@ -217,8 +241,8 @@ class PynativeAdjoint {
     if (dout_ != nullptr) {
       MS_LOG(DEBUG) << "Update dout " << dout_->ToString() << " with dout_factor " << dout_factor->ToString();
       auto arg = out_->ToAbstract()->Broaden();
-      abstract::AbstractBasePtrList args_spec{arg, arg};
-      auto add_fg = GetHyperAdd(args_spec);
+      abstract::AbstractBasePtrList args_abs{arg, arg};
+      auto add_fg = GetHyperAdd(args_abs);
       MS_EXCEPTION_IF_NULL(add_fg);
       dout_ = tape_->NewCNode({NewValueNode(add_fg), dout_, dout_factor});
       dout_->set_abstract(add_fg->output()->abstract());
@@ -270,7 +294,7 @@ class KPynativeCellImpl : public KPynativeCell {
                           const FuncGraphPtr &bprop_fg);
   bool KPynativeWithFProp(const CNodePtr &c_node, const ValuePtrList &op_args, const ValuePtr &out,
                           const FuncGraphPtr &fprop_fg) override;
-  void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node) override;
+  void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out) override;
   // Build a back propagate funcgraph, each cnode in primal funcgraph is replaced by value node or formal cnode, so it
   // can be grad again.
   FuncGraphPtr Finish(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position, bool grad_inputs,
@@ -280,6 +304,7 @@ class KPynativeCellImpl : public KPynativeCell {
   bool need_propagate_stop_gradient_{false};
   // Last cnode of this Cell, may be a primitive op or cell with user defined bprop.
   AnfNodePtr last_node_{nullptr};
+  ValuePtr oneslike_sens_value_{nullptr};
   FuncGraphPtr tape_;
   AnfNodePtrList cell_inputs_;
   // These weights need to calculate gradient.
@@ -446,10 +471,12 @@ bool KPynativeCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtr
   return true;
 }
 
-void KPynativeCellImpl::UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node) {
+void KPynativeCellImpl::UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out) {
   MS_EXCEPTION_IF_NULL(output_node);
+  MS_EXCEPTION_IF_NULL(sens_out);
   MS_LOG(DEBUG) << "Real output node of top cell is " << output_node->DebugString();
   last_node_ = output_node;
+  oneslike_sens_value_ = sens_out;
 
   auto last_node_adjoint_iter = anfnode_to_adjoin_.find(last_node_);
   if (last_node_adjoint_iter == anfnode_to_adjoin_.end()) {
@@ -548,8 +575,14 @@ PynativeAdjointPtr KPynativeCellImpl::ForgeMakeSequenceAdjoint(const CNodePtr &c
       } else if (input->isa<ValueNode>()) {
         const auto &input_value = GetValueNode(input);
         op_args.push_back(input_value);
+      } else if (input->isa<Parameter>()) {
+        const auto input_parameter = dyn_cast<Parameter>(input);
+        MS_EXCEPTION_IF_NULL(input_parameter);
+        const auto &input_value = input_parameter->default_param();
+        op_args.push_back(input_value);
       } else {
-        MS_LOG(EXCEPTION) << "Input of MakeTuple/MakeLis is not a CNode or ValueNode, but: " << input->DebugString();
+        MS_LOG(EXCEPTION) << "The input of MakeTuple/MakeList is not a CNode, ValueNode or Parameter, but "
+                          << input->DebugString();
       }
     } else {
       op_args.push_back(input_adjoint_iter->second->out());
@@ -977,7 +1010,7 @@ void KPynativeCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool ha
     // Set dout of last node to sens;
     last_node_adjoint_iter->second->AccumulateDout(sens_param);
   } else {
-    auto sens_node = BuildOnesLikeValue(tape_, last_node_adjoint_iter->second->out());
+    auto sens_node = BuildOnesLikeValue(tape_, last_node_adjoint_iter->second->out(), oneslike_sens_value_);
     last_node_adjoint_iter->second->AccumulateDout(sens_node);
   }
   // Add weights parameter

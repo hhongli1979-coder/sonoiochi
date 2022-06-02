@@ -330,6 +330,9 @@ bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
   auto micro1_value = GetValue<int64_t>(micro1);
   auto micro2_value = GetValue<int64_t>(micro2);
   if (micro1_value == micro2_value) {
+    if (IsPrimitiveCNode(node1, prim::kPrimStridedSlice) || IsPrimitiveCNode(node2, prim::kPrimStridedSlice)) {
+      return true;
+    }
     auto prim1 = GetCNodePrimitive(cnode1);
     auto prim2 = GetCNodePrimitive(cnode2);
     MS_EXCEPTION_IF_NULL(prim1);
@@ -505,7 +508,7 @@ void BroadCastMicroBatch(const CNodePtr &node, NodeUsersMap *node_users_map, con
   }
   for (auto &node_pair : node_users) {
     auto user_node = node_pair.first->cast<CNodePtr>();
-    if (user_node->HasPrimalAttr(MICRO)) {
+    if (user_node->HasPrimalAttr(MICRO) || IsPrimitiveCNode(user_node, prim::kPrimUpdateState)) {
       continue;
     }
     user_node->AddPrimalAttr(MICRO, value);
@@ -670,7 +673,6 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
                    std::vector<AnfNodePtr> *forward_params, std::vector<AnfNodePtr> *backward_params,
                    std::vector<AnfNodePtr> *allreduce_params, const FuncGraphPtr &root) {
   std::list<ValuePtr> name_list = {};
-  auto stage_id = g_device_manager->stage_id();
   for (auto &node : root->nodes()) {
     if (!node->isa<CNode>()) {
       continue;
@@ -703,9 +705,6 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       }
     } else {
       if (cnode->HasPrimalAttr(PIPELINE_BEGIN)) {
-        if (stage_id != 0 && IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
-          continue;
-        }
         forward_start->push_back(node);
       }
       if (cnode->HasPrimalAttr(PIPELINE_END)) {
@@ -758,10 +757,14 @@ void Reorder(const FuncGraphPtr &root) {
                 &allreduce_params, root);
   int64_t micro_max = 0;
   if (root->has_flag(kTraining)) {
-    auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
-    auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
-    MS_EXCEPTION_IF_NULL(micro_size);
-    micro_max = GetValue<int64_t>(micro_size);
+    if (forward_end.empty()) {
+      MS_LOG(EXCEPTION) << "can not find the end node of pipeline, you are advised to use 'PipelineCell' to fix it.";
+    } else {
+      auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
+      auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
+      MS_EXCEPTION_IF_NULL(micro_size);
+      micro_max = GetValue<int64_t>(micro_size);
+    }
   }
   auto backward_start_pair = Deduplicate(backward_start, root, micro_max);
   auto backward_end_pair = Deduplicate(backward_end, root, micro_max);

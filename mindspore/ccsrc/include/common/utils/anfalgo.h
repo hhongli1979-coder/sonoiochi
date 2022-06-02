@@ -107,6 +107,9 @@ class COMMON_EXPORT AnfAlgo {
   static size_t GetOutputTensorNum(const AnfNodePtr &node);
   // get prev node output width output index
   static KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &anf_node, size_t input_idx, bool skip_nop_node = false);
+  // This function should be deleted when the return type of GetOutputInferShape is changed
+  // from std::vector<size_t> to ShapeVector
+  static ShapeVector GetOutputInferShapeSigned(const AnfNodePtr &node, size_t output_idx);
   // get output shapes inferred by ME from input nodes.
   static std::vector<size_t> GetOutputInferShape(const AnfNodePtr &node, size_t output_idx);
   static std::vector<size_t> GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
@@ -229,22 +232,18 @@ class COMMON_EXPORT AnfAlgo {
   static inline bool HasAbstractRef(const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     auto &abs = node->abstract();
-    return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
+    return (abs != nullptr) && abs->isa<abstract::AbstractRefTensor>();
   }
 
   // Get the real output node and indexes of get item, make tuple, depend, load.
   static AnfNodePtr GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> *index_stack);
   static bool IsNopNode(const AnfNodePtr &node);
-  static bool CheckAbsCSRTensor(const AnfNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->abstract());
-    return node->abstract()->isa<abstract::AbstractCSRTensor>();
-  }
-  static bool CheckAbsCOOTensor(const AnfNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->abstract());
-    return node->abstract()->isa<abstract::AbstractCOOTensor>();
-  }
+
+  template <typename T>
+  static bool CheckAbsType(const AnfNodePtr &node);
+  static bool CheckAbsSparseTensor(const AnfNodePtr &node);
+  static bool CheckAbsSparseTensor(const abstract::AbstractBasePtr &abs);
+  static TypeId GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx);
 };
 }  // namespace common
 }  // namespace mindspore

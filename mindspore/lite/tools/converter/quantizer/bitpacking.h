@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BITPACKING_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BITPACKING_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BITPACKING_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BITPACKING_H_
 #include <cstdint>
 #include <stack>
 #include <queue>
@@ -51,7 +51,7 @@ class BitPack {
     uint32_t result = 0;
     for (size_t i = 0; i < sizeof(T2) * 8; i++) {
       bool bit_tmp = ans->top();
-      result = (result << 1) + static_cast<int>(bit_tmp);
+      result = (result << 1) + static_cast<size_t>(bit_tmp);
       ans->pop();
     }
     packed_data_vec->push_back(result);

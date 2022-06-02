@@ -80,12 +80,24 @@ class GradNetWrtX(nn.Cell):
         return self.grad(self.network)(input_, output_grad)
 
 
-def comm_func(dyn_range, input_shp, data_type, op_net):
+def comm_func(dyn_range, input_shp, data_type, op_net, num=None):
     list_data = []
     for i in dyn_range:
         tmp_data = []
         for data_shp in input_shp:
-            cur_shp = [dim if dim is not None else i for dim in data_shp]
+            if num is None:
+                cur_shp = [dim if dim is not None else i for dim in data_shp]
+            else:
+                cur_shp = []
+                k = 0
+                for dim in data_shp:
+                    if dim is not None:
+                        cur_shp.append(dim)
+                    elif k == 1:
+                        cur_shp.append(num)
+                    else:
+                        cur_shp.append(i)
+                    k = k + 1
             tmp_data.append(np.random.random(cur_shp).astype(data_type))
         list_data.append(tuple(tmp_data))
 
@@ -180,6 +192,16 @@ class BatchNorm1d(nn.Cell):
         return out
 
 
+class BatchNorm1dSingleOp(nn.Cell):
+    def __init__(self, channels):
+        super(BatchNorm1dSingleOp, self).__init__()
+        self.batchnorm = nn.BatchNorm1d(channels)
+
+    def construct(self, x):
+        out = self.batchnorm(x)
+        return out
+
+
 class Positional(nn.Cell):
     def __init__(self, d_model: int, max_len: int = 5000):
         super().__init__()
@@ -216,6 +238,48 @@ class Positional(nn.Cell):
             pos_emb = self.stridedslice(self.pe, begin, end, (1, 1, 1))
         x = x * self.xscale + pos_emb
         return x, pos_emb
+
+
+class Sort(nn.Cell):
+    def __init__(self):
+        super(Sort, self).__init__()
+        self.sort = ops.Sort(axis=0)
+
+    def construct(self, x):
+        out = self.sort(x)
+        return out
+
+
+class NMSWithMask(nn.Cell):
+    def __init__(self, iou_threshold):
+        super(NMSWithMask, self).__init__()
+        self.nmswithmask = ops.NMSWithMask(iou_threshold)
+
+    def construct(self, x):
+        box, _, mask = self.nmswithmask(x)
+        return box, mask
+
+
+class Concat(nn.Cell):
+    def __init__(self):
+        super(Concat, self).__init__()
+        self.concat = ops.Concat(axis=0)
+
+    def construct(self, x):
+        x = 65 * [x]
+        out = self.concat(x)
+        return out
+
+
+class Stack(nn.Cell):
+    def __init__(self):
+        super(Stack, self).__init__()
+        self.stack = ops.Stack(axis=0)
+
+    def construct(self, x):
+        x = 65 * [x]
+        out = self.stack(x)
+        return out
 
 
 @pytest.mark.level0
@@ -257,6 +321,40 @@ def test_dynamic_batchnorm1d():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
+def test_dynamic_batchnorm1d_single_op():
+    """
+    Feature: Test Dynamic batchnorm1d and its backward. The input shape is dynamic.
+    Description: The input shape is dynamic.
+    Expectation: Assert that results are consistent with fixed shape.
+    """
+    dynamic_range = range(2, 64)
+    data_type = np.float32
+    input_shape = [(None, 64)]
+    net = BatchNorm1dSingleOp(64)
+    comm_func(dynamic_range, input_shape, data_type, net)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_batchnorm1d_single_op_2_unknown_shape():
+    """
+    Feature: Test Dynamic batchnorm1d and its backward. The input shape is dynamic.
+    Description: The input shape is dynamic.
+    Expectation: Assert that results are consistent with fixed shape.
+    """
+    dynamic_range = range(2, 64)
+    data_type = np.float32
+    input_shape = [(None, None)]
+    net = BatchNorm1dSingleOp(64)
+    comm_func(dynamic_range, input_shape, data_type, net, 64)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_dynamic_positional():
     """
     Feature: Test Dynamic Positional and its backward. The input shape is dynamic.
@@ -267,4 +365,89 @@ def test_dynamic_positional():
     data_type = np.float32
     input_shape = [(32, None, 256)]
     net = Positional(256)
+    comm_func(dynamic_range, input_shape, data_type, net)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_sort():
+    """
+    Feature: Test Dynamic sort and its backward. The input shape is dynamic.
+    Description: The input shape is dynamic.
+    Expectation: Assert that results are consistent with fixed shape.
+    """
+    dynamic_range = range(2, 64)
+    data_type = np.float32
+    input_shape = [(None, 64)]
+    net = Sort()
+    comm_func(dynamic_range, input_shape, data_type, net)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_sort2():
+    """
+    Feature: Test Dynamic sort and its backward. The input shape is dynamic.
+    Description: The input shape is dynamic.
+    Expectation: Assert that results are consistent with fixed shape.
+    """
+    dynamic_range = range(2, 64)
+    data_type = np.float32
+    input_shape = [(None, None)]
+    net = Sort()
+    comm_func(dynamic_range, input_shape, data_type, net)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_nms_with_mask():
+    """
+    Feature: Test Dynamic NMSWithMask and its backward. The input shape is dynamic.
+    Description: The input shape is dynamic.
+    Expectation: Assert that results are consistent with fixed shape.
+    """
+    dynamic_range = range(2, 64)
+    data_type = np.float32
+    input_shape = [(None, 5)]
+    net = NMSWithMask(0.3)
+    comm_func(dynamic_range, input_shape, data_type, net)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_concat():
+    """
+    Feature: Test Dynamic Concat and its backward. The input shape is dynamic.
+    Description: The input shape is dynamic.
+    Expectation: Assert that results are consistent with fixed shape.
+    """
+    dynamic_range = range(2, 64)
+    data_type = np.float32
+    input_shape = [(None, 5)]
+    net = Concat()
+    comm_func(dynamic_range, input_shape, data_type, net)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_stack():
+    """
+    Feature: Test Dynamic Stack and its backward. The input shape is dynamic.
+    Description: The input shape is dynamic.
+    Expectation: Assert that results are consistent with fixed shape.
+    """
+    dynamic_range = range(2, 64)
+    data_type = np.float32
+    input_shape = [(None, 5)]
+    net = Stack()
     comm_func(dynamic_range, input_shape, data_type, net)

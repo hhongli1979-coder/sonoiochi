@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_BENCHMARK_BENCHMARK_UNIFIED_API_H_
-#define MINDSPORE_BENCHMARK_BENCHMARK_UNIFIED_API_H_
+#ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_UNIFIED_API_H_
+#define MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_UNIFIED_API_H_
 
 #include <signal.h>
 #include <random>
@@ -34,7 +34,6 @@
 #include <nlohmann/json.hpp>
 #endif
 #include "tools/benchmark/benchmark_base.h"
-#include "include/model.h"
 #include "tools/common/flag_parser.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
@@ -100,6 +99,7 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   void ModelParallelRunnerWarmUp(int index);
   void ModelParallelRunnerRun(int task_num, int parallel_idx);
   int ParallelInference(std::shared_ptr<mindspore::Context> context);
+  int AddConfigInfo(const std::shared_ptr<RunnerConfig> &runner_config);
 #endif
 
   template <typename T>

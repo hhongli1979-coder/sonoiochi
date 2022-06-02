@@ -16,7 +16,7 @@ import pytest
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.vision as vision
 import mindspore.log as logger
 
 DATA_DIR = "../data/dataset/testWIDERFace/"
@@ -118,8 +118,8 @@ def test_wider_face_usage():
 def test_wider_face_sequential_sampler():
     """
     Feature: WIDERFace dataset
-    Description: test SequentialSampler
-    Expectation: get correct number of data
+    Description: Test SequentialSampler
+    Expectation: Get correct number of data
     """
     num_samples = 1
     sampler = ds.SequentialSampler(num_samples=num_samples)

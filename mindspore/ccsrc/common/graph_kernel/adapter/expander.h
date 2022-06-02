@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_ADAPTER_EXPANDER_H_
 #define MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_ADAPTER_EXPANDER_H_
 #include <vector>
+#include <string>
+#include <unordered_set>
 #include <memory>
 #include "common/graph_kernel/core/expander.h"
 #include "ir/func_graph.h"
@@ -31,6 +33,7 @@ class PyExpander : public DefaultExpander {
  protected:
   virtual bool CreateJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_json);
   FuncGraphPtr ExpandToGraph(const CNodePtr &node) override;
+  FuncGraphPtr ExpandToGraphByCallPyFn(const CNodePtr &node);
 };
 
 class ComplexOpDecorator : public ExpanderDecorator {
@@ -39,6 +42,16 @@ class ComplexOpDecorator : public ExpanderDecorator {
   ~ComplexOpDecorator() override = default;
   static ExpanderPtr Creator(const ExpanderPtr &decorated) {
     return std::static_pointer_cast<Expander>(std::make_shared<ComplexOpDecorator>(decorated));
+  }
+  AnfNodePtr Run(const AnfNodePtr &node) override;
+};
+
+class COMMON_EXPORT AttrToInputDeco : public ExpanderDecorator {
+ public:
+  explicit AttrToInputDeco(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
+  ~AttrToInputDeco() override = default;
+  static ExpanderPtr Creator(const ExpanderPtr &decorated) {
+    return std::static_pointer_cast<Expander>(std::make_shared<AttrToInputDeco>(decorated));
   }
   AnfNodePtr Run(const AnfNodePtr &node) override;
 };
@@ -58,6 +71,11 @@ COMMON_EXPORT void InlineExpandFuncGraph(const AnfNodePtr &expanding_node, const
  */
 COMMON_EXPORT FuncGraphPtr TryExpandCNode(const AnfNodePtr &node,
                                           const std::function<bool(const CNodePtr &kernel_node)> &func);
+
+/**
+ * Check if node can be expanded fallback.
+ */
+COMMON_EXPORT bool CanExpandFallback(const AnfNodePtr &node);
 
 bool IsComplexOp(const AnfNodePtr &node);
 }  // namespace mindspore::graphkernel

@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_LSH_PROJECTION_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_LSH_PROJECTION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_LSH_PROJECTION_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_LSH_PROJECTION_H_
 
 #include <vector>
 
 #include "nnacl/lsh_projection_parameter.h"
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 
 namespace mindspore::kernel {
 class LshProjectionCPUKernel : public LiteKernel {
@@ -54,4 +54,4 @@ class LshProjectionCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_LSH_PROJECTION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_LSH_PROJECTION_H_

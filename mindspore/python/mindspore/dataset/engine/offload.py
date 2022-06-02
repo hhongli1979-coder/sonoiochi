@@ -23,6 +23,7 @@ import mindspore.nn as nn
 import mindspore.ops.composite as C
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
+from mindspore import log as logger
 
 
 def check_add_offload_sink_mode(dataset, dataset_helper, network):
@@ -166,7 +167,6 @@ class RandomHorizontalFlip(nn.Cell):
         self.cast = P.Cast()
         self.shape = P.Shape()
         self.reshape = P.Reshape()
-        self.h_flip = P.ReverseV2(axis=[2])
         self.mul = P.Mul()
 
     def construct(self, x):
@@ -180,7 +180,7 @@ class RandomHorizontalFlip(nn.Cell):
         flip_rand_factor = self.cast((self.prob > flip_rand_factor), mstype.float32)
         flip_rand_factor = self.reshape(C.repeat_elements(flip_rand_factor, rep=(h*w*c)), (bs, h, w, c))
 
-        x_flip = self.h_flip(x)
+        x_flip = x[:, :, ::-1, :]
         x = self.mul(x_flip, flip_rand_factor) + self.mul((1 - flip_rand_factor), x)
 
         return x
@@ -199,7 +199,6 @@ class RandomVerticalFlip(nn.Cell):
         self.cast = P.Cast()
         self.shape = P.Shape()
         self.reshape = P.Reshape()
-        self.h_flip = P.ReverseV2(axis=[1])
         self.mul = P.Mul()
 
     def construct(self, x):
@@ -213,7 +212,7 @@ class RandomVerticalFlip(nn.Cell):
         flip_rand_factor = self.cast((self.prob > flip_rand_factor), mstype.float32)
         flip_rand_factor = self.reshape(C.repeat_elements(flip_rand_factor, rep=(h*w*c)), (bs, h, w, c))
 
-        x_flip = self.h_flip(x)
+        x_flip = x[:, ::-1, :, :]
         x = self.mul(x_flip, flip_rand_factor) + self.mul((1 - flip_rand_factor), x)
 
         return x
@@ -515,6 +514,14 @@ class GetModelFromJson2Col(nn.Cell):
         self.col_idxs = col_idxs
         self.me_ops = []
         self.input_cols = []
+
+        # Check if input_culmns attr is empty in Map op.
+        if not self.col_idxs:
+            self.col_idxs = [0]
+            logger.warning(
+                "input_columns attr in map op is not defined, "
+                "so offload op will be applied to first column of dataset.")
+
         if json_offload is not None:
             offload_ops = json_offload["operations"]
             for op in offload_ops:

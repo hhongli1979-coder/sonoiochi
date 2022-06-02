@@ -6,6 +6,7 @@ if(ENABLE_ACL)
     add_subdirectory(dvpp)
 endif()
 add_library(kernels-image OBJECT
+    adjust_contrast_op.cc
     adjust_gamma_op.cc
     affine_op.cc
     auto_augment_op.cc
@@ -28,6 +29,7 @@ add_library(kernels-image OBJECT
     normalize_op.cc
     normalize_pad_op.cc
     pad_op.cc
+    pad_to_size_op.cc
     posterize_op.cc
     random_adjust_sharpness_op.cc
     random_affine_op.cc

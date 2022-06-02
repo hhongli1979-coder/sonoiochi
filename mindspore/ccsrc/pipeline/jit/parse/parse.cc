@@ -299,6 +299,8 @@ void TransformParallelCallFormerToMiddle(const FuncGraphPtr &former_call_graph, 
     // Adjust the former funcgraph output with Depend.
     new_output = former_call_graph->NewCNodeAfter(
       new_output, {NewValueNode(prim::kPrimDepend), new_output, former_graph_dependency_node});
+    // Origin dependency_node has this attribute(refer to function IsDependOfIsolatedNodes), so we keep it.
+    new_output->AddAttr(kAttrTopoSortRhsFirst, MakeValue(true));
   }
   former_call_graph->set_output(new_output);
 }
@@ -558,7 +560,7 @@ void Parser::GenerateArgsDefaultValueForFunction(const FunctionBlockPtr &block, 
 
     namelist_for_default_value.push_back(arg_name);
     if (i >= defaults.size()) {
-      MS_LOG(EXCEPTION) << "Index:" << i << " out of range:" << defaults.size();
+      MS_LOG(EXCEPTION) << "Index: " << i << " out of range: " << defaults.size();
     }
     if (py::isinstance<py::none>(defaults[i])) {
       default_values.push_back(NewValueNode(kNull));
@@ -1087,6 +1089,7 @@ AnfNodePtr Parser::ParseSuper(const FunctionBlockPtr &block, const py::list &arg
 void Parser::ParseStrInError(const FunctionBlockPtr &block, const py::list &args, std::vector<AnfNodePtr> *str_nodes) {
   for (size_t i = 0; i < args.size(); ++i) {
     AnfNodePtr node = ParseExprNode(block, args[i]);
+    node = HandleInterpret(block, node, args[i]);
     (void)str_nodes->emplace_back(node);
   }
 }
@@ -1109,7 +1112,9 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
     if (exception_types_map.find(name_id) != exception_types_map.end()) {
       return {NewValueNode(name_id)};
     } else {
-      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id << ".";
+      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id
+                        << ". Raise only support some Python standard exception types: "
+                        << SupportedExceptionsToString();
     }
   }
 
@@ -1123,7 +1128,9 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
     if (exception_types_map.find(name_id) != exception_types_map.end()) {
       return ParseException(block, args, name_id);
     } else {
-      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id << ".";
+      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id
+                        << ". Raise only support some Python standard exception types: "
+                        << SupportedExceptionsToString();
     }
   }
   return {};
@@ -1852,18 +1859,16 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   block->Jump(header_block, {});
 
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
-  AnfNodePtr condition_node = ParseExprNode(header_block, test_node);
-  condition_node = header_block->ForceToWhileCond(condition_node);
-  body_block->Mature();
-  header_block->ConditionalJump(condition_node, body_block, after_block);
-
   static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
     UpdateBlockPyParams(header_block, block);
     UpdateBlockPyParams(body_block, block);
     UpdateBlockPyParams(after_block, block);
   }
-
+  AnfNodePtr condition_node = ParseExprNode(header_block, test_node);
+  condition_node = header_block->ForceToWhileCond(condition_node);
+  body_block->Mature();
+  header_block->ConditionalJump(condition_node, body_block, after_block);
   // Parse loop body statements with loop context.
   LoopContext loop_context{&loops_, header_block, nullptr};
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
@@ -1947,6 +1952,11 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   // Create 'x = xs[i]'
   auto body_func_graph = body_block->func_graph();
   CNodePtr target_var = body_func_graph->NewCNodeInOrder({op_getitem, iter_node, loop_var});
+  static const auto use_fallback = (support_fallback() != "0");
+  if (use_fallback) {
+    UpdateBlockPyParams(header_block, block);
+    UpdateBlockPyParams(body_block, block);
+  }
   WriteAssignVars(body_block, target_node, target_var);
 
   // Create 'i = i + 1'
@@ -1969,6 +1979,9 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   after_block->AddPrevBlock(header_block);
   block->Jump(header_block, {NewValueNode(static_cast<int64_t>(0))});
   body_block->Mature();
+  if (use_fallback) {
+    UpdateBlockPyParams(after_block, block);
+  }
 
   header_block->ConditionalJump(cond_node, body_block, after_block);
 
@@ -1976,6 +1989,9 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   LoopContext loop_context{&loops_, header_block, loop_var_inc};
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
   FunctionBlockPtr after_body_block = ParseStatements(body_block, body_node);
+  if (use_fallback) {
+    UpdateBlockPyParams(after_body_block, block);
+  }
   if (after_body_block->func_graph()->get_return() == nullptr) {
     after_body_block->Jump(header_block, {loop_var_inc});
   }
@@ -2025,6 +2041,12 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   AnfNodePtr body_getitem = body_block->MakeResolveOperation(NAMED_PRIMITIVE_GETITEM);
   CNodePtr target_var = body_func_graph->NewCNodeInOrder({body_getitem, header_iter_param, loop_var});
 
+  static const auto use_fallback = (support_fallback() != "0");
+  if (use_fallback) {
+    UpdateBlockPyParams(header_block, block);
+    UpdateBlockPyParams(body_block, block);
+  }
+
   // Get variable name of 'x' in statement 'for x in xs'
   py::object target_node = python_adapter::GetPyObjAttr(node, "target");
   WriteAssignVars(body_block, target_node, target_var);
@@ -2049,6 +2071,9 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   after_block->AddPrevBlock(header_block);
   block->Jump(header_block, {iter_node, NewValueNode(static_cast<int64_t>(0))});
   body_block->Mature();
+  if (use_fallback) {
+    UpdateBlockPyParams(after_block, block);
+  }
   header_block->ConditionalJump(cond_node, body_block, after_block);
 
   // Generate the body of the for statement
@@ -2060,11 +2085,17 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   rolled_body_block->Mature();
   body_block->Jump(rolled_body_block, {});
   auto rolled_body_call = dyn_cast<CNode>(body_block->func_graph()->output());
+  if (use_fallback) {
+    UpdateBlockPyParams(rolled_body_block, block);
+  }
 
   // Parse loop body statements with loop context.
   LoopContext loop_context{&loops_, header_block, loop_var_inc};
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
   FunctionBlockPtr after_body_block = ParseStatements(rolled_body_block, body_node);
+  if (use_fallback) {
+    UpdateBlockPyParams(after_body_block, block);
+  }
   MS_LOG(DEBUG) << "Finish rolled block, after_body_block: " << after_body_block->ToString()
                 << ", rolled_body_block: " << rolled_body_block->ToString();
   if (after_body_block->func_graph()->get_return() == nullptr) {
@@ -2320,6 +2351,7 @@ AnfNodePtr Parser::ParseJoinedStr(const FunctionBlockPtr &block, const py::objec
   std::vector<AnfNodePtr> value_nodes{NewValueNode(prim::kPrimMakeTuple)};
   for (size_t i = 0; i < py_values.size(); ++i) {
     AnfNodePtr str_value = ParseExprNode(block, py_values[i]);
+    str_value = HandleInterpret(block, str_value, py_values[i]);
     (void)value_nodes.emplace_back(str_value);
   }
   auto func_graph = block->func_graph();
@@ -3046,15 +3078,14 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
     (void)std::transform(params.begin(), params.end(), std::back_inserter(inputs),
                          [](AnfNodePtr node) -> AnfNodePtr { return node; });
     auto call_node = func_graph->NewCNodeInOrder(std::move(inputs));
-
+    // Set output as ret
     TraceGuard guard(current_graph->get_return()->debug_info()->location());
     func_graph->set_output(call_node);
   } else {
     // ret = cell_obj(*arg, *kwargs)
     auto call_fn = MakeUnpackCall(func_graph, NewValueNode(cell_ptr), func_graph->parameters());
-
-    TraceGuard guard(current_graph->get_return()->debug_info()->location());
     // Set output as ret
+    TraceGuard guard(current_graph->get_return()->debug_info()->location());
     func_graph->set_output(call_fn);
   }
   return func_graph;

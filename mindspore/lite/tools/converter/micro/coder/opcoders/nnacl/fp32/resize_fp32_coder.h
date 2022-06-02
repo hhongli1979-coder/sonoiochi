@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_FP32_RESIZE_FP32_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_FP32_RESIZE_FP32_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_RESIZE_FP32_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_RESIZE_FP32_CODER_H_
 
 #include "coder/opcoders/base/resize_base_coder.h"
 #include <vector>
@@ -23,14 +23,14 @@
 #include <string>
 #include "include/errorcode.h"
 #include "nnacl/fp32/resize_fp32.h"
-#include "src/kernel_exec.h"
+#include "src/runtime/kernel_exec.h"
 #include "src/runtime/kernel/cpu/fp32/resize_fp32.h"
 
 namespace mindspore::lite::micro::nnacl {
 class ResizeFP32Coder final : public ResizeBaseCoder {
  public:
   ResizeFP32Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                  const Model::Node *node, size_t node_index, Target target)
+                  const LiteGraph::Node *node, size_t node_index, Target target)
       : ResizeBaseCoder(in_tensors, out_tensors, node, node_index, target) {}
   ~ResizeFP32Coder() override { FreeTmpBuffer(); };
   int Prepare(CoderContext *const context) override;
@@ -57,4 +57,4 @@ class ResizeFP32Coder final : public ResizeBaseCoder {
   std::string calculate_str_;
 };
 }  // namespace mindspore::lite::micro::nnacl
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_FP32_RESIZE_FP32_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_RESIZE_FP32_CODER_H_

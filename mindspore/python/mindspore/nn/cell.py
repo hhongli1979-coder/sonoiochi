@@ -33,8 +33,7 @@ from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
 from ..common.parameter import Parameter, ParameterTuple
-from ..common.variable import Variable
-from ..common.tensor import Tensor, CSRTensor, COOTensor
+from ..common.tensor import Tensor
 from ..ops.operations import Cast
 from ..ops.primitive import Primitive
 from ..ops.operations import _inner_ops as inner
@@ -81,17 +80,6 @@ class Cell(Cell_):
         ... # the parameter's name will be 'net.weight'.
         [Parameter (name=weight, shape=(240, 120, 4, 4), dtype=Float32, requires_grad=True)]
     """
-
-    class _CellGuard:
-        """Detecting whether the cell is a top-level cell with the 'with statement'."""
-        def __enter__(self):
-            """Enter cell and increase recursion depth count."""
-            _pynative_executor.set_lazy_build(True)
-
-        def __exit__(self, exc_type, exc_val, exc_tb):
-            """Exit cell and decrease recursion depth count."""
-            if _pynative_executor.is_first_cell():
-                _pynative_executor.set_lazy_build(False)
 
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
                    '_construct_inputs_num', '_create_time', '_mindspore_flags', '_parallel_inputs_run',
@@ -337,7 +325,7 @@ class Cell(Cell_):
 
     def __del__(self):
         if context.get_context is not None and context._get_mode() == context.PYNATIVE_MODE:
-            _pynative_executor.del_cell(str(id(self)))
+            _pynative_executor.del_cell(self)
 
         # while deepcopy a cell instance, the copied cell instance can't be added to cells_compile_cache
         # here using pop(id(self), None) to avoid KeyError exception
@@ -600,24 +588,17 @@ class Cell(Cell_):
         if self.requires_grad:
             _pynative_executor.set_grad_flag(True)
 
-        # PyNative feed dynamic shape inputs
         if self._dynamic_shape_inputs is not None:
             self._check_compile_dynamic_shape(*args)
-            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
 
-        cast_inputs = self.auto_cast_inputs(args)
-
-        with self._CellGuard():
-            try:
-                _pynative_executor.new_graph(self, *args, **kwargs)
-                output = self._run_construct(cast_inputs, kwargs)
-                _pynative_executor.end_graph(self, output, *args, **kwargs)
-            except Exception as err:
-                _pynative_executor.clear_res()
-                raise err
-
-        if _pynative_executor.is_first_cell():
-            _pynative_executor.execute_lazy_task()
+        try:
+            _pynative_executor.new_graph(self, *args, **kwargs)
+            cast_inputs = self.auto_cast_inputs(args)
+            output = self._run_construct(cast_inputs, kwargs)
+            _pynative_executor.end_graph(self, output, *args, **kwargs)
+        except Exception as err:
+            _pynative_executor.clear_res()
+            raise err
 
         if isinstance(output, Parameter):
             output = output.data
@@ -662,7 +643,7 @@ class Cell(Cell_):
                 raise TypeError(f"For 'Cell', the {name} should not be Parameter.")
             del self.__dict__[name]
         if cells and name in cells:
-            raise TypeError(f"For 'Cell', the {name} should be Cell, but got Parameter.")
+            raise TypeError(f"For 'Cell', the {name} must be Cell, but got Parameter.")
         self.insert_param_to_cell(name, value)
 
     def _set_attr_for_parameter_tuple(self, name, value):
@@ -723,7 +704,7 @@ class Cell(Cell_):
         if name in self.__dict__:
             del self.__dict__[name]
         if params and name in params:
-            raise TypeError(f"For 'Cell', the {name} should be Parameter, but got Cell.")
+            raise TypeError(f"For 'Cell', the {name} must be Parameter, but got Cell.")
         if self._auto_prefix:
             value.update_parameters_name(name + '.')
         cells[name] = value
@@ -734,7 +715,7 @@ class Cell(Cell_):
         if isinstance(value, Tensor) and self._params[name] is not None:
             self._params[name].set_data(value)
         elif value is not None:
-            raise TypeError(f"For 'Cell', the type of {name} should be Parameter or ParameterTuple, "
+            raise TypeError(f"For 'Cell', the type of {name} must be Parameter or ParameterTuple, "
                             f"but got {type(value).__name__}.")
         else:
             self.insert_param_to_cell(name, None)
@@ -763,7 +744,7 @@ class Cell(Cell_):
             self._set_attr_for_params(name, value)
         elif cells and name in cells:
             if value is not None:
-                raise TypeError(f"For 'Cell', the type of {name} should be cell, but got {type(value).__name__}.")
+                raise TypeError(f"For 'Cell', the type of {name} must be cell, but got {type(value).__name__}.")
             self._cells[name] = None
         elif isinstance(value, Tensor):
             self._set_attr_for_tensor(name, value)
@@ -825,7 +806,7 @@ class Cell(Cell_):
                 new_tensor = _load_tensor_by_layout(tensor, layout)
                 params[key].set_data(new_tensor, True)
         else:
-            raise TypeError("For 'load_parameter_slice', the argument 'params' should be OrderedDict type, "
+            raise TypeError("For 'load_parameter_slice', the argument 'params' must be OrderedDict type, "
                             "but got {}.".format(type(params)))
 
     def _load_inputs(self, *inputs):
@@ -917,6 +898,9 @@ class Cell(Cell_):
         for ele in self._dynamic_shape_inputs:
             if isinstance(ele, (str, int, dict)):
                 raise TypeError(f"For element in 'set_inputs', the type must be Tensor, but got {type(ele)}.")
+        if context._get_mode() == context.PYNATIVE_MODE:
+            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
+
 
     def get_inputs(self):
         """
@@ -973,10 +957,8 @@ class Cell(Cell_):
                 if i.has_init:
                     i.init_data()
                 new_inputs.append(i)
-            elif isinstance(i, (COOTensor, CSRTensor)):
+            elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
                 new_inputs.append(i)
-            elif isinstance(i, Variable):
-                new_inputs.append(i.value)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
             elif hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden and isinstance(i, tuple) and \
@@ -1031,7 +1013,7 @@ class Cell(Cell_):
             raise KeyError("For 'insert_param_to_cell', the {} parameter already exists in the network. Cannot "
                            "insert another parameter with the same name.".format(param_name))
         if not isinstance(param, Parameter) and param is not None:
-            raise TypeError(f"For 'insert_param_to_cell', the argument 'param' should be 'Parameter' if not None, "
+            raise TypeError(f"For 'insert_param_to_cell', the argument 'param' must be 'Parameter' if not None, "
                             f"but got {type(param)}.")
         if isinstance(param, Parameter) and param.name == PARAMETER_NAME_DEFAULT:
             param.name = param_name
@@ -1079,7 +1061,7 @@ class Cell(Cell_):
             raise KeyError("For 'insert_child_to_cell', the {} child cell already exists in the network. Cannot "
                            "insert another child cell with the same name.".format(child_name))
         if not isinstance(child_cell, Cell) and child_cell is not None:
-            raise TypeError(f"For 'insert_child_to_cell', the argument 'child_cell' should be 'Cell' if not None, "
+            raise TypeError(f"For 'insert_child_to_cell', the argument 'child_cell' must be 'Cell' if not None, "
                             f"but got type {type(child_cell)}.")
         self._cells[child_name] = child_cell
 
@@ -1553,7 +1535,7 @@ class Cell(Cell_):
             >>> net.to_float(mstype.float16)
         """
         if dst_type not in (mstype.float16, mstype.float32):
-            raise ValueError("For 'to_float', the argument 'dst_type' should be float32 or float16, "
+            raise ValueError("For 'to_float', the argument 'dst_type' must be float32 or float16, "
                              "but got {}.".format(dst_type))
         if dst_type == mstype.float16:
             self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16)
@@ -1584,7 +1566,7 @@ class Cell(Cell_):
             ValueError: If boost_type is not in the algorithm library.
         """
         if boost_type not in ("less_bn",):
-            raise ValueError("For 'set_boost', the argument 'boost_type' should be 'less_bn', "
+            raise ValueError("For 'set_boost', the argument 'boost_type' must be 'less_bn', "
                              "but got {}.".format(boost_type))
         flags = {"less_bn": boost_type == "less_bn"}
         self.add_flags_recursive(**flags)
@@ -1649,11 +1631,22 @@ class Cell(Cell_):
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
-    def flatten_weights(self):
+    def flatten_weights(self, fusion_size=0):
         """
         Reset data for weight parameters so that they are using contiguous memory chunks grouped by data type.
+
+        Note:
+            By default, parameters with same data type will using a single contiguous memory chunk. but for
+            some models with huge number of parameters, splitting a large memory chunk into several smaller
+            memory chunks has the potential for performance gains, if this is the case, we can use 'fusion_size'
+            to limit the maximum memory chunk size.
+
+        Args:
+            fusion_size (int): Maximum memory chunk size in bytes, 0 for unlimited. Default: 0.
         """
-        Tensor._flatten_tensors(self.trainable_params())  # pylint: disable=W0212
+        if fusion_size < 0:
+            raise ValueError(f"Negative 'fusion_size' {fusion_size} is invalid.")
+        Tensor._flatten_tensors(self.trainable_params(), fusion_size)  # pylint: disable=W0212
 
     def _run_forward_pre_hook(self, inputs):
         """
@@ -1744,7 +1737,7 @@ class Cell(Cell_):
             return HookHandle()
 
         if not isinstance(hook_fn, (FunctionType, MethodType)):
-            raise TypeError(f"When using 'register_forward_pre_hook(hook_fn)', the type of 'hook_fn' should be python "
+            raise TypeError(f"When using 'register_forward_pre_hook(hook_fn)', the type of 'hook_fn' must be python "
                             f"function, but got {type(hook_fn)}.")
         if hook_fn.__code__.co_name == "staging_specialize":
             raise TypeError(f"Decorating hook function {hook_fn.__name__} with '@ms_function' is not supported.")
@@ -1847,7 +1840,7 @@ class Cell(Cell_):
             return HookHandle()
 
         if not isinstance(hook_fn, (FunctionType, MethodType)):
-            raise TypeError(f"When using 'register_forward_hook(hook_fn)', the type of 'hook_fn' should be python "
+            raise TypeError(f"When using 'register_forward_hook(hook_fn)', the type of 'hook_fn' must be python "
                             f"function, but got {type(hook_fn)}.")
         if hook_fn.__code__.co_name == "staging_specialize":
             raise TypeError(f"Decorating hook function {hook_fn.__name__} with '@ms_function' is not supported.")
@@ -1951,7 +1944,7 @@ class Cell(Cell_):
             return HookHandle()
 
         if not isinstance(hook_fn, (FunctionType, MethodType)):
-            raise TypeError(f"When using 'register_backward_hook(hook_fn)', the type of 'hook_fn' should be python "
+            raise TypeError(f"When using 'register_backward_hook(hook_fn)', the type of 'hook_fn' must be python "
                             f"function, but got {type(hook_fn)}.")
         if self._cell_backward_hook is None:
             self._enable_backward_hook = True
@@ -2143,7 +2136,7 @@ class Cell(Cell_):
         current_stage = rank_id // per_stage_devices
         params = []
         for param in self.trainable_params():
-            if not param._pipeline_stage_list:
+            if not param._pipeline_stage_list:  # pylint: disable=W0212
                 raise RuntimeError("For 'infer_param_pipeline_stage', the parameter {} does not belong to any stage, "
                                    "please check whether the cell where the param locates has been set "
                                    "'pipeline_stage'. Otherwise, the parameter should use 'add_pipeline_stage' "
@@ -2163,14 +2156,14 @@ class Cell(Cell_):
         len_dynamic_shape_inputs = len(self._dynamic_shape_inputs)
         if len_dynamic_shape_inputs != len_inputs:
             raise ValueError(
-                f"For 'set_inputs', the Length of Tensor should be {len_inputs}, but got {len_dynamic_shape_inputs}."
+                f"For 'set_inputs', the Length of Tensor must be {len_inputs}, but got {len_dynamic_shape_inputs}."
             )
         for tensor_index in range(len_dynamic_shape_inputs):
             i_dynamic_shape_inputs = self._dynamic_shape_inputs[tensor_index]
             i_inputs = inputs[tensor_index]
             if i_dynamic_shape_inputs.dtype is not i_inputs.dtype:
                 raise TypeError(
-                    f"For 'set_inputs', the DataType of Tensor should be {i_inputs.dtype}, but got "
+                    f"For 'set_inputs', the DataType of Tensor must be {i_inputs.dtype}, but got "
                     f"{i_dynamic_shape_inputs.dtype}."
                 )
             set_inputs_shape = list(i_dynamic_shape_inputs.shape)

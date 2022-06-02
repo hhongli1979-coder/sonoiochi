@@ -23,12 +23,13 @@
 #include <vector>
 #include <set>
 #include <functional>
+#include "tools/common/graph_util.h"
 #include "include/version.h"
 #include "ops/fusion/mat_mul_fusion.h"
 #include "ops/fusion/conv2d_transpose_fusion.h"
 #include "ops/gather.h"
 #include "tools/converter/ops/ops_def.h"
-#include "tools/anf_exporter/anf_exporter.h"
+#include "tools/lite_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
@@ -36,7 +37,6 @@
 #include "securec/include/securec.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
-#include "tools/optimizer/common/format_utils.h"
 #include "ops/op_utils.h"
 
 using std::string;
@@ -62,17 +62,17 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
   const constexpr double quanted_bias_abs_limit = 0.5 * INT32_MAX;
   MS_CHECK_TRUE_MSG(quant_param_holder->get_input_quant_params().size() > 1, RET_ERROR, "invalid access.");
   auto weight_quant_params = quant_param_holder->get_input_quant_params().at(1);
-  auto shape_size = quant_datas->size();
-  if (bias_scales.size() == shape_size) {
-    for (size_t i = 0; i < shape_size; i++) {
+  auto quant_parameter_size = quant_datas->size();
+  if (bias_scales.size() == quant_parameter_size) {
+    for (size_t i = 0; i < quant_parameter_size; i++) {
       bias_scale_tmp = bias_scales[i];
       if (fabs(bias_scale_tmp) <= 0.0f) {
         MS_LOG(ERROR) << "divisor 'bias_scale_tmp' cannot be 0.";
         return RET_ERROR;
       }
       if (std::abs(raw_datas[i] / bias_scale_tmp) >= quanted_bias_abs_limit) {
-        MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[i].scale
-                      << " is too small, need to update";
+        MS_LOG(WARNING) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[i].scale
+                        << " is too small, need to update";
         // update filter scale and zp
         double activate_scale = input_scales[0];
         double filter_scale = std::abs(raw_datas[i]) / (activate_scale * quanted_bias_abs_limit);
@@ -91,7 +91,7 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
     // for fc, per tensor quant
     bias_scale_tmp = quant_params->front().scale;
     float max_raw_data = 0.0f;
-    for (size_t i = 0; i < shape_size; i++) {
+    for (size_t i = 0; i < quant_parameter_size; i++) {
       if (std::abs(raw_datas[i]) > max_raw_data) {
         max_raw_data = std::abs(raw_datas[i]);
       }
@@ -101,8 +101,8 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
       return RET_ERROR;
     }
     if (std::abs(max_raw_data / bias_scale_tmp) >= quanted_bias_abs_limit) {
-      MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[0].scale
-                    << " is too small, need to update";
+      MS_LOG(WARNING) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[0].scale
+                      << " is too small, need to update";
       double activate_scale = input_scales[0];
       MS_CHECK_TRUE_MSG(activate_scale != 0, RET_ERROR, "activate_scale == 0");
       double filter_scale = std::abs(max_raw_data) / (activate_scale * quanted_bias_abs_limit);
@@ -113,7 +113,7 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
       quant_params->front().scale = bias_scale_tmp;
       MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
     }
-    for (size_t i = 0; i < shape_size; i++) {
+    for (size_t i = 0; i < quant_parameter_size; i++) {
       auto quant_data = (int32_t)std::round(raw_datas[i] / bias_scale_tmp);
       quant_datas->at(i) = quant_data;
     }
@@ -255,13 +255,7 @@ std::string NodePrimitiveType(const CNodePtr &cnode) {
 }
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const converter::Flags &flags) {
-  int size = 0;
-  return BuildModelByFuncGraph(model, func_graph, flags, &size);
-}
-
-Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const converter::Flags &flags, int *size) {
+                             const std::shared_ptr<ConverterPara> &param, int *size) {
   auto meta_graph = Export(func_graph, true, true);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph failed";
@@ -271,13 +265,21 @@ Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, con
   // transform
   GraphDefTransform fb_transform;
   fb_transform.SetGraphDef(meta_graph);
-  auto status = fb_transform.Transform(flags);
+  auto status = fb_transform.Transform(param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "FBTransform model failed";
     delete meta_graph;
     return kLiteError;
   }
   meta_graph->version = Version();
+
+  status = UpdateGraphOutputName(meta_graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "UpdateGraphOutputName failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    delete meta_graph;
+    return kLiteError;
+  }
 
   flatbuffers::FlatBufferBuilder builder(kMaxNum1024);
   auto offset = schema::MetaGraph::Pack(builder, meta_graph);
@@ -314,17 +316,16 @@ mindspore::lite::Tensor *MSTensorToLiteTensor(const MSTensor &tensor) {
   return static_cast<mindspore::lite::Tensor *>(lite_impl->lite_tensor());
 }
 
-std::vector<mindspore::lite::Tensor *> MSTensorToLiteTensors(const std::vector<mindspore::MSTensor> &srcTensors) {
-  std::vector<mindspore::lite::Tensor *> dstTensors;
-  dstTensors.reserve(srcTensors.size());
-  for (auto inTensor : srcTensors) {
-    auto tensor = MSTensorToLiteTensor(inTensor);
+std::vector<mindspore::lite::Tensor *> MSTensorToLiteTensors(const std::vector<mindspore::MSTensor> &src_tensors) {
+  std::vector<mindspore::lite::Tensor *> dst_tensors(src_tensors.size());
+  for (const auto &src_tensor : src_tensors) {
+    auto tensor = MSTensorToLiteTensor(src_tensor);
     if (tensor == nullptr) {
       return {};
     }
-    dstTensors.emplace_back(tensor);
+    dst_tensors.emplace_back(tensor);
   }
-  return dstTensors;
+  return dst_tensors;
 }
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info) {
@@ -473,7 +474,7 @@ int GetPreferredDim(const CNodePtr &cnode, int input_index, const std::vector<in
   if (primitive->name() == ops::kNameMatMulFusion) {
     return GetMatMulPreferredDim(primitive, input_index, dims);
   } else if (primitive->name() == ops::kNameConv2dTransposeFusion) {
-    return 0;
+    return GetDeConvPreferredDim(primitive, dims);
   } else if (primitive->name() == ops::kNameGather) {
     return GetGatherPreferredDim(cnode);
   }
@@ -540,7 +541,7 @@ int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
     }
   }
   std::vector<schema::QuantParamT> quant_params;
-  size_t elem_count = weight->DataSize();
+  int elem_count = weight->DataSize();
   auto *raw_data = static_cast<float *>(weight->data_c());
   if (raw_data == nullptr) {
     MS_LOG(ERROR) << "rawDatas is nullptr";
@@ -595,7 +596,7 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
 }
 
 std::string BoolVectorToString(const std::vector<bool> &bool_vec) {
-  size_t size_in_byte = ceil(bool_vec.size() / kBitNumPerByte);
+  size_t size_in_byte = static_cast<size_t>(ceil(bool_vec.size() / kBitNumPerByte));
   std::string str(size_in_byte, '\0');
   auto iter = str.begin();
   size_t shift = kBitNumPerByte;

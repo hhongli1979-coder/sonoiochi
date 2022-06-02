@@ -146,7 +146,7 @@ bool BesselJ1CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   }
   kernel_name_ = kernel_ptr->name();
   if (inputs.size() != kBesselJ1InputsNum || outputs.size() != kBesselJ1OutputsNum) {
-    MS_LOG(ERROR) << kernel_name_ << ": input and output size should be " << kBesselJ1InputsNum << " and "
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "': input and output size should be " << kBesselJ1InputsNum << " and "
                   << kBesselJ1OutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
     return false;
   }
@@ -177,7 +177,7 @@ int BesselJ1CpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
                                  const std::vector<KernelTensorPtr> &outputs,
                                  const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   int ret = 0;
-  if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != 0) {
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != 0) {
     return ret;
   }
   return 0;

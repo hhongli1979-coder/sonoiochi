@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_SPLIT_WITH_OVER_LAP_BASE_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_SPLIT_WITH_OVER_LAP_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_SPLIT_WITH_OVER_LAP_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_SPLIT_WITH_OVER_LAP_BASE_H_
 
 #include <vector>
 #include "include/errorcode.h"
 #include "include/context.h"
-#include "src/kernel_exec.h"
+#include "src/runtime/kernel_exec.h"
 #include "nnacl/split_parameter.h"
 #include "nnacl/base/split_with_over_lap_base.h"
 
@@ -53,4 +53,4 @@ class SplitWithOverlapBaseCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_SPLIT_WITH_OVER_LAP_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_SPLIT_WITH_OVER_LAP_BASE_H_

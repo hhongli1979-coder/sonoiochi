@@ -37,34 +37,25 @@ class CPUDeviceContext : public DeviceContext {
 
   void Destroy() override;
 
-  bool AllocateMemory(DeviceAddress *const &address, size_t size) const override;
-  void FreeMemory(DeviceAddress *const &address) const override;
   // Relevant function to allocate and free device memory of raw ptr.
   void *AllocateMemory(size_t size) const override;
-  void FreeMemory(void *const ptr) const override;
+  void FreeMemory(void *ptr) const override;
 
-  bool AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
-                                const std::vector<size_t> &size_list) const override;
+  std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const override;
 
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
                                        const ShapeVector &shape = ShapeVector()) const override;
-  DeviceAddressType GetDeviceAddressType() const override { return DeviceAddressType::kCPU; }
 
-  void OptimizeGraph(const KernelGraphPtr &graph) const override;
-  void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const override;
+  void OptimizeGraph(const FuncGraphPtr &graph) const override;
 
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
-  void UpdateDynamicShape(const CNodePtr &kernel) const override;
 
-  void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const override;
+  void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                    bool is_dynamic_shape) const override;
+                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const override;
 
   bool LoadCollectiveCommLib() override;
-
-  bool LaunchCustomFunc(const AnfNodePtr &kernel) const override;
 
  private:
   DISABLE_COPY_AND_ASSIGN(CPUDeviceContext);

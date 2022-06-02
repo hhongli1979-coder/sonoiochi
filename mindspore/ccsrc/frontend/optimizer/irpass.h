@@ -83,6 +83,7 @@ class OptimizeIRPassLib {
 
   // Branch culling
   SubstitutionPtr switch_simplify_;
+  SubstitutionPtr compare_switch_simplify_;
   SubstitutionPtr float_tuple_getitem_switch_;
   SubstitutionPtr float_environ_get_switch_;
   SubstitutionPtr exchange_switch_depend_value_;
@@ -143,6 +144,9 @@ class OptimizeIRPassLib {
   // RowTensor Eliminate
   SubstitutionPtr row_tensor_eliminate_;
 
+  // MakeRowTensor Subsititution
+  SubstitutionPtr make_sparse_tensor_to_make_tuple_;
+
   // RowTensorAddZerosLike Eliminate
   SubstitutionPtr row_tensor_add_zeros_like_;
 
@@ -173,6 +177,12 @@ class OptimizeIRPassLib {
 
   // sparse_softmax_cross_entropy_with_logits split for GE
   SubstitutionPtr sparse_softmax_cross_entropy_with_logits_;
+  // ge AvgPoolGrad process
+  SubstitutionPtr avg_pool_grad_for_ge_;
+
+  // ge Dropout DropoutGrad process
+  SubstitutionPtr dropout_for_ge_;
+  SubstitutionPtr dropout_grad_for_ge_;
 };
 
 // the collection of irpass for resolve action

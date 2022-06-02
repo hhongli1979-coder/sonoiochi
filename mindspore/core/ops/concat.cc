@@ -57,7 +57,10 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
     for (size_t j = 0; j < element0_rank; ++j) {
       if (j != axis && elementi_shape[j] != element0_shape[j]) {
         MS_LOG(EXCEPTION) << "For '" << prim_name << "', element " << i
-                          << " shape in input should concat with first element, but it can not.";
+                          << " shape in input can not concat with first element. To perform concat in the axis 0 "
+                             "direction, except for the 0th axis, all other axes must have the same shape. But got "
+                          << "element" << i << "_shape[" << j << "]: " << elementi_shape[j] << ", element0_shape[" << j
+                          << "]: " << element0_shape[j] << ".";
       }
     }
     all_shp = all_shp == -1 || elementi_shape[axis] == -1 ? -1 : all_shp + elementi_shape[axis];
@@ -67,11 +70,17 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   if (x_shape_ptr->IsDynamic()) {
     auto element0_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kMaxShape];
     auto element0_min_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kMinShape];
+    if (element0_max_shape.empty() || element0_min_shape.empty()) {
+      return std::make_shared<abstract::Shape>(ret_shape);
+    }
     auto ret_max_shape = element0_max_shape;
     auto ret_min_shape = element0_min_shape;
     for (size_t i = 1; i < elements.size(); ++i) {
       auto elementi_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kMaxShape];
       auto elementi_min_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kMinShape];
+      if (elementi_max_shape.empty() || elementi_min_shape.empty()) {
+        return std::make_shared<abstract::Shape>(ret_shape);
+      }
       ret_max_shape[axis] += elementi_max_shape[axis];
       ret_min_shape[axis] += elementi_min_shape[axis];
     }
@@ -120,6 +129,6 @@ AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const Primitive
   auto infer_shape = ConcatInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Concat, prim::kPrimConcat, ConcatInfer, nullptr, true);
+REGISTER_PRIMITIVE_C(kNameConcat, Concat);
 }  // namespace ops
 }  // namespace mindspore

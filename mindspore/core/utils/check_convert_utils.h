@@ -135,15 +135,42 @@ class MS_CORE_API CheckAndConvertUtils {
   }
 
   template <typename T>
+  static T CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator,
+                      const std::string &match_name, T match_value, const std::string &prim_name) {
+    auto iter = kCompareMap<T>.find(compare_operator);
+    if (iter == kCompareMap<T>.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
+    }
+    if (iter->second(arg_value, match_value)) {
+      return arg_value;
+    }
+    std::ostringstream buffer;
+    if (prim_name.empty()) {
+      buffer << "The attribute[" << arg_name << "] must ";
+    } else {
+      buffer << "For primitive[" << prim_name << "], the " << arg_name << " must ";
+    }
+    auto iter_to_string = kCompareToString.find(compare_operator);
+    if (iter_to_string == kCompareToString.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
+                                   << " cannot find in the compare string map";
+    }
+    buffer << iter_to_string->second << " " << match_name << " " << match_value << " , but got " << arg_value << ".";
+    MS_EXCEPTION(ValueError) << buffer.str();
+  }
+
+  template <typename T>
   static void CheckInRange(const std::string &arg_name, T arg_value, CompareRange compare_operator,
                            const std::pair<T, T> &range, const std::string &prim_name) {
     auto iter = kCompareRangeMap<T>.find(compare_operator);
     if (iter == kCompareRangeMap<T>.end()) {
-      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
+      MS_EXCEPTION(NotExistsError) << "For " << prim_name << ", compare_operator " << compare_operator
+                                   << " cannot find in the compare map";
     }
     if (range.first >= range.second) {
-      MS_EXCEPTION(ArgumentError) << "The check range left must be smaller than right number but got left: "
-                                  << range.first << " and right: " << range.second << ".";
+      MS_EXCEPTION(ValueError) << "For " << prim_name
+                               << ", the check range left must be smaller than right number but got left: "
+                               << range.first << " and right: " << range.second << ".";
     }
     if (iter->second(arg_value, range)) {
       return;
@@ -156,7 +183,7 @@ class MS_CORE_API CheckAndConvertUtils {
     }
     auto iter_to_string = kCompareRangeToString.find(compare_operator);
     if (iter_to_string == kCompareRangeToString.end()) {
-      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
+      MS_EXCEPTION(NotExistsError) << "For " << prim_name << ", compare_operator " << compare_operator
                                    << " cannot find in the compare string map";
     }
     auto range_strng = iter_to_string->second;
@@ -217,9 +244,9 @@ class MS_CORE_API CheckAndConvertUtils {
       MS_EXCEPTION(ValueError) << op << " evaluator arguments list index out of bound, size " << args_spec_list.size()
                                << ", index " << index;
     }
-    auto args_spec = args_spec_list[index];
-    MS_EXCEPTION_IF_NULL(args_spec);
-    auto arg = dyn_cast<T>(args_spec);
+    auto args_abs = args_spec_list[index];
+    MS_EXCEPTION_IF_NULL(args_abs);
+    auto arg = dyn_cast<T>(args_abs);
     if (arg == nullptr) {
       MS_EXCEPTION(TypeError) << "For primitive[" << op << "], the input[" << index << "] should be a "
                               << abstract::ReportNameTraits<T>::name << ", but got "

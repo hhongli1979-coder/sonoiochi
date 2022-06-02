@@ -29,7 +29,7 @@
 #include "src/runtime/inner_allocator.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
-#include "src/tensor_category.h"
+#include "src/runtime/tensor_category.h"
 
 namespace mindspore {
 namespace lite {
@@ -163,6 +163,8 @@ class Tensor : public mindspore::tensor::MSTensor {
   std::string ToString() const;
 
   void AddQuantParam(const LiteQuantParam &quant_param);
+
+  void ClearQuantParam();
 
   std::vector<LiteQuantParam> quant_params() const override;
 

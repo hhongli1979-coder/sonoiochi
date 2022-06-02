@@ -40,7 +40,6 @@ namespace opt {
 using mindspore::abstract::AbstractAttribute;
 using mindspore::abstract::AbstractBase;
 using mindspore::abstract::AbstractBasePtr;
-using mindspore::abstract::AbstractCOOTensor;
 using mindspore::abstract::AbstractDictionary;
 using mindspore::abstract::AbstractDictionaryPtr;
 using mindspore::abstract::AbstractList;
@@ -525,7 +524,7 @@ class CleanAfterOptARewriter : public BaseRewriter {
   }
 
   // From:
-  //   MakeSparse(indices, values, dense_shape)
+  //   MakeSparseTensor(indices, values, dense_shape)
   // To:
   //   MakeTuple(indices, values, dense_shape)
   AnfNodePtr ConvertMakeSparseToMakeTuple(const CNodePtr &node) {
@@ -537,33 +536,39 @@ class CleanAfterOptARewriter : public BaseRewriter {
     (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     // Inputs of node should be [make_sparse, indices, values, dense_shape], so offset by 1 to get items.
     (void)inputs.insert(inputs.end(), node->inputs().begin() + 1, node->inputs().end());
-    return node->func_graph()->NewCNode(std::move(inputs));
+    auto new_node = node->func_graph()->NewCNode(std::move(inputs));
+    new_node->set_abstract(node->abstract());
+    return new_node;
   }
 
+  static inline const mindspore::HashMap<PrimitivePtr, int64_t> sparse_attr_map = {
+    {prim::kPrimCSRTensorGetIndptr, 0},     {prim::kPrimCSRTensorGetIndices, 1}, {prim::kPrimCSRTensorGetValues, 2},
+    {prim::kPrimCSRTensorGetDenseShape, 3}, {prim::kPrimCOOTensorGetIndices, 0}, {prim::kPrimCOOTensorGetValues, 1},
+    {prim::kPrimCOOTensorGetDenseShape, 2}, {prim::kPrimRowTensorGetIndices, 0}, {prim::kPrimRowTensorGetValues, 1},
+    {prim::kPrimRowTensorGetDenseShape, 2}};
+
   // From:
-  //   RowTensorGetXXX(sparse) # index
+  //   SparseTensorGetXXX(sparse) # index
   // To:
   //   TupleGetItem(sparse, index)
-  AnfNodePtr ConvertSparseGetAttr(const CNodePtr &node, const int64_t index) {
+  AnfNodePtr ConvertSparseGetAttrToTupleGetItem(const CNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     MS_EXCEPTION_IF_NULL(node->func_graph());
 
-    // Inputs should be [sparse_getattr, sparse]
-    constexpr size_t expect_input_index = 2;
-    CheckInputsSize(node, expect_input_index);
+    constexpr size_t kExpectInputSize = 2;
+    constexpr size_t kSparseAttrIndex = 1;
+    CheckInputsSize(node, kExpectInputSize);
 
-    const auto &sparse = node->input(1);
-    auto cons_node = NewValueNode(index);
-    return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), sparse, cons_node});
-  }
-
-  AnfNodePtr ConvertSparseGetIndices(const CNodePtr &node) { return ConvertSparseGetAttr(node, 0); }
-
-  AnfNodePtr ConvertSparseGetValues(const CNodePtr &node) { return ConvertSparseGetAttr(node, 1); }
-
-  AnfNodePtr ConvertSparseGetDenseShape(const CNodePtr &node) {
-    constexpr int64_t dense_shape_index = 2;
-    return ConvertSparseGetAttr(node, dense_shape_index);
+    auto prim = GetValueNode<PrimitivePtr>(node->input(0));
+    auto iter = sparse_attr_map.find(prim);
+    if (iter != sparse_attr_map.end()) {
+      const auto &sparse = node->input(kSparseAttrIndex);
+      auto index_node = NewValueNode(iter->second);
+      auto new_node = node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), sparse, index_node});
+      new_node->set_abstract(node->abstract());
+      return new_node;
+    }
+    return nullptr;
   }
 
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &);
@@ -572,10 +577,20 @@ class CleanAfterOptARewriter : public BaseRewriter {
     {prim::kPrimMakeList, &ThisClass::ConvertMakeListToMakeTuple},
     {prim::kPrimListGetItem, &ThisClass::ConvertListGetItemToTupleGetItem},
     {prim::kPrimListSetItem, &ThisClass::ConvertListSetItemToTupleSetItem},
+    // SparseProcess: 1.MakeSparse->MakeTuple 2.SparseGetAttr->TupleGetItem
     {prim::kPrimMakeRowTensor, &ThisClass::ConvertMakeSparseToMakeTuple},
-    {prim::kPrimRowTensorGetIndices, &ThisClass::ConvertSparseGetIndices},
-    {prim::kPrimRowTensorGetValues, &ThisClass::ConvertSparseGetValues},
-    {prim::kPrimRowTensorGetDenseShape, &ThisClass::ConvertSparseGetDenseShape},
+    {prim::kPrimRowTensorGetIndices, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimRowTensorGetValues, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimRowTensorGetDenseShape, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimMakeCSRTensor, &ThisClass::ConvertMakeSparseToMakeTuple},
+    {prim::kPrimCSRTensorGetIndptr, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimCSRTensorGetIndices, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimCSRTensorGetValues, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimCSRTensorGetDenseShape, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimMakeCOOTensor, &ThisClass::ConvertMakeSparseToMakeTuple},
+    {prim::kPrimCOOTensorGetIndices, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimCOOTensorGetValues, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+    {prim::kPrimCOOTensorGetDenseShape, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
   };
 
   AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) override {
@@ -588,33 +603,35 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return (this->*(iter->second))(cnode);
   }
 
-  // ValueList --> ValueTuple
-  static ValueTuplePtr ConvertValueListToValueTuple(const ValueListPtr &value_list, size_t depth) {
+  static ValuePtr ConvertValueSequenceToValueTuple(const ValuePtr &value, size_t depth, bool *need_convert) {
     if (depth > kMaxSeqRecursiveDepth) {
       MS_LOG(EXCEPTION) << "List nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
     }
-    const auto &list_elements = value_list->value();
-    std::vector<ValuePtr> elements;
-    elements.reserve(list_elements.size());
-    for (const auto &element : list_elements) {
-      if (element->isa<ValueList>()) {
-        (void)elements.emplace_back(ConvertValueListToValueTuple(element->cast<ValueListPtr>(), depth + 1));
-      } else {
-        (void)elements.emplace_back(element);
+    if (value->isa<ValueSequence>()) {
+      std::vector<ValuePtr> elements;
+      if (value->isa<ValueList>()) {
+        (*need_convert) |= true;
       }
+      auto value_seq = value->cast<ValueSequencePtr>();
+      std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(elements),
+                     [&](const ValuePtr &value) -> ValuePtr {
+                       return ConvertValueSequenceToValueTuple(value, depth + 1, need_convert);
+                     });
+      return std::make_shared<ValueTuple>(elements);
     }
-    return std::make_shared<ValueTuple>(elements);
+    return value;
   }
 
   AnfNodePtr ConvertValueNode(const ValueNodePtr &, const ValuePtr &value) override {
-    auto value_list = dyn_cast<ValueList>(value);
-    if (value_list != nullptr) {
-      return std::make_shared<ValueNode>(ConvertValueListToValueTuple(value_list, 0));
+    bool need_convert = false;
+    auto convert_value = ConvertValueSequenceToValueTuple(value, 0, &need_convert);
+    if (need_convert) {
+      return std::make_shared<ValueNode>(convert_value);
     }
     return nullptr;
   }
 
-  // AbstractSequence, AbstractDict, AbstractCOOTensor, AbstractRowTensor --> AbstractTuple.
+  // AbstractSequence, AbstractDict, AbstractRowTensor --> AbstractTuple.
   static AbstractTuplePtr ConvertToAbstractTuple(const AbstractBasePtr &abs, size_t depth) {
     if (depth > kMaxSeqRecursiveDepth) {
       MS_LOG(EXCEPTION) << "List or Dict nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
@@ -669,12 +686,6 @@ class CleanAfterOptARewriter : public BaseRewriter {
       }
       return std::make_shared<AbstractTuple>(elements);
     }
-    // AbstractCOOTensor --> AbstractTuple.
-    auto abs_sparse = abs->cast<abstract::AbstractCOOTensorPtr>();
-    if (abs_sparse != nullptr) {
-      std::vector<AbstractBasePtr> elements{abs_sparse->indices(), abs_sparse->values(), abs_sparse->dense_shape()};
-      return std::make_shared<AbstractTuple>(std::move(elements));
-    }
     // AbstractRowTensor --> AbstractTuple.
     auto abs_row_tensor = abs->cast<std::shared_ptr<AbstractRowTensor>>();
     if (abs_row_tensor != nullptr) {
@@ -686,7 +697,7 @@ class CleanAfterOptARewriter : public BaseRewriter {
   }
 
   AbstractBasePtr ConvertAbstract(const AbstractBasePtr &abs) override {
-    // AbstractSequence, AbstractDict, AbstractCOOTensor, AbstractRowTensor --> AbstractTuple.
+    // AbstractSequence, AbstractDict, AbstractRowTensor --> AbstractTuple.
     return ConvertToAbstractTuple(abs, 0);
   }
 };

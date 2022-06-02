@@ -23,8 +23,6 @@
 #include <functional>
 #include <iomanip>
 #include <limits>
-#include "include/ms_tensor.h"
-#include "include/version.h"
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/tensor.h"
@@ -428,7 +426,7 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
     device_list.push_back(npu_device_info);
   }
 
-  if (flags_->device_ == "Ascend310" || flags_->device_ == "Ascend710") {
+  if (flags_->device_ == "Ascend310" || flags_->device_ == "Ascend310P") {
     uint32_t device_id = 0;
     auto device_id_env = std::getenv("ASCEND_DEVICE_ID");
     if (device_id_env != nullptr) {
@@ -903,15 +901,15 @@ void BenchmarkUnifiedApi::ModelParallelRunnerWarmUp(int index) {
   }
   auto warm_up_start = GetTimeUs();
   auto ret = model_runner_.Predict(in, &output);
+  for (size_t j = 0; j < in.size(); j++) {
+    in[j].SetData(nullptr);
+  }
   if (ret != kSuccess) {
     model_parallel_runner_ret_failed_ = true;
     MS_LOG(ERROR) << "model pool predict failed.";
     return;
   }
   auto warm_up_end = GetTimeUs();
-  for (size_t j = 0; j < in.size(); j++) {
-    in[j].SetData(nullptr);
-  }
   std::cout << "warm up index: " << index << " | time: " << (warm_up_end - warm_up_start) / kFloatMSEC << " ms\n";
 }
 
@@ -933,11 +931,17 @@ void BenchmarkUnifiedApi::ModelParallelRunnerRun(int task_num, int parallel_idx)
     if (ret != kSuccess) {
       model_parallel_runner_ret_failed_ = true;
       MS_LOG(ERROR) << "model pool predict failed.";
+      for (auto &item : in) {
+        item.SetData(nullptr);
+      }
       return;
     }
     auto predict_end = GetTimeUs();
     std::cout << "parallel index: " << parallel_idx << " | task index: " << i
               << " | predict time: " << (predict_end - predict_start) / kFloatMSEC << " ms\n";
+    for (size_t j = 0; j < in.size(); j++) {
+      in[j].SetData(nullptr);
+    }
     if (!flags_->benchmark_data_file_.empty()) {
       auto status = CompareOutputForModelPool(&output);
       if (status != RET_OK) {
@@ -946,10 +950,21 @@ void BenchmarkUnifiedApi::ModelParallelRunnerRun(int task_num, int parallel_idx)
         return;
       }
     }
-    for (size_t j = 0; j < in.size(); j++) {
-      in[j].SetData(nullptr);
-    }
   }
+}
+
+int BenchmarkUnifiedApi::AddConfigInfo(const std::shared_ptr<RunnerConfig> &runner_config) {
+  auto env = std::getenv("BENCHMARK_WEIGHT_PATH");
+  if (env == nullptr) {
+    return RET_OK;
+  }
+  auto weight_path = std::string(env);
+  if (weight_path != "") {
+    std::map<std::string, std::string> config;
+    config[kWeightPath] = weight_path;
+    runner_config->SetConfigInfo(kWeight, config);
+  }
+  return RET_OK;
 }
 
 int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> context) {
@@ -962,8 +977,10 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
 
   // model runner init
   auto runner_config = std::make_shared<RunnerConfig>();
-  runner_config->context = context;
-  runner_config->workers_num = flags_->workers_num_;
+  runner_config->SetContext(context);
+  runner_config->SetWorkersNum(flags_->workers_num_);
+  auto status = AddConfigInfo(runner_config);
+  MS_CHECK_FALSE_MSG(status != kSuccess, RET_ERROR, "add config info for parallel predict failed.");
   auto model_init_start = GetTimeUs();
   auto ret = model_runner_.Init(flags_->model_file_, runner_config);
   MS_CHECK_FALSE_MSG(ret != kSuccess, RET_ERROR, "model pool init failed.");
@@ -973,13 +990,13 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
   ms_inputs_for_api_ = model_runner_.GetInputs();
   MS_CHECK_FALSE_MSG(ms_inputs_for_api_.empty(), RET_ERROR, "model pool input is empty.");
   for (int i = 0; i < flags_->parallel_num_ + flags_->warm_up_loop_count_; i++) {
-    auto status = LoadInput();
+    status = LoadInput();
     MS_CHECK_FALSE_MSG(status != RET_OK, status, "Generate input data error");
     std::vector<MSTensor> output;
     all_outputs_.push_back(output);
   }
   if (!flags_->benchmark_data_file_.empty()) {
-    auto status = PrintInputData();
+    status = PrintInputData();
     MS_CHECK_FALSE_MSG(status != RET_OK, status, "PrintInputData error ");
     status = ReadCalibData();
     MS_CHECK_FALSE_MSG(status != RET_OK, status, "ReadCalibData error ");
@@ -1150,52 +1167,107 @@ int BenchmarkUnifiedApi::RunBenchmark() {
 }
 
 int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
-  // before callback
-  ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
-                             const std::vector<mindspore::MSTensor> &before_outputs,
-                             const MSCallBackParam &call_param) {
-    if (before_inputs.empty()) {
-      MS_LOG(INFO) << "The num of beforeInputs is empty";
-    }
-    if (before_outputs.empty()) {
-      MS_LOG(INFO) << "The num of beforeOutputs is empty";
-    }
-    if (op_times_by_type_.find(call_param.node_type) == op_times_by_type_.end()) {
-      op_times_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, 0.0f)));
-    }
-    if (op_times_by_name_.find(call_param.node_name) == op_times_by_name_.end()) {
-      op_times_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, 0.0f)));
-    }
+  if (flags_->inter_op_parallel_num_ > 1) {
+    // before callback
+    ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
+                               const std::vector<mindspore::MSTensor> &before_outputs,
+                               const MSCallBackParam &call_param) {
+      if (before_inputs.empty()) {
+        MS_LOG(INFO) << "The num of beforeInputs is empty";
+      }
+      if (before_outputs.empty()) {
+        MS_LOG(INFO) << "The num of beforeOutputs is empty";
+      }
+      {
+        std::lock_guard<std::mutex> _l(op_times_mutex_);
+        if (op_times_by_type_.find(call_param.node_type) == op_times_by_type_.end()) {
+          op_times_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, 0.0f)));
+        }
+        if (op_times_by_name_.find(call_param.node_name) == op_times_by_name_.end()) {
+          op_times_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, 0.0f)));
+        }
+        op_start_times_by_name_[call_param.node_name] = GetTimeUs();
+        op_call_times_total_++;
+      }
+      return true;
+    };
 
-    op_call_times_total_++;
-    op_begin_ = GetTimeUs();
-    return true;
-  };
+    // after callback
+    ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
+                              const std::vector<mindspore::MSTensor> &after_outputs,
+                              const MSCallBackParam &call_param) {
+      uint64_t opEnd = GetTimeUs();
 
-  // after callback
-  ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
-                            const std::vector<mindspore::MSTensor> &after_outputs, const MSCallBackParam &call_param) {
-    uint64_t opEnd = GetTimeUs();
+      if (after_inputs.empty()) {
+        MS_LOG(INFO) << "The num of after inputs is empty";
+      }
+      if (after_outputs.empty()) {
+        MS_LOG(INFO) << "The num of after outputs is empty";
+      }
+      {
+        std::lock_guard<std::mutex> _l(op_times_mutex_);
+        float cost = static_cast<float>(opEnd - op_start_times_by_name_[call_param.node_name]) / kFloatMSEC;
+        if (flags_->device_ == "GPU") {
+          auto gpu_param = reinterpret_cast<const GPUCallBackParam &>(call_param);
+          cost = static_cast<float>(gpu_param.execute_time);
+        }
+        op_cost_total_ += cost;
+        op_times_by_type_[call_param.node_type].first++;
+        op_times_by_type_[call_param.node_type].second += cost;
+        op_times_by_name_[call_param.node_name].first++;
+        op_times_by_name_[call_param.node_name].second += cost;
+      }
+      return true;
+    };
+  } else {
+    // before callback
+    ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
+                               const std::vector<mindspore::MSTensor> &before_outputs,
+                               const MSCallBackParam &call_param) {
+      if (before_inputs.empty()) {
+        MS_LOG(INFO) << "The num of beforeInputs is empty";
+      }
+      if (before_outputs.empty()) {
+        MS_LOG(INFO) << "The num of beforeOutputs is empty";
+      }
+      if (op_times_by_type_.find(call_param.node_type) == op_times_by_type_.end()) {
+        op_times_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, 0.0f)));
+      }
+      if (op_times_by_name_.find(call_param.node_name) == op_times_by_name_.end()) {
+        op_times_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, 0.0f)));
+      }
 
-    if (after_inputs.empty()) {
-      MS_LOG(INFO) << "The num of after inputs is empty";
-    }
-    if (after_outputs.empty()) {
-      MS_LOG(INFO) << "The num of after outputs is empty";
-    }
+      op_call_times_total_++;
+      op_begin_ = GetTimeUs();
+      return true;
+    };
 
-    float cost = static_cast<float>(opEnd - op_begin_) / kFloatMSEC;
-    if (flags_->device_ == "GPU") {
-      auto gpu_param = reinterpret_cast<const GPUCallBackParam &>(call_param);
-      cost = static_cast<float>(gpu_param.execute_time);
-    }
-    op_cost_total_ += cost;
-    op_times_by_type_[call_param.node_type].first++;
-    op_times_by_type_[call_param.node_type].second += cost;
-    op_times_by_name_[call_param.node_name].first++;
-    op_times_by_name_[call_param.node_name].second += cost;
-    return true;
-  };
+    // after callback
+    ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
+                              const std::vector<mindspore::MSTensor> &after_outputs,
+                              const MSCallBackParam &call_param) {
+      uint64_t opEnd = GetTimeUs();
+
+      if (after_inputs.empty()) {
+        MS_LOG(INFO) << "The num of after inputs is empty";
+      }
+      if (after_outputs.empty()) {
+        MS_LOG(INFO) << "The num of after outputs is empty";
+      }
+
+      float cost = static_cast<float>(opEnd - op_begin_) / kFloatMSEC;
+      if (flags_->device_ == "GPU") {
+        auto gpu_param = reinterpret_cast<const GPUCallBackParam &>(call_param);
+        cost = static_cast<float>(gpu_param.execute_time);
+      }
+      op_cost_total_ += cost;
+      op_times_by_type_[call_param.node_type].first++;
+      op_times_by_type_[call_param.node_type].second += cost;
+      op_times_by_name_[call_param.node_name].first++;
+      op_times_by_name_[call_param.node_name].second += cost;
+      return true;
+    };
+  }
   return RET_OK;
 }
 
@@ -1451,7 +1523,12 @@ BenchmarkUnifiedApi::~BenchmarkUnifiedApi() {
   for (auto &input : all_inputs_data_) {
     for (auto &data : input) {
       if (data != nullptr) {
-        free(data);
+        if (flags_->input_data_list_.empty()) {
+          free(data);
+        } else {
+          auto buf = static_cast<char *>(data);
+          delete[] buf;
+        }
         data = nullptr;
       }
     }

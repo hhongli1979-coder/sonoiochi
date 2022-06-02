@@ -32,7 +32,7 @@ namespace ops {
 MIND_API_OPERATOR_IMPL(FillV2, BaseOperator);
 abstract::ShapePtr FillV2InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   if (!input_args[0]->isa<abstract::AbstractTensor>()) {
-    MS_EXCEPTION(TypeError) << "Input[0] only support tensor!";
+    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', input[0] must be tensor.";
   }
   MS_EXCEPTION_IF_NULL(primitive);
   const uint32_t kInputDims = 1;
@@ -65,7 +65,7 @@ abstract::ShapePtr FillV2InferShape(const PrimitivePtr &primitive, const std::ve
   auto shape_v = shape_ptr->shape();
   if (shape_v.size() != kInputDims) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', input must be a 1-D tensor, but got: " << shape_v.size() << "-D.";
+                             << "', input must be a 1-D tensor, but got a: " << shape_v.size() << "-D tensor.";
   }
   if (!input_args[0]->BuildValue()->isa<AnyValue>() && !input_args[0]->BuildValue()->isa<None>()) {
     std::vector<int64_t> out_shape;
@@ -78,7 +78,8 @@ abstract::ShapePtr FillV2InferShape(const PrimitivePtr &primitive, const std::ve
           shape_m *= input_shape_ptr[i];
         } else {
           MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                                   << "', each dimension of input shape must be greater than 0.";
+                                   << "', each dimension of input shape must be greater than 0, but got input shape "
+                                   << i << ": " << input_shape_ptr[i] << ".";
         }
       }
     } else if (input_type_element->type_id() == kNumberTypeInt64) {
@@ -89,11 +90,14 @@ abstract::ShapePtr FillV2InferShape(const PrimitivePtr &primitive, const std::ve
           shape_m *= input_shape_ptr[i];
         } else {
           MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                                   << "', each dimension of input shape must be greater than 0.";
+                                   << "', each dimension of input shape must be greater than 0, but got input shape "
+                                   << i << ": " << input_shape_ptr[i] << ".";
         }
       }
     } else {
-      MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', the dtype of input1 must be in [int32, int64].";
+      MS_EXCEPTION(TypeError) << "For '" << primitive->name()
+                              << "', the dtype of input1 must be in [int32, int64], but got: "
+                              << input_type_element->type_id() << ".";
     }
     if (shape_m > max_length) {
       MS_EXCEPTION(ValueError)
@@ -126,7 +130,9 @@ TypePtr FillV2InferType(const PrimitivePtr &primitive, const std::vector<Abstrac
     const std::set<TypePtr> input1_valid_types = {kInt32, kInt64};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("input1 datatype", input1_type, input1_valid_types, prim_name);
   } else {
-    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', the dtype of input1 must be in [int32, int64].";
+    MS_EXCEPTION(TypeError) << "For '" << primitive->name()
+                            << "', the dtype of input1 must be in [int32, int64]. But got: " << input1_type->ToString()
+                            << ".";
   }
   // Check the data type of the second input and infer the data type of the output from the second input
   auto input2 = input_args[kInputIndex1];
@@ -140,7 +146,8 @@ TypePtr FillV2InferType(const PrimitivePtr &primitive, const std::vector<Abstrac
     MS_EXCEPTION(TypeError)
       << "For '" << prim_name
       << "', the dtype of input2 must be in [bool, int8, int16, int32, int64, uint8, uint16, uint32, "
-         "uint64, float16, float32, float64].";
+         "uint64, float16, float32, float64]. But got: "
+      << input2_type->ToString() << ".";
   }
   auto input2_tensor_type = (input2_type->cast<TensorTypePtr>())->element();
 

@@ -22,11 +22,13 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
 constexpr size_t PADDING_SHAPE_1 = 2;
 constexpr size_t kSpaceToBatchNDInputsNum = 1;
 constexpr size_t kSpaceToBatchNDOutputsNum = 1;
 constexpr char kKernelName[] = "SpaceToBatchND";
-
+using KernelRunFunc = SpaceToBatchNDCpuKernelMod::KernelRunFunc;
+}  // namespace
 void SpaceToBatchNDCpuKernelMod::CheckParam() {
   for (size_t i = 0; i < block_rank_; i++) {
     if (block_size_[i] < 1) {
@@ -130,23 +132,17 @@ bool SpaceToBatchNDCpuKernelMod::Init(const BaseOperatorPtr &base_operator, cons
   paddings_ = kernel_ptr->get_paddings();
   block_rank_ = block_size_.size();
 
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, SpaceToBatchNDFunc> &pair) { return pair.first; });
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, support_list);
-  if (!is_match) {
-    MS_LOG(ERROR) << "SpaceToBatchNd does not support this kernel data type: " << kernel_attr;
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }
-  kernel_func_ = func_list_[index].second;
+
   return true;
 }
 
 int SpaceToBatchNDCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                        const std::vector<KernelTensorPtr> &outputs,
                                        const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  if (NativeCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost) == KRET_RESIZE_FAILED) {
+  if (KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost) == KRET_RESIZE_FAILED) {
     MS_LOG(WARNING) << kernel_name_ << " reinit failed.";
     return KRET_RESIZE_FAILED;
   }
@@ -165,11 +161,11 @@ int SpaceToBatchNDCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
 
   off_set_ = input_shape_.size() - block_size_.size();
 
-  return 0;
+  return KRET_OK;
 }
 
-std::vector<std::pair<KernelAttr, SpaceToBatchNDCpuKernelMod::SpaceToBatchNDFunc>>
-  SpaceToBatchNDCpuKernelMod::func_list_ = {
+const std::vector<std::pair<KernelAttr, KernelRunFunc>> &SpaceToBatchNDCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
     {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
      &SpaceToBatchNDCpuKernelMod::LaunchKernel<int8_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
@@ -191,8 +187,10 @@ std::vector<std::pair<KernelAttr, SpaceToBatchNDCpuKernelMod::SpaceToBatchNDFunc
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &SpaceToBatchNDCpuKernelMod::LaunchKernel<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-     &SpaceToBatchNDCpuKernelMod::LaunchKernel<double>}};
-
+     &SpaceToBatchNDCpuKernelMod::LaunchKernel<double>},
+  };
+  return func_list;
+}
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SpaceToBatchND, SpaceToBatchNDCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

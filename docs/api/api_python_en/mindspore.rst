@@ -153,6 +153,27 @@ Seed
     mindspore.set_seed
     mindspore.get_seed
 
+Context
+--------
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.set_context
+    mindspore.get_context
+    mindspore.set_auto_parallel_context
+    mindspore.get_auto_parallel_context
+    mindspore.reset_auto_parallel_context
+    mindspore.ParallelMode
+    mindspore.set_ps_context
+    mindspore.get_ps_context
+    mindspore.reset_ps_context
+    mindspore.set_algo_parameters
+    mindspore.get_algo_parameters
+    mindspore.reset_algo_parameters
+
 Model
 -----
 
@@ -162,6 +183,24 @@ Model
     :template: classtemplate.rst
 
     mindspore.Model
+
+Callback
+--------
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.Callback
+    mindspore.CheckpointConfig
+    mindspore.History
+    mindspore.LambdaCallback
+    mindspore.LearningRateScheduler
+    mindspore.LossMonitor
+    mindspore.ModelCheckpoint
+    mindspore.RunContext
+    mindspore.TimeMonitor
 
 Dataset Helper
 ---------------
@@ -174,8 +213,8 @@ Dataset Helper
     mindspore.DatasetHelper
     mindspore.connect_network_with_dataset
 
-Loss Scale Manager
--------------------
+Loss Scale
+-------------
 
 .. autosummary::
     :toctree: mindspore
@@ -185,6 +224,7 @@ Loss Scale Manager
     mindspore.LossScaleManager
     mindspore.FixedLossScaleManager
     mindspore.DynamicLossScaleManager
+    mindspore.build_train_network
 
 Serialization
 -------------
@@ -216,6 +256,7 @@ JIT
 
     mindspore.ms_function
     mindspore.ms_class
+    mindspore.mutable
 
 Log
 ---
@@ -228,16 +269,6 @@ Log
     mindspore.get_level
     mindspore.get_log_config
 
-Automatic Mixed Precision
--------------------------
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.build_train_network
-
 Installation Verification
 --------------------------
 
@@ -248,7 +279,7 @@ Installation Verification
 
     mindspore.run_check
 
-Debugging
+Debugging and Tuning
 --------------------------
 
 .. autosummary::
@@ -256,6 +287,10 @@ Debugging
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.Profiler
+    mindspore.SummaryCollector
+    mindspore.SummaryLandscape
+    mindspore.SummaryRecord
     mindspore.set_dump
 
 Memory Recycle
@@ -267,4 +302,14 @@ Memory Recycle
     :template: classtemplate.rst
 
     mindspore.ms_memory_recycle
-    
+
+Thor
+---------------
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ConvertModelUtils
+    mindspore.ConvertNetUtils

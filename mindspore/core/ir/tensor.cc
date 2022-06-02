@@ -24,13 +24,16 @@
 #include <algorithm>
 #include <type_traits>
 #include <map>
+#include <vector>
 #include "mindapi/base/type_id.h"
 #include "abstract/utils.h"
 #include "abstract/abstract_value.h"
 #include "base/complex_storage.h"
 #include "utils/log_adapter.h"
+#include "mindspore/ccsrc/include/common/utils/convert_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "utils/shape_utils.h"
+#include "utils/ordered_set.h"
 
 namespace mindspore {
 namespace tensor {
@@ -627,29 +630,33 @@ Tensor::Tensor(const Tensor &tensor)
       device_sync_(tensor.device_sync_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
+      base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
-      lazy_callback_(tensor.lazy_callback_) {}
+      lazy_callback_(tensor.lazy_callback_),
+      user_data_(tensor.user_data_) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
     : MetaTensor(data_type, tensor.shape_),
       init_flag_(tensor.init_flag_),
       is_forward_output_(tensor.is_forward_output_),
       data_(MakeTensorData(data_type, tensor.shape_, tensor.data_->data(), tensor.data_type_)),
-      id_(tensor.id_),
+      id_(tensor.data_type_ != data_type ? MakeId() : tensor.id_),
       event_(tensor.event_),
       need_wait_(tensor.need_wait_),
       sync_status_(tensor.sync_status_),
       device_sync_(tensor.device_sync_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
+      base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
-      lazy_callback_(tensor.lazy_callback_) {}
+      lazy_callback_(tensor.lazy_callback_),
+      user_data_(tensor.user_data_) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
@@ -750,8 +757,7 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
   if (is_parameter_) {
     auto param_name = param_info_->name();
     auto ref_key = std::make_shared<RefKey>(param_name);
-    auto abs_ref_key = ref_key->ToAbstract();
-    abs_tensor = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_tensor);
+    abs_tensor = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
   } else {
     abs_tensor->set_value(shared_from_base<Tensor>());
   }
@@ -824,6 +830,13 @@ TypeId Tensor::set_data_type(TypeId data_type) {
   return data_type;
 }
 
+size_t Tensor::set_shape(const ShapeVector &shape) {
+  if (DataSize() != SizeOf(shape)) {
+    data_ = MakeTensorData(data_type_, shape);
+  }
+  return MetaTensor::set_shape(shape);
+}
+
 std::pair<void *, size_t> Tensor::GetChunkOffset() const {
   // Get sub-data.
   auto sub_data = std::dynamic_pointer_cast<TensorSubData>(data_ptr());
@@ -836,11 +849,11 @@ std::pair<void *, size_t> Tensor::GetChunkOffset() const {
   return {owner_tensor->data_c(), sub_data->data_offset()};
 }
 
-// A helper data structure for flatten tensors.
+// TensorChunk holds info for a chunk.
 struct TensorChunk {
-  size_t size{0};    // total num of elements.
-  size_t offset{0};  // current offset in bytes in tensor data.
-  TensorPtr tensor;  // the chunk tensor.
+  size_t size{0};                  // chunk size in the number of elements.
+  size_t bytes{0};                 // chunk size in bytes.
+  std::vector<TensorPtr> tensors;  // tensors belong to this chunk.
 };
 
 static TypeId normalize_type(TypeId type_id) {
@@ -851,38 +864,55 @@ static TypeId normalize_type(TypeId type_id) {
   return type_id;
 }
 
-TensorPtrList Tensor::FlattenTensors(const TensorPtrList &tensors) {
+static std::map<TypeId, std::vector<TensorChunk>> GroupingTensors(const TensorPtrList &tensors, size_t fusion_size) {
   // Use std::map to keep order by type id.
-  std::map<TypeId, TensorChunk> chunks;
-  // Calculate chunk sizes.
+  std::map<TypeId, std::vector<TensorChunk>> group_info;
   for (auto &tensor : tensors) {
     MS_EXCEPTION_IF_NULL(tensor);
-    auto &chunk = chunks[normalize_type(tensor->data_type())];
+    auto tensor_bytes = static_cast<size_t>(tensor->data().nbytes());
+    if ((fusion_size != 0) && (tensor_bytes > fusion_size)) {
+      MS_LOG(EXCEPTION) << "Fusion size " << fusion_size << " is too small for a tensor size " << tensor_bytes << ".";
+    }
+    auto &chunks = group_info[normalize_type(tensor->data_type())];
+    if (chunks.empty()) {
+      (void)chunks.emplace_back();
+    }
+    if ((fusion_size != 0) && (chunks.back().bytes + tensor_bytes > fusion_size)) {
+      (void)chunks.emplace_back();
+    }
+    auto &chunk = chunks.back();
     chunk.size += tensor->DataSize();
+    chunk.bytes += tensor_bytes;
+    chunk.tensors.emplace_back(tensor);
   }
+  return group_info;
+}
+
+TensorPtrList Tensor::FlattenTensors(const TensorPtrList &tensors, size_t fusion_size) {
+  // Result tensor list.
+  TensorPtrList result_list;
+  // Grouping tensors by data type and fusion size.
+  auto group_info = GroupingTensors(tensors, fusion_size);
   // Create chunk tensors and copy data to them.
-  for (auto &tensor : tensors) {
-    auto chunk_dtype = normalize_type(tensor->data_type());
-    auto &chunk = chunks[chunk_dtype];
-    // Initialize chunk tensor if required.
-    if (chunk.tensor == nullptr) {
+  for (auto &type_group : group_info) {
+    auto chunk_dtype = normalize_type(type_group.first);
+    for (auto &chunk : type_group.second) {
       // Chunk tensor is always 1 rank.
       ShapeVector shape{static_cast<int64_t>(chunk.size)};
-      // Create a lazy initialized tensor, the tensor data will be
-      // allocated when we begin to copy small tensors data into it.
-      chunk.tensor = std::make_shared<Tensor>(chunk_dtype, shape);
+      // Create chunk thensor as a lazy initialized tensor, the tensor data
+      // will be allocated when we begin to copy small tensors data into it.
+      auto chunk_tensor = std::make_shared<Tensor>(chunk_dtype, shape);
+      // Reset and copy tensors data.
+      size_t offset = 0;
+      for (auto &tensor : chunk.tensors) {
+        auto sub_data = MakeTensorSubData(chunk_tensor, offset, tensor->data_ptr());
+        offset += sub_data->nbytes();
+        tensor->data_ = sub_data;
+      }
+      // Save chunk tensor to result list.
+      (void)result_list.emplace_back(std::move(chunk_tensor));
     }
-    // Copy and create sub-data.
-    auto sub_data = MakeTensorSubData(chunk.tensor, chunk.offset, tensor->data_ptr());
-    chunk.offset += sub_data->nbytes();
-    // Reset tensor data.
-    tensor->data_ = sub_data;
   }
-  // Generate result list.
-  TensorPtrList result_list;
-  result_list.reserve(chunks.size());
-  (void)std::transform(chunks.begin(), chunks.end(), std::back_inserter(result_list),
-                       [](const auto &chunk) { return chunk.second.tensor; });
   return result_list;
 }
 
@@ -897,7 +927,7 @@ bool Tensor::IsFlattened(const TensorPtrList &tensors) {
 
 TensorPtrList Tensor::GetFlattenedTensors(const TensorPtrList &tensors) {
   // Use std::map to keep order by type id.
-  std::map<TypeId, TensorPtr> chunk_tensors;
+  std::map<TypeId, OrderedSet<TensorPtr>> chunk_map;
   for (auto &tensor : tensors) {
     // Get sub-data.
     auto sub_data = std::dynamic_pointer_cast<TensorSubData>(tensor->data_ptr());
@@ -908,29 +938,40 @@ TensorPtrList Tensor::GetFlattenedTensors(const TensorPtrList &tensors) {
     // Get owner tensor from sub-data.
     auto owner_tensor = sub_data->GetOwner();
     MS_EXCEPTION_IF_NULL(owner_tensor);
-    // Find chunk tensor by its data type.
+    // Add as chunk tensor by its data type.
     auto chunk_dtype = normalize_type(tensor->data_type());
-    auto &chunk_tensor = chunk_tensors[chunk_dtype];
-    if (chunk_tensor == nullptr) {
-      chunk_tensor = owner_tensor;
-    } else if (chunk_tensor != owner_tensor) {
-      // There should be only one chunk tensor for same data type.
-      MS_LOG(WARNING) << "Tensors are not flattened together.";
-      return {};
-    }
+    chunk_map[chunk_dtype].add(owner_tensor);
   }
   // Generate result tensor list.
   TensorPtrList result_tensors;
-  result_tensors.reserve(chunk_tensors.size());
-  (void)std::transform(chunk_tensors.begin(), chunk_tensors.end(), std::back_inserter(result_tensors),
-                       [](const auto &chunk) { return chunk.second; });
+  for (auto &entry : chunk_map) {
+    auto &chunk_tensors = entry.second;
+    result_tensors.insert(result_tensors.end(), chunk_tensors.begin(), chunk_tensors.end());
+  }
   return result_tensors;
+}
+
+size_t Tensor::GetFusionSize(const TensorPtrList &flat_tensors) {
+  size_t fusion_size = 0;
+  std::map<TypeId, size_t> type_groups;
+  for (auto &tensor : flat_tensors) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto tensor_bytes = static_cast<size_t>(tensor->data().nbytes());
+    if (tensor_bytes > fusion_size) {
+      fusion_size = tensor_bytes;
+    }
+    ++type_groups[tensor->data_type()];
+  }
+  const bool only_one_chunk_for_each_type =
+    std::all_of(type_groups.begin(), type_groups.end(), [](auto const &e) { return e.second == 1; });
+  if (only_one_chunk_for_each_type) {
+    return 0;
+  }
+  return fusion_size;
 }
 
 CSRTensor::CSRTensor(const TensorPtr indptr, const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
     : MetaSparseTensor(values->data_type(), shape), indptr_(indptr), indices_(indices), values_(values) {}
-
-bool CSRTensor::operator==(const CSRTensor &csr_tensor) const { return (&csr_tensor == this); }
 
 std::string CSRTensor::ToString() const {
   std::ostringstream buf;
@@ -949,19 +990,18 @@ abstract::AbstractBasePtr CSRTensor::ToAbstract() {
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
-  auto abs_csr_tensor = std::make_shared<abstract::AbstractCSRTensor>(dtype, shape_);
 
-  abs_csr_tensor->set_indptr(indptr_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-  abs_csr_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-  abs_csr_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-
+  auto indptr = indptr_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  auto indices = indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  auto values = values_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
   std::vector<abstract::AbstractBasePtr> abstract_shape;
   (void)std::transform(
     shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
     [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
-  abs_csr_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
+  auto shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  AbstractBasePtrList element_list{indptr, indices, values, shape};
 
-  return abs_csr_tensor;
+  return std::make_shared<abstract::AbstractCSRTensor>(element_list);
 }
 
 const size_t CSRTensor::GetSizeAt(size_t index) const {
@@ -981,6 +1021,25 @@ const size_t CSRTensor::GetSizeAt(size_t index) const {
   return kTypeUnknown;
 }
 
+TensorPtr CSRTensor::GetTensorAt(size_t index) const {
+  if (index == kIndptrIdx) {
+    MS_EXCEPTION_IF_NULL(indptr_);
+    return indptr_;
+  } else if (index == kIndicesIdx) {
+    MS_EXCEPTION_IF_NULL(indices_);
+    return indices_;
+  } else if (index == kValuesIdx) {
+    MS_EXCEPTION_IF_NULL(values_);
+    return values_;
+  } else if (index >= kShapeIdx && index < kShapeIdx + shape().size()) {
+    auto scalar = MakeValue(shape_[index - kShapeIdx])->cast<ScalarPtr>();
+    MS_EXCEPTION_IF_NULL(scalar);
+    return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), scalar->type());
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for CSRTensor: " << ToString();
+  return nullptr;
+}
+
 std::string COOTensor::ToString() const {
   std::ostringstream buf;
   MS_EXCEPTION_IF_NULL(indices_);
@@ -996,7 +1055,34 @@ abstract::AbstractBasePtr COOTensor::ToAbstract() {
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
-  auto abs_sparse_tensor = std::make_shared<abstract::AbstractCOOTensor>(dtype, shape_);
+  auto indices = indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  auto values = values_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  (void)std::transform(
+    shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  auto shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  AbstractBasePtrList element_list{indices, values, shape};
+
+  return std::make_shared<abstract::AbstractCOOTensor>(element_list);
+}
+
+std::string RowTensor::ToString() const {
+  std::ostringstream buf;
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(values_);
+  auto dtype = values_->Dtype();
+  buf << "RowTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString()
+      << ", indices=" << indices_->ToString() << ", values=" << values_->ToString() << ")";
+  return buf.str();
+}
+
+abstract::AbstractBasePtr RowTensor::ToAbstract() {
+  auto dtype = values_->Dtype();
+  if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
+    MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
+  }
+  auto abs_sparse_tensor = std::make_shared<abstract::AbstractRowTensor>(dtype, shape_);
 
   abs_sparse_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
   abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());

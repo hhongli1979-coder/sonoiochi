@@ -38,7 +38,23 @@ class AstModifier(ast.NodeTransformer):
             if id(body) == id(to_erase):
                 ast_func.body.remove(body)
                 return True
+            # hardcode for ast.If
+            if isinstance(body, ast.If):
+                for if_body in body.body:
+                    if id(if_body) == id(to_erase):
+                        body.body.remove(if_body)
+                        return True
+                for else_body in body.orelse:
+                    if id(else_body) == id(to_erase):
+                        body.orelse.remove(else_body)
+                        return True
         return False
+
+    @staticmethod
+    def erase_func_from_class_by_name(ast_class: ast.ClassDef, func_name: str):
+        for body in ast_class.body:
+            if isinstance(body, ast.FunctionDef) and body.name == func_name:
+                ast_class.body.remove(body)
 
     @staticmethod
     def insert_sub_ast(ast_father: ast.AST, ast_son: ast.AST, index_ast: Optional[ast.AST] = None,
@@ -109,6 +125,13 @@ class AstModifier(ast.NodeTransformer):
             RuntimeError: If 'index_ast' is not contained in 'ast_func'.
         """
         assign = AstModifier.create_call_assign(targets, expr, args, kwargs)
+        arguments: ast.arguments = ast_func.args
+        if arguments.args:
+            for arg in arguments.args:
+                if id(arg) == id(index_ast):
+                    ast_func.body.insert(0, assign)
+                    ast.fix_missing_locations(ast_func)
+                    return assign
         return AstModifier.insert_assign_ast_to_function(ast_func, assign, index_ast, insert_before)
 
     @staticmethod
@@ -136,15 +159,45 @@ class AstModifier(ast.NodeTransformer):
             ast_func.body.append(ast_assign)
             ast.fix_missing_locations(ast_func)
             return ast_assign
+        arguments: ast.arguments = ast_func.args
+        if arguments.args:
+            for arg in arguments.args:
+                if id(arg) == id(index_ast):
+                    ast_func.body.insert(0, ast_assign)
+                    ast.fix_missing_locations(ast_func)
+                    return ast_assign
         for index in range(0, len(ast_func.body)):
-            if id(ast_func.body[index]) == id(index_ast):
+            body = ast_func.body[index]
+            if id(body) == id(index_ast):
                 if insert_before:
                     ast_func.body.insert(index, ast_assign)
                 else:
                     ast_func.body.insert(index + 1, ast_assign)
                 ast.fix_missing_locations(ast_func)
                 return ast_assign
-        raise RuntimeError("index_ast is not contained in ast_func")
+            # hardcode for ast.If
+            if isinstance(body, ast.If):
+                for if_index in range(0, len(body.body)):
+                    if_body = body.body[if_index]
+                    if id(if_body) != id(index_ast):
+                        continue
+                    if insert_before:
+                        body.body.insert(if_index, ast_assign)
+                    else:
+                        body.body.insert(if_index + 1, ast_assign)
+                    ast.fix_missing_locations(body)
+                    return ast_assign
+                for if_index in range(0, len(body.orelse)):
+                    else_body = body.orelse[if_index]
+                    if id(else_body) != id(index_ast):
+                        continue
+                    if insert_before:
+                        body.orelse.insert(if_index, ast_assign)
+                    else:
+                        body.orelse.insert(if_index + 1, ast_assign)
+                    ast.fix_missing_locations(body)
+                    return ast_assign
+        raise RuntimeError("insert position is not contained in ast_func")
 
     @staticmethod
     def append_global_vars_expr_to_init(init_func: ast.FunctionDef, targets: [ScopedValue],
