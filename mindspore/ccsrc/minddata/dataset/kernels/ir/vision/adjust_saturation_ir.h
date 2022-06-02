@@ -52,7 +52,6 @@ class AdjustSaturationOperation : public TensorOperation {
  private:
   float alpha_;
 };
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore
