@@ -30,9 +30,7 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 constexpr char kAdjustSaturationOperation[] = "AdjustSaturation";
 
 class AdjustSaturationOperation : public TensorOperation {

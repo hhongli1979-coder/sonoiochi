@@ -173,7 +173,7 @@ TEST_F(MindDataTestPipeline, TestAdjustSaturationParamCheck) {
 
   // Case 1: Negative alpha
   // Create objects for the tensor ops
-  std::shared_ptr<TensorTransform> adjust_saturation(new vision::AdjustSaturation(-1));
+  std::shared_ptr<TensorTransform> adjust_saturation = std::make_shared<vision::AdjustSaturation>(-1);
   auto ds1 = ds->Map({adjust_saturation});
   EXPECT_NE(ds1, nullptr);
   // Create an iterator over the result of the above dataset
