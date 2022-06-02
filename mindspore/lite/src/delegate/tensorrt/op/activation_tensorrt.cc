@@ -110,21 +110,24 @@ nvinfer1::ILayer *ActivationTensorRT::AddActivation(nvinfer1::INetworkDefinition
                                                     float min_value, float max_value, nvinfer1::ITensor *trt_in_tensor,
                                                     schema::QuantType quant_type) {
   std::unordered_set<schema::ActivationType> plugin_activation = {schema::ActivationType::ActivationType_SIGMOID,
-                                                                  schema::ActivationType::ActivationType_GELU};
+                                                                  schema::ActivationType::ActivationType_GELU,
+                                                                  schema::ActivationType::ActivationType_SWISH};
   bool use_plugin = false;
   if (plugin_activation.find(activation_type) != plugin_activation.end()) {
     use_plugin = true;
   }
   // sigmoid precision is wrong for trt
   if (quant_type == schema::QuantType_QUANT_NONE && use_plugin) {
+    std::string layer_name = std::string(trt_in_tensor->getName()) + "_activation";
     auto plugin = std::make_shared<ActivationOptPlugin>(trt_in_tensor->getName(), activation_type);
     MS_LOG(INFO) << "using opt plugin for " << trt_in_tensor->getName();
     if (plugin == nullptr) {
-      MS_LOG(ERROR) << "create ActivationOptPlugin failed for " << trt_in_tensor->getName();
+      MS_LOG(ERROR) << "create ActivationOptPlugin failed for " << layer_name;
       return nullptr;
     }
     nvinfer1::ITensor *inputTensors[] = {trt_in_tensor};
     nvinfer1::IPluginV2Layer *activation_opt_layer = network->addPluginV2(inputTensors, 1, *plugin);
+    activation_opt_layer->setName(layer_name.c_str());
     return activation_opt_layer;
   }
 

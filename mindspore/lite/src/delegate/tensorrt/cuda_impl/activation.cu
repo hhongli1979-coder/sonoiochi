@@ -40,6 +40,13 @@ __global__ void GeluKernel(const T *input_addr, T *output_addr, int size) {
 }
 
 template <typename T>
+__global__ void SwishKernel(size_t size, const T *input, T *output) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
+    output[pos] = input[pos] / (static_cast<T>(1) + exp(-input[pos]));
+  }
+}
+
+template <typename T>
 void Sigmoid(const T *input1, T *output, int element_cnt, cudaStream_t stream) {
   SigmoidKernel<<<GET_BLOCKS(element_cnt), GET_THREADS, 0, stream>>>(input1, output, element_cnt);
   return;
@@ -51,6 +58,13 @@ void Gelu(const T *input1, T *output, int element_cnt, cudaStream_t stream) {
   return;
 }
 
+template <typename T>
+void CalSwish(size_t size, const T *input, T *output, cudaStream_t cuda_stream) {
+  SwishKernel<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, input, output);
+}
+
 template void Sigmoid(const float *input1, float *output, int element_cnt, cudaStream_t stream);
 
 template void Gelu(const float *input1, float *output, int element_cnt, cudaStream_t stream);
+
+template void CalSwish<float>(size_t size, const float *input, float *output, cudaStream_t cuda_stream);
