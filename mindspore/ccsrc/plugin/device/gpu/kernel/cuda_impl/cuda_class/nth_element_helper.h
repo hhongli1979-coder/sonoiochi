@@ -72,13 +72,15 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       return out_flag;
     }
 
-    // std::vector<std::vector<int64_t>> workspace_shapes;
-    work_size_list_.emplace_back(inner_size * sizeof(T));
-    work_size_list_.emplace_back(inner_size * sizeof(int32_t));
-    if (std::is_same<T, half>::value) {
-      work_size_list_.emplace_back(inner_size * sizeof(float));
-      work_size_list_.emplace_back(inner_size * sizeof(float));
-      work_size_list_.emplace_back(out_size * sizeof(float));
+    if (std::is_same<T, half>::value || std::is_same<T, float>::value) {
+      // std::vector<std::vector<int64_t>> workspace_shapes;
+      work_size_list_.emplace_back(inner_size * sizeof(T));
+      work_size_list_.emplace_back(inner_size * sizeof(int32_t));
+      if (std::is_same<T, half>::value) {
+        work_size_list_.emplace_back(inner_size * sizeof(float));
+        work_size_list_.emplace_back(inner_size * sizeof(float));
+        work_size_list_.emplace_back(out_size * sizeof(float));
+      }
     }
     return CheckKernelParam();
   }
