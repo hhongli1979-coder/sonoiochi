@@ -1513,6 +1513,11 @@ class QueryCompiler:
             appending_frame = cls.create_backend_frame(key_value, None, None, None, None)
             input_dataframe.backend_frame.append_column(appending_frame)
 
+    @classmethod
+    def invert(cls, input_dataframe):
+        fn = ff.invert()
+        frame = input_dataframe.backend_frame.map(fn)
+        return mpd.DataFrame(backend_frame=frame)
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {

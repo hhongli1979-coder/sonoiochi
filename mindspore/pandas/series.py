@@ -354,8 +354,8 @@ class Series(PlanOpMixin):
         )
         return counted_values
 
-    def tolist(self):
-        return self._qc.default_to_pandas(self, self.tolist, force_series=True)
+    def to_list(self):
+        return self._qc.default_to_pandas(self, self.to_list, force_series=True)
 
     def to_dict(self):
         return self._qc.default_to_pandas(self, self.to_dict, force_series=True)

@@ -1627,7 +1627,7 @@ def test_todict():
 
 def test_tolist():
     def test_tolist(df):
-        return df.tolist()
+        return df.to_list()
 
     TESTUTIL.compare(test_tolist, create_fn=TESTUTIL.create_series_range)
 

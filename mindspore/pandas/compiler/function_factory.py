@@ -191,3 +191,7 @@ class FunctionFactory:
     @classmethod
     def get_item(cls, **kwargs):
         return cls.ff_.GetItem(**kwargs)
+
+    @classmethod
+    def invert(cls):
+        return cls.ff_.Invert()
