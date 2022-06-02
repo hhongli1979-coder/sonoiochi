@@ -222,7 +222,7 @@ Status CocoNode::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 Status CocoNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode> *ds) {
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "num_parallel_workers", kCocoNode));
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "connector_queue_size", kCocoNode));
@@ -245,6 +245,12 @@ Status CocoNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode>
   (void)(*ds)->SetNumWorkers(json_obj["num_parallel_workers"]);
   (void)(*ds)->SetConnectorQueueSize(json_obj["connector_queue_size"]);
   return Status::OK();
+}
+#else
+Status CocoNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode> *ds) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
 }
 #endif
 }  // namespace dataset

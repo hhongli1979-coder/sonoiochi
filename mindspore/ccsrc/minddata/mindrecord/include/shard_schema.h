@@ -23,10 +23,14 @@
 #include <string>
 #include <vector>
 #include "minddata/mindrecord/include/common/log_adapter.h"
+#ifndef BUILD_LITE
 #include "minddata/mindrecord/include/common/shard_pybind.h"
+#endif
 #include "minddata/mindrecord/include/common/shard_utils.h"
 #include "minddata/mindrecord/include/shard_error.h"
+#ifndef BUILD_LITE
 #include "pybind11/pybind11.h"
+#endif
 
 namespace mindspore {
 namespace mindrecord {

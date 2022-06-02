@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <string>
 
-#include "minddata/dataset/core/pybind_support.h"
 #include "minddata/dataset/kernels/data/slice_op.h"
 #include "minddata/dataset/kernels/data/concatenate_op.h"
 

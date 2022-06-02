@@ -17,10 +17,10 @@
 
 #include "minddata/dataset/kernels/ir/vision/random_select_subpolicy_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/serdes.h"
-#include "minddata/dataset/kernels/image/random_select_subpolicy_op.h"
 #endif
+#include "minddata/dataset/kernels/image/random_select_subpolicy_op.h"
 
 #include "minddata/dataset/kernels/ir/validators.h"
 #include "minddata/dataset/util/validators.h"
@@ -28,7 +28,6 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
 // RandomSelectSubpolicyOperation.
 RandomSelectSubpolicyOperation::RandomSelectSubpolicyOperation(
   const std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> &policy)
@@ -99,6 +98,7 @@ Status RandomSelectSubpolicyOperation::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
+#ifndef BUILD_LITE
 Status RandomSelectSubpolicyOperation::from_json(nlohmann::json op_params,
                                                  std::shared_ptr<TensorOperation> *operation) {
   RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "policy", kRandomSelectSubpolicyOperation));
@@ -123,6 +123,13 @@ Status RandomSelectSubpolicyOperation::from_json(nlohmann::json op_params,
   }
   *operation = std::make_shared<vision::RandomSelectSubpolicyOperation>(policy);
   return Status::OK();
+}
+#else
+Status RandomSelectSubpolicyOperation::from_json(nlohmann::json op_params,
+                                                 std::shared_ptr<TensorOperation> *operation) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
 }
 #endif
 }  // namespace vision

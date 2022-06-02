@@ -18,8 +18,9 @@
 #include <sentencepiece_trainer.h>
 
 #include <fstream>
+#include <sys/stat.h>
 
-#include "include/common/utils/utils.h"
+#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/include/dataset/text.h"
 #include "minddata/dataset/util/path.h"
@@ -110,7 +111,9 @@ Status SentencePieceVocab::SaveModel(const std::shared_ptr<SentencePieceVocab> *
   (void)os_file.write(vocab->get()->model_proto().data(), vocab->get()->model_proto().size());
   os_file.close();
 
+#ifndef BUILD_LITE
   ChangeFileMode(whole_path.value(), S_IRUSR | S_IWUSR);
+#endif
 
   return Status::OK();
 }

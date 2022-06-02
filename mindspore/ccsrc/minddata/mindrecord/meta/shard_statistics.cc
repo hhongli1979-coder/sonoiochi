@@ -15,7 +15,9 @@
  */
 
 #include "minddata/mindrecord/include/shard_statistics.h"
+#ifndef BUILD_LITE
 #include "pybind11/pybind11.h"
+#endif
 
 namespace mindspore {
 namespace mindrecord {

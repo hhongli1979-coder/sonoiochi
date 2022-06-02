@@ -28,7 +28,9 @@ namespace mindspore {
 namespace mindrecord {
 using CATEGORY_INFO = std::vector<std::tuple<int, std::string, int>>;
 using PAGES = std::vector<std::tuple<std::vector<uint8_t>, json>>;
+#ifndef BUILD_LITE
 using PAGES_LOAD = std::vector<std::tuple<std::vector<uint8_t>, pybind11::object>>;
+#endif
 
 class __attribute__((visibility("default"))) ShardSegment : public ShardReader {
  public:

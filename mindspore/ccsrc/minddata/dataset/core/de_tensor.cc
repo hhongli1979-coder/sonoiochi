@@ -19,7 +19,7 @@
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/type_id.h"
 #include "minddata/dataset/util/log_adapter.h"
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #define EXCEPTION_IF_NULL(ptr) MS_EXCEPTION_IF_NULL(ptr)
 #else
 #define EXCEPTION_IF_NULL(ptr) MS_ASSERT((ptr) != nullptr)

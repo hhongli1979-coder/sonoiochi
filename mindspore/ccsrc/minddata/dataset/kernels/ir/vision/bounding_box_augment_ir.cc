@@ -17,10 +17,10 @@
 
 #include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/serdes.h"
-#include "minddata/dataset/kernels/image/bounding_box_augment_op.h"
 #endif
+#include "minddata/dataset/kernels/image/bounding_box_augment_op.h"
 
 #include "minddata/dataset/kernels/ir/validators.h"
 #include "minddata/dataset/util/validators.h"
@@ -28,7 +28,6 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
 BoundingBoxAugmentOperation::BoundingBoxAugmentOperation(const std::shared_ptr<TensorOperation> &transform, float ratio)
     : transform_(transform), ratio_(ratio) {}
 
@@ -59,6 +58,7 @@ Status BoundingBoxAugmentOperation::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
+#ifndef BUILD_LITE
 Status BoundingBoxAugmentOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
   RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "transform", kBoundingBoxAugmentOperation));
   RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "ratio", kBoundingBoxAugmentOperation));
@@ -71,6 +71,12 @@ Status BoundingBoxAugmentOperation::from_json(nlohmann::json op_params, std::sha
                                "Expect size one of transforms parameter, but got:" + std::to_string(transforms.size()));
   *operation = std::make_shared<vision::BoundingBoxAugmentOperation>(transforms[0], ratio);
   return Status::OK();
+}
+#else
+Status BoundingBoxAugmentOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
 }
 #endif
 }  // namespace vision

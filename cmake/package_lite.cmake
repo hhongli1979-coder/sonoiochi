@@ -17,7 +17,6 @@ set(RUNTIME_INC_DIR ${RUNTIME_PKG_NAME}/runtime/include)
 set(RUNTIME_LIB_DIR ${RUNTIME_PKG_NAME}/runtime/lib)
 set(PROVIDERS_LIB_DIR ${RUNTIME_PKG_NAME}/providers)
 set(MIND_DATA_INC_DIR ${RUNTIME_PKG_NAME}/runtime/include/dataset)
-set(TURBO_DIR ${RUNTIME_PKG_NAME}/runtime/third_party/libjpeg-turbo)
 set(GLOG_DIR ${RUNTIME_PKG_NAME}/runtime/third_party/glog)
 set(SECUREC_DIR ${RUNTIME_PKG_NAME}/runtime/third_party/securec)
 set(MINDSPORE_LITE_LIB_NAME libmindspore-lite)
@@ -32,7 +31,6 @@ set(BENCHMARK_ROOT_DIR ${RUNTIME_PKG_NAME}/tools/benchmark)
 set(MINDSPORE_LITE_TRAIN_LIB_NAME libmindspore-lite-train)
 set(BENCHMARK_TRAIN_NAME benchmark_train)
 set(BENCHMARK_TRAIN_ROOT_DIR ${RUNTIME_PKG_NAME}/tools/benchmark_train)
-file(GLOB JPEGTURBO_LIB_LIST ${jpeg_turbo_LIBPATH}/*.so)
 
 include(${TOP_DIR}/cmake/package_micro.cmake)
 
@@ -247,8 +245,109 @@ function(__install_white_list_ops)
             COMPONENT ${RUNTIME_COMPONENT_NAME}
             )
 endfunction()
-# full mode will also package the files of lite_cv mode.
+
+# full mode
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
+    file(GLOB JPEGTURBO_LIB_LIST ${jpeg_turbo_LIBPATH}/*.so)
+    file(GLOB OPENCV_LIB_LIST ${opencv_LIBPATH}/*.so)
+    file(GLOB TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/*.so)
+    file(GLOB ICU4C_LIB_LIST ${icu4c_LIBPATH}/*.so)
+
+    set(TURBO_DIR ${RUNTIME_PKG_NAME}/runtime/third_party/libjpeg-turbo)
+    set(OPENCV_DIR ${RUNTIME_PKG_NAME}/runtime/third_party/opencv)
+    set(TINYXML2_DIR ${RUNTIME_PKG_NAME}/runtime/third_party/tinyxml2)
+    set(ICU4C_DIR ${RUNTIME_PKG_NAME}/runtime/third_party/icu4c)
+
+    # full header files
+    install(FILES
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/constants.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/data_helper.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/execute.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/iterator.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/samplers.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/transforms.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/datasets.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/audio.h
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/text.h
+            DESTINATION ${MIND_DATA_INC_DIR}
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
+
+    # Ascend310: enable dvpp
+    if(MSLITE_ENABLE_ACL)
+        install(FILES
+                ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_ascend.h
+                DESTINATION ${MIND_DATA_INC_DIR}
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+    endif()
+
+    install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata.so
+            DESTINATION ${RUNTIME_LIB_DIR}
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
+
+    if(PLATFORM_ARM64 OR PLATFORM_ARM32)
+        install(FILES ${JPEGTURBO_LIB_LIST}
+                DESTINATION ${TURBO_DIR}/lib
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${OPENCV_LIB_LIST}
+                DESTINATION ${OPENCV_DIR}/lib
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${TINYXML2_LIB_LIST}
+                DESTINATION ${TINYXML2_DIR}/lib
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${ICU4C_LIB_LIST}
+                DESTINATION ${ICU4C_DIR}/lib
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
+                DESTINATION ${SECUREC_DIR}
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+    else()
+        install(FILES ${jpeg_turbo_LIBPATH}/libjpeg.so.62.3.0
+                DESTINATION ${TURBO_DIR}/lib
+                RENAME libjpeg.so.62
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${jpeg_turbo_LIBPATH}/libturbojpeg.so.0.2.0
+                DESTINATION ${TURBO_DIR}/lib
+                RENAME libturbojpeg.so.0
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5
+                DESTINATION ${OPENCV_DIR}/lib
+                RENAME libopencv_core.so.4
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5
+                DESTINATION ${OPENCV_DIR}/lib
+                RENAME libopencv_imgcodecs.so.4
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5
+                DESTINATION ${OPENCV_DIR}/lib
+                RENAME libopencv_imgproc.so.4
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.so.8
+                DESTINATION ${TINYXML2_DIR}/lib
+                RENAME libtinyxml2.so
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${icu4c_LIBPATH}/libicuuc.so.69.1
+                DESTINATION ${ICU4C_DIR}/lib
+                RENAME libicuuc.so.69
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${icu4c_LIBPATH}/libicudata.so.69.1
+                DESTINATION ${ICU4C_DIR}/lib
+                RENAME libicudata.so.69
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${icu4c_LIBPATH}/libicui18n.so.69.1
+                DESTINATION ${ICU4C_DIR}/lib
+                RENAME libicui18n.so.69
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
+                DESTINATION ${SECUREC_DIR}
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+    endif()
+endif()
+
+if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite_cv")
+    file(GLOB JPEGTURBO_LIB_LIST ${jpeg_turbo_LIBPATH}/*.so)
+    set(TURBO_DIR ${RUNTIME_PKG_NAME}/runtime/third_party/libjpeg-turbo)
+
     # full header files
     install(FILES
             ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/constants.h
@@ -258,106 +357,31 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
             ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/samplers.h
             ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/transforms.h
             ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_lite.h
-            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/liteapi/include/datasets.h
-        DESTINATION ${MIND_DATA_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/datasets.h
+            DESTINATION ${MIND_DATA_INC_DIR}
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
 
-    if(PLATFORM_ARM64)
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION
-                ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.a DESTINATION
-                ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TURBO_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
-                DESTINATION ${SECUREC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-    elseif(PLATFORM_ARM32)
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION
-                ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.a DESTINATION
-                ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TURBO_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
-                DESTINATION ${SECUREC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-    else()
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION
-                ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.a DESTINATION
-                ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${jpeg_turbo_LIBPATH}/libjpeg.so.62.3.0 DESTINATION ${TURBO_DIR}/lib
-                RENAME libjpeg.so.62 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${jpeg_turbo_LIBPATH}/libturbojpeg.so.0.2.0 DESTINATION ${TURBO_DIR}/lib
-                RENAME libturbojpeg.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
-                DESTINATION ${SECUREC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-    endif()
-
-    # lite_cv header files
     install(DIRECTORY ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv
-            DESTINATION ${MIND_DATA_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
-endif()
+	    DESTINATION ${MIND_DATA_INC_DIR}
+            COMPONENT ${RUNTIME_COMPONENT_NAME}
+            FILES_MATCHING PATTERN "*.h")
 
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
-    install(DIRECTORY ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/ DESTINATION ${MIND_DATA_INC_DIR}
-            COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h" PATTERN "vision.h" EXCLUDE)
-    if(PLATFORM_ARM64)
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TURBO_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-    elseif(PLATFORM_ARM32)
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TURBO_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-    else()
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${jpeg_turbo_LIBPATH}/libjpeg.so.62.3.0 DESTINATION ${TURBO_DIR}/lib RENAME libjpeg.so.62
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${jpeg_turbo_LIBPATH}/libturbojpeg.so.0.2.0 DESTINATION ${TURBO_DIR}/lib RENAME libturbojpeg.so.0
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-    endif()
-endif()
+    install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so
+            DESTINATION ${RUNTIME_LIB_DIR}
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
 
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
-    install(DIRECTORY ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/ DESTINATION ${MIND_DATA_INC_DIR}
-            COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
-    if(PLATFORM_ARM64)
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libjpeg.so DESTINATION ${TURBO_DIR}/lib
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libturbojpeg.so DESTINATION ${TURBO_DIR}/lib
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-    elseif(PLATFORM_ARM32)
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libjpeg.so DESTINATION ${TURBO_DIR}/lib
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libturbojpeg.so DESTINATION ${TURBO_DIR}/lib
+    if(PLATFORM_ARM64 OR PLATFORM_ARM32)
+        install(FILES ${JPEGTURBO_LIB_LIST}
+                DESTINATION ${TURBO_DIR}/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
     else()
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
+        install(FILES ${jpeg_turbo_LIBPATH}/libjpeg.so.62.3.0
+                DESTINATION ${TURBO_DIR}/lib
+                RENAME libjpeg.so.62
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libjpeg.so.62.3.0
-                DESTINATION ${TURBO_DIR}/lib RENAME libjpeg.so.62 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libturbojpeg.so.0.2.0
-                DESTINATION ${TURBO_DIR}/lib RENAME libturbojpeg.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
-    endif()
-endif()
-
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite_cv")
-    if(PLATFORM_ARM64)
-        install(DIRECTORY ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv
-                DESTINATION ${MIND_DATA_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so
-                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-    elseif(PLATFORM_ARM32)
-        install(DIRECTORY ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv
-                DESTINATION ${MIND_DATA_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-    else()
-        install(DIRECTORY ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv
-                DESTINATION ${MIND_DATA_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
-        install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
+        install(FILES ${jpeg_turbo_LIBPATH}/libturbojpeg.so.0.2.0
+                DESTINATION ${TURBO_DIR}/lib
+                RENAME libturbojpeg.so.0
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
     endif()
 endif()

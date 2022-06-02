@@ -41,8 +41,10 @@
 #include "minddata/mindrecord/include/shard_error.h"
 #include "minddata/mindrecord/include/shard_header.h"
 #include "minddata/mindrecord/include/shard_index.h"
+#ifndef BUILD_LITE
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
+#endif
 
 namespace mindspore {
 namespace mindrecord {
@@ -91,15 +93,6 @@ class __attribute__((visibility("default"))) ShardWriter {
   /// \return MSRStatus the status of MSRStatus to judge if write successfully
   Status WriteRawData(std::map<uint64_t, std::vector<json>> &raw_data, vector<vector<uint8_t>> &blob_data,
                       bool sign = true, bool parallel_writer = false);
-
-  /// \brief write raw data by group size for call from python
-  /// \param[in] raw_data the vector of raw json data, python-handle format
-  /// \param[in] blob_data the vector of blob json data, python-handle format
-  /// \param[in] sign validate data or not
-  /// \return MSRStatus the status of MSRStatus to judge if write successfully
-  Status WriteRawData(std::map<uint64_t, std::vector<py::handle>> &raw_data,
-                      std::map<uint64_t, std::vector<py::handle>> &blob_data, bool sign = true,
-                      bool parallel_writer = false);
 
   Status MergeBlobData(const std::vector<string> &blob_fields,
                        const std::map<std::string, std::unique_ptr<std::vector<uint8_t>>> &row_bin_data,

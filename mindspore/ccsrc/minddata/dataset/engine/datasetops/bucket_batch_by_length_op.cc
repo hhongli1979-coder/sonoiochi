@@ -26,7 +26,6 @@
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
 #include "minddata/dataset/util/status.h"
 
-namespace py = pybind11;
 namespace mindspore {
 namespace dataset {
 BucketBatchByLengthOp::BucketBatchByLengthOp(const std::vector<std::string> &length_dependent_columns,

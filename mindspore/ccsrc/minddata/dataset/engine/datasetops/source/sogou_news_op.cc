@@ -22,8 +22,6 @@
 #include <utility>
 #include <vector>
 
-#include "include/common/debug/common.h"
-
 namespace mindspore {
 namespace dataset {
 SogouNewsOp::SogouNewsOp(int32_t num_workers, int64_t num_samples, int32_t worker_connector_size,

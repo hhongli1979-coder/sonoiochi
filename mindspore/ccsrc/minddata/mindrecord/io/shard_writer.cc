@@ -15,6 +15,9 @@
  */
 
 #include "minddata/mindrecord/include/shard_writer.h"
+
+#include <unordered_set>
+
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "minddata/mindrecord/include/common/shard_utils.h"
@@ -652,42 +655,6 @@ Status ShardWriter::WriteRawData(std::map<uint64_t, std::vector<json>> &raw_data
   RETURN_IF_NOT_OK_MR(UnlockWriter(*fd_ptr, parallel_writer));
 
   return Status::OK();
-}
-
-Status ShardWriter::WriteRawData(std::map<uint64_t, std::vector<py::handle>> &raw_data,
-                                 std::map<uint64_t, std::vector<py::handle>> &blob_data, bool sign,
-                                 bool parallel_writer) {
-  std::map<uint64_t, std::vector<json>> raw_data_json;
-  std::map<uint64_t, std::vector<json>> blob_data_json;
-
-  (void)std::transform(raw_data.begin(), raw_data.end(), std::inserter(raw_data_json, raw_data_json.end()),
-                       [](const std::pair<uint64_t, std::vector<py::handle>> &pair) {
-                         auto &py_raw_data = pair.second;
-                         std::vector<json> json_raw_data;
-                         (void)std::transform(py_raw_data.begin(), py_raw_data.end(), std::back_inserter(json_raw_data),
-                                              [](const py::handle &obj) { return nlohmann::detail::ToJsonImpl(obj); });
-                         return std::make_pair(pair.first, std::move(json_raw_data));
-                       });
-
-  (void)std::transform(blob_data.begin(), blob_data.end(), std::inserter(blob_data_json, blob_data_json.end()),
-                       [](const std::pair<uint64_t, std::vector<py::handle>> &pair) {
-                         auto &py_blob_data = pair.second;
-                         std::vector<json> jsonBlobData;
-                         (void)std::transform(py_blob_data.begin(), py_blob_data.end(),
-                                              std::back_inserter(jsonBlobData),
-                                              [](const py::handle &obj) { return nlohmann::detail::ToJsonImpl(obj); });
-                         return std::make_pair(pair.first, std::move(jsonBlobData));
-                       });
-
-  // Serialize blob page
-  auto blob_data_iter = blob_data.begin();
-  auto schema_count = blob_data.size();
-  auto row_count = blob_data_iter->second.size();
-
-  std::vector<std::vector<uint8_t>> bin_blob_data(row_count * schema_count);
-  // Serialize blob data
-  RETURN_IF_NOT_OK_MR(SerializeRawData(blob_data_json, bin_blob_data, row_count));
-  return WriteRawData(raw_data_json, bin_blob_data, sign, parallel_writer);
 }
 
 Status ShardWriter::ParallelWriteData(const std::vector<std::vector<uint8_t>> &blob_data,

@@ -31,11 +31,9 @@
 #include "minddata/dataset/include/dataset/text.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/util/queue.h"
-#include "pybind11/pybind11.h"
 
 namespace mindspore {
 namespace dataset {
-namespace py = pybind11;
 
 class BuildSentencePieceVocabOp : public PipelineOp {
  public:

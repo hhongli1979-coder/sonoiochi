@@ -299,7 +299,7 @@ Status TypeCastOperation::from_json(nlohmann::json op_params, std::shared_ptr<Te
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 // UniqueOperation
 Status UniqueOperation::ValidateParams() { return Status::OK(); }
 

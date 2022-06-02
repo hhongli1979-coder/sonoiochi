@@ -149,6 +149,7 @@ Status TextFileNode::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
+#ifndef BUILD_LITE
 Status TextFileNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode> *ds) {
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "num_parallel_workers", kTextFileNode));
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "connector_queue_size", kTextFileNode));
@@ -168,6 +169,13 @@ Status TextFileNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetN
   (void)((*ds)->SetNumWorkers(json_obj["num_parallel_workers"]));
   return Status::OK();
 }
+#else
+Status TextFileNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode> *ds) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
+}
+#endif
 
 // Note: The following two functions are common among NonMappableSourceNode and should be promoted to its parent class.
 // TextFile by itself is a non-mappable dataset that does not support sampling.

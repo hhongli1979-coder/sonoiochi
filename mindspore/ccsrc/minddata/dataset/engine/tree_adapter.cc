@@ -65,7 +65,7 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   actions.emplace_back(std::make_unique<NodeRemovalPass>());
   actions.emplace_back(std::make_unique<EpochCtrlPass>());
   if (usage_ == kDeGetter) actions.emplace_back(std::make_unique<GetterPass>());
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
   actions.emplace_back(std::make_unique<CacheTransformPass>());
 
   std::unique_ptr<NodeOffloadPass> offload = std::make_unique<NodeOffloadPass>();
@@ -112,14 +112,18 @@ Status TreeAdapter::PostPass(std::shared_ptr<DatasetNode> ir) {
   std::vector<std::unique_ptr<IRPass>> actions;
   MS_LOG(INFO) << "Running post pass loops.";
 
+#ifndef BUILD_LITE
   // AutoWorkerPass should ideally precede CacheTransForm Pass to avoid complications of the setting
   if (GlobalContext::config_manager()->auto_num_workers() && usage_ == kDeIterator) {
     // skip this for getter pass
     actions.emplace_back(std::make_unique<AutoWorkerPass>());
   }
+#endif
+
 #ifdef ENABLE_PYTHON
   actions.emplace_back(std::make_unique<GeneratorNodePass>());
 #endif
+
 #ifndef ENABLE_ANDROID
   actions.emplace_back(std::make_unique<RepeatPass>());
 #endif

@@ -17,10 +17,10 @@
 
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/serdes.h"
-#include "minddata/dataset/kernels/image/uniform_aug_op.h"
 #endif
+#include "minddata/dataset/kernels/image/uniform_aug_op.h"
 
 #include "minddata/dataset/kernels/ir/validators.h"
 #include "minddata/dataset/util/validators.h"
@@ -28,7 +28,6 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
 // UniformAugOperation
 UniformAugOperation::UniformAugOperation(const std::vector<std::shared_ptr<TensorOperation>> &transforms,
                                          int32_t num_ops)
@@ -77,6 +76,7 @@ Status UniformAugOperation::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
+#ifndef BUILD_LITE
 Status UniformAugOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
   RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "transforms", kUniformAugOperation));
   RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "num_ops", kUniformAugOperation));
@@ -85,6 +85,12 @@ Status UniformAugOperation::from_json(nlohmann::json op_params, std::shared_ptr<
   int32_t num_ops = op_params["num_ops"];
   *operation = std::make_shared<vision::UniformAugOperation>(transforms, num_ops);
   return Status::OK();
+}
+#else
+Status UniformAugOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
 }
 #endif
 }  // namespace vision

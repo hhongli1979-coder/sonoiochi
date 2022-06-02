@@ -23,7 +23,6 @@
 #include <utility>
 #include <vector>
 
-#include "include/common/debug/common.h"
 #include "minddata/dataset/engine/datasetops/source/iwslt_op.h"
 
 namespace mindspore {

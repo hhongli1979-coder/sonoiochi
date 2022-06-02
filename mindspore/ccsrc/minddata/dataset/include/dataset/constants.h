@@ -29,13 +29,13 @@ using uchar = unsigned char;
 using dsize_t = int64_t;
 
 /// \brief The modulation in Flanger
-enum class MS_API Modulation {
+enum MS_API Modulation {
   kSinusoidal = 0,  ///< Use sinusoidal modulation.
   kTriangular = 1   ///< Use triangular modulation.
 };
 
 /// \brief The interpolation in Flanger
-enum class MS_API Interpolation {
+enum MS_API Interpolation {
   kLinear = 0,    ///< Use linear for delay-line interpolation.
   kQuadratic = 1  ///< Use quadratic for delay-line interpolation.
 };
@@ -205,20 +205,20 @@ enum class MS_API VdecStreamFormat {
 };
 
 /// \brief Possible tokenize modes for JiebaTokenizer.
-enum class MS_API JiebaMode {
+enum MS_API JiebaMode {
   kMix = 0,  ///< Tokenize with MPSegment algorithm.
   kMp = 1,   ///< Tokenize with Hiddel Markov Model Segment algorithm.
   kHmm = 2   ///< Tokenize with a mix of MPSegment and HMMSegment algorithm.
 };
 
 /// \brief Possible options for SPieceTokenizerOutType.
-enum class MS_API SPieceTokenizerOutType {
+enum MS_API SPieceTokenizerOutType {
   kString = 0,  ///< Output of sentencepiece tokenizer is string type.
   kInt = 1      ///< Output of sentencepiece tokenizer is int type.
 };
 
 /// \brief Possible options for SPieceTokenizerLoadType.
-enum class MS_API SPieceTokenizerLoadType {
+enum MS_API SPieceTokenizerLoadType {
   kFile = 0,  ///< Load sentencepiece tokenizer from local sentencepiece vocab file.
   kModel = 1  ///< Load sentencepiece tokenizer from sentencepiece vocab instance.
 };

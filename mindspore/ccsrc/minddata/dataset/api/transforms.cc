@@ -277,7 +277,7 @@ std::shared_ptr<TensorOperation> TypeCast::Parse() { return std::make_shared<Typ
 // Constructor to Unique
 Unique::Unique() = default;
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 std::shared_ptr<TensorOperation> Unique::Parse() { return std::make_shared<UniqueOperation>(); }
 #else
 std::shared_ptr<TensorOperation> Unique::Parse() {

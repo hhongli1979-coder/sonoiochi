@@ -20,7 +20,6 @@
 #include <iomanip>
 #include <stdexcept>
 
-#include "include/common/debug/common.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/jagged_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"

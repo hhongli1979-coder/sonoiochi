@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/buddy.h"
+
 #include <iomanip>
 #include <stdexcept>
 
+#include "./securec.h"
 #include "minddata/dataset/util/memory_pool.h"
 #include "minddata/dataset/util/log_adapter.h"
 

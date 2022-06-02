@@ -26,7 +26,7 @@
 #endif
 
 namespace mindspore::dataset {
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 Status DatasetCache::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetCache> *cache) {
   if (json_obj.find("cache") != json_obj.end()) {
     nlohmann::json json_cache = json_obj["cache"];
@@ -51,6 +51,12 @@ Status DatasetCache::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetC
     *cache = std::make_shared<DatasetCacheImpl>(id, mem_sz, spill, hostname_c, port, num_connections, prefetch_sz);
   }
   return Status::OK();
+}
+#else
+Status DatasetCache::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetCache> *cache) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
 }
 #endif
 }  // namespace mindspore::dataset
