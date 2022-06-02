@@ -224,10 +224,15 @@ inline std::string Unorderedmap2Str(const std::unordered_map<std::string, T> val
 }
 
 template <typename T>
+inline T ComputeLerpLinear(const T &left, const T &right, const T &lerp) {
+  return left + (right - left) * lerp;
+}
+
+template <typename T>
 inline T ComputeLerp(T top_left, T top_right, T bottom_left, T bottom_right, T x_lerp, T y_lerp) {
-  T top = top_left + (top_right - top_left) * x_lerp;
-  T bottom = bottom_left + (bottom_right - bottom_left) * x_lerp;
-  return top + (bottom - top) * y_lerp;
+  T top = ComputeLerpLinear(top_left, top_right, x_lerp);
+  T bottom = ComputeLerpLinear(bottom_left, bottom_right, x_lerp);
+  return ComputeLerpLinear(top, bottom, y_lerp);
 }
 
 void CastShapeSizeToLong(const std::vector<size_t> &shape, std::vector<int64_t> *long_shape);

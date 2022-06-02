@@ -248,11 +248,85 @@ def pdist(x, p=2.0):
     return pdist_(x)
 
 
+def interpolate(x, roi, scales, sizes, coordinate_transformation_mode="align_corners",
+                cubic_coeff_a=-0.75, exclude_outside=0, extrapolation_value=0.0, mode="linear",
+                nearest_mode="round_prefer_floor"):
+    """
+    Using the interpolate method specified by 'mode' resize the input tensor 'x'.
+
+    Args:
+        x (Tensor): A 3-D, 4-D or 5-D tensor which to resize. Must be one of the following types: uint8, int8, int16,
+            int32, int64, float16, float, double.
+        roi (Tensor): A 1-D float Tensor. Only takes effect when attr coordinate_transformation_mode is
+            'tf_crop_and_resize'.
+        scales (Tensor): A 1-D float Tensor, describes the scale along each dimension. Only one of 'scales' and 'sizes'
+            can be specified.
+        size (Tensor): A 1-D int64 Tensor, describes the size of the output tensor. Only one of scales' and 'sizes' can
+            be specified.  If 'size' is specified, then set scales to empty data (zero shape) in this operator's input
+            list.
+        coordinate_transformation_mode (string): Default is 'align_corners'. Describes how to transform the coordinate
+            in the resized tensor to the coordinate in the original tensor. Other optional: 'pytorch_half_pixel',
+            'half_pixel', 'asymmetric', 'tf_half_pixel_for_nn', 'tf_crop_and_resize'.
+        cubic_coeff_a (float): Default is -0.75, only used in cubic interpolation. Other optional: -0.5.
+        exclude_outside (int): Default is 0. Is set to 1, the weight of the sampling location outside the tensor is set
+            to 0. And the weight will be renormalized so that their sum is 1.0.
+        extrapolation_value (float): Default is 0.0. Only takes effect when attr coordinate_transformation_mode is
+            'tf_crop_and_resize'. Input value outside the sample area output is set to 'extrapolation_value'.
+        mode (string): Default is 'linear'. The method used to interpolate. Other optional: 'nearest' and 'cubic'.
+        nearest_mode (string): Default is 'round_prefer_floor'. Only takes effect when attr mode is 'nearest'. Other
+            optional: 'round_prefer_ceil', 'floor', 'ceil'.
+
+    Returns:
+        Tensor, has the same data type as the input.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Raises:
+        TypeError: If dtype of `x` is not in the support list.
+        TypeError: If `roi` is not a 1-D float tensor.
+        TypeError: If `scales` is not a 1-D float tensor.
+        TypeError: If `size` is not a 1-D int64_t tensor.
+        TypeError: If `coordinate_transformation_mode` is not a string.
+        TypeError: If `coordinate_transformation_mode` is not in the support list.
+        TypeError: If `cubic_coeff_a` is neither -0.5 nor -0.75.
+        TypeError: If `exclude_outside` is neither 0 nor 1.
+        TypeError: If `extrapolation_value` is not a int.
+        TypeError: If `mode` is not a string.
+        TypeError: If `mode` is not in the support list.
+        TypeError: If `nearest_mode` is not a string.
+        TypeError: If `nearest_mode` is not in the support list.
+
+    Examples:
+        >>> x = Tensor(np.array([[[1, 2, 3],
+                                  [4, 5, 6]]]), mindspore.float32)
+        >>> size = Tensor(np.array([6]), mindspore.int64)
+        >>> output = ops.interpolate(x=x, size=size, coordinate_transformation_mode="align_corners")
+        >>> print(output)
+        [[[1. 1.4 1.8 2.2 2.6 3.]
+          [4. 4.4 4.8 5.2 5.6 6.]]]
+    """
+
+    if sizes is not None and scales is not None:
+        raise ValueError("Only one of 'scales' and 'sizes' can be specified.")
+
+    input_dims = len(x.shape)
+    if input_dims == 3 and mode == "linear" and coordinate_transformation_mode is None:
+        return P.Interpolate(coordinate_transformation_mode="asymmetric", mode=mode)(x, roi, scales, sizes)
+    if input_dims == 3 and mode == "linear" and (coordinate_transformation_mode == "align_corners" or
+                                                 coordinate_transformation_mode == "half_pixel_centers"):
+        return P.Interpolate(coordinate_transformation_mode=coordinate_transformation_mode, mode=mode)(x, roi, scales, sizes)
+
+    raise NotImplementedError(
+        "Input Error: {}D input Tensors with {} mode not support now".format(input_dims, mode))
+
+
 __all__ = [
     'deformable_conv2d',
     'fast_gelu',
     'hardshrink',
     'softsign',
     'pdist',
+    'interpolate'
 ]
 __all__.sort()
