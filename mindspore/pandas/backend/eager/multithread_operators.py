@@ -583,21 +583,37 @@ def axis_repartition(parts, axis=0, mblock_size=32, by='size', by_data=None):
 
 
 def set_index(partitions, labels):
-    with concurrent.futures.ThreadPoolExecutor() as executor:
-        future_parts = {}
-        start = 0
-        for row_parts in partitions:
-            end = start + row_parts[0].num_rows
-            if labels is None:
-                sub_new_labels = pandas.RangeIndex(start, end)
-            else:
-                sub_new_labels = labels[start:end]
-            for part in row_parts:
-                future_parts[executor.submit(part.set_index, sub_new_labels)] = part
-            start = end
-        for future in concurrent.futures.as_completed(future_parts):
-            continue # loop through all futures make sure all parts have set their index
+    def set_index_1d():
+        if labels is None:
+            sub_new_labels = pandas.RangeIndex()
+        else:
+            sub_new_labels = labels
 
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future_parts = {}
+            for row_parts in partitions:
+                for part in row_parts:
+                    future_parts[executor.submit(part.set_index, sub_new_labels)] = part
+            for future in concurrent.futures.as_completed(future_parts):
+                continue # loop through all futures make sure all parts have set their index
+
+    def set_index_2d():
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future_parts = {}
+            start = 0
+            for row_parts in partitions:
+                end = start + row_parts[0].num_rows
+                if labels is None:
+                    sub_new_labels = pandas.RangeIndex(start, end)
+                else:
+                    sub_new_labels = labels[start:end]
+                for part in row_parts:
+                    future_parts[executor.submit(part.set_index, sub_new_labels)] = part
+                start = end
+            for future in concurrent.futures.as_completed(future_parts):
+                continue # loop through all futures make sure all parts have set their index
+
+    set_index_1d() if partitions.shape[0] == 1 else set_index_2d()
 
 def update(partitions, new_partitions):
     with concurrent.futures.ThreadPoolExecutor() as executor:

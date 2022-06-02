@@ -33,7 +33,8 @@ class EagerFrame(BaseFrame):
 
         #create an empty frame
         if partitions is None:
-            self.partitions = np.array([Partition(pandas.DataFrame())])
+            part = Partition.put(pandas.DataFrame())
+            self.partitions = np.array([part])
         else:
             self.partitions = partitions
 
@@ -500,6 +501,12 @@ class EagerFrame(BaseFrame):
         return result_dict
 
     def mask(self, rows_index, columns_index, is_series=False):
+        if np.array_equal(rows_index, []) or np.array_equal(columns_index, []):
+            # edge case: if we are removing all partitions, we need to create a new empty partition
+            part = Partition.put(pandas.DataFrame())
+            arr = np.array([[part]])
+            return EagerFrame(arr)
+
         num_rows, num_cols = self.partitions.shape
         if rows_index is not None:
             rows_partition_index_dict = self.get_dict_of_partition_index(0, rows_index)
