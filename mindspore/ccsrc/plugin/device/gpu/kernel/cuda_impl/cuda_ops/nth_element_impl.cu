@@ -242,7 +242,7 @@ template <typename T>
 void NthElement(const int outer_size, const int inner_size, T *input, int32_t input_n, T *output, int32_t *output_index,
                 const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
   size_t size;
-  cudaDeviceSetLimit(cudaLimitMallocHeapSize,1024*1024*sizeof(double));
+  cudaDeviceSetLimit(cudaLimitMallocHeapSize,2*1024*1024*sizeof(double));
   cudaDeviceGetLimit(&size, cudaLimitMallocHeapSize);
   printf("Heap size found to be %dn",(int)size);
   GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(
