@@ -462,6 +462,16 @@ std::vector<QuantParam> MSTensor::QuantParams() const { MS_LOG_EXCEPTION << "Inv
 
 void MSTensor::SetQuantParams(std::vector<QuantParam>) { MS_LOG_EXCEPTION << "Invalid implement."; }
 
+const std::vector<std::vector<int64_t>> &MSTensor::PadInfo() const { MS_LOG_EXCEPTION << "Invalid implement."; }
+
+void MSTensor::SetPadInfo(const std::vector<std::vector<int64_t>> &pad_info) {
+  MS_LOG_EXCEPTION << "Invalid implement.";
+}
+
+const std::vector<int64_t> &MSTensor::RawDataShape() const { MS_LOG_EXCEPTION << "Invalid implement."; }
+
+void MSTensor::SetRawDataShape(const std::vector<int64_t> &raw_data_shape) { MS_LOG_EXCEPTION << "Invalid implement."; }
+
 Buffer::Buffer() : impl_(std::make_shared<Impl>()) {}
 Buffer::Buffer(const void *data, size_t data_len) : impl_(std::make_shared<Impl>(data, data_len)) {}
 Buffer::~Buffer() = default;

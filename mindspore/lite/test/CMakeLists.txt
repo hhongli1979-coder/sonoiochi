@@ -29,6 +29,7 @@ file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
         ${TEST_DIR}/ut/src/api/context_c_test.cc
         ${TEST_DIR}/ut/src/api/tensor_c_test.cc
+        ${TEST_DIR}/ut/src/api/types_test.cc
         )
 
 if(MSLITE_ENABLE_SERVER_INFERENCE)

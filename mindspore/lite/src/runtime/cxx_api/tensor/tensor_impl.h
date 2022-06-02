@@ -263,10 +263,56 @@ class LiteTensorImpl : public mindspore::MSTensor::Impl {
 
   void set_from_session(bool from_session) { from_session_ = from_session; }
 
+  const std::vector<std::vector<int64_t>> &PadInfo() const {
+    static std::vector<std::vector<int64_t>> empty{};
+    if (lite_tensor_ == nullptr) {
+      MS_LOG(ERROR) << "Invalid tensor.";
+      return empty;
+    }
+    auto pad_info = lite_tensor_->pad_info();
+    lite_pad_info_.clear();
+    for (auto i : pad_info) {
+      lite_pad_info_.push_back(i);
+    }
+    return lite_pad_info_;
+  }
+
+  void SetPadInfo(const std::vector<std::vector<int64_t>> &pad_info) {
+    if (lite_tensor_ == nullptr) {
+      MS_LOG(ERROR) << "Invalid tensor.";
+      return;
+    }
+    lite_tensor_->set_pad_info(pad_info);
+  }
+
+  const std::vector<int64_t> &RawDataShape() const {
+    static std::vector<int64_t> empty{};
+    if (lite_tensor_ == nullptr) {
+      MS_LOG(ERROR) << "Invalid tensor.";
+      return empty;
+    }
+    auto raw_data_shape = lite_tensor_->raw_data_shape();
+    lite_raw_data_shape_.clear();
+    for (auto i : raw_data_shape) {
+      lite_raw_data_shape_.push_back(i);
+    }
+    return lite_raw_data_shape_;
+  }
+
+  void SetRawDataShape(const std::vector<int64_t> &raw_data_shape) {
+    if (lite_tensor_ == nullptr) {
+      MS_LOG(ERROR) << "Invalid tensor.";
+      return;
+    }
+    lite_tensor_->set_raw_data_shape(raw_data_shape);
+  }
+
  private:
   tensor::MSTensor *lite_tensor_ = nullptr;
   std::string tensor_name_ = "";
   mutable std::vector<int64_t> lite_shape_;
+  mutable std::vector<std::vector<int64_t>> lite_pad_info_;
+  mutable std::vector<int64_t> lite_raw_data_shape_;
   bool own_data_ = false;
   bool from_session_ = false;
 };

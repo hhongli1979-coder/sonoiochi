@@ -135,6 +135,22 @@ class MS_API MSTensor {
   ///
   /// \return Const flag of MSTensor
   virtual bool IsConst() const = 0;
+
+  /// \brief Get pad info of the Mindspore Lite MSTensor.
+  ///
+  /// \return A 2-dims vector of int64_t as the pad info of the MindSpore Lite MSTensor.
+  virtual Vector<Vector<int64_t>> pad_info() const = 0;
+
+  /// \brief Set the pad info of MSTensor.
+  virtual void set_pad_info(const Vector<Vector<int64_t>> &pad_info) = 0;
+
+  /// \brief Get raw data shape of the Mindspore Lite MSTensor.
+  ///
+  /// \return A vector of int64_t as the raw data shape of the MindSpore Lite MSTensor.
+  virtual Vector<int64_t> raw_data_shape() const = 0;
+
+  /// \brief Set the raw data shape of MSTensor.
+  virtual void set_raw_data_shape(const Vector<int64_t> &raw_data_shape) = 0;
 };
 }  // namespace tensor
 }  // namespace mindspore

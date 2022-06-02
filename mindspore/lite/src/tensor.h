@@ -219,6 +219,14 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   bool IsScale() const { return (std::fabs(this->scale_ - 1.0f) > 1.0e-05); }
 
+  std::vector<std::vector<int64_t>> pad_info() const override;
+
+  void set_pad_info(const std::vector<std::vector<int64_t>> &pad_info) override;
+
+  std::vector<int64_t> raw_data_shape() const override;
+
+  void set_raw_data_shape(const std::vector<int64_t> &raw_data_shape) override;
+
  private:
   template <typename T>
   std::string DataToString(void *data, size_t data_number, size_t print_len = 40) const {
@@ -247,6 +255,8 @@ class Tensor : public mindspore::tensor::MSTensor {
   AllocatorPtr allocator_ = nullptr;
   bool own_data_{false};
   float scale_ = 1.0f;
+  std::vector<std::vector<int64_t>> pad_info_;
+  std::vector<int64_t> raw_data_shape_;
 };
 
 std::vector<tensor::MSTensor *> TensorVectorCast(const std::vector<Tensor *> &src);

@@ -481,6 +481,14 @@ std::vector<tensor::MSTensor *> TensorVectorCast(const std::vector<Tensor *> &sr
   return target;
 }
 
+std::vector<std::vector<int64_t>> Tensor::pad_info() const { return this->pad_info_; }
+
+void Tensor::set_pad_info(const std::vector<std::vector<int64_t>> &pad_info) { this->pad_info_ = pad_info; }
+
+std::vector<int64_t> Tensor::raw_data_shape() const { return this->raw_data_shape_; }
+
+void Tensor::set_raw_data_shape(const std::vector<int64_t> &raw_data_shape) { this->raw_data_shape_ = raw_data_shape; }
+
 }  // namespace lite
 
 }  // namespace mindspore

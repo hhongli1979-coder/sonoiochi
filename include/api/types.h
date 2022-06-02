@@ -270,6 +270,26 @@ class MS_API MSTensor {
   /// \param[in] quant_params The quantization parameters of the MSTensor.
   void SetQuantParams(std::vector<QuantParam> quant_params);
 
+  /// \brief Obtains the pad info of the MSTensor.
+  ///
+  /// \return The pad info of the MSTensor.
+  const std::vector<std::vector<int64_t>> &PadInfo() const;
+
+  /// \brief Set the pad info for the MSTensor. Only valid for Lite.
+  ///
+  /// \param[in] pad_info The pad info of the MSTensor.
+  void SetPadInfo(const std::vector<std::vector<int64_t>> &pad_info);
+
+  /// \brief Obtains the raw data shape of the MSTensor.
+  ///
+  /// \return The raw data shape of the MSTensor.
+  const std::vector<int64_t> &RawDataShape() const;
+
+  /// \brief Set the raw data shape for the MSTensor. Only valid for Lite.
+  ///
+  /// \param[in] raw_data_shape The raw data shape of the MSTensor.
+  void SetRawDataShape(const std::vector<int64_t> &raw_data_shape);
+
   const std::shared_ptr<Impl> impl() const { return impl_; }
 
  private:
