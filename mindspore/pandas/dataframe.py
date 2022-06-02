@@ -1492,3 +1492,7 @@ class DataFrame(PlanOpMixin):
             if not isinstance(val, int) or val < 1:
                 raise ValueError(f"Repartition shape has to be a positive integer, got '{val}'")
         self.backend_frame = self.backend_frame.repartition(shape)
+
+    def __invert__(self):
+        output_dataframe = self._qc.invert(self)
+        return output_dataframe

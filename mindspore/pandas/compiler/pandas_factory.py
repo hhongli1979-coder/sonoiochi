@@ -677,3 +677,11 @@ class GetItem:
     def __call__(self, df, key, other=None):
         df = df[key]
         return df
+
+
+class Invert:
+    def __init__(self, **kwargs):
+        pass
+
+    def __call__(self, df):
+        return df.__invert__()
