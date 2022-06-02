@@ -17,7 +17,7 @@ Testing AdjustSaturation op in DE
 """
 import numpy as np
 from numpy.testing import assert_allclose
-from PIL import ImageEnhance, Image
+from PIL import ImageEnhance
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.transforms
