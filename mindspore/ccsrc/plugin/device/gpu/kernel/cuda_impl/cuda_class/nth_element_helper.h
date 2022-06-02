@@ -106,14 +106,16 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &output_sort_ptr);
-    if (flag != 0) {
-      return flag;
-    }
+    if (std::is_same<T, half>::value || std::is_same<T, float>::value) {
+      flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &output_sort_ptr);
+      if (flag != 0) {
+        return flag;
+      }
 
-    flag = GetDeviceAddress<int32_t>(work_ptrs, 1, kernel_name_, &output_sort_indices_ptr);
-    if (flag != 0) {
-      return flag;
+      flag = GetDeviceAddress<int32_t>(work_ptrs, 1, kernel_name_, &output_sort_indices_ptr);
+      if (flag != 0) {
+        return flag;
+      }
     }
     flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &input_n_ptr);
     if (flag != 0) {
