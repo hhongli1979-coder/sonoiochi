@@ -187,7 +187,6 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
   __shared__ int watermark[1];
   __shared__ T ceil_K;
   __shared__ S ceil_V;
-  printf("========================================%d=============================================",kNumWarps * warp_queue);
   T threadK[thread_queue];  // NOLINT
   S threadV[thread_queue];  // NOLINT
 
