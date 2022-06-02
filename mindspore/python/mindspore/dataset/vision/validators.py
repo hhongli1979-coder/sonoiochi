@@ -21,7 +21,7 @@ from mindspore._c_dataengine import TensorOp, TensorOperation
 
 from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER, \
     check_pos_float32, check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, \
-    parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, check_value_normalize_std, \
+    parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, UINT8_MIN, check_value_normalize_std, \
     check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
 
@@ -557,6 +557,36 @@ def check_rotate(method):
     return new_method
 
 
+def check_solarize(method):
+    """Wrapper method to check the parameters of SolarizeOp."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        
+        [threshold], _ = parse_user_args(method, *args, **kwargs)
+        if isinstance(threshold, int) or isinstance(threshold, float):
+            if isinstance(threshold, int):
+                check_uint8(threshold)
+            else:
+                check_value(threshold,(UINT8_MIN,UINT8_MAX), "threshold");
+            
+            if threshold<0 or threshold>255:
+                raise ValueError("Input is not within the required interval of [0, 255]..")
+        elif isinstance(threshold, tuple) and len(threshold) == 2:
+            type_check_list(threshold, (int,float), "threshold")
+            if threshold[1] < threshold[0]:
+                raise ValueError("threshold must be in min max format numbers.")
+        
+            if threshold[1]<0 or threshold[1]>255 or 255< threshold[0] or 0> threshold[0]:
+                raise ValueError("Input is not within the required interval of [0, 255]..")
+        else:
+            raise TypeError("threshold should be a single integer or float or a 2-tuple.")
+        
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+    
 def check_ten_crop(method):
     """Wrapper method to check the parameters of crop."""
 

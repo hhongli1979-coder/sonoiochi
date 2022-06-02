@@ -68,7 +68,7 @@ from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, ch
     check_resize, check_rescale, check_uniform_augment_cpp, check_convert_color, check_random_auto_contrast, \
     check_random_adjust_sharpness, check_auto_augment, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_random_solarize, \
-    check_soft_dvpp_decode_random_crop_resize_jpeg, FLOAT_MAX_INTEGER, \
+    check_soft_dvpp_decode_random_crop_resize_jpeg, check_solarize, FLOAT_MAX_INTEGER, \
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import TensorOperation, PyTensorOperation, CompoundOperation, TypeCast
@@ -3265,6 +3265,42 @@ class SoftDvppDecodeResizeJpeg(TensorOperation):
 
     def parse(self):
         return cde.SoftDvppDecodeResizeJpegOperation(self.size)
+
+
+class Solarize(TensorOperation):
+    """
+    Randomly selects a subrange within the specified threshold range and sets the pixel value within
+    the subrange to (255 - pixel).
+
+    Args:
+        threshold (tuple, optional): Range of solarize threshold (default=(0, 255)).
+            Threshold values should always be in (min, max) format,
+            where min and max are integers in the range [0, 255], and min <= max.
+            If min=max, then invert all pixel values above min(max).
+
+    Raises:
+        TypeError : If `threshold` is not of type tuple.
+        ValueError: If `threshold` is not in range of [0, 255].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.Solarize(threshold=(10,100))]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_solarize
+    def __init__(self, threshold=(0, 255)):
+        super().__init__()
+        if isinstance(threshold, int) or isinstance(threshold, float):
+            threshold = tuple([threshold] * 2)
+        self.threshold = threshold
+        self.implementation = Implementation.C
+
+    def parse(self):
+        return cde.SolarizeOperation(self.threshold)
 
 
 class TenCrop(PyTensorOperation):

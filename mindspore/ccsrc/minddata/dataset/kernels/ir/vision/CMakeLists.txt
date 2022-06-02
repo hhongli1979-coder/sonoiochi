@@ -58,6 +58,7 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         slice_patches_ir.cc
         softdvpp_decode_random_crop_resize_jpeg_ir.cc
         softdvpp_decode_resize_jpeg_ir.cc
+        solarize_ir.cc
         swap_red_blue_ir.cc
         to_tensor_ir.cc
         uniform_aug_ir.cc

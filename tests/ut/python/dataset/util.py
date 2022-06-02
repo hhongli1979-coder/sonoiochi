@@ -142,6 +142,7 @@ def save_and_check_md5(data, filename, generate_golden=False):
 
     cur_dir = os.path.dirname(os.path.realpath(__file__))
     golden_ref_dir = os.path.join(cur_dir, "../../data/dataset", 'golden', filename)
+    
     if generate_golden:
         # Save as the golden result
         _save_golden_dict(cur_dir, golden_ref_dir, result_dict)
@@ -237,7 +238,7 @@ def visualize_one_channel_dataset(images_original, images_transformed, labels):
     Helper function to visualize one channel grayscale images
     """
     num_samples = len(images_original)
-    for i in range(num_samples):
+    for i in range(num_samples):   
         plt.subplot(2, num_samples, i + 1)
         # Note: Use squeeze() to convert (H, W, 1) images to (H, W)
         plt.imshow(images_original[i].squeeze(), cmap=plt.cm.gray)
@@ -255,7 +256,7 @@ def visualize_list(image_list_1, image_list_2, visualize_mode=1):
     """
     plot_title = PLOT_TITLE_DICT[visualize_mode]
     num = len(image_list_1)
-    for i in range(num):
+    for i in range(num):      
         plt.subplot(2, num, i + 1)
         plt.imshow(image_list_1[i])
         plt.title(plot_title[0])

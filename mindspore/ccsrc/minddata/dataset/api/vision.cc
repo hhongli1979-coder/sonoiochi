@@ -76,6 +76,7 @@
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
 #include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
 #include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
@@ -1085,6 +1086,18 @@ SoftDvppDecodeResizeJpeg::SoftDvppDecodeResizeJpeg(const std::vector<int32_t> &s
 
 std::shared_ptr<TensorOperation> SoftDvppDecodeResizeJpeg::Parse() {
   return std::make_shared<SoftDvppDecodeResizeJpegOperation>(data_->size_);
+}
+
+// Solarize Transform Operation.
+struct Solarize::Data {
+  explicit Data(const std::vector<uint8_t> &threshold) : threshold_(threshold) {}
+  std::vector<uint8_t> threshold_;
+};
+
+Solarize::Solarize(const std::vector<uint8_t> threshold) : data_(std::make_shared<Data>(threshold)) {}
+
+std::shared_ptr<TensorOperation> Solarize::Parse() {
+  return std::make_shared<SolarizeOperation>(data_->threshold_);
 }
 
 // SwapRedBlue Transform Operation.

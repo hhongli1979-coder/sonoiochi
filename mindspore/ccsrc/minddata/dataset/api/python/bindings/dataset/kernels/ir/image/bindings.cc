@@ -70,9 +70,12 @@
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
 #include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
 #include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/to_tensor_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
+
+
 
 namespace mindspore {
 namespace dataset {
@@ -694,6 +697,17 @@ PYBIND_REGISTER(SoftDvppDecodeResizeJpegOperation, 1, ([](const py::module *m) {
                       return soft_dvpp_decode_resize_jpeg;
                     }));
                 }));
+                
+PYBIND_REGISTER(
+  SolarizeOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::SolarizeOperation, TensorOperation,std::shared_ptr<vision::SolarizeOperation>>(
+      *m, "SolarizeOperation")
+      .def(py::init([](const std::vector<uint8_t> &threshold) {
+        auto solarize = std::make_shared<vision::SolarizeOperation>(threshold);
+        THROW_IF_ERROR(solarize->ValidateParams());
+        return solarize;
+    }));
+  }));
 
 PYBIND_REGISTER(ToTensorOperation, 1, ([](const py::module *m) {
                   (void)
