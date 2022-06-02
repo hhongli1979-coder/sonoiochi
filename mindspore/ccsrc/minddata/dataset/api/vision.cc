@@ -138,7 +138,7 @@ std::shared_ptr<TensorOperation> AdjustGamma::Parse() {
 
 // AdjustSaturation Transform Operation.
 struct AdjustSaturation::Data {
-  Data(float saturation_factor) : saturation_factor_(saturation_factor) {}
+  explicit Data(float saturation_factor) : saturation_factor_(saturation_factor) {}
   float saturation_factor_;
 };
 

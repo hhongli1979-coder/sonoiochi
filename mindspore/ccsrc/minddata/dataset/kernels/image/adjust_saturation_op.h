@@ -29,8 +29,7 @@ namespace mindspore {
 namespace dataset {
 class AdjustSaturationOp : public TensorOp {
  public:
-
-  AdjustSaturationOp(const float &alpha) : alpha_(alpha) {}
+  explicit AdjustSaturationOp(const float &alpha) : alpha_(alpha) {}
 
   ~AdjustSaturationOp() override = default;
 

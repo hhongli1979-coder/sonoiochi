@@ -121,6 +121,9 @@ TEST_F(MindDataTestPipeline, TestAdjustGammaParamCheck) {
   EXPECT_EQ(iter1, nullptr);
 }
 
+/// Feature: AdjustSaturation
+/// Description: test AdjustSaturation pipeline
+/// Expectation: create an ImageFolder dataset then do auto AjustSaturation on it with the policy
 TEST_F(MindDataTestPipeline, TestAdjustSaturation){
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustSaturation3Channel.";
   std::string MindDataPath = "data/dataset";
@@ -158,6 +161,9 @@ TEST_F(MindDataTestPipeline, TestAdjustSaturation){
   iter2->Stop();
 }
 
+/// Feature: AdjustSaturation
+/// Description: test parameter check
+/// Expectation: error logs are as expected
 TEST_F(MindDataTestPipeline, TestAdjustSaturationParamCheck) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustSaturationParamCheck.";
   std::string MindDataPath = "data/dataset";

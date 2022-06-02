@@ -70,7 +70,7 @@ class MS_API AdjustGamma final : public TensorTransform {
 
 class MS_API AdjustSaturation final : public TensorTransform {
  public:
-   /// \brief Constructor.
+  /// \brief Constructor.
   /// \param[in] saturation_factor Non negative real number
   /// \par Example
   /// \code

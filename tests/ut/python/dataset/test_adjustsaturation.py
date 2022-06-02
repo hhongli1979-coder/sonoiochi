@@ -15,10 +15,8 @@
 """
 Testing AdjustSaturation op in DE
 """
-import cv2
 import numpy as np
 from numpy.testing import assert_allclose
-import PIL 
 from PIL import ImageEnhance, Image
 
 import mindspore.dataset as ds
@@ -26,7 +24,7 @@ import mindspore.dataset.transforms.transforms
 import mindspore.dataset.vision.transforms as vision
 
 from mindspore import log as logger
-from util import visualize_image, diff_mse
+from util import diff_mse
 
 DATA_DIR = "../data/dataset/testImageNetData/train/"
 MNIST_DATA_DIR = "../data/dataset/testMnistData"
@@ -71,12 +69,14 @@ def test_adjust_saturation_eager():
     img_ms = adjustsaturation_op3(img_in3)
     img_cv = np.array(ImageEnhance.Color(img_in3).enhance(2.0))
     mse = diff_mse(img_ms, img_cv)
-    assert mse < 0.0001 
+    assert mse < 0.0001
 
 
 def test_adjust_saturation_invalid_saturationfactor_param():
     """
-    Test AdjustSaturation C implementation with invalid ignore parameter
+    Feature: AdjustSaturation op
+    Description: Test AdjustSaturation Cpp implementation with invalid ignore parameter
+    Expectation: Correct error is raised as expected
     """
     logger.info("Test AdjustSaturationC implementation with invalid ignore parameter")
     try:
@@ -105,7 +105,9 @@ def test_adjust_saturation_invalid_saturationfactor_param():
 
 def test_adjust_saturation_pipeline():
     """
-    Test AdjustSaturation C implementation Pipeline
+    Feature: AdjustSaturation op
+    Description: Test AdjustSaturation Cpp implementation Pipeline
+    Expectation: Runs successfully
     """
     # First dataset
     transforms1 = [vision.Decode(), vision.Resize([64, 64])]

@@ -136,6 +136,7 @@ class AdjustSaturation(TensorOperation):
 
     @check_adjust_saturation
     def __init__(self, saturation_factor):
+        super(AdjustSaturation, self).__init__()
         self.saturation_factor = saturation_factor
         self.implementation = Implementation.C
 

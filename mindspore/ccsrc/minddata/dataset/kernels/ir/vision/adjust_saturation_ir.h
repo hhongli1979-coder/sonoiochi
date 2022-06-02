@@ -37,7 +37,6 @@ constexpr char kAdjustSaturationOperation[] = "AdjustSaturation";
 
 class AdjustSaturationOperation : public TensorOperation {
  public:
- 
   explicit AdjustSaturationOperation(float alpha);
 
   ~AdjustSaturationOperation() = default;
