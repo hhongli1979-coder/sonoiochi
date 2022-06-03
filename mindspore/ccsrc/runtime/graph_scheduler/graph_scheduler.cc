@@ -151,79 +151,28 @@ void IntHandler(int, siginfo_t *, void *) {
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined _WIN64) && !defined(__APPLE__))
 bool SendFinishTransform(const std::string &actor_set_name) {
-  auto node = ClusterContext::instance()->node();
-  MS_EXCEPTION_IF_NULL(node);
-  if (node->role() != ps::core::NodeRole::WORKER) {
+  if (ClusterContext::instance()->node_role() != distributed::kEnvRoleOfWorker) {
     return true;
   }
 
-  auto abstract_node = std::dynamic_pointer_cast<ps::core::AbstractNode>(ClusterContext::instance()->node());
-  MS_EXCEPTION_IF_NULL(abstract_node);
+  auto node = ClusterContext::instance()->node_base();
+  MS_EXCEPTION_IF_NULL(node);
 
   ps::core::SendFinishTransformMessage send_ready_to_run_msg;
-  send_ready_to_run_msg.set_node_id(abstract_node->node_id());
-  send_ready_to_run_msg.set_rank_id(abstract_node->rank_id());
+  send_ready_to_run_msg.set_node_id(node->node_id());
+  send_ready_to_run_msg.set_rank_id(node->rank_id());
   send_ready_to_run_msg.set_is_ready(true);
   send_ready_to_run_msg.set_actor_set_name(actor_set_name);
-  std::shared_ptr<std::vector<unsigned char>> output = nullptr;
-  if (!abstract_node->SendToScheduler(send_ready_to_run_msg.SerializeAsString().data(),
-                                      send_ready_to_run_msg.SerializeAsString().size(),
-                                      ps::core::NodeCommand::SEND_FINISH_TRANSFORM, &output)) {
-    MS_LOG(WARNING) << "Failed to send finish transform request to scheduler.";
-    return false;
-  }
 
-  ps::core::GeneralResponseMsg resp_msg;
-  MS_EXCEPTION_IF_NULL(output);
-  (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
-  if (!resp_msg.is_success()) {
-    MS_LOG(ERROR) << "Send finish transform to scheduler failed, error msg: " << resp_msg.error();
-    return false;
-  }
   return true;
 }
 
 bool QueryFinishTransform(const std::string &actor_set_name) {
-  auto node = ClusterContext::instance()->node();
-  MS_EXCEPTION_IF_NULL(node);
-  if (node->role() != ps::core::NodeRole::WORKER) {
+  if (ClusterContext::instance()->node_role() != distributed::kEnvRoleOfWorker) {
     return true;
   }
 
-  auto abstract_node = std::dynamic_pointer_cast<ps::core::AbstractNode>(ClusterContext::instance()->node());
-  MS_EXCEPTION_IF_NULL(abstract_node);
-
-  ps::core::QueryFinishTransformMessage query_msg;
-  query_msg.set_node_id(abstract_node->node_id());
-  query_msg.set_rank_id(abstract_node->rank_id());
-  query_msg.set_actor_set_name(actor_set_name);
-  std::shared_ptr<std::vector<unsigned char>> output = nullptr;
-  bool ret = false;
-  while (!ret) {
-    if (!abstract_node->SendToScheduler(query_msg.SerializeAsString().data(), query_msg.SerializeAsString().size(),
-                                        ps::core::NodeCommand::QUERY_FINISH_TRANSFORM, &output)) {
-      MS_LOG(WARNING) << "Failed to send query finish transform request to scheduler.";
-      ret = false;
-      continue;
-    }
-
-    ps::core::QueryFinishTransformRespMessage resp_msg;
-    MS_EXCEPTION_IF_NULL(output);
-    (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
-    ret = resp_msg.is_ready();
-    if (!ret) {
-      MS_LOG(INFO) << "There is worker which has not finished transform graph";
-    }
-
-    if (resp_msg.is_worker_timeout()) {
-      MS_LOG(WARNING) << "There is worker timeout";
-      return false;
-    }
-    // The time interval for querying the all worker finish transform graphs status to scheduler: 10 seconds.
-    const uint32_t kWaitDuration = 10;
-    std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
-  }
-
+  bool ret = true;
   return ret;
 }
 

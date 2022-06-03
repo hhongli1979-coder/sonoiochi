@@ -229,8 +229,12 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
 
   // Step 5: Initialize communication group on the device side.
   std::function<bool()> init_device_comm_group_func = [&, this]() {
-    device_ctx_->Initialize();
-    return group->Initialize(root_info);
+    // MS_EXCEPTION_IF_NULL(device_ctx_);
+    // device_ctx_->Initialize();
+    MS_LOG(ERROR) << "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    auto rt = group->Initialize(root_info);
+    MS_LOG(ERROR) << "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    return rt;
   };
   MS_LOG(INFO) << "Begin initialize communication group on the device side.";
 
@@ -279,9 +283,11 @@ bool CollectiveManager::Finalize() {
       MS_LOG(WARNING) << "Failed to finalize host communication library.";
     }
 
-    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
-    if (!device_comm_lib_instance_->Finalize()) {
-      MS_LOG(WARNING) << "Failed to finalize device communication library.";
+    if (device_comm_lib_instance_ != host_comm_lib_instance_) {
+      MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+      if (!device_comm_lib_instance_->Finalize()) {
+        MS_LOG(WARNING) << "Failed to finalize device communication library.";
+      }
     }
 
     inited_ = false;
@@ -354,23 +360,28 @@ bool CollectiveManager::InitDeviceCommLib() {
   if (!device_lib_supported_) {
     device_type_ = kCPUDevice;
   }
-  device::DeviceContextKey device_key = {device_type_, local_rank_id_};
-  device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
-  MS_EXCEPTION_IF_NULL(device_ctx_);
-  // We can initialize device context now because device id(local_rank_id_) is already assigned.
-  device_ctx_->Initialize();
+  if (device_type_ != "CPU") {
+    device::DeviceContextKey device_key = {device_type_, local_rank_id_};
+    device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
+    MS_EXCEPTION_IF_NULL(device_ctx_);
+    // We can initialize device context now because device id(local_rank_id_) is already assigned.
+    device_ctx_->Initialize();
 
-  if (!device_ctx_->LoadCollectiveCommLib()) {
-    MS_LOG(ERROR) << "Failed to load communication library on the device side.";
-    return false;
-  }
-  device_comm_lib_instance_ = device_ctx_->collective_comm_lib();
-  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    if (!device_ctx_->LoadCollectiveCommLib()) {
+      MS_LOG(ERROR) << "Failed to load communication library on the device side.";
+      return false;
+    }
+    device_comm_lib_instance_ = device_ctx_->collective_comm_lib();
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
 
-  MS_LOG(INFO) << "Start initializing communication library on device side...";
-  if (!device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_)) {
-    MS_LOG(ERROR) << "Failed to initialize communication library on device side.";
-    return false;
+    MS_LOG(INFO) << "Start initializing communication library on device side...";
+    if (!device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_)) {
+      MS_LOG(ERROR) << "Failed to initialize communication library on device side.";
+      return false;
+    }
+  } else {
+    device_ctx_ = host_ctx_;
+    device_comm_lib_instance_ = host_comm_lib_instance_;
   }
   MS_LOG(INFO) << "Communication library on device side is successfully initialized.";
   return true;

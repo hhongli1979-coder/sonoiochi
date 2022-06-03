@@ -82,8 +82,6 @@ std::string GetRole() {
     return kRolePScheduler;
   }
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
-    auto node = distributed::cluster::ClusterContext::instance()->node();
-    MS_EXCEPTION_IF_NULL(node);
     const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();
     MS_EXCEPTION_IF_NULL(cluster_ctx);
     MS_LOG(INFO) << "Cluster is initialized. This node role is " << cluster_ctx->node_role();

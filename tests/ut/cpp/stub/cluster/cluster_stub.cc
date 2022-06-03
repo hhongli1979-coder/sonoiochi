@@ -25,7 +25,7 @@ ClusterContext::ClusterContext()
       node_num_each_role_({}),
       scheduler_host_(kLocalHost),
       scheduler_port_(kDefaultSchedPort),
-      node_(nullptr),
+      node_base_(nullptr),
       node_role_(""),
       cluster_config_(nullptr) {}
 
@@ -38,11 +38,11 @@ ClusterContext::~ClusterContext() {
     }
   }
   finalized_ = true;
-  node_ = nullptr;
+  node_base_ = nullptr;
 }
 bool ClusterContext::Initialize() { return true; }
 bool ClusterContext::Finalize(uint32_t timeout) { return true; }
-const std::shared_ptr<ps::core::Node> &ClusterContext::node() const { return node_; }
+const std::shared_ptr<ps::core::Node> &ClusterContext::node_base() const { return node_base_; }
 }  // namespace cluster
 }  // namespace distributed
 }  // namespace mindspore

@@ -23,6 +23,7 @@ namespace distributed {
 namespace cluster {
 bool ActorRouteTableProxy::RegisterRoute(const std::string &actor_id, const topology::ActorAddress &actor_addr) {
   MS_EXCEPTION_IF_NULL(cgn_);
+  MS_LOG(ERROR) << "add actor address for actor: " << actor_id << ", address: " << actor_addr.SerializeAsString();
   cgn_->PutMetadata(actor_id, actor_addr.SerializeAsString(), false);
   return true;
 }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,18 +22,19 @@
 #include <string>
 #include "runtime/collective/collective_communication_lib.h"
 #include "plugin/device/cpu/hal/hardware/ms_communication_group.h"
+#include "plugin/device/cpu/hal/hardware/ms_collective_ops_impl.h"
 #include "distributed/cluster/cluster_context.h"
-#include "fl/server/collective_ops_impl.h"
+#include "plugin/device/cpu/hal/hardware/ms_collective_topo.h"
 #include "distributed/cluster/topology/compute_graph_node.h"
+#include "plugin/device/cpu/hal/hardware/allreduce_impl.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
 constexpr char kMCCLGlobalGroupName[] = "mccl_world_group";
 using ClusterContext = mindspore::distributed::cluster::ClusterContext;
-using CollectiveOpsImpl = mindspore::fl::server::CollectiveOpsImpl;
-using CommunicationGroupInfo = mindspore::fl::server::CommunicationGroupInfo;
-using ps::core::NodeCommand;
+using CollectiveOpsImpl = mindspore::device::cpu::MSCollectiveOpsImpl;
+using CommunicationGroupInfo = mindspore::device::cpu::CommunicationGroupInfo;
 
 // The time interval for send info or query info between worker and scheduler.
 constexpr uint32_t kWaitDuration = 5;
@@ -41,12 +42,11 @@ constexpr uint32_t kWaitDuration = 5;
 // The collective communication library for MindSpore self developed communication framework.
 class MsCollectiveCommLib : public CollectiveCommunicationLib {
  public:
-  static MsCollectiveCommLib &GetInstance() {
-    static MsCollectiveCommLib instance;
-    return instance;
-  }
+  MsCollectiveCommLib() = default;
+  ~MsCollectiveCommLib() override = default;
 
   bool Initialize(uint32_t global_rank, uint32_t global_rank_size) override;
+  bool Finalize() override;
 
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) override;
 
@@ -69,19 +69,19 @@ class MsCollectiveCommLib : public CollectiveCommunicationLib {
   }
 
  private:
-  MsCollectiveCommLib();
-  ~MsCollectiveCommLib() override = default;
-
   // Send unique id to scheduler.
   bool SendUniqueID(const std::string &group_name, size_t root_info_size, const void *root_info) const;
 
   // Query unique id from scheduler.
   bool QueryUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) const;
 
-  ps::core::AbstractNodePtr node_;
-
   // This compute graph node is maintained by the clusster context and used for metadata synchronization.
   std::shared_ptr<distributed::cluster::topology::ComputeGraphNode> cgn_;
+
+  std::unique_ptr<AllReduceLauncher> allreduce_launcher_;
+  std::unique_ptr<MSCollectiveOpsImpl> collective_ops_;
+
+  std::shared_ptr<TopologyNode> topo_node_{nullptr};
 };
 }  // namespace cpu
 }  // namespace device

@@ -32,19 +32,27 @@ bool ComputeGraphNode::Initialize() {
   RETURN_IF_FALSE_WITH_LOG(FillMetaServerAddress(&meta_server_addr_),
                            "Failed to init the address of meta server node.");
 
+  const auto &server_url = meta_server_addr_.GetUrl();
+
   // Init the TCP client.
-  tcp_client_ = std::make_unique<rpc::TCPClient>();
-  MS_EXCEPTION_IF_NULL(tcp_client_);
-  RETURN_IF_FALSE_WITH_LOG(tcp_client_->Initialize(), "Failed to create the TCP client.");
 
   hb_client_ = std::make_unique<rpc::TCPClient>();
   MS_EXCEPTION_IF_NULL(hb_client_);
   RETURN_IF_FALSE_WITH_LOG(hb_client_->Initialize(), "Failed to create the heartbeat tcp client.");
+  (void)hb_client_->Connect(server_url);
 
   // Register itself to meta server node.
   bool success = ReconnectIfNeeded(std::bind(&ComputeGraphNode::Register, this),
                                    "Failed to register and try to reconnect to the meta server.");
   if (!success) {
+    return false;
+  }
+
+  tcp_client_ = std::make_unique<rpc::TCPClient>();
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+  RETURN_IF_FALSE_WITH_LOG(tcp_client_->Initialize(), "Failed to create the TCP client.");
+  if (!tcp_client_->Connect(server_url)) {
+    MS_LOG(ERROR) << "Can not connect to the meta server: " << server_url << " for data plane tcp client";
     return false;
   }
 
@@ -89,15 +97,6 @@ bool ComputeGraphNode::Finalize(bool force) {
 bool ComputeGraphNode::Register() {
   MS_EXCEPTION_IF_NULL(hb_client_);
   const auto &server_url = meta_server_addr_.GetUrl();
-  RETURN_IF_FALSE_WITH_LOG(hb_client_->Disconnect(server_url),
-                           "Failed to disconnect from the meta server node url: " << server_url);
-  RETURN_IF_FALSE_WITH_LOG(hb_client_->Connect(server_url),
-                           "Failed to connect to the meta server node url: " << server_url);
-
-  RETURN_IF_FALSE_WITH_LOG(tcp_client_->Disconnect(server_url),
-                           "Failed to disconnect from the meta server node url: " << server_url);
-  RETURN_IF_FALSE_WITH_LOG(tcp_client_->Connect(server_url),
-                           "Failed to connect to the meta server node url: " << server_url);
 
   RegistrationMessage reg_msg;
   reg_msg.set_node_id(node_id_);
@@ -195,13 +194,15 @@ bool ComputeGraphNode::Heartbeat() {
 bool ComputeGraphNode::ReconnectIfNeeded(std::function<bool(void)> func, const std::string &error) {
   bool success = false;
   size_t retry = kExecuteRetryNum;
+  const size_t interval = 3;
 
   while (!success && retry-- > 0) {
     success = func();
     if (!success) {
       // Retry to reconnect to the meta server.
-      MS_LOG(ERROR) << error;
+      MS_LOG(ERROR) << error << ", retry to connect(" << retry << "/" << kExecuteRetryNum << ").";
       while (!Reconnect()) {
+        sleep(interval);
         continue;
       }
     }
@@ -223,14 +224,23 @@ bool ComputeGraphNode::Reconnect() {
   const size_t retry = 3;
   size_t total_retry = retry;
   const size_t connect_retry = retry;
+  /*
   while (!tcp_client_->IsConnected(server_url) && total_retry-- > 0) {
     tcp_client_->Connect(server_url, connect_retry);
   }
   total_retry = retry;
+  */
   while (!hb_client_->IsConnected(server_url) && total_retry-- > 0) {
     hb_client_->Connect(server_url, connect_retry);
   }
-  return tcp_client_->IsConnected(server_url) && hb_client_->IsConnected(server_url);
+  // if (tcp_client_->IsConnected(server_url) && hb_client_->IsConnected(server_url)) {
+  if (hb_client_->IsConnected(server_url)) {
+    MS_LOG(INFO) << "Reconnect to the meta server " << server_url << " successfully.";
+    return true;
+  } else {
+    MS_LOG(ERROR) << "Failed to reconnect to the meta server " << server_url;
+    return false;
+  }
 }
 
 bool ComputeGraphNode::SendMessageToMSN(const std::string msg_name, const std::string &msg_body, bool sync) {
