@@ -37,6 +37,7 @@ class CVOpCommon : public Common {
     kChannelSwap,
     kChangeMode,
     kRandomSolarize,
+    kSolarize,
     kTemplate,
     kCrop,
     kRandomSharpness,

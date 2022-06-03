@@ -20,6 +20,7 @@
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
+#include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 #include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
@@ -75,6 +76,9 @@
 #include "minddata/dataset/kernels/ir/vision/rgba_to_rgb_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
+#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
@@ -91,6 +95,20 @@ namespace dataset {
 namespace vision {
 // CONSTRUCTORS FOR API CLASSES TO CREATE VISION TENSOR TRANSFORM OPERATIONS
 // (In alphabetical order)
+
+#ifndef ENABLE_ANDROID
+// AdjustContrast Transform Operation.
+struct AdjustContrast::Data {
+  explicit Data(float alpha) : alpha_(alpha) {}
+  float alpha_;
+};
+
+AdjustContrast::AdjustContrast(float alpha) : data_(std::make_shared<Data>(alpha)) {}
+
+std::shared_ptr<TensorOperation> AdjustContrast::Parse() {
+  return std::make_shared<AdjustContrastOperation>(data_->alpha_);
+}
+#endif  // not ENABLE_ANDROID
 
 // Affine Transform Operation.
 struct Affine::Data {
@@ -1115,6 +1133,53 @@ SlicePatches::SlicePatches(int32_t num_height, int32_t num_width, SliceMode slic
 std::shared_ptr<TensorOperation> SlicePatches::Parse() {
   return std::make_shared<SlicePatchesOperation>(data_->num_height_, data_->num_width_, data_->slice_mode_,
                                                  data_->fill_value_);
+}
+
+// SoftDvppDecodeRandomCropResizeJpeg Transform Operation.
+struct SoftDvppDecodeRandomCropResizeJpeg::Data {
+  Data(const std::vector<int32_t> &size, const std::vector<float> &scale, const std::vector<float> &ratio,
+       int32_t max_attempts)
+      : size_(size), scale_(scale), ratio_(ratio), max_attempts_(max_attempts) {}
+  std::vector<int32_t> size_;
+  std::vector<float> scale_;
+  std::vector<float> ratio_;
+  int32_t max_attempts_;
+};
+
+SoftDvppDecodeRandomCropResizeJpeg::SoftDvppDecodeRandomCropResizeJpeg(const std::vector<int32_t> &size,
+                                                                       const std::vector<float> &scale,
+                                                                       const std::vector<float> &ratio,
+                                                                       int32_t max_attempts)
+    : data_(std::make_shared<Data>(size, scale, ratio, max_attempts)) {}
+
+std::shared_ptr<TensorOperation> SoftDvppDecodeRandomCropResizeJpeg::Parse() {
+  return std::make_shared<SoftDvppDecodeRandomCropResizeJpegOperation>(data_->size_, data_->scale_, data_->ratio_,
+                                                                       data_->max_attempts_);
+}
+
+// SoftDvppDecodeResizeJpeg Transform Operation.
+struct SoftDvppDecodeResizeJpeg::Data {
+  explicit Data(const std::vector<int32_t> &size) : size_(size) {}
+  std::vector<int32_t> size_;
+};
+
+SoftDvppDecodeResizeJpeg::SoftDvppDecodeResizeJpeg(const std::vector<int32_t> &size)
+    : data_(std::make_shared<Data>(size)) {}
+
+std::shared_ptr<TensorOperation> SoftDvppDecodeResizeJpeg::Parse() {
+  return std::make_shared<SoftDvppDecodeResizeJpegOperation>(data_->size_);
+}
+
+// Solarize Transform Operation.
+struct Solarize::Data {
+  explicit Data(const std::vector<uint8_t> &threshold) : threshold_(threshold) {}
+  std::vector<uint8_t> threshold_;
+};
+
+Solarize::Solarize(const std::vector<uint8_t> threshold) : data_(std::make_shared<Data>(threshold)) {}
+
+std::shared_ptr<TensorOperation> Solarize::Parse() {
+  return std::make_shared<SolarizeOperation>(data_->threshold_);
 }
 
 // SwapRedBlue Transform Operation.

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "common/common.h"
 #include "minddata/dataset/include/dataset/datasets.h"
 #include "minddata/dataset/include/dataset/transforms.h"
@@ -27,6 +28,67 @@ class MindDataTestPipeline : public UT::DatasetOpTesting {
 };
 
 // Tests for vision C++ API A to Q TensorTransform Operations (in alphabetical order)
+
+/// Test AdjustContrast C implementation Pipeline
+/// Description: Test function of operator when alpha is 2.0
+/// Expectation: Success
+TEST_F(MindDataTestPipeline, TestAdjustContrast) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustContrast.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds1, nullptr);
+  std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds2, nullptr);
+
+  auto adjustcontrast_op = vision::AdjustContrast(2.0);
+
+  ds1 = ds1->Map({adjustcontrast_op});
+  EXPECT_NE(ds1, nullptr);
+
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  EXPECT_NE(iter1, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row1;
+  iter1->GetNextRow(&row1);
+
+  std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
+  EXPECT_NE(iter2, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row2;
+  iter2->GetNextRow(&row2);
+
+  uint64_t i = 0;
+  while (row1.size() != 0) {
+    i++;
+    auto image = row1["image"];
+    iter1->GetNextRow(&row1);
+    iter2->GetNextRow(&row2);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter1->Stop();
+  iter2->Stop();
+}
+
+/// Test AdjustContrast C implementation with invalid ignore parameter
+/// Description: Test improper parameters for AdjustContrast C implementation
+/// Expectation: Throw ValueError exception
+TEST_F(MindDataTestPipeline, TestAdjustContrastParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustContrastParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative alpha
+  // Create objects for the tensor ops
+  auto adjustcontrast_op = vision::AdjustContrast(-1);
+  auto ds1 = ds->Map({adjustcontrast_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustContrast
+  EXPECT_EQ(iter1, nullptr);
+}
 
 TEST_F(MindDataTestPipeline, TestAdjustGamma3Channel) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustGamma3Channel.";
@@ -1326,6 +1388,35 @@ TEST_F(MindDataTestPipeline, TestAutoAugmentInvalidFillValue) {
   EXPECT_EQ(iter, nullptr);
 }
 
+
+#include "common/common.h"
+#include "common/cvop_common.h"
+#include "minddata/dataset/kernels/image/solarize_op.h"
+#include "minddata/dataset/core/cv_tensor.h"
+#include "minddata/dataset/util/status.h"
+#include "utils/log_adapter.h"
+
+//using namespace mindspore::dataset;
+//using mindspore::LogStream;
+//using mindspore::ExceptionType::NoExceptionType;
+//using mindspore::MsLogLevel::INFO;
+TEST_F(MindDataTestPipeline, TestSolarize) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSolarize.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  std::vector<uint8_t> threshold = {100, 100};
+  auto solarize_op = vision::Solarize(threshold);
+
+  ds = ds->Map({solarize_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
 /// Feature: GetImageNumChannels
 /// Description: test GetImageNumChannels with pipeline mode
 /// Expectation: the returned result is as expected
@@ -1417,6 +1508,34 @@ TEST_F(MindDataTestPipeline, TestPadToSize) {
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: Solarize
+/// Description: test Solarize with invalid fill_value
+/// Expectation: pipeline iteration failed with wrong argument fill_value
+TEST_F(MindDataTestPipeline, TestSolarizeInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSolarizeInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  std::vector<uint8_t> threshold = {150, 100};
+  auto solarize_op = vision::Solarize(threshold);
+
+  ds = ds->Map({solarize_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
     ASSERT_OK(iter->GetNextRow(&row));
   }
 
