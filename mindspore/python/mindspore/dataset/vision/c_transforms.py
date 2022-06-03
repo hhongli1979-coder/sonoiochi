@@ -56,7 +56,8 @@ from .validators import check_prob, check_crop, check_center_crop, check_resize_
     check_random_adjust_sharpness, check_auto_augment, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_positive_degrees, FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, \
+    check_solarize, check_adjust_gamma
 
 
 class ImageTensorOperation:
@@ -2514,6 +2515,41 @@ class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
                                   "Please use Decode and Resize instead.")
 
 
+class Solarize(ImageTensorOperation):
+    """
+    Randomly selects a subrange within the specified threshold range and sets the pixel value within
+    the subrange to (255 - pixel).
+
+    Args:
+        threshold (tuple, optional): Range of solarize threshold (default=(0, 255)).
+            Threshold values should always be in (min, max) format,
+            where min and max are integers in the range [0, 255], and min <= max.
+            If min=max, then invert all pixel values above min(max).
+
+    Raises:
+        TypeError : If `threshold` is not of type tuple.
+        ValueError: If `threshold` is not in range of [0, 255].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.Solarize(threshold=(10,100))]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_solarize
+    def __init__(self, threshold=(0, 255)):
+        
+        if isinstance(threshold, int) or isinstance(threshold, float):
+            threshold = tuple([threshold] * 2)
+        self.threshold = threshold
+
+    def parse(self):
+        return cde.SolarizeOperation(self.threshold)
+
+        
 class UniformAugment(ImageTensorOperation):
     """
     Perform randomly selected augmentation on input image.

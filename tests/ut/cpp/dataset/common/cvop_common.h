@@ -44,6 +44,7 @@ class CVOpCommon : public Common {
     kInvert,
     kRandomAffine,
     kRandomPosterize,
+    kSolarize,
     kAutoContrast,
     kAdjustGamma,
     kEqualize
