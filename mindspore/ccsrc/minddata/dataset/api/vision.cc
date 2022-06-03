@@ -20,6 +20,7 @@
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
+#include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 #include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
@@ -91,6 +92,20 @@ namespace dataset {
 namespace vision {
 // CONSTRUCTORS FOR API CLASSES TO CREATE VISION TENSOR TRANSFORM OPERATIONS
 // (In alphabetical order)
+
+#ifndef ENABLE_ANDROID
+// AdjustContrast Transform Operation.
+struct AdjustContrast::Data {
+  explicit Data(float alpha) : alpha_(alpha) {}
+  float alpha_;
+};
+
+AdjustContrast::AdjustContrast(float alpha) : data_(std::make_shared<Data>(alpha)) {}
+
+std::shared_ptr<TensorOperation> AdjustContrast::Parse() {
+  return std::make_shared<AdjustContrastOperation>(data_->alpha_);
+}
+#endif  // not ENABLE_ANDROID
 
 // Affine Transform Operation.
 struct Affine::Data {

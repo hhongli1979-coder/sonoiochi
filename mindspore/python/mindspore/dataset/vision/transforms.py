@@ -58,27 +58,70 @@ import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 from . import py_transforms_util as util
 from .py_transforms_util import is_pil
-from .utils import Border, Inter, parse_padding
-from .utils import ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
-from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, check_center_crop, check_cutout_new, \
-    check_five_crop, check_hsv_to_rgb, check_linear_transform, check_mix_up, check_normalize, \
-    check_normalizepad, check_num_channels, check_pad, check_positive_degrees, check_prob, check_random_affine, \
-    check_random_color_adjust, check_random_crop, check_random_erasing, check_random_perspective, \
-    check_random_resize_crop, check_random_rotation, check_resize_interpolation, check_rgb_to_hsv, \
-    check_ten_crop, check_crop, check_mix_up_batch_c, check_range, \
-    check_resize, check_rescale, check_uniform_augment_cpp, check_convert_color, check_random_auto_contrast, \
-    check_random_adjust_sharpness, check_auto_augment, \
-    check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_random_solarize, \
-    FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_pad_to_size
+from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, parse_padding
+from .validators import check_adjust_gamma, check_alpha, check_auto_augment, check_auto_contrast, \
+    check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, check_cut_mix_batch_c, \
+    check_cutout_new, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, check_linear_transform, check_mix_up, \
+    check_mix_up_batch_c, check_normalize, check_normalizepad, check_num_channels, check_pad, check_pad_to_size, \
+    check_positive_degrees, check_posterize, check_prob, check_random_adjust_sharpness, check_random_affine, \
+    check_random_auto_contrast, check_random_color_adjust, check_random_crop, check_random_erasing, \
+    check_random_perspective, check_random_resize_crop, check_random_rotation, check_random_select_subpolicy_op, \
+    check_random_solarize, check_range, check_rescale, check_resize, check_resize_interpolation, check_rgb_to_hsv, \
+    check_rotate, check_slice_patches, check_ten_crop, check_uniform_augment_cpp, FLOAT_MAX_INTEGER, \
+    check_adjust_contrast
+
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
-from ..transforms.transforms import TensorOperation, PyTensorOperation, CompoundOperation, TypeCast
+from ..transforms.transforms import CompoundOperation, PyTensorOperation, TensorOperation, TypeCast
+
+
+class AdjustContrast(TensorOperation):
+    r"""
+    Apply adjust contrast on input image. Input image is expected to be in [..., H, W, C] format.
+
+    Args:
+        alpha(float): Non negative real number.
+            contrast_factor (float): How much to adjust the contrast. Can be any non negative number. 0 gives a solid
+            gray image, 1 gives the original image while 2 increases the contrast by a factor of 2.
+
+    Raises:
+        TypeError: If `alpha` is not of type float.
+            ValueError: If `alpha` is less than 0.
+            RuntimeError: If given tensor shape is not <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.AdjustContrast(alpha=2.0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_adjust_contrast
+    def __init__(self, alpha):
+        super(AdjustContrast, self).__init__()
+        self.alpha = alpha
+
+    def parse(self):
+        return cde.AdjustContrastOperation(self.alpha)
+
+    def execute_py(self, img):
+        """
+        Execute method.
+
+        Args:
+            img (PIL Image): Image to be brightness adjusted.
+
+        Returns:
+            PIL Image, brightness adjusted image.
+        """
+        return util.adjust_brightness(img, self.alpha)
 
 
 class AdjustGamma(TensorOperation, PyTensorOperation):
     r"""
     Apply gamma correction on input image. Input image is expected to be in [..., H, W, C] or [H, W] format.
+
     .. math::
         I_{\text{out}} = 255 \times \text{gain} \times \left(\frac{I_{\text{in}}}{255}\right)^{\gamma}
 
@@ -110,7 +153,7 @@ class AdjustGamma(TensorOperation, PyTensorOperation):
 
     @check_adjust_gamma
     def __init__(self, gamma, gain=1):
-        super(AdjustGamma, self).__init__()
+        super().__init__()
         self.gamma = gamma
         self.gain = gain
         self.random = False
@@ -526,9 +569,11 @@ class CutOut(TensorOperation):
 
     Raises:
         TypeError: If `length` is not of type integer.
+        TypeError: If `is_hwc` is not of type bool.
         TypeError: If `num_patches` is not of type integer.
         ValueError: If `length` is less than or equal 0.
         ValueError: If `num_patches` is less than or equal 0.
+        RuntimeError: If given tensor shape is not <H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -561,8 +606,8 @@ class Decode(TensorOperation, PyTensorOperation):
 
     Raises:
         RuntimeError: If given tensor is not a 1D sequence.
-        ValueError: If the input is not raw image bytes.
-        ValueError: If the input image is already decoded.
+        RuntimeError: If the input is not raw image bytes.
+        RuntimeError: If the input image is already decoded.
 
     Supported Platforms:
         ``CPU``
@@ -818,6 +863,9 @@ class HsvToRgb(PyTensorOperation):
         is_hwc (bool): If True, means the input image is in shape of (H, W, C) or (N, H, W, C).
             Otherwise, it is in shape of (C, H, W) or (N, C, H, W). Default: False.
 
+    Raises:
+        TypeError: If `is_hwc` is not of type bool.
+
     Supported Platforms:
         ``CPU``
 
@@ -1013,10 +1061,10 @@ class MixUp(PyTensorOperation):
 
     Examples:
         >>> # first decode the image
-        >>> image_folder_dataset = image_folder_dataset.map(operations=c_vision.Decode(),
+        >>> image_folder_dataset = image_folder_dataset.map(operations=vision.Decode(),
         ...                                                 input_columns="image")
         >>> # then ont hot decode the label
-        >>> image_folder_dataset = image_folder_dataset.map(operations=c_transforms.OneHot(10),
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms.OneHot(10),
         ...                                                 input_columns="label")
         >>> # batch the samples
         >>> batch_size = 4
@@ -1115,6 +1163,7 @@ class Normalize(TensorOperation):
     Raises:
         TypeError: If `mean` is not of type sequence.
         TypeError: If `std` is not of type sequence.
+        TypeError: If `is_hwc` is not of type bool.
         ValueError: If `mean` is not in range [0.0, 255.0].
         ValueError: If `mean` is not in range (0.0, 255.0].
 
@@ -1158,6 +1207,7 @@ class NormalizePad(TensorOperation):
         TypeError: If `mean` is not of type sequence.
         TypeError: If `std` is not of type sequence.
         TypeError: If `dtype` is not of type string.
+        TypeError: If `is_hwc` is not of type bool.
         ValueError: If `mean` is not in range [0.0, 255.0].
         ValueError: If `mean` is not in range (0.0, 255.0].
 
@@ -1217,9 +1267,10 @@ class Pad(TensorOperation, PyTensorOperation):
               value of edge.
 
     Note:
-        The behaviour when padding is a sequence of length 2 will change from padding left/top with
-        the first value and right/bottom with the second to left/right with the first and top/bottom with
-        the second in the future.
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second, to padding left/right with the first one
+        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+        left, top, right and bottom respectively.
 
     Raises:
         TypeError: If `padding` is not of type int or Sequence[int].
@@ -1719,6 +1770,12 @@ class RandomCrop(TensorOperation, PyTensorOperation):
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
               value of edge.
 
+    Note:
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second, to padding left/right with the first one
+        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+        left, top, right and bottom respectively.
+
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
         TypeError: If `padding` is not of type int or Sequence[int].
@@ -1897,6 +1954,12 @@ class RandomCropWithBBox(TensorOperation):
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
 
               value of edge.
+
+    Note:
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second, to padding left/right with the first one
+        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+        left, top, right and bottom respectively.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -2837,7 +2900,7 @@ class RandomVerticalFlip(TensorOperation, PyTensorOperation):
     Randomly flip the input image vertically with a given probability.
 
     Args:
-        prob (float, optional): Probability of the image being flipped (default=0.5).
+        prob (float, optional): Probability of the image being flipped. Default=0.5.
 
     Raises:
         TypeError: If `prob` is not of type float.
@@ -2910,6 +2973,9 @@ class Rescale(TensorOperation):
     Rescale the input image with the given rescale and shift. This operator will rescale the input image
     with: output = image * rescale + shift.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         rescale (float): Rescale factor.
         shift (float): Shift factor.
@@ -2919,7 +2985,7 @@ class Rescale(TensorOperation):
         TypeError: If `shift` is not of type float.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> transforms_list = [vision.Decode(), vision.Rescale(1.0 / 255.0, -1.0)]
@@ -2948,23 +3014,17 @@ class Resize(TensorOperation, PyTensorOperation):
             the same image aspect ratio.
             If size is a sequence of length 2, it should be (height, width).
         interpolation (Inter, optional): Image interpolation mode (default=Inter.BILINEAR).
-           It can be any of [Inter.BILINEAR, Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC,
-           Inter.ANTIALIAS].
+            It can be any of [Inter.BILINEAR, Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC,
+            Inter.ANTIALIAS].
 
-            - Inter.BILINEAR, means interpolation method is bilinear interpolation.
-
-            - Inter.LINEAR, means interpolation method is bilinear interpolation, here is the same as Inter.BILINEAR.
-
-            - Inter.NEAREST, means interpolation method is nearest-neighbor interpolation.
-
-            - Inter.BICUBIC, means interpolation method is bicubic interpolation.
-
-            - Inter.AREA, means interpolation method is pixel area interpolation.
-
-            - Inter.PILCUBIC, means interpolation method is bicubic interpolation like implemented in Pillow, input
-              should be in 3 channels format.
-
-            - Inter.ANTIALIAS, means antialias interpolation.
+            - Inter.BILINEAR, bilinear interpolation.
+            - Inter.LINEAR, bilinear interpolation, here is the same as Inter.BILINEAR.
+            - Inter.NEAREST, nearest-neighbor interpolation.
+            - Inter.BICUBIC, bicubic interpolation.
+            - Inter.AREA, pixel area interpolation.
+            - Inter.PILCUBIC, bicubic interpolation like implemented in Pillow, only valid when the input is
+              a 3-channel image in the numpy.ndarray format.
+            - Inter.ANTIALIAS, antialias interpolation.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -3075,6 +3135,9 @@ class RgbToHsv(PyTensorOperation):
     Args:
         is_hwc (bool): If True, means the input image is in shape of (H, W, C) or (N, H, W, C).
             Otherwise, it is in shape of (C, H, W) or (N, C, H, W). Default: False.
+
+    Raises:
+        TypeError: If `is_hwc` is not of type bool.
 
     Supported Platforms:
         ``CPU``
@@ -3293,7 +3356,7 @@ class TenCrop(PyTensorOperation):
 
 class ToNumpy(PyTensorOperation):
     """
-    Convert the PIL input image to NumPy array.
+    Convert the PIL input image to numpy.ndarray image.
 
     Supported Platforms:
         ``CPU``
@@ -3375,11 +3438,11 @@ class ToPIL(PyTensorOperation):
 
 class ToTensor(TensorOperation, PyTensorOperation):
     """
-    Rescale of pixel value range from [0, 255] to [0.0, 1.0] and change the shape from (H, W, C) to (C, H, W).
-    Also convert the input PIL Image or numpy.ndarray to numpy.ndarray of the desired dtype.
+    Convert the input PIL Image or numpy.ndarray to numpy.ndarray of the desired dtype, rescale the pixel value
+    range from [0, 255] to [0.0, 1.0] and change the shape from (H, W, C) to (C, H, W).
 
     Args:
-        output_type (mindspore.dtype or numpy.dtype, optional): The desired dtype of the output image.
+        output_type (Union[mindspore.dtype, numpy.dtype], optional): The desired dtype of the output image.
             Default: :class:`numpy.float32`.
 
     Raises:
@@ -3417,18 +3480,19 @@ class ToTensor(TensorOperation, PyTensorOperation):
 
 class ToType(TypeCast):
     """
-    Tensor operation to cast to a given MindSpore data type or NumPy data type.
-    Note: This operation is an alias for TypeCast operation.
+    Cast the input to a given MindSpore data type or NumPy data type.
+
+    It is the same as that of :class:`mindspore.dataset.transforms.TypeCast`.
 
     Note:
         This operation supports running on Ascend or GPU platforms by Offload.
 
     Args:
-        data_type (mindspore.dtype or numpy.dtype): mindspore.dtype or numpy.dtype (e.g. :class:`numpy.float32`)
-        to be cast to.
+        data_type (Union[mindspore.dtype, numpy.dtype]): The desired data type of the output image,
+            such as :class:`numpy.float32`.
 
     Raises:
-        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.ndarray`.
+        TypeError: If `data_type` is not of type :class:`mindspore.dtype` or :class:`numpy.dtype`.
 
     Supported Platforms:
         ``CPU`` ``Ascend`` ``GPU``
