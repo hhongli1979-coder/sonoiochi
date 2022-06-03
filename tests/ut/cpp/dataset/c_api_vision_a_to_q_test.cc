@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 #include "common/common.h"
+#include "minddata/dataset/core/cv_tensor.h"
 #include "minddata/dataset/include/dataset/datasets.h"
 #include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/include/dataset/vision.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
+#include "minddata/dataset/util/status.h"
+#include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
 using mindspore::dataset::BorderType;
@@ -1491,5 +1494,60 @@ TEST_F(MindDataTestPipeline, TestPadToSizeInvalid) {
   // This will trigger the creation of the Execution Tree and launch it.
   iter = ds->CreateIterator();
   // Expect failure: Invalid offset value
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: Solarize
+/// Description: test default usage
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestSolarize) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSolarize.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  std::vector<uint8_t> threshold = {100, 100};
+  auto solarize_op = vision::Solarize(threshold);
+
+  ds = ds->Map({solarize_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: Solarize
+/// Description: test parameter check
+/// Expectation: error logs are as expected
+TEST_F(MindDataTestPipeline, TestSolarizeInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSolarizeInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  std::vector<uint8_t> threshold = {150, 100};
+  auto solarize_op = vision::Solarize(threshold);
+
+  ds = ds->Map({solarize_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
   EXPECT_EQ(iter, nullptr);
 }
