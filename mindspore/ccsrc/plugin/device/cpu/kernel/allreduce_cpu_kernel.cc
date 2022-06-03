@@ -20,6 +20,7 @@
 #include <functional>
 #include <memory>
 
+#include "runtime/hardware/device_context_manager.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 #endif
@@ -53,6 +54,11 @@ void AllReduceCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
   if (reduce_op != kSupportedReduceOp) {
     MS_LOG(EXCEPTION) << kernel_name_ << " only support reduce sum on CPU, but got " << reduce_op;
   }
+  if (ms_collective_comm_lib_ == nullptr) {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"CPU", 0});
+    ms_collective_comm_lib_ =
+      reinterpret_cast<device::cpu::MsCollectiveCommLib *>(device_context->collective_comm_lib());
+  }
 #else
   MS_LOG(EXCEPTION) << "The CPU kernel allreduce is only supported on linux platform.";
 #endif
@@ -75,8 +81,8 @@ bool AllReduceCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
   for (size_t i = 0; i < inputs.size(); ++i) {
     data_size += inputs[i]->size;
   }
-  bool ret = MsCollectiveCommLib::GetInstance().AllReduce(inputs[0]->addr, outputs[0]->addr, data_size,
-                                                          kNumberTypeFloat32, Reduce_Sum, kMCCLGlobalGroupName);
+  bool ret = ms_collective_comm_lib_->AllReduce(inputs[0]->addr, outputs[0]->addr, data_size, kNumberTypeFloat32,
+                                                Reduce_Sum, kMCCLGlobalGroupName);
   if (!ret) {
     MS_LOG(ERROR) << "AllReduceCPUKernelMod launch failed.";
   }

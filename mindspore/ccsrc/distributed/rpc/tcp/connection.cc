@@ -201,10 +201,6 @@ bool Connection::ReconnectSourceSocket(int fd, uint32_t events, int *soError, ui
 }
 
 void Connection::Disconnect(int fd) {
-  if (LOG_CHECK_EVERY_N()) {
-    MS_LOG(INFO) << "New connection fail fd: " << fd << ", state: " << state << ", errno: " << errno
-                 << ", to: " << destination.c_str() << ", type: " << recv_message_type;
-  }
   state = ConnectionState::kDisconnecting;
   event_callback(this);
   return;
@@ -213,7 +209,7 @@ void Connection::Disconnect(int fd) {
 void Connection::Close() {
   if (recv_event_loop != nullptr) {
     if (recv_event_loop->DeleteEpollEvent(socket_fd) == RPC_ERROR) {
-      MS_LOG(ERROR) << "Failed to delete epoll event " << socket_fd;
+      MS_LOG(DEBUG) << "Failed to delete epoll event " << socket_fd;
     }
   }
 

@@ -1227,7 +1227,7 @@ void EmbeddingCachePrefetchActor::BuildRpcOperators() {
     rpc_operators_[cache_op].resize(server_num_);
   }
 
-  auto node = distributed::cluster::ClusterContext::instance()->node();
+  auto node = distributed::cluster::ClusterContext::instance()->node_base();
   MS_EXCEPTION_IF_NULL(node);
   uint32_t worker_rank_id = node->rank_id();
 

@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_ALLREDUCE_IMPL_H_
 
 #include <string>
+#include "plugin/device/cpu/hal/hardware/ms_collective_topo.h"
 #include "distributed/cluster/cluster_context.h"
 
 namespace mindspore {
@@ -25,23 +26,23 @@ namespace device {
 namespace cpu {
 class AllReduceLauncher {
  public:
-  AllReduceLauncher(const AllReduceLauncher &) = delete;
-  AllReduceLauncher &operator=(const AllReduceLauncher &) = delete;
+  AllReduceLauncher(std::shared_ptr<TopologyNode> topo_node) : node_(topo_node){};
   ~AllReduceLauncher() = default;
 
-  static AllReduceLauncher &GetInstance() {
-    static AllReduceLauncher instance;
-    return instance;
-  }
+  bool Initialize();
+  bool Finalize();
+
   bool Execute(const void *input_data, void *const output_data, size_t data_size) const;
+
+  AllReduceLauncher(const AllReduceLauncher &) = delete;
+  AllReduceLauncher &operator=(const AllReduceLauncher &) = delete;
 
  private:
   size_t rank_id_{0};
   size_t rank_size_{0};
   std::string node_role_{distributed::kEnvRoleOfWorker};
-  ps::core::AbstractNodePtr abs_node_{nullptr};
 
-  AllReduceLauncher();
+  std::shared_ptr<TopologyNode> node_;
 
   bool RingAllReduce(const void *input_data, void *const output_data, size_t data_size) const;
   bool ReduceBroadcastAllReduce(const void *input_data, void *const output_data, size_t data_size) const;

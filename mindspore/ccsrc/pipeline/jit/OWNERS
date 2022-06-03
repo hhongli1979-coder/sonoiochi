@@ -1,15 +1,6 @@
-approvers:
-- zh_qh
-- hwhewei
-- ginfung
+approvers : -zh_qh - hwhewei -
+            ginfung
 
-reviewers:
-- xychow
-- chenfei52
-- zhangzhaoju
-- lanzhineng
-- lianliguang
-- Margaret_wangrui
-- irmo
-- huangbingjian
-- liangzhibo
+              reviewers
+    : -xychow -
+      chenfei52 - zhangzhaoju - lanzhineng - lianliguang - Margaret_wangrui - irmo - huangbingjian - liangzhibo

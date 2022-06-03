@@ -242,6 +242,7 @@ MessageBase *const MetaServerNode::ProcessWriteMetadata(MessageBase *const messa
     return rpc::NULL_MSG;
   }
   std::shared_lock<std::shared_mutex> lock(meta_mutex_);
+  MS_LOG(INFO) << "Add metadata name: " << meta_msg.name() << ", value: " << meta_msg.value();
   metadata_[meta_msg.name()] = meta_msg.value();
   return rpc::NULL_MSG;
 }
@@ -257,10 +258,12 @@ MessageBase *const MetaServerNode::ProcessReadMetadata(MessageBase *const messag
 
   if (metadata_.find(meta_msg.name()) == metadata_.end()) {
     result = MessageName::kInvalidMetadata;
+    MS_LOG(INFO) << "Get metadata name: " << meta_msg.name() << " but not existed.";
   } else {
     result = MessageName::kValidMetadata;
     std::string meta_value = metadata_[meta_msg.name()];
     meta_msg.set_value(meta_value);
+    MS_LOG(INFO) << "Get metadata name: " << meta_msg.name() << ", value: " << meta_value;
   }
   response = CreateMessage(meta_server_addr_.GetUrl(), result, meta_msg.SerializeAsString());
   MS_EXCEPTION_IF_NULL(response);

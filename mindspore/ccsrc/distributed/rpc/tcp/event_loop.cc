@@ -179,9 +179,7 @@ bool EventLoop::Initialize(const std::string &threadName) {
   }
   retval = pthread_setname_np(loop_thread_, name.c_str());
   if (retval != 0) {
-    MS_LOG(INFO) << "Set pthread name fail name:" << name.c_str() << ",retval:" << retval;
-  } else {
-    MS_LOG(INFO) << "Set pthread name success name:" << name.c_str() << ",loop_thread_:" << loop_thread_;
+    MS_LOG(WARNING) << "Set pthread name fail name:" << name.c_str() << ",retval:" << retval;
   }
 #endif
 
@@ -208,7 +206,7 @@ void EventLoop::Finalize() {
 void EventLoop::DeleteEvent(int fd) {
   auto iter = events_.find(fd);
   if (iter == events_.end()) {
-    MS_LOG(INFO) << "Not found event fd:" << fd;
+    MS_LOG(DEBUG) << "Not found event fd:" << fd;
     return;
   }
 

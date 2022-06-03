@@ -23,6 +23,10 @@
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
+#endif
+
 namespace mindspore {
 namespace kernel {
 class AllReduceCPUKernelMod : public DeprecatedNativeCpuKernelMod {
@@ -37,6 +41,10 @@ class AllReduceCPUKernelMod : public DeprecatedNativeCpuKernelMod {
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
+
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  device::cpu::MsCollectiveCommLib *ms_collective_comm_lib_{nullptr};
+#endif
 };
 }  // namespace kernel
 }  // namespace mindspore
