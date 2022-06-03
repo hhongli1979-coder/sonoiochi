@@ -47,3 +47,4 @@ from .matmul_dds_impl import matmul_dds
 from .matmul_dds_grad_impl import matmul_dds_grad
 from .dsd_impl import dsd_matmul
 from .dsd_back_impl import dsdbpropimpl
+from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_tbe
