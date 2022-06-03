@@ -56,7 +56,19 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
 
     mindspore.ops.fast_gelu
     mindspore.ops.hardshrink
+    mindspore.ops.padding
     mindspore.ops.tanh
+
+损失函数
+^^^^^^^^^^
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.cross_entropy
+    mindspore.ops.nll_loss
 
 数学运算算子
 ----------------
@@ -105,6 +117,10 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
+    mindspore.ops.inplace_add
+    mindspore.ops.inplace_sub
+    mindspore.ops.inplace_update
+    mindspore.ops.inv
     mindspore.ops.invert
     mindspore.ops.lerp
     mindspore.ops.log
@@ -168,6 +184,7 @@ Reduction算子
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.logsumexp
     mindspore.ops.lp_norm
 
 .. list-table::
@@ -279,6 +296,7 @@ Array操作
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.broadcast_to
     mindspore.ops.adaptive_max_pool2d
     mindspore.ops.diag
     mindspore.ops.expand_dims
@@ -286,10 +304,12 @@ Array操作
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
     mindspore.ops.masked_select
+    mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
     mindspore.ops.meshgrid
     mindspore.ops.nonzero
     mindspore.ops.one_hot
+    mindspore.ops.padding
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.reshape
@@ -360,6 +380,7 @@ Parameter操作算子
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
     mindspore.ops.scatter_nd_add

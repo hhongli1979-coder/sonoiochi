@@ -16,12 +16,12 @@
 
 #include "ops/inplace_add.h"
 #include "ops/inplace_sub.h"
+#include "ops/inplace_update.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
-#include <sstream>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -55,22 +55,17 @@ abstract::ShapePtr InplaceOpInferShape(const PrimitivePtr &primitive, const std:
   CheckAndConvertUtils::CheckValue<size_t>("rank of x", x_in_shape.size(), kEqual, "rank of v", v_in_shape.size(),
                                            primitive->name());
 
-  std::stringstream value_ss, match_ss;
   for (size_t i = 1; i < x_in_shape.size(); ++i) {
-    value_ss.clear();
-    match_ss.clear();
-    value_ss << "dim " << i << " of x";
-    match_ss << "dim " << i << " of v";
-    CheckAndConvertUtils::CheckValue<int64_t>(value_ss.str(), x_in_shape.at(i), kEqual, match_ss.str(),
-                                              v_in_shape.at(i), primitive->name());
+    CheckAndConvertUtils::CheckValue<int64_t>(std::to_string(i) + "th dim of x", x_in_shape.at(i), kEqual,
+                                              std::to_string(i) + "th dim of v", v_in_shape.at(i), primitive->name());
   }
 
   // check indices
-  CheckAndConvertUtils::CheckValue<size_t>("size of indices", indices.size(), kEqual, LongToSize(v_in_shape.at(0)),
-                                           primitive->name());
+  CheckAndConvertUtils::CheckValue<size_t>("size of indices", indices.size(), kEqual, "v.shape[0]",
+                                           LongToSize(v_in_shape.at(0)), primitive->name());
   for (size_t i = 0; i < indices.size(); ++i) {
-    CheckAndConvertUtils::CheckInRange<int64_t>("value of indices", indices.at(i), kIncludeLeft, {0, x_in_shape.at(0)},
-                                                primitive->name());
+    CheckAndConvertUtils::CheckInRange<int64_t>(std::to_string(i) + "th value of indices", indices.at(i), kIncludeLeft,
+                                                {0, x_in_shape.at(0)}, primitive->name());
   }
 
   if (!x_min_shape.empty() && !x_max_shape.empty()) {
@@ -94,6 +89,7 @@ TypePtr InplaceOpInferType(const PrimitivePtr &prim, const std::vector<AbstractB
 }  // namespace
 void InplaceAdd::set_indices(std::vector<int64_t> indices) { AddAttr(kIndices, api::MakeValue(indices)); }
 void InplaceSub::set_indices(std::vector<int64_t> indices) { AddAttr(kIndices, api::MakeValue(indices)); }
+void InplaceUpdate::set_indices(std::vector<int64_t> indices) { AddAttr(kIndices, api::MakeValue(indices)); }
 
 std::vector<int64_t> InplaceAdd::get_indices() const {
   auto value_ptr = GetAttr(kIndices);
@@ -113,8 +109,18 @@ std::vector<int64_t> InplaceSub::get_indices() const {
   }
 }
 
+std::vector<int64_t> InplaceUpdate::get_indices() const {
+  auto value_ptr = GetAttr(kIndices);
+  if (value_ptr->isa<mindspore::api::ValueSequence>()) {
+    return GetValue<std::vector<int64_t>>(value_ptr);
+  } else {
+    return {GetValue<int64_t>(value_ptr)};
+  }
+}
+
 MIND_API_OPERATOR_IMPL(InplaceAdd, BaseOperator);
 MIND_API_OPERATOR_IMPL(InplaceSub, BaseOperator);
+MIND_API_OPERATOR_IMPL(InplaceUpdate, BaseOperator);
 AbstractBasePtr InplaceOpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   auto dtype = InplaceOpInferType(primitive, input_args);
@@ -123,5 +129,6 @@ AbstractBasePtr InplaceOpInfer(const abstract::AnalysisEnginePtr &, const Primit
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(InplaceAdd, prim::kPrimInplaceAdd, InplaceOpInfer, nullptr, true);
 REGISTER_PRIMITIVE_EVAL_IMPL(InplaceSub, prim::kPrimInplaceSub, InplaceOpInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(InplaceUpdate, prim::kPrimInplaceUpdate, InplaceOpInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

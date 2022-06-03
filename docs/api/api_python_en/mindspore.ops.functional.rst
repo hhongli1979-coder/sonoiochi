@@ -56,7 +56,19 @@ Activation Functions
 
     mindspore.ops.fast_gelu
     mindspore.ops.hardshrink
+    mindspore.ops.softsign
     mindspore.ops.tanh
+
+Loss Functions
+^^^^^^^^^^^^^^
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.cross_entropy
+    mindspore.ops.nll_loss
 
 Mathematical Operators
 ----------------------
@@ -105,6 +117,10 @@ Element-by-Element Operations
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
+    mindspore.ops.inplace_add
+    mindspore.ops.inplace_sub
+    mindspore.ops.inplace_update
+    mindspore.ops.inv
     mindspore.ops.invert
     mindspore.ops.lerp
     mindspore.ops.log
@@ -167,6 +183,7 @@ Reduction Operators
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.logsumexp
     mindspore.ops.lp_norm
 
 .. list-table::
@@ -279,16 +296,19 @@ Array Operation
     :template: classtemplate.rst
 
     mindspore.ops.adaptive_max_pool2d
+    mindspore.ops.broadcast_to
     mindspore.ops.diag
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
     mindspore.ops.masked_select
+    mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
     mindspore.ops.meshgrid
     mindspore.ops.nonzero
     mindspore.ops.one_hot
+    mindspore.ops.padding
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.reshape
@@ -359,6 +379,7 @@ Parameter Operation Oprators
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
     mindspore.ops.scatter_nd_add

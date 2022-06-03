@@ -72,6 +72,8 @@ from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, ch
     check_soft_dvpp_decode_random_crop_resize_jpeg, FLOAT_MAX_INTEGER, \
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_pad_to_size, \
     check_adjust_contrast, check_solarize
+    FLOAT_MAX_INTEGER, \
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_pad_to_size
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import TensorOperation, PyTensorOperation, CompoundOperation, TypeCast

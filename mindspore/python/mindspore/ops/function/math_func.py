@@ -21,7 +21,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
 from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
-                                   BesselK1e)
+                                   BesselK1e, Renorm)
 from ...common import dtype as mstype
 from ...common.tensor import Tensor
 from ..._c_expression import Tensor as Tensor_
@@ -118,6 +118,8 @@ linspace_ = P.LinSpace()
 matrix_determinant_ = P.MatrixDeterminant()
 log_matrix_determinant_ = P.LogMatrixDeterminant()
 exp2_ = P.Pow()
+truncate_div_ = P.TruncateDiv()
+truncate_mod_ = P.TruncateMod()
 
 
 #####################################
@@ -728,6 +730,119 @@ def floor(x):
         [ 1.  2. -2.]
     """
     return floor_(x)
+
+
+def inplace_update(x, v, indices):
+    """
+    Updates specified rows with values in `v`.
+
+    Args:
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
+            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
+        x (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
+            float32, float16 and int32.
+        v (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
+            the first dimension, which must be the same as the size of `indices`.
+
+    Returns:
+        Tensor, with the same type and shape as the input `x`.
+
+    Raises:
+        TypeError: If `indices` is neither int nor tuple.
+        TypeError: If `indices` is a tuple and its element is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = (0, 1)
+        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplace_update = ops.InplaceUpdate(indices)
+        >>> output = inplace_update(x, v)
+        >>> print(output)
+        [[0.5 1. ]
+         [1.  1.5]
+         [5.  6. ]]
+    """
+    inplace_update_inner = P.InplaceUpdate(indices)
+    return inplace_update_inner(x, v)
+
+
+def inplace_add(x, v, indices):
+    """
+    Adds `v` into specified rows of `x`. Computes `y` = `x`; y[i,] += `v`.
+
+    Args:
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
+            to add with `v`. It is an integer or a tuple, whose value is in [0, the first dimension size of `x`).
+        x (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        v (Tensor) - The second input is a tensor that has the same dimension sizes as `x` except
+            the first dimension, which must be the same as indices' size. It has the same data type with `x`.
+
+    Returns:
+        Tensor, has the same shape and dtype as `x`.
+
+    Raises:
+        TypeError: If `indices` is neither int nor tuple.
+        TypeError: If `indices` is a tuple whose elements are not all int.
+        ValueError: If length of shape of `x` is not equal to length of shape of `input_v`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = (0, 1)
+        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> input_v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplaceAdd = ops.InplaceAdd(indices)
+        >>> output = inplaceAdd(x, input_v)
+        >>> print(output)
+        [[1.5 3. ]
+         [4.  5.5]
+         [5.  6. ]]
+    """
+    inplace_add_inner = P.InplaceAdd(indices)
+    return inplace_add_inner(x, v)
+
+
+def inplace_sub(x, v, indices):
+    """
+    Subtracts `v` into specified rows of `x`. Computes `y` = `x`; y[i,] -= `v`.
+
+    Args:
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
+            to subtract with `v`. It is an int or tuple, whose value is in [0, the first dimension size of `x`).
+        x (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        v (Tensor) - The second input is a tensor who has the same dimension sizes as `x` except
+            the first dimension, which must be the same as indices' size. It has the same data type with `x`.
+
+    Returns:
+        Tensor, has the same shape and dtype as `x`.
+
+    Raises:
+        TypeError: If `indices` is neither int nor tuple.
+        TypeError: If `indices` is a tuple whose elements are not all int.
+        ValueError: If length of shape of `x` is not equal to length of shape of `input_v`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = (0, 1)
+        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> input_v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplaceSub = ops.InplaceSub(indices)
+        >>> output = inplaceSub(x, input_v)
+        >>> print(output)
+        [[0.5 1. ]
+         [2.  2.5]
+         [5.  6. ]]
+    """
+    inplace_sub_inner = P.InplaceSub(indices)
+    return inplace_sub_inner(x, v)
 
 
 def logical_not(x):
@@ -1837,6 +1952,87 @@ def log_matrix_determinant(x):
     return log_matrix_determinant_(x)
 
 
+def truncate_div(x, y):
+    """
+    Divides the first input tensor by the second input tensor element-wise for integer types, negative numbers will
+    round fractional quantities towards zero.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar.
+    When the inputs are two tensors,
+    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    When the inputs are one tensor and one scalar,
+    the scalar could only be a constant.
+
+    Note:
+        Broadcasting is supported.
+
+    Args:
+        - x(Union[Tensor, Number, bool]) - The first input is a number, or a bool,
+          or a tensor whose data type is number or bool.
+        - y(Union[Tensor, Number, bool]) - The second input is a number, or a bool when the first input
+          is a tensor, or a tensor whose data type is number or bool.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
+        >>> y = Tensor(np.array([3, 3, 3]), mindspore.int32)
+        >>> truncate_div = ops.truncate_div()
+        >>> output = truncate_div(x, y)
+        >>> print(output)
+        [0 1 0]
+    """
+    return truncate_div_(x, y)
+
+
+def truncate_mod(x, y):
+    r"""
+    Returns the remainder of division element-wise.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar.
+    When the inputs are two tensors,
+    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    When the inputs are one tensor and one scalar,
+    the scalar could only be a constant.
+
+    Args:
+        - **x** (Union[Tensor, numbers.Number, bool]) - The first input is a number, or a bool,
+          or a tensor whose data type is number or bool.
+        - **y** (Union[Tensor, numbers.Number, bool]) - The second input is a number, or a bool when the first input
+          is a tensor, or a tensor whose data type is number or bool.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision among the two inputs.
+
+    Raises:
+        TypeError: If neither `x` nor `y` is one of the following: Tensor, number, bool.
+        TypeError: If neither `x` nor `y` is a Tensor.
+        ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
+        >>> y = Tensor(np.array([3, 3, 3]), mindspore.int32)
+        >>> truncate_mod = ops.truncate_mod()
+        >>> output = truncate_mod(x, y)
+        >>> print(output)
+        [ 2  1 -1]
+    """
+    return truncate_mod_(x, y)
+
 #####################################
 # Comparison Operation Functions.
 #####################################
@@ -2809,6 +3005,51 @@ def rad2deg(x):
 #####################################
 
 
+def logsumexp(x, axis, keep_dims=False):
+    r"""
+    Reduces a dimension of a tensor by calculating exponential for all elements in the dimension,
+    then calculate logarithm of the sum.
+
+    .. math::
+
+        logsumexp(x) = \log(\sum(e^(x-x_{max}))) + x_{max}
+
+    Args:
+        x (Tensor): The input tensor. With float16 or float32 data type.
+        axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
+            Only constant value is allowed.
+        keep_dims (bool): If True, keep these reduced dimensions and the length is 1.
+            If False, don't keep these dimensions.
+            Default : False.
+
+    Outputs:
+        Tensor, has the same dtype as the `x`.
+
+        - If axis is (), and keep_dims is False,
+          the output is a 0-D tensor representing the sum of all elements in the input tensor.
+        - If axis is int, set as 2, and keep_dims is False,
+          the shape of output is :math:`(x_1, x_3, ..., x_R)`.
+        - If axis is tuple(int), set as (2, 3), and keep_dims is False,
+          the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> op = ops.logsumexp(x, 1, keep_dims=True)
+        >>> output = op(x)
+        >>> print(output.shape)
+        (3, 1, 5, 6)
+    """
+
+    x_max = x.max()
+    x_exp = P.Exp()(x - x_max)
+    x_sumexp = P.ReduceSum(keep_dims)(x_exp, axis)
+    x_logsumexp = P.Log()(x_sumexp)
+    return x_logsumexp + x_max
+
+
 def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     r"""
     Returns the matrix norm or vector norm of a given tensor.
@@ -2851,6 +3092,46 @@ def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     return lp_norm_inner(input_x)
 
 
+def renorm(input_x, p, dim, maxnorm):
+    """
+    Renormalizes the sub-tensors along dimension `dim`, and each sub-tensor's p-norm should not exceed the
+    'maxnorm'. The values of current sub-tensor don't need change if the p-norm of the sub-tensor is less than
+    `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
+    divided by the p-norm of the substensor and then multiplied by `maxnorm`.
+
+    Note:
+        The input must be a tensor.
+
+    Args:
+        input_x: A Tensor, types: float32 or float16.
+        p (float): P-norm.
+        dim (int): The dimension that expected to get the slice-tensor.
+        maxnorm (float): Max norm.
+
+    Returns:
+        Tensor, has the same dtype and shape as input_x.
+
+    Raises:
+        TypeError: If dtype of `p` is not int.
+        TypeError: If dtype of `dim` is not int.
+        TypeError: If dtype of `maxnorm` is not float32.
+        ValueError: If the value of `p` less than 1.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Example:
+        >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
+        >>> y = ops.renorm(x, p=1, dim=0, maxnorm=5.)
+        >>> print(y)
+        [[1.       1.        1.        1.       ]
+        [1.6666666 1.6666666 1.6666666 1.6666666]
+        [1.6666667 1.6666667 1.6666667 1.6666667]]
+    """
+    renorm_ = Renorm(p, dim, maxnorm)
+    return renorm_(input_x)
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -2884,6 +3165,7 @@ __all__ = [
     'tensor_pow',
     'pow',
     'pows',
+    'renorm',
     'tensor_mod',
     'floor_mod',
     'floormod',
@@ -2894,6 +3176,9 @@ __all__ = [
     'equal',
     'not_equal',
     'ne',
+    'inplace_update',
+    'inplace_add',
+    'inplace_sub',
     'isfinite',
     'isnan',
     'isreal',
@@ -2908,6 +3193,7 @@ __all__ = [
     'logical_not',
     'logical_or',
     'logical_and',
+    'logsumexp',
     'sin',
     'cos',
     'tan',
@@ -2945,6 +3231,8 @@ __all__ = [
     'bessel_k1e',
     'exp2',
     'deg2rad',
-    'rad2deg'
+    'rad2deg',
+    'truncate_div',
+    'truncate_mod'
 ]
 __all__.sort()

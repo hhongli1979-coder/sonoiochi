@@ -683,6 +683,9 @@ class Tensor(Tensor_):
         Returns:
             Tensor, has the same type as the `x`.
 
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
         Examples:
             >>> from mindspore import Tensor
             >>> import numpy as np
@@ -707,6 +710,9 @@ class Tensor(Tensor_):
         Returns:
             Tensor, has the same type as the `x`.
 
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
         Examples:
             >>> from mindspore import Tensor
             >>> import numpy as np
@@ -730,6 +736,9 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, has the same type as the `x`.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
 
         Examples:
             >>> from mindspore import Tensor
@@ -881,6 +890,50 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('ger')(self, x)
 
+    def broadcast_to(self, shape):
+        """
+        Broadcasts input tensor to a given shape.
+        Input shape can be broadcast to target shape if for each dimension pair they are either equal or input is
+        one or the target dimension is -1. In case of -1 in target shape, it will be replaced by the input
+        shape's value in that dimension.
+        When input shape is broadcast to target shape, it starts with the trailing
+        dimensions. If there is a -1 in the target shape, the -1 cannot be in a leading,
+        non-existing dimension.
+
+        Args:
+            shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in one position
+                           where it will be substituted by the input tensor's shape in that position, see example.
+
+        Returns:
+            Tensor, with the given `shape` and the same data type as `self`.
+
+        Raises:
+            TypeError: If `shape` is not a tuple.
+            ValueError: If the target and input shapes are incompatible, or if a - 1
+                        in the target shape is in an invalid location.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
+            >>> shape = (2, 3)
+            >>> x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+            >>> output = x.broadcast_to(shape)
+            >>> print(output)
+            [[1. 2. 3.]
+             [1. 2. 3.]]
+            >>> shape = (-1, 2)
+            >>> x = Tensor(np.array([[1], [2]]).astype(np.float32))
+            >>> output = x.broadcast_to(shape)
+            >>> print(output)
+            [[1. 1.]
+             [2. 2.]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('broadcast_to')(shape)(self)
+
     def expand_as(self, x):
         """
         Expand the dimension of target tensor to the dimension of input tensor.
@@ -906,7 +959,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('broadcast_to')(x.shape)(self)
 
-
     def tan(self):
         """
         Computes tangent of `x` element-wise.
@@ -922,7 +974,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('tan')()(self)
 
-
     def cosh(self):
         """
         Computes hyperbolic cosine of `x` element-wise.
@@ -937,7 +988,6 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('cosh')()(self)
-
 
     def abs(self):
         """
@@ -1032,7 +1082,45 @@ class Tensor(Tensor_):
             [ 9.165152 10.954452]
         """
         self._init_check()
-        return tensor_operator_registry.get('lp_norm')(self, p, axis, keep_dims, epsilon)
+        return tensor_operator_registry.get('lp_norm')(self, axis, p, keep_dims, epsilon)
+
+    def renorm(self, p, dim, maxnorm):
+        """
+        Renormalizes the sub-tensors along dimension `dim`, and each sub-tensor's p-norm should not exceed the
+        'maxnorm'. The values of current sub-tensor don't need change if the p-norm of the sub-tensor is less than
+        `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
+        divided by the p-norm of the substensor and then multiplied by `maxnorm`.
+
+        Note:
+            The input must be a tensor.
+
+        Args:
+            p (float): P-norm.
+            dim (int): The dimension that expected to get the slice-tensor.
+            maxnorm (float): Max norm.
+
+        Returns:
+            Tensor, has the same dtype and shape as itself.
+
+        Raises:
+            TypeError: If dtype of `p` is not int.
+            TypeError: If dtype of `dim` is not int.
+            TypeError: If dtype of `maxnorm` is not float32.
+            ValueError: If the value of `p` less than 1.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Example:
+            >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
+            >>> y = x.renorm(p=1, dim=0, maxnorm=5.)
+            >>> print(y)
+            [[1.       1.        1.        1.       ]
+            [1.6666666 1.6666666 1.6666666 1.6666666]
+            [1.6666667 1.6666667 1.6666667 1.6666667]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get("renorm")(self, p, dim, maxnorm)
 
     def matrix_determinant(self):
         """
@@ -1168,7 +1256,7 @@ class Tensor(Tensor_):
             out_i = \frac{1}{x_{i} }
 
         Returns:
-            Tensor, has the same type and shape as input shape value.
+            Tensor, has the same type and shape as self tensor.
 
         Raises:
             TypeError: If `x` is not a Tensor.
@@ -1195,7 +1283,7 @@ class Tensor(Tensor_):
             out_i = ~x_{i}
 
         Returns:
-            Tensor, has the same shape as `x`.
+            Tensor, has the same shape as as self tensor.
 
         Raises:
             TypeError: If dtype of `x` is neither int16 nor uint16.
@@ -1224,7 +1312,7 @@ class Tensor(Tensor_):
                 If negative, keep entire upper triangle.
 
         Returns:
-            Tensor, has the same type and shape as input shape value.
+            Tensor, has the same type and shape as self tensor.
 
         Raises:
             TypeError: If dtype of `x` is not one of float16, float32, float64, int32 or int64.
@@ -1261,7 +1349,7 @@ class Tensor(Tensor_):
                 Default: 8.
 
         Returns:
-            Tensor, has the same type and shape as input shape value.
+            Tensor, has the same type and shape as self tensor.
 
         Raises:
             TypeError: If `pad_dim_size` is not an int.
@@ -1674,10 +1762,10 @@ class Tensor(Tensor_):
         perm = tuple(range(0, self.ndim))
         if axis2 + 1 < self.ndim:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
         else:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
         return tensor_operator_registry.get('transpose')()(self, new_perm)
 
@@ -1937,6 +2025,98 @@ class Tensor(Tensor_):
         if dtype is not None and original_dtype != dtype:
             return tensor_operator_registry.get('cumsum')()(x, axis).astype(dtype, copy=False)
         return tensor_operator_registry.get('cumsum')()(x, axis)
+
+    def inplace_update(self, v, indices):
+        """
+        Update some rows of a tensor with values of v according to the specified indices.
+
+        Args:
+            v (Tensor): A tensor with the same type and same dimension size except the first dimension, which must be
+              the same as the size of indices.
+            indices (Union[int, tuple]): Indices into the left-most dimension determining which rows to be updated.
+
+        Returns:
+            Tensor, with updated values.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> import mindspore
+            >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+            >>> v = Tensor(np.array([[0.1, 0.2], [0.3, 0.4]]), mindspore.float32)
+            >>> indices = (0, 1)
+            >>> output = x.inplace_update(v, indices)
+            >>> print(output)
+            [[0.1 0.2]
+             [0.3 0.4]
+             [5.  6. ]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('inplace_update')(indices)(self, v)
+
+    def inplace_add(self, v, indices):
+        """
+        Add v into specified rows of a tensor according to indices.
+
+        Args:
+            v (Tensor): A tensor with the same type and same dimension size except the first dimension, which must be
+              the same as the size of indices.
+            indices (Union[int, tuple]): Indices into the left-most dimension determining which rows to be added.
+
+        Returns:
+            Tensor, with values after adding.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> import mindspore
+            >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+            >>> v = Tensor(np.array([[0.1, 0.2], [0.3, 0.4]]), mindspore.float32)
+            >>> indices = (0, 1)
+            >>> output = x.inplace_add(v, indices)
+            >>> print(output)
+            [[1.1 2.2]
+             [3.3 4.4]
+             [5.  6. ]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('inplace_add')(indices)(self, v)
+
+    def inplace_sub(self, v, indices):
+        """
+        Subtract v into specified rows of a tensor according to indices.
+        Args:
+            v (Tensor): A tensor with the same type and same dimension size except the first dimension, which must be
+              the same as the size of indices.
+            indices (Union[int, tuple]): Indices into the left-most dimension determining which rows to be subtracted.
+
+        Returns:
+            Tensor, with values after subtracting.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> import mindspore
+            >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+            >>> v = Tensor(np.array([[0.1, 0.2], [0.3, 0.4]]), mindspore.float32)
+            >>> indices = (0, 1)
+            >>> output = x.inplace_sub(v, indices)
+            >>> print(output)
+            [[0.9 1.8]
+             [2.7 3.6]
+             [5.  6. ]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('inplace_sub')(indices)(self, v)
 
     def copy(self):
         """
@@ -2950,6 +3130,24 @@ class Tensor(Tensor_):
         Divides spatial dimensions into blocks and combines the block size with the original batch.
 
         Refer to :func:`mindspore.ops.space_to_batch_nd` for more detail.
+
+        Args:
+            block_shape (Union[list(int), tuple(int), int]): The block size of dividing block with all value greater
+                than 1.
+            paddings (Union[tuple, list]): The padding values for spatial dimensions, containing M subtraction list.
+                Each contains 2 integer values.
+
+        Returns:
+            Tensor, the output tensor with the same data type as the input tensor.
+
+        Raises:
+            ValueError: If `block_shape` is not one dimensional when `block_shape` is a list or tuple.
+            ValueError: If the length of `block_shape` is not 2 on Ascend.
+            ValueError: If the element of `block_shape` is not an integer larger than 1.
+            ValueError: If shape of `paddings` is not (2, M), where M is the length of `block_shape`.
+            ValueError: If the element of `paddings` is not an integer larger than 0.
+            TypeError: If `block_shape` is not one of list, tuple, int.
+            TypeError: If `paddings` is neither list nor tuple.
 
         Supported Platforms:
             ``Ascend`` ``CPU``

@@ -134,7 +134,7 @@ def matrix_band_part(x, lower, upper):
             If negative, keep entire upper triangle.
 
     Returns:
-        Tensor, has the same type and shape as input shape value.
+        Tensor, has the same type and shape as `x`.
 
     Raises:
         TypeError: If dtype of `x` is not one of float16, float32, float64, int32 or int64.
@@ -1969,53 +1969,53 @@ def space_to_batch_nd(input_x, block_size, paddings):
     r"""
     Divides a tensor's spatial dimensions into blocks and combines the block sizes with the original batch.
 
-    This operation will divide spatial dimensions into blocks with `block_shape`,
+    This operation will divide spatial dimensions into blocks with `block_size`,
     and after division, the output tensor's spatial dimension is the corresponding number of blocks.
-    The output tensor's batch dimension is the product of the original batch and the product of `block_shape`.
+    The output tensor's batch dimension is the product of the original batch and the product of `block_size`.
     Before division, the spatial dimensions of the input are zero padded according to paddings if necessary.
     Assume input shape is :math:`(n, c_1, ... c_k, w_1, ..., w_M)` with
-    :math:`block\_shape` and :math:`paddings`. Then the shape of the output tensor will be
+    :math:`block\_size` and :math:`paddings`. Then the shape of the output tensor will be
     :math:`(n', c_1, ... c_k, w'_1, ..., w'_M)`, where
 
     .. math::
         \begin{array}{ll} \\
-            n' = n*(block\_shape[0] * ... * block\_shape[M]) \\
-            w'_i = (w_i + paddings[i][0] + paddings[i][1])//block\_shape[i]
+            n' = n*(block\_size[0] * ... * block\_size[M]) \\
+            w'_i = (w_i + paddings[i][0] + paddings[i][1])//block\_size[i]
         \end{array}
 
     Args:
         input_x (Tensor): The input tensor. It must be a 4-D tensor on Ascend.
-        block_size (Union[list(int), tuple(int), int]): The block shape of dividing block with all value greater
-            than 1. If `block_shape` is a tuple or list, the length of `block_shape` is M corresponding to the
-            number of spatial dimensions. If `block_shape` is an int, the block size of M dimensions are the same,
-            equal to `block_shape`. M must be 2 on Ascend.
-        paddings (Union[tuple, list]): The padding values for spatial dimensions, containing 2 subtraction list.
-            Each contains M integer values. All values must be greater than 0.
+        block_size (Union[list(int), tuple(int), int]): The block size of dividing block with all value greater
+            than 1. If `block_size` is a tuple or list, the length of `block_size` is M corresponding to the
+            number of spatial dimensions. If `block_size` is an int, the block size of M dimensions are the same,
+            equal to `block_size`. M must be 2 on Ascend.
+        paddings (Union[tuple, list]): The padding values for spatial dimensions, containing M subtraction list.
+            Each contains 2 integer values. All values must be greater than 0.
             `paddings[i]` specifies the paddings for the spatial dimension i,
             which corresponds to the input dimension i + offset.
-            It is required that input_shape[i+offset]+paddings[i][0]+paddings[i][1] is divisible by block_shape[i].
+            It is required that input_shape[i+offset]+paddings[i][0]+paddings[i][1] is divisible by block_size[i].
             M must be 2 on Ascend.
 
     Returns:
         Tensor, the output tensor with the same data type as input.
 
     Raises:
-        ValueError: If `block_shape` is not one dimensional when `block_shape` is a list or tuple.
-        ValueError: If the length of `block_shape` is not 2 on Ascend.
-        ValueError: If the element of `block_shape` is not an integer larger than 1.
-        ValueError: If shape of `paddings` is not (2, M), where M is the length of `block_shape`.
+        ValueError: If `block_size` is not one dimensional when `block_size` is a list or tuple.
+        ValueError: If the length of `block_size` is not 2 on Ascend.
+        ValueError: If the element of `block_size` is not an integer larger than 1.
+        ValueError: If shape of `paddings` is not (2, M), where M is the length of `block_size`.
         ValueError: If the element of `paddings` is not an integer larger than 0.
-        TypeError: If `block_shape` is not one of list, tuple, int.
+        TypeError: If `block_size` is not one of list, tuple, int.
         TypeError: If `paddings` is neither list nor tuple.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> block_shape = [2, 2]
+        >>> block_size = [2, 2]
         >>> paddings = [[0, 0], [0, 0]]
         >>> input_x = Tensor(np.array([[[[1, 2], [3, 4]]]]), mindspore.float32)
-        >>> output = ops.space_to_batch_nd(input_x, block_shape, paddings)
+        >>> output = ops.space_to_batch_nd(input_x, block_size, paddings)
         >>> print(output)
         [[[[1.]]]
          [[[2.]]]
@@ -2225,6 +2225,53 @@ def meshgrid(inputs, indexing='xy'):
     """
     meshgrid_op = P.Meshgrid(indexing)
     return meshgrid_op(inputs)
+
+
+def broadcast_to(x, shape):
+    """
+    Broadcasts input tensor to a given shape.
+    Input shape can be broadcast to target shape if for each dimension pair they are either equal or input is one or
+    the target dimension is -1. In case of -1 in target shape, it will be replaced by the input shape's value
+    in that dimension.
+    When input shape is broadcast to target shape, it starts with the trailing
+    dimensions. If there is a -1 in the target shape, the -1 cannot be in a leading,
+    non-existing dimension.
+
+    Args:
+        x (Tensor): The input tensor. The data type should be one of the following types:
+                    float16, float32, int32, int8, uint8, bool.
+                    The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in one position
+                       where it will be substituted by the input tensor's shape in that position, see example.
+
+    Returns:
+        Tensor, with the given `shape` and the same data type as `x`.
+
+    Raises:
+        TypeError: If `shape` is not a tuple.
+        ValueError: If the target and input shapes are incompatible, or if a - 1 in the target shape is in an invalid
+                    location.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.function import broadcast_to
+        >>> from mindspore import Tensor
+        >>> shape = (2, 3)
+        >>> x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> output = broadcast_to(x, shape)
+        >>> print(output)
+        [[1. 2. 3.]
+         [1. 2. 3.]]
+        >>> shape = (-1, 2)
+        >>> x = Tensor(np.array([[1], [2]]).astype(np.float32))
+        >>> output = broadcast_to(x, shape)
+        >>> print(output)
+        [[1. 1.]
+         [2. 2.]]
+    """
+    return P.BroadcastTo(shape)(x)
 
 
 def adaptive_max_pool2d(input_x, output_size, return_indices=False):
@@ -2690,6 +2737,8 @@ __all__ = [
     'matrix_diag',
     'diag',
     'meshgrid',
-    'adaptive_max_pool2d'
+    'adaptive_max_pool2d',
+    'meshgrid',
+    'broadcast_to',
 ]
 __all__.sort()

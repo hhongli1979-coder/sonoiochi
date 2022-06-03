@@ -461,21 +461,22 @@ class _Reduce(PrimitiveWithInfer):
         validator.check_tensors_dtypes_same_and_valid(args, valid_dtype, self.name)
         if not isinstance(axis['dtype'], mstype.tensor_type) and axis_v is None:
             raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+        output_max_shape = None
+        output_min_shape = None
         if -1 in input_shp:
             if axis_v is None:
                 max_v = max(input_shp)
-                if 'max_shape' and 'min_shape' in input_x:
+                if 'max_shape' in input_x and 'min_shape' in input_x:
                     input_max_shp = input_x['max_shape']
                     max_v = max(input_max_shp)
                 axis_shape_list = axis['shape']
-                if len(axis_shape_list) != 1:
-                    raise ValueError(f"For '{self.name}', the shape of 'axis' must be 1-D, but "
-                                     f"got {len(axis_shape_list)}.")
+                validator.check_int(len(axis_shape_list), 1, Rel.EQ, 'the shape of axis', self.name)
                 axis_shape = axis_shape_list[0]
                 if axis_shape == -1 and not self.keep_dims:
                     out_shape = np.array([-2]).tolist()
-                    output_min_shape = input_x['min_shape']
-                    output_max_shape = input_x['max_shape']
+                    if 'max_shape' in input_x and 'min_shape' in input_x:
+                        output_min_shape = input_x['min_shape']
+                        output_max_shape = input_x['max_shape']
                 elif not self.keep_dims:
                     out_shape = -1 * np.ones_like(input_shp[:-axis_shape])
                     out_shape = out_shape.tolist()
@@ -489,8 +490,9 @@ class _Reduce(PrimitiveWithInfer):
                     output_max_shape = max_v * np.ones_like(input_shp)
                     output_max_shape = output_max_shape.tolist()
             else:
-                output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
-                output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
+                if 'max_shape' in input_x and 'min_shape' in input_x:
+                    output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
+                    output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
                 out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         else:
             if axis_v is None:
@@ -1604,6 +1606,73 @@ class Neg(Primitive):
     def __init__(self):
         """Initialize Neg"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
+class InplaceUpdate(PrimitiveWithInfer):
+    r"""
+    Updates specified rows with values in `v`.
+
+    Args:
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
+            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
+
+    Inputs:
+        - **x** (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
+          float32, float16 and int32.
+        - **v** (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
+          the first dimension, which must be the same as the size of `indices`.
+
+    Outputs:
+        Tensor, with the same type and shape as the input `x`.
+
+    Raises:
+        TypeError: If `indices` is neither int nor tuple.
+        TypeError: If `indices` is a tuple and its element is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = (0, 1)
+        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplace_update = ops.InplaceUpdate(indices)
+        >>> output = inplace_update(x, v)
+        >>> print(output)
+        [[0.5 1. ]
+         [1.  1.5]
+         [5.  6. ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, indices):
+        """Initialize InplaceUpdate"""
+        self.init_prim_io_names(inputs=['x', 'v'], outputs=['y'])
+        self.indices = indices
+        validator.check_value_type("indices", indices, [int, tuple], self.name)
+        if isinstance(indices, int):
+            self.indices = (indices,)
+        for item in self.indices:
+            validator.check_value_type("item of indices", item, [int], self.name)
+
+    def infer_dtype(self, x_dtype, v_dtype):
+        args = {'x': x_dtype, 'v': v_dtype}
+        valid_type = [mstype.int32, mstype.float16, mstype.float32]
+        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
+        return x_dtype
+
+    def infer_shape(self, x_shape, v_shape):
+        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
+        validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
+                        Rel.EQ, self.name)
+        for i in self.indices:
+            if i < 0 or i >= x_shape[0]:
+                raise ValueError(f"For '{self.name}', the value of indices must be in [0, {x_shape[0]}), "
+                                 f"but got {i}.")
+        x_rank = len(x_shape)
+        for idx in range(x_rank)[1:]:
+            validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
+        return x_shape
 
 
 class InplaceAdd(PrimitiveWithInfer):
@@ -2826,7 +2895,7 @@ class TruncateDiv(Primitive):
         TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2879,7 +2948,7 @@ class TruncateMod(Primitive):
         ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -5161,7 +5230,7 @@ class Real(PrimitiveWithInfer):
     If input is real, it is returned unchanged.
 
     Inputs:
-        -**input** (Tensor) - The input tensor to compute to.
+        - **input** (Tensor) - The input tensor to compute to.
 
     Outputs:
         Tensor, the shape is the same as the input.
@@ -5794,3 +5863,36 @@ class Bernoulli(Primitive):
         validator.check_value_type("seed", seed, [int], self.name)
         if seed != -1 and seed < 0:
             raise ValueError(f"Seed must be -1 or a non-negative integer, but got {seed}.")
+
+
+class Renorm(Primitive):
+    """
+    Renormalizes the sub-tensors along dimension `dim`, and each sub-tensor's p-norm should not exceed the
+    'maxnorm'. The values of current sub-tensor don't need change if the p-norm of the sub-tensor is less than
+    `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
+    divided by the p-norm of the substensor and then multiplied by `maxnorm`.
+
+    Refer to :func::`mindspore.ops.renorm` for more detail.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Example:
+        >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
+        >>> y = Renorm(x, p=1, dim=0, maxnorm=5.)
+        >>> print(y)
+        [[1.       1.        1.        1.       ]
+        [1.6666666 1.6666666 1.6666666 1.6666666]
+        [1.6666667 1.6666667 1.6666667 1.6666667]]
+    """
+
+    @prim_attr_register
+    def __init__(self, p, dim, maxnorm):
+        """Initialize Renorm."""
+        if int(p) <= 0:
+            raise ValueError(f"Renorm op don't support non-positive-norm, but got{p}")
+        validator.check_value_type("p", p, [int], self.name)
+        validator.check_value_type("dim", dim, [int], self.name)
+        validator.check_value_type("maxnorm", maxnorm, [float], self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.add_prim_attr("p", float(p))

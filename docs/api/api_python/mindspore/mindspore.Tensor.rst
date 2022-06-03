@@ -146,7 +146,7 @@ mindspore.Tensor
         - **p** (Union[Tensor, float], optional) - shape需要可以被广播到当前Tensor。其数据类型为float32或float64。`p` 中每个值代表输出Tensor中对应广播位置为1的概率，数值范围在0到1之间。默认值：0.5。
         - **seed** (int) - 随机种子，用于生成随机数，数值范围是正数，默认取当前时间。默认值：-1。
 
-        **输出：**
+        **返回：**
 
         - **output** (Tensor) - shape和数据类型与当前Tensor相同。
 
@@ -530,6 +530,69 @@ mindspore.Tensor
 
         初始化的Tensor。
 
+    .. py::method:: inplace_add(v, indices)
+
+        根据 `indices`，将 `v` 加到原Tensor中。
+
+        .. note::
+            `indices` 只能沿着最高轴进行索引。
+
+        **参数：**
+
+        - **v** (Tensor) - 待加的值。
+        - **indices** (Union[int, tuple]) - 待更新值在原Tensor中的索引。
+
+        **返回：**
+
+        Tensor，更新后的Tensor。
+
+        **异常：**
+
+        - **TypeError** - `indices` 不是int或tuple。
+        - **TypeError** - `indices` 是元组，但是其中的元素不是int。
+
+    .. py::method:: inplace_sub(v, indices)
+
+        根据 `indices`，将 `v` 从原Tensor中减掉。
+
+        .. note::
+            `indices` 只能沿着最高轴进行索引。
+
+        **参数：**
+
+        - **v** (Tensor) - 待减去的值。
+        - **indices** (Union[int, tuple]) - 待更新值在原Tensor中的索引。
+
+        **返回：**
+
+        Tensor，更新后的Tensor。
+
+        **异常：**
+
+        - **TypeError** - `indices` 不是int或tuple。
+        - **TypeError** - `indices` 是元组，但是其中的元素不是int。
+
+    .. py::method:: inplace_update(v, indices)
+
+        根据 `indices` 以 `v` 来更新Tensor中的值。
+
+        .. note::
+            `indices` 只能沿着最高轴进行索引。
+
+        **参数：**
+
+        - **v** (Tensor) - 用来更新的值。
+        - **indices** (Union[int, tuple]) - 待更新值在原Tensor中的索引。
+
+        **返回：**
+
+        Tensor，更新后的Tensor。
+
+        **异常：**
+
+        - **TypeError** - `indices` 不是int或tuple。
+        - **TypeError** - `indices` 是元组，但是其中的元素不是int。
+
     .. py:method:: item(index=None)
 
         获取Tensor中指定索引的元素。
@@ -694,6 +757,80 @@ mindspore.Tensor
         - **ValueError** - 当k[0] != k[1]时，self.shape[-2]不等于k[1] - k[0] + 1。
         - **ValueError** - `num_rows` 和 `num_cols` 与 当前Tensor的维度和 `k` 的值不匹配。
         - **ValueError** - `align` 取值不在合法值集合内。
+
+    .. py:method:: inv()
+
+        计算当前Tensor的倒数。
+
+        .. math::
+            out_i = \frac{1}{x_{i} }
+
+        其中 `x` 表示当前Tensor。
+
+        **返回：**
+
+        Tensor，shape和类型与当前Tensor相同。
+
+        **异常：**
+
+    	- **TypeError** - 当前Tensor的数据类型不为float16、float32或int32。
+
+    .. py:method:: invert()
+
+        按位翻转当前Tensor。
+
+        .. math::
+            out_i = ~x_{i}
+
+        其中 `x` 表示当前Tensor。
+
+        **返回：**
+
+        Tensor，shape和类型与当前Tensor相同。
+
+        **异常：**
+
+    	- **TypeError** - 当前Tensor的数据类型不为int16或uint16。
+
+    .. py:method:: matrix_band_part(lower, upper)
+
+        将当前Tensor每个中心带外的所有位置设置为零。
+
+
+        **参数：**
+
+        - **lower** (int) - 要保留的子对角线数。`lower` 的数据类型必须是int32或int64。如果为负数，则保留整个下三角形。
+    	- **upper** (int) - 要保留的子对角线数。`upper` 的数据类型必须是int32或int64。如果为负数，则保留整个上三角形。
+
+        **返回：**
+
+        Tensor，shape和类型与当前Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - 当前Tensor的数据类型不是float16、float32、float64、int32或int64。
+    	- **TypeError** - 输入的 `lower` 的数据类型不是int32或int64。
+    	- **TypeError** - 输入的 `upper` 的数据类型不是int32或int64。
+        - **ValueError** - 当前Tensor的shape不是大于或等于2维。
+
+    .. py:method:: padding(pad_dim_size=8)
+
+        通过填充0，将当前Tensor的最后一个维度从1扩展到pad_dim_size。
+
+
+        **参数：**
+
+        - **pad_dim_size** (int) - 要扩展的当前Tensor的最后一个维度的值，该值必须为正数。默认值：8。
+
+        **返回：**
+
+        Tensor，其数据类型和维度必须和输入中的当前Tensor保持一致。
+
+        **异常：**
+
+    	- **TypeError** - `pad_dim_size` 的数据类型不是int。
+    	- **ValueError** - `pad_dim_size` 的值小于1。
+        - **ValueError** - 当前Tensor的最后一个维度不等于1。
 
     .. py:method:: max(axis=None, keepdims=False, initial=None, where=True)
 
@@ -1190,27 +1327,26 @@ mindspore.Tensor
         - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
         - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
 
-    .. py:method:: tensor_scatter_sub(indices, updates)
+    .. py:method:: tensor_scatter_div(indices, updates)
 
-        根据指定的更新值和输入索引，通过减法进行运算，将结果赋值到输出Tensor中。当同一索引有不同值时，更新的结果将是所有值的总和。此操作几乎等同于使用 :class:`mindspore.ops.ScatterNdSub` ，只是更新后的结果是通过算子output返回，而不是直接原地更新input。
-
-        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
+        根据指定的索引, 通过除法进行计算, 将输出赋值到输出Tensor中。
 
         .. note::
-            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
+            - 如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新为当前Tensor，而不是抛出索引错误。
+            - 算子无法处理除0异常, 用户需保证 `updates` 中没有0值。
 
         **参数：**
 
-        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
-        - **updates** (Tensor) - 指定与本Tensor相减操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
+        - **indices** (Tensor) - 该Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
+        - **updates** (Tensor) - 指定与当前Tensor相加操作的Tensor，其数据类型与输入相同。updates.shape应等于indices.shape[:-1] + input_x.shape[indices.shape[-1]:]，其中 `input_x` 指当前Tensor。
 
         **返回：**
 
-        Tensor，shape和数据类型与原Tensor相同。
+        Tensor，shape和数据类型与该Tensor相同。
 
         **异常：**
 
-        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
+        - **TypeError** - `indices` 的数据类型不是int32，也不是int64。
         - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
 
     .. py:method:: tensor_scatter_min(indices, updates)
@@ -1236,28 +1372,6 @@ mindspore.Tensor
         - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
         - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
 
-    .. py:method:: tensor_scatter_div(indices, updates)
-
-        根据指定的索引, 通过除法进行计算, 将输出赋值到输出Tensor中。
-
-        .. note::
-            - 如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新为当前Tensor，而不是抛出索引错误。
-            - 算子无法处理除0异常, 用户需保证 `updates` 中没有0值。
-
-        **参数：**
-
-        - **indices** (Tensor) - 该Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
-        - **updates** (Tensor) - 指定与当前Tensor相加操作的Tensor，其数据类型与输入相同。updates.shape应等于indices.shape[:-1] + input_x.shape[indices.shape[-1]:]，其中 `input_x` 指当前Tensor。
-
-        **返回：**
-
-        Tensor，shape和数据类型与该Tensor相同。
-
-        **异常：**
-
-        - **TypeError** - `indices` 的数据类型不是int32，也不是int64。
-        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
-
     .. py:method:: tensor_scatter_mul(indices, updates)
 
         根据指定的索引， 通过乘法进行计算， 将输出赋值到输出Tensor中。
@@ -1277,6 +1391,29 @@ mindspore.Tensor
         **异常：**
 
         - **TypeError** - `indices` 的数据类型不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: tensor_scatter_sub(indices, updates)
+
+        根据指定的更新值和输入索引，通过减法进行运算，将结果赋值到输出Tensor中。当同一索引有不同值时，更新的结果将是所有值的总和。此操作几乎等同于使用 :class:`mindspore.ops.ScatterNdSub` ，只是更新后的结果是通过算子output返回，而不是直接原地更新input。
+
+        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
+
+        .. note::
+            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
+
+        **参数：**
+
+        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
+        - **updates** (Tensor) - 指定与本Tensor相减操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
+
+        **返回：**
+
+        Tensor，shape和数据类型与原Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
         - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
 
     .. py:method:: to_tensor(slice_index=None, shape=None, opt_shard_group=None)

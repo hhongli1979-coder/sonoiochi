@@ -2689,7 +2689,7 @@ class Concat(PrimitiveWithInfer):
         out = {'shape': ret_shp,
                'dtype': x_type[0],
                'value': value}
-        if -1 in x_shp[0]:
+        if 'max_shape' in input_x and 'min_shape' in input_x:
             x_min_shp = input_x['min_shape']
             ret_min_shp = x_min_shp[0].copy()
             ret_min_shp[axis] = 0
@@ -2791,14 +2791,16 @@ def _get_stack_shape(value, x_shape, x_type, axis, prim_name):
 
     out = {}
     if -1 in out_shape:
-        x_min_shp = value['min_shape']
-        ret_min_shp = x_min_shp[0].copy()
-        ret_min_shp.insert(axis, n)
-        out['min_shape'] = ret_min_shp
-        x_max_shp = value['max_shape']
-        ret_max_shp = x_max_shp[0].copy()
-        ret_max_shp.insert(axis, n)
-        out['max_shape'] = ret_max_shp
+        if 'min_shape' in value:
+            x_min_shp = value['min_shape']
+            ret_min_shp = x_min_shp[0].copy()
+            ret_min_shp.insert(axis, n)
+            out['min_shape'] = ret_min_shp
+        if 'max_shape' in value:
+            x_max_shp = value['max_shape']
+            ret_max_shp = x_max_shp[0].copy()
+            ret_max_shp.insert(axis, n)
+            out['max_shape'] = ret_max_shp
         out_shape.insert(axis, n)
         out['shape'] = out_shape
         return out
@@ -3058,7 +3060,7 @@ class Slice(PrimitiveWithInfer):
         x_shp_len = len(x_shape)
         begin_v, size_v = begin['value'], size['value']
 
-        if 'max_shape' in x:
+        if 'max_shape' in x and 'min_shape' in x:
             max_shape = x['max_shape']
             min_shape = x['min_shape']
         else:
@@ -3749,7 +3751,7 @@ class StridedSlice(PrimitiveWithInfer):
         if has_ellipsis:
             # When there is ellipsis, handle the second half of the ellipsis split.
             ellipsis_occupied_dims = x_rank - i - (slice_len - (j + 1)) + \
-                                     len(tuple(filter(lambda x: x == '1', new_axis_pos[j + 1:slice_len])))
+                len(tuple(filter(lambda x: x == '1', new_axis_pos[j + 1:slice_len])))
             ret_shape.extend(x_shape[i:i + ellipsis_occupied_dims])
             j += 1
             i += ellipsis_occupied_dims
@@ -5591,8 +5593,8 @@ class SpaceToBatchND(PrimitiveWithInfer):
             the length of `block_shape` is the number of spatial dimensions, called M later.
             If `block_shape` is an int, the block size of M dimensions are the same, equal to `block_shape`.
             In this case of Ascend, M must be 2.
-        paddings (Union[tuple, list]): The padding values for spatial dimensions, containing 2 subtraction list.
-            Each contains M integer values. All values must be greater than 0.
+        paddings (Union[tuple, list]): The padding values for spatial dimensions, containing M subtraction list.
+            Each contains 2 integer values. All values must be greater than 0.
             `paddings[i]` specifies the paddings for the spatial dimension i,
             which corresponds to the input dimension i + offset.
             For each i, input_shape[i + offset]+paddings[i][0]+paddings[i][1]
@@ -5602,8 +5604,8 @@ class SpaceToBatchND(PrimitiveWithInfer):
         - **input_x** (Tensor) - The input tensor. The input tensor must be a 4-D tensor on Ascend.
 
     Outputs:
-        Tensor, the output tensor with the same data type as input.
-        Assume input shape is :math:`(n, c_1, ... c_k, w_1, ..., w_M)` with
+        Tensor, the output tensor with the same data type as the input.
+        Assume the input shape is :math:`(n, c_1, ... c_k, w_1, ..., w_M)` with
         :math:`block\_shape` and :math:`paddings`.
         The shape of the output tensor will be :math:`(n', c_1, ... c_k, w'_1, ..., w'_M)`,
         where
@@ -5681,7 +5683,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
                              f"while the shape of blocks is {self.block_shape}.")
         for i in range(len(self.block_shape)):
             padded = out_shape[i + offset] + self.paddings[i][0] + \
-                     self.paddings[i][1]
+                self.paddings[i][1]
             if padded % self.block_shape[i] != 0:
                 raise ValueError(f"For '{self.name}', the padded must be divisible by 'block_shape', "
                                  f"where padded = input_x_shape[i + 2] + paddings[i][0] + paddings[i][1], "
@@ -5779,57 +5781,17 @@ class BroadcastTo(Primitive):
     """
     Broadcasts input tensor to a given shape.
 
-    Input shape can be broadcast to target shape if for each dimension pair they are either equal or input is one or
-    the target dimension is -1. In case of -1 in target shape, it will be replaced by the input shape's value
-    in that dimension.
-
-    When input shape is broadcast to target shape, it starts with the trailing
-    dimensions. If there is a -1 in the target shape, the -1 cannot be in a leading,
-    non-existing dimension.
-
-    Args:
-        shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in one position
-            where it will be substituted by the input tensor's shape in that position, see example.
-
-    Inputs:
-        - **input_x** (Tensor) - The input tensor. The data type should be one of the following types:
-          float16, float32, int32, int8, uint8, bool.
-          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-
-    Outputs:
-        Tensor, with the given `shape` and the same data type as `input_x`.
-
-    Raises:
-        TypeError: If `shape` is not a tuple.
-        ValueError: if the target and input shapes are incompatible, or if a - 1 in the target shape is in an invalid
-                    location.
+    Refer to :func:`mindspore.ops.broadcast_to` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> shape = (2, 3)
-        >>> input_x = Tensor(np.array([1, 2, 3]).astype(np.float32))
-        >>> broadcast_to = ops.BroadcastTo(shape)
-        >>> output = broadcast_to(input_x)
-        >>> print(output)
-        [[1. 2. 3.]
-         [1. 2. 3.]]
-
-        >>> shape = (-1, 2)
-        >>> input_x = Tensor(np.array([[1], [2]]).astype(np.float32))
-        >>> broadcast_to = ops.BroadcastTo(shape)
-        >>> output = broadcast_to(input_x)
-        >>> print(output)
-        [[1. 1.]
-         [2. 2.]]
     """
 
     @prim_attr_register
     def __init__(self, shape):
         """Initialize BroadcastTo"""
         validator.check_value_type("shape", shape, (tuple), self.name)
-        validator.check("dimension of input_x", len(shape), "", 0, Rel.GT, self.name)
+        validator.check("dimension of x", len(shape), "", 0, Rel.GT, self.name)
         for ix, i in enumerate(shape):
             validator.check_value_type('target shape index -> ' + str(ix), i, [int], self.name)
             validator.check("shape element", i, "shape element min limit", -1, Rel.GE, self.name)
@@ -5923,73 +5885,6 @@ class Meshgrid(PrimitiveWithInfer):
         for i in range(1, n):
             validator.check('x_type[%d]' % i, x_type[i], 'base', x_type[0], Rel.EQ, self.name, TypeError)
         return x_type
-
-
-class InplaceUpdate(PrimitiveWithInfer):
-    r"""
-    Updates specified rows with values in `v`.
-
-    Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
-            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
-
-    Inputs:
-        - **x** (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
-          float32, float16 and int32.
-        - **v** (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
-          the first dimension, which must be the same as the size of `indices`.
-
-    Outputs:
-        Tensor, with the same type and shape as the input `x`.
-
-    Raises:
-        TypeError: If `indices` is neither int nor tuple.
-        TypeError: If `indices` is a tuple and its element is not an int.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> indices = (0, 1)
-        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
-        >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
-        >>> inplace_update = ops.InplaceUpdate(indices)
-        >>> output = inplace_update(x, v)
-        >>> print(output)
-        [[0.5 1. ]
-         [1.  1.5]
-         [5.  6. ]]
-    """
-
-    @prim_attr_register
-    def __init__(self, indices):
-        """Initialize InplaceUpdate"""
-        self.init_prim_io_names(inputs=['x', 'v'], outputs=['y'])
-        self.indices = indices
-        validator.check_value_type("indices", indices, [int, tuple], self.name)
-        if isinstance(indices, int):
-            self.indices = (indices,)
-        for item in self.indices:
-            validator.check_value_type("item of indices", item, [int], self.name)
-
-    def infer_dtype(self, x_dtype, v_dtype):
-        args = {'x': x_dtype, 'v': v_dtype}
-        valid_type = [mstype.int32, mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
-        return x_dtype
-
-    def infer_shape(self, x_shape, v_shape):
-        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
-        validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
-                        Rel.EQ, self.name)
-        for i in self.indices:
-            if i < 0 or i >= x_shape[0]:
-                raise ValueError(f"For '{self.name}', the value of indices must be in [0, {x_shape[0]}), "
-                                 f"but got {i}.")
-        x_rank = len(x_shape)
-        for idx in range(x_rank)[1:]:
-            validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
-        return x_shape
 
 
 class ReverseSequence(PrimitiveWithInfer):
