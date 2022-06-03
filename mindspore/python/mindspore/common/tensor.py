@@ -3287,7 +3287,7 @@ class Tensor(Tensor_):
             TypeError: If `self` has negative elements.
 
         Supported Platforms:
-            ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU``
 
         Examples:
             >>> # The result of every execution is different because this operator will generate n random samples.

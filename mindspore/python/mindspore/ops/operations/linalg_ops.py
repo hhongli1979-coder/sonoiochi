@@ -93,7 +93,7 @@ class Svd(Primitive):
         TypeError: If the type of input is not one of the following dtype: mstype.float32, mstype.float64.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -118,6 +118,8 @@ class Svd(Primitive):
     def __init__(self, full_matrices=False, compute_uv=True):
         super().__init__(name="Svd")
         self.init_prim_io_names(inputs=['a'], outputs=['s', 'u', 'v'])
+        # TODO: delete ?
+        self.add_prim_attr("cust_aicpu", self.name)
         self.full_matrices = Validator.check_value_type("full_matrices", full_matrices, [bool], self.name)
         self.compute_uv = Validator.check_value_type("compute_uv", compute_uv, [bool], self.name)
         self.add_prim_attr('full_matrices', self.full_matrices)
