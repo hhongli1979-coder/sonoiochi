@@ -48,6 +48,7 @@
 #include "minddata/dataset/kernels/ir/vision/random_color_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_crop_decode_resize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resized_crop_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_crop_with_bbox_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_equalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_ir.h"
@@ -653,6 +654,28 @@ RandomCrop::RandomCrop(const std::vector<int32_t> &size, const std::vector<int32
 std::shared_ptr<TensorOperation> RandomCrop::Parse() {
   return std::make_shared<RandomCropOperation>(data_->size_, data_->padding_, data_->pad_if_needed_, data_->fill_value_,
                                                data_->padding_mode_);
+}
+
+// ResizedCrop Transform Operation.
+struct ResizedCrop::Data {
+  Data(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
+       InterpolationMode interpolation)
+      : top_(top), left_(left), height_(height), width_(width), size_(size), interpolation_(interpolation) {}
+  int32_t top_;
+  int32_t left_;
+  int32_t height_;
+  int32_t width_;
+  std::vector<int32_t> size_;
+  InterpolationMode interpolation_;
+};
+
+ResizedCrop::ResizedCrop(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
+                         InterpolationMode interpolation)
+    : data_(std::make_shared<Data>(top, left, height, width, size, interpolation)) {}
+
+std::shared_ptr<TensorOperation> ResizedCrop::Parse() {
+  return std::make_shared<ResizedCropOperation>(data_->top_, data_->left_, data_->height_, data_->width_, data_->size_,
+                                                data_->interpolation_);
 }
 
 // RandomCropDecodeResize Transform Operation.

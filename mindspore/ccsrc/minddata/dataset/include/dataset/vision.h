@@ -716,6 +716,53 @@ class MS_API RandomCrop final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Crop the given image and zoom to the specified size.
+class MS_API ResizedCrop final : public TensorTransform {
+ public:
+  // TODO::
+  /// \brief Constructor.
+  /// \param[in] top The ordinate of the upper left corner of the crop image.
+  /// \param[in] left Abscissa of the upper left corner of the crop image.
+  /// \param[in] height Height of cropped image.
+  /// \param[in] width Width of cropped image.
+  /// \param[in] size A vector representing the image size of the resizedcrop image.
+  ///     If the size is a single value, a squared resized of size (size, size) is returned.
+  ///     If the size has 2 values, it should be (height, width).
+  /// \param[in] interpolation Image interpolation mode (default=InterpolationMode::kLinear).
+  ///   - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
+  ///   - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
+  ///   - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
+  ///   - InterpolationMode::kArea, Interpolation method is pixel area interpolation.
+  ///   - InterpolationMode::kCubicPil, Interpolation method is bicubic interpolation like implemented in pillow.
+  /// \param[in] max_attempts The maximum number of attempts to propose a valid.
+  ///     crop_area (default=10). If exceeded, fall back to use center_crop instead.
+  /// \note If the input image is more than one, then make sure that the image size is the same.
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto random_op = vision::RandomResizedCrop({32, 32}, {0.08, 1.0});
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, random_op},  // operations
+  ///                            {"image"});              // input columns
+  /// \endcode
+  explicit ResizedCrop(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
+                       InterpolationMode interpolation = InterpolationMode::kLinear);
+
+  /// \brief Destructor.
+  ~ResizedCrop() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Equivalent to RandomResizedCrop TensorTransform, but crop the image before decoding.
 class MS_API RandomCropDecodeResize final : public TensorTransform {
  public:
