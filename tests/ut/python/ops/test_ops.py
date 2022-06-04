@@ -3638,8 +3638,19 @@ test_case_quant_ops = [
         'skip': ['backward']}),
 ]
 
+test_case_sparse_ops = [
+    ('SparseTensorDenseAdd', {
+        'block': P.SparseTensorDenseAdd(),
+        'desc_inputs': [Tensor([[0]], mstype.int32),
+                        Tensor([1], mstype.float32),
+                        Tensor([1], mstype.int32),
+                        Tensor([1], mstype.float32)],
+        'skip': ['backward']}),
+]
+
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
-                   test_case_other_ops, test_case_quant_ops, test_case_image_ops]
+                   test_case_other_ops, test_case_quant_ops, test_case_image_ops,
+                   test_case_sparse_ops]
 test_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # use -k to select certain testcast
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm

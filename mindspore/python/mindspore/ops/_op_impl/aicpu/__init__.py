@@ -97,6 +97,7 @@ from .cast import _cast_aicpu
 from .coalesce import _coalesce_aicpu
 from .mirror_pad import _mirror_pad_aicpu
 from .select import _select_aicpu
+from .sparse_tensor_dense_add import _sparse_tensor_dense_add_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
