@@ -2333,8 +2333,7 @@ TEST_F(MindDataTestPipeline, TestMelScalePipeline) {
   ASSERT_OK(schema3->add_column("waveform", mindspore::DataType::kNumberTypeInt16, {8, 50}));
   ds = RandomData(10, schema3);
   EXPECT_NE(ds, nullptr);
-  auto mel_scale_op3 =
-    audio::MelScale(2, 100, 10, 100, 8, NormType::kSlaney, MelType::kHtk);
+  auto mel_scale_op3 = audio::MelScale(2, 100, 10, 100, 8, NormType::kSlaney, MelType::kHtk);
   ds = ds->Map({mel_scale_op3});
   EXPECT_NE(ds, nullptr);
   iter = ds->CreateIterator();
@@ -2753,4 +2752,81 @@ TEST_F(MindDataTestPipeline, TestMaskAlongAxisRank) {
   // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: ResizedCrop
+/// Description: test ResizedCrop pipeline
+/// Expectation: create an ImageFolder dataset then do resizedcrop on it with the policy
+TEST_F(MindDataTestPipeline, TestResizedCrop) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestResizedCrop.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  unsigned int left = 256;
+  unsigned int top = 256;
+  unsigned int height = 256;
+  unsigned int width = 256;
+  std::vector<int32_t> size{128, 128};
+  std::make_shared<TensorTransform> resized_crop_op(new vision::ResizedCrop(top, left, height, width, size));
+
+  ds = ds->Map({resized_crop_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: ResizedCrop
+/// Description: test ResizedCrop with invalid fill_value
+/// Expectation: pipeline iteration failed with wrong argument fill_value
+TEST_F(MindDataTestPipeline, TestResizedCropParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestResizedCropParamCheck with invalid parameters.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  std::make_shared<TensorTransform> resized_crop_op1(new vision::ResizedCrop(-1, -1, -1, -1, {128, 128}));
+  auto ds1 = ds->Map({resized_crop_op1});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid coordinates for Crop
+  EXPECT_EQ(iter1, nullptr);
+
+  // Case 3: Value of size is negative
+  // Create objects for the tensor ops
+  std::make_shared<TensorTransform> resized_crop_op3(new vision::ResizedCrop(256, 256, 256, 256, {-128, -128}));
+  auto ds3 = ds->Map({resized_crop_op3});
+  EXPECT_NE(ds3, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter3 = ds3->CreateIterator();
+  // Expect failure: invalid coordinates for Crop
+  EXPECT_EQ(iter3, nullptr);
+
+  // Case 4: Size is neither a single number nor a vector of size 2
+  // Create objects for the tensor ops
+  std::make_shared<TensorTransform> resized_crop_op4(new vision::ResizedCrop(256, 256, 256, 256, {128, 128, 128}));
+  auto ds4 = ds->Map({resized_crop_op4});
+  EXPECT_NE(ds4, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter4 = ds4->CreateIterator();
+  // Expect failure: invalid size for Crop
+  EXPECT_EQ(iter4, nullptr);
 }

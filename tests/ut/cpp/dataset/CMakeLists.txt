@@ -159,6 +159,7 @@ SET(DE_UT_SRCS
         rescale_op_test.cc
         resize_op_test.cc
         resize_with_bbox_op_test.cc
+        resized_crop_op_test.cc
         rgba_to_bgr_op_test.cc
         rgba_to_rgb_op_test.cc
         schema_test.cc
