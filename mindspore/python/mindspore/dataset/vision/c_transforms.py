@@ -53,7 +53,7 @@ from .validators import check_prob, check_crop, check_center_crop, check_resize_
     check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
     check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, check_alpha, \
     check_uniform_augment_cpp, check_convert_color, check_random_resize_crop, check_random_auto_contrast, \
-    check_random_adjust_sharpness, check_auto_augment, \
+    check_random_adjust_sharpness, check_auto_augment, check_affine, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_positive_degrees, FLOAT_MAX_INTEGER, \
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
@@ -192,6 +192,51 @@ class AdjustGamma(ImageTensorOperation):
     def parse(self):
         return cde.AdjustGammaOperation(self.gamma, self.gain)
 
+class Affine(ImageTensorOperation):
+    """
+    Affine
+    """
+
+    @check_affine
+    def __init__(self, degrees, translation=None, scale=None, shear=None, resample=Inter.NEAREST, fill_value=0):
+        # Parameter checking
+        if shear is not None:
+            if isinstance(shear, numbers.Number):
+                shear = (shear, 0.)
+            else:
+                if len(shear) == 1:
+                    shear = [shear[0], shear[0]]
+                elif len(shear) >= 2:
+                    shear = [s for s in shear]
+
+        if isinstance(degrees, int):
+            degrees = float(degrees)
+
+        if isinstance(fill_value, numbers.Number):
+            fill_value = (fill_value, fill_value, fill_value)
+
+        # translation
+        if translation is None:
+            translation = (0.0, 0.0)
+
+        # scale
+        if scale is None:
+            scale = 1.0
+
+        # shear
+        if shear is None:
+            shear = (0.0, 0.0)
+
+        self.degrees = degrees
+        self.translation = translation
+        self.scale_ = scale
+        self.shear = shear
+        self.resample = DE_C_INTER_MODE[resample]
+        self.fill_value = fill_value
+
+    def parse(self):
+        return cde.AffineOperation(self.degrees, self.translation, self.scale_, self.shear, self.resample,
+                                   self.fill_value)
 
 class AutoAugment(ImageTensorOperation):
     """

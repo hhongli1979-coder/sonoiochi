@@ -21,6 +21,7 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
+#include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
@@ -86,6 +87,19 @@ PYBIND_REGISTER(
         return ajust_gamma;
       }));
   }));
+
+PYBIND_REGISTER(AffineOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::AffineOperation, TensorOperation, std::shared_ptr<vision::AffineOperation>>(
+                    *m, "AffineOperation")
+                    .def(py::init([](float_t degrees, const std::vector<float> &translation, float scale,
+                                     const std::vector<float> &shear, InterpolationMode interpolation,
+                                     const std::vector<uint8_t> &fill_value) {
+                      auto affine = std::make_shared<vision::AffineOperation>(degrees, translation, scale, shear,
+                                                                              interpolation, fill_value);
+                      THROW_IF_ERROR(affine->ValidateParams());
+                      return affine;
+                    }));
+                }));
 
 PYBIND_REGISTER(
   AutoAugmentOperation, 1, ([](const py::module *m) {
