@@ -1537,7 +1537,8 @@ class ResizedCrop(ImageTensorOperation):
         self.interpolation = interpolation
 
     def parse(self):
-        return cde.ResizedCropOperation(self.top, self.left, self.height, self.width, self.size, DE_C_INTER_MODE[self.interpolation])
+        return cde.ResizedCropOperation(self.top, self.left, self.height, 
+                                        self.width, self.size, DE_C_INTER_MODE[self.interpolation])
 
 
 class RandomEqualize(ImageTensorOperation):

@@ -29,9 +29,7 @@
 
 namespace mindspore {
 namespace dataset {
-
 namespace vision {
-
 constexpr char kResizedCropOperation[] = "ResizedCrop";
 
 class ResizedCropOperation : public TensorOperation {
@@ -59,7 +57,6 @@ class ResizedCropOperation : public TensorOperation {
   std::vector<int32_t> size_;
   InterpolationMode interpolation_;
 };
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

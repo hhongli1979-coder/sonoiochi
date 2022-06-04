@@ -13,9 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "minddata/dataset/kernels/image/resized_crop_op.h"
-
 #include "minddata/dataset/kernels/image/image_utils.h"
 #include "minddata/dataset/util/status.h"
 
@@ -23,13 +21,13 @@
 
 namespace mindspore {
 namespace dataset {
-
 const InterpolationMode ResizedCropOp::kDefInterpolation = InterpolationMode::kLinear;
-
 Status ResizedCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   // input output tensor shape check
+  int32_t rank1 = 2;
+  int32_t rank2 = 3;
   IO_CHECK(input, output);
-  if (input->Rank() != 2 && input->Rank() != 3) {
+  if (input->Rank() != rank1 && input->Rank() != rank2) {
     std::string err_msg =
       "ResizedCropOp: image shape is not <H,W,C> or <H, W>, but got rank:" + std::to_string(input->Rank());
     RETURN_STATUS_UNEXPECTED(err_msg);
@@ -93,11 +91,13 @@ Status ResizedCropOp::OutputShape(const std::vector<TensorShape> &inputs, std::v
   }
 
   TensorShape out = TensorShape{output_h, output_w};
-  if (inputs[0].Rank() == 2) {
+  if (inputs[0].Rank() == rank1) {
     (void)outputs.emplace_back(out);
   }
-  if (inputs[0].Rank() == 3) {
-    (void)outputs.emplace_back(out.AppendDim(inputs[0][2]));
+  int32_t dim1 = 0;
+  int32_t dim2 = 2;
+  if (inputs[0].Rank() == rank2) {
+    (void)outputs.emplace_back(out.AppendDim(inputs[dim1][dim2]));
   }
   if (!outputs.empty()) {
     return Status::OK();
@@ -106,6 +106,5 @@ Status ResizedCropOp::OutputShape(const std::vector<TensorShape> &inputs, std::v
                 "ResizedCrop: invalid input shape, expected 2D or 3D input, but got input dimension is:" +
                   std::to_string(inputs[0].Rank()));
 }
-
 }  // namespace dataset
 }  // namespace mindspore

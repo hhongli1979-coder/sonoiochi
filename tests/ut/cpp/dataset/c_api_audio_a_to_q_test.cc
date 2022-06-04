@@ -2770,7 +2770,7 @@ TEST_F(MindDataTestPipeline, TestResizedCrop) {
   unsigned int height = 256;
   unsigned int width = 256;
   std::vector<int32_t> size{128, 128};
-  std::shared_ptr<TensorTransform> resized_crop_op(new vision::ResizedCrop(top, left, height, width, size));
+  std::make_shared<TensorTransform> resized_crop_op(new vision::ResizedCrop(top, left, height, width, size));
 
   ds = ds->Map({resized_crop_op});
   EXPECT_NE(ds, nullptr);
@@ -2802,7 +2802,7 @@ TEST_F(MindDataTestPipeline, TestResizedCropParamCheck) {
   std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
   EXPECT_NE(ds, nullptr);
 
-  std::shared_ptr<TensorTransform> resized_crop_op1(new vision::ResizedCrop(-1, -1, -1, -1, {128, 128}));
+  std::make_shared<TensorTransform> resized_crop_op1(new vision::ResizedCrop(-1, -1, -1, -1, {128, 128}));
   auto ds1 = ds->Map({resized_crop_op1});
   EXPECT_NE(ds1, nullptr);
   // Create an iterator over the result of the above dataset
@@ -2812,7 +2812,7 @@ TEST_F(MindDataTestPipeline, TestResizedCropParamCheck) {
 
   // Case 3: Value of size is negative
   // Create objects for the tensor ops
-  std::shared_ptr<TensorTransform> resized_crop_op3(new vision::ResizedCrop(256, 256, 256, 256, {-128, -128}));
+  std::make_shared<TensorTransform> resized_crop_op3(new vision::ResizedCrop(256, 256, 256, 256, {-128, -128}));
   auto ds3 = ds->Map({resized_crop_op3});
   EXPECT_NE(ds3, nullptr);
   // Create an iterator over the result of the above dataset
@@ -2822,7 +2822,7 @@ TEST_F(MindDataTestPipeline, TestResizedCropParamCheck) {
 
   // Case 4: Size is neither a single number nor a vector of size 2
   // Create objects for the tensor ops
-  std::shared_ptr<TensorTransform> resized_crop_op4(new vision::ResizedCrop(256, 256, 256, 256, {128, 128, 128}));
+  std::make_shared<TensorTransform> resized_crop_op4(new vision::ResizedCrop(256, 256, 256, 256, {128, 128, 128}));
   auto ds4 = ds->Map({resized_crop_op4});
   EXPECT_NE(ds4, nullptr);
   // Create an iterator over the result of the above dataset
