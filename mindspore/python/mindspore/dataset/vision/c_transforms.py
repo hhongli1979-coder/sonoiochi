@@ -55,8 +55,9 @@ from .validators import check_prob, check_crop, check_center_crop, check_resize_
     check_uniform_augment_cpp, check_convert_color, check_random_resize_crop, check_random_auto_contrast, \
     check_random_adjust_sharpness, check_auto_augment, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
-    check_random_solarize, check_positive_degrees, FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
+    check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, \
+    check_adjust_gamma, check_adjust_saturation
 
 
 class ImageTensorOperation:
@@ -191,6 +192,16 @@ class AdjustGamma(ImageTensorOperation):
 
     def parse(self):
         return cde.AdjustGammaOperation(self.gamma, self.gain)
+
+
+class AdjustSaturation(ImageTensorOperation):
+
+    @check_adjust_saturation
+    def __init__(self, saturation_factor):
+        self.saturation_factor = saturation_factor
+
+    def parse(self):
+        return cde.AdjustSaturationOperation(self.saturation_factor)
 
 
 class AutoAugment(ImageTensorOperation):
