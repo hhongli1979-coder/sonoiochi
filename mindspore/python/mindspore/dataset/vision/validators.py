@@ -61,6 +61,7 @@ def check_affine(method):
 
     return new_method
 
+
 def check_crop_size(size):
     """Wrapper method to check the parameters of crop size."""
     type_check(size, (int, list, tuple), "size")

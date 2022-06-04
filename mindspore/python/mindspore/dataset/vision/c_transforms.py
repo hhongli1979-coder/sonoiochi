@@ -192,6 +192,7 @@ class AdjustGamma(ImageTensorOperation):
     def parse(self):
         return cde.AdjustGammaOperation(self.gamma, self.gain)
 
+
 class Affine(ImageTensorOperation):
     """
     Affine
@@ -237,6 +238,7 @@ class Affine(ImageTensorOperation):
     def parse(self):
         return cde.AffineOperation(self.degrees, self.translation, self.scale_, self.shear, self.resample,
                                    self.fill_value)
+
 
 class AutoAugment(ImageTensorOperation):
     """
