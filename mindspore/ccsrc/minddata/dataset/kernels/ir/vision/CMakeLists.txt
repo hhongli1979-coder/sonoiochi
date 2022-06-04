@@ -49,6 +49,7 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         random_vertical_flip_with_bbox_ir.cc
         rescale_ir.cc
         resize_ir.cc
+        resized_crop_ir.cc
         resize_preserve_ar_ir.cc
         resize_with_bbox_ir.cc
         rgb_to_bgr_ir.cc

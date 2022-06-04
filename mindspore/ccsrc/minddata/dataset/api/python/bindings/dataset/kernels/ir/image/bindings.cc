@@ -47,6 +47,7 @@
 #include "minddata/dataset/kernels/ir/vision/random_color_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_crop_decode_resize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resized_crop_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_crop_with_bbox_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_equalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_ir.h"
@@ -408,6 +409,19 @@ PYBIND_REGISTER(
           std::make_shared<vision::RandomCropOperation>(size, padding, pad_if_needed, fill_value, padding_mode);
         THROW_IF_ERROR(random_crop->ValidateParams());
         return random_crop;
+      }));
+  }));
+
+PYBIND_REGISTER(
+  ResizedCropOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::ResizedCropOperation, TensorOperation, std::shared_ptr<vision::ResizedCropOperation>>(
+      *m, "ResizedCropOperation", "Tensor operation to resized and crop images")
+      .def(py::init([](int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
+                       InterpolationMode interpolation) {
+        auto resizedcrop =
+          std::make_shared<vision::ResizedCropOperation>(top, left, height, width, size, interpolation);
+        THROW_IF_ERROR(resizedcrop->ValidateParams());
+        return resizedcrop;
       }));
   }));
 
