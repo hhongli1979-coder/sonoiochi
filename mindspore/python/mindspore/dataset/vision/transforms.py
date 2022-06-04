@@ -70,7 +70,8 @@ from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, ch
     check_random_adjust_sharpness, check_auto_augment, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_random_solarize, \
     FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_pad_to_size
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_pad_to_size, \
+    check_adjust_saturation
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import TensorOperation, PyTensorOperation, CompoundOperation, TypeCast
@@ -129,6 +130,18 @@ class AdjustGamma(TensorOperation, PyTensorOperation):
             PIL Image, gamma adjusted image.
         """
         return util.adjust_gamma(img, self.gamma, self.gain)
+
+
+class AdjustSaturation(TensorOperation):
+
+    @check_adjust_saturation
+    def __init__(self, saturation_factor):
+        super(AdjustSaturation, self).__init__()
+        self.saturation_factor = saturation_factor
+        self.implementation = Implementation.C
+
+    def parse(self):
+        return cde.AdjustSaturationOperation(self.saturation_factor)
 
 
 class AutoAugment(TensorOperation):
