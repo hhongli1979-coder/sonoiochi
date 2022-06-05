@@ -401,6 +401,29 @@ LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const s
   }
   return kernel;
 }
+
+template <class T>
+LiteKernel *CPUKernelCreator(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
+                             OpParameter *parameter, const lite::Context *ctx, const kernel::KernelKey &desc) {
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "parameter is nullptr.";
+    return nullptr;
+  }
+  auto *cpu_kernel = new (std::nothrow) T(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  if (cpu_kernel == nullptr) {
+    MS_LOG(ERROR) << "Create cpu kernel failed:  " << parameter->name_;
+    return nullptr;
+  }
+  auto ret = cpu_kernel->InitKernel(desc);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init cpu kernel failed:  " << parameter->name_;
+    cpu_kernel->set_parameter(nullptr);  // Do not free parameter here, free where it was malloced.
+    delete cpu_kernel;
+    cpu_kernel = nullptr;
+    return nullptr;
+  }
+  return cpu_kernel;
+}
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_H_

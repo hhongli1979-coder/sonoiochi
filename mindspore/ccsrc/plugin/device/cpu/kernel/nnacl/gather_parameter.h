@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,10 +19,20 @@
 
 #include "nnacl/op_base.h"
 
+typedef struct GatherBlockBoundary {
+  int64_t begin_batch_;
+  int64_t begin_index_;
+  int64_t end_batch_;
+  int64_t end_index_;
+} GatherBlockBoundary;
+
 typedef struct GatherParameter {
   // Primitive parameter
   OpParameter op_parameter_;
+  GatherBlockBoundary *gather_block_boundary_;
+  int block_num_;
   int axis_;
+  int64_t byte_inner_;
 } GatherParameter;
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_GATHER_PARAMETER_H_

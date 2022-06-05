@@ -635,4 +635,11 @@ typedef enum CalFixedMultiplierMode {
   Method_DoublePrecision
 } CalFixedMultiplierMode;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+size_t TypeIdCToSize(TypeIdC type);
+#ifdef __cplusplus
+}
+#endif
 #endif  // MINDSPORE_NNACL_OP_BASE_H_

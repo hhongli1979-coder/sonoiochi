@@ -19,12 +19,16 @@
 
 #include "nnacl/op_base.h"
 #include "nnacl/errorcode.h"
+#include "nnacl/gather_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 int Gather(const void *input, int64_t outer_size, int64_t byte_inner_size, int64_t limit, const int *indices,
            int64_t index_num, void *output, int64_t byte_out_stride);
+
+int GatherOpt(const void *input, void *output, const int32_t *index, int64_t index_num, int64_t limit,
+              int64_t byte_inner, const GatherBlockBoundary *block_info);
 #ifdef __cplusplus
 }
 #endif

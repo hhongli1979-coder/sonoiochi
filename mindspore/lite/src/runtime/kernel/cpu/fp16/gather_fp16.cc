@@ -72,5 +72,5 @@ int GatherFp16CPUKernel::AssignIndicesData(bool isIndicesInt32) {
   return RET_OK;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Gather, LiteKernelCreator<GatherFp16CPUKernel>)
+// REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Gather, LiteKernelCreator<GatherFp16CPUKernel>)
 }  // namespace mindspore::kernel
