@@ -65,6 +65,7 @@ bool RecvActor::StartServer() {
   // Step 2: Set the message handler of the server.
   SetMessageHandler();
 
+  MS_LOG(WARNING) << "lzylog this recv actor addr: " << (void *)this;
   // Step 3: Register the server address to route table. The server should not be connected before this step is done.
   for (const auto &inter_process_edge_name : inter_process_edge_names_) {
     MS_LOG(INFO) << "Start server for recv actor. Server address: " << server_url
@@ -162,10 +163,14 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
   size_t real_input_index = input_node_with_index.second;
   MS_EXCEPTION_IF_NULL(real_input);
   auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, false);
+  MS_EXCEPTION_IF_NULL(output_addr);
+  output_addr->set_host_shape(shapes);
   auto out_tensor = std::make_shared<tensor::Tensor>(data_type, shapes);
   MS_EXCEPTION_IF_NULL(out_tensor);
   out_tensor->set_device_address(output_addr, false);
   out_tensor->data_sync();
+  MS_LOG(WARNING) << "lzylog recv input[" << input_index << "] name: " << real_input->fullname_with_scope()
+                  << ", shape: " << shapes << ", address host shape " << output_addr->host_shape();
 
   auto real_abs = real_input->abstract();
   auto updated_shape = std::make_shared<abstract::Shape>(shapes);
@@ -181,10 +186,17 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
     tuple_elements->set_shape(updated_shape);
   }
   common::AnfAlgo::AddArgList(args_spec_list, real_input, real_input_index);
+
+  MS_EXCEPTION_IF_NULL(output_addr);
+  auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(real_input, real_input_index);
+  if (output_addr_size != output_addr->GetSize()) {
+    output_addr->SetSize(output_addr_size);
+    device_contexts_[0]->FreeMemory(output_addr.get());
+  }
 }
 
-void RecvActor::ParseDynamicShapeData(const std::string &dynamic_shape_data, AbstractBasePtrList *args_spec_list,
-                                      size_t count) {
+size_t RecvActor::ParseDynamicShapeData(const std::string &dynamic_shape_data, AbstractBasePtrList *args_spec_list,
+                                        size_t count) {
   // The data which could be parsed by offset in dynamic shape scenario.
   auto data_to_be_parsed = dynamic_shape_data.c_str();
   // The real data offsets which will be used by RpcRecvKernel.
@@ -192,7 +204,8 @@ void RecvActor::ParseDynamicShapeData(const std::string &dynamic_shape_data, Abs
 
   // Once the magic header is dynamic shape, each input of the Recv is dynamic shape.
   // So traverse each input and parse the dynamic shape data.
-  size_t last_data_size = 0;
+  // size_t last_data_size = 0;
+  size_t offset = 0;
   for (size_t i = 0; i < count; i++) {
     if (data_to_be_parsed >= dynamic_shape_data.c_str() + dynamic_shape_data.size()) {
       MS_LOG(EXCEPTION) << "The dynamic shape data size is invalid.";
@@ -216,7 +229,10 @@ void RecvActor::ParseDynamicShapeData(const std::string &dynamic_shape_data, Abs
 
     // Step 4: parse the data shape and
     ShapeVector shapes(pb_msg.shape_vector().begin(), pb_msg.shape_vector().end());
+    MS_LOG(WARNING) << "lzylog recv input i:" << i << ", pb_msg_size:" << pb_msg_size;
+    MS_LOG(WARNING) << "lzylog recv input i:" << i << ", shape:" << shapes;
     TypeId data_type = static_cast<TypeId>(pb_msg.type_id());
+    MS_LOG(WARNING) << "lzylog recv input i:" << i << ", type:" << TypeIdToType(data_type)->ToString();
     data_to_be_parsed += pb_msg_size;
 
     // Step 5: get the size of real data as recv's input.
@@ -225,18 +241,29 @@ void RecvActor::ParseDynamicShapeData(const std::string &dynamic_shape_data, Abs
     if (!kernel::GetShapeSize(size_t_shape, TypeIdToType(data_type), &real_data_size)) {
       MS_LOG(EXCEPTION) << "Getting shape size for shape " << size_t_shape << " failed.";
     }
+    MS_LOG(WARNING) << "lzylog recv input i:" << i << ", real_data_size:" << real_data_size;
+    MS_LOG(WARNING) << "lzylog recv input i:" << i
+                    << ", val[0]:" << reinterpret_cast<const int *>(data_to_be_parsed)[0];
+    MS_LOG(WARNING) << "lzylog recv input i:" << i << ", addr:" << reinterpret_cast<const int *>(data_to_be_parsed);
+
     data_to_be_parsed += real_data_size;
 
     // Step 6: update the abstract.
     AddArgSpecForInput(args_spec_list, shapes, data_type, i);
 
-    real_data_offsets.push_back(strlen(kRpcDynamicShapeData) + sizeof(pb_msg_size) + pb_msg_size + last_data_size);
-    last_data_size = LongToSize(real_data_size);
+    offset += strlen(kRpcDynamicShapeData) + sizeof(pb_msg_size) + pb_msg_size;
+    real_data_offsets.push_back(offset);
+    offset += LongToSize(real_data_size);
+
+    // real_data_offsets.push_back(strlen(kRpcDynamicShapeData) + sizeof(pb_msg_size) + pb_msg_size + last_data_size);
+    // last_data_size = LongToSize(real_data_size);
   }
 
   auto recv_kernel_mod = dynamic_cast<kernel::RpcRecvKernelMod *>(kernel_info_->MutableKernelMod());
   MS_EXCEPTION_IF_NULL(recv_kernel_mod);
   recv_kernel_mod->set_real_data_offset(real_data_offsets);
+
+  return offset;
 }
 
 void RecvActor::PreprocessRemoteInput(MessageBase *const msg) {
@@ -254,10 +281,14 @@ void RecvActor::PreprocessRemoteInput(MessageBase *const msg) {
   MS_LOG(INFO) << "Preprocess for dynamic shape data.";
   AbstractBasePtrList args_spec_list;
   size_t input_size = common::AnfAlgo::GetInputTensorNum(kernel_);
-  ParseDynamicShapeData(msg->body, &args_spec_list, input_size);
+  size_t msg_data_len = ParseDynamicShapeData(msg->body, &args_spec_list, input_size);
+
+  ParseCustomData(msg_data_len, msg);
 
   // The args_spec_list is updated in ParseDynamicShapeData method. So do the Infer and Resize operation.
   auto eval_result = opt::CppInferShape(common::AnfAlgo::GetCNodePrimitive(kernel_), args_spec_list);
+  MS_LOG(INFO) << "lzylog recv actor infer finish cpp infer"
+               << ", abstract: " << eval_result->ToString();
   kernel_->set_abstract(eval_result);
   auto args = kernel::AbstractArgsFromCNode(kernel_);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel_);

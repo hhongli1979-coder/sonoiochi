@@ -364,6 +364,7 @@ void AscendDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
 void AscendDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   SetKernelInfoBeforeCreateKernel(nodes);
 
+  MS_LOG(INFO) << "lzylog Status record: start create kernel: " << nodes[0]->fullname_with_scope();
   MS_LOG(INFO) << "Status record: start create kernel.";
   PROF_START(create_kernel);
   auto ret = device::ascend::KernelBuild(nodes);
@@ -372,6 +373,7 @@ void AscendDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const
   }
   PROF_END(create_kernel);
   MS_LOG(INFO) << "Status record: end create kernel.";
+  MS_LOG(INFO) << "lzylog end create kernel : " << nodes[0]->fullname_with_scope();
 }
 
 void AscendDeviceContext::LaunchDeviceLibrary() const {
@@ -876,11 +878,14 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!common::AnfAlgo::IsDynamicShape(kernel) || !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
-    std::lock_guard<std::mutex> locker(launch_mutex_);
-    // launch atomic clean
-    if (!LaunchAtomicClean(kernel, workspace, outputs)) {
-      MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
-      return false;
+    auto iter = node_atomics_persistent_cache_.find(kernel);
+    if (iter != node_atomics_persistent_cache_.end()) {
+      std::lock_guard<std::mutex> locker(launch_mutex_);
+      // launch atomic clean
+      if (!LaunchAtomicClean(kernel, workspace, outputs)) {
+        MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
+        return false;
+      }
     }
   }
 

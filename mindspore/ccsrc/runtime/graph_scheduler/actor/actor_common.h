@@ -17,6 +17,10 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
 
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined __APPLE__))
+#define ENABLE_RPC_ACTOR
+#endif
+
 #include <string>
 #include <vector>
 #include <set>
@@ -245,6 +249,8 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
 std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &node);
 // Fetch the output indexes which may be modified that exist in the ref node.
 std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &node, const KernelGraphPtr &graph);
+
+bool is_embedding_cache_server();
 }  // namespace runtime
 }  // namespace mindspore
 

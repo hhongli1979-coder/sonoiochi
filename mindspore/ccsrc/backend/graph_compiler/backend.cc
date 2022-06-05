@@ -433,6 +433,7 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
   graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name);
   graph_compiler_ = std::make_shared<GraphCompiler>();
 
+  MS_LOG(WARNING) << "lzylog create mindrt backend: device name: " << device_name << ", device id: " << device_id;
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
   device_context->Initialize();

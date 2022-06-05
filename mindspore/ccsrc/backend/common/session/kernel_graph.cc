@@ -576,6 +576,8 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
     bool is_weight = common::AnfAlgo::IsParameterWeight(parameter);
     kernel_info->set_feature_map_flag(!is_weight);
     types.push_back(is_weight ? kTypeUnknown : common::AnfAlgo::GetOutputInferDataType(parameter, 0));
+    MS_LOG(INFO) << "lzylog begin get type for parameter: " << parameter->fullname_with_scope() << ", types[0]"
+                 << types[0];
   }
   // set parameter initaial device data type
   kernel_build_info_builder->SetOutputsFormat(formats);
@@ -1474,8 +1476,10 @@ bool KernelGraph::IsChildGraphResult(const AnfNodePtr &node) {
 
 KernelGraph::~KernelGraph() {
   try {
+    MS_LOG(WARNING) << "lzylog begin destroy graph : " << graph_id_;
     // Release the kernel resource.
     for (const auto &kernel : execution_order_) {
+      MS_LOG(WARNING) << "lzylog begin destroy kernel : " << kernel->fullname_with_scope();
       auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
       if (kernel_mod != nullptr) {
         kernel_mod->ReleaseResource();

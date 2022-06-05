@@ -30,19 +30,12 @@
 #include "distributed/rpc/tcp/tcp_client.h"
 #include "distributed/rpc/tcp/tcp_server.h"
 #include "utils/hash_map.h"
+#include "distributed/embedding_cache/embedding_cache_utils.h"
 
 // Note: After the code in ps/ps_cache are removed into runtime/addons/embedding_cache/,
 // the follow include file and using declaration of ps will be removed.
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "ps/ps_cache/embedding_hash_map.h"
-#include "ps/ps_cache/ps_cache_manager.h"
 #include "ps/ps_context.h"
-using mindspore::ps::EmbeddingDeviceCache;
-using mindspore::ps::EmbeddingHostCache;
-using mindspore::ps::HashTableInfo;
-using mindspore::ps::INVALID_INDEX_VALUE;
-using mindspore::ps::INVALID_STEP_VALUE;
-using mindspore::ps::PsCacheStatisticsInfo;
 using mindspore::ps::PSContext;
 using mindspore::ps::PsDataPrefetch;
 
@@ -59,8 +52,17 @@ using ReceiverPtr = std::shared_ptr<Receiver>;
 using SendRecvPair = std::pair<SenderPtr, ReceiverPtr>;
 using SendRecvPairList = std::vector<SendRecvPair>;
 
+using distributed::EmbeddingCacheStatisticsInfo;
+using distributed::EmbeddingDeviceCache;
+using distributed::EmbeddingHostCache;
+using distributed::HashTableInfo;
+using distributed::INVALID_INDEX_VALUE;
+using distributed::INVALID_STEP_VALUE;
+
 using distributed::cluster::ActorRouteTableProxy;
 using distributed::cluster::ActorRouteTableProxyPtr;
+using distributed::rpc::TCPClient;
+using distributed::rpc::TCPServer;
 
 // The EmbeddingCachePrefetchActor is used to cache large embedding table scenarios. The cache level is: Device
 // Cache->Local Host Cache->Remote Cache. This Actor is used to perform Local and Device Cache hit analysis and cache
@@ -78,8 +80,6 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // 1. Build and Link rpc operators between local cache and remote cache.
   // 2. Build network connection of rpc operators.
   void Initialize();
-
-  void set_batch_ids_num(size_t batch_ids_num) { batch_ids_num_ = batch_ids_num; }
 
   // Perform local cache hit analysis, prefetch the feature vector corresponding to the next batch into the cache.
   void Run();
@@ -210,8 +210,10 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool UpdateDeviceCache(void *indices, void *update_value, size_t indices_num, size_t cache_size,
                          size_t embedding_size, void *embedding_cache);
 
-  void AllocMemForHashTable();
-  void SetLocalIdRank();
+  std::string channel_name();
+  void set_channel_name(const std::string channel_name);
+  void WaitDataChannelInit();
+  bool WaitInitParametersOnRemote();
 
   // Record sender and receiver pairs for different cache operation, server and parameter key.
   // key: cache operation(such as LookupEmbeddingCache and UpdateEmbeddingCache)
@@ -229,6 +231,8 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // The embedding cache update kernel node(operator name: 'ScatterUpdate').
   CNodePtr embedding_cache_update_node_;
 
+std::vector<KernelGraphPtr> embedding_cache_graphs_;
+
   // Full Embedding table row num, not less than the total number of feature ids.
   size_t vocab_size_{0};
 
@@ -237,8 +241,6 @@ class EmbeddingCachePrefetchActor : public ActorBase {
 
   // Embedding cache size(row number of embedding cache) of local host cache.
   size_t local_host_cache_size_{0};
-
-  size_t batch_ids_num_{0};
 
   // Record the hash table meta info for all embedding tables.
   std::map<std::string, HashTableInfo> hash_tables_;
@@ -251,7 +253,7 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   std::shared_ptr<EmbeddingHostCache> embedding_host_cache_;
 
   // Statistics on the cache hit rate of the host and device and the information used to update cache.
-  PsCacheStatisticsInfo statistics_info_;
+  EmbeddingCacheStatisticsInfo statistics_info_;
 
   // Model parallelism is used between multiple workers, and local_embedding_slice_bounds_ records the feature range
   // corresponding to the embedding table slice of the process.

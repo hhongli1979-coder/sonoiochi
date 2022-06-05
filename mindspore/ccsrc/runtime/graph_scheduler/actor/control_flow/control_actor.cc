@@ -447,6 +447,8 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
 
 void ControlActor::UpdateDynamicShapeInParameter() {
   for (size_t i = 0; i < backend_parameters_.size(); ++i) {
+    MS_LOG(WARNING) << "lzylog update1: backend_parameters_[i].empty(): " << backend_parameters_[i].empty()
+                    << ", input_device_tensors_[i] == nullptr: " << (input_device_tensors_[i] == nullptr);
     if (backend_parameters_[i].empty() || input_device_tensors_[i] == nullptr) {
       continue;
     }
@@ -456,6 +458,8 @@ void ControlActor::UpdateDynamicShapeInParameter() {
     (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_tmp), IntToSize);
 
     for (const auto &parameter : backend_parameters_[i]) {
+      MS_LOG(WARNING) << "lzylog update shape for control actor, parameter_name: " << parameter->fullname_with_scope()
+                      << ", host shape: " << shape_tmp;
       common::AnfAlgo::SetOutputInferTypeAndShape({input_device_tensors_[i]->type_id()}, {shape_tmp}, parameter.get());
     }
   }

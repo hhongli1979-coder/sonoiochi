@@ -42,6 +42,10 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#include "ps/ps_context.h"
+#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
@@ -482,6 +486,11 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   // set executing sink true in graph mode
   root_graph->set_run_mode(device::RunMode::kGraphMode);
   root_graph->set_is_loop_count_sink(true);
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  if (ps::PSContext::instance()->cache_enable()) {
+    root_graph->set_is_loop_count_sink(false);
+  }
+#endif
 
   // Unify the MindIR, must be before of the graph optimization.
   device_context->UnifyMindIR(root_graph);
@@ -537,6 +546,8 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   // Update needed dump kernels for mindRT.
   DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
 #endif
+
+  EmbeddingCacheScheduler::GetInstance().SetCachedParameterAddress(device_context, graph);
 
   // Adjust kernel graph before run graph.
   device_context->PreprocessBeforeRun(graph);

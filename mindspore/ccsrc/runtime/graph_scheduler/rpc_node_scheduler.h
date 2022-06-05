@@ -71,6 +71,22 @@ class RpcActorOpContextSetter {
   RpcActorSetPtr rpc_actors_;
   OpContext<DeviceTensor> *op_context_;
 };
+
+class RpcActorStatusUpdater {
+ public:
+  static RpcActorStatusUpdater &GetInstance();
+
+  void set_rpc_actors(const RpcActorSetPtr &rpc_actors);
+
+  void UpdateMuxRpcActorStatus();
+
+ private:
+  RpcActorStatusUpdater() = default;
+  ~RpcActorStatusUpdater() = default;
+  DISABLE_COPY_AND_ASSIGN(RpcActorStatusUpdater);
+
+  RpcActorSetPtr rpc_actors_;
+};
 }  // namespace runtime
 }  // namespace mindspore
 

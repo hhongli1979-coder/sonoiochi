@@ -1325,11 +1325,13 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   std::vector<TypeId> type_ids;
   std::vector<std::vector<size_t>> shapes;
   size_t output_num = output_tensor.size();
+  MS_LOG(WARNING) << "lzylog kernel actor after infer shape: " << cnode->fullname_with_scope();
   for (size_t i = 0; i < output_num; ++i) {
     MS_EXCEPTION_IF_NULL(output_tensor[i]);
     auto out_shape = output_tensor[i]->GetShapeVector();
     std::vector<size_t> u_out_shape;
     std::transform(out_shape.begin(), out_shape.end(), std::back_inserter(u_out_shape), LongToSize);
+    MS_LOG(WARNING) << "lzylog output shape[" << i << "] is : " << u_out_shape;
     shapes.emplace_back(std::move(u_out_shape));
     type_ids.emplace_back(output_tensor[i]->GetDtype());
   }

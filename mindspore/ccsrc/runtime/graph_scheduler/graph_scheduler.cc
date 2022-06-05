@@ -58,6 +58,7 @@
 #endif
 #include "abstract/ops/primitive_infer_map.h"
 #ifdef ENABLE_RPC_ACTOR
+#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #include "runtime/graph_scheduler/actor/rpc/mux_send_actor.h"
 #include "runtime/graph_scheduler/actor/rpc/mux_recv_actor.h"
 #endif
@@ -390,10 +391,8 @@ void GraphScheduler::Initialize() {
   rpc_node_scheduler_ = std::make_unique<RpcNodeScheduler>();
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
 
-  // Create and initialize EmbeddingCacheScheduler.
-  embedding_cache_scheduler_ = std::make_unique<EmbeddingCacheScheduler>();
-  MS_EXCEPTION_IF_NULL(embedding_cache_scheduler_);
-  embedding_cache_scheduler_->Initialize();
+  // Initialize EmbeddingCacheScheduler.
+  EmbeddingCacheScheduler::GetInstance().Initialize();
 #endif
 
   BuildAndScheduleGlobalActor();
@@ -496,6 +495,11 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
       std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
     }
   }
+
+  MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
+  EmbeddingCacheScheduler::GetInstance().SetDataSetChannel(actor_set->data_prepare_actor_->GetAID(),
+                                                           graph_compiler_info.graphs_);
+  RpcActorStatusUpdater::GetInstance().set_rpc_actors(actor_set->rpc_actors_);
 #endif
 
   return actor_set.get();
@@ -522,8 +526,7 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 
   // Build network connection between local and remote cache for embedding cache prefetch actor.
   // Schedule and Run embedding cache prefetch actor.
-  MS_EXCEPTION_IF_NULL(embedding_cache_scheduler_);
-  embedding_cache_scheduler_->Schedule();
+  EmbeddingCacheScheduler::GetInstance().Schedule();
   MS_LOG(WARNING) << "lzylog end Schedule ";
 #endif
 }
@@ -961,6 +964,9 @@ LoopCountActorPtr GraphScheduler::BuildLoopCountActor(const GraphCompilerInfo &g
       (graph_compiler_info.graphs_.size() == 1 && graph_compiler_info.graphs_[0]->is_loop_count_sink())) {
     loop_count = 1;
   }
+  if (is_embedding_cache_server()) {
+    loop_count = LONG_MAX;
+  }
 
   auto actor_name = graph_compiler_info.name_ + kLoopCountActorNameSuffix;
   auto loop_count_actor =
@@ -983,6 +989,9 @@ OutputActorPtr GraphScheduler::BuildOutputActor(const GraphCompilerInfo &graph_c
   if ((graph_compiler_info.strategy_ == GraphExecutionStrategy::kStep) ||
       (graph_compiler_info.graphs_.size() == 1 && graph_compiler_info.graphs_[0]->is_loop_count_sink())) {
     loop_count = 1;
+  }
+  if (is_embedding_cache_server()) {
+    loop_count = LONG_MAX;
   }
 
   auto actor_name = graph_compiler_info.name_ + kOutputActorNameSuffix;

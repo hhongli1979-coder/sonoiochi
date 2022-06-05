@@ -49,6 +49,7 @@ bool SendActor::ConnectServer() {
       MS_LOG(EXCEPTION) << "Failed to connect to server of actor " << peer_actor_id << ", server_url: " << server_url_;
     }
     MS_LOG(INFO) << "Successfully connect to server " << server_url_ << ", inter-process edge name: " << peer_actor_id;
+    MS_LOG(WARNING) << "lzylog connect this send actor addr: " << (void *)this;
     peer_actor_urls_[peer_actor_id] = server_url_;
   }
   return true;

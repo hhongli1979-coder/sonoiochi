@@ -447,6 +447,7 @@ Status DeviceQueueOp::PushDataToGPU() {
     RETURN_STATUS_UNEXPECTED("[Internal ERROR] Failed to open channel for sending data.");
   }
 
+  MS_LOG(WARNING) << "lzylog minddata run into, total_batch_" << total_batch_;
   while (!(items.empty() && !eoe_flag) && !GpuBufferMgr::GetInstance().IsClosed()) {
     if (!eoe_flag) {
 #ifdef ENABLE_DUMP_IR
@@ -472,6 +473,7 @@ Status DeviceQueueOp::PushDataToGPU() {
       md_channel_info_->RecordPushEndTime();
 #endif
       if (total_batch_ > 0 && send_batch >= total_batch_) {
+        MS_LOG(WARNING) << "lzylog minddata break1, total_batch_" << total_batch_ << ", send_batch: " << send_batch;
         break;
       }
     } else {
@@ -493,6 +495,7 @@ Status DeviceQueueOp::PushDataToGPU() {
         return rc;
       }
     } else {
+      MS_LOG(WARNING) << "lzylog minddata break2";
       break;
     }
   }
@@ -503,6 +506,7 @@ Status DeviceQueueOp::PushDataToGPU() {
   }
   tree_->SetFinished();
   MS_LOG(INFO) << "ExecutionTree finished.  Device queue pushed number of batches: " << send_batch;
+  MS_LOG(WARNING) << "lzylog minddata exit , total_batch_" << total_batch_ << ", send_batch: " << send_batch;
 
   GpuBufferMgr::GetInstance().Close(channel_name_);
   GpuBufferMgr::GetInstance().CloseConfirm();

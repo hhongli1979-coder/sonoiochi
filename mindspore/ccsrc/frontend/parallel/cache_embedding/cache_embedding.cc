@@ -703,6 +703,7 @@ void CacheEmbeddingForEval(const FuncGraphPtr &graph, const CNodePtrList &cnodes
 }
 
 void AddCacheEmbedding(const FuncGraphPtr &graph, bool is_pipe) {
+  MS_LOG(WARNING) << "lzylog fzh cache runinto";
   MS_EXCEPTION_IF_NULL(graph);
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
   CNodePtrList cnodes(orders.begin(), orders.end());

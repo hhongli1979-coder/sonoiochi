@@ -76,6 +76,8 @@ class RpcActor : public KernelActor {
   virtual void SetRouteInfo(uint32_t peer_rank, const std::string &peer_role, const std::string &src_node_name,
                             const std::string &dst_node_name) {}
 
+  virtual void UpdateStatus() {}
+
  protected:
   // The op context to run rpc actor inter-process op. Set by method 'SetOpcontext'.
   OpContext<DeviceTensor> *op_context_;

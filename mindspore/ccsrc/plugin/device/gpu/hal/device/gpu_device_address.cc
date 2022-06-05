@@ -170,6 +170,8 @@ bool GPUDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeI
   MS_ERROR_IF_NULL(host_ptr);
   MS_ERROR_IF_NULL(ptr_);
   MS_ERROR_IF_NULL(stream);
+  MS_LOG(WARNING) << "lzylog host_to_device, device addr: " << ptr_ << ", host addr : " << host_ptr
+                  << ", copy size: " << size;
 
   CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyHostMemToDeviceAsync(ptr_, host_ptr, size, stream),
                               "CopyHostMemToDeviceAsync failed");
@@ -181,6 +183,8 @@ bool GPUDeviceAddress::AsyncDeviceToHost(const ShapeVector &, size_t size, TypeI
   MS_ERROR_IF_NULL(ptr_);
   MS_ERROR_IF_NULL(stream);
 
+  MS_LOG(WARNING) << "lzylog device_to_host, device addr: " << ptr_ << ", host addr : " << host_ptr
+                  << ", copy size: " << size;
   CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyDeviceMemToHostAsync(host_ptr, ptr_, size, stream),
                               "CopyHostMemToDeviceAsync failed");
   return true;
@@ -191,6 +195,7 @@ void GPUDeviceAddress::ClearDeviceMemory() {
     return;
   }
   if (from_mem_pool_) {
+    MS_LOG(WARNING) << "lzylog free ptr, addr: " << ptr_;
     GPUMemoryAllocator::GetInstance().FreeTensorMem(ptr_);
     ptr_ = nullptr;
   }

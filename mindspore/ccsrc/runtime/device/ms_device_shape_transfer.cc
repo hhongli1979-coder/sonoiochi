@@ -292,11 +292,13 @@ ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
   } else {
     host_shape = common::AnfAlgo::GetOutputInferShape(node, index);
   }
+  MS_LOG(WARNING) << "lzylog origin host shape: " << host_shape;
   auto format = AnfAlgo::GetOutputFormat(node, index);
   if (IsNeedPadding(format, host_shape.size())) {
     host_shape = PaddingShape(host_shape, format, AnfAlgo::GetOutputReshapeType(node, index), node);
   }
   (void)std::transform(host_shape.begin(), host_shape.end(), std::back_inserter(shape), SizeToLong);
+  MS_LOG(WARNING) << "lzylog final host shape: " << host_shape;
   return shape;
 }
 

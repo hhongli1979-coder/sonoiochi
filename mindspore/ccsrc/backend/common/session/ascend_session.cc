@@ -1316,6 +1316,7 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
     MS_EXCEPTION_IF_NULL(context_ptr);
     is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   }
+  MS_LOG(INFO) << "lzylog old ps cache run by task sink: " << is_task_sink;
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   bool ret_ok = runtime_instance->Run(*kernel_graph, is_task_sink);

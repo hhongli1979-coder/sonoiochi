@@ -41,6 +41,13 @@ class MuxRecvActor : public RecvActor {
   // Get the from actor aid of received message.
   const AID &from_actor_aid() const { return from_actor_aid_; }
 
+  void UpdateStatus() override;
+
+  // Mux recv actor need not set 'is_context_valid_' to be false;
+  void ResetOpcontext() {}
+
+  void Finalize() override;
+
  private:
   // Set the message handler of the server.
   void SetMessageHandler() override;
@@ -48,8 +55,16 @@ class MuxRecvActor : public RecvActor {
   // The message callback of the tcp server.
   MessageBase *HandleMessage(MessageBase *const msg);
 
+  void ParseCustomData(size_t msg_data_len, const MessageBase *const msg) override;
+
   // Record the from actor aid when receive a message;
   AID from_actor_aid_;
+
+  std::atomic_bool is_ready_{true};
+  std::condition_variable is_ready_cv_;
+  std::mutex is_ready_mtx_;
+
+  bool finalized_{false};
 };
 
 using MuxRecvActorPtr = std::shared_ptr<MuxRecvActor>;

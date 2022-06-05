@@ -104,6 +104,7 @@ void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::
     // ge info
     std::vector<int64_t> ge_shape;
     std::vector<int64_t> ge_ori_shape;
+    MS_LOG(WARNING) << "lzylog begin TransTypeIdToGeDataType 1";
     ::ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
     ::ge::Format ge_format = ascend::GeTypesConvert::GetGeFormat(ms_format, ms_shape.size());
     std::transform(ms_shape.begin(), ms_shape.end(), std::back_inserter(ge_shape),
@@ -134,6 +135,7 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
 
     std::vector<int64_t> ge_shape;
     std::vector<int64_t> ge_ori_shape;
+    MS_LOG(WARNING) << "lzylog begin TransTypeIdToGeDataType 2";
     ::ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
     ::ge::Format ge_format = ascend::GeTypesConvert::GetGeFormat(ms_format, ms_shape.size());
     std::transform(ms_shape.begin(), ms_shape.end(), std::back_inserter(ge_shape),
@@ -229,6 +231,7 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
                  [](size_t s) { return static_cast<int64_t>(s); });
   std::transform(ms_ori_shape.begin(), ms_ori_shape.end(), std::back_inserter(ge_ori_shape),
                  [](size_t s) { return static_cast<int64_t>(s); });
+  MS_LOG(WARNING) << "lzylog begin TransTypeIdToGeDataType 3";
   ::ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
   ::ge::Format ge_format = ascend::GeTypesConvert::GetGeFormat(ms_format, ms_shape.size());
   ::ge::GeTensorDesc ge_tensor_desc;
@@ -344,21 +347,28 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   auto op_type = GetRealOpType(op_name_);
   (void)InitOpIoName(node);
   ::ge::OpDescPtr op_desc = std::make_shared<::ge::OpDesc>(op_name_, op_type);
+  MS_LOG(INFO) << "lzylog stub CreateGeNode 1";
   MS_EXCEPTION_IF_NULL(op_desc);
   ConvertInputShapeAndType(node, &op_desc);
+  MS_LOG(INFO) << "lzylog stub CreateGeNode 2";
   ConvertOutputShapeAndType(node, &op_desc);
+  MS_LOG(INFO) << "lzylog stub CreateGeNode 3";
   ConvertCompileInfo(node, &op_desc);
+  MS_LOG(INFO) << "lzylog stub CreateGeNode 4";
   ConvertAtomicCompileInfo(node, &op_desc);
+  MS_LOG(INFO) << "lzylog stub CreateGeNode 5";
   std::vector<std::tuple<std::size_t, ::ge::NodePtr>> constant_ops =
     ConvertDepends(node, depend_tensor_map, &op_desc, ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
   auto ge_node = (*ge_graph)->AddNode(op_desc);
   AddEdge(ge_node, constant_ops);
+  MS_LOG(INFO) << "lzylog stub CreateGeNode 6";
   return ge_node;
 }
 
 ::ge::Operator OpTilingCalculateAdapter::GeNodeToGeOperatorAdapter(const ::ge::NodePtr &ge_node) {
   MS_EXCEPTION_IF_NULL(ge_node);
+  MS_LOG(INFO) << "lzylog stub resize stub GeNodeToGeOperatorAdapter";
   return ::ge::OpDescUtils::CreateOperatorFromNode(ge_node);
 }
 
@@ -375,6 +385,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   const std::string &op_compile_info) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(*ge_graph);
+  MS_LOG(INFO) << "lzylog stub resize stub CreateGeNode";
   auto ge_node = CreateGeNode(node, ge_graph, depend_tensor_map, op_compile_info);
   MS_EXCEPTION_IF_NULL(ge_node);
   return ::ge::OpDescUtils::CreateOperatorFromNode(ge_node);

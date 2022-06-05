@@ -39,9 +39,14 @@ void MuxSendActor::SendOutput(OpContext<DeviceTensor> *const context) {
 
   MS_EXCEPTION_IF_NULL(mux_recv_actor_);
   std::string peer_server_url = mux_recv_actor_->from_actor_aid().Url();
+  // std::string peer_server_url = mux_recv_actor_->from_actor_aid().Url();
+  // peer_server_url = peer_server_url.substr(peer_server_url.rfind('@') + 1);
+  // MS_LOG(WARNING) << "lzylog peer_server_url: " << peer_server_url;
   auto message = BuildRpcMessage(send_output, peer_server_url);
   MS_ERROR_IF_NULL_WO_RET_VAL(message);
-  MS_LOG(INFO) << "Rpc actor send message to actor: " << mux_recv_actor_->from_actor_aid();
+  MS_LOG(INFO) << "Rpc actor send message to: " << peer_server_url;
+  MS_LOG(WARNING) << "lzylog send this send actor addr: " << (void *)this;
+  // MS_LOG(INFO) << "Rpc actor send message to: " << mux_recv_actor_->from_actor_aid();
   client_->SendAsync(std::move(message));
 }
 }  // namespace runtime

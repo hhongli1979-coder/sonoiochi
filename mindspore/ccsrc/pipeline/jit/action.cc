@@ -110,6 +110,11 @@ void DisableMindRT(const ResourcePtr &resource) {
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
     return;
   }
+
+  if (ps::PSContext::instance()->cache_enable()) {
+    return;
+  }
+
   auto func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto parallel_context = parallel::ParallelContext::GetInstance();
@@ -921,7 +926,12 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     set_ctx(true, false, false);
     return;
   }
-
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  if (ps::PSContext::instance()->cache_enable()) {
+    set_ctx(true, false, false);
+    return;
+  }
+#endif
   // GRAPH | normal network and if/for/switch scenario etc : MultiGraph path in MindRT.
   MS_LOG(INFO) << "Run graph mode with multigraph sink.";
   set_ctx(true, true, true);

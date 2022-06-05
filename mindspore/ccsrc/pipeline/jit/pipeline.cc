@@ -1203,6 +1203,7 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
       auto param_ptr = (graph_params[i])->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(param_ptr);
       if (!param_ptr->has_default()) {
+        MS_LOG(WARNING) << "lzylog Parameter name: " << param_ptr->fullname_with_scope();
         MS_LOG(EXCEPTION) << "Parameter[" << i << "] has no default param";
       }
       if (!param_ptr->default_param()->isa<Tensor>()) {
@@ -1430,13 +1431,20 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   MS_EXCEPTION_IF_NULL(backend);
   // The data set graph compiling and running of mindRT.
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
+      ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
+      // ConfigManager::GetInstance().set_iter_num(queue_name, 1);
+    }
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
+    MS_LOG(WARNING) << "lzylog begin compile init datasetqueue";
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
     VectorRef args;
     if (need_run) {
       VectorRef outputs;
+      MS_LOG(WARNING) << "lzylog begin run init datasetqueue";
       mindrt_backend->RunGraph(actor_info, args, &outputs);
+      MS_LOG(WARNING) << "lzylog end run init datasetqueue";
     }
     ConfigManager::GetInstance().set_iter_num(queue_name, size);
     return true;
@@ -1643,7 +1651,7 @@ void ClearResAtexit() {
   RecordExitStatus();
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
-    (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
+    // (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX); // lzylog
   } else if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();

@@ -80,6 +80,8 @@ bool PSServerNode::Stop() {
 }
 
 bool PSServerNode::Finish(const uint32_t &timeout) {
+  return true;  // lzylog
+
   if (is_already_finished_) {
     MS_LOG(INFO) << "Parameter Server node already finish!";
     return true;

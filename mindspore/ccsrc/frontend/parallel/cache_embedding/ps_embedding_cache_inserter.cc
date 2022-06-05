@@ -204,10 +204,12 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructEmbeddingLookupSubGraph(const An
   auto graph = std::make_shared<FuncGraph>();
   ParameterPtr input_param = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(input_param);
+  input_param->set_name("sub_embedding_table");
   MS_EXCEPTION_IF_NULL(param->abstract());
   input_param->set_abstract(param->abstract()->Clone());
   ParameterPtr input_indices = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(input_indices);
+  input_indices->set_name("sub_input_indices");
   input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimDynamicShape));
 
   // 2. Create EmbeddingLookup node.
@@ -302,71 +304,101 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const Pa
   return graph;
 }
 
+bool IsLzyCacheUsedParameter() {
+  auto env = std::getenv("LzyCacheParameter");
+  if (env == nullptr) {
+    MS_LOG(EXCEPTION) << "lzy_log not export LzyCache";
+  }
+  auto mindrt_num = std::stoi(env);
+  MS_LOG(WARNING) << "lzy cache:" << mindrt_num;
+  if (mindrt_num > 0) {
+    return true;
+  }
+  return false;
+}
+
 CNodePtr PsEmbeddingCacheInserter::CreateRecvNode() const {
-  ParameterPtr input_indices = root_graph_->add_parameter();
-  MS_EXCEPTION_IF_NULL(input_indices);
-  input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimDynamicShape));
-  ParameterPtr update_values = root_graph_->add_parameter();
-  MS_EXCEPTION_IF_NULL(update_values);
-  update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimsDynamicShape));
+  if (IsLzyCacheUsedParameter()) {
+    ParameterPtr input_indices = root_graph_->add_parameter();
+    MS_EXCEPTION_IF_NULL(input_indices);
+    input_indices->set_name("recv_input_indices");
+    input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimDynamicShape));
+    // lzylog
+    auto fake_input_indices_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, kOneDimDynamicShape);
+    input_indices->set_default_param(fake_input_indices_tensor);
 
-  ParameterPtr id = root_graph_->add_parameter();
-  MS_EXCEPTION_IF_NULL(id);
-  id->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
+    ParameterPtr update_values = root_graph_->add_parameter();
+    MS_EXCEPTION_IF_NULL(update_values);
+    update_values->set_name("recv_update_values");
+    update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimsDynamicShape));
+    // lzylog
+    auto fake_update_values_tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, kTwoDimsDynamicShape);
+    update_values->set_default_param(fake_update_values_tensor);
 
-  std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
-  recv_inputs.push_back(input_indices);
-  recv_inputs.push_back(update_values);
-  recv_inputs.push_back(id);
-  MS_EXCEPTION_IF_NULL(root_graph_);
-  CNodePtr recv_node = root_graph_->NewCNode(recv_inputs);
-  MS_EXCEPTION_IF_NULL(recv_node);
-  SetRecvNodeAttr(recv_node);
-  common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), recv_node);
-  common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), recv_node);
+    ParameterPtr id = root_graph_->add_parameter();
+    MS_EXCEPTION_IF_NULL(id);
+    id->set_name("recv_service_id");
+    id->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
+    // lzylog
+    auto fake_id_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, kOneDimDynamicShape);
+    id->set_default_param(fake_id_tensor);
 
-  // // 1. Create abstract for RpcRecv node.
-  // auto indices_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimDynamicShape);
-  // auto update_values_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimsDynamicShape);
-  // auto fake_id_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, kOneDimShape);
+    std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
+    recv_inputs.push_back(input_indices);
+    recv_inputs.push_back(update_values);
+    recv_inputs.push_back(id);
+    MS_EXCEPTION_IF_NULL(root_graph_);
+    CNodePtr recv_node = root_graph_->NewCNode(recv_inputs);
+    MS_EXCEPTION_IF_NULL(recv_node);
+    SetRecvNodeAttr(recv_node);
+    common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), recv_node);
+    common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), recv_node);
+    return recv_node;
 
-  // // 2. Create fake input nodes for RpcRecv node.
-  // // The indices input.
-  // MS_EXCEPTION_IF_NULL(indices_abstract->element());
-  // MS_EXCEPTION_IF_NULL(indices_abstract->element()->BuildType());
-  // MS_EXCEPTION_IF_NULL(indices_abstract->shape());
-  // auto fake_indices_tensor = std::make_shared<tensor::Tensor>(indices_abstract->element()->BuildType()->type_id(),
-  //                                                             indices_abstract->shape()->shape());
-  // auto fake_indices_value = NewValueNode(fake_indices_tensor);
-  // MS_EXCEPTION_IF_NULL(fake_indices_value);
-  // fake_indices_value->set_abstract(fake_indices_tensor->ToAbstract());
+  } else {
+    // 1. Create abstract for RpcRecv node.
+    auto indices_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimDynamicShape);
+    auto update_values_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimsDynamicShape);
+    auto fake_id_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, kOneDimShape);
 
-  // // The update values input.
-  // MS_EXCEPTION_IF_NULL(update_values_abstract->element());
-  // MS_EXCEPTION_IF_NULL(update_values_abstract->element()->BuildType());
-  // MS_EXCEPTION_IF_NULL(update_values_abstract->shape());
-  // auto fake_update_values_tensor = std::make_shared<tensor::Tensor>(
-  //   update_values_abstract->element()->BuildType()->type_id(), update_values_abstract->shape()->shape());
-  // auto fake_update_values_value = NewValueNode(fake_update_values_tensor);
-  // MS_EXCEPTION_IF_NULL(fake_update_values_value);
-  // fake_update_values_value->set_abstract(fake_update_values_tensor->ToAbstract());
+    // 2. Create fake input nodes for RpcRecv node.
+    // The indices input.
+    MS_EXCEPTION_IF_NULL(indices_abstract->element());
+    MS_EXCEPTION_IF_NULL(indices_abstract->element()->BuildType());
+    MS_EXCEPTION_IF_NULL(indices_abstract->shape());
+    auto fake_indices_tensor = std::make_shared<tensor::Tensor>(indices_abstract->element()->BuildType()->type_id(),
+                                                                indices_abstract->shape()->shape());
+    auto fake_indices_value = NewValueNode(fake_indices_tensor);
+    MS_EXCEPTION_IF_NULL(fake_indices_value);
+    fake_indices_value->set_abstract(fake_indices_tensor->ToAbstract());
 
-  // // The id input, id is used to choose service.
-  // auto fake_id_value = NewValueNode(fake_id_tensor);
-  // MS_EXCEPTION_IF_NULL(fake_id_value);
-  // fake_id_value->set_abstract(fake_id_tensor->ToAbstract());
+    // The update values input.
+    MS_EXCEPTION_IF_NULL(update_values_abstract->element());
+    MS_EXCEPTION_IF_NULL(update_values_abstract->element()->BuildType());
+    MS_EXCEPTION_IF_NULL(update_values_abstract->shape());
+    auto fake_update_values_tensor = std::make_shared<tensor::Tensor>(
+      update_values_abstract->element()->BuildType()->type_id(), update_values_abstract->shape()->shape());
+    auto fake_update_values_value = NewValueNode(fake_update_values_tensor);
+    MS_EXCEPTION_IF_NULL(fake_update_values_value);
+    fake_update_values_value->set_abstract(fake_update_values_tensor->ToAbstract());
 
-  // // 3. Create a RpcRecv node.
-  // std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
-  // recv_inputs.push_back(fake_indices_value);
-  // recv_inputs.push_back(fake_update_values_value);
-  // recv_inputs.push_back(fake_id_value);
-  // MS_EXCEPTION_IF_NULL(root_graph_);
-  // CNodePtr recv_node = root_graph_->NewCNode(recv_inputs);
-  // MS_EXCEPTION_IF_NULL(recv_node);
-  // SetRecvNodeAttr(recv_node);
+    // The id input, id is used to choose service.
+    auto fake_id_value = NewValueNode(fake_id_tensor);
+    MS_EXCEPTION_IF_NULL(fake_id_value);
+    fake_id_value->set_abstract(fake_id_tensor->ToAbstract());
 
-  return recv_node;
+    // 3. Create a RpcRecv node.
+    std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
+    recv_inputs.push_back(fake_indices_value);
+    recv_inputs.push_back(fake_update_values_value);
+    recv_inputs.push_back(fake_id_value);
+    MS_EXCEPTION_IF_NULL(root_graph_);
+    CNodePtr recv_node = root_graph_->NewCNode(recv_inputs);
+    MS_EXCEPTION_IF_NULL(recv_node);
+    SetRecvNodeAttr(recv_node);
+
+    return recv_node;
+  }
 }
 
 bool PsEmbeddingCacheInserter::ConstructEmbeddingCacheServicesSubGraphs(
@@ -483,7 +515,7 @@ bool PsEmbeddingCacheInserter::ConstructEmbeddingCacheGraph() const {
   return true;
 }
 
-void PsEmbeddingCacheInserter::SetAttrForAllNodes()const {
+void PsEmbeddingCacheInserter::SetAttrForAllNodes() const {
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(root_graph_->get_return());
   (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);

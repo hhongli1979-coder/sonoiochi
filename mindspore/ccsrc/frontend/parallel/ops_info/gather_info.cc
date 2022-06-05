@@ -28,6 +28,8 @@
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "utils/ms_context.h"
+#include "ps/ps_context.h"
+#include "distributed/embedding_cache/embedding_cache_utils.h"
 #endif
 
 namespace mindspore {
@@ -715,7 +717,11 @@ Status GatherInfo::InferBias() {
     }
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
-      bias_ = static_cast<int64_t>(ps::PsCacheManager::GetInstance().cache_indices_lower_bound());
+      if (ps::PSContext::instance()->enable_distributed_mindrt()) {
+        bias_ = static_cast<int64_t>(embedding_cache_table_manager.cache_indices_lower_bound());
+      } else {
+        bias_ = static_cast<int64_t>(ps::PsCacheManager::GetInstance().cache_indices_lower_bound());
+      }
       return SUCCESS;
     }
 #endif

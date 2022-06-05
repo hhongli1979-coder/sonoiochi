@@ -353,6 +353,48 @@ void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
     }
   }
 }
+
+std::pair<bool, std::shared_ptr<std::mutex>> CheckStreamMutexExist(
+  const void *stream, const mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> &mtxs_for_streams,
+  std::shared_mutex *shd_mtx) {
+  MS_EXCEPTION_IF_NULL(stream);
+  MS_EXCEPTION_IF_NULL(shd_mtx);
+  std::shared_lock<std::shared_mutex> shd_lock(*shd_mtx);
+  auto iter = mtxs_for_streams.find(stream);
+  if (iter != mtxs_for_streams.end()) {
+    return std::make_pair(true, iter->second);
+  }
+  return std::make_pair(false, nullptr);
+}
+
+std::shared_ptr<std::mutex> InsertStreamMutex(
+  const void *stream, mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> &mtxs_for_streams,
+  std::shared_mutex *shd_mtx) {
+  MS_EXCEPTION_IF_NULL(stream);
+  MS_EXCEPTION_IF_NULL(shd_mtx);
+  std::unique_lock<std::shared_mutex> unq_lock(*shd_mtx);
+  auto ret_pair = mtxs_for_streams.emplace(stream, std::make_shared<std::mutex>());
+
+  MS_EXCEPTION_IF_NULL(ret_pair.first->second);
+  return ret_pair.first->second;
+}
+
+std::lock_guard<std::mutex> LockLaunchKernel(const void *stream) {
+  MS_EXCEPTION_IF_NULL(stream);
+  static std::shared_mutex shd_mtx;
+  static mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> mtxs_for_streams;
+
+  std::shared_ptr<std::mutex> stream_mtx;
+  std::pair<bool, std::shared_ptr<std::mutex>> ret_pair = CheckStreamMutexExist(stream, mtxs_for_streams, &shd_mtx);
+  if (ret_pair.first) {
+    stream_mtx = ret_pair.second;
+  } else {
+    stream_mtx = InsertStreamMutex(stream, mtxs_for_streams, &shd_mtx);
+  }
+
+  MS_EXCEPTION_IF_NULL(stream_mtx);
+  return std::lock_guard<std::mutex>(*stream_mtx);
+}
 }  // namespace
 
 void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
@@ -455,17 +497,21 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
 #ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
+  auto stream = GetLaunchKernelStream(kernel);
+  MS_EXCEPTION_IF_NULL(stream);
 
   if (!profiler_inst->GetEnableFlag()) {
 #endif
-    std::lock_guard<std::mutex> locker(launch_mutex_);
+    // std::lock_guard<std::mutex> locker(launch_mutex_);
+    auto lock = LockLaunchKernel(stream);
     MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
-    ret = DoLaunchKernel(kernel, inputs, workspace, outputs);
+    ret = DoLaunchKernel(kernel, inputs, workspace, outputs, stream);
 #ifndef ENABLE_SECURITY
   } else {
-    std::lock_guard<std::mutex> locker(launch_mutex_);
+    // std::lock_guard<std::mutex> locker(launch_mutex_);
+    auto lock = LockLaunchKernel(stream);
     MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
-    ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
+    ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs, stream);
   }
 #endif
   if (!ret) {
@@ -486,8 +532,9 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
 #ifndef ENABLE_SECURITY
 bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
                                                  const std::vector<AddressPtr> &workspace,
-                                                 const std::vector<AddressPtr> &outputs) const {
+                                                 const std::vector<AddressPtr> &outputs, void *stream) const {
   MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(stream);
 
   auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(kernel->func_graph());
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -502,7 +549,7 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
   }
 
   profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), streams_.front());
-  bool ret = DoLaunchKernel(kernel, inputs, workspace, outputs);
+  bool ret = DoLaunchKernel(kernel, inputs, workspace, outputs, stream);
   profiler_inst->OpDataProducerEnd();
   profiler_inst->RecordFrameWorkInfo(kernel);
 
@@ -516,9 +563,47 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
   return ret;
 }
 #endif
-bool GPUDeviceContext::DoLaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                                      const std::vector<AddressPtr> &workspace,
-                                      const std::vector<AddressPtr> &outputs) const {
+
+// std::lock_guard<std::mutex> GPUDeviceContext::LockLaunchKernel(const void *stream) const {
+//   MS_EXCEPTION_IF_NULL(stream);
+//   static std::shared_mutex mtx_;
+//   // static std::mutex mtx_;
+//   static mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> mtxs_for_streams_;
+//   std::shared_ptr<std::mutex> stream_mtx;
+//   {
+//     std::shared_lock<std::shared_mutex> shd_lock(mtx_);
+//     auto iter = mtxs_for_streams_.find(stream);
+//     if (iter != mtxs_for_streams_.end()) {
+//       stream_mtx = iter->second()
+//     } else {
+//       shd_lock.unlock();
+//       std::unique_lock<std::shared_mutex> unq_lock(mtx_);
+//       stream_mtx = std::make_shared<std::mutex>();
+//       mtxs_for_streams_.emplace(stream, stream_mtx);
+//     }
+//   }
+//   return std::lock_guard<std::mutex>(*stream_mtx);
+// }
+
+// std::lock_guard<std::mutex> GPUDeviceContext::LockLaunchKernel(const void *stream) const {
+//   MS_EXCEPTION_IF_NULL(stream);
+//   static std::mutex mtx_;
+//   static mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> mtxs_for_streams_;
+//   std::shared_ptr<std::mutex> stream_mtx;
+//   {
+//     std::lock_guard<std::mutex> lock(mtx_);
+//     auto iter = mtxs_for_streams_.find(stream);
+//     if (iter != mtxs_for_streams_.end()) {
+//       stream_mtx = iter->second()
+//     } else {
+//       stream_mtx = std::make_shared<std::mutex>();
+//       mtxs_for_streams_.emplace(stream, stream_mtx);
+//     }
+//   }
+//   return std::lock_guard<std::mutex>(*stream_mtx);
+// }
+
+void *GPUDeviceContext::GetLaunchKernelStream(const CNodePtr &kernel) const {
   void *stream = nullptr;
   if (common::AnfAlgo::HasNodeAttr(kAttrStream, kernel)) {
     auto stream_id = common::AnfAlgo::GetNodeAttr<size_t>(kernel, kAttrStream);
@@ -530,6 +615,25 @@ bool GPUDeviceContext::DoLaunchKernel(const CNodePtr &kernel, const std::vector<
   } else {
     stream = streams_.front();
   }
+
+  MS_EXCEPTION_IF_NULL(stream);
+  return stream;
+}
+
+bool GPUDeviceContext::DoLaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
+                                      const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                                      void *stream) const {
+  // void *stream = nullptr;
+  // if (common::AnfAlgo::HasNodeAttr(kAttrStream, kernel)) {
+  //   auto stream_id = common::AnfAlgo::GetNodeAttr<size_t>(kernel, kAttrStream);
+  //   auto iter = stream_ids_.find(stream_id);
+  //   if (iter == stream_ids_.end()) {
+  //     MS_LOG(EXCEPTION) << "Can not find stream for stream id: " << stream_id;
+  //   }
+  //   stream = iter->second;
+  // } else {
+  //   stream = streams_.front();
+  // }
 
   MS_EXCEPTION_IF_NULL(stream);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);

@@ -210,6 +210,8 @@ class Parameter(Tensor_):
         self._cast_type = None
         self._unique = False
         self.is_in_parallel = _is_in_parallel_mode()
+        logger.warning("lzylog param name:"+str(name) +",  self.is_in_parallel: "+str(self.is_in_parallel))
+
         self._pipeline_stage_list = []
         if isinstance(default_input, (Tensor_, Tensor)):
             Tensor_.__init__(self, default_input.dtype, default_input.shape)
@@ -676,6 +678,10 @@ class Parameter(Tensor_):
             Parameter, the `Parameter` after initializing data. If current `Parameter` was already initialized before,
             returns the same initialized `Parameter`.
         """
+
+        logger.warning("lzylog param name 1 : " +str(self.name))
+        logger.warning("lzylog self.is_in_parallel 1: "+str(self.is_in_parallel))
+        logger.warning("lzylog self.is_in_parallel_mode 1: "+str(self.is_in_parallel))
         if self.is_default_input_init and self.is_in_parallel != _is_in_parallel_mode():
             raise RuntimeError("Must set or change parallel mode before any Tensor created.")
         if self.init_mode is None:
@@ -764,7 +770,7 @@ class ParameterTuple(tuple):
                 continue
 
             if _is_role_worker():
-                _clone_hash_table(x.name, x1.name)
+                _clone_hash_table(x.name, x.key, x1.name, x1.key)
                 _insert_accumu_init_info(x1.name, init_to_value(init))
         return ParameterTuple(new)
 

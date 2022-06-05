@@ -22,6 +22,8 @@
 #include <map>
 #include <memory>
 
+#include "ps/ps_context.h"
+
 namespace mindspore::parallel {
 namespace {
 std::map<std::string, std::vector<int64_t>> param_shapes;
@@ -143,6 +145,11 @@ bool ParallelContext::set_parallel_mode(const std::string &parallel_mode) {
     MS_LOG(INFO) << "Invalid parallel mode:" << parallel_mode;
     return false;
   }
+
+  // if (ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server()) {
+  //   return true;
+  // }
+
   parallel_mode_ = parallel_mode;
   return true;
 }

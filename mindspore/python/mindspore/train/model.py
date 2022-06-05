@@ -613,6 +613,7 @@ class Model:
         self._check_need_load_ckpt(cb_params, train_dataset.get_dataset_size(), sink_size)
 
         while self.epoch_iter < (epoch - initial_epoch):
+            logger.warning("lzylog begin epoch_: "+ str(self.epoch_iter))
             cb_params.cur_epoch_num = self.epoch_iter + 1 + initial_epoch
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
@@ -644,6 +645,7 @@ class Model:
                 cb_params.net_outputs = outputs
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
                 need_exec_callback_step_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+                logger.warning("lzylog begin exe step end callback")
                 if need_exec_callback_step_end:
                     list_callback.on_train_step_end(run_context)
 
@@ -654,6 +656,7 @@ class Model:
 
             valid_dataset, valid_frequency, valid_dataset_sink_mode = valid_infos
             if valid_dataset and self._should_eval(cb_params.cur_epoch_num, valid_frequency):
+                logger.warning("lzylog begin exe fit eval")
 
                 train_cur_step_num = cb_params.cur_step_num
                 train_batch_num = cb_params.batch_num
@@ -680,13 +683,16 @@ class Model:
 
             # In disaster recovery scenarios, need not to execute callbacks if this epoch executes failed.
             need_exec_callback_epoch_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+            logger.warning("lzylog begin exe epoch end callback")
             if need_exec_callback_epoch_end:
                 list_callback.on_train_epoch_end(run_context)
+            logger.warning("lzylog finish exe epoch end callback")
             if "metrics" in cb_params:
                 cb_params.pop("metrics")
 
             should_stop = run_context.get_stop_requested()
             if should_stop:
+                logger.warning("lzylog should_stop")
                 break
 
             need_reset_to_beginning = self.enable_recovery and _get_recovery_context("need_reset")\
@@ -699,7 +705,9 @@ class Model:
         dataset_helper.stop_send()
         dataset_helper.release()
 
+        logger.warning("lzylog begin exe train end callback")
         list_callback.on_train_end(run_context)
+        logger.warning("lzylog finish exe train end callback")
 
     def _check_enable_recovery(self):
         """
@@ -1204,6 +1212,7 @@ class Model:
 
         with _CallbackManager(callbacks) as list_callback:
             if dataset_sink_mode:
+                logger.warning("lzylog begin _eval_dataset_sink_process")
                 return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params)
             return self._eval_process(valid_dataset, list_callback, cb_params)
 
@@ -1228,18 +1237,27 @@ class Model:
         cb_params.dataset_sink_mode = True
         list_callback.on_eval_begin(run_context)
         list_callback.on_eval_epoch_begin(run_context)
+        logger.warning("lzylog begin eval _eval_dataset_sink_process")
+        cnt = 0
         for inputs in dataset_helper:
+            logger.warning("lzylog begin eval step : "+ str(cnt))
             cb_params.cur_step_num += 1
             list_callback.on_eval_step_begin(run_context)
             outputs = eval_network(*inputs)
             cb_params.net_outputs = outputs
+            logger.warning("lzylog begin eval on_eval_step_end")
             list_callback.on_eval_step_end(run_context)
+            logger.warning("lzylog end eval on_eval_step_end")
             self._update_metrics(outputs)
 
+        logger.warning("lzylog begin eval on_eval_epoch_end")
         list_callback.on_eval_epoch_end(run_context)
+        logger.warning("lzylog end eval on_eval_epoch_end")
         metrics = self._get_metrics()
         cb_params.metrics = metrics
+        logger.warning("lzylog begin eval on_eval_end")
         list_callback.on_eval_end(run_context)
+        logger.warning("lzylog end eval on_eval_end")
 
         return metrics
 
@@ -1343,7 +1361,9 @@ class Model:
 
         with _CallbackManager(callbacks) as list_callback:
             if dataset_sink_mode:
+                logger.warning("lzylog begin eval dataset_sink_mode")
                 eval_result = self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params)
+                logger.warning("lzylog end eval dataset_sink_mode")
             else:
                 eval_result = self._eval_process(valid_dataset, list_callback, cb_params)
 
@@ -1352,6 +1372,7 @@ class Model:
         if _is_ps_mode() and _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
+        logger.warning("lzylog finish eval")
         return eval_result
 
     def predict(self, *predict_data):

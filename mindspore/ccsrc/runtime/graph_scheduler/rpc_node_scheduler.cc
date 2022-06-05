@@ -211,5 +211,21 @@ ActorRouteTableProxyPtr RpcNodeScheduler::CreateRouteTableProxy() {
   }
   return actor_route_table_proxy;
 }
+
+RpcActorStatusUpdater &RpcActorStatusUpdater::GetInstance() {
+  static RpcActorStatusUpdater instance;
+  return instance;
+}
+
+void RpcActorStatusUpdater::set_rpc_actors(const RpcActorSetPtr &rpc_actors) { rpc_actors_ = rpc_actors; }
+
+void RpcActorStatusUpdater::UpdateMuxRpcActorStatus() {
+  if (is_embedding_cache_server()) {
+    for (auto &recv_actor : rpc_actors_->recv_actors_) {
+      MS_EXCEPTION_IF_NULL(recv_actor);
+      recv_actor->UpdateStatus();
+    }
+  }
+}
 }  // namespace runtime
 }  // namespace mindspore

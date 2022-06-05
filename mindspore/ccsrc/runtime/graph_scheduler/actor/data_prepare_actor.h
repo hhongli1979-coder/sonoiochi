@@ -113,6 +113,9 @@ class DataPrepareActor : public DebugAwareActor {
                                      const device::DeviceAddressPtr &host_tensor_address,
                                      const DeviceContext *device_context, OpContext<DeviceTensor> *context) const;
 
+  // Preprocess before prepare data for data prepare actor.
+  void PreprocessBeforePrepareData() const;
+
   const GraphCompilerInfo *graph_compiler_info_;
   GraphExecutionStrategy strategy_;
   GraphExecutionStrategy real_strategy_;

@@ -47,6 +47,9 @@ class RpcRecvKernelMod : public RpcKernelMod {
         MS_EXCEPTION_IF_NULL(inputs[i]->addr);
         int ret = memcpy_s(inputs[i]->addr, inputs[i]->size, remote_input_->Body().data() + real_data_offset_[i],
                            inputs[i]->size);
+        MS_LOG(WARNING) << "Lzylog input i:" << i << " val[0]: " << static_cast<int *>(inputs[i]->addr)[0];
+        MS_LOG(WARNING) << "lzylog recv input i:" << i << ", addr:"
+                        << reinterpret_cast<const int *>(remote_input_->Body().data() + real_data_offset_[i]);
         if (ret != 0) {
           MS_LOG(EXCEPTION) << "memcpy_s for recv output failed, ret code: " << ret;
         }

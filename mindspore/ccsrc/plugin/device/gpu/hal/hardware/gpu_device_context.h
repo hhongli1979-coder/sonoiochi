@@ -92,12 +92,17 @@ class GPUDeviceContext : public DeviceContext {
 #ifndef ENABLE_SECURITY
   // Launch a kernel and record the elapsed time end to end.
   bool LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                                 const std::vector<AddressPtr> &workspace,
-                                 const std::vector<AddressPtr> &outputs) const;
+                                 const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                                 void *stream) const;
 #endif
   // Launch a kernel by 'KernelMod' of the kernel.
   bool DoLaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                      const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const;
+                      const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                      void *stream) const;
+
+  void *GetLaunchKernelStream(const CNodePtr &kernel) const;
+
+  // std::lock_guard<std::mutex> LockLaunchKernel(const void *stream) const;
 
   // Really create a cuda stream.
   bool CreateStream(void **stream) const override;

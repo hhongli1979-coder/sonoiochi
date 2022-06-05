@@ -26,6 +26,10 @@
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
 #include "distributed/recovery/recovery_context.h"
+#include "runtime/graph_scheduler/actor/actor_common.h"
+#ifdef ENABLE_RPC_ACTOR
+#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
@@ -322,6 +326,7 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
   MS_EXCEPTION_IF_NULL(context);
+  PreprocessBeforePrepareData();
   MS_LOG(DEBUG) << "Data prepare actor(" << GetAID().Name() << ") prepares data.";
 
   real_strategy_ = real_strategy;
@@ -896,6 +901,17 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
     // directly set to the input control node, which may be a passthrough node. The device 'ptr_' is re-malloced and
     // device to device copy by input tensor address in data source process.
   }
+}
+
+void DataPrepareActor::PreprocessBeforePrepareData() const {
+  // Embedding Cache mode needs to record the number of global steps executed by the compute graph.
+  // The first step compute graph needs to wait for the Embedding cache prefetch cache to warm up to prevent the
+  // GetNext operator from timing out in the compute graph.
+  MS_LOG(WARNING) << "lzylog begin data prepare IncreaseGraphStep 1";
+#ifdef ENABLE_RPC_ACTOR
+  MS_LOG(WARNING) << "lzylog begin data prepare IncreaseGraphStep 2";
+  EmbeddingCacheScheduler::GetInstance().IncreaseGraphStep(GetAID());
+#endif
 }
 }  // namespace runtime
 }  // namespace mindspore

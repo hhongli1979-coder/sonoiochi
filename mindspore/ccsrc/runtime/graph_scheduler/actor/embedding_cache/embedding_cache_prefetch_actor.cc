@@ -21,7 +21,9 @@
 
 namespace mindspore {
 namespace runtime {
+using distributed::cluster::ClusterContext;
 using mindspore::session::KernelGraph;
+using ps::core::ActorAddress;
 
 // One and two dimensional shape placeholder.
 const ShapeVector kOneDimensionalShape = {1};
@@ -37,10 +39,19 @@ ParameterPtr NewParameter(const KernelGraphPtr &graph, TypePtr type, const Shape
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(type);
 
+  MS_LOG(WARNING) << "lzylog begin NewParameter";
   auto param = graph->NewParameter();
+  MS_LOG(WARNING) << "lzylog end NewParameter";
   MS_EXCEPTION_IF_NULL(param);
   auto abstract = std::make_shared<abstract::AbstractTensor>(type, shape);
   param->set_abstract(abstract);
+
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  std::vector<std::string> formats = {kOpFormat_DEFAULT};
+  std::vector<TypeId> types = {type->type_id()};
+  kernel_build_info_builder->SetOutputsFormat(formats);
+  kernel_build_info_builder->SetOutputsDeviceType(types);
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), param.get());
 
   auto mutable_inputs = graph->MutableInputs();
   MS_EXCEPTION_IF_NULL(mutable_inputs);
@@ -51,13 +62,15 @@ ParameterPtr NewParameter(const KernelGraphPtr &graph, TypePtr type, const Shape
 
 bool InferOpShape(const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel);
+  MS_LOG(WARNING) << "lzylog begin infer";
   opt::dynamic_shape::InferOp(kernel);
+  MS_LOG(WARNING) << "lzylog end infer";
   auto args = kernel::GetArgsFromCNode(kernel);
   MS_EXCEPTION_IF_NULL(args);
 
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  if (!kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+  if (kernel::KRET_OK != kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
     MS_LOG(ERROR) << "Kernel " << kernel->fullname_with_scope() << " resize failed.";
     return false;
   }
@@ -179,77 +192,35 @@ void EmbeddingCachePrefetchActor::Initialize() {
   }
 
   // Note: replace by new ps cache manager struct.
-  hash_tables_ = ps::ps_cache_instance.hash_tables();
-  device_cache_size_ = ps::ps_cache_instance.vocab_cache_size();
-  local_host_cache_size_ = ps::ps_cache_instance.host_vocab_cache_size();
+  hash_tables_ = embedding_cache_table_manager.hash_tables_;
+  device_cache_size_ = embedding_cache_table_manager.device_cache_size_;
+  local_host_cache_size_ = embedding_cache_table_manager.host_cache_size_;
 
-  embedding_device_cache_ = std::make_shared<EmbeddingDeviceCache>(batch_ids_num_, device_cache_size_);
+  vocab_size_ = embedding_cache_table_manager.vocab_size_;
+  embedding_device_cache_ = embedding_cache_table_manager.embedding_device_cache_;
   MS_EXCEPTION_IF_NULL(embedding_device_cache_);
-  embedding_host_cache_ = std::make_shared<EmbeddingHostCache>(batch_ids_num_, local_host_cache_size_);
+  embedding_host_cache_ = embedding_cache_table_manager.embedding_host_cache_;
   MS_EXCEPTION_IF_NULL(embedding_host_cache_);
 
-  AllocMemForHashTable();
-  SetLocalIdRank();
+  local_embedding_slice_bounds_ = embedding_cache_table_manager.local_embedding_slice_bounds_;
+  local_device_cache_bounds_ = embedding_cache_table_manager.local_device_cache_bounds_;
+
+  // lzylog
+  MS_LOG(WARNING) << "lzylog begin dump hash map";
+  embedding_cache_table_manager.DumpHashTables();  // lzylog
+
   GetRemoteEmbeddingSliceBound();
 
-  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 1";
+  // MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 1";
   BuildEmbeddingCacheLookupKernel();
-  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 2";
+  // MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 2";
   BuildEmbeddingCacheUpdateKernel();
-  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 3";
+  // MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 3";
 
   BuildRpcOperators();
-  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 4";
+  // MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 4";
   LinkRpcOperators();
-  MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 5";
-}
-
-void EmbeddingCachePrefetchActor::AllocMemForHashTable() {
-  MS_EXCEPTION_IF_NULL(device_context_);
-  size_t max_embedding_size = 0;
-  for (auto &item : hash_tables_) {
-    size_t embedding_size = item.second.embedding_size;
-    auto &device_address = item.second.device_address;
-    device_address.size = vocab_cache_size_ * embedding_size * sizeof(float);
-    auto addr = device_context_->AllocateMemory(device_address.size);
-    MS_EXCEPTION_IF_NULL(addr);
-    device_address.addr = addr;
-
-    auto &host_address = item.second.host_address;
-    auto host_hash_table_addr = std::make_unique<float[]>(host_vocab_cache_size_ * embedding_size);
-    MS_EXCEPTION_IF_NULL(host_hash_table_addr);
-    host_address = std::shared_ptr<float>(host_hash_table_addr.release(), std::default_delete<float[]>());
-    MS_EXCEPTION_IF_NULL(host_address);
-
-    max_embedding_size = (embedding_size > max_embedding_size) ? embedding_size : max_embedding_size;
-  }
-
-  MS_EXCEPTION_IF_NULL(embedding_device_cache_);
-  embedding_device_cache_->hash_swap_index_addr_ =
-    reinterpret_cast<int *>(device_context_->AllocateMemory(batch_ids_num_ * sizeof(int)));
-  MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_index_addr_);
-  embedding_device_cache_->hash_swap_value_addr_ =
-    reinterpret_cast<float *>(device_context_->AllocateMemory(max_embedding_size * batch_ids_num_ * sizeof(float)));
-  MS_EXCEPTION_IF_NULL(embedding_device_cache_->hash_swap_value_addr_);
-}
-
-void EmbeddingCachePrefetchActor::SetLocalIdRank() {
-  auto worker_num = PSContext::instance()->worker_num();
-  if (worker_num == 0) {
-    return;
-  }
-
-  auto local_shard_size = FloatToInt(std::ceil(SizeToFloat(vocab_size_) / worker_num));
-  local_embedding_slice_bounds_.first = local_shard_size * rank_id_;
-  local_embedding_slice_bounds_.second =
-    std::min(local_embedding_slice_bounds_.first + local_shard_size, SizeToInt(vocab_size_));
-  local_device_cache_bounds_.first = SizeToInt(vocab_cache_size_) * rank_id_;
-  local_device_cache_bounds_.second = local_device_cache_bounds_.first + SizeToInt(vocab_cache_size_);
-  MS_LOG(INFO) << "Worker num:" << worker_num << ", rank id:" << rank_id_
-               << ", id begin:" << local_embedding_slice_bounds_.first
-               << ", id end:" << local_embedding_slice_bounds_.second
-               << ", cache indices begin: " << local_device_cache_bounds_.first
-               << ", cache indices end: " << local_device_cache_bounds_.second;
+  // MS_LOG(WARNING) << "lzylog begin EmbeddingCache actor initialize 5";
 }
 
 void EmbeddingCachePrefetchActor::Finalize() {
@@ -261,6 +232,9 @@ void EmbeddingCachePrefetchActor::Finalize() {
 
 void EmbeddingCachePrefetchActor::BuildEmbeddingCacheLookupKernel() {
   auto graph = std::make_shared<KernelGraph>();
+  MS_EXCEPTION_IF_NULL(graph);
+  graph->set_graph_id((std::numeric_limits<uint32_t>::max)());
+  embedding_cache_graphs_.push_back(graph);
 
   // 1. Create parameter nodes which are inputs of embedding cache look up kernel(operator name: 'Gather').
   ParameterPtr input_param = NewParameter(graph, kFloat32, kTwoDimensionalShape);
@@ -268,9 +242,26 @@ void EmbeddingCachePrefetchActor::BuildEmbeddingCacheLookupKernel() {
 
   // 2. Create a CNode for operator Gather.
   PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kGatherV2OpName);
+
+  auto axis_tensor = std::make_shared<tensor::Tensor>(static_cast<int64_t>(0), kInt32);
+  auto axis_value_node = NewValueNode(axis_tensor);
+  axis_value_node->set_abstract(axis_tensor->ToAbstract());
+
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  std::vector<std::string> formats = {kOpFormat_DEFAULT};
+  std::vector<TypeId> types = {kInt32->type_id()};
+  kernel_build_info_builder->SetOutputsFormat(formats);
+  kernel_build_info_builder->SetOutputsDeviceType(types);
+
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  axis_value_node->set_kernel_info(kernel_info);
+
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), axis_value_node.get());
+
   emb_lookup_primitive->set_attr(kAttrAxis, MakeValue<int64_t>(0));
-  emb_lookup_primitive->set_attr(kAttrInputIsDynamicShape, MakeValue(true));
-  emb_lookup_primitive->set_attr(kAttrOutputIsDynamicShape, MakeValue(true));
+  // emb_lookup_primitive->set_attr(kAttrInputIsDynamicShape, MakeValue(true));
+  // emb_lookup_primitive->set_attr(kAttrOutputIsDynamicShape, MakeValue(true));
   emb_lookup_primitive->set_attr(kAttrStream, MakeValue(stream_id_));
 
   std::vector<AnfNodePtr> emb_lookup_input_nodes{NewValueNode(emb_lookup_primitive), input_param, input_indices};
@@ -281,16 +272,25 @@ void EmbeddingCachePrefetchActor::BuildEmbeddingCacheLookupKernel() {
 
   // 3. Kernel build process.
   MS_EXCEPTION_IF_NULL(device_context_);
+  MS_LOG(WARNING) << "lzylog begin create gather ";
   device_context_->CreateKernel({embedding_cache_lookup_node_});
+  MS_LOG(WARNING) << "lzylog end create gather ";
 }
 
 void EmbeddingCachePrefetchActor::BuildEmbeddingCacheUpdateKernel() {
   auto graph = std::make_shared<KernelGraph>();
+  MS_EXCEPTION_IF_NULL(graph);
+  graph->set_graph_id((std::numeric_limits<uint32_t>::max)());
+  embedding_cache_graphs_.push_back(graph);
 
   // 1. Create parameter nodes which are inputs of embedding cache update kernel(operator name: 'ScatterUpdate').
+  // MS_LOG(WARNING) << "lzylog NewParameter for scatter update 1";
   ParameterPtr input_param = NewParameter(graph, kFloat32, kTwoDimensionalShape);
+  // MS_LOG(WARNING) << "lzylog NewParameter for scatter update 2";
   ParameterPtr input_indices = NewParameter(graph, kInt32, kOneDimensionalShape);
+  // MS_LOG(WARNING) << "lzylog NewParameter for scatter update 3";
   ParameterPtr update_values = NewParameter(graph, kFloat32, kTwoDimensionalShape);
+  // MS_LOG(WARNING) << "lzylog NewParameter for scatter update 4";
 
   // 2. Create a CNode for operator ScatterUpdate.
   PrimitivePtr embedding_cache_update_primitive = std::make_shared<Primitive>(kScatterUpdateOpName);
@@ -376,11 +376,13 @@ bool EmbeddingCachePrefetchActor::UpdateDeviceCache(void *indices, void *update_
   auto update_values_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, update_values_shape);
   update_values_node->set_abstract(update_values_abstract);
 
+  MS_LOG(WARNING) << "lzylog begin infer op shape for scatter update";
   // 2. Infer shape for embedding cache update kernel(operator name: 'ScatterUpdate') which is dynamic shape kernel.
   if (!InferOpShape(embedding_cache_update_node_)) {
     MS_LOG(ERROR) << "Infer operator shape failed, op name: " << embedding_cache_update_node_->fullname_with_scope();
     return false;
   }
+  MS_LOG(WARNING) << "lzylog end infer op shape for scatter update";
 
   // 3. Do update cache on device.
   AddressPtrList kernel_inputs = {
@@ -390,12 +392,14 @@ bool EmbeddingCachePrefetchActor::UpdateDeviceCache(void *indices, void *update_
   AddressPtrList kernel_outputs = {
     std::make_shared<Address>(embedding_cache, cache_size * embedding_size * sizeof(float))};
 
+  MS_LOG(WARNING) << "lzylog begin LaunchKernel for scatter update";
   MS_ERROR_IF_NULL(device_context_);
   auto ret = device_context_->LaunchKernel(embedding_cache_update_node_, kernel_inputs, {}, kernel_outputs);
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_update_node_->fullname_with_scope() << " failed.";
     return false;
   }
+  MS_LOG(WARNING) << "lzylog end LaunchKernel for scatter update";
   return true;
 }
 
@@ -425,13 +429,23 @@ void EmbeddingCachePrefetchActor::WaitDataChannelInit() {
   MS_LOG(INFO) << "End wait embedding cache data channel init.";
 }
 
-bool EmbeddingCachePrefetchActor::WaitInitParametersOnServer() {
+bool EmbeddingCachePrefetchActor::WaitInitParametersOnRemote() {
+  std::unique_lock<std::mutex> locker(data_mutex_);
   // Note: cha yi ci biao
+
+  finish_init_parameter_server_ = true;
+  data_parser_.notify_one();
+  return true;
 }
 
 void EmbeddingCachePrefetchActor::Run() {
   running_ = true;
-  if (!WaitInitParametersOnServer()) {
+  // Bind device to current thread to gain device control privileges
+  MS_EXCEPTION_IF_NULL(device_context_);
+  device_context_->BindDeviceToCurrentThread();
+
+  if (!WaitInitParametersOnRemote()) {
+    MS_LOG(EXCEPTION) << "Wait init parameters on remote failed.";
   }
 
   // Note:Need to wait data channel ready.
@@ -459,6 +473,7 @@ bool EmbeddingCachePrefetchActor::PrefetchCache() {
     return true;
   }
 
+  MS_LOG(WARNING) << "lzylog begin Prefetch cache , data step : " << (data_step_ + 1);
   RETURN_IF_FALSE_WITH_LOG(IncreaseStep(), "Increase step failed.");
   auto data_size = PsDataPrefetch::GetInstance().data_size(channel_name_);
   if (data_size == 0) {
@@ -483,8 +498,10 @@ bool EmbeddingCachePrefetchActor::PrefetchCache() {
     return false;
   }
 
+  MS_LOG(WARNING) << "lzylog begin Update cache";
   // 3. If the device cache does not reach 100% hit rate, the cache needs to be updated.
   RETURN_IF_FALSE_WITH_LOG(UpdateCache(), "Update local cache failed.");
+  MS_LOG(WARNING) << "lzylog end Update cache";
 
   // 4. Replace the batch_ids by hash index for GetNext operator to get hash index as input.
   size_t dest_len = data_size;
@@ -493,6 +510,7 @@ bool EmbeddingCachePrefetchActor::PrefetchCache() {
     MS_LOG(ERROR) << "Memcpy hash index failed, errno[" << ret << "]";
     return false;
   }
+  MS_LOG(WARNING) << "lzylog finish parse data, begin finalize data";
   RETURN_IF_FALSE_WITH_LOG(PsDataPrefetch::GetInstance().FinalizeData(channel_name_), "Finalize data failed.");
   return true;
 }
@@ -513,6 +531,7 @@ bool EmbeddingCachePrefetchActor::IncreaseStep() {
 }
 
 void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_name) {
+  MS_LOG(WARNING) << "lzylog IncreaseGraphStep for channel: " << channel_name;
   if (!running_) {
     MS_LOG(EXCEPTION) << "PS embedding cache data processing thread isn't running.";
   }
@@ -522,7 +541,7 @@ void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_n
   if (graph_step_ == 0) {
     MS_LOG(INFO) << "Graph running waiting embedding table init begin:" << finish_init_parameter_server_;
     std::unique_lock<std::mutex> locker(data_mutex_);
-    data_prase_.wait(locker, [this] { return ((finish_init_parameter_server_ == true) || (running_ == false)); });
+    data_parser_.wait(locker, [this] { return ((finish_init_parameter_server_ == true) || (running_ == false)); });
     if (!running_) {
       MS_LOG(EXCEPTION) << "PS embedding cache data processing thread isn't running.";
     }
@@ -533,7 +552,7 @@ void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_n
   if (!PsDataPrefetch::GetInstance().TryWakeChannel(channel_name)) {
     MS_LOG(EXCEPTION) << "TryWakeChannel failed, channel name: " << channel_name;
   }
-  data_prase_.notify_one();
+  data_parser_.notify_one();
 }
 
 bool EmbeddingCachePrefetchActor::CountCacheMissIds(const int *batch_ids, const size_t batch_ids_num, int *hash_index) {
@@ -819,10 +838,15 @@ bool EmbeddingCachePrefetchActor::WaitGraphRun() {
 bool EmbeddingCachePrefetchActor::UpdateCache() {
   for (const auto &item : hash_tables_) {
     auto hash_info = item.second;
+    MS_LOG(WARNING) << "lzylog begin PushCacheFromLocalHostToRemote";
     RETURN_IF_FALSE_WITH_LOG(PushCacheFromLocalHostToRemote(hash_info), "Push cache from local host to remote failed.");
+    MS_LOG(WARNING) << "lzylog begin PushCacheFromDeviceToLocalHost";
     RETURN_IF_FALSE_WITH_LOG(PushCacheFromDeviceToLocalHost(hash_info), "Push cache from device to local host failed.");
+    MS_LOG(WARNING) << "lzylog begin PullCacheFromRemoteToLocalHost";
     RETURN_IF_FALSE_WITH_LOG(PullCacheFromRemoteToLocalHost(hash_info), "Pull cache from remote to local host failed.");
+    MS_LOG(WARNING) << "lzylog begin PullCacheFromLocalHostToDevice";
     RETURN_IF_FALSE_WITH_LOG(PullCacheFromLocalHostToDevice(hash_info), "Pull cache from local host to device failed.");
+    MS_LOG(WARNING) << "lzylog end PullCacheFromLocalHostToDevice";
   }
   return true;
 }
@@ -947,6 +971,10 @@ bool EmbeddingCachePrefetchActor::PullCacheFromLocalHostToDevice(const HashTable
                                                 host_cache_host_to_device_index, swap_out_data.get()),
                            "Lookup local host cache failed.");
 
+  MS_LOG(WARNING) << "lzylog hash_swap_value_addr_: " << embedding_device_cache_->hash_swap_value_addr_
+                  << ", swap_out_data.get(): " << (void *)swap_out_data.get()
+                  << ", copy size: " << swap_indices_size * embedding_size * sizeof(float)
+                  << ", embedding size: " << embedding_size;
   RETURN_IF_FALSE_WITH_LOG(
     MemcpyHostToDeviceAsync(embedding_device_cache_->hash_swap_value_addr_, swap_out_data.get(),
                             swap_indices_size * embedding_size * sizeof(float), device_context_, stream_id_),
@@ -956,12 +984,15 @@ bool EmbeddingCachePrefetchActor::PullCacheFromLocalHostToDevice(const HashTable
                             swap_indices_size * sizeof(int), device_context_, stream_id_),
     "Memcpy host to device asynchronously failed.");
 
+  MS_LOG(WARNING) << "lzylog begin launch UpdateDeviceCache";
   RETURN_IF_FALSE_WITH_LOG(
     UpdateDeviceCache(embedding_device_cache_->hash_swap_index_addr_, embedding_device_cache_->hash_swap_value_addr_,
                       swap_indices_size, cache_vocab_size, embedding_size, hash_table_addr),
     "Update device embedding cache failed.");
+  MS_LOG(WARNING) << "lzylog end launch UpdateDeviceCache";
   MS_ERROR_IF_NULL(device_context_);
   RETURN_IF_FALSE_WITH_LOG(device_context_->SyncStream(stream_id_), "Synchronize stream failed.");
+  MS_LOG(WARNING) << "lzylog end sync stream for UpdateDeviceCache";
   return true;
 }
 
@@ -1193,6 +1224,8 @@ void EmbeddingCachePrefetchActor::GetRemoteEmbeddingSliceBound() {
       end = begin + remote_embedding_slice_sizes[i] - 1;
     }
     remote_embedding_slice_bounds_.emplace_back(begin, end);
+    MS_LOG(WARNING) << "lzylog remote_embedding_slice_bounds_.first: " << begin
+                    << ", lzylog remote_embedding_slice_bounds_.second: " << end;
   }
 }
 
@@ -1256,7 +1289,6 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
                                                size_t server_rank_id, size_t embedding_dim, const void *keys,
                                                size_t keys_len, const void *values, size_t values_len) {
   MS_ERROR_IF_NULL(keys);
-  MS_ERROR_IF_NULL(values);
   // Find sender corresponding to cache operation and parameter key.
   auto iter = rpc_operators_.find(cache_operation);
   if (iter == rpc_operators_.end()) {
@@ -1268,14 +1300,35 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
   MS_ERROR_IF_NULL(sender);
 
   int64_t ids_num = SizeToLong(keys_len / sizeof(int));
-  std::vector<ShapeVector> shapes = {{ids_num}, {ids_num, SizeToLong(embedding_dim)}, {1}};
-  std::vector<TypeId> data_types = {kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeInt64};
+  ShapeVector ids_shape = {ids_num};
+  ShapeVector values_shape;
+  float fake_value = 0.0;
+
+  if (values == nullptr && values_len == 0) {
+    values_shape = {1, 1};
+    values = &fake_value;
+    values_len = sizeof(fake_value);
+  } else {
+    MS_EXCEPTION_IF_ZERO("embedding_dim", embedding_dim);
+    int64_t embed_vec_num = SizeToLong(values_len / sizeof(float) / embedding_dim);
+    if (embed_vec_num != ids_num) {
+      MS_LOG(EXCEPTION) << "The embedding vector number[" << embed_vec_num << "] shouled be equal to ids number["
+                        << ids_num << "] which will be send to remote.";
+    }
+    values_shape = {embed_vec_num, SizeToLong(embedding_dim)};
+  }
+
+  std::vector<ShapeVector> shapes = {{ids_num}, values_shape, {static_cast<int64_t>(1)}};
+  std::vector<TypeId> data_types = {kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeInt32};
 
   int32_t service_id = GetCacheOpsServiceId(cache_operation, param_key);
+  MS_LOG(WARNING) << "lzylog service id: " << service_id;
   AddressPtrList data_list = {std::make_shared<Address>(const_cast<void *>(keys), keys_len),
                               std::make_shared<Address>(const_cast<void *>(values), values_len),
                               std::make_shared<Address>(&service_id, sizeof(int32_t))};
 
+  MS_LOG(WARNING) << "lzylog send to server[" << server_rank_id << "], op[" << cache_operation << "], param_key["
+                  << param_key << "], service id[" << service_id << "].";
   // Send data.
   return sender->Send(shapes, data_types, data_list);
 }
@@ -1424,6 +1477,7 @@ void EmbeddingCachePrefetchActor::LinkRpcOperators() {
 bool Sender::Send(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
                   const AddressPtrList &data_list) const {
   MS_ERROR_IF_NULL(receiver_);
+  MS_LOG(WARNING) << "lzylog sender from url: " << receiver_->get_url() << ", to url: " << server_url_;
   auto message = BuildRpcMessage(shapes, data_types, data_list, receiver_->get_url(), server_url_);
   MS_ERROR_IF_NULL(message);
   MS_ERROR_IF_NULL(client_);
@@ -1459,6 +1513,7 @@ bool Sender::ConnectServer() {
 
   MS_LOG(INFO) << "Successfully connect to server " << server_url_
                << ", inter process edge name: " << inter_process_edge_;
+  MS_LOG(WARNING) << "lzylog this send ererer actor addr: " << (void *)this;
   return true;
 }
 
@@ -1490,6 +1545,11 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
     ds_pb_msg.set_type_id(type_id);
     *ds_pb_msg.mutable_shape_vector() = {shape.begin(), shape.end()};
     std::string ds_pb_msg_str = ds_pb_msg.SerializeAsString();
+    MS_LOG(WARNING) << "lzylog send input i: " << i << ", pb_msg_size: " << ds_pb_msg_str.size();
+    MS_LOG(WARNING) << "lzylog send input i: " << i << ", shape: " << shape;
+    MS_LOG(WARNING) << "lzylog send input i: " << i << ", type: " << TypeIdToType(type_id)->ToString();
+    MS_LOG(WARNING) << "lzylog send input i:" << i << ", real_data_size:" << data->size;
+    MS_LOG(WARNING) << "lzylog send input i:" << i << ", val[0]:" << static_cast<int *>(data->addr)[0];
 
     // Message format:
     // |RPC_DYNAMIC_SHAPE_DATA | dynamic shape PB data size |---dynamic shape PB data----|---real data----|
@@ -1515,7 +1575,9 @@ Receiver::~Receiver() {
 }
 
 std::unique_ptr<std::vector<char>> Receiver::Receive() {
+  MS_LOG(WARNING) << "lzylog run into Receive worker receiver";
   std::unique_lock<std::mutex> locker(received_msg_mtx_);
+  MS_LOG(WARNING) << "lzylog begin Receive in worker receiver";
   // The maximum time(300 seconds) to wait to receive message.
   const int64_t longest_time_to_wait = 300;
   received_msg_cv_.wait_for(locker, std::chrono::seconds(longest_time_to_wait),
@@ -1524,6 +1586,7 @@ std::unique_ptr<std::vector<char>> Receiver::Receive() {
   std::unique_ptr<std::vector<char>> output = std::move(received_buffer_);
   MS_EXCEPTION_IF_NULL(output);
   received_msg_ = false;
+  MS_LOG(WARNING) << "lzylog end Receive in worker receiver";
   return output;
 }
 
@@ -1541,6 +1604,7 @@ bool Receiver::StartServer() {
   // 2. Set the message handler of the server.
   server_->SetMessageHandler(std::bind(&Receiver::HandleMessage, this, std::placeholders::_1));
 
+  MS_LOG(WARNING) << "lzylog this receiver ererer actor addr: " << (void *)this;
   // 3. Register the server address to route table. The server should not be connected before this step is done.
   MS_LOG(INFO) << "Start server for receiver. Server address: " << server_url
                << ", inter process edge name: " << inter_process_edge_;
@@ -1611,6 +1675,7 @@ bool Receiver::ParseDynamicShapeData(const char *msg_body, size_t msg_len,
 }
 
 MessageBase *Receiver::HandleMessage(MessageBase *const msg) {
+  MS_LOG(WARNING) << "lzylog begin handle msg in worker receiver";
   if (msg == nullptr) {
     MS_LOG(WARNING) << "Received message pointer is nullptr";
     return distributed::rpc::NULL_MSG;
@@ -1638,6 +1703,7 @@ MessageBase *Receiver::HandleMessage(MessageBase *const msg) {
   received_msg_cv_.notify_one();
 
   delete msg;
+  MS_LOG(WARNING) << "lzylog end handle msg in worker receiver";
   return distributed::rpc::NULL_MSG;
 }
 }  // namespace runtime

@@ -27,6 +27,7 @@
 #include "runtime/device/stream_synchronizer.h"
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#include "runtime/graph_scheduler/rpc_node_scheduler.h"
 
 namespace mindspore {
 namespace runtime {
@@ -102,6 +103,7 @@ void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {
     ActorDispatcher::Send(entrance_aid, &EntranceActor::ClearDataOnStepEnd, from_aid, context);
   }
 
+  RpcActorStatusUpdater::GetInstance().UpdateMuxRpcActorStatus();
   // The LoopCountActor exits.
   if (current_count_ == loop_count_) {
     current_count_ = 0;

@@ -22,6 +22,11 @@ namespace ps {
 const size_t kTimeoutLoopCount = 40;
 const int64_t kLongestTimeToWait = 30;
 
+PsDataPrefetch &PsDataPrefetch::GetInstance() {
+  static PsDataPrefetch instance;
+  return instance;
+}
+
 void PsDataPrefetch::CreateDataChannel(const std::string &channel_name, size_t step_num) {
   if (cache_enable_ == false) {
     return;
@@ -67,6 +72,7 @@ bool PsDataPrefetch::PrefetchData(const std::string &channel_name, void *data, c
   auto channel = ps_data_channel(channel_name);
   MS_ERROR_IF_NULL(channel);
   channel->set_data(data, data_size);
+  MS_LOG(WARNING) << "lzylog begin into prefetch data";
   std::unique_lock<std::mutex> locker(data_mutex_);
   data_ready_ = true;
   data_process_.notify_one();
@@ -74,9 +80,11 @@ bool PsDataPrefetch::PrefetchData(const std::string &channel_name, void *data, c
     return true;
   }
 
+  MS_LOG(WARNING) << "lzylog begin wait in prefetch data";
   for (size_t i = 0; i < kTimeoutLoopCount; ++i) {
     if (data_prefetch_.wait_for(locker, std::chrono::seconds(kLongestTimeToWait),
                                 [this] { return data_ready_ == false || need_wait_ == false; })) {
+      MS_LOG(WARNING) << "lzylog finish wait in prefetch data";
       return true;
     } else {
       MS_LOG(INFO) << "Waiting for ps data process, channel name:" << channel_name << "...(" << i << " / "
@@ -94,16 +102,19 @@ bool PsDataPrefetch::FinalizeData(const std::string &channel_name) {
   auto channel = ps_data_channel(channel_name);
   MS_ERROR_IF_NULL(channel);
   channel->ResetData();
+  MS_LOG(WARNING) << "lzylog begin Finalize data";
   std::unique_lock<std::mutex> locker(data_mutex_);
   data_ready_ = false;
   data_prefetch_.notify_one();
   if (!need_wait_) {
     return true;
   }
+  MS_LOG(WARNING) << "lzylog begin wait in finalize data";
 
   for (size_t i = 0; i < kTimeoutLoopCount; ++i) {
     if (data_process_.wait_for(locker, std::chrono::seconds(kLongestTimeToWait),
                                [this] { return data_ready_ == true || need_wait_ == false; })) {
+      MS_LOG(WARNING) << "lzylog finish wait in finalize data";
       return true;
     } else {
       MS_LOG(INFO) << "Waiting for ps data prefetch, channel name:" << channel_name << "...(" << i << " / "

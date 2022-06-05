@@ -332,6 +332,8 @@ void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseU
       send_from = msg->from;
       FillMessageHeader(*msg, &send_msg_header);
 
+      // MS_LOG(WARNING) << "lzylog FillMessageHeader: from: " << send_from;
+      // MS_LOG(WARNING) << "lzylog FillMessageHeader: to: " << send_to;
       send_io_vec[index].iov_base = &send_msg_header;
       send_io_vec[index].iov_len = sizeof(send_msg_header);
       ++index;
@@ -404,13 +406,19 @@ void Connection::FillRecvMessage() {
   recv_from.resize(recvFromLen);
   msg->body.resize(recvBodyLen);
 
+  // lzylog
+  // const_cast<std::string &>(msg->to.Url()).resize(recvToLen);
+  // const_cast<std::string &>(msg->from.Url()).resize(recvFromLen);
+
   recv_io_vec[i].iov_base = const_cast<char *>(msg->name.data());
   recv_io_vec[i].iov_len = msg->name.size();
   ++i;
   recv_io_vec[i].iov_base = const_cast<char *>(recv_to.data());
+  // recv_io_vec[i].iov_base = const_cast<char *>(msg->to.Url().data());
   recv_io_vec[i].iov_len = recv_to.size();
   ++i;
   recv_io_vec[i].iov_base = const_cast<char *>(recv_from.data());
+  // recv_io_vec[i].iov_base = const_cast<char *>(msg->from.Url().data());
   recv_io_vec[i].iov_len = recv_from.size();
   ++i;
   recv_io_vec[i].iov_base = const_cast<char *>(msg->body.data());
@@ -421,6 +429,7 @@ void Connection::FillRecvMessage() {
   recv_kernel_msg.msg_iovlen = IntToSize(i);
   total_recv_len = msg->name.size() + recv_to.size() + recv_from.size() + msg->body.size();
 
+  // MS_LOG(WARNING) << "lzylog recv conn from: " << recv_from << ", to: " << recv_to;
   // There is no need to delete recv_message first because the recv_message has already been returned to the caller and
   // it's the caller's responsibility to release the received message after using it.
   recv_message = msg;
@@ -505,6 +514,14 @@ bool Connection::ParseMessage() {
     case State::kBody:
       recvLen = 0;
       retval = socket_operation->ReceiveMessage(this, &recv_kernel_msg, total_recv_len, &recvLen);
+      {
+        std::string from_name = recv_from.substr(0, recv_from.find('@'));
+        std::string from_url = recv_from.substr(recv_from.rfind('@') + 1);
+        std::string to_name = recv_to.substr(0, recv_to.find('@'));
+        std::string to_url = recv_to.substr(recv_to.rfind('@') + 1);
+        recv_message->from = AID(from_name, from_url);
+        recv_message->to = AID(to_name, to_url);
+      }
       if (recvLen != total_recv_len) {
         if (retval != IO_RW_OK) {
           state = ConnectionState::kDisconnecting;

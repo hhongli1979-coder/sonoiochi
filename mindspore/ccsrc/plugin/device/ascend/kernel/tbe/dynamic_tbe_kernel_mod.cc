@@ -77,10 +77,12 @@ int DynamicTbeKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
   if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(EXCEPTION) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
   }
+  MS_LOG(INFO) << "lzylog stub resize stub 1";
 
   // update output size after InferShape.
   // avoid atomic_clean memory violation, we need dynamic atomic_clean op.
   AscendKernelMod::UpdateOutputSizeList();
+  MS_LOG(INFO) << "lzylog stub resize stub 2";
 
   // compute tiling of atomic_clean op.
   device::tiling::OpTilingCalculateAdapter converter;
@@ -126,10 +128,13 @@ int DynamicTbeKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
   // start compute tiling
   optiling::utils::OpRunInfo op_run_info_v2(-1, true, 0);
   MS_LOG(INFO) << "Start compute tiling of: " << cnode->fullname_with_scope();
+
+  MS_LOG(INFO) << "lzylog stub resize stub 3: ge node != nullptr" << (ge_node != nullptr);
   auto ge_op = (ge_node != nullptr)
                  ? converter.GeNodeToGeOperatorAdapter(ge_node)
                  : converter.AnfNodeToGeOperatorAdapter(cnode, &ge_graph, depend_tensor_map, op_compile_info_);
   auto ret = optiling::OpParaCalculateV2(ge_op, op_run_info_v2);
+  MS_LOG(INFO) << "lzylog stub resize stub 4";
   if (ret != ::ge::GRAPH_SUCCESS) {
     MS_LOG(EXCEPTION) << "The node: " << cnode->fullname_with_scope() << " compute tiling failed!";
   }
@@ -144,6 +149,9 @@ int DynamicTbeKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
   workspace_size_list_.resize(workspace_size_list.size());
   std::transform(workspace_size_list.begin(), workspace_size_list.end(), workspace_size_list_.begin(),
                  [](int64_t size) { return static_cast<size_t>(size); });
+  MS_LOG(INFO) << "lzylog stub resize stub end";
+
+  // compute tiling of atomic_clean op.
   return 0;
 }
 

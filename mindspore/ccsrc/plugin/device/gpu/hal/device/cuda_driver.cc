@@ -94,6 +94,8 @@ bool CudaDriver::CopyHostMemToDeviceAsync(const DeviceMemPtr &dst, const void *s
                                           CudaDeviceStream stream) {
   auto ret = cudaMemcpyAsync(dst, src, size, cudaMemcpyHostToDevice, (cudaStream_t)stream);
   if (ret != cudaSuccess) {
+    MS_LOG(WARNING) << "lzylog host_to_device, device addr: " << dst << ", host addr : " << src
+                    << ", copy size: " << size;
     MS_LOG(ERROR) << "cudaMemcpyAsync failed, ret[" << static_cast<int>(ret) << "], " << cudaGetErrorString(ret);
     return false;
   }

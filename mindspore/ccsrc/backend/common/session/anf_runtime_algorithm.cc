@@ -417,6 +417,11 @@ std::string AnfRuntimeAlgorithm::GetOutputReshapeType(const AnfNodePtr &node, si
 
 TypeId AnfRuntimeAlgorithm::GetOutputDeviceDataType(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
+  if (node->isa<CNode>()) {
+    MS_LOG(INFO) << "lzylog GetOutputDeviceDataType for node :" << common::AnfAlgo::GetCNodeName(node);
+  } else {
+    MS_LOG(INFO) << "lzylog GetOutputDeviceDataType for node :" << node->fullname_with_scope();
+  }
   if (output_idx > common::AnfAlgo::GetOutputTensorNum(node)) {
     MS_LOG(EXCEPTION) << "The index [" << output_idx << "] is out of range of the node's output size [ "
                       << common::AnfAlgo::GetOutputTensorNum(node) << "#node [ " << node->DebugString() << "]"
@@ -433,6 +438,7 @@ TypeId AnfRuntimeAlgorithm::GetOutputDeviceDataType(const AnfNodePtr &node, size
   if (dtype == TypeId::kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "] has a invalid dtype" << trace::DumpSourceLines(node);
   }
+  MS_LOG(INFO) << "lzylog type id : " << dtype;
   return dtype;
 }
 
@@ -1309,10 +1315,13 @@ void AnfRuntimeAlgorithm::UpdateOutputAddrSize(device::KernelInfo *kernel_info, 
 void AnfRuntimeAlgorithm::UpdateInternalParameterShape(
   const std::map<size_t, std::vector<AnfNodeWeakPtr>> &internal_parameters, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_LOG(WARNING) << "lzylog begin UpdateInternalParameterShape for kernel: " << cnode->fullname_with_scope();
   for (auto &internal_parameter_iter : internal_parameters) {
     for (auto &internal_parameter_weakptr : internal_parameter_iter.second) {
       auto internal_parameter = internal_parameter_weakptr.lock();
       MS_EXCEPTION_IF_NULL(internal_parameter);
+      MS_LOG(INFO) << "lzylog param name: " << internal_parameter->fullname_with_scope()
+                   << ", shape: " << common::AnfAlgo::GetOutputInferShape(cnode, internal_parameter_iter.first);
       common::AnfAlgo::SetOutputInferTypeAndShape(
         {common::AnfAlgo::GetOutputInferDataType(cnode, internal_parameter_iter.first)},
         {common::AnfAlgo::GetOutputInferShape(cnode, internal_parameter_iter.first)}, internal_parameter.get());

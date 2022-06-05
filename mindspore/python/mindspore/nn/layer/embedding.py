@@ -27,6 +27,7 @@ from mindspore.parallel._utils import _get_parallel_mode, _get_full_batch
 from mindspore.parallel._ps_context import _get_ps_context, _enable_distributed_mindrt
 from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver
 from mindspore.parallel._ps_context import _insert_hash_table_size, _set_cache_enable, _set_rank_id
+from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore._checkparam import Rel
 from mindspore._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
@@ -248,7 +249,7 @@ class EmbeddingLookup(Cell):
             self._process_vocab_cache(slice_mode)
         self.embedding_size = validator.check_positive_int(embedding_size, 'embedding_size', self.cls_name)
         self.embedding_table = Parameter(initializer(param_init, [self.vocab_size, self.embedding_size]),
-                                         name='embedding_table')
+                                            name='embedding_table')
         parallel_mode = _get_parallel_mode()
         is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
         self.gather_revert = P.Gather()
@@ -309,7 +310,6 @@ class EmbeddingLookup(Cell):
         self.embedding_table.unique = self.forward_unique
         self.max_norm = max_norm
         if self.max_norm is not None:
-            logger.warning("lzylog self.max_norm is not none")
             self.max_norm = validator.check_positive_float(self.max_norm, 'max_norm', self.cls_name)
             self.max_norm = Tensor(self.max_norm, dtype=mstype.float32)
 
@@ -328,7 +328,10 @@ class EmbeddingLookup(Cell):
                 return
             parallel_mode = _get_parallel_mode()
             is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
-            if is_auto_parallel:
+            self.is_ps_server = _is_role_pserver() and _enable_distributed_mindrt()
+            if self.is_ps_server:
+                auto_parallel_context().set_parallel_mode(ParallelMode.STAND_ALONE)
+            if is_auto_parallel and _is_role_worker():
                 rank_size = get_group_size()
                 rank_id = get_rank()
                 full_batch = _get_full_batch()
@@ -345,20 +348,18 @@ class EmbeddingLookup(Cell):
 
     def _set_voacb_cache_enable_for_ps(self, vocab_cache_size, embedding_size, vocab_size, param_init):
         """PS embeddingLookup cache enable set."""
-        self.embedding_table.is_param_ps = True
         _set_cache_enable(True)
         if self.sparse:
             self.forward_unique = True
         param_key = _get_unique_parameter_key()
         if _is_role_worker():
+            self.embedding_table.is_param_ps = True
             self.embedding_table.cache_enable = True
             self.embedding_table.key = param_key
-            logger.warning("lzylog worker key: "+str(self.embedding_table.key))
-            _insert_hash_table_size(self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size)
+            _insert_hash_table_size(self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size, param_key)
 
         if  _enable_distributed_mindrt():
             self.rank_id = get_rank()
-            self.is_ps_server = _is_role_pserver()
             if self.is_ps_server:
                 self._slice_pserver_embeddings(param_init)
                 self._set_cache_enable_and_key_for_pserver(param_key)
@@ -403,33 +404,46 @@ class EmbeddingLookup(Cell):
             embedding_lookup.add_prim_attr('ms_role', 'MS_PSERVER')
             self.embedding_lookup_list.append(embedding_lookup)
 
-        self.embedding_table_param_tuple = ParameterTuple(self.embedding_table_list)
+        # self.embedding_table_param_tuple = ParameterTuple(self.embedding_table_list)
         # For now unique operation is not applied,
         # so we need to reduce the lookup results from different servers with AddN.
         self.reduce_lookup_result = P.AddN()
-
-    def _set_cache_enable_and_key_for_pserver(self, param_key):
-        '''
-        '''
-        logger.warning("lzylog server key: "+str(param_key))
-
-        self.embedding_table_list[self.rank_id].cache_enable = True
-        self.embedding_table_list[self.rank_id].key = param_key
 
     def _do_server_embedding_lookup(self, indices):
         '''
         Construct backbone for EmbeddingLookup operators on servers.
         '''
-        return self.embedding_lookup_list[self.rank_id](self.embedding_table_param_tuple[self.rank_id],
+        result_from_servers = []
+        for i in range(_get_ps_context("server_num")):
+            result = self.embedding_lookup_list[i](self.embedding_table_list[i],
+                                                   indices, self.embedding_offset[i])
+            result_from_servers.append(result)
+        final_result = self.reduce_lookup_result(result_from_servers)
+        return final_result
+
+    def _set_cache_enable_and_key_for_pserver(self, param_key):
+        '''
+        Set cache enable and parameter key for embedding table on parameter servers.
+        '''
+        # Parameter The Embedding Table on the Server side will be divided according to the number of servers.
+        # The divided Embedding Table will be used instead of the complete Embedding Table.
+        self.embedding_table = self.embedding_table_list[self.rank_id]
+        self.embedding_table.cache_enable = True
+        self.embedding_table.key = param_key
+
+    def _pserver_embedding_lookup(self, indices):
+        '''
+        Construct backbone for EmbeddingLookup operators on servers for embedding cache loopup.
+        '''
+        return self.embedding_lookup_list[self.rank_id](self.embedding_table,
                                                         indices, self.embedding_offset[self.rank_id])
 
 
     def construct(self, indices):
-        if self.is_ps_server:
-            out = self._do_server_embedding_lookup(indices)
-            # out = self.embeddinglookup(self.embedding_table, indices, 0)
-        elif self.target == "CPU":
+        if self.target == "CPU":
             out = self.embeddinglookup(self.embedding_table, indices, 0)
+        elif self.is_ps_server:
+            out = self._pserver_embedding_lookup(indices)
         else:
             if self.forward_unique:
                 shp = self.shape(indices) + (self.embedding_size,)

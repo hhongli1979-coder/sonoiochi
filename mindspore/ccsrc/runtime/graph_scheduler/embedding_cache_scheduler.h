@@ -20,10 +20,12 @@
 #include <memory>
 #include "utils/ms_utils.h"
 #include "backend/common/session/kernel_graph.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace runtime {
 class EmbeddingCachePrefetchActor;
+using device::DeviceContext;
 
 // EmbeddingCacheScheduler could be used to build, schedule and finalize embedding cache prefetch actor
 // to cache large embedding table of a large recommendation network model. The cache level is:
@@ -31,21 +33,21 @@ class EmbeddingCachePrefetchActor;
 // and Device Cache hit analysis and cache prefetching.
 class EmbeddingCacheScheduler {
  public:
-  EmbeddingCacheScheduler() = default;
-  ~EmbeddingCacheScheduler() = default;
-  DISABLE_COPY_AND_ASSIGN(EmbeddingCacheScheduler);
+  static EmbeddingCacheScheduler &GetInstance();
 
   // Build and initialize embedding cache prefetch actor and save it by embedding_cache_prefetch_actor_.
   void Initialize();
 
-  void ParseBatchIdsNum(const KernelGraphPtr &graph);
-  void AllocateEmbeddingCacheMemory(const KernelGraphPtr &graph);
+  void SetCachedParameterAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
+  void SetDataSetChannel(const std::string &actor_id, const std::vector<KernelGraphPtr> &graphs);
 
   // 1. Build network connection between local and remote cache for embedding cache prefetch actor.
   // 2. Schedule and Run embedding cache prefetch actor.
   // Since the embedding cache prefetch actor is spinning, and the actor is not in the actor set, start the actor in the
   // Schedule interface.
-  void Schedule() const;
+  void Schedule();
+  // Record the number of global steps executed by the compute graph.
+  void IncreaseGraphStep(const std::string &actor_id) const;
 
   // Synchronize latest embedding table in local cache to remote.
   void SyncEmbeddingTable() const;
@@ -54,13 +56,26 @@ class EmbeddingCacheScheduler {
   void Finalize();
 
  private:
+  EmbeddingCacheScheduler() = default;
+  ~EmbeddingCacheScheduler() = default;
+  DISABLE_COPY_AND_ASSIGN(EmbeddingCacheScheduler);
+
+  void AllocMemForEmbeddingCacheTable(const KernelGraphPtr &graph);
+  bool ParseBatchIdsNum(const KernelGraphPtr &graph, size_t *batch_ids_num) const;
+
   // Embedding cache prefetch actor.
   std::shared_ptr<EmbeddingCachePrefetchActor> embedding_cache_prefetch_actor_;
+
+  // The device interface.
+  DeviceContext *device_context_;
+  bool allocated_embed_cache_mem_{false};
 
   // The flag indicates whether the EmbeddingCacheScheduler is initialized.
   bool initialized_{false};
   bool scheduled_{false};
   bool finalized_{false};
+
+  mindspore::HashMap<std::string, std::string> data_prepare_aid_to_data_channel_;
 };
 }  // namespace runtime
 }  // namespace mindspore

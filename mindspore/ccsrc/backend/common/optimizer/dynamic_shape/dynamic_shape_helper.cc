@@ -105,6 +105,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     return;
   }
 
+  MS_LOG(INFO) << "lzylog  infer 1";
   depend_tensor_map->clear();
   auto &inputs = cnode->inputs();
   if (inputs.empty()) {
@@ -152,10 +153,16 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
         tuple_elements->set_value(out_tensor);
       }
     }
+    MS_LOG(INFO) << "lzylog  infer 2";
     common::AnfAlgo::AddArgList(&args_spec_list, real_input, real_input_index);
   }
+  for (const auto &item : args_spec_list) {                                  // lzylog
+    MS_LOG(WARNING) << "lzylog input param abstract: " << item->ToString();  // lzylog
+  }                                                                          // lzylog
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
   cnode->set_abstract(eval_result);
+  MS_LOG(INFO) << "lzylog  infer finish cpp infer for node: " << cnode->fullname_with_scope()
+               << ", abstract: " << eval_result->ToString();
 }
 }  // namespace
 bool IsRealCNode(const BaseRef &n) {

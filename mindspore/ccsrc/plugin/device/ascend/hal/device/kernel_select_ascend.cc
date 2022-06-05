@@ -818,6 +818,7 @@ void SetRaiseOrReduceFlag(const CNodePtr &kernel_node, KernelSelectStatus status
 
 std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithMsg(const CNodePtr &kernel_node,
                                                                                    KernelType kernel_type) {
+  MS_LOG(INFO) << "lzylog begin kernel info set: " << common::AnfAlgo::GetCNodeName(kernel_node);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> aicpu_kernel_info_list;
   std::ostringstream aicore_in_out_info, aicpu_in_out_info;
