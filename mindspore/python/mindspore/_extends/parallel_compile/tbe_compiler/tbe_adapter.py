@@ -467,11 +467,12 @@ def build_single_pre_op(job: TbeJob):
     unknown_shape = compute_op_info["unknown_shape"]
     int64_mode = compute_op_info["int64mode"]
     op_pattern = compute_op_info["pattern"]
+    is_dynamic_impl = compute_op_info["dynamic_compile_static"]
     options = get_options_info(job.content)
     fuzz_build_info = get_fuzz_build_info(job.content)
     dispatch_single_op_compile_task(job.source_id, job.id, l1_size, op_module_name, op_name, op_type, op_func_name,
                                     op_kernel_name, unknown_shape, (inputs, outputs, attrs, options), int64_mode,
-                                    None, None, unknown_shape, op_pattern,
+                                    None, None, is_dynamic_impl, op_pattern,
                                     json.dumps(fuzz_build_info), None, job.pass_list)
     return True
 
