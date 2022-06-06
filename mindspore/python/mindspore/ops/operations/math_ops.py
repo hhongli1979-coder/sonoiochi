@@ -2192,7 +2192,7 @@ class ReduceStd(Primitive):
         keep_dims (bool): Whether the output tensor has dim retained or not.
                           If true, keep these reduced dimensions and the length is 1.
                           If false, don't keep these dimensions.
-        unbiased (bool):  Whether to use Bessel‚Äôs correction.
+        unbiased (bool):  Whether to use Bessel°Øs correction.
                           If true, will use the Bessel correction unbiased estimation.
                           If false, will through the biased estimation to calculate the standard deviation.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
@@ -2381,7 +2381,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         ValueError: If `dtype` is neither 'int32' nor 'int64'.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend````GPU``
 
     Examples:
         >>> x = Tensor([-1.0, 0.0, 1.5, 2.0, 5.0, 15], mindspore.float16)
@@ -2398,19 +2398,9 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         self.nbins = validator.check_value_type("nbins", nbins, [int], self.name)
         validator.check_int(nbins, 1, Rel.GE, "nbins", self.name)
         valid_values = ['int32']
-        self.dtype = validator.check_string(dtype, valid_values, "dtype", self.name)
+        self.dtype = validator.check_string(dtype, valid_values, "d_type", self.name)
         self.init_prim_io_names(inputs=['x', 'range'], outputs=['y'])
-        self.add_prim_attr('dtype', 3)
-
-    def infer_shape(self, x_shape, range_shape):
-        return (self.nbins,)
-
-    def infer_dtype(self, x_dtype, range_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32, mstype.int32)
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("range", range_dtype, valid_dtypes, self.name)
-        y_dtype = mstype.int32
-        return y_dtype
+        self.add_prim_attr('d_type', 3)
 
 
 class Log(PrimitiveWithInfer):
@@ -5453,8 +5443,8 @@ class IsClose(Primitive):
 
     Note:
         Returns a new tensor with boolean elements representing if each element of input
-        is ‚Äúclose‚Äù to the corresponding element of other. Closeness is defined as:
-            ‚à£input‚àíother‚à£  ‚â§  atol + rtol √ó ‚à£other‚à£
+        is °∞close°± to the corresponding element of other. Closeness is defined as:
+            ®Oinput?other®O  °‹  atol + rtol °¡ ®Oother®O
 
     .. warning::
         When the input is nan or inf, the result is uncertain.
@@ -5466,8 +5456,8 @@ class IsClose(Primitive):
             platform currently, we will support False in future version. Default: True.
 
     Inputs:
-        -**input**(Tensor) ‚Äì First tensor to compare, with data type belongs to float32, float16, int32.
-        -**other**(Tensor) ‚Äì Second tensor to compare, with data type belongs to float32, float16, int32.
+        -**input**(Tensor) ®C First tensor to compare, with data type belongs to float32, float16, int32.
+        -**other**(Tensor) ®C Second tensor to compare, with data type belongs to float32, float16, int32.
 
     Outputs:
         Tensor, with same shape as input and other. When the input is close to the other, it is true,
@@ -5797,7 +5787,7 @@ class SparseSegmentMean(Primitive):
 
 class Zeta(Primitive):
     """
-    Compute the Hurwitz zeta function Œ∂(x,q).
+    Compute the Hurwitz zeta function ¶∆(x,q).
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
