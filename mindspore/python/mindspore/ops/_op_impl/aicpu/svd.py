@@ -18,6 +18,8 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 svd_op_info = AiCPURegOp("Svd") \
     .fusion_type("OPAQUE") \
+    .attr("full_matrices", "bool") \
+    .attr("compute_uv", "bool") \
     .input(0, "a", "required") \
     .output(0, "s", "required") \
     .output(1, "u", "required") \

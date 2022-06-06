@@ -71,7 +71,7 @@ def _matrix_transpose(a):
 
 
 def _adjoint(a):
-    return _matrix_transpose(_conj(a))
+    return _matrix_transpose(a)
 
 
 def _safe_reciprocal(x, epsilon=1e-20):

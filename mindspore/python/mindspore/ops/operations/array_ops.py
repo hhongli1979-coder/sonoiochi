@@ -1418,6 +1418,7 @@ class MatrixSetDiagV3(Primitive):
     @prim_attr_register
     def __init__(self, align="RIGHT_LEFT"):
         """"Initialize MatrixSetDiagV3"""
+        self.add_prim_attr("cust_aicpu",self.name)
         self.add_prim_attr("max_length", 200000000)
         validator.check_value_type("align", align, [str], self.name)
         validator.check_string(align, ['LEFT_RIGHT', 'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'], 'align', self.name)

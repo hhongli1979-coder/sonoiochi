@@ -5786,6 +5786,7 @@ class Conj(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Conj"""
+        self.add_prim_attr("cust_aicpu","Svd")
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 

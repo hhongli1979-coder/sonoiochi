@@ -18,6 +18,7 @@ import mindspore
 from mindspore import context, ops, nn, Tensor
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.operations import linalg_ops, array_ops
+from mindspore.ops.composite import GradOperation
 
 context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
 RTOL = 1.e-5
@@ -46,6 +47,23 @@ class SvdNet(nn.Cell):
 
     def construct(self, a):
         return self.svd(a)
+
+
+class GradNet(nn.Cell):
+    def __init__(self, net):
+        super(GradNet, self).__init__()
+        self.net = net
+        self.grad_op = GradOperation()
+
+    def construct(self, x):
+        gradient_function = self.grad_op(self.net)
+        return gradient_function(x)
+
+
+def test_svd_grad():
+    a = np.random.rand(3, 2)
+    tensor_a = Tensor(a, dtype=mindspore.float32)
+    output = GradNet(SvdNet())(tensor_a)
 
 
 @pytest.mark.level0
@@ -146,7 +164,6 @@ def test_svd_net5():
     assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
     # output = batch_matmul(u, batch_matmul(matrix_diag(s, (5, 5, 3, 2)), transpose(v, (0, 1, 3, 2))))
     # assert np.allclose(a, output.asnumpy(), rtol=RTOL, atol=ATOL)
-
 
 
 @pytest.mark.level0
