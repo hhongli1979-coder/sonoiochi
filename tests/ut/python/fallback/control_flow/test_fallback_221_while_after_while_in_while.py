@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback control flow."""
-import pytest
 import numpy as np
 from mindspore import Tensor, ms_function, context
 
@@ -69,7 +68,6 @@ def test_while_after_while_in_while_tensor_2():
     assert res == (2, -1, -3)
 
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
 def test_while_after_while_in_while_numpy():
     """
     Feature: JIT Fallback
