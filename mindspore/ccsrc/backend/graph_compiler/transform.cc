@@ -610,6 +610,10 @@ void SetMindRTEnable() {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     return;
   }
+  if (common::GetEnv("DISABLE_ASCEND_MINDRT") == "1") {
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
+    return;
+  }
 
   MS_LOG(DEBUG) << "Enable mindRT.";
   context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
