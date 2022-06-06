@@ -47,12 +47,10 @@ def get_apply_proximal_adagrad_rule(prim, axis_size):
                            "axis of `accum/lr/l1/l2/grad` is not None. The execution order of "
                            "operator `{}` cannot be guaranteed.".format(prim_name))
             out = prim(var, accum, lr, l1, l2, grad, u_monad)
-            return out
-        else:
-            if accum_dim is None:
-                ValueError("The source axis of `var` is not None, but the source "
-                           "axis of `accum` is not None. The execution order of "
-                           "operator `{}` cannot be guaranteed.".format(prim_name))
+            return (out, None)
+        elif var_dim != 0 or accum_dim != var_dim:
+            ValueError("For `{}`, the source axis of `var` must be equal to `accum`, and not equal to 0, but got the source "
+                       "axis of `var`: {}, `accum`: {}.".format(prim_name, var_dim, accum_dim))
 
         lr = _bdim_at_front(lr, lr_dim, axis_size)
         l1 = _bdim_at_front(l1, l1_dim, axis_size)
@@ -126,8 +124,7 @@ def get_bias_add_vmap_rule(prim, axis_size):
         return bias_broadcast_shape
 
     def vmap_rule(input_bdim, bias_bdim):
-        is_all_none, result = vmap_general_preprocess(
-            prim, input_bdim, bias_bdim)
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim, bias_bdim)
         if is_all_none:
             return result
 
@@ -138,8 +135,7 @@ def get_bias_add_vmap_rule(prim, axis_size):
             bias = _bdim_at_front(bias, bias_dim, axis_size)
         x_shape = F.shape(input_x)
         bias_shape = F.shape(bias)
-        bias_broadcast_shape = _get_bias_broadcast_shape(
-            x_shape, bias_shape, bias_dim, data_format)
+        bias_broadcast_shape = _get_bias_broadcast_shape(x_shape, bias_shape, bias_dim, data_format)
         bias = F.reshape(bias, bias_broadcast_shape)
         out = add_op(input_x, bias)
         return (out, 0)
@@ -286,7 +282,6 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Softplus)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Softsign)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.SoftShrink)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.HShrink)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.CeLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.GeLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.FastGeLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.HSwish)(get_unop_vmap_rule)

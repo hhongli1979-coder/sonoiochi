@@ -106,7 +106,7 @@ class CeLU(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with dtype of float16 and float32.2
+          additional dimensions, with dtype of float16 and float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -6095,6 +6095,9 @@ class ApplyProximalAdagrad(Primitive):
     to make the data types consistent.
     If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
+
+    Note:
+        In Ascend, batch dimension input is not supported.
 
     Args:
         use_locking (bool): If true, the var and accumulation tensors will be protected from being updated.
