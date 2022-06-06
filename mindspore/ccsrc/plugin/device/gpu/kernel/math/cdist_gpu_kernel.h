@@ -60,20 +60,19 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
     r1_ = 0;
     m_ = 0;
     p_ = 0;
-    x_elements_ = 0;
-    y_elements_ = 0;
+    x_size_ = 0;
+    y_size_ = 0;
     input_size_list_.clear();
     output_size_list_.clear();
   }
 
   void InitSizeLists() {
-    size_t x_size = x_elements_ * unit_size_;
-    size_t y_size = y_elements_ * unit_size_;
-    size_t p_size = p_ * unit_size_;
+    size_t x_size = x_size_ * unit_size_;
+    size_t y_size = y_size_ * unit_size_;
+    size_t out_size = out_size_ * unit_size_;
     input_size_list_.push_back(x_size);
     input_size_list_.push_back(y_size);
-    input_size_list_.push_back(p_size);
-    output_size_list_.push_back(output_size);
+    output_size_list_.push_back(out_size);
   }
 
   std::vector<KernelAttr> GetOpSupport() override;
@@ -91,11 +90,15 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
   int64_t r0_;
   int64_t m_;
   int64_t r1_;
-  size_t p_ = 2;
-  size_t x_elements_;
-  size_t y_elements_;
+  double p_ = 2;
+  size_t x_size_;
+  size_t y_size_;
+  size_t out_size_;
+  size_t thread_num_;
+  void *in_data0_;
+  void *in_data1_;
   void *out_data_;
-  int diagonal_{0};
+
   size_t unit_size_{1};
   size_t input_elements_;
   CdistFunc kernel_func_{};
