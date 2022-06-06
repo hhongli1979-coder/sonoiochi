@@ -211,12 +211,6 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, T *input, T *o
         outer_size, inner_size, input, output, output_index, k_cut, init_K, outer_id, shared_K, shared_V, watermark,
         threadK, threadV, &ceil_K, &ceil_V, &k_prime);
     } while (k_prime < k_cut);
-    if (t_idx == 0) {
-      for (int i = 0; i < inner_size * outer_size; i++) {
-        // nth_output[i] = output[i * inner_size + k_cut - 1];
-        printf("====i=%d,index=%d", i, output_index[i]);
-      }
-    }
   }
 
   for (int i = 0; i < outer_size; i++) {
