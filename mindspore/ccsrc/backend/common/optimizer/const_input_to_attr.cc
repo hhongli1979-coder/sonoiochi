@@ -62,6 +62,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimCSRMul->name(), {3});
   Register(prim::kPrimCSRDiv->name(), {3});
   Register(prim::kPrimCSRGather->name(), {3});
+  Register(prim::kPrimCSRMM->name(), {3});
   Register(prim::kPrimCSR2COO->name(), {1});
   Register(prim::kPrimCOO2CSR->name(), {1});
   Register(kSparseGatherV2OpName, {2});
