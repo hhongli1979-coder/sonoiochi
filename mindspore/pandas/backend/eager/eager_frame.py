@@ -82,6 +82,35 @@ class EagerFrame(BaseFrame):
     def set_index(self, new_labels):
         self.ops.set_index(self.partitions, new_labels)
 
+    def setitem_element(self, set_item_fn, *args, **kwargs):
+        """
+        picking up the specific partion and updating that partition only to improve performance
+        """
+        is_series = kwargs['is_series']
+        #Dataframe
+        if not is_series:
+            assert len(args) == 3
+            index_col = self.columns.tolist().index(args[0])
+            index_row = self.index.tolist().index(args[1])
+            part_loc_col, _ = self.get_internal_loc(index_col,1)
+            part_loc_row, _ = self.get_internal_loc(index_row,0)
+            original_part = self.partitions[part_loc_row][part_loc_col]
+            part_value = set_item_fn(original_part.get(), is_series)
+            new_part = original_part.put(part_value)
+            original_part.update(new_part)
+            self.ops.reset_coord(self.partitions)
+        #Series
+        else:
+            key = kwargs['key']
+            index_row = self.index.tolist().index(key)
+            part_loc_row, _ = self.get_internal_loc(index_row,0)
+            original_part = self.partitions[part_loc_row][0]
+            part_value = set_item_fn(original_part.get(), is_series)
+            new_part = original_part.put(part_value)
+            original_part.update(new_part)
+            self.ops.reset_coord(self.partitions)
+        return
+
     def append(self, other):
         df_row_split_points = self.get_axis_split_points(axis=1)
         df_in = self.axis_repartition(axis=1, by='split_pos', by_data=df_row_split_points)
@@ -525,7 +554,7 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.axis_partition(self.partitions, axis=axis)
         return output_partitions
 
-    def groupby_reduce(self, axis, keys, as_index, map_func, reduce_func, **kwargs):
+    def groupby_reduce(self, axis, keys, as_index, map_func, reduce_func, reset_index_func, **kwargs):
         mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
         reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
         if as_index:
@@ -535,9 +564,9 @@ class EagerFrame(BaseFrame):
             output_partitions = np.ndarray(reduced_partitions.shape, dtype=object)
             l_kwargs = {'drop': True}
             for i in range(rows):
-                output_partitions[i, 0] = reduced_partitions[i, 0].apply(pandas.DataFrame.reset_index)
+                output_partitions[i, 0] = reduced_partitions[i, 0].apply(reset_index_func)
                 for j in range(1, cols):
-                    output_partitions[i, j] = reduced_partitions[i, j].apply(pandas.DataFrame.reset_index, **l_kwargs)
+                    output_partitions[i, j] = reduced_partitions[i, j].apply(reset_index_func, **l_kwargs)
             return EagerFrame(output_partitions)
 
     def combine_fold(self, other_dataframe, orig_df_cols, orig_other_cols, fold_func, df_shapes):
@@ -614,7 +643,7 @@ class EagerFrame(BaseFrame):
             else:
                 raise ValueError(f"loc {loc} out of range")
 
-    def apply_select_indice_axis(self, func, indice, axis):
+    def apply_select_indice_axis(self, func, func_concat, indice, axis):
         """Apply func to the row or column partition specified by the indice.
 
         Args:
@@ -632,7 +661,7 @@ class EagerFrame(BaseFrame):
         if axis == 0:
             column_df_parts = [part.get() for part in self.partitions[:, indice]]
             column_df_lens = [len(df.index) for df in column_df_parts]
-            column_df = pandas.concat(column_df_parts, axis=axis)
+            column_df = func_concat(column_df_parts, axis=axis)
             len_rows = len(column_df.index)
             output_df = func(column_df)
             # If func is an inplace operation
@@ -649,7 +678,7 @@ class EagerFrame(BaseFrame):
         else:
             row_df_parts = [part.get() for part in self.partitions[indice, :]]
             row_df_lens = [len(df.columns) for df in row_df_parts]
-            row_df = pandas.concat(row_df_parts, axis=axis)
+            row_df = func_concat(row_df_parts, axis=axis)
             len_cols = len(row_df.columns)
             output_df = func(row_df)
             # If func is an inplace operation

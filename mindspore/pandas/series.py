@@ -201,9 +201,11 @@ class Series(PlanOpMixin):
 
     def __setitem__(self, key, value):
         if self._parent is not None:
-            self._qc.default_to_pandas(self._parent, 'loc', self._parent_key, key, value, force_series=False)
+            #optimization: pick up the specific parition and update that partiton only for Dataframe
+            self._qc.setitem_element(self._parent, 'loc', self._parent_key, key, value, is_series=False)
         else:
-            self._qc.default_to_pandas(self, pandas.Series.__setitem__, key=key, value=value, force_series=True)
+            #optimization: pick up the specific parition and update that partiton only for Series
+            self._qc.setitem_element(self, pandas.Series.__setitem__, key=key, value=value, is_series=True)
         return
 
     def copy(self, deep=True):

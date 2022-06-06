@@ -256,16 +256,17 @@ class QueryCompiler:
         input_dataframe: DataFrameGroupBy type
         """
         map_func, reduce_func = get_groupby_reduce_functions(groupby_method_name, by_names)
+        reset_index_func = ff.reset_index()
         if axis == 0:  # The value in argument `drop` is passed into `groupby_reduce()`.
             by_list = [by] if not isinstance(by, list) else by
             masked_dataframe = cls.groupby_drop(input_dataframe, columns=by_list)
-            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, **kwargs)
+            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, reset_index_func, **kwargs)
         elif drop:  # and axis == 1 or grouped by column(s)
             by_list = [by] if not isinstance(by, list) else by
             masked_dataframe = cls.groupby_drop(input_dataframe, index=by_list)
-            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, **kwargs)
+            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, reset_index_func, **kwargs)
         else:
-            frame = input_dataframe._backend_frame.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func,
+            frame = input_dataframe._backend_frame.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, reset_index_func,
                                                                   **kwargs)
 
         """
@@ -1082,7 +1083,8 @@ class QueryCompiler:
         loc = kwargs.pop('loc')
         part_loc, internal_loc = df.backend_frame.get_internal_loc(loc, axis=1, allow_append=True)
         insert_func = ff.insert(loc=internal_loc, **kwargs)
-        frame = df.backend_frame.apply_select_indice_axis(insert_func, indice=part_loc, axis=0)
+        concat_func = ff.concat()
+        frame = df.backend_frame.apply_select_indice_axis(insert_func, concat_func, indice=part_loc, axis=0)
         return frame
 
     @classmethod
@@ -1283,6 +1285,13 @@ class QueryCompiler:
             new_columns=input_dataframe.backend_frame.columns,
             keep_reminding=True)
         return mpd.DataFrame(new_dataframe)
+
+    @classmethod
+    def setitem_element(cls, input_dataframe, df_method, *args, **kwargs):
+        func_name = getattr(df_method, "__name__", str(df_method))
+        set_item_fn = ff.set_item_element(func_name, *args, **kwargs)
+        input_dataframe.backend_frame.setitem_element(set_item_fn, *args, **kwargs)
+        return
 
     @classmethod
     def duplicated(cls, input_dataframe, subset=None, keep="first"):
@@ -1498,7 +1507,8 @@ class QueryCompiler:
 
                 part_loc, internal_loc = frame.get_internal_loc(0, axis=1, allow_append=True)
                 insert_func = ff.insert(loc=internal_loc, column=name, value=level_values)
-                frame = frame.apply_select_indice_axis(insert_func, indice=part_loc, axis=0)
+                concat_func = ff.concat()
+                frame = frame.apply_select_indice_axis(insert_func, concat_func, indice=part_loc, axis=0)
 
         frame.set_index(new_index)
         if not inplace:
