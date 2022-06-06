@@ -220,17 +220,13 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, T *input, T *o
 
 template <typename T>
 __device__ void findTheNth(T *input_lastdim, int32_t last_dim) {
-
   thrust::sort(thrust::device, input_lastdim, input_lastdim + last_dim);
-
 }
 
 template <typename T>
 __global__ void GeneralNthElement(const int outer_size, const int inner_size, T *input, T *nth_output,
                                   const int32_t n) {
-
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
-
     findTheNth(input + (pos * inner_size), inner_size);
     nth_output[pos] = input[pos * inner_size + n];
   }
@@ -241,9 +237,9 @@ template <typename T>
 void NthElement(const int outer_size, const int inner_size, T *input, int32_t input_n, T *output, int32_t *output_index,
                 const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
   size_t size;
-  cudaDeviceSetLimit(cudaLimitMallocHeapSize,2*1024*1024*sizeof(double));
+  cudaDeviceSetLimit(cudaLimitMallocHeapSize, (outer_size * inner_size + 512) * sizeof(double));
   cudaDeviceGetLimit(&size, cudaLimitMallocHeapSize);
-  printf("Heap size found to be %dn",(int)size);
+  printf("Heap size found to be %dn", (int)size);
   GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(
     outer_size, inner_size, input, nth_output, input_n);
   return;
