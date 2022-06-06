@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UNSORTED_SEGMENT_ARITHMETIC_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UNSORTED_SEGMENT_ARITHMETIC_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_UNSORTED_SEGMENT_ARITHMETIC_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_UNSORTED_SEGMENT_ARITHMETIC_CPU_KERNEL_H_
 
 #include <utility>
 #include <vector>
@@ -52,7 +52,7 @@ class UnsortedSegmentArithmeticCpuKernelMod : public NativeCpuKernelMod,
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override { return MatchKernelHelper::GetOpSupport(); }
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   template <typename T, typename S>
@@ -65,4 +65,4 @@ class UnsortedSegmentArithmeticCpuKernelMod : public NativeCpuKernelMod,
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UNSORTED_SEGMENT_ARITHMETIC_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_UNSORTED_SEGMENT_ARITHMETIC_CPU_KERNEL_H_

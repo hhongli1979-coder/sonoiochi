@@ -63,10 +63,10 @@ void LiteModel::Free() {
   inner_all_tensors_.clear();
 
 #ifdef ENABLE_MODEL_OBF
-  for (auto &prim : deobf_prims_) {
+  for (auto &prim : graph_.deobf_prims_) {
     free(prim);
   }
-  deobf_prims_.resize(0);
+  graph_.deobf_prims_.resize(0);
 #endif
 }
 
@@ -340,7 +340,7 @@ int LiteModel::GenerateModelByVersion() {
     if (IsMetaGraphObfuscated<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph))) {
       model_deobf =
         GetModelDeObfuscator<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph), this);
-      this->model_obfuscated_ = true;
+      this->graph_.model_obfuscated_ = true;
       if (model_deobf == nullptr) {
         return RET_ERROR;
       }
@@ -349,7 +349,7 @@ int LiteModel::GenerateModelByVersion() {
     status = GenerateModel<schema::MetaGraph, schema::CNode>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph));
   }
 #ifdef ENABLE_MODEL_OBF
-  if (this->model_obfuscated_) {
+  if (this->graph_.model_obfuscated_) {
     MS_ASSERT(model_deobf != nullptr);
     status = DeObfuscateModel(this, model_deobf);
     if (status != RET_OK) {
@@ -504,7 +504,8 @@ bool LiteModel::CheckQuantAllInit(
 
 Model *ImportFromPath(const char *model_path) { return LiteImportFromPath(model_path); }
 
-Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, mindspore::ModelType model_type) {
+Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, mindspore::ModelType model_type,
+                        const std::string &path) {
   auto model_loader = mindspore::infer::ModelLoaderRegistry::GetInstance()->GetModelLoader(model_type);
   if (model_loader != nullptr) {
     MS_LOG(INFO) << "import model from model loader";
@@ -516,7 +517,7 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, minds
   }
 
   MS_LOG(INFO) << "import model from lite model";
-  auto *model = new (std::nothrow) LiteModel();
+  auto *model = new (std::nothrow) LiteModel(path);
   if (model == nullptr) {
     MS_LOG(ERROR) << "new model fail!";
     return nullptr;

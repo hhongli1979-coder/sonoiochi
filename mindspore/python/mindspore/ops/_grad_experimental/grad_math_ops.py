@@ -22,7 +22,7 @@ import numpy as np
 from ...nn.layer import math
 from .. import functional as F
 from .. import operations as P
-from ..operations.math_ops import Trace
+from ..operations.math_ops import Trace, Bernoulli, Renorm
 from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
@@ -32,7 +32,6 @@ from ..operations import math_ops as math
 from ..operations.math_ops import Igamma, Igammac
 from ..primitive import constexpr
 from ..operations.math_ops import ReduceStd
-
 
 transpose = P.Transpose()
 
@@ -200,6 +199,58 @@ def get_bprop_index_addcmul(self):
     return bprop
 
 
+@constexpr
+def renew_dim(shape, dim):
+    """ Re-new dims"""
+    new_dim = dim if dim >= 0 else len(shape) + dim
+    tmp = [i for i in range(len(shape))]
+    _ = tmp.pop(new_dim)
+    return tuple(tmp)
+
+
+@bprop_getters.register(Renorm)
+def get_bprop_renorm(self):
+    """Generate bprop for Renorm """
+    p = int(self.p)
+    ext = 1e-7
+    dim = self.dim
+    max_norm = self.maxnorm
+    greater_op = P.Greater()
+    masked_fill_op = P.MaskedFill()
+    pow_op = P.Pow()
+    abs_op = P.Abs()
+    sign_op = P.Sign()
+    reciprocal_op = P.Reciprocal()
+
+    def bprop(input_x, out, dout):
+        shape = F.shape(input_x)
+        dims = renew_dim(shape, dim)
+        norm = P.LpNorm(dims, p, keep_dims=True)(input_x)
+        grad_out = (input_x * dout)
+        grad_out = grad_out.sum(dims, keepdims=True)
+        if p == 1:
+            sig = sign_op(input_x)
+            norm_bp = sig * grad_out
+        elif p == 2:
+            m = input_x * (grad_out / norm)
+            norm_bp = masked_fill_op(m, norm == 0., 0.)
+        else:
+            abs_ = abs_op(input_x)
+            input_scaled = input_x * pow_op(abs_, (p - 2))
+            pow_ = pow_op(norm, (p - 1))
+            scale_v = grad_out / pow_
+            scale_v = masked_fill_op(scale_v, norm == 0., 0.)
+            norm_bp = input_scaled * scale_v
+
+        v = norm + ext
+        inv_norm = reciprocal_op(v)
+        grad_norm = max_norm * inv_norm * (dout - inv_norm * norm_bp)
+        q = greater_op(norm, max_norm)
+        return (mnp.where(q, grad_norm, dout),)
+
+    return bprop
+
+
 @bprop_getters.register(P.LpNorm)
 def get_bprop_lp_norm(self):
     """Grad definition for `LpNorm` operation."""
@@ -228,8 +279,8 @@ def get_bprop_lp_norm(self):
             input_scaled = input_x
             scale_v = dout / out
         else:
-            input_scaled = pow_op(abs_op(input_x), (p-2)) * input_x
-            scale_v = dout / pow_op(out, (p-1))
+            input_scaled = pow_op(abs_op(input_x), (p - 2)) * input_x
+            scale_v = dout / pow_op(out, (p - 1))
         return (input_scaled * scale_v,)
 
     return bprop
@@ -281,6 +332,7 @@ def get_bprop_log_matrix_determinant(self):
         return (dx,)
 
     return bprop
+
 
 @bprop_getters.register(P.CholeskyInverse)
 def get_bprop_cholesky_inverse(self):
@@ -342,6 +394,7 @@ def get_bprop_bessel_i0(self):
     def bprop(x, out, dout):
         dx = dout * bessel_i1(x)
         return (dx,)
+
     return bprop
 
 
@@ -358,6 +411,7 @@ def get_bprop_bessel_i1(self):
         dout_dx = mnp.where(equal(x, 0.), cast(1., dtype(x)), bessel_i0(x) - div(out, x))
         dx = dout * dout_dx
         return (dx,)
+
     return bprop
 
 
@@ -369,6 +423,7 @@ def get_bprop_bessel_j0(self):
     def bprop(x, out, dout):
         dx = -dout * bessel_j1(x)
         return (dx,)
+
     return bprop
 
 
@@ -385,6 +440,7 @@ def get_bprop_bessel_j1(self):
         dout_dx = mnp.where(equal(x, 0.), cast(0.5, dtype(x)), bessel_j0(x) - div(out, x))
         dx = dout * dout_dx
         return (dx,)
+
     return bprop
 
 
@@ -422,6 +478,7 @@ def get_bprop_bessel_k0e(self):
     def bprop(x, out, dout):
         dx = dout * (out - bessel_k1e(x))
         return (dx,)
+
     return bprop
 
 
@@ -435,6 +492,33 @@ def get_bprop_bessel_k1e(self):
         dout_dx = out * (1. - reciprocal(x)) - bessel_k0e(x)
         dx = dout * dout_dx
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(math.BesselY0)
+def get_bprop_bessel_y0(self):
+    """Generate bprop for BesselY0"""
+    bessel_y1 = math.BesselY1()
+
+    def bprop(x, out, dout):
+        dx = -dout * bessel_y1(x)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(math.BesselY1)
+def get_bprop_bessel_y1(self):
+    """Generate bprop for BesselY1"""
+    div = P.Div()
+    bessel_y0 = math.BesselY0()
+
+    def bprop(x, out, dout):
+        dout_dx = bessel_y0(x) - div(out, x)
+        dx = dout * dout_dx
+        return (dx,)
+
     return bprop
 
 
@@ -517,6 +601,16 @@ def get_bprop_trace(self):
     return bprop
 
 
+@bprop_getters.register(Bernoulli)
+def get_bprop_bernoulli(self):
+    """"Grad definition for 'Bernoulli' operation."""
+
+    def bprop(x, p, out, dout):
+        return zeros_like(x), zeros_like(p)
+
+    return bprop
+
+
 @bprop_getters.register(Igamma)
 def get_bprop_igamma(self):
     """Grad definition for `Igamma` operation."""
@@ -527,6 +621,7 @@ def get_bprop_igamma(self):
     exp_ = P.Exp()
     reshape_ = P.Reshape()
     reduce_sum_ = P.ReduceSum()
+
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
@@ -551,6 +646,7 @@ def get_bprop_igammac(self):
     reshape_ = P.Reshape()
     reduce_sum_ = P.ReduceSum()
     neg_ = P.Neg()
+
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)

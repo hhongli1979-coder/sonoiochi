@@ -5,7 +5,7 @@ mindspore.nn.AdaptiveAvgPool1d
 
     对输入的多维数据进行一维平面上的自适应平均池化运算。
 
-    通常，输入的shape为 :math:`(N_{in}, C_{in}, L_{in})` ，AdaptiveAvgPool1d在 :math:`(L_{in})` 维度上输出区域平均值。
+    通常，输入的shape为 :math:`(N_{in}, C_{in}, L_{in})` ，AdaptiveAvgPool1d在 :math:`L_{in}` 维度上输出区域平均值。
     输出的shape为 :math:`(N_{in}, C_{in}, L_{out})` ，其中， :math:`L_{out}` 为 `output_size`。
 
     .. note::
@@ -17,7 +17,7 @@ mindspore.nn.AdaptiveAvgPool1d
 
     **输入：**
 
-    - **x** (Tensor) - shape为 :math:`(N, C_{in}, L_{in})` 的Tensor，数据类型为float16，float32或float64。
+    - **x** (Tensor) - shape为 :math:`(N, C_{in}, L_{in})` 的Tensor，数据类型为float16或float32。
 
     **输出：**
 
@@ -26,7 +26,7 @@ mindspore.nn.AdaptiveAvgPool1d
     **异常：**
 
     - **TypeError** - `output_size` 不是int。
-    - **TypeError** - `x` 不是float16或float32或float64。
+    - **TypeError** - `x` 不是float16或float32。
     - **ValueError** - `output_size` 小于1。
     - **ValueError** -  `x` 的shape长度不等于3。
     - **ValueError** -  `x` 的最后一个维度小于 `output_size`。

@@ -67,6 +67,23 @@ struct DynamicShapeInfo {
 };
 using DynamicShapeInfoPtr = std::shared_ptr<DynamicShapeInfo>;
 
+struct CellSelfInfo {
+  CellSelfInfo() = default;
+  ~CellSelfInfo() = default;
+  CellSelfInfo(std::string cell_self_id, std::vector<std::string> args_id, std::vector<abstract::ShapePtr> args_shape,
+               std::vector<TypePtr> args_type)
+      : cell_self_id(std::move(cell_self_id)),
+        args_id(std::move(args_id)),
+        args_shape(std::move(args_shape)),
+        args_type(std::move(args_type)) {}
+
+  std::string cell_self_id;
+  std::vector<std::string> args_id;
+  std::vector<abstract::ShapePtr> args_shape;
+  std::vector<TypePtr> args_type;
+};
+using CellSelfInfoPtr = std::shared_ptr<CellSelfInfo>;
+
 class TopCellInfo {
  public:
   TopCellInfo() = default;
@@ -104,6 +121,8 @@ class TopCellInfo {
   void set_need_compile_graph(bool need_compile_graph) { need_compile_graph_ = need_compile_graph; }
   bool forward_already_run() const { return forward_already_run_; }
   void set_forward_already_run(bool set_forward_already_run) { forward_already_run_ = set_forward_already_run; }
+  void set_is_dynamic_structure(bool is_dynamic_structure) { is_dynamic_structure_ = is_dynamic_structure; }
+  bool is_dynamic_structure() const { return is_dynamic_structure_; }
   pipeline::ResourcePtr resource() const { return resource_; }
   FuncGraphPtr df_builder() const { return df_builder_; }
   FuncGraphPtr fg() const { return fg_; }
@@ -111,12 +130,19 @@ class TopCellInfo {
   size_t op_num() const { return op_num_; }
   void set_op_num(size_t op_num) { op_num_ = op_num; }
   const std::string &cell_id() const { return cell_id_; }
+  void set_cell_id(const std::string &cell_id) { cell_id_ = cell_id; }
   const std::string &already_run_cell_id() const { return already_run_cell_id_; }
+  void set_already_run_cell_id(const std::string &already_run_cell_id) { already_run_cell_id_ = already_run_cell_id; }
   const std::string &input_args_id() const { return input_args_id_; }
   void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
   std::string &all_op_info() { return all_op_info_; }
   const std::string &grad_operation() const { return grad_operation_; }
   void set_grad_operation(const std::string &grad_operation) { grad_operation_ = grad_operation; }
+  const abstract::AbstractBasePtr &last_output_abs() const { return last_output_abs_; }
+  void set_last_output_abs(const abstract::AbstractBasePtr &last_output_abs) { last_output_abs_ = last_output_abs; }
+  CellSelfInfoPtr cell_self_info() const { return cell_self_info_; }
+  void set_cell_self_info(const CellSelfInfoPtr &cell_self_info) { cell_self_info_ = cell_self_info; }
+  void SetCellSelfInfoForTopCell(const py::object &cell, const py::args &args);
   mindspore::HashSet<std::string> &sub_cell_list() { return sub_cell_list_; }
   std::set<std::string> &forward_op_output_id() { return forward_op_output_id_; }
   bool IsSubCell(const std::string &cell_id) const;
@@ -148,6 +174,7 @@ class TopCellInfo {
   bool is_init_kpynative_{false};
   bool forward_already_run_{false};
   bool need_compile_graph_{false};
+  bool is_dynamic_structure_{false};
   size_t op_num_{0};
   size_t grad_order_{0};
   pipeline::ResourcePtr resource_{nullptr};
@@ -159,6 +186,8 @@ class TopCellInfo {
   std::string input_args_id_;
   std::string all_op_info_;
   std::string grad_operation_;
+  abstract::AbstractBasePtr last_output_abs_;
+  CellSelfInfoPtr cell_self_info_;
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
   mindspore::HashSet<std::string> sub_cell_list_;
   // Record `register hook` or `remove hook` function has been called by sub cell
@@ -240,17 +269,26 @@ class GradExecutor {
   py::object GradMsFunction(const py::object &out, const py::args &args);
   void GradMsFunctionInner(const std::string &phase, const py::object &out, const py::args &args,
                            const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph);
+  void SaveDynShapeAbsForMsFunction(const py::args &args, const py::object &out, const FuncGraphPtr &ms_func_graph);
   void UpdateMsFunctionForwardTensors(const OpExecInfoPtr &op_exec_info, const ValuePtr &new_forward_value);
-  void MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph,
-                                const py::object &actual_out, const py::args &args, const ValuePtr &actual_out_v);
+  CNodePtr MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph,
+                                    const py::object &actual_out, const py::args &args, const ValuePtr &actual_out_v);
   void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const py::args &args, ValuePtrList *input_values,
                               CNodePtr *ms_function_cnode);
   void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const CNodePtr &cnode);
   void DoOpGrad(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const ValuePtr &op_out);
   // Update forward tensors info
-  void UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_exec_info, const ValuePtr &op_out);
+  void UpdateForwardTensorInfoInBpropGraph(const string &op_info, const ValuePtr &op_out);
   void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
   py::object CheckGraph(const py::object &cell, const py::args &args);
+  TopCellInfoPtr ChangeTopCellToDynamicShapeByAuto(const TopCellInfoPtr &top_cell,
+                                                   const std::vector<ShapeVector> &new_args_shape,
+                                                   const py::object &cell, const py::args &args);
+  TopCellInfoPtr ChangeTopCellToDynamicShapeBySetInputs(const TopCellInfoPtr &top_cell,
+                                                        const std::vector<ShapeVector> &new_args_shape,
+                                                        const py::object &cell);
+  TopCellInfoPtr GetTopCellWithDynamicShape(const py::object &cell, const py::args &args, bool is_auto);
+  void CheckPreviousTopCellCanBeDynamicShape(const py::object &cell, const py::args &args);
   void RunGradGraph(py::object *ret, const py::object &cell, const py::object &sens_param, const py::tuple &args);
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
   void EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell);
@@ -280,6 +318,8 @@ class GradExecutor {
   void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
   void NewGraphInner(py::object *ret, const py::object &cell, const py::args &args);
   void EndGraphInner(py::object *ret, const py::object &cell, const py::object &out, const py::args &args);
+  ValuePtr GetSensValueForDynamicShapeOutput(const py::object &out, const AnfNodePtr &node);
+  void UpdateSensValueForDynamicShapeOutput(const py::object &out);
   void DoGradForCustomBprop(const py::object &cell, const py::object &out, const py::args &args);
   std::string GetAlreadyRunCellId(const std::string &cell_id);
   std::string GetGradCellId(bool has_sens, const py::object &cell, const py::args &args);
@@ -373,9 +413,10 @@ class ForwardExecutor {
   // Replace input hook node with its input node when not in its own cell scope.
   AnfNodePtr GetRealInputNodeBySkipHook(const AnfNodePtr &input_node);
   void set_lazy_build(bool lazy_build) { lazy_build_ = lazy_build; }
+  DynamicShapeInfoPtr dynamic_shape_info_ptr();
   void SetDynamicInput(const py::object &cell, const py::args &args);
   void SetFeedDynamicInputAbs(const py::object &cell, const py::args &args);
-  DynamicShapeInfoPtr dynamic_shape_info_ptr();
+  py::object GetDynamicInput(const py::object &actual_input);
   bool IsFirstCell() const { return cell_depth_ == 0; }
   void IncreaseCellDepth() { ++cell_depth_; }
   void DecreaseCellDepth() { --cell_depth_; }
@@ -445,6 +486,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   bool grad_flag() const;
   void set_grad_flag(bool flag);
   void SetDynamicInput(const py::object &cell, const py::args &args);
+  py::object GetDynamicInput(const py::object &actual_input) const;
   void set_graph_phase(const std::string &graph_phase);
   void set_py_exe_path(const py::object &py_exe_path);
   void set_kernel_build_server_dir(const py::object &kernel_build_server_dir);
@@ -461,7 +503,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
 
   // Used by graph clean
   // Cell destruct will call
-  void ClearCell(const std::string &cell_id);
+  void ClearCell(const py::object &cell);
   void ClearGrad(const py::object &cell, const py::args &args);
   // Abnormal existed
   void ClearRes();
@@ -469,7 +511,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void Sync();
   void SetLazyBuild(bool enable);
   void ExecuteLazyTask();
-  bool IsFirstCell();
+  bool IsFirstCell() const;
 
  private:
   PynativeExecutor() = default;

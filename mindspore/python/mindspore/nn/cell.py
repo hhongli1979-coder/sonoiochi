@@ -33,7 +33,7 @@ from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
 from ..common.parameter import Parameter, ParameterTuple
-from ..common.tensor import Tensor, CSRTensor, COOTensor
+from ..common.tensor import Tensor
 from ..ops.operations import Cast
 from ..ops.primitive import Primitive
 from ..ops.operations import _inner_ops as inner
@@ -325,7 +325,7 @@ class Cell(Cell_):
 
     def __del__(self):
         if context.get_context is not None and context._get_mode() == context.PYNATIVE_MODE:
-            _pynative_executor.del_cell(str(id(self)))
+            _pynative_executor.del_cell(self)
 
         # while deepcopy a cell instance, the copied cell instance can't be added to cells_compile_cache
         # here using pop(id(self), None) to avoid KeyError exception
@@ -588,10 +588,8 @@ class Cell(Cell_):
         if self.requires_grad:
             _pynative_executor.set_grad_flag(True)
 
-        # PyNative feed dynamic shape inputs
         if self._dynamic_shape_inputs is not None:
             self._check_compile_dynamic_shape(*args)
-            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
 
         try:
             _pynative_executor.new_graph(self, *args, **kwargs)
@@ -900,6 +898,9 @@ class Cell(Cell_):
         for ele in self._dynamic_shape_inputs:
             if isinstance(ele, (str, int, dict)):
                 raise TypeError(f"For element in 'set_inputs', the type must be Tensor, but got {type(ele)}.")
+        if context._get_mode() == context.PYNATIVE_MODE:
+            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
+
 
     def get_inputs(self):
         """
@@ -955,8 +956,6 @@ class Cell(Cell_):
             if isinstance(i, Tensor):
                 if i.has_init:
                     i.init_data()
-                new_inputs.append(i)
-            elif isinstance(i, (COOTensor, CSRTensor)):
                 new_inputs.append(i)
             elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
                 new_inputs.append(i)
@@ -1056,8 +1055,8 @@ class Cell(Cell_):
             TypeError: Child Cell's type is incorrect.
         """
         if not child_name or '.' in child_name:
-            raise KeyError("For 'insert_child_to_cell', the argument 'child_name' should not be None and "
-                           "should not contain '.'")
+            raise KeyError("For 'insert_child_to_cell', the parameter 'child_name' can not be None and "
+                           "can not contain '.'")
         if hasattr(self, child_name) and child_name not in self._cells:
             raise KeyError("For 'insert_child_to_cell', the {} child cell already exists in the network. Cannot "
                            "insert another child cell with the same name.".format(child_name))
@@ -1632,11 +1631,22 @@ class Cell(Cell_):
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
-    def flatten_weights(self):
+    def flatten_weights(self, fusion_size=0):
         """
         Reset data for weight parameters so that they are using contiguous memory chunks grouped by data type.
+
+        Note:
+            By default, parameters with same data type will using a single contiguous memory chunk. but for
+            some models with huge number of parameters, splitting a large memory chunk into several smaller
+            memory chunks has the potential for performance gains, if this is the case, we can use 'fusion_size'
+            to limit the maximum memory chunk size.
+
+        Args:
+            fusion_size (int): Maximum memory chunk size in bytes, 0 for unlimited. Default: 0.
         """
-        Tensor._flatten_tensors(self.trainable_params())  # pylint: disable=W0212
+        if fusion_size < 0:
+            raise ValueError(f"Negative 'fusion_size' {fusion_size} is invalid.")
+        Tensor._flatten_tensors(self.trainable_params(), fusion_size)  # pylint: disable=W0212
 
     def _run_forward_pre_hook(self, inputs):
         """
@@ -2126,7 +2136,7 @@ class Cell(Cell_):
         current_stage = rank_id // per_stage_devices
         params = []
         for param in self.trainable_params():
-            if not param._pipeline_stage_list:
+            if not param._pipeline_stage_list:  # pylint: disable=W0212
                 raise RuntimeError("For 'infer_param_pipeline_stage', the parameter {} does not belong to any stage, "
                                    "please check whether the cell where the param locates has been set "
                                    "'pipeline_stage'. Otherwise, the parameter should use 'add_pipeline_stage' "

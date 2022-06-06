@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,12 +21,12 @@ from mindspore.ops import composite as C
 from .. import operations as P
 from ..operations import _grad_ops as G
 from ..operations import _inner_ops as inner
+from ..operations.array_ops import Fills
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args
 from .. import functional as F
 from .grad_base import bprop_getters
 from ..primitive import constexpr
-from ... import context
 from ...common import dtype as mstype
 from ...common.tensor import RowTensor
 from .._utils.utils import range_op, get_1d_shape, generate_shape_index, is_shape_unknown
@@ -49,6 +49,16 @@ def get_bprop_fill(self):
 
     def bprop(dtype, dims, x, out, dout):
         return zeros_like(dims), zeros_like(x)
+
+    return bprop
+
+
+@bprop_getters.register(Fills)
+def get_bprop_fills(self):
+    """Generate bprop for Fills."""
+
+    def bprop(x, value, out, dout):
+        return zeros_like(x), zeros_like(value)
 
     return bprop
 
@@ -116,19 +126,9 @@ def dout_cast_row_tensor(dout, x):
 @bprop_getters.register(P.Cast)
 def get_bprop_cast(self):
     """Generate bprop for Cast"""
-    cast = P.Cast()
-    get_dtype = P.DType()
-
     def bprop(x, t, out, dout):
-        dx = cast(dout, get_dtype(x))
-        return dx, zeros_like(t)
-
-    def bprop_sparse(x, t, out, dout):
         dx = dout_cast(dout, x)
         return dx, zeros_like(t)
-
-    if context.get_context('enable_sparse'):
-        return bprop_sparse
 
     return bprop
 
@@ -862,6 +862,17 @@ def get_bprop_scatter_max(self):
 @bprop_getters.register(P.ScatterMin)
 def get_bprop_scatter_min(self):
     """Generate bprop for ScatterMin"""
+    gather = P.Gather()
+
+    def bprop(x, indices, update, out, dout):
+        return dout, zeros_like(indices), gather(dout, indices, 0)
+
+    return bprop
+
+
+@bprop_getters.register(P.ScatterUpdate)
+def get_bprop_scatter_update(self):
+    """Generate bprop for ScatterUpdate"""
     gather = P.Gather()
 
     def bprop(x, indices, update, out, dout):

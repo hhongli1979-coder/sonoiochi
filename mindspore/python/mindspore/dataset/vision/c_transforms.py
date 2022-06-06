@@ -45,20 +45,20 @@ Examples:
 import numbers
 import numpy as np
 from PIL import Image
-import mindspore._c_dataengine as cde
 
-from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
+import mindspore._c_dataengine as cde
+from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy, parse_padding
 from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, \
     check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
     check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, check_alpha, \
     check_uniform_augment_cpp, check_convert_color, check_random_resize_crop, check_random_auto_contrast, \
     check_random_adjust_sharpness, check_auto_augment, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
-    check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
+    check_random_solarize, check_positive_degrees, FLOAT_MAX_INTEGER, \
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
 
 
-class ImageTensorOperation():
+class ImageTensorOperation:
     """
     Base class of Image Tensor Ops
     """
@@ -132,20 +132,6 @@ DE_C_CONVERT_COLOR_MODE = {ConvertMode.COLOR_BGR2BGRA: cde.ConvertMode.DE_COLOR_
                            ConvertMode.COLOR_BGRA2GRAY: cde.ConvertMode.DE_COLOR_BGRA2GRAY,
                            ConvertMode.COLOR_RGBA2GRAY: cde.ConvertMode.DE_COLOR_RGBA2GRAY,
                            }
-
-
-def parse_padding(padding):
-    """ Parses and prepares the padding tuple"""
-
-    if isinstance(padding, numbers.Number):
-        padding = [padding] * 4
-    if len(padding) == 2:
-        left = top = padding[0]
-        right = bottom = padding[1]
-        padding = (left, top, right, bottom,)
-    if isinstance(padding, list):
-        padding = tuple(padding)
-    return padding
 
 
 class AdjustGamma(ImageTensorOperation):
@@ -894,6 +880,12 @@ class Pad(ImageTensorOperation):
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
               value of edge.
 
+    Note:
+        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second, to padding left/right with the first one
+        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+        left, top, right and bottom respectively.
+
     Raises:
         TypeError: If `padding` is not of type int or Sequence[int].
         TypeError: If `fill_value` is not of type int or tuple[int].
@@ -1261,6 +1253,12 @@ class RandomCrop(ImageTensorOperation):
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
               value of edge.
 
+    Note:
+        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second, to padding left/right with the first one
+        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+        left, top, right and bottom respectively.
+
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
         TypeError: If `padding` is not of type int or Sequence[int].
@@ -1421,6 +1419,12 @@ class RandomCropWithBBox(ImageTensorOperation):
 
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
               value of edge.
+
+    Note:
+        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second, to padding left/right with the first one
+        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+        left, top, right and bottom respectively.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -2407,6 +2411,10 @@ class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
     The zoom-out and zoom-in multiples of the image length and width should in the range [1/32, 16].
     Only images with an even resolution can be output. The output of odd resolution is not supported.
 
+    Note:
+        SoftDvppDecodeRandomCropResizeJpeg is not supported as of 1.8 version.
+        Please use RandomCropDecodeResize instead.
+
     Args:
         size (Union[int, Sequence[int]]): The size of the output image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
@@ -2443,17 +2451,13 @@ class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
         ...                                                     input_columns=["image"])
     """
 
-    @check_soft_dvpp_decode_random_crop_resize_jpeg
     def __init__(self, size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.), max_attempts=10):
-        if isinstance(size, int):
-            size = (size, size)
-        self.size = size
-        self.scale = scale
-        self.ratio = ratio
-        self.max_attempts = max_attempts
+        raise NotImplementedError("SoftDvppDecodeRandomCropResizeJpeg is not supported as of 1.8 version. "
+                                  "Please use RandomCropDecodeResize instead.")
 
     def parse(self):
-        return cde.SoftDvppDecodeRandomCropResizeJpegOperation(self.size, self.scale, self.ratio, self.max_attempts)
+        raise NotImplementedError("SoftDvppDecodeRandomCropResizeJpeg is not supported as of 1.8 version. "
+                                  "Please use RandomCropDecodeResize instead.")
 
 
 class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
@@ -2467,6 +2471,9 @@ class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
     and the input image size should be in range [32*32, 8192*8192].
     The zoom-out and zoom-in multiples of the image length and width should in the range [1/32, 16].
     Only images with an even resolution can be output. The output of odd resolution is not supported.
+
+    Note:
+        SoftDvppDecodeResizeJpeg is not supported as of 1.8 version. Please use Decode and Resize instead.
 
     Args:
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
@@ -2493,14 +2500,13 @@ class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
         ...                                                     input_columns=["image"])
     """
 
-    @check_resize
     def __init__(self, size):
-        if isinstance(size, int):
-            size = (size,)
-        self.size = size
+        raise NotImplementedError("SoftDvppDecodeResizeJpeg is not supported as of 1.8 version. "
+                                  "Please use Decode and Resize instead.")
 
     def parse(self):
-        return cde.SoftDvppDecodeResizeJpegOperation(self.size)
+        raise NotImplementedError("SoftDvppDecodeResizeJpeg is not supported as of 1.8 version. "
+                                  "Please use Decode and Resize instead.")
 
 
 class UniformAugment(ImageTensorOperation):

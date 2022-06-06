@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,8 +18,8 @@ import argparse
 import numpy as np
 import mindspore.context as context
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.vision.c_transforms as CV
+import mindspore.dataset.transforms as C
+import mindspore.dataset.vision as CV
 from mindspore.common import dtype as mstype
 from mindspore.dataset.vision import Inter
 from mindspore.common.tensor import Tensor
@@ -43,7 +43,7 @@ parser.add_argument("--dataset_path", type=str, default="/home/workspace/mindspo
 args, _ = parser.parse_known_args()
 device_target = args.device_target
 dataset_path = args.dataset_path
-context.set_context(mode=context.GRAPH_MODE, device_target=device_target, enable_sparse=True)
+context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
 context.set_ps_context(enable_ps=True)
 
 

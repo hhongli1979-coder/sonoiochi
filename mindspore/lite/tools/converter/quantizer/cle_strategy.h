@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CLE_STRATEGY_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_CLE_STRATEGY_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CLE_STRATEGY_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CLE_STRATEGY_H_
 
 #include <vector>
 #include <memory>
@@ -28,8 +28,7 @@
 namespace mindspore::lite::quant {
 class CLEStrategy {
  public:
-  explicit CLEStrategy(const FuncGraphPtr &func_graph, const converter::Flags &flags)
-      : func_graph_(func_graph), flags_(flags) {}
+  explicit CLEStrategy(const FuncGraphPtr &func_graph) : func_graph_(func_graph) {}
 
   ~CLEStrategy();
 
@@ -54,9 +53,8 @@ class CLEStrategy {
 
  private:
   FuncGraphPtr func_graph_ = nullptr;
-  converter::Flags flags_;
   CLEPattern *cle_pattern_ = nullptr;
 };
 }  // namespace mindspore::lite::quant
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CLE_STRATEGY_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CLE_STRATEGY_H_

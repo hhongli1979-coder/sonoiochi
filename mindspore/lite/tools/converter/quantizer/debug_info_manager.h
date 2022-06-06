@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_DEBUGINFO_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_DEBUGINFO_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DEBUG_INFO_MANAGER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DEBUG_INFO_MANAGER_H_
 
 #include <string>
 #include <vector>
@@ -80,14 +80,15 @@ struct QuantParamExtend {
   std::string tensor_name;
   int64_t element_num;
   std::vector<int> dims;
-  Vector<lite::LiteQuantParam> quant_params;
+  std::vector<lite::LiteQuantParam> quant_params;
 };
 
 class DebugInfoManager {
  public:
   int CompareOriginWithQuant(const std::shared_ptr<mindspore::Model> &origin,
                              const std::shared_ptr<mindspore::Model> &quant,
-                             const std::map<std::string, OpParameter *> &op_parameters, const converter::Flags &config,
+                             const std::map<std::string, OpParameter *> &op_parameters,
+                             const std::shared_ptr<ConverterPara> &param,
                              const mindspore::lite::LiteModel &origin_lite_model,
                              const mindspore::lite::LiteModel &quant_lite_model);
 
@@ -158,11 +159,18 @@ class DebugInfoManager {
 
   int StatisticsDataPerRound(const std::shared_ptr<mindspore::Model> &origin,
                              const std::shared_ptr<mindspore::Model> &quant,
-                             const std::map<std::string, OpParameter *> &op_parameters, const converter::Flags &config,
+                             const std::map<std::string, OpParameter *> &op_parameters,
+                             const std::shared_ptr<ConverterPara> &param,
                              const std::map<string, schema::Tensor *> &origin_input_tensor_map,
                              const std::map<string, schema::Tensor *> &quant_input_tensor_map, const int &round);
 
   std::string CreateFilePath(const std::string &dir_path, const std::string &file_name);
+
+  std::vector<LiteQuantParam> ConvertTensorsQuantParam(const mindspore::schema::Tensor *src_tensor);
+
+  void AddQuantParamExtend(const mindspore::lite::LiteGraph::Node *node, const mindspore::schema::Tensor *tensor);
+
+  void CollectQuantParam(const mindspore::lite::LiteModel &quant_lite_model);
 
   template <typename T>
   void GetStatByTensor(const T *tensor_data, size_t element_num, QuantDebugInfo *infos) {
@@ -194,9 +202,7 @@ class DebugInfoManager {
   std::vector<QuantParamExtend> quant_params_;
   std::vector<std::vector<QuantDebugInfo>> output_infos_;
   std::map<std::string, MSTensor> origin_outputs_;
-  // Mark whether to save quantization parameters. only save 1 round.
-  bool save_flag_ = true;
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_DEBUGINFO_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_DEBUG_INFO_MANAGER_H_

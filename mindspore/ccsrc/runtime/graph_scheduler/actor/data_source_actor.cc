@@ -32,13 +32,7 @@ void DataSourceActor::Init() {
     MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
 
-  // Init output data.
-  for (auto &data_arrow : output_data_arrows_) {
-    MS_EXCEPTION_IF_NULL(data_arrow);
-    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
-    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
-  }
+  InitOutputData();
 }
 
 void DataSourceActor::FetchData(OpContext<DeviceTensor> *const context) {
@@ -86,13 +80,7 @@ void DeviceQueueDataSourceActor::Init() {
     MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
 
-  // Init output data.
-  for (auto &data_arrow : output_data_arrows_) {
-    MS_EXCEPTION_IF_NULL(data_arrow);
-    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
-    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
-  }
+  InitOutputData();
 
   // Init kernel launch info.
   MS_EXCEPTION_IF_NULL(kernel_info_);
@@ -115,8 +103,13 @@ void DeviceQueueDataSourceActor::FillDataBuffer() {
 
 void DeviceQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   auto &device_tensors = buffers_.back();
-  ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors, device_contexts_[0],
-                        context, GetAID());
+  if (ActorDispatcher::get_is_memory_allocation_sync()) {
+    ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors,
+                              device_contexts_[0], context, GetAID());
+  } else {
+    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors,
+                          device_contexts_[0], context, GetAID());
+  }
 }
 
 void DeviceQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
@@ -200,12 +193,22 @@ void HostQueueDataSourceActor::FillDataBuffer() {
 
 void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   auto &device_tensors = buffers_.back();
-  if (IsSameDeviceType()) {
-    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors,
-                          device_contexts_[0], context, GetAID());
+  if (ActorDispatcher::get_is_memory_allocation_sync()) {
+    if (IsSameDeviceType()) {
+      ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors,
+                                device_contexts_[0], context, GetAID());
+    } else {
+      ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateBatchMemory, &device_tensors,
+                                &device_contexts_, context, GetAID());
+    }
   } else {
-    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateBatchMemory, &device_tensors,
-                          &device_contexts_, context, GetAID());
+    if (IsSameDeviceType()) {
+      ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors,
+                            device_contexts_[0], context, GetAID());
+    } else {
+      ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateBatchMemory, &device_tensors,
+                            &device_contexts_, context, GetAID());
+    }
   }
 }
 
@@ -291,6 +294,34 @@ bool HostQueueDataSourceActor::IsSameDeviceType() const {
     }
   }
   return true;
+}
+
+void HostQueueDataSourceActor::ReleaseDataNodeAddress() {
+  for (auto &data_node : data_nodes_) {
+    if (!AnfAlgo::OutputAddrExist(data_node, 0)) {
+      continue;
+    }
+    auto old_address = AnfAlgo::GetMutableOutputAddr(data_node, 0);
+    MS_EXCEPTION_IF_NULL(old_address);
+    if (old_address->GetPtr() == nullptr) {
+      // The Address memory is already freed.
+      continue;
+    }
+    // If the address from input tensor and the address is not used by runtime.
+    if (old_address->original_ref_count() == SIZE_MAX && !old_address->is_ptr_persisted()) {
+      auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {old_address->device_name(), old_address->device_id()});
+      MS_EXCEPTION_IF_NULL(device_context);
+      auto new_address = device_context->CreateDeviceAddress(nullptr, old_address->GetSize(), old_address->format(),
+                                                             old_address->type_id(), old_address->host_shape());
+      MS_EXCEPTION_IF_NULL(new_address);
+      new_address->set_original_ref_count(old_address->original_ref_count());
+      new_address->ResetRefCount();
+      auto [node, index] = old_address->GetNodeIndex();
+      new_address->SetNodeIndex(node, index);
+      AnfAlgo::SetOutputAddr(new_address, 0, data_node.get());
+    }
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

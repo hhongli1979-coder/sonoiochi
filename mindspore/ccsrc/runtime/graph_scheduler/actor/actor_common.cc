@@ -15,6 +15,7 @@
  */
 
 #include "runtime/graph_scheduler/actor/actor_common.h"
+#include <memory>
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
@@ -22,6 +23,7 @@
 namespace mindspore {
 namespace runtime {
 bool ActorDispatcher::is_multi_thread_execution_ = true;
+bool ActorDispatcher::is_memory_allocation_sync_ = true;
 
 void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num) {
   MS_EXCEPTION_IF_NULL(actor_thread_num);
@@ -166,8 +168,8 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
   if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
-    MS_LOG(WARNING) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
-                    << ", output size:" << dst_device_tensor->GetSize();
+    MS_LOG(INFO) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
+                 << ", output size:" << dst_device_tensor->GetSize();
   }
 
   // Exist the size alignment in some device, so get the min device size.
@@ -226,7 +228,21 @@ void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext
     device_tensor->DecreaseRefCount();
     if (device_tensor->ref_count() == 0) {
       if (device_tensor->GetPtr() != nullptr) {
-        FreeMemory(device_tensor, device_context);
+        auto from_tensors = device_tensor->from_tensors();
+        if (from_tensors.empty()) {
+          FreeMemory(device_tensor, device_context);
+        } else {
+          std::for_each(from_tensors.begin(), from_tensors.end(), [](const std::weak_ptr<tensor::Tensor> &t) {
+            auto tensor = t.lock();
+            if (tensor != nullptr) {
+              tensor->set_device_address(nullptr);
+            }
+          });
+          device_tensor->clear_from_tensors();
+          // Reset device address status
+          device_tensor->set_original_ref_count(SIZE_MAX);
+          device_tensor->ResetRefCount();
+        }
       }
       device_tensor->ResetRefCount();
     }

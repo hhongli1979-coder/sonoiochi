@@ -319,7 +319,7 @@ Status MS_API GetImageNumChannels(const mindspore::MSTensor &image, int *channel
 /// \param[in] image Tensor of the image.
 /// \param[out] size Size of the image as [height, width].
 /// \return The status code.
-Status MS_API GetImageSize(const mindspore::MSTensor &image, std::vector<uint32_t> &size);  // NOLINT
+Status MS_API GetImageSize(const mindspore::MSTensor &image, std::vector<dsize_t> *size);
 
 /// \brief Flip the input image horizontally.
 class MS_API HorizontalFlip final : public TensorTransform {
@@ -452,6 +452,10 @@ class MS_API Pad final : public TensorTransform {
   ///    - BorderType.kEdge, means it pads with the last value on the edge
   ///    - BorderType.kReflect, means it reflects the values on the edge omitting the last value of edge
   ///    - BorderType.kSymmetric, means it reflects the values on the edge repeating the last value of edge
+  /// \note The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+  ///     the first value and right/bottom with the second, to padding left/right with the first one
+  ///     and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+  ///     left, top, right and bottom respectively.
   /// \par Example
   /// \code
   ///     /* Define operations */
@@ -467,6 +471,48 @@ class MS_API Pad final : public TensorTransform {
 
   /// \brief Destructor.
   ~Pad() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Pad the image to a fixed size.
+class MS_API PadToSize final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] size A two element vector representing the target size to pad, in order of [height, width].
+  /// \param[in] offset A two element vector representing the lengths to pad on the top and left,
+  ///    in order of [top, left]. Default: {}, means to pad symmetrically, keeping the original image in center.
+  /// \param[in] fill_value A vector representing the pixel intensity of the borders. Only valid if the
+  ///    padding_mode is BorderType.kConstant. If 1 value is provided, it is used for all RGB channels.
+  ///    If 3 values are provided, it is used to fill R, G, B channels respectively. Default: {0}.
+  /// \param[in] padding_mode The method of padding, which can be one of BorderType.kConstant, BorderType.kEdge,
+  ///    BorderType.kReflect or BorderType.kSymmetric. Default: BorderType.kConstant.
+  ///    - BorderType.kConstant, pads with a constant value.
+  ///    - BorderType.kEdge, pads with the last value at the edge of the image.
+  ///    - BorderType.kReflect, pads with reflection of the image omitting the last value on the edge.
+  ///    - BorderType.kSymmetric, pads with reflection of the image repeating the last value on the edge.
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto pad_to_size_op = vision::PadToSize({256, 256}, {10, 20}, {255, 255, 255});
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, pad_to_size_op},  // operations
+  ///                            {"image"});                   // input columns
+  /// \endcode
+  explicit PadToSize(const std::vector<int32_t> &size, const std::vector<int32_t> &offset = {},
+                     const std::vector<uint8_t> &fill_value = {0}, BorderType padding_mode = BorderType::kConstant);
+
+  /// \brief Destructor.
+  ~PadToSize() = default;
 
  protected:
   /// \brief The function to convert a TensorTransform object into a TensorOperation object.
@@ -644,6 +690,10 @@ class MS_API RandomCrop final : public TensorTransform {
   ///   - BorderType::kReflect, Reflect the values on the edge omitting the last value of edge.
   ///   - BorderType::kSymmetric, Reflect the values on the edge repeating the last value of edge.
   /// \note If the input image is more than one, then make sure that the image size is the same.
+  /// \note The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+  ///     the first value and right/bottom with the second, to padding left/right with the first one
+  ///     and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+  ///     left, top, right and bottom respectively.
   /// \par Example
   /// \code
   ///     /* Define operations */
@@ -742,6 +792,10 @@ class MS_API RandomCropWithBBox final : public TensorTransform {
   ///   - BorderType::kEdge, Fill the border with the last value on the edge.
   ///   - BorderType::kReflect, Reflect the values on the edge omitting the last value of edge.
   ///   - BorderType::kSymmetric, Reflect the values on the edge repeating the last value of edge.
+  /// \note The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+  ///     the first value and right/bottom with the second, to padding left/right with the first one
+  ///     and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+  ///     left, top, right and bottom respectively.
   /// \par Example
   /// \code
   ///     /* Define operations */
@@ -1502,88 +1556,6 @@ class MS_API SlicePatches final : public TensorTransform {
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
-  /// \return Shared pointer to TensorOperation object.
-  std::shared_ptr<TensorOperation> Parse() override;
-
- private:
-  struct Data;
-  std::shared_ptr<Data> data_;
-};
-
-/// \brief Decode, randomly crop and resize a JPEG image using the simulation algorithm of
-///     Ascend series chip DVPP module. The application scenario is consistent with SoftDvppDecodeResizeJpeg.
-///     The input image size should be in range [32*32, 8192*8192].
-///     The zoom-out and zoom-in multiples of the image length and width should be in the range [1/32, 16].
-///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-class MS_API SoftDvppDecodeRandomCropResizeJpeg final : public TensorTransform {
- public:
-  /// \brief Constructor.
-  /// \param[in] size A vector representing the output size of the resized image.
-  ///     If the size is a single value, smaller edge of the image will be resized to this value with
-  ///     the same image aspect ratio. If the size has 2 values, it should be (height, width).
-  /// \param[in] scale Range [min, max) of respective size of the original
-  ///     size to be cropped (default=(0.08, 1.0)).
-  /// \param[in] ratio Range [min, max) of aspect ratio to be cropped
-  ///     (default=(3. / 4., 4. / 3.)).
-  /// \param[in] max_attempts The maximum number of attempts to propose a valid
-  ///     crop_area (default=10). If exceeded, fall back to use center_crop instead.
-  /// \par Example
-  /// \code
-  ///     /* Define operations */
-  ///     auto dvpp_op = vision::SoftDvppDecodeRandomCropResizeJpeg({255, 255}, {0.1, 1.0});
-  ///
-  ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({dvpp_op},   // operations
-  ///                            {"image"});  // input columns
-  /// \endcode
-  explicit SoftDvppDecodeRandomCropResizeJpeg(const std::vector<int32_t> &size,
-                                              const std::vector<float> &scale = {0.08, 1.0},
-                                              const std::vector<float> &ratio = {3. / 4., 4. / 3.},
-                                              int32_t max_attempts = 10);
-
-  /// \brief Destructor.
-  ~SoftDvppDecodeRandomCropResizeJpeg() = default;
-
- protected:
-  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
-  /// \return Shared pointer to TensorOperation object.
-  std::shared_ptr<TensorOperation> Parse() override;
-
- private:
-  struct Data;
-  std::shared_ptr<Data> data_;
-};
-
-/// \brief Decode and resize a JPEG image using the simulation algorithm of Ascend series
-///     chip DVPP module. It is recommended to use this algorithm in the following scenarios:
-///     When training, the DVPP of the Ascend chip is not used,
-///     and the DVPP of the Ascend chip is used during inference,
-///     and the accuracy of inference is lower than the accuracy of training;
-///     and the input image size should be in range [32*32, 8192*8192].
-///     The zoom-out and zoom-in multiples of the image length and width should be in the range [1/32, 16].
-///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-class MS_API SoftDvppDecodeResizeJpeg final : public TensorTransform {
- public:
-  /// \brief Constructor.
-  /// \param[in] size A vector representing the output size of the resized image.
-  ///     If the size is a single value, smaller edge of the image will be resized to this value with
-  ///     the same image aspect ratio. If the size has 2 values, it should be (height, width).
-  /// \par Example
-  /// \code
-  ///     /* Define operations */
-  ///     auto dvpp_op = vision::SoftDvppDecodeResizeJpeg({255, 255});
-  ///
-  ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({dvpp_op},    // operations
-  ///                            {"image"});   // input columns
-  /// \endcode
-  explicit SoftDvppDecodeResizeJpeg(const std::vector<int32_t> &size);
-
-  /// \brief Destructor.
-  ~SoftDvppDecodeResizeJpeg() = default;
-
- protected:
-  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 

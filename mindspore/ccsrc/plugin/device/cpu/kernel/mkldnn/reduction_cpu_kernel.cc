@@ -25,35 +25,30 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-struct ReductionDescParam {
-  dnnl::algorithm algorithm{dnnl::algorithm::undef};
-  float p_{2.0f};
-  float epsilon_{0.0f};
-};
-}  // namespace
-
 dnnl::reduction::desc ReductionCpuKernelMod::GetReductionDesc(const dnnl::memory::desc &src_desc,
                                                               const dnnl::memory::desc &dst_desc) {
-  static const std::map<std::string, ReductionDescParam> reduction_op_desc_map{
-    {prim::kPrimLpNorm->name(), ReductionDescParam{dnnl::algorithm::reduction_norm_lp_sum, p_, epsilon_}}};
+  static const mindspore::HashMap<std::string, dnnl::algorithm> reduction_op_desc_map{
+    {prim::kPrimLpNorm->name(), dnnl::algorithm::reduction_norm_lp_sum},
+  };
   const auto desc_pair = reduction_op_desc_map.find(kernel_name_);
   if (desc_pair == reduction_op_desc_map.end()) {
     MS_LOG(EXCEPTION) << "ReductionCpuKernelMod does not support " << kernel_name_;
   }
-  auto desc = CreateDesc<dnnl::reduction::desc>(desc_pair->second.algorithm, src_desc, dst_desc, desc_pair->second.p_,
-                                                desc_pair->second.epsilon_);
+  auto desc = CreateDesc<dnnl::reduction::desc>(desc_pair->second, src_desc, dst_desc, p_, epsilon_);
   return desc;
 }
 
 bool ReductionCpuKernelMod::GetReductionAttr(const BaseOperatorPtr &base_operator) {
   if (kernel_name_ != ops::kNameLpNorm) {
-    MS_LOG(ERROR) << "For 'LpNorm' kernel name get failed, but got " << kernel_name_;
+    MS_LOG(ERROR) << "For 'LpNorm', it's kernel name get failed, but got " << kernel_name_;
     return false;
   }
   auto kernel_ptr = std::make_shared<ops::LpNorm>(base_operator->GetPrim());
-  p_ = LongToFloat(kernel_ptr->get_p());
+  int64_t p = kernel_ptr->get_p();
+  is_p_zero_ = (p == 0);
+  p_ = LongToFloat(p);
   epsilon_ = kernel_ptr->get_epsilon();
+  axis_ = kernel_ptr->get_axis();
   return true;
 }
 
@@ -61,17 +56,16 @@ bool ReductionCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
                                  const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
   if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' it got empty inputs or outputs, which is invalid.";
     return false;
   }
   if (!GetReductionAttr(base_operator)) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' got GetReductionAttr failed.";
     return false;
   }
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' it does not support this kernel type: " << kernel_attr;
     return false;
   }
   kernel_func_ = func_list_[index].second;
@@ -81,38 +75,63 @@ bool ReductionCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
 int ReductionCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs,
                                   const std::map<uint32_t, tensor::TensorPtr> &) {
-  int ret = KRET_OK;
-  if ((ret = KernelMod::Resize(base_operator, inputs, outputs)) != KRET_OK) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  // For Scalar Tensor, input shape is empty.
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
-  auto output_shape = outputs.at(kIndex0)->GetShapeVector();
-  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  (void)std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(output_shape_), LongToSize);
-  // For Reduction kernel required at least 4d data shape, extend it to 4d.
-  while (input_shape_.size() < kIndex4) {
-    input_shape_.insert(input_shape_.begin(), 1);
+  is_scalar_input_ = input_shape.empty();
+  if (is_scalar_input_ || is_p_zero_) {
+    return KRET_OK;
   }
-  while (output_shape_.size() < kIndex4) {
-    output_shape_.insert(output_shape_.begin(), 1);
+  is_scalar_input_ = false;
+  std::vector<size_t> input_shape_;
+  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
+  // For Reduction kernel, mkl required keep_dims is True.
+  // So we should recover output_shape from input_shape.
+  // axis_'s validation has been check in core/ops/lp_norm.cc, just using it.
+  std::vector<size_t> axis;
+  int64_t input_rank = SizeToLong(input_shape_.size());
+  (void)std::transform(axis_.begin(), axis_.end(), std::back_inserter(axis), [&input_rank](const int64_t &dim) {
+    return dim < 0 ? LongToSize(dim + input_rank) : LongToSize(dim);
+  });
+
+  std::vector<size_t> mkl_output_shape = input_shape_;
+  for (const auto &dim : axis) {
+    mkl_output_shape[dim] = 1;
   }
   dnnl::memory::desc src_desc = GetDefaultMemDesc(input_shape_);
-  dnnl::memory::desc dst_desc = GetDefaultMemDesc(output_shape_);
+  dnnl::memory::desc dst_desc = GetDefaultMemDesc(mkl_output_shape);
   auto desc = GetReductionDesc(src_desc, dst_desc);
   auto prim_desc = CreateDesc<dnnl::reduction::primitive_desc>(desc, engine_);
   primitive_ = CreatePrimitive<dnnl::reduction>(prim_desc);
   AddArgument(DNNL_ARG_SRC, src_desc);
   AddArgument(DNNL_ARG_DST, dst_desc);
-  return ret;
+  return KRET_OK;
 }
 
 template <typename T>
 bool ReductionCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                          const std::vector<kernel::AddressPtr> &outputs) {
-  auto input = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
-  auto output = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
+  auto input = GetDeviceAddress<T>(inputs, kIndex0);
+  auto output = GetDeviceAddress<T>(outputs, kIndex0);
+  auto template_one = static_cast<T>(1);
+  if (is_scalar_input_) {
+    *output = is_p_zero_ ? template_one : input[0];
+    return true;
+  }
+  auto output_size = outputs.at(kIndex0)->size;
+  auto input_size = inputs.at(kIndex0)->size;
+  if (memset_s(output, output_size, 0, output_size) != EOK) {
+    MS_LOG(EXCEPTION) << "ReductionCpuKernelMod failed to run memset_s func to reset output.";
+  }
+  // If p equal to zero, we reset output to one and sum it, which means (x)^0 == (1)^1.
+  // This is an abnormal scenario, it's performance will be a little slow, but acceptable.
+  if (is_p_zero_) {
+    auto one_sum = static_cast<T>(input_size / output_size);
+    std::fill(output, output + output_size / sizeof(T), one_sum);
+    return true;
+  }
   SetArgumentHandle(DNNL_ARG_SRC, input);
   SetArgumentHandle(DNNL_ARG_DST, output);
   ExecutePrimitive();

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_LOADER_H_
-#define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_LOADER_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_MINDIR_MODEL_LOADER_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_MINDIR_MODEL_LOADER_H_
 
 #include <memory>
 #include <string>
@@ -43,7 +43,7 @@ class MindirModelLoader : public ModelLoader {
                     bool is_main_graph = false);
   bool ConvertTensors(const mind_ir::GraphProto &graph_proto, LiteGraph::SubGraph *sub_graph = nullptr,
                       bool is_main_graph = false);
-  std::any MakePrimitiveC(const std::string &node_type);
+  std::shared_ptr<void> MakePrimitiveC(const std::string &node_type);
 
  private:
   MindirModel *model_;
@@ -54,4 +54,4 @@ class MindirModelLoader : public ModelLoader {
 };
 }  // namespace mindspore::infer::mindir
 
-#endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_LOADER_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_MINDIR_MODEL_LOADER_H_

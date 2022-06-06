@@ -45,6 +45,7 @@ from .get_next import _get_next_aicpu
 from .print_tensor import _print_aicpu
 from .topk import _top_k_aicpu
 from .logical_xor import _logical_xor_aicpu
+from .log1p import _log1p_aicpu
 from .asin import _asin_aicpu
 from .asin_grad import _asin_grad_aicpu
 from .is_finite import _is_finite_aicpu
@@ -66,6 +67,7 @@ from .acos import _acos_aicpu
 from .acos_grad import _acos_grad_aicpu
 from .real_div import _real_div_aicpu
 from .expand_dims import _expand_dims_aicpu
+from .range_v2 import _range_v2_aicpu
 from .randperm import _randperm_aicpu
 from .random_poisson import _random_poisson_aicpu
 from .random_choice_with_mask import _random_choice_with_mask_aicpu
@@ -75,6 +77,7 @@ from .search_sorted import _search_sorted_aicpu
 from .stack import _stack_aicpu
 from .unstack import _unstack_aicpu
 from .addcmul import _addcmul_aicpu
+from .sample_distorted_bounding_box_v2 import _sample_distorted_bounding_box_v2_aicpu
 from .uniform_candidate_sampler import _uniform_candidate_sampler_aicpu
 from .log_uniform_candidate_sampler import _log_uniform_candidate_sampler_aicpu
 from .compute_accidental_hits import _compute_accidental_hits_aicpu
@@ -117,6 +120,7 @@ from .fused_sparse_proximal_adagrad import _fused_sparse_proximal_adagrad_aicpu
 from .meshgrid import _meshgrid_aicpu
 from .div import _div_aicpu
 from .xdivy import _xdivy_aicpu
+from .xlogy import _xlogy_aicpu
 from .trans_data import _trans_data_aicpu
 from .stack_push_pop import _stack_init_aicpu
 from .stack_push_pop import _stack_push_aicpu
@@ -137,10 +141,13 @@ from .non_max_suppression import _non_max_suppression_aicpu
 from .square import _square_aicpu
 from .squared_difference import _squared_difference_aicpu
 from .lower_bound import _lower_bound_aicpu
+from .non_zero import _non_zero_aicpu
 from .upper_bound import _upper_bound_aicpu
 from .zeros_like import _zeros_like_aicpu
 from .ones_like import _ones_like_aicpu
 from .concat import _concat_aicpu
+from .relu_v3 import _relu_v3_aicpu
+from .relu_grad_v3 import _relu_grad_v3_aicpu
 from .grid_sampler_3d import _grid_sampler_3d_aicpu
 from .atanh import _atanh_aicpu
 from .grid_sampler_3d_grad import _grid_sampler_3d_grad_aicpu
@@ -149,6 +156,7 @@ from .environ_set import _environ_set_aicpu
 from .environ_get import _environ_get_aicpu
 from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
+from .check_numerics import _check_numerics_aicpu
 from .cummax import _cummax_aicpu
 from .round import _round_aicpu
 from .truncated_normal import _truncated_normal_aicpu
@@ -168,6 +176,7 @@ from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .eye import _eye_aicpu
 from .triu import _triu_aicpu
+from .dense_to_dense_set_operation import _dense_to_dense_set_operation_aicpu
 from .fractional_max_pool3d_with_fixed_ksize import _fractional_max_pool3d_with_fixed_ksize_aicpu
 from .fractional_max_pool3d_grad_with_fixed_ksize import _fractional_max_pool3d_grad_with_fixed_ksize_aicpu
 from .nth_element import _nth_element_aicpu
@@ -176,7 +185,17 @@ from .trace import _trace_aicpu
 from .tracegrad import _tracegrad_aicpu
 from .zeta import _zeta_aicpu
 from .adjust_hue import _adjust_hue_aicpu
+from .avgpool_v1 import _avgpool_v1_aicpu
+from .avgpool_grad_v1 import _avgpool_grad_v1_aicpu
 from .maxpool_v1 import _maxpool_v1_aicpu
 from .maxpool_grad_v1 import _maxpool_grad_v1_aicpu
 from .dense_to_csr_sparse_matrix import _dense_to_csr_sparse_matrix_aicpu
 from .adjust_saturation import _adjust_saturation_aicpu
+from .grid_sampler_2d import _grid_sampler_2d_aicpu
+from .grid_sampler_2d_grad import _grid_sampler_2d_grad_aicpu
+from .segment_max import _segment_max_aicpu
+from .segment_min import _segment_min_aicpu
+from .segment_sum import _segment_sum_aicpu
+from .scatter_nd_max import _scatter_nd_max_aicpu
+from .conj import _conj_aicpu
+from .scatter_nd_min import _scatter_nd_min_aicpu

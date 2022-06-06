@@ -82,17 +82,22 @@ void KernelActor::Init() {
 
   // Init the output data.
   output_data_by_output_index_.resize(output_device_tensors_.size());
+  InitOutputData();
+  if (output_data_.size() != output_data_arrows_.size()) {
+    MS_LOG(EXCEPTION) << "The output data size is wrong: " << GetAID().Name();
+  }
+  size_t output_data_index = 0;
   for (auto &data_arrow : output_data_arrows_) {
+    auto data = output_data_[output_data_index].first.get();
+    MS_EXCEPTION_IF_NULL(data);
     MS_EXCEPTION_IF_NULL(data_arrow);
     if (IntToSize(data_arrow->from_output_index_) >= output_device_tensors_.size()) {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID().Name();
     }
-    auto device_address = output_device_tensors_[data_arrow->from_output_index_];
-    auto data =
-      std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, device_address, data_arrow->to_input_index_);
-    (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data.get());
-    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
-    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
+    data->data_ = output_device_tensors_[data_arrow->from_output_index_];
+    (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data);
+
+    ++output_data_index;
   }
 }
 
@@ -189,8 +194,13 @@ void FreeMemory(const std::vector<DeviceTensor *> &free_list, const DeviceContex
 void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   running_dependent_msg_num_ = 1;
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
-    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
-                          device_contexts_[0], context, GetAID());
+    if (ActorDispatcher::get_is_memory_allocation_sync()) {
+      ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
+                                device_contexts_[0], context, GetAID());
+    } else {
+      ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
+                            device_contexts_[0], context, GetAID());
+    }
   } else {
     AllocateMemory(memory_alloc_list_, device_contexts_[0], context, GetAID().Name());
   }

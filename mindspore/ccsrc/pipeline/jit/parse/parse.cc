@@ -1089,6 +1089,7 @@ AnfNodePtr Parser::ParseSuper(const FunctionBlockPtr &block, const py::list &arg
 void Parser::ParseStrInError(const FunctionBlockPtr &block, const py::list &args, std::vector<AnfNodePtr> *str_nodes) {
   for (size_t i = 0; i < args.size(); ++i) {
     AnfNodePtr node = ParseExprNode(block, args[i]);
+    node = HandleInterpret(block, node, args[i]);
     (void)str_nodes->emplace_back(node);
   }
 }
@@ -1111,7 +1112,9 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
     if (exception_types_map.find(name_id) != exception_types_map.end()) {
       return {NewValueNode(name_id)};
     } else {
-      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id << ".";
+      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id
+                        << ". Raise only support some Python standard exception types: "
+                        << SupportedExceptionsToString();
     }
   }
 
@@ -1125,7 +1128,9 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
     if (exception_types_map.find(name_id) != exception_types_map.end()) {
       return ParseException(block, args, name_id);
     } else {
-      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id << ".";
+      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id
+                        << ". Raise only support some Python standard exception types: "
+                        << SupportedExceptionsToString();
     }
   }
   return {};
@@ -2346,6 +2351,7 @@ AnfNodePtr Parser::ParseJoinedStr(const FunctionBlockPtr &block, const py::objec
   std::vector<AnfNodePtr> value_nodes{NewValueNode(prim::kPrimMakeTuple)};
   for (size_t i = 0; i < py_values.size(); ++i) {
     AnfNodePtr str_value = ParseExprNode(block, py_values[i]);
+    str_value = HandleInterpret(block, str_value, py_values[i]);
     (void)value_nodes.emplace_back(str_value);
   }
   auto func_graph = block->func_graph();
@@ -3072,15 +3078,14 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
     (void)std::transform(params.begin(), params.end(), std::back_inserter(inputs),
                          [](AnfNodePtr node) -> AnfNodePtr { return node; });
     auto call_node = func_graph->NewCNodeInOrder(std::move(inputs));
-
+    // Set output as ret
     TraceGuard guard(current_graph->get_return()->debug_info()->location());
     func_graph->set_output(call_node);
   } else {
     // ret = cell_obj(*arg, *kwargs)
     auto call_fn = MakeUnpackCall(func_graph, NewValueNode(cell_ptr), func_graph->parameters());
-
-    TraceGuard guard(current_graph->get_return()->debug_info()->location());
     // Set output as ret
+    TraceGuard guard(current_graph->get_return()->debug_info()->location());
     func_graph->set_output(call_fn);
   }
   return func_graph;

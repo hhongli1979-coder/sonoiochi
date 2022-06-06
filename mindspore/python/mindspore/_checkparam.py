@@ -272,6 +272,20 @@ class Validator:
         return check_number(arg_value, 0, Rel.GT, int, arg_name, prim_name)
 
     @staticmethod
+    def check_positive_int_sequence(sequence, arg_name=None, prim_name=None):
+        """
+        Check argument is positive sequence, which mean all element > 0 in sequence.
+
+        Usage:
+        - sequence = check_positive_int_sequence(sequence)
+        - sequence = check_positive_int_sequence(sequence, "dims")
+        """
+        for idx, element in enumerate(sequence):
+            arg_idx = '{}[{}]'.format(arg_name if arg_name else 'arg_name', idx)
+            check_number(element, 0, Rel.GT, int, arg_idx, prim_name)
+        return sequence
+
+    @staticmethod
     def check_negative_int(arg_value, arg_name=None, prim_name=None):
         """
         Check argument is negative integer, which mean arg_value < 0.
@@ -303,6 +317,20 @@ class Validator:
         - number = check_non_negative_int(number, "bias")
         """
         return check_number(arg_value, 0, Rel.GE, int, arg_name, prim_name)
+
+    @staticmethod
+    def check_non_negative_int_sequence(sequence, arg_name=None, prim_name=None):
+        """
+        Check argument is positive sequence, which mean all element >= 0 in sequence.
+
+        Usage:
+        - sequence = check_non_negative_int_sequence(sequence)
+        - sequence = check_non_negative_int_sequence(sequence, "dims")
+        """
+        for idx, element in enumerate(sequence):
+            arg_idx = '{}[{}]'.format(arg_name if arg_name else 'arg_name', idx)
+            check_number(element, 0, Rel.GE, int, arg_idx, prim_name)
+        return sequence
 
     @staticmethod
     def check_float(arg_value, value, rel, arg_name=None, prim_name=None):
@@ -493,12 +521,14 @@ class Validator:
         if not hit:
             if addition_error_info is None:
                 addition_error_info = ''
-            type_str = (type(type_).__name__ if isinstance(type_, (tuple, list)) else "") + str(type_)
+            else:
+                addition_error_info = ' ' + addition_error_info
+            type_str = (f"type '{type(type_).__name__}'" if isinstance(type_, (tuple, list)) else str(type_))
             raise TypeError(f"For '{prim_name}', the type of '{arg_name}'"
                             f" must be {'one of ' if len(template_types) > 1 else ''}"
                             f"{', '.join((str(x) for x in template_types))}, but got {type_str}"
-                            f" {addition_error_info}. The supported data types depend on the hardware that"
-                            f" executes the operator, for more details, please refer to the Mindspore official "
+                            f"{addition_error_info}.The supported data types depend on the hardware that"
+                            f" executes the operator, for more details, please refer to the MindSpore official "
                             f"website to get more information about the data type.")
 
     @staticmethod
@@ -595,7 +625,7 @@ class Validator:
             msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
             raise TypeError(f'{msg_prefix} type of \'{arg_name}\' should be {"one of " if num_types > 1 else ""}'
                             f'\'{type_names if num_types > 1 else type_names[0]}\', '
-                            f'but got \'{arg_value}\' with type {type(arg_value).__name__}.')
+                            f'but got \'{arg_value}\' with type \'{type(arg_value).__name__}\'.')
 
         # Notice: bool is subclass of int, so `check_value_type('x', True, [int])` will check fail, and
         #         `check_value_type('x', True, [bool, int])` will check pass
@@ -974,24 +1004,17 @@ class Validator:
     @staticmethod
     def check_dynamic_shape(dyn_inputs, actual_inputs):
         """Check the consistency of dynamic shape tensors and actual input tensors."""
-        dyn_inputs_size = len(dyn_inputs)
-        actual_inputs_size = len(actual_inputs)
-        if dyn_inputs_size != actual_inputs_size:
-            raise ValueError(f"The number of actual input tensors must be equal to dynamic shape tensors, but got "
-                             f"actual input tensors: {actual_inputs_size}, dynamic shape tensors: {dyn_inputs_size}.")
-        for i in range(dyn_inputs_size):
-            if dyn_inputs[i].dtype is not actual_inputs[i].dtype:
-                raise TypeError(f"The element with index '{i}' of actual input tensors must have the "
-                                f"same type with '{dyn_inputs[i].dtype}', "
-                                f"but got actual input tensors type : {actual_inputs[i].dtype}, "
-                                f"dynamic shape tensors type: {dyn_inputs[i].dtype}")
-            if len(dyn_inputs[i].shape) != len(actual_inputs[i].shape):
-                raise TypeError(f"The element with index '{i}' of actual input tensors must have the "
-                                f"same dimension with '{len(dyn_inputs[i].shape)}', "
-                                f"but got actual input tensors dimension : {len(actual_inputs[i].shape)}, "
-                                f"dynamic shape tensors dimension: {len(dyn_inputs[i].shape)}")
-            check_dyn_shape_value_equal(i, dyn_inputs[i].shape, actual_inputs[i].shape)
-        return True
+        if len(dyn_inputs) != len(actual_inputs):
+            raise ValueError(f"The number of actual input tensors: {len(actual_inputs)} is not equal to the number of "
+                             f"dynamic shape tensors: {len(dyn_inputs)}.")
+        for i, dyn_elem in enumerate(dyn_inputs):
+            if dyn_elem.dtype is not actual_inputs[i].dtype:
+                raise TypeError(f"The data type of `{i}`th args in actual input tensors should be `{dyn_elem.dtype}`, "
+                                f"but got `{actual_inputs[i].dtype}`.")
+            if dyn_elem.ndim != actual_inputs[i].ndim:
+                raise ValueError(f"The dimension of `{i}`th args in actual input tensors should be `{dyn_elem.ndim}`, "
+                                 f"but got `{actual_inputs[i].ndim}`.")
+            check_dyn_shape_value_equal(i, dyn_elem.shape, actual_inputs[i].shape)
 
     @staticmethod
     def check_element_type_of_iterable(arg_name, arg_value, valid_types, prim_name=None):
@@ -1027,14 +1050,20 @@ class Validator:
                                 f"{type_names if num_types > 1 else type_names[0]}, "
                                 f"but got '{element}' with type '{type(element).__name__}'.")
 
+    @staticmethod
+    def check_size_and_element_type_of_tuple(arg_name, arg_value, expect_size, expect_element_type, prim_name=None):
+        """Check the size and element type of a tuple."""
+        Validator.check_value_type(arg_name, arg_value, [tuple], prim_name)
+        Validator.check_equal_int(len(arg_value), expect_size, arg_name + ' size', prim_name)
+        Validator.check_element_type_of_iterable('arg_name', arg_value, [expect_element_type], prim_name)
+
 
 def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):
     """Check the consistency of dynamic shape and actual input shape."""
     for i, x in enumerate(dyn_shape):
         if x not in (-1, actual_shape[i]):
-            raise ValueError(f"The {i}th value in shape of index '{index}' parameter must be '{x}', but got "
-                             f"'{actual_shape[i]}'.")
-    return True
+            raise ValueError(f"The {i}th shape value of `{index}`th actual input args should be `{x}`, but got "
+                             f"`{actual_shape[i]}`.")
 
 
 def check_input_format(input_param):

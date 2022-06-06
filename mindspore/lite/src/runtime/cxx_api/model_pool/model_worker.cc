@@ -58,7 +58,8 @@ void ModelWorker::Run(int node_id, const std::shared_ptr<PredictTaskQueue> &pred
   while (!predict_task_queue->IsPredictTaskDone()) {
     auto task = predict_task_queue->GetPredictTask(node_id, this);
     if (task == nullptr) {
-      break;
+      MS_LOG(DEBUG) << "task queue is empty, wait task ...";
+      continue;
     }
     available_ = false;
     auto inputs = task->inputs;
@@ -82,6 +83,11 @@ Status ModelWorker::ResizeInit() {
   std::vector<std::vector<int64_t>> new_input_shape;
   for (size_t input_idx = 0; input_idx < inputs.size(); input_idx++) {
     new_input_shape.push_back(inputs[input_idx].Shape());
+    for (size_t i = 1; i < new_input_shape.size(); i++) {
+      if (new_input_shape[input_idx][i] == -1) {
+        return kSuccess;
+      }
+    }
     if (new_input_shape[input_idx][0] == -1) {
       // only support resize for batch dim
       new_input_shape[input_idx][0] = kNumInitBatch;

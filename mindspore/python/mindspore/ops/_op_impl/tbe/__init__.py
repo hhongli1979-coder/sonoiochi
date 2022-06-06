@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -288,6 +288,7 @@ from .greater import _greater_tbe
 from .greater_ds import _greater_ds_tbe
 from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
 from .clip_by_value import _clip_by_value_tbe
+from .clip_by_value_ds import _clip_by_value_ds_tbe
 from .layer_norm_beta_gamma_backprop import _layer_norm_beta_gamma_backprop_tbe
 from .layer_norm_beta_gamma_backprop_ds import _layer_norm_beta_gamma_backprop_ds_tbe
 from .layer_norm_beta_gamma_backprop_v2 import _layer_norm_beta_gamma_backprop_v2_tbe
@@ -298,6 +299,8 @@ from .layer_norm_grad import _layer_norm_grad_tbe
 from .layer_norm_x_backprop_ds import _layer_norm_x_backprop_ds_tbe
 from .layer_norm_x_backprop_v2 import _layer_norm_x_backprop_v2_tbe
 from .layer_norm_x_backprop_v2_ds import _layer_norm_x_backprop_v2_ds_tbe
+from .kl_div_loss import _kl_div_loss_tbe
+from .kl_div_loss_ds import _kl_div_loss_ds_tbe
 from .l2_loss import _l2_loss_tbe
 from .l2_loss_ds import _l2_loss_ds_tbe
 from .l2_normalize import _l2_normalize_tbe
@@ -390,11 +393,11 @@ from .arg_min import _arg_min_tbe
 from .bn_training_update_v2 import _bn_training_update_v2_tbe
 from .bn_training_update_v3 import _bn_training_update_v3_tbe
 from .square_sum_all import _square_sum_all_tbe
+from .square_sum_all_ds import _square_sum_all_ds_tbe
 from .pack import _pack_tbe
 from .pack_ds import _pack_ds_tbe
 from .unpack import _unpack_tbe
 from .scatter_update import _scatter_update_tbe
-from .scatter_update_ds import _scatter_update_ds_tbe
 from .prelu import _prelu_tbe
 from .prelu_grad import _prelu_grad_tbe
 from .binary_cross_entropy_ds import _binary_cross_entropy_ds_tbe
@@ -486,6 +489,7 @@ from .lamb_next_right import _lamb_next_right_tbe
 from .sparse_gather_v2 import _sparse_gather_v2_tbe
 from .sparse_gather_v2_ds import _sparse_gather_v2_ds_tbe
 from .sparse_apply_r_m_s_prop import _sparse_apply_r_m_s_prop_tbe
+from .sparse_apply_r_m_s_prop_ds import _sparse_apply_r_m_s_prop_ds_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
 from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
@@ -574,3 +578,5 @@ from .parallel_resize_bilinear import _parallel_resize_bilinear_op_info_tbe
 from .parallel_resize_bilinear_grad import _parallel_resize_bilinear_grad_op_info_tbe
 from .p_s_r_o_i_pooling import _p_s_r_o_i_pooling_tbe
 from .p_s_r_o_i_pooling_grad import _p_s_r_o_i_pooling_grad_tbe
+from .renorm import _renorm_tbe
+from .adam_apply_one_ds import _adam_apply_one_ds_tbe

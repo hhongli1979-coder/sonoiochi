@@ -20,6 +20,9 @@
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
+#include "runtime/graph_scheduler/optimizer/optimizer.h"
+#include "runtime/graph_scheduler/optimizer/invalid_data_arrow_elimination.h"
+#include "runtime/graph_scheduler/optimizer/batch_data_arrow_fusion.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "mindrt/src/actor/actormgr.h"
 #include "mindrt/include/async/async.h"
@@ -48,7 +51,7 @@
 #include "include/common/debug/common.h"
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined _WIN64) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
 #include "distributed/cluster/cluster_context.h"
 #else
 #include "distributed/cluster/dummy_cluster_context.h"
@@ -325,6 +328,10 @@ void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
     actor_set->output_actor_->outputs_.resize(actor_set->output_actor_->outputs_num_);
   }
 
+  for (auto &data_source_actor : actor_set->data_source_actors_) {
+    data_source_actor->ReleaseDataNodeAddress();
+  }
+
   for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
     super_kernel_actor->memory_free_lists_ = std::queue<std::vector<DeviceTensor *>>();
@@ -462,12 +469,13 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   MS_EXCEPTION_IF_NULL(actor_set);
   CacheGraphOutputToActor(graph_compiler_info);
   Link(actor_set.get(), graph_compiler_info);
-  Optimize(actor_set.get());
 
   DumpActor(actor_set.get(), graph_compiler_info);
   if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) {
     SchedulerHelper::CheckActorValid(actor_set.get());
   }
+
+  Optimize(actor_set);
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined _WIN64) && !defined(__APPLE__))
@@ -736,9 +744,14 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
 #endif
 }
 
-void GraphScheduler::Optimize(ActorSet *const actor_set) {
+void GraphScheduler::Optimize(const ActorSetPtr &actor_set) {
   MS_EXCEPTION_IF_NULL(actor_set);
-  control_node_scheduler_.Optimize(actor_set->control_actors_.get());
+
+  auto optimizer = std::make_shared<ActorSetOptimizer>();
+  MS_EXCEPTION_IF_NULL(optimizer);
+  optimizer->AddPass(std::make_shared<InvalidDataArrowElimination>());
+  optimizer->AddPass(std::make_shared<BatchDataArrowFusion>());
+  optimizer->Optimize(actor_set);
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -1134,7 +1147,10 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   // Foreach the execution order to link the actors.
   for (const auto &kernel : execution_order) {
     MS_EXCEPTION_IF_NULL(kernel);
+    MS_LOG(DEBUG) << "Graph " << graph->graph_id() << " execution order node: " << kernel->fullname_with_scope();
     if (common::AnfAlgo::IsCommunicationOp(kernel)) {
+      MS_LOG(DEBUG) << "Graph " << graph->graph_id()
+                    << " execution order communication node: " << kernel->fullname_with_scope();
       (void)communication_nodes->emplace_back(kernel);
     }
     if (IsSkippedKernelActor(kernel) || (!IsKernelActor(kernel, graph_compiler_info.strategy_))) {
@@ -1258,7 +1274,14 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
       dynamic_shape_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
     }
     MS_EXCEPTION_IF_NULL(dynamic_shape_actor);
-    dynamic_shape_actor->internal_parameters_[real_from_kernel_with_output_idx.second] = internal_parameter;
+    auto &internal_parameters = dynamic_shape_actor->internal_parameters_[real_from_kernel_with_output_idx.second];
+    auto repeat_it = std::find_if(internal_parameters.begin(), internal_parameters.end(),
+                                  [&internal_parameter](const AnfNodeWeakPtr &internal_parameter_weakptr) {
+                                    return internal_parameter == internal_parameter_weakptr.lock();
+                                  });
+    if (repeat_it == internal_parameters.end()) {
+      (void)internal_parameters.emplace_back(internal_parameter);
+    }
   }
 
   if (kKernelTypeToLinkFunc.count(kernel_type) == 0) {

@@ -279,6 +279,36 @@ void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const Te
                                               input_node.get());
 }
 
+void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_node, const TensorPtr &input_tensor,
+                                                      const KernelGraphPtr &graph,
+                                                      const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  auto tensor_data_size = input_tensor->data().nbytes();
+  auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
+  MS_EXCEPTION_IF_NULL(device_address);
+  if (device_address->GetPtr() == nullptr) {
+    // Sync tensor data size to device address for allocating the appropriate size.
+    device_address->SetSize(tensor_data_size);
+  }
+  // If tensor address and device address are different (heterogeneous scenarios), or device address is persisted
+  // Update device address data in data source actor process.
+  if (device_address->is_ptr_persisted() ||
+      (tensor_address != nullptr && (tensor_address->GetDeviceType() != device_address->GetDeviceType() ||
+                                     tensor_address->format() != device_address->format()))) {
+    return;
+  }
+  if (tensor_address != nullptr) {
+    // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean
+    AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
+    tensor_address->SetNodeIndex(input_node, 0);
+    tensor_address->set_original_ref_count(SIZE_MAX);
+    tensor_address->ResetRefCount();
+  }
+}
+
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
   MS_EXCEPTION_IF_NULL(context);
@@ -333,9 +363,15 @@ void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
 
 void DataPrepareActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   // Allocate continuous memory in the begin of the step running.
-  ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory,
-                        &continuous_memory_alloc_list_list_, &size_list_list_, &total_size_list_,
-                        &continuous_memory_device_contexts_, context, GetAID());
+  if (ActorDispatcher::get_is_memory_allocation_sync()) {
+    ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory,
+                              &continuous_memory_alloc_list_list_, &size_list_list_, &total_size_list_,
+                              &continuous_memory_device_contexts_, context, GetAID());
+  } else {
+    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory,
+                          &continuous_memory_alloc_list_list_, &size_list_list_, &total_size_list_,
+                          &continuous_memory_device_contexts_, context, GetAID());
+  }
 }
 
 void DataPrepareActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
@@ -393,6 +429,8 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   for (size_t i = 0; i < graph_compiler_info_->graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info_->graphs_[i];
     MS_EXCEPTION_IF_NULL(graph);
+    const auto device_context = graph_compiler_info_->device_contexts_[i];
+    MS_EXCEPTION_IF_NULL(device_context);
 
     const auto &input_nodes = graph->input_nodes();
     const auto &tensors = input_tensors[i];
@@ -420,22 +458,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
       }
       host_tensors[tensor_position] = input_tensor;
 
-      auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
-      auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
-      MS_EXCEPTION_IF_NULL(device_address);
-      // Passthrough input node: graph(..., input_node, ...) -> return(..., input_node, ...)
-      auto passthrough_inp_node =
-        graph->GetFrontNodeWithIndexByGraphOutput(std::make_pair(input_node, 0)).first != nullptr;
-      // In order to avoid the device ptr_ being hold by the input tensor and the output tensor, the tensor address
-      // cannot be directly set to the passthrough input node. The 'ptr_' of passthrough input node is re-malloced and
-      // device to device copy by input tensor address.
-      if ((tensor_address != nullptr) && (tensor_address->GetDeviceType() == device_address->GetDeviceType()) &&
-          !device_address->is_ptr_persisted() && tensor_address->format() == device_address->format() &&
-          !passthrough_inp_node) {
-        AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
-        tensor_address->SetNodeIndex(input_node, 0);
-      }
-      device_address->SetSize(input_tensor->data().nbytes());
+      UpdateDeviceAddressForDataNode(input_node, input_tensor, graph, device_context);
     }
   }
 
@@ -792,7 +815,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Invalid tensor size.");
   }
   for (size_t i = 0; i < control_node_parameters.size(); ++i) {
-    auto &front_parameter = control_node_parameters[i];
+    auto &front_parameter = control_node_parameters[i].first;
     auto &tensor = tensors[i];
     if (tensor == nullptr) {
       continue;
@@ -846,7 +869,7 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
 
   const auto &control_node_parameters = graph_compiler_info_->control_node_parser_->control_node_parameters();
   for (size_t i = 0; i < control_node_parameters.size(); ++i) {
-    const auto &input_node = control_node_parameters[i];
+    const auto &input_node = control_node_parameters[i].first;
     const auto &input_tensor = tensors[i];
     MS_EXCEPTION_IF_NULL(input_node);
     if (IsPersistentDeviceTensor(input_node)) {
@@ -863,6 +886,9 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
     if (tensor_position >= host_tensors->size()) {
       std::string error_info = "The position of tensor is out of range: " + std::to_string(tensor_position);
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+    }
+    if ((*host_tensors)[tensor_position] != nullptr) {
+      continue;
     }
     (*host_tensors)[tensor_position] = input_tensor;
     // Avoid the device `ptr_` being hold by the input tensor and the output tensor, the input tensor address cannot be

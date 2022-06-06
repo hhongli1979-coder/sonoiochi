@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H
-#define MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H
+#ifndef MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H_
+#define MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H_
 
 #include <cmath>
 #include <unordered_map>
@@ -78,7 +78,7 @@ size_t GetRefCount(schema::MetaGraphT *graphT, uint32_t tensorIdx);
 
 std::unique_ptr<schema::QuantParamT> CopyQuantParamT(const std::unique_ptr<schema::QuantParamT> &srcQuantParam);
 
-int GenerateRandomData(mindspore::tensor::MSTensor *tensors);
+int GenerateRandomData(mindspore::lite::Tensor *tensors);
 
 int GenerateRandomData(mindspore::MSTensor *tensors);
 
@@ -194,4 +194,4 @@ float CompareData(const std::shared_ptr<mindspore::Model> &origin_model,
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H
+#endif  // MINDSPORE_LITE_TOOLS_COMMON_TENSOR_UTIL_H_

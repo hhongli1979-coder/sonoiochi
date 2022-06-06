@@ -104,6 +104,42 @@ const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
   {FusionType::CONFUSION_TRANSPOSE, "confusiontranspose"},
   {FusionType::DROPOUT_DOMASKV3D, "DropOutDoMaskV3D"},
   {FusionType::UNKNOWN_FUSION_TYPE, ""}};
+
+abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr &abs) {
+  // Other abstract class, such as AbstractCSRTensor and AbstractCOOTensor, is converted to AbstractTensor early time.
+  abstract::BaseShapePtr res_shape;
+  if (abs->isa<abstract::AbstractTensor>()) {
+    res_shape = abs->BuildShape();
+  } else if (abs->isa<abstract::AbstractScalar>()) {
+    res_shape = std::make_shared<abstract::Shape>(ShapeVector{});
+  } else {
+    MS_EXCEPTION(TypeError) << "The abstract must be a Scalar or Tensor, but got " << abs->ToString();
+  }
+  return res_shape;
+}
+
+KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract, const TypeId &real_type, size_t idx,
+                                   const std::vector<size_t> &device_shape_adaptively, const std::string &format_str) {
+  auto tag_abstract = cur_abstract->Clone();
+  if (cur_abstract->isa<abstract::AbstractTuple>()) {
+    auto abs_tuple = cur_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abs_tuple);
+    auto abs_element = abs_tuple->elements();
+    MS_EXCEPTION_IF_CHECK_FAIL((idx < abs_element.size()), "Index is out of range.");
+    tag_abstract = abs_element.at(idx);
+  }
+
+  TypePtr tag_type_ptr = TypeIdToType(real_type);
+  ShapeVector tag_shape;
+  (void)std::transform(device_shape_adaptively.begin(), device_shape_adaptively.end(), std::back_inserter(tag_shape),
+                       SizeToLong);
+  auto abstract_shape_ptr = GetValidShapeFromAbstract(tag_abstract);
+  auto new_abstract = std::make_shared<abstract::AbstractTensor>(tag_type_ptr, abstract_shape_ptr);
+  TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract, tag_shape};
+  KernelTensorPtr res_tensor = std::make_shared<KernelTensor>();
+  res_tensor->SetTensorInfo(tensor_info);
+  return res_tensor;
+}
 }  // namespace
 std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> GetAlignments(const std::string &alignment) {
   auto alignment_iter = MatrixDiag::AlignmentMap.find(alignment);
@@ -529,6 +565,18 @@ bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &
   return true;
 }
 
+bool IsSameShape(const std::vector<int64_t> &shape_a, const std::vector<int64_t> &shape_b) {
+  if (shape_a.size() != shape_b.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < shape_a.size(); ++i) {
+    if (shape_a[i] != shape_b[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
                                                           const std::vector<AnfNodePtr> &input_list,
                                                           const std::vector<AnfNodePtr> &output_list) {
@@ -631,8 +679,6 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
     MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not single input or single output."
                       << trace::DumpSourceLines(cnode);
   }
-  std::vector<int64_t> axis;
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
   auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
   auto axis_attr = primitive->GetAttr(kAxis);
@@ -646,15 +692,7 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   } else {
     axis_list = GetValue<std::vector<int64_t>>(axis_attr);
   }
-  for (const auto &elem : axis_list) {
-    if (elem < 0) {
-      (void)axis.emplace_back(input_shape.size() + elem);
-    } else {
-      (void)axis.emplace_back(elem);
-    }
-  }
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis), cnode);
-  return axis;
+  return axis_list;
 }
 
 void FillEmptyDims(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
@@ -1071,8 +1109,7 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
     bool mis_match = false;
     for (size_t i = 0; i < input_num; ++i) {
       auto dtype = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).first;
-      auto format = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).second;
-      if (kernel_attr.GetInputAttr(i).first != dtype || kernel_attr.GetInputAttr(i).second != format) {
+      if (kernel_attr.GetInputAttr(i).first != dtype) {
         mis_match = true;
         break;
       }
@@ -1083,8 +1120,7 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
 
     for (size_t i = 0; i < output_num; ++i) {
       auto dtype = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).first;
-      auto format = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).second;
-      if (kernel_attr.GetOutputAttr(i).first != dtype || kernel_attr.GetOutputAttr(i).second != format) {
+      if (kernel_attr.GetOutputAttr(i).first != dtype) {
         mis_match = true;
         break;
       }
@@ -1182,27 +1218,11 @@ KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode) {
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
     const auto &[prev_node, output_idx] = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
     auto prev_abstract = prev_node->abstract();
-    abstract::AbstractBasePtr input_abstract;
-    if (prev_abstract->isa<abstract::AbstractTuple>()) {
-      auto abs_tuple = prev_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
-      MS_EXCEPTION_IF_NULL(abs_tuple);
-      MS_EXCEPTION_IF_CHECK_FAIL((output_idx < abs_tuple->elements().size()), "Index is out of range.");
-      auto located_abstract = abs_tuple->elements()[output_idx];
-      input_abstract = located_abstract;
-    } else {
-      input_abstract = prev_abstract->Clone();
-    }
-    TypePtr input_type_ptr = TypeIdToType(real_input_types[input_idx]);
+    auto real_input_type = real_input_types[input_idx];
     auto device_shape_adaptively = AnfAlgo::GetInputDeviceShapeAdaptively(cnode, input_idx);
-    ShapeVector input_shape;
-    (void)std::transform(device_shape_adaptively.begin(), device_shape_adaptively.end(),
-                         std::back_inserter(input_shape), SizeToLong);
-    auto abstract_shape_ptr = input_abstract->BuildShape();
-    auto new_input_abstract = std::make_shared<abstract::AbstractTensor>(input_type_ptr, abstract_shape_ptr);
     auto format_str = AnfAlgo::GetInputFormat(cnode, input_idx);
-    TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_input_abstract, input_shape};
-    KernelTensorPtr input_tensor = std::make_shared<KernelTensor>();
-    input_tensor->SetTensorInfo(tensor_info);
+    auto input_tensor =
+      CreateKernelTensor(prev_abstract, real_input_type, output_idx, device_shape_adaptively, format_str);
     input_tensors.push_back(input_tensor);
   }
 
@@ -1215,31 +1235,18 @@ KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode) {
     MS_EXCEPTION_IF_NULL(abs_tuple);
     size_t output_num = abs_tuple->elements().size();
     for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
-      TypePtr output_type_ptr = TypeIdToType(real_output_types[output_idx]);
+      auto real_output_type = real_output_types[output_idx];
       auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, output_idx);
-      ShapeVector output_shape;
-      (void)std::transform(device_shape_adaptively.begin(), device_shape_adaptively.end(),
-                           std::back_inserter(output_shape), SizeToLong);
-      auto abstract_shape_ptr = abs_tuple->elements().at(output_idx)->BuildShape();
-      auto new_output_abstract = std::make_shared<abstract::AbstractTensor>(output_type_ptr, abstract_shape_ptr);
       auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
-      TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_output_abstract, output_shape};
-      KernelTensorPtr output_tensor = std::make_shared<KernelTensor>();
-      output_tensor->SetTensorInfo(tensor_info);
+      auto output_tensor =
+        CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively, format_str);
       output_tensors.push_back(output_tensor);
     }
   } else {
-    TypePtr output_type_ptr = TypeIdToType(real_output_types[0]);
+    auto real_output_type = real_output_types[0];
     auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, 0);
-    ShapeVector output_shape;
-    (void)std::transform(device_shape_adaptively.begin(), device_shape_adaptively.end(),
-                         std::back_inserter(output_shape), SizeToLong);
-    auto abstract_shape_ptr = cur_abstract->BuildShape();
-    auto output_abstract = std::make_shared<abstract::AbstractTensor>(output_type_ptr, abstract_shape_ptr);
     auto format_str = AnfAlgo::GetOutputFormat(cnode, 0);
-    TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), output_abstract, output_shape};
-    KernelTensorPtr output_tensor = std::make_shared<KernelTensor>();
-    output_tensor->SetTensorInfo(tensor_info);
+    auto output_tensor = CreateKernelTensor(cur_abstract, real_output_type, 0, device_shape_adaptively, format_str);
     output_tensors.push_back(output_tensor);
   }
 

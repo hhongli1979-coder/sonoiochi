@@ -18,8 +18,8 @@ import sys
 
 import mindspore.context as context
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.vision.c_transforms as CV
+import mindspore.dataset.transforms as C
+import mindspore.dataset.vision as CV
 import mindspore.nn as nn
 from mindspore.common import dtype as mstype
 from mindspore.dataset.vision import Inter
@@ -127,7 +127,7 @@ if __name__ == "__main__":
     model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()})
 
     ds_train = create_dataset(os.path.join(DATASET_PATH, "train"), 32, 1)
-    model.train(1, ds_train, callbacks=[LossMonitor()], dataset_sink_mode=False)
+    model.train(3, ds_train, callbacks=[LossMonitor()], dataset_sink_mode=False)
 
     ds_eval = create_dataset(os.path.join(DATASET_PATH, "test"), 32, 1)
     acc = model.eval(ds_eval, dataset_sink_mode=False)

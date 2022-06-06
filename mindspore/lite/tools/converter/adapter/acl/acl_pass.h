@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_PASS_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_PASS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_ACL_PASS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_ACL_PASS_H_
 
 #define USE_DEPRECATED_API
 #include <memory>
 #include "backend/common/optimizer/pass.h"
-#include "tools/converter/converter_flags.h"
+#include "tools/converter/cxx_api/converter_para.h"
 
 namespace mindspore {
 namespace opt {
@@ -29,7 +29,7 @@ using AclPassImplPtr = std::shared_ptr<AclPassImpl>;
 
 class AclPass : public Pass {
  public:
-  explicit AclPass(const converter::Flags &config);
+  explicit AclPass(const std::shared_ptr<ConverterPara> &param);
   ~AclPass() override = default;
 
   bool Run(const FuncGraphPtr &func_graph) override;
@@ -39,4 +39,4 @@ class AclPass : public Pass {
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_PASS_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_ACL_PASS_H_

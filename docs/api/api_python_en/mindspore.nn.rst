@@ -120,11 +120,14 @@ Nonlinear Activation Function Layer
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
+    mindspore.nn.SiLU
     mindspore.nn.Sigmoid
+    mindspore.nn.Softmin
     mindspore.nn.Softmax
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
-    
+    mindspore.nn.Threshold
+
 Linear Layer
 ------------
 
@@ -134,6 +137,7 @@ Linear Layer
     :template: classtemplate.rst
 
     mindspore.nn.Dense
+    mindspore.nn.BiDense
 
 Dropout Layer
 -------------
@@ -172,6 +176,7 @@ Pooling Layer
 
     mindspore.nn.AdaptiveAvgPool1d
     mindspore.nn.AdaptiveMaxPool1d
+    mindspore.nn.AdaptiveMaxPool2d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d
@@ -189,6 +194,8 @@ Padding Layer
     mindspore.nn.ConstantPad1d
     mindspore.nn.ConstantPad2d
     mindspore.nn.ConstantPad3d
+    mindspore.nn.ReflectionPad1d
+    mindspore.nn.ReflectionPad2d
     mindspore.nn.ZeroPad2d
 
 Loss Function
@@ -202,12 +209,14 @@ Loss Function
     mindspore.nn.BCELoss
     mindspore.nn.BCEWithLogitsLoss
     mindspore.nn.CosineEmbeddingLoss
+    mindspore.nn.CrossEntropyLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
     mindspore.nn.HuberLoss
     mindspore.nn.L1Loss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
+    mindspore.nn.NLLLoss
     mindspore.nn.RMSELoss
     mindspore.nn.SampledSoftmaxLoss
     mindspore.nn.SmoothL1Loss

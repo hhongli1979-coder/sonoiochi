@@ -80,6 +80,7 @@ constexpr char kMixUpBatchOp[] = "MixUpBatchOp";
 constexpr char kNormalizeOp[] = "NormalizeOp";
 constexpr char kNormalizePadOp[] = "NormalizePadOp";
 constexpr char kPadOp[] = "PadOp";
+constexpr char kPadToSizeOp[] = "PadToSizeOp";
 constexpr char kRandomAdjustSharpnessOp[] = "RandomAdjustSharpnessOp";
 constexpr char kRandomAffineOp[] = "RandomAffineOp";
 constexpr char kRandomAutoContrastOp[] = "RandomAutoContrastOp";
@@ -114,13 +115,14 @@ constexpr char kRgbToGrayOp[] = "RgbToGrayOp";
 constexpr char kRotateOp[] = "RotateOp";
 constexpr char kSharpnessOp[] = "SharpnessOp";
 constexpr char kSlicePatchesOp[] = "SlicePatchesOp";
-constexpr char kSoftDvppDecodeRandomCropResizeJpegOp[] = "SoftDvppDecodeRandomCropResizeJpegOp";
-constexpr char kSoftDvppDecodeReiszeJpegOp[] = "SoftDvppDecodeReiszeJpegOp";
 constexpr char kSolarizeOp[] = "SolarizeOp";
 constexpr char kSwapRedBlueOp[] = "SwapRedBlueOp";
 constexpr char kToTensorOp[] = "ToTensorOp";
 constexpr char kUniformAugOp[] = "UniformAugOp";
 constexpr char kVerticalFlipOp[] = "VerticalFlipOp";
+
+// video
+constexpr char kDvppDecodeVideoOp[] = "DvppDecodeVideoOp";
 
 // text
 constexpr char kBasicTokenizerOp[] = "BasicTokenizerOp";
@@ -190,6 +192,7 @@ constexpr char kSpectrogramOp[] = "SpectrogramOp";
 constexpr char kTimeMaskingOp[] = "TimeMaskingOp";
 constexpr char kTimeStretchOp[] = "TimeStretchOp";
 constexpr char kTrebleBiquadOp[] = "TrebleBiquadOp";
+constexpr char kVadOp[] = "VadOp";
 constexpr char kVolOp[] = "VolOp";
 
 // data

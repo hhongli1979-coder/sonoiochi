@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_WEIGHT_DECODER_H_
-#define MINDSPORE_LITE_SRC_WEIGHT_DECODER_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_WEIGHT_DECODER_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_WEIGHT_DECODER_H_
 
 #include <map>
 #include <utility>
@@ -56,7 +56,11 @@ class WeightDecoder {
     if (op_parameter->type_ == schema::PrimitiveType_MatMulFusion) {
       return GetMatMulPreferredDim(op_parameter, index, dims);
     } else if (op_parameter->type_ == schema::PrimitiveType_Conv2dTransposeFusion) {
-      return 0;
+      if (model_version.empty() ||
+          model_version.substr(model_version.size() - first_version_offset, model_version.size()) < "1.8.0") {
+        return 0;
+      }
+      return GetDeConvPreferredDim(op_parameter, dims);
     } else if (op_parameter->type_ == schema::PrimitiveType_Gather) {
       return GetGatherPreferredDim(op_parameter, in_tensors);
     }
@@ -369,4 +373,4 @@ class WeightDecoder {
 #endif
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_WEIGHT_DECODER_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_WEIGHT_DECODER_H_

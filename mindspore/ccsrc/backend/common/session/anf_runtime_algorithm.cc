@@ -259,6 +259,9 @@ std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t 
                       << " is out of the node output range :" << common::AnfAlgo::GetOutputTensorNum(node) << " #node ["
                       << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
+  if (common::AnfAlgo::CheckAbsSparseTensor(node)) {
+    return kOpFormat_DEFAULT;
+  }
   if (!AnfUtils::IsRealKernel(node)) {
     return AnfAlgo::GetPrevNodeOutputFormat(node, output_idx);
   }
@@ -421,6 +424,9 @@ TypeId AnfRuntimeAlgorithm::GetOutputDeviceDataType(const AnfNodePtr &node, size
     MS_LOG(EXCEPTION) << "The index [" << output_idx << "] is out of range of the node's output size [ "
                       << common::AnfAlgo::GetOutputTensorNum(node) << "#node [ " << node->DebugString() << "]"
                       << trace::DumpSourceLines(node);
+  }
+  if (common::AnfAlgo::CheckAbsSparseTensor(node)) {
+    return common::AnfAlgo::GetSparseTypeIdAt(node, output_idx);
   }
   if (!AnfUtils::IsRealKernel(node)) {
     return GetPrevNodeOutputDeviceDataType(node, output_idx);
@@ -1306,15 +1312,17 @@ void AnfRuntimeAlgorithm::UpdateOutputAddrSize(device::KernelInfo *kernel_info, 
   }
 }
 
-void AnfRuntimeAlgorithm::UpdateInternalParameterShape(const std::map<size_t, AnfNodeWeakPtr> &internal_parameters,
-                                                       const CNodePtr &cnode) {
+void AnfRuntimeAlgorithm::UpdateInternalParameterShape(
+  const std::map<size_t, std::vector<AnfNodeWeakPtr>> &internal_parameters, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   for (auto &internal_parameter_iter : internal_parameters) {
-    auto internal_parameter = internal_parameter_iter.second.lock();
-    MS_EXCEPTION_IF_NULL(internal_parameter);
-    common::AnfAlgo::SetOutputInferTypeAndShape(
-      {common::AnfAlgo::GetOutputInferDataType(cnode, internal_parameter_iter.first)},
-      {common::AnfAlgo::GetOutputInferShape(cnode, internal_parameter_iter.first)}, internal_parameter.get());
+    for (auto &internal_parameter_weakptr : internal_parameter_iter.second) {
+      auto internal_parameter = internal_parameter_weakptr.lock();
+      MS_EXCEPTION_IF_NULL(internal_parameter);
+      common::AnfAlgo::SetOutputInferTypeAndShape(
+        {common::AnfAlgo::GetOutputInferDataType(cnode, internal_parameter_iter.first)},
+        {common::AnfAlgo::GetOutputInferShape(cnode, internal_parameter_iter.first)}, internal_parameter.get());
+    }
   }
 }
 }  // namespace session

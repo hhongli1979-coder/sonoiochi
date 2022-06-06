@@ -38,9 +38,9 @@ def svd(a, full_matrices=False, compute_uv=True):
 
     Returns:
         - **s**  (Tensor) - Singular values. The shape is :math:`(*, P)`.
-        - **u**  (Tensor) - Left singular vectors. If compute_uv is False, u will be an empty tensor.
+        - **u**  (Tensor) - Left singular vectors. If compute_uv is False, u will not be returned.
           The shape is :math:`(*, M, P)`. If full_matrices is True, the shape will be :math:`(*, M, M)`.
-        - **v**  (Tensor) - Right singular vectors. If compute_uv is False, v will be an empty tensor.
+        - **v**  (Tensor) - Right singular vectors. If compute_uv is False, v will not be returned.
           The shape is :math:`(*, P, N)`. If full_matrices is True, the shape will be :math:`(*, N, N)`.
 
     Raises:
@@ -49,7 +49,7 @@ def svd(a, full_matrices=False, compute_uv=True):
         TypeError: If the type of input is not one of the following dtype: mstype.float32, mstype.float64.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -68,7 +68,14 @@ def svd(a, full_matrices=False, compute_uv=True):
         [-0.7695091 -0.6386359]]
     """
     svd_ = linalg_ops.Svd(full_matrices=full_matrices, compute_uv=compute_uv)
-    return svd_(a)
+
+    if compute_uv:
+        return svd_(a)
+
+    s, _, _ = svd_(a)
+    return s
+
+
 
 
 __all__ = ['svd']

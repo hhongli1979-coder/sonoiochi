@@ -31,7 +31,8 @@
 #include "common/util/error_manager/error_manager.h"
 #endif
 #ifdef ENABLE_D
-#include "include/transform/graph_ir/df_graph_manager.h"
+#include "debug/data_dump/dump_json_parser.h"
+#include "include/transform/graph_ir/utils.h"
 #endif
 #include "profiler/device/profiling.h"
 
@@ -40,11 +41,13 @@ namespace py = pybind11;
 namespace mindspore {
 namespace context {
 #ifdef ENABLE_D
-using mindspore::transform::DfGraphManager;
+namespace {
+constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
+const std::vector<std::string> kGeDumpMode = {"all", "input", "output"};
+}  // namespace
 #endif
 
 constexpr auto kUnknowErrorString = "Unknown error occurred";
-
 #ifndef NO_DLIB
 // Open tdt dataset
 bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) {
@@ -170,12 +173,23 @@ void GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr, std::map<std
   }
 #ifdef ENABLE_D
   (*ge_options)["device_id"] = "0";
-  (*ge_options)["ge.exec.enableDump"] = std::to_string(ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_DUMP));
-  (*ge_options)["ge.exec.dumpPath"] = ms_context_ptr->get_param<std::string>(MS_CTX_SAVE_DUMP_PATH);
-  (*ge_options)["ge.exec.dumpMode"] = "output";
-  MS_LOG(INFO) << "The enable dump state is " << std::to_string(ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_DUMP))
-               << " and save dump path is " << ms_context_ptr->get_param<std::string>(MS_CTX_SAVE_DUMP_PATH) << ".";
-
+  // set up dump options
+  auto dump_env = common::GetEnv(kMindsporeDumpConfig);
+  if (!dump_env.empty()) {
+    auto &dump_parser = DumpJsonParser::GetInstance();
+    dump_parser.Parse();
+    (*ge_options)["ge.exec.enableDump"] = std::to_string(dump_parser.async_dump_enabled());
+    (*ge_options)["ge.exec.dumpPath"] = dump_parser.path();
+    // Parse() make sure that input_output is less than 3.
+    (*ge_options)["ge.exec.dumpMode"] = kGeDumpMode[dump_parser.input_output()];
+    // DumpStep is set to "all" by default
+    if (dump_parser.iteration_string() != "all") {
+      (*ge_options)["ge.exec.dumpStep"] = dump_parser.iteration_string();
+    }
+    MS_LOG(INFO) << "The enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
+                 << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
+                 << ", dump step is " << dump_parser.iteration_string() << ".";
+  }
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   if (profiler_manager == nullptr) {
     MS_LOG(EXCEPTION) << "Profiler manager is nullptr";
@@ -351,8 +365,7 @@ bool FinalizeGe(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) {
   if (force || ms_context_ptr->get_param<uint32_t>(MS_CTX_GE_REF) == 0) {
     ms_context_ptr->set_param<uint32_t>(MS_CTX_GE_REF, 0);
     try {
-      DfGraphManager::GetInstance().DeleteGraphRunner();
-      DfGraphManager::GetInstance().DeleteGeSession();
+      transform::ClearGeSessionAndRunner();
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Error occurred when deleting GE graph runner and session fail. Error: " << e.what();
     } catch (...) {

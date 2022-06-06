@@ -275,6 +275,62 @@ class Quant(PrimitiveWithInfer):
         return mstype.int8
 
 
+class Lamb(PrimitiveWithInfer):
+    r"""
+    LAMB optimizer algorithm.
+
+    The Lamb optimizer is proposed in `Large Batch Optimization for Deep Learning: Training BERT in 76 minutes
+    <https://arxiv.org/abs/1904.00962>`_.
+
+    Inputs:
+        - **var** (Tensor) - Weights to be updated. The shape is :math:`(N, *)` where :math:`*` means,
+          any number of additional dimensions. The data type can be float16 or float32.
+        - **m** (Tensor) - The 1st moment vector in the updating formula,
+          the shape and data type value should be the same as `var`.
+        - **v** (Tensor) - the 2nd moment vector in the updating formula,
+          the shape and data type value should be the same as `var`. Mean square gradients with the same type as `var`.
+        - **lr** (float) - :math:`l` in the updating formula. The paper suggested value is :math:`10^{-8}`,
+          the data type value should be the same as `var`.
+        - **beta1** (float) - The exponential decay rate for the 1st moment estimations,
+          the data type value should be the same as `var`. The paper suggested value is :math:`0.9`
+        - **beta2** (float) - The exponential decay rate for the 2nd moment estimations,
+          the data type value should be the same as `var`. The paper suggested value is :math:`0.999`
+        - **epsilon** (float) - Term added to the denominator to improve numerical stability.
+        - **decay** (float) - The weight decay value, must be a scalar tensor with float data type.
+          Default: 0.0.
+        - **global_step** (Tensor) - Tensor to record current global step.
+        - **gradient** (Tensor) - Gradient, has the same shape and data type as `var`.
+    Outputs:
+        Tensor, the updated parameters.
+        - **var** (Tensor) - The same shape and data type as `var`.
+
+    Supported Platforms:
+        ``GPU`` ``Ascend``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Lamb."""
+        self.add_prim_attr('side_effect_mem', True)
+
+    def infer_shape(self, var_shape, m_shape, v_shape, lr_shape, beta1_shape, beta2_shape,
+                    epsilon_shape, decay_shape, global_step_shape, gradient_shape):
+        validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "gradient_shape", gradient_shape, Rel.EQ, self.name)
+        return var_shape
+
+    def infer_dtype(self, var_dtype, m_dtype, v_dtype, lr_dtype, beta1_dtype, beta2_dtype,
+                    epsilon_dtype, decay_dtype, global_step_dtype, gradient_dtype):
+        args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": gradient_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
+
+        args = {"lr": lr_dtype, "decay": decay_dtype, "beta1": beta1_dtype, "beta2": beta2_dtype,
+                "epsilon": epsilon_dtype}
+        validator.check_scalar_or_tensor_types_same(args, [mstype.float32], self.name, True)
+        return var_dtype
+
+
 class Dequant(PrimitiveWithInfer):
     r"""
     Returns the dequantized value of input_x.
@@ -1561,86 +1617,6 @@ class Cummin(Primitive):
         validator.check_value_type('axis', axis, [int], self.name)
 
 
-class ClipGradNorm(PrimitiveWithInfer):
-    r"""
-    Clips gradient tensor to a maximum :math:`L_2`-norm.
-
-    First, the input gradient tensor will be scaled as:
-
-    .. math::
-        \text{output}(x) = x * \frac{1}{\text{scaling_factor}},
-
-    Then, the output gradient tensor remains the same if the :math:`L_2`-norm of the input gradient tensor
-    is not greater than the argument clip_norm. Otherwise the input gradient tensor will be normalized as:
-
-    .. math::
-        \text{output}(x) = \frac{x * \text{clip_norm}}{L_2(x)},
-
-    where :math:`L_2(x)` is the :math:`L_2`-norm of :math:`x`.
-
-    Args:
-        axis (Union[None, int, tuple(int)]): Computes the L2-norm along the specific dimension.
-            Default: None, all dimensions to calculate.
-
-    Inputs:
-        - **x** (Tensor) - The gradient tensor of shape N-D. The type must be float32 or float16.
-        - **clip_norm** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`. The type keeps same with 'x'
-        - **scaling_factor** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`, whose type is float32.
-
-    Outputs:
-        Tensor, clipped gradient tensor with the same shape as the `x`, whose type is float32.
-
-    Raises:
-        TypeError: If `axis` is not one of None, int, and tuple(int).
-        TypeError: If dtype of `x` is neither float16 nor float32.
-        TypeError: If shape of 'clip_norm' is neither '()' nor '(1)'.
-        TypeError: If shape of 'scaling_factor' is neither '()' nor '(1)'.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> clip_grad_norm = ops.ClipGradNorm()
-        >>> x = Tensor(np.random.randint(0, 10, [4, 16]), mindspore.float32)
-        >>> clip_norm = Tensor(np.array([100]).astype(np.float32))
-        >>> scaling_factor = Tensor(np.array([2]).astype(np.float32))
-        >>> output = clip_grad_norm(x, clip_norm, scaling_factor)
-        >>> print(output.shape)
-        (4, 16)
-    """
-
-    @prim_attr_register
-    def __init__(self, axis=None):
-        """Initialize ClipGradNorm"""
-        if axis is None:
-            axis = ()
-        axis = (axis,) if isinstance(axis, int) else axis
-        validator.check_value_type('axis', axis, [tuple], self.name)
-        if axis:
-            raise TypeError(f"For '{self.name}', the length of 'axis' only supports 0 now, but got {len(axis)}, "
-                            f"It will be supported later!")
-        self.add_prim_attr('axis', axis)
-        self.init_attrs['axis'] = axis
-        self.axis = axis
-
-    def infer_shape(self, x_shape, clip_norm_shape, scaling_factor_shape):
-        x_dim = len(x_shape)
-        for _, value in enumerate(self.axis):
-            validator.check_int_range(value, -x_dim, x_dim, Rel.INC_LEFT, 'axis value', self.name)
-        clip_norm_dim = len(clip_norm_shape)
-        validator.check_int_range(clip_norm_dim, 0, 1, Rel.INC_BOTH, 'clip norm dim', self.name)
-        scaling_factor_dim = len(scaling_factor_shape)
-        validator.check_int_range(scaling_factor_dim, 0, 1, Rel.INC_BOTH, 'scaling factor dim', self.name)
-        return x_shape
-
-    def infer_dtype(self, x_type, clip_norm_type, scaling_factor_type):
-        validator.check_tensor_dtype_valid("x_type", x_type, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid("clip_norm_type", clip_norm_type,
-                                           [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid("scaling_factor_type", scaling_factor_type, [mstype.float32], self.name)
-        return mstype.float32
-
-
 class DynamicResizeNearestNeighbor(Primitive):
     r"""
     Resizes the input tensor by using the nearest neighbor algorithm.
@@ -1719,7 +1695,6 @@ class PsROIPooling(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, pooled_height, pooled_width, num_rois, spatial_scale, out_dim, group_size):
-
         """Initialize PsROIPooling"""
         validator.check_value_type("pooled_height", pooled_height, [int], self.name)
         validator.check_value_type("pooled_width", pooled_width, [int], self.name)
@@ -1950,6 +1925,9 @@ class FlattenConcat(Primitive):
     """
     Flatten input tensors and concatenate them into several chunk tensors grouped by data types.
 
+    Args:
+        fusion_size (int): Maximum memory chunk size in bytes, 0 for unlimited. Default: 0.
+
     Inputs:
         - **tensors** (tuple[Tensor], list[Tensor]) - The input Tensors to be flattened and concatenated.
 
@@ -1974,8 +1952,11 @@ class FlattenConcat(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, fusion_size=0):
         """Initialize FlattenConcat"""
+        validator.check_non_negative_int(fusion_size, 'fusion_size', self.name)
+        self.fusion_size = fusion_size
+        self.add_prim_attr('fusion_size', fusion_size)
 
 
 class KMeansCentroids(PrimitiveWithInfer):
@@ -2002,11 +1983,11 @@ class KMeansCentroids(PrimitiveWithInfer):
     Examples:
         >>> import numpy as np
         >>> import mindspore.common.dtype as mstype
-        >>> import mindspore.context as context
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor
         >>> from mindspore.ops import operations as P
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+        >>> from mindspore import set_context, GRAPH_MODE
+        >>> set_context(mode=GRAPH_MODE, device_target="Ascend")
 
         >>> class Net(nn.Cell):
         >>>    def __init__(self):

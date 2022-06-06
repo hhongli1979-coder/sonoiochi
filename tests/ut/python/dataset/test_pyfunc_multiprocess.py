@@ -18,8 +18,8 @@ Test Python Multiprocessing with Python functions/ops
 import numpy as np
 import pytest
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms as transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms as transforms
+import mindspore.dataset.vision as vision
 from util import visualize_list
 
 MNIST_DATA_DIR = "../data/dataset/testMnistData"
@@ -80,7 +80,6 @@ def create_dataset_pyop_multiproc(num_parallel_workers=None, max_rowsize=16, bat
         lambda x: x,
         vision.HWC2CHW(),
         vision.RandomErasing(0.9, value='random'),
-        vision.CutOut(4, 2, is_hwc=False),
         lambda y: y
     ]
     compose_op = transforms.Compose(transforms_list)

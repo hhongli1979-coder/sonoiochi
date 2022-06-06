@@ -52,6 +52,7 @@
 #endif
 #include "include/registry/register_kernel_interface.h"
 #include "extendrt/mindir_loader/abstract_base_model.h"
+#include "src/runtime/pack_weight_manager.h"
 
 using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
 
@@ -142,14 +143,10 @@ int CastKernelWeight(const kernel::SubGraphType &belong_subgraph_type, const ker
 
 int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
   // packed kernels such as conv don't need to copy because weight will be packed in kernel
-  if (IsPackedOp(op_type)) {
+  if (lite::PackWeightManager::GetInstance()->IsCopyTensor(op_type)) {
     return RET_OK;
   }
-#ifdef SERVER_INFERENCE
-  if (IsShareConstOp(op_type)) {
-    return RET_OK;
-  }
-#endif
+
   for (auto *tensor : tensors) {
     // only copy non-copied const tensor
     if (!tensor->IsConst() && tensor->data() != nullptr) {
@@ -415,7 +412,8 @@ int Scheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) {
     return check_input_ret;
   }
 
-  shape_fusion_pass_ = std::make_shared<ShapeFusionPass>(reinterpret_cast<LiteModel *>(src_model_), src_tensors_);
+  shape_fusion_pass_ =
+    std::make_shared<ShapeFusionPass>(context_, reinterpret_cast<LiteModel *>(src_model_), src_tensors_);
   MS_CHECK_TRUE_RET(shape_fusion_pass_ != nullptr, RET_ERROR);
   int ret = SchedulePreProcess();
   if (ret != RET_OK) {

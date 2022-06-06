@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_KERNEL_EXEC_H_
-#define MINDSPORE_LITE_SRC_KERNEL_EXEC_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -90,7 +90,7 @@ class KernelExec {
 
   virtual int Execute(const KernelCallBack &before, const KernelCallBack &after) {
     if (before != nullptr) {
-      if (!before(TensorVectorCast(this->in_tensors()), TensorVectorCast(this->out_tensors()),
+      if (!before(this->in_tensors(), this->out_tensors(),
                   {this->name(), schema::EnumNamePrimitiveType(this->type())})) {
         MS_LOG(WARNING) << "run kernel before_callback failed, name: " << this->name();
       }
@@ -99,7 +99,7 @@ class KernelExec {
     auto ret = DoExecute();
 
     if (after != nullptr) {
-      if (!after(TensorVectorCast(this->in_tensors()), TensorVectorCast(this->out_tensors()),
+      if (!after(this->in_tensors(), this->out_tensors(),
                  {this->name(), schema::EnumNamePrimitiveType(this->type())})) {
         MS_LOG(WARNING) << "run kernel after_callback failed, name: " << this->name();
       }
@@ -403,4 +403,4 @@ LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const s
 }
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_KERNEL_EXEC_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_H_

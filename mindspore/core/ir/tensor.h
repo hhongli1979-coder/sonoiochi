@@ -319,6 +319,8 @@ class MS_CORE_API Tensor final : public MetaTensor {
 
   TypeId set_data_type(TypeId data_type) override;
 
+  size_t set_shape(const ShapeVector &shape) override;
+
   /// \brief Get information about shape and data type.
   ///
   /// \return Information about shape and data type.
@@ -604,9 +606,10 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Reset tensors data so that they are using contiguous memory chunks grouped by data type.
   ///
   /// \param[in] tensors The tensors to be processed.
+  /// \param[in] fusion_size Maximum memory chunk size in bytes, 0 for unlimited.
   ///
   /// \return Tensors that data are pointed to each contiguous memory chunks.
-  static TensorPtrList FlattenTensors(const TensorPtrList &tensors);
+  static TensorPtrList FlattenTensors(const TensorPtrList &tensors, size_t fusion_size = 0);
 
   /// \brief Check if FlattenTensors called for the input tensors.
   ///
@@ -621,6 +624,13 @@ class MS_CORE_API Tensor final : public MetaTensor {
   ///
   /// \return Tensors that data are pointed to each contiguous memory chunks, empty if failed.
   static TensorPtrList GetFlattenedTensors(const TensorPtrList &tensors);
+
+  /// \brief Get the fusion size for the given flat tensors.
+  ///
+  /// \param[in] flat_tensors The input flat tensors.
+  ///
+  /// \return fusion size for the given flat tensors.
+  static size_t GetFusionSize(const TensorPtrList &flat_tensors);
 
  private:
   void ExecuteLazyTask() const;
@@ -696,19 +706,24 @@ class MS_CORE_API CSRTensor : public MetaSparseTensor {
 
   const size_t GetSizeAt(size_t index) const;
 
+  TensorPtr GetTensorAt(size_t index) const;
+
+  const size_t GetTensorLength() const { return kShapeIdx + shape().size(); }
+
   /// \brief Get display information of this Tensor.
   ///
   /// \return The display information of this Tensor.
   std::string ToString() const override;
 
- private:
-  TensorPtr indptr_;
-  TensorPtr indices_;
-  TensorPtr values_;
   static constexpr size_t kIndptrIdx = 0;
   static constexpr size_t kIndicesIdx = 1;
   static constexpr size_t kValuesIdx = 2;
   static constexpr size_t kShapeIdx = 3;
+
+ private:
+  TensorPtr indptr_;
+  TensorPtr indices_;
+  TensorPtr values_;
 };
 using CSRTensorPtr = std::shared_ptr<CSRTensor>;
 
@@ -756,6 +771,10 @@ class MS_CORE_API COOTensor : public MetaSparseTensor {
   ///
   /// \return The display information of this Tensor.
   std::string ToString() const override;
+
+  static constexpr size_t kIndicesIdx = 0;
+  static constexpr size_t kValuesIdx = 1;
+  static constexpr size_t kShapeIdx = 2;
 
  private:
   TensorPtr indices_;

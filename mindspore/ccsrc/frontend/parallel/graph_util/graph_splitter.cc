@@ -63,6 +63,7 @@ ValueNodePtr CreateFakeValueNode(bool use_origin_node, const AnfNodePtr &origin_
     fake_tensor = std::make_shared<tensor::Tensor>(origin_abstract->element()->BuildType()->type_id(),
                                                    origin_abstract->shape()->shape());
     MS_EXCEPTION_IF_NULL(fake_tensor);
+    fake_tensor->set_base_shape(origin_abstract->shape()->Clone());
   } else {
     fake_tensor = std::make_shared<tensor::Tensor>(1.0);
     MS_EXCEPTION_IF_NULL(fake_tensor);
@@ -155,7 +156,8 @@ void SetSendNodeAttr(const AnfNodePtr &send_node, const InterProcessOpEdge &inte
 
   common::AnfAlgo::SetNodeAttr(kAttrSendSrcNodeName, MakeValue(src_node_name), send_node);
   common::AnfAlgo::SetNodeAttr(kAttrSendDstNodeName, MakeValue(dst_node_name), send_node);
-  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeName, MakeValue(inter_process_edge.to_string()), send_node);
+  std::vector<std::string> inter_process_edges = {inter_process_edge.to_string()};
+  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeNames, MakeValue(inter_process_edges), send_node);
 
   // Set send node to CPU for now.
   common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), send_node);
@@ -179,7 +181,8 @@ void SetRecvNodeAttr(const AnfNodePtr &recv_node, const InterProcessOpEdge &inte
 
   common::AnfAlgo::SetNodeAttr(kAttrRecvSrcNodeName, MakeValue(src_node_name), recv_node);
   common::AnfAlgo::SetNodeAttr(kAttrRecvDstNodeName, MakeValue(dst_node_name), recv_node);
-  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeName, MakeValue(inter_process_edge.to_string()), recv_node);
+  std::vector<std::string> inter_process_edges = {inter_process_edge.to_string()};
+  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeNames, MakeValue(inter_process_edges), recv_node);
 
   // Set recv node to CPU for now.
   common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), recv_node);
@@ -773,13 +776,14 @@ CNodePtr ParameterServerMode::FuseRpcSendNodes(const std::vector<CNodePtr> &rpc_
     }
     abstract_list.emplace_back(send_node->abstract());
     fused_inter_process_edge_name.append(
-      common::AnfAlgo::GetNodeAttr<std::string>(send_node, kAttrInterProcessEdgeName));
+      common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(send_node, kAttrInterProcessEdgeNames).front());
   }
 
   CNodePtr fused_send_node = func_graph_->NewCNode(send_inputs);
   MS_EXCEPTION_IF_NULL(fused_send_node);
   fused_send_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
-  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeName, MakeValue(fused_inter_process_edge_name), fused_send_node);
+  std::vector<std::string> fused_inter_process_edge_names = {fused_inter_process_edge_name};
+  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeNames, MakeValue(fused_inter_process_edge_names), fused_send_node);
   common::AnfAlgo::CopyNodeAttr(kAttrPrimitiveTarget, rpc_send_nodes[0], fused_send_node);
   common::AnfAlgo::CopyNodeAttr(kAttrSendDstRanks, rpc_send_nodes[0], fused_send_node);
   common::AnfAlgo::CopyNodeAttr(kAttrSendDstRoles, rpc_send_nodes[0], fused_send_node);
@@ -805,7 +809,7 @@ CNodePtr ParameterServerMode::FuseRpcRecvNodes(const std::vector<CNodePtr> &rpc_
     }
     abstract_list.emplace_back(recv_node->abstract());
     fused_inter_process_edge_name.append(
-      common::AnfAlgo::GetNodeAttr<std::string>(recv_node, kAttrInterProcessEdgeName));
+      common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(recv_node, kAttrInterProcessEdgeNames).front());
   }
   // Add umonad for recv node to update reference.
   ValuePtr monad_value = kUMonad;
@@ -817,7 +821,8 @@ CNodePtr ParameterServerMode::FuseRpcRecvNodes(const std::vector<CNodePtr> &rpc_
   CNodePtr fused_recv_node = func_graph_->NewCNode(recv_inputs);
   MS_EXCEPTION_IF_NULL(fused_recv_node);
   fused_recv_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
-  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeName, MakeValue(fused_inter_process_edge_name), fused_recv_node);
+  std::vector<std::string> fused_inter_process_edge_names = {fused_inter_process_edge_name};
+  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeNames, MakeValue(fused_inter_process_edge_names), fused_recv_node);
   common::AnfAlgo::CopyNodeAttr(kAttrPrimitiveTarget, rpc_recv_nodes[0], fused_recv_node);
   common::AnfAlgo::CopyNodeAttr(kAttrRecvSrcRanks, rpc_recv_nodes[0], fused_recv_node);
   common::AnfAlgo::CopyNodeAttr(kAttrRecvSrcRoles, rpc_recv_nodes[0], fused_recv_node);
@@ -1038,6 +1043,13 @@ OperatorLabel GraphSplitter::GetSplitLabel(const AnfNodePtr &node) {
       MS_LOG(INFO) << "CNode which has distributed split label: " << cnode->fullname_with_scope();
       uint32_t rank_id = static_cast<uint32_t>(GetValue<int64_t>(prim->GetAttr(distributed::kOpLabelRankId)));
       std::string ms_role = GetValue<std::string>(prim->GetAttr(distributed::kOpLabelRole));
+      return {rank_id, ms_role};
+    }
+  } else {
+    // Get label for call node, 'call' node hasn't primitive to save attrs, so get attrs of 'call' from cnode.
+    if (cnode->HasAttr(distributed::kOpLabelRankId) && cnode->HasAttr(distributed::kOpLabelRole)) {
+      uint32_t rank_id = static_cast<uint32_t>(GetValue<int64_t>(cnode->GetAttr(distributed::kOpLabelRankId)));
+      std::string ms_role = GetValue<std::string>(cnode->GetAttr(distributed::kOpLabelRole));
       return {rank_id, ms_role};
     }
   }

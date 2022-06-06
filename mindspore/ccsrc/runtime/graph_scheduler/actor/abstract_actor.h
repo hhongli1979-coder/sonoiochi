@@ -33,6 +33,15 @@ namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceContext;
 
+// The flag of output data.
+constexpr int kOutputDataFalgInit = 0;
+// Indicates that the output data destination is stack actor, and the output data cannot be reused.
+constexpr int kOutputDataFalgToStack = 1;
+// Indicates that the output data is the batch data, and send data in batches to increase the sending performance.
+constexpr int kOutputDataFalgBatch = 2;
+// Indicates that the output data is the last data in the batch.
+constexpr int kOutputDataFalgLastBatch = 4;
+
 // The abstract common attributes of actors. The actor inheritance relationship:  OpActor --> AbstractActor -->
 // MemoryAwareActor --> DebugAwareActor --> KernelActor/DataSourceActor/CopyActor/LoopCountActor/OutputActor.
 class AbstractActor : public OpActor<DeviceTensor> {
@@ -52,6 +61,9 @@ class AbstractActor : public OpActor<DeviceTensor> {
   void RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) override;
   // The actor run when receive the input control.
   void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;
+  // The actor run when receive the batch input data.
+  void RunBatchOpData(std::vector<OpData<DeviceTensor> *> *const batch_input_data,
+                      OpContext<DeviceTensor> *const context);
 
   // Get the position of node in the actor.
   virtual size_t FetchNodePosition(const AnfNodePtr &node) const { return 0; }
@@ -65,7 +77,10 @@ class AbstractActor : public OpActor<DeviceTensor> {
   }
   const std::vector<AID> &input_data_arrow_aids() const { return input_data_arrow_aids_; }
   const std::vector<AID> &input_control_arrow_aids() const { return input_control_arrow_aids_; }
-  const std::map<size_t, AnfNodeWeakPtr> &internal_parameters() const { return internal_parameters_; }
+  const std::map<size_t, std::vector<AnfNodeWeakPtr>> &internal_parameters() const { return internal_parameters_; }
+  const mindspore::HashMap<std::string, std::vector<DataArrowPtr>> &batch_output_data_arrows() const {
+    return batch_output_data_arrows_;
+  }
 
  protected:
   friend class GraphScheduler;
@@ -80,6 +95,8 @@ class AbstractActor : public OpActor<DeviceTensor> {
   // Erase input data and input controls when finish actor running.
   virtual void EraseInput(const OpContext<DeviceTensor> *context);
 
+  // Init the member output_data_ and batch_output_data_ by output data arrows.
+  void InitOutputData();
   // Update the output data before send output data.
   virtual void UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
                                 const AnfNodePtr &output_node, OpContext<DeviceTensor> *const context) {}
@@ -98,9 +115,12 @@ class AbstractActor : public OpActor<DeviceTensor> {
 
   // The output_data_nodes_ and output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<AnfNodePtr> output_data_nodes_;
-  // Bool which is the second of pair, indicating whether the output data destination is stack actor, and the output
-  // data cannot be reused.
-  std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, bool>> output_data_;
+  // The second of pair indicates the output data falg. See constant prefixed with kOutputDataFalg for details.
+  std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, int>> output_data_;
+  // Used to send batch data in the message which RunBatchOpData needs, the key is the actor name of destination actor.
+  mindspore::HashMap<std::string, std::vector<OpData<DeviceTensor> *>> batch_output_data_;
+  mindspore::HashMap<std::string, std::vector<DataArrowPtr>> batch_output_data_arrows_;
+
   // When there is recursion in the graph, the actor will send data to the same stack actor multiple times. Since
   // messages are sent asynchronously between actors, there will be multiple messages that remain unprocessed in
   // the channel. In order to prevent old data from being overwritten, it is necessary to allocate a new op data,
@@ -113,10 +133,10 @@ class AbstractActor : public OpActor<DeviceTensor> {
   // The device tensor stores which have the auto monad attribute.
   std::set<AnfNodePtr> auto_monad_device_tensor_stores_;
 
-  // HashMap <output_index, internal_parameter> is used to update the shape of internal parameter node for inferring the
+  // Map <output_index, internal_parameter> is used to update the shape of internal parameter node for inferring the
   // dynamic shape information of the nodes located at the boundary of the graph partition, such as heterogeneous
   // scenario and so on.
-  std::map<size_t, AnfNodeWeakPtr> internal_parameters_;
+  std::map<size_t, std::vector<AnfNodeWeakPtr>> internal_parameters_;
 
   // The dependent input actors.
   std::vector<AID> input_data_arrow_aids_;

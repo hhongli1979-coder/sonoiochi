@@ -18,8 +18,8 @@ Testing HWC2CHW op in DE
 import numpy as np
 import pytest
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import diff_mse, visualize_list, save_and_check_md5
 
@@ -64,7 +64,7 @@ def test_hwc2chw_multi_channels():
     """
     Feature: Test HWC2CHW feature
     Description: The input is a HWC format array with 5 channels
-    Expectation: success
+    Expectation: Success
     """
     logger.info("Test HWC2CHW with data of 5 channels")
 
@@ -141,7 +141,7 @@ def test_hwc2chw_md5():
 def test_hwc2chw_comp(plot=False):
     """
     Feature: HWC2CHW op
-    Description: Test HWC2CHW between Python and C image augmentation
+    Description: Test HWC2CHW between Python and Cpp image augmentation
     Expectation: Image augmentations should be almost the same with mse < 0.001
     """
     logger.info("Test HWC2CHW with C and Python image augmentation comparison")
@@ -158,7 +158,7 @@ def test_hwc2chw_comp(plot=False):
     transforms = [
         vision.Decode(True),
         vision.ToTensor()]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data2 = data2.map(operations=transform, input_columns=["image"])
 
     image_c_transposed = []

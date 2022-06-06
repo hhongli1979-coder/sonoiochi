@@ -92,8 +92,8 @@ bool ClusterContext::Initialize() {
   // Step 3: Initialize some modules for the node, e.g., actor route table proxy.
   if (!IsScheduler()) {
     // Only node which is not the scheduler needs route table proxy.
-    actor_route_table_proxy_ =
-      std::make_shared<ActorRouteTableProxy>(std::dynamic_pointer_cast<ps::core::AbstractNode>(node_));
+    auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base_);
+    actor_route_table_proxy_ = std::make_shared<ActorRouteTableProxy>(cgn);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
   }
 
@@ -128,6 +128,8 @@ bool ClusterContext::Finalize(uint32_t timeout) {
 bool ClusterContext::IsScheduler() { return node_role_ == kEnvRoleOfScheduler; }
 
 const std::shared_ptr<ps::core::Node> &ClusterContext::node() const { return node_; }
+
+const std::shared_ptr<topology::NodeBase> &ClusterContext::node_base() const { return node_base_; }
 
 const std::string &ClusterContext::node_role() const { return node_role_; }
 
@@ -198,9 +200,9 @@ bool ClusterContext::BuildCluster() {
   // Init the node according to the process role.
   if (node_role_ == kEnvRoleOfScheduler) {
     auto node_num = node_num_each_role_[kEnvRoleOfWorker] + node_num_each_role_[kEnvRoleOfServer];
-    node_base_ = std::make_shared<topology::MetaServerNode>(node_id, node_num);
+    node_base_ = std::make_shared<topology::MetaServerNode>(node_id, node_role_, node_num);
   } else {
-    node_base_ = std::make_shared<topology::ComputeGraphNode>(node_id);
+    node_base_ = std::make_shared<topology::ComputeGraphNode>(node_id, node_role_);
   }
   MS_EXCEPTION_IF_NULL(node_base_);
   RETURN_IF_FALSE_WITH_LOG(node_base_->Initialize(), "Failed to initialize the node.");

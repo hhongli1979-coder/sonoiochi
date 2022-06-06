@@ -97,6 +97,15 @@ bool ParseListIntValue(const mindspore::ValuePtr &value, std::vector<int64_t> *a
   return true;
 }
 
+void ParseFloat(const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
+  auto attr_value = GetValue<float>(value);
+  if (std::isinf(attr_value)) {
+    (*attr_obj)[kJValue] = (attr_value < 0) ? "-inf" : "inf";
+    return;
+  }
+  (*attr_obj)[kJValue] = attr_value;
+}
+
 bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
   MS_EXCEPTION_IF_NULL(attr_obj);
   if (value == nullptr) {
@@ -132,7 +141,7 @@ bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, n
       (*attr_obj)[kJValue] = GetValue<bool>(value);
       break;
     case ATTR_DTYPE::ATTR_FLOAT32:
-      (*attr_obj)[kJValue] = GetValue<float>(value);
+      ParseFloat(value, attr_obj);
       break;
     case ATTR_DTYPE::ATTR_LIST_INT32: {
       std::vector<int64_t> attr_value;
@@ -323,10 +332,11 @@ void TbeJsonCreator::GenAttrsJson(const AnfNodePtr &anf_node, const OpInfoPtr &o
         }
         attr_obj[kJValid] = true;
       } else {
-        MS_LOG(INFO) << "op " << op_name << "'s attr \"" << attr_name << "\" should have a default value.";
+        MS_LOG(DEBUG) << "Op " << op_name << "'s attr \"" << attr_name
+                      << "\" should have a default value, node:" << anf_node->fullname_with_scope();
         if (!op_info->impl_path().empty() && attr_ptr->param_type() == kJParamRequred) {
-          MS_LOG(EXCEPTION) << "Op name: " << op_info->op_name() << " attr: " << attr_name
-                            << " is required, but not set.";
+          MS_LOG(EXCEPTION) << "Op " << op_info->op_name() << "'s attr \"" << attr_name
+                            << "\" is required, but not set, node: " << anf_node->fullname_with_scope();
         } else {
           attr_obj[kJValid] = false;
         }
@@ -378,10 +388,14 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
     python_module_path = kPyPath;
   }
 
+  auto dynamic_compile_static = op_info_ptr->dynamic_compile_static();
+  auto is_dynamic = op_info_ptr->dynamic_shape() && tbe::TbeDynamicShapeUtil::GetDynamicShapeAttr(anf_node);
+  auto is_dynamic_impl = is_dynamic || dynamic_compile_static;
   auto iter = tbe::opTypeAdapter.find(op_name);
   (*compute_json)[kJType] = (iter != tbe::opTypeAdapter.end()) ? iter->second : op_name;
   (*compute_json)[kJPyModulePath] = python_module_path;
-  (*compute_json)[kJDynamicCompileStatic] = op_info_ptr->dynamic_compile_static();
+  (*compute_json)[kJDynamicCompileStatic] = dynamic_compile_static;
+  (*compute_json)[kJIsDynamicImpl] = is_dynamic_impl;
   (*compute_json)[kJInt64Mode] = false;
   (*compute_json)[kJName] = cnode->fullname_with_scope();
   (*compute_json)[kJPattern] = kernel::GetFusionNameByType(AnfAlgo::GetFusionType(cnode));

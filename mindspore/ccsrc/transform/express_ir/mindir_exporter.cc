@@ -548,21 +548,28 @@ bool IrExportBuilder::SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_
   abstract::AbstractCSRTensorPtr csr_tensor_abs = abstract->cast<abstract::AbstractCSRTensorPtr>();
   MS_EXCEPTION_IF_NULL(csr_tensor_abs);
   attr_proto->set_type(mind_ir::AttributeProto_AttributeType_CSR_TENSOR);
-  (void)SetTensorProto(csr_tensor_abs->indptr(), attr_proto->add_tensors());
-  (void)SetTensorProto(csr_tensor_abs->indices(), attr_proto->add_tensors());
-  (void)SetTensorProto(csr_tensor_abs->values(), attr_proto->add_tensors());
-  auto dense_proto = attr_proto->add_values();
-  return SetAbstractToNodeProto(csr_tensor_abs->dense_shape(), dense_proto);
+  mind_ir::AttributeProto *indptr = attr_proto->add_values();
+  bool res = SetAbstractToNodeProto(csr_tensor_abs->indptr(), indptr);
+  mind_ir::AttributeProto *indices = attr_proto->add_values();
+  res &= SetAbstractToNodeProto(csr_tensor_abs->indices(), indices);
+  mind_ir::AttributeProto *values = attr_proto->add_values();
+  res &= SetAbstractToNodeProto(csr_tensor_abs->values(), values);
+  mind_ir::AttributeProto *shape = attr_proto->add_values();
+  res &= SetAbstractToNodeProto(csr_tensor_abs->shape(), shape);
+  return res;
 }
 
 bool IrExportBuilder::SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto) {
   abstract::AbstractCOOTensorPtr coo_tensor_abs = abstract->cast<abstract::AbstractCOOTensorPtr>();
   MS_EXCEPTION_IF_NULL(coo_tensor_abs);
   attr_proto->set_type(mind_ir::AttributeProto_AttributeType_COO_TENSOR);
-  (void)SetTensorProto(coo_tensor_abs->indices(), attr_proto->add_tensors());
-  (void)SetTensorProto(coo_tensor_abs->values(), attr_proto->add_tensors());
-  auto dense_proto = attr_proto->add_values();
-  return SetAbstractToNodeProto(coo_tensor_abs->dense_shape(), dense_proto);
+  mind_ir::AttributeProto *indices = attr_proto->add_values();
+  bool res = SetAbstractToNodeProto(coo_tensor_abs->indices(), indices);
+  mind_ir::AttributeProto *values = attr_proto->add_values();
+  res &= SetAbstractToNodeProto(coo_tensor_abs->values(), values);
+  mind_ir::AttributeProto *shape = attr_proto->add_values();
+  res &= SetAbstractToNodeProto(coo_tensor_abs->shape(), shape);
+  return res;
 }
 
 bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto) {
@@ -600,15 +607,15 @@ bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::T
 
   auto abs_ref = abstract->cast<abstract::AbstractRefPtr>();
   if (abs_ref == nullptr) {
-    MS_LOG(ERROR) << "The abstract " << abstract->ToString() << " should be AbstractRef.";
+    MS_LOG(ERROR) << "The abstract " << abstract->ToString() << " should be AbstractRefTensor.";
     return false;
   }
-  auto ref_key_value = abs_ref->ref_key_value()->cast<RefKeyPtr>();
+  auto ref_key_value = abs_ref->ref_key_value()->cast<StringImmPtr>();
   if (ref_key_value == nullptr) {
     MS_LOG(INFO) << "The ref_key_value of abstract ref " << abstract->ToString() << " is nullptr";
     return true;
   }
-  tensor_proto->set_ref_key(ref_key_value->name());
+  tensor_proto->set_ref_key(ref_key_value->value());
   return true;
 }
 

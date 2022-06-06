@@ -199,7 +199,7 @@ bool IsCompatible(const abstract::AbstractBasePtr &a1, const abstract::AbstractB
   if (CheckTensorAndScalar(a1, a2) || CheckTensorAndScalar(a2, a1)) {
     return true;
   }
-  // Check AbstractTensor and AbstractRef.
+  // Check AbstractTensor and AbstractRefTensor.
   auto type1 = a1->BuildType();
   auto type2 = a2->BuildType();
   if (type1 != type2 && *type1 != *type2) {
@@ -1278,6 +1278,15 @@ class AscendAutoMonadConverter {
       return Assign(target, source, link, keep, output);
     }
     // Assign tuple.
+    auto source_abs = source->abstract();
+    MS_EXCEPTION_IF_NULL(source_abs);
+    if (!common::AnfAlgo::CheckPrimitiveType(source, prim::kPrimMakeTuple) &&
+        source_abs->isa<abstract::AbstractTuple>()) {
+      MS_EXCEPTION_IF_NULL(kernel_graph_);
+      auto make_tuple = kernel_graph_->TransTupleToMakeTuple(source);
+      return AssignAll(target, make_tuple, link, keep, output);
+    }
+
     std::vector<AnfNodePtr> targets = common::AnfAlgo::GetAllOutput(target);
     std::vector<AnfNodePtr> sources = common::AnfAlgo::GetAllOutput(source);
     if (targets.size() != sources.size()) {

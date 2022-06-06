@@ -23,6 +23,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
 constexpr size_t kMatrixDims = 2;
 constexpr size_t kInputNum = 8;
 constexpr size_t kOutputNum = 3;
@@ -37,6 +38,8 @@ constexpr size_t kBetaIdx = 7;
 constexpr size_t kOutIndptr = 0;
 constexpr size_t kOutIndices = 1;
 constexpr size_t kOutValue = 2;
+using KernelRunFunc = SparseMatirxAddCpuKernelMod::KernelRunFunc;
+}  // namespace
 bool SparseMatirxAddCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                        const std::vector<KernelTensorPtr> &outputs) {
   outputs_ = outputs;
@@ -62,6 +65,8 @@ bool SparseMatirxAddCpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
     auto dtype = inputs[i]->GetDtype();
     (void)types_.emplace_back(dtype);
   }
+  dense_size_ = row_ * LongToSize(dense_shape[1]) * GetTypeByte(TypeIdToType(types_[1]));
+  is_need_retrieve_output_shape_ = true;
   return true;
 }
 
@@ -69,7 +74,20 @@ int SparseMatirxAddCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                         const std::vector<KernelTensorPtr> &inputs,
                                         const std::vector<KernelTensorPtr> &outputs,
                                         const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  return KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if (ret == KRET_UNKNOWN_OUT_SHAPE) {
+    if (input_size_list_.size() != kInputNum) {
+      MS_LOG(ERROR) << "Input size list should be " << kInputNum << ", but got " << input_size_list_.size();
+      return KRET_RESIZE_FAILED;
+    }
+    output_size_list_.clear();
+    auto max_out_size = std::min(input_size_list_[kAIndicesIdx] + input_size_list_[kBIndicesIdx], dense_size_);
+    (void)output_size_list_.emplace_back(input_size_list_[0]);
+    (void)output_size_list_.emplace_back(max_out_size);
+    (void)output_size_list_.emplace_back(max_out_size / GetTypeByte(TypeIdToType(types_[kAIndicesIdx])) *
+                                         GetTypeByte(TypeIdToType(types_[kAValuesIdx])));
+  }
+  return ret;
 }
 
 template <typename T, typename S>
@@ -100,14 +118,14 @@ bool SparseMatirxAddCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   c_indptr[0] = 0;
   std::set<T> index_set;
   size_t c_idx = 0;
-  T a_v = 0;
-  T b_v = 0;
+  S a_v = 0;
+  S b_v = 0;
   size_t a_v_idx = 0;
   size_t b_v_idx = 0;
   auto task = [this, &a_indptr, &a_indices, &a_values, &b_indptr, &b_indices, &b_values, &alpha, &beta, &c_indptr,
                &c_indices, &c_values, &index_set, &c_idx, &a_v, &b_v, &a_v_idx, &b_v_idx](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      size_t max_mask_len = a_indptr[i + 1] - a_indptr[i] + b_indptr[i + 1] - b_indptr[i];
+      size_t max_mask_len = static_cast<size_t>(a_indptr[i + 1] - a_indptr[i] + b_indptr[i + 1] - b_indptr[i]);
       // Masks for recording the valid location.
       std::vector<bool> mask_a(max_mask_len, false);
       std::vector<bool> mask_b(max_mask_len, false);
@@ -121,17 +139,17 @@ bool SparseMatirxAddCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
       }
       // index_set.size() are the valid numbers to set indptr.
       c_indptr[i + 1] = c_indptr[i] + static_cast<T>(index_set.size());
-      for (auto it = index_set.begin(); it != index_set.end(); it++) {
-        if (mask_a[*it]) {
+      for (auto it = index_set.cbegin(); it != index_set.cend(); it++) {
+        if (mask_a[static_cast<size_t>(*it)]) {
           // Independent cursor for indeices to get value. Increase the cursor once used.
           a_v = a_values[a_v_idx];
           a_v_idx++;
         }
-        if (mask_b[*it]) {
+        if (mask_b[static_cast<T>(*it)]) {
           b_v = b_values[b_v_idx];
           b_v_idx++;
         }
-        c_values[c_idx] = alpha[0] * a_v + beta[0] * b_v;
+        c_values[c_idx] = alpha[IntToSize(0)] * a_v + beta[IntToSize(0)] * b_v;
         c_indices[c_idx] = *it;
         c_idx++;
         b_v = 0;  // Reset the tmp value, real number or zero.
@@ -171,9 +189,8 @@ bool SparseMatirxAddCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
       &SparseMatirxAddCpuKernelMod::LaunchKernel<index_type, value_type>                            \
   }
 
-const std::vector<std::pair<KernelAttr, SparseMatirxAddCpuKernelMod::KernelRunFunc>>
-  &SparseMatirxAddCpuKernelMod::GetFuncList() const {
-  static const std::vector<std::pair<KernelAttr, SparseMatirxAddCpuKernelMod::KernelRunFunc>> func_list = {
+const std::vector<std::pair<KernelAttr, KernelRunFunc>> &SparseMatirxAddCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
     // float values
     CPU_SPARSE_MATRIX_ADD_KERNEL_REGISTER(kNumberTypeInt16, kNumberTypeFloat32, int16_t, float),
     CPU_SPARSE_MATRIX_ADD_KERNEL_REGISTER(kNumberTypeInt32, kNumberTypeFloat32, int, float),

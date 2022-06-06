@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_MINDRT_EXECUTOR_H_
-#define MINDSPORE_LITE_SRC_MINDRT_EXECUTOR_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_MINDRT_EXECUTOR_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_MINDRT_EXECUTOR_H_
 
 #include <memory>
 #include <vector>
@@ -26,6 +26,7 @@
 #include "src/runtime/kernel_exec.h"
 #include "src/runtime/lite_mindrt.h"
 #include "src/runtime/executor.h"
+#include "mindrt/src/actor/actormgr.h"
 
 namespace mindspore::lite {
 class MindrtExecutor : public Executor {
@@ -33,7 +34,7 @@ class MindrtExecutor : public Executor {
   explicit MindrtExecutor(std::unordered_map<Tensor *, Tensor *> *output_map,
                           std::unordered_map<Tensor *, Tensor *> *input_map)
       : isolate_output_map_(output_map), isolate_input_map_(input_map) {}
-  virtual ~MindrtExecutor() { MindrtTerminate(op_actors_); }
+  virtual ~MindrtExecutor() { MindrtTerminate(op_actors_, actor_mgr_); }
 
   int Prepare(const std::vector<kernel::KernelExec *> &kernels, const std::vector<Tensor *> &inputs,
               const std::vector<Tensor *> &outputs, lite::InnerContext *ctx) override;
@@ -42,8 +43,7 @@ class MindrtExecutor : public Executor {
           const std::vector<kernel::KernelExec *> &kernels, const KernelCallBack &before = nullptr,
           const KernelCallBack &after = nullptr) override;
 
-  int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
-             const std::vector<std::vector<int>> &dims) override;
+  int Resize(const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims) override;
 
  private:
   int TransferGraphOutput();
@@ -61,6 +61,7 @@ class MindrtExecutor : public Executor {
   std::vector<OpDataPtr<Tensor>> output_data_;
   std::unordered_map<Tensor *, Tensor *> *isolate_output_map_;
   std::unordered_map<Tensor *, Tensor *> *isolate_input_map_;
+  std::shared_ptr<ActorMgr> actor_mgr_;
 };
 
 }  // namespace mindspore::lite

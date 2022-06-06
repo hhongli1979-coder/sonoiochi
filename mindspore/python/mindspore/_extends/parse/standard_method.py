@@ -546,8 +546,10 @@ def cumsum(x, axis=None, dtype=None):
         x = x.ravel()
         axis = 0
     check_axis_in_range_const(axis, x.ndim)
-    if dtype is not None and original_dtype != dtype:
-        return cumsum_(x, axis).astype(dtype, copy=False)
+    if dtype is not None:
+        dtype = check_astype_dtype_const(dtype)
+        if original_dtype != dtype:
+            return cumsum_(x, axis).astype(dtype, copy=False)
     return cumsum_(x, axis)
 
 
@@ -693,6 +695,13 @@ def round(x):  # pylint: disable=redefined-builtin
     return F.round(x)
 
 
+def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
+    """
+    Returns the elements that are unique in each consecutive group of equivalent elements in the input tensor.
+    """
+    return F.unique_consecutive(x, return_idx, return_counts, axis)
+
+
 def resize(x, *new_shape):
     """
     Changes shape and size of array in-place.
@@ -818,6 +827,41 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     return res.astype(dtype)
 
 
+def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_LEFT"):
+    """
+    Returns a batched diagonal tensor with given batched diagonal values.
+    """
+    return F.matrix_diag(x, k, num_rows, num_cols, padding_value, align)
+
+
+def inv(x):
+    """
+    Computes Reciprocal of input tensor element-wise.
+    """
+    return F.inv(x)
+
+
+def invert(x):
+    """
+    Flips all bits of input tensor element-wise.
+    """
+    return F.invert(x)
+
+
+def matrix_band_part(x, lower, upper):
+    """
+    Copy a tensor setting everything outside a central band in each innermost matrix to zero.
+    """
+    return F.matrix_band_part(x, lower, upper)
+
+
+def padding(x, pad_dim_size=8):
+    """
+    Extends the last dimension of the input tensor from 1 to pad_dim_size, by filling with 0.
+    """
+    return F.padding(x, pad_dim_size)
+
+
 def trace(x, offset=0, axis1=0, axis2=1, dtype=None):
     """
     Returns the sum along diagonals of the array.
@@ -853,6 +897,7 @@ def trace(x, offset=0, axis1=0, axis2=1, dtype=None):
     shape = d.shape
     if dtype is None:
         dtype = d.dtype
+    dtype = check_astype_dtype_const(dtype)
     if shape[-1] == 0:
         return F.fill(dtype, shape[:-1], 0)
     res = F.reduce_sum(d.astype(mstype.float32), -1)
@@ -1090,6 +1135,13 @@ def fill(x, value):
     return F.fill(x.dtype, x.shape, value)
 
 
+def fills(x, value):
+    """
+    Create a tensor of the same shape and type as the input tensor and fill it with specified value.
+    """
+    return F.fills(x, value)
+
+
 def ptp(x, axis=None, keepdims=False):
     """
     The name of the function comes from the acronym for "peak to peak".
@@ -1184,8 +1236,10 @@ def clip(x, xmin, xmax, dtype=None):
             x = F.minimum(x, xmax)
     if is_scalar:
         return x.squeeze()
-    if dtype is not None and dtype != x.dtype:
-        return x.astype(dtype)
+    if dtype is not None:
+        dtype = check_astype_dtype_const(dtype)
+        if dtype != x.dtype:
+            return x.astype(dtype)
     return x
 
 
@@ -1340,6 +1394,7 @@ def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disa
     """
     input_x = x.astype(mstype.int32) if x.dtype == mstype.bool_ else x
     dtype = input_x.dtype if dtype is None else dtype
+    dtype = check_astype_dtype_const(dtype)
     if not isinstance(keepdims, int):
         const_utils.raise_type_error("integer argument expected")
     if initial is not None and not isinstance(initial, (int, float, bool)):
@@ -1558,8 +1613,12 @@ def enumerate_(x, start=0):
 
 def expand_tensor_as(x, y):
     """Expand tensor"""
-    broadcast_to = P.BroadcastTo(shape_(y))
-    return broadcast_to(x)
+    return P.BroadcastTo(shape_(y))(x)
+
+
+def broadcast_to(x, shape):
+    """Broadcasts tensor to a given shape."""
+    return P.BroadcastTo(shape)(x)
 
 
 def expand_dims(x, axis):
@@ -1581,6 +1640,14 @@ def masked_fill(x, mask, value):
     mask = P.BroadcastTo(mask_shape)(mask)
     check_value_type('value', value, [int, float], "Tensor")
     return C.array_ops.masked_fill(x, mask, value)
+
+
+def intopk(x1, x2, k):
+    """
+    Determines whether the targets are in the top `k` predictions.
+    """
+    check_is_int(k, 'k')
+    return F.intopk(x1, x2, k)
 
 
 def narrow(x, axis, start, length):
@@ -1653,6 +1720,18 @@ def bitwise_xor(x, y):
     return F.bitwise_xor(x, y)
 
 
+def tan(x):
+    """Returns tangent of `x`."""
+    return F.tan(x)
+
+
+def cosh(x):
+    """
+    Computes hyperbolic cosine of `x` element-wise.
+    """
+    return F.cosh(x)
+
+
 def ger(x, y):
     """Ger product of `x1` and `x2`.."""
     return F.ger(x, y)
@@ -1665,24 +1744,6 @@ def while_cond(x):
         if is_cond:
             return F.cast(x, mstype.bool_)
     return x
-
-
-def scatter_nd_add(input_x, indices, updates, use_locking=False):
-    """
-    Applies sparse addition to individual values or slices in a tensor.
-    Using given values to update tensor value through the add operation, along with the input indices.
-    This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
-    """
-    return F.scatter_nd_add(input_x, indices, updates, use_locking)
-
-
-def scatter_nd_sub(input_x, indices, updates, use_locking=False):
-    """
-    Applies sparse subtraction to individual values or slices in a tensor.
-    Using given values to update tensor value through the subtraction operation, along with the input indices.
-    This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
-    """
-    return F.scatter_nd_sub(input_x, indices, updates, use_locking)
 
 
 def tensor_scatter_add(x, indices, updates):
@@ -1703,6 +1764,15 @@ def tensor_scatter_sub(x, indices, updates):
     return F.tensor_scatter_sub(x, indices, updates)
 
 
+def tensor_scatter_mul(input_x, indices, updates):
+    """
+    Create a new tensor by multiplying the values from the positions in `input_x` indicated by
+    `indices`, with values from `updates`. When multiple value are given for the same index,
+    the output result will be the division of values.
+    """
+    return F.tensor_sactter_mul(input_x, indices, updates)
+
+
 def tensor_sactter_div(input_x, indices, updates):
     """
     Create a new tensor by division the values from the positions in `input_x` indicated by
@@ -1712,11 +1782,54 @@ def tensor_sactter_div(input_x, indices, updates):
     return F.tensor_scatter_div(input_x, indices, updates)
 
 
+def tensor_scatter_min(x, indices, updates):
+    """
+    By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
+    the value at the index will eventually be equal to the smallest one to create a new tensor.
+    """
+    return F.tensor_scatter_min(x, indices, updates)
+
+
 def nonzero(x):
     """
     Return a tensor of the positions of all non-zero values.
     """
     return F.nonzero(x)
+
+
+def diag(x):
+    """
+    Constructs a diagonal tensor with a given diagonal values.
+    """
+    return F.diag(x)
+
+
+def masked_select(x, mask):
+    """
+    Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
+    """
+    return F.masked_select(x, mask)
+
+
+def inplace_update(x, v, indices):
+    """
+    Update specified rows of x with values in v according to indices.
+    """
+    return F.inplace_update(x, v, indices)
+
+
+def inplace_add(x, v, indices):
+    """
+    Add v into specified rows of x according to indices.
+    """
+    return F.inplace_add(x, v, indices)
+
+
+def inplace_sub(x, v, indices):
+    """
+    Subtract v from specified rows of x according to indices.
+    """
+    return F.inplace_sub(x, v, indices)
 
 
 def coo_to_csr(x):
@@ -1907,6 +2020,16 @@ def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     return F.lp_norm(input_x, axis, p, keep_dims, epsilon)
 
 
+def renorm(input_x, p, dim, maxnorm):
+    """
+    Renormalizes the sub-tensors along dimension `dim`, and each sub-tensor's p-norm should not exceed the
+    'maxnorm'. The values of current sub-tensor don't need change if the p-norm of the sub-tensor is less than
+    `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
+    divided by the p-norm of the substensor and then multiplied by `maxnorm`.
+    """
+    return F.renorm(input_x, p, dim, maxnorm)
+
+
 def list_bool(x):
     """Implementation of `tuple_bool`."""
     return len(x) != 0
@@ -2036,24 +2159,9 @@ def space_to_batch_nd(x, block_shape, paddings):
     Divides spatial dimensions into blocks and combines the block size with the original batch.
 
     Refer to :func:`mindspore.ops.space_to_batch_nd` for more detail.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> block_shape = [2, 2]
-        >>> paddings = [[0, 0], [0, 0]]
-        >>> input_x = Tensor(np.array([[[[1, 2], [3, 4]]]]), mindspore.float32)
-        >>> output = input_x.space_to_batch_nd(block_shape, paddings)
-        >>> print(output)
-        [[[[1.]]]
-         [[[2.]]]
-         [[[3.]]]
-         [[[4.]]]]
     """
     return P.SpaceToBatchND(block_shape, paddings)(x)
+
 
 ##################
 # Sparse methods #
@@ -2124,9 +2232,25 @@ def sparse_ndim_(x):
     return F.tuple_len(x.shape)
 
 
+def bernoulli(x, p=0.5, seed=-1):
+    """
+    Randomly draws binary numbers from a Bernoulli distribution.
+    """
+    check_is_int(seed, 'bernoulli', 'seed')
+    return F.bernoulli(x, p, seed)
+
+
 def gather_nd(input_x, indices):
     r"""
     Gathers slices from a tensor by indices.
     Refer to :func:`mindspore.ops.gather_nd` for more detail.
     """
     return F.gather_nd(input_x, indices)
+
+
+def pdist(x, p=2.0):
+    r"""
+    Computes the p-norm distance between each pair of row vectors in the input.
+    Refer to :func:`mindspore.ops.pdist` for more detail.
+    """
+    return F.pdist(x, p=p)
