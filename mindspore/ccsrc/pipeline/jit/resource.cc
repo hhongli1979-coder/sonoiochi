@@ -246,11 +246,13 @@ BuiltInTypeMap &GetMethodMap() {
        {"cdist", std::string("cdist")},                                    // P.cdist
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"one_hot", std::string("one_hot")},                                // P.OneHot
+       {"intopk", std::string("intopk")},                                  // P.InTopK
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
        {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()
        {"diag", std::string("diag")},                                      // P.Diag()
        {"pdist", std::string("pdist")},                                    // F.pdist()
        {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
+       {"standard_laplace", std::string("standard_laplace")},              // P.StandardLaplace()
      }},
     {kObjectTypeRowTensorType,
      {

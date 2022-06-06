@@ -199,6 +199,7 @@ from .nn_func import (
     deformable_conv2d,
     fast_gelu,
     hardshrink,
+    intopk,
     softsign,
     pdist,
     nll_loss,
@@ -210,6 +211,9 @@ from .linalg_func import (
 from .clip_func import (
     clip_by_norm,
 )
+from .random_func import (
+    standard_laplace,
+)
 
 __all__ = []
 __all__.extend(array_func.__all__)
@@ -218,4 +222,5 @@ __all__.extend(math_func.__all__)
 __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
 __all__.extend(clip_func.__all__)
+__all__.extend(random_func.__all__)
 __all__.sort()

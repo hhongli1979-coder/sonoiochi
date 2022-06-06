@@ -593,6 +593,21 @@ mindspore.Tensor
         - **TypeError** - `indices` 不是int或tuple。
         - **TypeError** - `indices` 是元组，但是其中的元素不是int。
 
+    .. py:method:: intopk(x, k)
+
+        判断目标标签是否在前 `k` 个预测中。
+
+        更多细节参考 :func:`mindspore.ops.intopk`。
+
+        **参数：**
+
+        **x** (Tensor) - 1维Tensor，样本的标签。数据类型为int32。 `x` 的大小必须与该Tensor第一维度的大小相同。 `x` 取值不可为负且必须小于或等于该Tensor第二维度的大小。
+        **k** (int32) - 指定在最后一维上参与比较的top元素的数量。
+
+        **返回：**
+
+        1维的bool类型Tensor，与 `x` shape相同。对于 `x` 中的样本标签 `i`，如果它在该Tensor的前 `k` 个预测值中，则输出值为True，否则为False。
+
     .. py:method:: item(index=None)
 
         获取Tensor中指定索引的元素。
@@ -1507,4 +1522,22 @@ mindspore.Tensor
         **返回：**
 
         Tensor，具有与入参 `shape` 相同的维度。
+
+    .. py:method:: standard_laplace(seed=0, seed2=0)
+
+        创建一个Tensor，其shape与原Tensor相同，value服从标准Laplace（mean=0, lambda=1）分布的随机数。
+        其概率密度函数为：
+
+        .. math::
+            \text{f}(x) = \frac{1}{2}\exp(-|x|),
+
+        **参数：**
+
+        - **seed** (int) - 算子层的随机种子，用于生成随机数。必须是非负的。默认值：0。
+        - **seed2** (int) - 全局的随机种子，和算子层的随机种子共同决定最终生成的随机数。必须是非负的。默认值：0。
+
+        **返回：**
+
+        Tensor，具有与原Tensor相同的维度。
     
+

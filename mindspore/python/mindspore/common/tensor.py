@@ -3800,6 +3800,64 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('diag')()(self)
 
+    def intopk(self, x, k):
+        r"""
+        Determines whether the targets are in the top `k` predictions.
+
+        Refer to :func:`mindspore.ops.intopk` for more detail.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x1 = Tensor(np.array([[1, 8, 5, 2, 7], [4, 9, 1, 3, 5]]), mindspore.float32)
+            >>> x2 = Tensor(np.array([1, 3]), mindspore.int32)
+            >>> output = x1.intopk(x2, 3)
+            >>> print(output)
+            [ True  False]
+        """
+        if not isinstance(x, Tensor):
+            raise TypeError("For 'Tensor.intopk', the type of the argument 'x' must be Tensor, but "
+                            "got {}.".format(type(x)))
+        validator.check_type_name('x', x.dtype, [mstype.float16, mstype.float32], "Tensor")
+        validator.check_value_type("k", k, [int], "Tensor")
+        return tensor_operator_registry.get('intopk')(self, x, k)
+
+    def standard_laplace(self, seed=0, seed2=0):
+        r"""
+        Construct a tensor with random numbers according to the Laplace random number distribution (mean=0, lambda=1).
+        It is defined as:
+
+        .. math::
+            \text{f}(x) = \frac{1}{2}\exp(-|x|)
+
+        Args:
+            seed (int): Random seed. Default: 0.
+            seed2 (int): Random seed2. Default: 0.
+
+        Returns:
+            Tensor, has the same dtype and shape as self tensor.
+
+        Raises:
+            TypeError: If neither seed nor seed2 is an int.
+            TypeError: If shape is not a tuple.
+            ValueError: If shape is not a constant value.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> x = Tensor([1, 2, 3, 4])
+            >>> output = x.standard_laplace()
+            >>> print(output.shape)
+            (1, 2, 3, 4)
+        """
+        self._init_check()
+        validator.check_is_int(seed, 'seed')
+        validator.check_is_int(seed2, 'seed2')
+        return tensor_operator_registry.get('standard_laplace')(seed=seed, seed2=seed2)(self.shape)
+
 
 class RowTensor(RowTensor_):
     """

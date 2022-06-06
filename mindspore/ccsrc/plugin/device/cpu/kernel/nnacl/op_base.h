@@ -500,8 +500,9 @@ enum PrimType {
   PrimType_FormatTranspose = 209,
   PrimType_GatherD = 210,
   PrimType_GroupNormFusion = 211,
+  PrimType_RandomStandardLaplace = 212,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_GroupNormFusion + 1,
+  PrimType_MAX = PrimType_RandomStandardLaplace + 1,
 
   // inner operators.
   PrimType_Inner_ToFormat = 10000,
