@@ -32,7 +32,15 @@ size_t GPUSomas::GetAlignSize(size_t original_size) const {
   return aligned_size;
 }
 
-bool GPUSomas::GetDependExecOrderFlag(const session::KernelGraph *graph) const { return false; }
+bool GPUSomas::GetDependExecOrderFlag(const session::KernelGraph *graph) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+    return true;
+  } else {
+    return false;
+  }
+}
 
 bool GPUSomas::GetSkipNopNodeFlag(const session::KernelGraph *graph) const { return false; }
 
