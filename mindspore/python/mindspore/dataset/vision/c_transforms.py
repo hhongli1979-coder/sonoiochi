@@ -56,7 +56,8 @@ from .validators import check_prob, check_crop, check_center_crop, check_resize_
     check_random_adjust_sharpness, check_auto_augment, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_positive_degrees, FLOAT_MAX_INTEGER, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
+    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, \
+    check_adjust_gamma, check_adjust_contrast
 
 
 class ImageTensorOperation:
@@ -150,6 +151,36 @@ def parse_padding(padding):
     if isinstance(padding, list):
         padding = tuple(padding)
     return padding
+
+
+class AdjustContrast(ImageTensorOperation):
+    r"""
+    Apply adjust contrast on input image. Input image is expected to be in [..., H, W, C] format.
+
+    Args:
+        alpha(float): Non negative real number.
+            contrast_factor (float): How much to adjust the contrast. Can be any non negative number. 0 gives a solid
+            gray image, 1 gives the original image while 2 increases the contrast by a factor of 2.
+
+    Raises:
+        TypeError: If `alpha` is not of type float.
+            ValueError: If `alpha` is less than 0.
+            RuntimeError: If given tensor shape is not <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.AdjustContrast(alpha=2.0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_adjust_contrast
+    def __init__(self, alpha):
+        self.alpha = alpha
+
+    def parse(self):
+        return cde.AdjustContrastOperation(self.alpha)
 
 
 class AdjustGamma(ImageTensorOperation):
