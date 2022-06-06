@@ -429,6 +429,19 @@ void TagNeedInsertAtomicAttr(const std::vector<CNodePtr> &nodes) {
   }
   std::map<AnfNodePtr, std::vector<size_t>> comm_input_info_map = GetCommunicationOpInputInfo(nodes);
   for (const auto &anf_node : nodes) {
+    // Insert AtomicClean for ffts_plus subgraph.
+    if (common::AnfAlgo::GetCNodeName(anf_node) == kFFTSOpName) {
+      MS_LOG(DEBUG) << "Begin to insert AtomicClean for fftsop.";
+      auto ffts_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
+      MS_EXCEPTION_IF_NULL(ffts_graph);
+      InsertAtomicCleanOps(ffts_graph);
+      MS_LOG(DEBUG) << "Finish to insert AtomicClean for fftsop.";
+      continue;
+    }
+    // No need to insert AtomicClean for PhonySplit/PhonyConcat.
+    if (common::AnfAlgo::IsPhonyNode(anf_node)) {
+      continue;
+    }
     if (comm_input_info_map.find(anf_node) != comm_input_info_map.end()) {
       auto indexes = comm_input_info_map[anf_node];
       if (common::AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, anf_node)) {
