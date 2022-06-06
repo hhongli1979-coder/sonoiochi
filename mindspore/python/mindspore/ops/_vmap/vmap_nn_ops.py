@@ -22,7 +22,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import constexpr
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_unop_vmap_rule, _bdim_at_front, \
-    get_unary_grad_vmap_rule
+    get_unary_grad_vmap_rule, _broadcast_by_axis
 
 
 @vmap_rules_getters.register(P.BiasAdd)
@@ -122,6 +122,54 @@ def get_dropout_nd_vmap_rule(prim, axis_size):
 
     return vmap_rule
 
+
+@vmap_rules_getters.register(P.ReLUV2)
+def get_relu_v2_vmap_rule(prim, axis_size):
+    """VmapRule for 'ReLUV2' operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(x_bdim):
+        var, var_bdim = x_bdim
+        out, mask = prim(var)
+        return (out, var_bdim), (mask, var_bdim)
+
+    return vmap_rule
+
+
+# TODO for the reluv2 infershape is not right, so I cannot move the reluv2 into the for loop.
+# this need to be decided which rules to choose to support ascend and gpu and cpu
+@vmap_rules_getters.register(G.ReluGradV2)
+def get_relu_grad_v2_vmap_rule(prim, axis_size):
+    """VmapRule for `ReluGradV2` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(x_bdim, mask_bdim):
+        x, x_dim = x_bdim
+        mask, mask_dim = mask_bdim
+        x_shape = F.shape(x)
+        mask_shape = F.shape(mask)
+        if x_dim == mask_dim and x_shape == mask_shape:
+            out = prim(x, mask)
+            return (out, x_dim)
+
+        # This branch means (x_dim is None) and (mask_dim is not None).
+        if x_dim is None:
+            x = _broadcast_by_axis(x, mask_dim, axis_size)
+            out_dim = mask_dim
+        # This branch means (x_dim is not None) and (mask_dim is None).
+        elif mask_dim is None:
+            mask = _broadcast_by_axis(mask, x_dim, axis_size)
+            out_dim = x_dim
+        # This branch means (x_dim is not None) and (mask_dim is not None).
+        else:
+            mask = mnp.moveaxis(mask, mask_dim, x_dim)
+            out_dim = x_dim
+        out = prim(x, mask)
+        return (out, out_dim)
+
+    return vmap_rule
 
 @vmap_rules_getters.register(G.FastGeLUGrad)
 @vmap_rules_getters.register(G.HShrinkGrad)
