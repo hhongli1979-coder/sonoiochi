@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -41,7 +42,35 @@ class MatmulDoubleCpuKernelFunc : public DeprecatedCpuKernelFunc {
   size_t out_col_{0};
   bool trans_a_{false};
   bool trans_b_{false};
+  TypeId dtype_{kTypeUnknown};
   std::string kernel_name_;
+
+  size_t a_size_{0};
+
+  size_t x1_dim_{0};
+  size_t x2_dim_{0};
+
+  size_t map1_l_{0};
+  size_t map1_r_{0};
+  size_t map2_l_{0};
+  size_t map2_r_{0};
+  size_t rows_dim_{0};
+  size_t cols_dim_{0};
+
+  size_t num_rows_{0};
+  size_t num_cols_{0};
+
+  size_t num_batches_{0};
+  size_t input0_size_{0};
+
+  template <typename T>
+  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+
+  template <typename T>
+  void Compute1(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+
+  template <typename T>
+  void Compute2(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 };
 }  // namespace kernel
 }  // namespace mindspore
