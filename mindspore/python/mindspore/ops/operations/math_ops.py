@@ -2381,7 +2381,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         ValueError: If `dtype` is neither 'int32' nor 'int64'.
 
     Supported Platforms:
-        ``Ascend````GPU``
+        ``Ascend`` ``GPU``  
 
     Examples:
         >>> x = Tensor([-1.0, 0.0, 1.5, 2.0, 5.0, 15], mindspore.float16)
