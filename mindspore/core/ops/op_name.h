@@ -282,6 +282,7 @@ constexpr auto kLambd = "lambd";
 constexpr auto kAffine = "affine";
 constexpr auto kNumGroups = "num_groups";
 constexpr auto kIndexing = "indexing";
+constexpr auto kNbins = "nbins";
 constexpr auto kModulated = "modulated";
 
 enum Index : size_t {
