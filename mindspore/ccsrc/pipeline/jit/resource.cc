@@ -252,6 +252,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"diag", std::string("diag")},                                      // P.Diag()
        {"pdist", std::string("pdist")},                                    // F.pdist()
        {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
+       {"standard_laplace", std::string("standard_laplace")},              // P.StandardLaplace()
      }},
     {kObjectTypeRowTensorType,
      {

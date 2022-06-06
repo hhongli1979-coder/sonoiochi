@@ -28,11 +28,15 @@ namespace kernel {
 constexpr auto kStandardNormal = "StandardNormal";
 constexpr auto kUniformInt = "UniformInt";
 constexpr auto kUniformReal = "UniformReal";
+constexpr auto kStandardLaplace = "StandardLaplace";
 constexpr auto kUnknown = "Unknown";
-enum RandomOptype { RANDOM_OP_NORMAL = 0, RANDOM_OP_UNIFORM_INT, RANDOM_OP_UNIFORM_REAL, RANDOM_OP_INVALID_TYPE = 255 };
+enum RandomOptype {
+  RANDOM_OP_NORMAL = 0, RANDOM_OP_UNIFORM_INT, RANDOM_OP_UNIFORM_REAL,
+  RANDOM_OP_STANDARD_LAPLACE, RANDOM_OP_INVALID_TYPE = 255 };
 
 const std::map<std::string, RandomOptype> kRandomOpTypeMap = {
-  {"StandardNormal", RANDOM_OP_NORMAL}, {"UniformInt", RANDOM_OP_UNIFORM_INT}, {"UniformReal", RANDOM_OP_UNIFORM_REAL}};
+  {"StandardNormal", RANDOM_OP_NORMAL}, {"UniformInt", RANDOM_OP_UNIFORM_INT}, {"UniformReal", RANDOM_OP_UNIFORM_REAL},
+  {"StandardLaplace", RANDOM_OP_STANDARD_LAPLACE}};
 
 class RandomCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:

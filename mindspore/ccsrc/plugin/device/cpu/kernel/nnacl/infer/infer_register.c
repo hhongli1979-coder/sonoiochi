@@ -104,6 +104,7 @@
 #include "nnacl/infer/ragged_range_infer.h"
 #include "nnacl/infer/random_normal_infer.h"
 #include "nnacl/infer/random_standard_normal_infer.h"
+#include "nnacl/infer/random_standard_laplace_infer.h"
 #include "nnacl/infer/range_infer.h"
 #include "nnacl/infer/rank_infer.h"
 #include "nnacl/infer/reduce_infer.h"
@@ -301,6 +302,7 @@ void RegAllInferFunc3() {
   g_infer_func[PrimType_RaggedRange] = RaggedRangeInferShape;
   g_infer_func[PrimType_RandomNormal] = RandomNormalInferShape;
   g_infer_func[PrimType_RandomStandardNormal] = RandomStandardNormalInferShape;
+  g_infer_func[PrimType_RandomStandardLaplace] = RandomStandardLaplaceInferShape;
   g_infer_func[PrimType_Range] = RangeInferShape;
   g_infer_func[PrimType_Rank] = RankInferShape;
 }
