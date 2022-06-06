@@ -43,6 +43,45 @@ inline T RealDiv(const T &a, const T &b) {
   }
   return static_cast<T>(a / b);
 }
+
+template <typename T, typename S>
+struct ComputeParams {
+  T *target_{nullptr};
+  S *indices_{nullptr};
+  T *updates_{nullptr};
+  size_t unit_size_{0};
+  size_t indices_unit_rank_{0};
+  std::vector<size_t> *out_strides_{nullptr};
+  size_t target_mem_size_{0};
+};
+
+template <typename T, typename S>
+void Compute(ScatterNdArithmeticCpuKernelMod *content, const ComputeParams<T, S> *params, const size_t start,
+             const size_t end) {
+  T *target = params->target_;
+  S *indices = params->indices_;
+  T *updates = params->updates_;
+  std::vector<size_t> *out_strides = params->out_strides_;
+
+  for (size_t i = start; i < end; ++i) {
+    size_t offset = 0;
+    for (size_t j = 0; j < params->indices_unit_rank_; ++j) {
+      size_t index = indices[i * params->indices_unit_rank_ + j];
+      if (index < 0) {
+        MS_LOG(EXCEPTION)
+          << "For 'TensorScatter*', each element in 'indices' must be greater than or equal to 0, but got " << index;
+      }
+      offset += index * out_strides->at(j) * params->unit_size_;
+    }
+    auto task = [&target, &updates, &params, offset, i](size_t update_start, size_t update_end) {
+      for (size_t idx = update_start; idx < update_end; idx++) {
+        target[LongToSize(offset) + idx] += updates[LongToSize(params->unit_size_) * i + idx];
+      }
+    };
+    ParallelLaunchAutoSearch(task, LongToSize(params->unit_size_), content, &content->parallel_search_info_);
+  }
+}
+
 }  // namespace
 bool ScatterNdArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                            const std::vector<KernelTensorPtr> &inputs,
@@ -166,6 +205,30 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
     }
     target = output;
   }
+
+#if 0
+  ComputeParams<T, S> params;
+  params.target_ = target;
+  params.indices_ = indices;
+  params.updates_ = updates;
+  params.target_mem_size_ = outputs[kIndex0]->size;
+  // params.unit_size_ = unit_size_;
+  params.unit_size_ = inner_size_;
+  // params.indices_unit_rank_ = indices_unit_rank_;
+  params.indices_unit_rank_ = slice_size_;
+  params.out_strides_ = &batch_strides_;
+
+  auto task = [this, &params](size_t start, size_t end) {
+    for (size_t idx = start; idx < end; idx++) {
+      Compute<T, S>(this, &params, idx, idx + 1);
+    }
+  };
+  // ParallelLaunchAutoSearch(task, num_units_, this, &parallel_search_info_);
+  ParallelLaunchAutoSearch(task, batch_size_, this, &parallel_search_info_);
+  return true;
+
+#else
+
   int64_t invalid_index_pos = -1;
   auto task = [this, &compute_func, &target, &indices, &updates, &invalid_index_pos](size_t start, size_t end) {
     size_t pre_batch_idx = -1;
@@ -219,6 +282,7 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
     }
   }
   return true;
+#endif
 }
 
 #define SCATTER_ND_ARITHMETIC_CPU_REGISTER(IN_DT0, IN_DT1, IN_DT2, OUT_DT0, T, S)                     \
