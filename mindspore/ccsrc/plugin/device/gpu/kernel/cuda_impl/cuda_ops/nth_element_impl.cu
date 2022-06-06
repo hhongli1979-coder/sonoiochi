@@ -236,7 +236,7 @@ __global__ void GeneralNthElement(const int outer_size, const int inner_size, T 
 template <typename T>
 void NthElement(const int outer_size, const int inner_size, T *input, int32_t input_n, T *output, int32_t *output_index,
                 const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
-  cudaDeviceSetLimit(cudaLimitMallocHeapSize, (outer_size * inner_size + inner_size * 128) * sizeof(T));
+  cudaDeviceSetLimit(cudaLimitMallocHeapSize, (outer_size * inner_size + 1024 * 1024) * sizeof(T));
   size_t size;
   cudaDeviceGetLimit(&size, cudaLimitMallocHeapSize);
   printf("Heap size found to be %dn", (int)size);
