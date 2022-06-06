@@ -42,7 +42,7 @@ def get_apply_proximal_adagrad_rule(prim, axis_size):
         grad, grad_dim = grad_bdim
 
         if var_dim is None:
-            if accum_dim is not None or lr_dim is not None or l1_dim is not None or l2_dim is not None or grad_dim is not None:
+            if any(dim is not None for dim in [accum_dim, lr_dim, l1_dim, l2_dim, grad_dim]):
                 ValueError("The source axis of `var` is None, but the source "
                            "axis of `accum/lr/l1/l2/grad` is not None. The execution order of "
                            "operator `{}` cannot be guaranteed.".format(prim_name))

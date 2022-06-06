@@ -66,10 +66,8 @@ def test_apply_proximal_adagrad_op(data_type):
     print(mindspore_var_out)
     print(mindspore_accum_out)
 
-    expect_var = np.array([[5.96388459e-01, 3.92964751e-01],
-                          [9.78178233e-02, 4.92815793e-01]]).astype(data_type)
-    expect_accum = np.array([[6.90000057e-01, 9.90000010e-01],
-                            [2.10000008e-01, 1.24000001e+00]]).astype(data_type)
+    expect_var = np.array([[5.96388459e-01, 3.92964751e-01], [9.78178233e-02, 4.92815793e-01]]).astype(data_type)
+    expect_accum = np.array([[6.90000057e-01, 9.90000010e-01], [2.10000008e-01, 1.24000001e+00]]).astype(data_type)
 
     np.testing.assert_allclose(mindspore_var_out, expect_var, rtol=error)
     np.testing.assert_allclose(mindspore_accum_out, expect_accum, rtol=error)
@@ -108,12 +106,10 @@ def test_apply_proximal_adagrad_op_vmap():
     print(mindspore_var_out)
     print(mindspore_accum_out)
 
-    expect_var = np.array([[[5.96388459e-01, 3.92964751e-01],
-                          [9.78178233e-02, 4.92815793e-01]], [[5.96388459e-01, 3.92964751e-01],
-                                                              [9.78178233e-02, 4.92815793e-01]]]).astype(np.float32)
-    expect_accum = np.array([[[6.90000057e-01, 9.90000010e-01],
-                            [2.10000008e-01, 1.24000001e+00]], [[6.90000057e-01, 9.90000010e-01],
-                                                                [2.10000008e-01, 1.24000001e+00]]]).astype(np.float32)
+    expect_var = np.array([[[5.96388459e-01, 3.92964751e-01], [9.78178233e-02, 4.92815793e-01]],
+        [[5.96388459e-01, 3.92964751e-01], [9.78178233e-02, 4.92815793e-01]]]).astype(np.float32)
+    expect_accum = np.array([[[6.90000057e-01, 9.90000010e-01], [2.10000008e-01, 1.24000001e+00]],
+        [[6.90000057e-01, 9.90000010e-01], [2.10000008e-01, 1.24000001e+00]]]).astype(np.float32)
 
     np.testing.assert_allclose(mindspore_var_out, expect_var, rtol=error)
     np.testing.assert_allclose(mindspore_accum_out, expect_accum, rtol=error)
@@ -138,15 +134,12 @@ def test_apply_proximal_adagrad_op_vmap2():
     def cal_adagrad(var, accum, lr, l1, l2, grad):
         return P.ApplyProximalAdagrad()(var, accum, lr, l1, l2, grad)
     error = 1e-3
-    grad = Tensor(np.array([[[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]], [
-                  [[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]]]).astype(np.float32))
-
+    grad = Tensor(np.array([[[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]], [[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]]]).astype(np.float32))
     lr = Tensor(np.array([[0.01, 0.01], [0.01, 0.01]]).astype(np.float32))
     l1 = Tensor(np.array([0.0, 0.0]).astype(np.float32))
     l2 = Tensor(0.0)
 
     vmap_agrad = AdgradNetVmap2(cal_adagrad)
-
     output = vmap_agrad(lr, l1, l2, grad)
 
     mindspore_var_out = output[0].asnumpy()
@@ -154,23 +147,21 @@ def test_apply_proximal_adagrad_op_vmap2():
     print(mindspore_var_out)
     print(mindspore_accum_out)
 
-    expect_var = np.array([[[[5.96388459e-01, 3.92964751e-01],
-                          [9.78178233e-02, 4.92815793e-01]], [[5.96388459e-01, 3.92964751e-01],
-                                                              [9.78178233e-02, 4.92815793e-01]]],
-        [[[5.96388459e-01, 3.92964751e-01],
-          [9.78178233e-02, 4.92815793e-01]], [[5.96388459e-01, 3.92964751e-01],
-                                              [9.78178233e-02, 4.92815793e-01]]]]).astype(np.float32)
-    expect_accum = np.array([[[[6.90000057e-01, 9.90000010e-01],
-                            [2.10000008e-01, 1.24000001e+00]], [[6.90000057e-01, 9.90000010e-01],
-                                                                [2.10000008e-01, 1.24000001e+00]]], [[[6.90000057e-01, 9.90000010e-01],
-                                                                                                      [2.10000008e-01, 1.24000001e+00]], [[6.90000057e-01, 9.90000010e-01],
-                                                                                                                                          [2.10000008e-01, 1.24000001e+00]]]]).astype(np.float32)
+    expect_var = np.array([
+        [[[5.96388459e-01, 3.92964751e-01], [9.78178233e-02, 4.92815793e-01]], 
+        [[5.96388459e-01, 3.92964751e-01], [9.78178233e-02, 4.92815793e-01]]],
+        [[[5.96388459e-01, 3.92964751e-01], [9.78178233e-02, 4.92815793e-01]],
+        [[5.96388459e-01, 3.92964751e-01], [9.78178233e-02, 4.92815793e-01]]]]).astype(np.float32)
+    expect_accum = np.array([
+        [[[6.90000057e-01, 9.90000010e-01], [2.10000008e-01, 1.24000001e+00]],
+        [[6.90000057e-01, 9.90000010e-01], [2.10000008e-01, 1.24000001e+00]]],
+        [[[6.90000057e-01, 9.90000010e-01], [2.10000008e-01, 1.24000001e+00]],
+        [[6.90000057e-01, 9.90000010e-01], [2.10000008e-01, 1.24000001e+00]]]]).astype(np.float32)
 
     np.testing.assert_allclose(mindspore_var_out, expect_var, rtol=error)
     np.testing.assert_allclose(mindspore_accum_out, expect_accum, rtol=error)
-	
-	
-	
+
+
 # def test_vmap():
 #     """
 #     Feature: Bitwise cpu kernel.
