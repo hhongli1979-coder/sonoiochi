@@ -2352,16 +2352,6 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'range'], outputs=['y'])
         self.add_prim_attr('d_type', 3)
 
-    # def infer_shape(self, x_shape, range_shape):
-    #     return (self.nbins,)
-
-    # def infer_dtype(self, x_dtype, range_dtype):
-    #     valid_dtypes = (mstype.float16, mstype.float32, mstype.int32)
-    #     validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-    #     validator.check_tensor_dtype_valid("range", range_dtype, valid_dtypes, self.name)
-    #     y_dtype = mstype.int32
-    #     return y_dtype
-
 
 class Log(PrimitiveWithInfer):
     """
