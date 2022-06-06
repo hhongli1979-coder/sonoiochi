@@ -83,7 +83,8 @@ class AdgradNetVmap(nn.Cell):
             Tensor(np.array([[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]]).astype(np.float32)), name="var")
         self.accum = Parameter(
             Tensor(np.array([[[0.6, 0.5], [0.2, 0.6]], [[0.6, 0.5], [0.2, 0.6]]]).astype(np.float32)), name="accum")
-        self.vmap_adagrad = vmap(self.net, in_axes=(0), out_axes=0)
+        self.vmap_adagrad = vmap(self.net, in_axes=(
+            0, 0, 0, None, None, 0), out_axes=0)
 
     def construct(self, lr, l1, l2, grad):
         return self.vmap_adagrad(self.var, self.accum, lr, l1, l2, grad)
@@ -92,38 +93,42 @@ class AdgradNetVmap(nn.Cell):
 def test_apply_proximal_adagrad_op_vmap():
     def cal_adagrad(var, accum, lr, l1, l2, grad):
         return P.ApplyProximalAdagrad()(var, accum, lr, l1, l2, grad)
-
+    error = 1e-3
     grad = Tensor(np.array([[[0.3, 0.7], [0.1, 0.8]], [
                   [0.3, 0.7], [0.1, 0.8]]]).astype(np.float32))
 
     lr = Tensor(np.array([0.01, 0.01]).astype(np.float32))
     l1 = 0.
     l2 = Tensor(0.0)
-    x = F.sub(lr, 0)                     # 【注意】执行一条无关的计算，排除设配初始化时间的影响
-    _pynative_executor.sync()
 
     vmap_agrad = AdgradNetVmap(cal_adagrad)
+    output = vmap_agrad(lr, l1, l2, grad)
+    mindspore_var_out = output[0].asnumpy()
+    mindspore_accum_out = output[1].asnumpy()
+    print(mindspore_var_out)
+    print(mindspore_accum_out)
 
-    # End to end vmap duration.
-    start_time = time.perf_counter()
-    _ = vmap_agrad(lr, l1, l2, grad)
-    _pynative_executor.sync()           # 【注意】PyNative保证结果执行完再执行之后的语句
-    end_time = time.perf_counter()
-    vmap_e2e_dur = end_time - start_time
+    expect_var = np.array([[[5.96388459e-01, 3.92964751e-01],
+                          [9.78178233e-02, 4.92815793e-01]], [[5.96388459e-01, 3.92964751e-01],
+                                                              [9.78178233e-02, 4.92815793e-01]]]).astype(np.float32)
+    expect_accum = np.array([[[6.90000057e-01, 9.90000010e-01],
+                            [2.10000008e-01, 1.24000001e+00]], [[6.90000057e-01, 9.90000010e-01],
+                                                                [2.10000008e-01, 1.24000001e+00]]]).astype(np.float32)
 
+    np.testing.assert_allclose(mindspore_var_out, expect_var, rtol=error)
+    np.testing.assert_allclose(mindspore_accum_out, expect_accum, rtol=error)
 
 
 class AdgradNetVmap2(nn.Cell):
     def __init__(self, net):
-        super(AdgradNetVmap, self).__init__()
+        super(AdgradNetVmap2, self).__init__()
         self.net = net
         self.var = Parameter(
-            Tensor(np.array([[[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]],[[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]]]).astype(np.float32)), name="var")
+            Tensor(np.array([[[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]], [[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]]]).astype(np.float32)), name="var")
         self.accum = Parameter(
-            Tensor(np.array([[[[0.6, 0.5], [0.2, 0.6]], [[0.6, 0.5], [0.2, 0.6]]],[[[0.6, 0.5], [0.2, 0.6]], [[0.6, 0.5], [0.2, 0.6]]]]).astype(np.float32)), name="accum")
-        self.vmap_adagrad = vmap(vmap(self.net, in_axes=(0), out_axes=0), in_axes=(0), out_axes=0)
-
-
+            Tensor(np.array([[[[0.6, 0.5], [0.2, 0.6]], [[0.6, 0.5], [0.2, 0.6]]], [[[0.6, 0.5], [0.2, 0.6]], [[0.6, 0.5], [0.2, 0.6]]]]).astype(np.float32)), name="accum")
+        self.vmap_adagrad = vmap(vmap(self.net, in_axes=(
+            0, 0, 0, 0, None, 0), out_axes=0), in_axes=(0, 0, 0, None, None, 0), out_axes=0)
 
     def construct(self, lr, l1, l2, grad):
         return self.vmap_adagrad(self.var, self.accum, lr, l1, l2, grad)
@@ -132,24 +137,40 @@ class AdgradNetVmap2(nn.Cell):
 def test_apply_proximal_adagrad_op_vmap2():
     def cal_adagrad(var, accum, lr, l1, l2, grad):
         return P.ApplyProximalAdagrad()(var, accum, lr, l1, l2, grad)
+    error = 1e-3
+    grad = Tensor(np.array([[[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]], [
+                  [[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]]]).astype(np.float32))
 
-    grad = Tensor(np.array([[[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]],[[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]]]).astype(np.float32))
-
-    lr = Tensor(np.array([[0.01, 0.01],[0.01, 0.01]]).astype(np.float32))
+    lr = Tensor(np.array([[0.01, 0.01], [0.01, 0.01]]).astype(np.float32))
     l1 = Tensor(np.array([0.0, 0.0]).astype(np.float32))
     l2 = Tensor(0.0)
-    x = F.sub(lr, 0)                     # 【注意】执行一条无关的计算，排除设配初始化时间的影响
-    _pynative_executor.sync()
 
-    vmap_agrad = AdgradNetVmap(cal_adagrad)
+    vmap_agrad = AdgradNetVmap2(cal_adagrad)
 
-    # End to end vmap duration.
-    start_time = time.perf_counter()
-    _ = vmap_agrad(lr, l1, l2, grad)
-    _pynative_executor.sync()           # 【注意】PyNative保证结果执行完再执行之后的语句
-    end_time = time.perf_counter()
-    vmap_e2e_dur = end_time - start_time
+    output = vmap_agrad(lr, l1, l2, grad)
 
+    mindspore_var_out = output[0].asnumpy()
+    mindspore_accum_out = output[1].asnumpy()
+    print(mindspore_var_out)
+    print(mindspore_accum_out)
+
+    expect_var = np.array([[[[5.96388459e-01, 3.92964751e-01],
+                          [9.78178233e-02, 4.92815793e-01]], [[5.96388459e-01, 3.92964751e-01],
+                                                              [9.78178233e-02, 4.92815793e-01]]],
+        [[[5.96388459e-01, 3.92964751e-01],
+          [9.78178233e-02, 4.92815793e-01]], [[5.96388459e-01, 3.92964751e-01],
+                                              [9.78178233e-02, 4.92815793e-01]]]]).astype(np.float32)
+    expect_accum = np.array([[[[6.90000057e-01, 9.90000010e-01],
+                            [2.10000008e-01, 1.24000001e+00]], [[6.90000057e-01, 9.90000010e-01],
+                                                                [2.10000008e-01, 1.24000001e+00]]], [[[6.90000057e-01, 9.90000010e-01],
+                                                                                                      [2.10000008e-01, 1.24000001e+00]], [[6.90000057e-01, 9.90000010e-01],
+                                                                                                                                          [2.10000008e-01, 1.24000001e+00]]]]).astype(np.float32)
+
+    np.testing.assert_allclose(mindspore_var_out, expect_var, rtol=error)
+    np.testing.assert_allclose(mindspore_accum_out, expect_accum, rtol=error)
+	
+	
+	
 # def test_vmap():
 #     """
 #     Feature: Bitwise cpu kernel.

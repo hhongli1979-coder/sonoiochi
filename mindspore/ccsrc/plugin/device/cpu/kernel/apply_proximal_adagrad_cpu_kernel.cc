@@ -132,16 +132,27 @@ int ApplyProximalAdagradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   if (!lr_shape.empty()) {
     batch_size_ = std::accumulate(lr_shape.begin(), lr_shape.end(), batch_size_, std::multiplies<int64_t>());
   }
-  if (var_shape.size() < static_cast<size_t>(batch_size_)) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the shape size of 'var' must be greater than or equal to the batch size, "
-                     "but got the shape of 'var': "
-                  << Vector2Str(var_shape) << " and the batch size: " << batch_size_;
-    return KRET_RESIZE_FAILED;
+
+  input_elements_ = std::accumulate(var_shape.begin(), var_shape.end(), 1, std::multiplies<int64_t>());
+  input_elements_ = input_elements_ / batch_size_;
+  if (batch_size_ != 1) {
+    if (var_shape.size() < lr_shape.size()) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the shape size of 'var' must be greater than 'lr_shape', "
+                       "but got the shape of 'var': "
+                    << Vector2Str(var_shape) << " and 'lr_shape': " << Vector2Str(lr_shape);
+      return KRET_RESIZE_FAILED;
+    }
+    std::vector<int64_t> var_batch_shape(var_shape.begin(), var_shape.begin() + lr_shape.size());
+    if (!IsSameShape(lr_shape, var_batch_shape)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the batch shape of 'var' must be the same as the shape of 'lr', "
+                       "but got the batch shape of 'var': "
+                    << Vector2Str(var_batch_shape) << " and the shape of 'lr': " << Vector2Str(lr_shape);
+      return KRET_RESIZE_FAILED;
+    }
   }
 
-  input_elements_ =
-    std::accumulate(var_shape.begin() + (batch_size_ - 1), var_shape.end(), 1, std::multiplies<int64_t>());
   return ret;
 }
 
@@ -166,7 +177,7 @@ bool ApplyProximalAdagradCpuKernelMod::Launch(const std::vector<kernel::AddressP
       auto prox_v = var[i];
       prox_v -= grad[i] * learning_rate;
 
-      if (l1 > 0) {
+      if (l1[b] > 0) {
         var[i] = sinf(prox_v) * std::fmax(std::fabs(prox_v) - learning_rate * l1[b], 0.0) / (1 + l2[b] * learning_rate);
       } else {
         var[i] = prox_v / (1 + l2[b] * learning_rate);
