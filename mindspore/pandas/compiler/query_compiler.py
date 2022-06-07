@@ -39,12 +39,12 @@ class QueryCompiler:
     @classmethod
     def read_csv(cls, filepath, **kwargs):
         frame = BaseIO.read_csv(filepath, **kwargs)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def read_feather(cls, filepath, **kwargs):
         frame = BaseIO.read_feather(filepath, **kwargs)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def groupby(
@@ -175,7 +175,7 @@ class QueryCompiler:
         map_func = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         reduce_func = ff.reduce_mean(axis=axis, skipna=skipna)
         frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis=axis)
-        result = mpd.Series(backend_frame=frame)
+        result = mpd.Series(data=frame)
 
         if isinstance(input_dataframe, mpd.Series):
             return result[0]
@@ -190,8 +190,8 @@ class QueryCompiler:
             return result
         else:
             if result.series_like:
-                return mpd.Series(backend_frame=result)
-            return mpd.DataFrame(backend_frame=result)
+                return mpd.Series(data=result)
+            return mpd.DataFrame(data=result)
 
     @classmethod
     def min(cls, input_dataframe, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
@@ -201,8 +201,8 @@ class QueryCompiler:
             return result
         else:
             if result.series_like:
-                return mpd.Series(backend_frame=result)
-            return mpd.DataFrame(backend_frame=result)
+                return mpd.Series(data=result)
+            return mpd.DataFrame(data=result)
 
     @classmethod
     def math_op(cls, df, op, other, axis='columns', level=None, fill_value=None):
@@ -211,20 +211,20 @@ class QueryCompiler:
             frame = df.backend_frame.injective_map(None, other, func, is_scalar=True)
         else:
             if isinstance(other, pandas.DataFrame):
-                other = mpd.DataFrame(backend_frame=other)
+                other = mpd.DataFrame(data=other)
             frame = df.backend_frame.injective_map(None, other.backend_frame, func, is_scalar=False)
 
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def from_numpy(cls, input_array):
         frame = BaseIO.from_numpy(input_array)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def from_pandas(cls, pandas_input):
         frame = BaseIO.from_pandas(pandas_input)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def groupby_drop(cls, input_dataframe, index=None, columns=None):
@@ -252,8 +252,8 @@ class QueryCompiler:
         map_func = ff.rolling_map(rolling_method_name, **inner_kwargs)
         frame = input_dataframe._backend_frame.rolling_map(map_func, **kwargs)
         if isinstance(input_dataframe, mpd.rolling.SeriesRolling):
-            return mpd.Series(backend_frame=frame)
-        return mpd.DataFrame(backend_frame=frame)
+            return mpd.Series(data=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def groupby_reduce(cls, groupby_method_name, input_dataframe, drop, by, axis, by_dataframe, by_names, **kwargs):
@@ -308,9 +308,9 @@ class QueryCompiler:
                 frame = frame.fold(map_func, axis=1)
 
         if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy) or squeeze:
-                result = mpd.Series(backend_frame=frame.squeeze())
+                result = mpd.Series(data=frame.squeeze())
         else:
-            result = mpd.DataFrame(backend_frame=frame)
+            result = mpd.DataFrame(data=frame)
         return result
 
     @classmethod
@@ -340,8 +340,8 @@ class QueryCompiler:
         if inplace:
             return None
         if isinstance(input_dataframe, mpd.Series):
-            return mpd.Series(backend_frame=frame)
-        return mpd.DataFrame(backend_frame=frame)
+            return mpd.Series(data=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def sum(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
@@ -356,7 +356,7 @@ class QueryCompiler:
         reduce_func = ff.reduce_sum(axis=axis, skipna=skipna, min_count=min_count)
         frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis=axis)
 
-        return mpd.Series(backend_frame=frame)
+        return mpd.Series(data=frame)
 
     # Function to calculate the Standard Deviation of a Data Frame
     @classmethod
@@ -369,9 +369,9 @@ class QueryCompiler:
         if is_scalar(result):
             return result
         elif level is None:
-            return mpd.Series(backend_frame=result)
+            return mpd.Series(data=result)
         else:
-            return mpd.DataFrame(backend_frame=result)
+            return mpd.DataFrame(data=result)
 
     @classmethod
     def rename(cls, input_dataframe, mapper=None, *, index=None, columns=None, axis=None,
@@ -385,14 +385,14 @@ class QueryCompiler:
             elif (index != None):
                 frame = input_dataframe.backend_frame.fold(map_func, axis=0)
 
-            return mpd.DataFrame(backend_frame=frame)
+            return mpd.DataFrame(data=frame)
 
         map_func = ff.rename(mapper=mapper, index=index, columns=columns, axis=axis,
                              copy=copy, inplace=inplace, level=level, errors=errors)
 
         frame = input_dataframe.backend_frame.map(map_func)
 
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def isna(cls, **kwargs):
@@ -401,9 +401,9 @@ class QueryCompiler:
         func = ff.isna(**kwargs)
         frame = input_dataframe.backend_frame.map(func)
         if is_series:
-            return mpd.Series(backend_frame=frame)
+            return mpd.Series(data=frame)
         else:
-            return mpd.DataFrame(backend_frame=frame)
+            return mpd.DataFrame(data=frame)
 
     @classmethod
     def dtypes(cls, **kwargs):
@@ -418,14 +418,14 @@ class QueryCompiler:
         input_dataframe = kwargs.pop("input_dataframe", None)
         func = ff.isin(**kwargs)
         frame = input_dataframe.backend_frame.map(func)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def dropna(cls, input_dataframe, axis, how, thresh, subset, inplace):
         func = ff.dropna(axis, how, thresh, subset, inplace)
         # Change axis since reduce uses axis of 0 as column
         frame = input_dataframe.backend_frame.reduce(func, axis=axis ^ 1)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def drop(cls, input_dataframe, index=None, columns=None, ignore_index=False):
@@ -787,7 +787,7 @@ class QueryCompiler:
                                overwrite=overwrite,
                                **kwargs)
         frame = input_dataframe.backend_frame.combine_fold(other_dataframe.backend_frame, orig_df_cols, orig_other_cols, fold_func, df_shapes)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def pivot_table(cls,
@@ -990,25 +990,25 @@ class QueryCompiler:
     def cumsum(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
         fold_func = ff.cumsum(axis=axis, skipna=skipna, *args, **kwargs)
         frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def cummin(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
         fold_func = ff.cummin(axis=axis, skipna=skipna, *args, **kwargs)
         frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def cummax(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
         fold_func = ff.cummax(axis=axis, skipna=skipna, *args, **kwargs)
         frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def cumprod(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):
         fold_func = ff.cumprod(axis=axis, skipna=skipna, *args, **kwargs)
         frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def all(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
@@ -1016,8 +1016,8 @@ class QueryCompiler:
 
         frame = input_dataframe.backend_frame.fold(fold_func)
         if level == None or isinstance(input_dataframe, mpd.Series):
-            return mpd.Series(backend_frame=frame)
-        return mpd.DataFrame(backend_frame=frame)
+            return mpd.Series(data=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def any(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
@@ -1029,8 +1029,8 @@ class QueryCompiler:
         else:
             frame = input_dataframe.backend_frame.fold(func)
             if isinstance(input_dataframe, mpd.DataFrame) and level is not None:
-                return mpd.DataFrame(backend_frame=frame)
-            return mpd.Series(backend_frame=frame)
+                return mpd.DataFrame(data=frame)
+            return mpd.Series(data=frame)
 
     @classmethod
     def apply(cls, df, **kwargs):
@@ -1104,7 +1104,7 @@ class QueryCompiler:
             map_func,
             axis,
         )
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def view(cls, indexer, row_ids, col_ids, return_df=False):
@@ -1127,7 +1127,7 @@ class QueryCompiler:
     def to_datetime(cls, input_dataframe, **kwargs):
         reduce_fun = ff.to_datetime(**kwargs)
         frame = input_dataframe.backend_frame.fold(reduce_fun, axis=1)
-        return mpd.Series(backend_frame=frame)
+        return mpd.Series(data=frame)
 
     @classmethod
     def reindex(cls, input_dataframe, **kwargs):
@@ -1141,7 +1141,7 @@ class QueryCompiler:
             apply_func,
             axis,
         )
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def sort_values(cls, input_dataframe, by, axis, ascending, inplace, kind, na_position, ignore_index, key):
@@ -1158,7 +1158,7 @@ class QueryCompiler:
         for obj in objs:
             backend_df_list.append(obj.backend_frame)
         concated_frame = BaseGeneral.concat(backend_df_list, axis=axis, **kwargs)
-        return mpd.DataFrame(backend_frame=concated_frame)
+        return mpd.DataFrame(data=concated_frame)
 
     @classmethod
     def set_index(
@@ -1222,7 +1222,7 @@ class QueryCompiler:
             result = frame.copy()
 
         result.set_index(new_index)
-        return mpd.DataFrame(backend_frame=result)
+        return mpd.DataFrame(data=result)
 
     @classmethod
     def squeeze(cls, input_dataframe, axis=None):
@@ -1321,7 +1321,7 @@ class QueryCompiler:
             frame = input.backend_frame.injective_map(None, other, map_func, scalar_other)
         else:
             frame = input.backend_frame.injective_map(None, other.backend_frame, map_func, scalar_other)
-        return mpd.Series(backend_frame=frame)
+        return mpd.Series(data=frame)
 
     @classmethod
     def df_comp_op(cls, input, func, other, scalar_other, axis=0, level=None):
@@ -1344,7 +1344,7 @@ class QueryCompiler:
                     other_ = other_.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)                
             frame = input.backend_frame.injective_map(None, other_, map_func, scalar_other)
 
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
     @classmethod
     def where(cls, df, cond, other, inplace, axis, level, errors, try_cast):
@@ -1447,7 +1447,7 @@ class QueryCompiler:
     def to_parallel(cls, input_dataframe):
         fn = ff.to_list()
         frame = input_dataframe.backend_frame.fold(fn, axis=1)
-        return mpd.Parallel(backend_frame=frame)
+        return mpd.Parallel(data=frame)
 
     @classmethod
     def reset_index(cls, input_dataframe, level=None, drop=False, inplace=False, col_level=0, col_fill=''):
@@ -1513,7 +1513,7 @@ class QueryCompiler:
 
         frame.set_index(new_index)
         if not inplace:
-            return mpd.DataFrame(backend_frame=frame)
+            return mpd.DataFrame(data=frame)
 
     @classmethod
     def append_column(cls, input_dataframe, key, value):
@@ -1528,7 +1528,7 @@ class QueryCompiler:
     def invert(cls, input_dataframe):
         fn = ff.invert()
         frame = input_dataframe.backend_frame.map(fn)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.DataFrame(data=frame)
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {

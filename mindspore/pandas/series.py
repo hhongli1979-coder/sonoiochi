@@ -27,27 +27,27 @@ from .compiler.query_plan import PlanOpMixin
 
 
 class Series(PlanOpMixin):
-    def __init__(self, backend_frame=None, index=None, dtype=None, name=None, copy=False):
+    def __init__(self, data=None, index=None, dtype=None, name=None, copy=False):
         super(Series, self).__init__()
         self.name = name
-        if backend_frame is not None:
-            if type(backend_frame) in [BaseFrame, EagerFrame]:
-                self.backend_frame = backend_frame
+        if data is not None:
+            if type(data) in [BaseFrame, EagerFrame]:
+                self.backend_frame = data
             else:
                 from .compiler.query_compiler import QueryCompiler as qc
-                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, dtype=dtype, copy=copy, container_type=pandas.Series)
+                self.backend_frame = qc.create_backend_frame(data, index=index, columns=None, dtype=dtype, copy=copy, container_type=pandas.Series)
 
         if config.mode == 'lazy':
             from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
             self._qc = qc
 
-            if backend_frame is not None:
+            if data is not None:
                 # Build a leaf node for this DataFrame object
                 self = self._qc.leaf_series(self, self._index)
         else:
             from .compiler.query_compiler import QueryCompiler as qc
             self._qc = qc
-            if backend_frame is None:
+            if data is None:
                 self.backend_frame = BaseFrame.create()
         ### flag to determine if series is from a dataframe
         self._parent = None
