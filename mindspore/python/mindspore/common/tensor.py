@@ -132,7 +132,8 @@ class Tensor(Tensor_):
                 Tensor_.__init__(self, dtype, shape)
             else:
                 validator.check_value_type('input_data', input_data,
-                                           (Tensor_, np.ndarray, np.str_, list, tuple, float, int, bool, complex),
+                                           (Tensor_, np.ndarray, np.str_, list,
+                                            tuple, float, int, bool, complex),
                                            'Tensor')
                 valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                                 np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
@@ -223,7 +224,8 @@ class Tensor(Tensor_):
             return bool(data)
         if data.shape == (1,):
             return bool(data[0])
-        raise ValueError("The truth value of an array with several elements is ambiguous.")
+        raise ValueError(
+            "The truth value of an array with several elements is ambiguous.")
 
     @staticmethod
     def _convert_scalar_(data, func, message):
@@ -248,7 +250,8 @@ class Tensor(Tensor_):
                 or data.dtype == "int32"
                 or data.dtype == "int64"
                 or data.dtype == "bool"):
-            raise ValueError("Only integer tensors of a single element can be converted to an index.")
+            raise ValueError(
+                "Only integer tensors of a single element can be converted to an index.")
         return self._convert_scalar_(data, int,
                                      "Only integer tensors of a single element can be converted to an index.")
 
@@ -1514,9 +1517,11 @@ class Tensor(Tensor_):
         if isinstance(y, (int, float)):
             input_y = tensor_operator_registry.get('zeros_like')()(self) + y
             if isinstance(y, int):
-                input_y = tensor_operator_registry.get('cast')(input_y, mstype.int32)
+                input_y = tensor_operator_registry.get(
+                    'cast')(input_y, mstype.int32)
             else:
-                input_y = tensor_operator_registry.get('cast')(input_y, mstype.float32)
+                input_y = tensor_operator_registry.get(
+                    'cast')(input_y, mstype.float32)
         return tensor_operator_registry.get('select')(condition, self, input_y)
 
     def transpose(self, *axes):
@@ -1856,7 +1861,8 @@ class Tensor(Tensor_):
         """
         self._init_check()
         validator.check_is_int(axis, 'axis')
-        validator.check_int_range(axis, -self.ndim - 1, self.ndim + 1, Rel.INC_LEFT, 'axis')
+        validator.check_int_range(
+            axis, -self.ndim - 1, self.ndim + 1, Rel.INC_LEFT, 'axis')
         return tensor_operator_registry.get('expand_dims')(self, axis)
 
     def astype(self, dtype, copy=True):
@@ -2592,19 +2598,22 @@ class Tensor(Tensor_):
             [1. 2. 2. 1. 1. 2. 2. 1.]
         """
         if xmin is None and xmax is None:
-            raise ValueError("For 'Tensor.clip', the argument 'xmin' and 'xman' cannot all be None.")
+            raise ValueError(
+                "For 'Tensor.clip', the argument 'xmin' and 'xman' cannot all be None.")
         x = self
         # F.maximum/minimum does not support when both operands are scalar
         if xmin is not None:
             xmin = Tensor(xmin).astype(x.dtype)
             if x.ndim == 0 and xmin.ndim == 0:
-                x = tensor_operator_registry.get("maximum")()(x.reshape((1,)), xmin).squeeze()
+                x = tensor_operator_registry.get("maximum")()(
+                    x.reshape((1,)), xmin).squeeze()
             else:
                 x = tensor_operator_registry.get("maximum")()(x, xmin)
         if xmax is not None:
             xmax = Tensor(xmax).astype(x.dtype)
             if x.ndim == 0 and xmax.ndim == 0:
-                x = tensor_operator_registry.get("minimum")()(x.reshape((1,)), xmax).squeeze()
+                x = tensor_operator_registry.get("minimum")()(
+                    x.reshape((1,)), xmax).squeeze()
             else:
                 x = tensor_operator_registry.get("minimum")()(x, xmax)
         if dtype is not None and dtype != x.dtype:
@@ -2647,7 +2656,8 @@ class Tensor(Tensor_):
              [1. 1.]]
         """
         if self.init is None:
-            raise TypeError("init_data must be set Tensor.init, init can't be None")
+            raise TypeError(
+                "init_data must be set Tensor.init, init can't be None")
 
         if shape is None:
             shape = self.shape
@@ -2785,8 +2795,10 @@ class Tensor(Tensor_):
         new_size = tensor_operator_registry.get('shape_mul')(new_shape)
         diff_size = new_size - cur_size
         if diff_size > 0:
-            pad_val = tensor_operator_registry.get('fill')(self.dtype, (diff_size,), 0)
-            res = tensor_operator_registry.get('concatenate')(0)((flattened, pad_val))
+            pad_val = tensor_operator_registry.get(
+                'fill')(self.dtype, (diff_size,), 0)
+            res = tensor_operator_registry.get(
+                'concatenate')(0)((flattened, pad_val))
         else:
             res = flattened[:new_size]
         return res.reshape(new_shape)
@@ -2851,17 +2863,22 @@ class Tensor(Tensor_):
         elif offset != 0:
             e = e.astype(mstype.float32)
             if offset > 0:
-                e_left = tensor_operator_registry.get('fill')(dtype, (n, offset), 0)
+                e_left = tensor_operator_registry.get(
+                    'fill')(dtype, (n, offset), 0)
                 e_right = e[..., 0:m - offset:1]
-                e = tensor_operator_registry.get('concatenate')(1)((e_left, e_right)).astype(dtype)
+                e = tensor_operator_registry.get('concatenate')(
+                    1)((e_left, e_right)).astype(dtype)
             elif offset < 0:
-                e_upper = tensor_operator_registry.get('fill')(dtype, (-offset, m), 0)
+                e_upper = tensor_operator_registry.get(
+                    'fill')(dtype, (-offset, m), 0)
                 e_lower = e[0:n + offset:1, ...]
-                e = tensor_operator_registry.get('concatenate')(0)((e_upper, e_lower)).astype(dtype)
+                e = tensor_operator_registry.get('concatenate')(
+                    0)((e_upper, e_lower)).astype(dtype)
         e = tensor_operator_registry.get('broadcast_to')(shape)(e)
 
         prod = tensor_operator_registry.get('__mul__')(a, e)
-        res = tensor_operator_registry.get('reduce_sum')(prod.astype(mstype.float32), -1)
+        res = tensor_operator_registry.get('reduce_sum')(
+            prod.astype(mstype.float32), -1)
 
         begin = ()
         for i in range(ndim - 2):
@@ -2918,7 +2935,8 @@ class Tensor(Tensor_):
             dtype = d.dtype
         if shape[-1] == 0:
             return tensor_operator_registry.get('fill')(dtype, shape[:-1], 0)
-        res = tensor_operator_registry.get('reduce_sum')(d.astype(mstype.float32), -1)
+        res = tensor_operator_registry.get(
+            'reduce_sum')(d.astype(mstype.float32), -1)
         return res.astype(dtype)
 
     def take(self, indices, axis=None, mode='clip'):
@@ -2974,16 +2992,19 @@ class Tensor(Tensor_):
         shape_a = a.shape
         shape_indices = indices.shape
         size_indices = indices.size
-        indices = tensor_operator_registry.get('check_indices')(shape_a[axis], indices, mode)
+        indices = tensor_operator_registry.get(
+            'check_indices')(shape_a[axis], indices, mode)
 
         # reshapes indices to shape (Ni..., Nj..., Nk)
         shape_ni = shape_a[:axis]
         shape_nk = shape_a[axis + 1:]
         shape_out = shape_ni + shape_indices + shape_nk
-        shape_indices = tuple(size_indices if i == axis else 1 for i in range(ndim))
+        shape_indices = tuple(size_indices if i ==
+                              axis else 1 for i in range(ndim))
         indices = indices.reshape(shape_indices)
         shape_indices = shape_ni + (indices.size,) + shape_nk
-        indices = tensor_operator_registry.get('broadcast_to')(shape_indices)(indices)
+        indices = tensor_operator_registry.get(
+            'broadcast_to')(shape_indices)(indices)
 
         res = tensor_operator_registry.get('gather_d')(a, axis, indices)
         return res.reshape(shape_out)
@@ -3027,21 +3048,25 @@ class Tensor(Tensor_):
             [20 31 12  3]
         """
         if isinstance(choices, Tensor):
-            shape_choice = validator.infer_out_shape(self.shape, choices.shape[1:])
-            choices = tensor_operator_registry.get('broadcast_to')((choices.shape[0],) + shape_choice)(choices)
+            shape_choice = validator.infer_out_shape(
+                self.shape, choices.shape[1:])
+            choices = tensor_operator_registry.get('broadcast_to')(
+                (choices.shape[0],) + shape_choice)(choices)
         else:
             # broadcasts choices to the same shape if choices is a sequence
             choicelist = []
             shapes = ()
             for choice in choices:
                 if not isinstance(choice, Tensor):
-                    choice = tensor_operator_registry.get('make_tensor')(choice)
+                    choice = tensor_operator_registry.get(
+                        'make_tensor')(choice)
                 shapes += (choice.shape,)
                 choicelist.append(choice)
             shape_choice = validator.infer_out_shape(self.shape, *shapes)
             tmp = []
             for choice in choicelist:
-                tmp.append(tensor_operator_registry.get('broadcast_to')(shape_choice)(choice))
+                tmp.append(tensor_operator_registry.get(
+                    'broadcast_to')(shape_choice)(choice))
             choices = tensor_operator_registry.get('stack')(0)(tmp)
 
         if self.ndim == 0 or choices.ndim == 0:
@@ -3053,17 +3078,20 @@ class Tensor(Tensor_):
         # adjusts dtype for F.tensor_mul and F.gather_nd
         a = a.astype(mstype.int32)
         choices = choices.astype(mstype.int32)
-        a = tensor_operator_registry.get('check_indices')(choices.shape[0], a, mode, allow_negative_index=False)
+        a = tensor_operator_registry.get('check_indices')(
+            choices.shape[0], a, mode, allow_negative_index=False)
 
         grids = []
         ndim = len(a.shape)
         for i in range(ndim):
             dim_grid = Tensor(list(range(a.shape[i])), mstype.int32)
             dim_shape = validator.expanded_shape(ndim, a.shape[i], i)
-            dim_grid = tensor_operator_registry.get('broadcast_to')(a.shape)(dim_grid.reshape(dim_shape))
+            dim_grid = tensor_operator_registry.get('broadcast_to')(
+                a.shape)(dim_grid.reshape(dim_shape))
             grids.append(dim_grid)
         grid = tensor_operator_registry.get('stack')(-1)(grids)
-        indices = tensor_operator_registry.get('concatenate')(-1)((a.reshape(a.shape + (1,)), grid))
+        indices = tensor_operator_registry.get(
+            'concatenate')(-1)((a.reshape(a.shape + (1,)), grid))
         return tensor_operator_registry.get('gather_nd')(choices, indices).astype(dtype)
 
     def searchsorted(self, v, side='left', sorter=None):
@@ -3110,17 +3138,21 @@ class Tensor(Tensor_):
             if not isinstance(sorter, Tensor):
                 sorter = tensor_operator_registry.get('make_tensor')(sorter)
             if sorter.ndim != 1 or sorter.size != a.size:
-                raise ValueError('sorter must be 1-D array with the same size as the Tensor')
+                raise ValueError(
+                    'sorter must be 1-D array with the same size as the Tensor')
             sorter = sorter.reshape(sorter.shape + (1,))
             a = tensor_operator_registry.get('gather_nd')(a, sorter)
-        less_op = tensor_operator_registry.get('__le__') if side == 'left' else tensor_operator_registry.get('__lt__')
+        less_op = tensor_operator_registry.get(
+            '__le__') if side == 'left' else tensor_operator_registry.get('__lt__')
         i = tensor_operator_registry.get('fill')(mstype.int32, shape, 0)
         j = tensor_operator_registry.get('fill')(mstype.int32, shape, a.size)
 
-        sort_range = tuple(range(validator.get_log2_size(tensor_operator_registry.get('shape_mul')(a.shape) + 1)))
+        sort_range = tuple(range(validator.get_log2_size(
+            tensor_operator_registry.get('shape_mul')(a.shape) + 1)))
         for _ in sort_range:
             mid = (i - -j) // 2
-            mask = less_op(v, tensor_operator_registry.get('gather_nd')(a, mid.reshape(mid.shape + (1,))))
+            mask = less_op(v, tensor_operator_registry.get(
+                'gather_nd')(a, mid.reshape(mid.shape + (1,))))
             i = tensor_operator_registry.get('select')(mask, i, mid)
             j = tensor_operator_registry.get('select')(mask, mid, j)
         return j
@@ -3273,7 +3305,8 @@ class Tensor(Tensor_):
             [-0.1  0.5]
         """
         self._init_check()
-        validator.check_value_type('indices', indices, (Tensor_,), 'Tensor.gather_nd')
+        validator.check_value_type(
+            'indices', indices, (Tensor_,), 'Tensor.gather_nd')
         return tensor_operator_registry.get('gather_nd')(self, indices)
 
     def var(self, axis=None, ddof=0, keepdims=False):
@@ -3331,7 +3364,8 @@ class Tensor(Tensor_):
         x_mean = tensor_operator_registry.get('mean')(True)(self, axis)
         x_sub = tensor_operator_registry.get('__sub__')(self, x_mean)
         x_pow = tensor_operator_registry.get('__pow__')(x_sub, 2)
-        x_sum = tensor_operator_registry.get('sum')(bool(keepdims))(x_pow, axis)
+        x_sum = tensor_operator_registry.get(
+            'sum')(bool(keepdims))(x_pow, axis)
         nums = 1
         if axis == ():
             nums = self.size
@@ -3432,7 +3466,8 @@ class Tensor(Tensor_):
             >>> print(input_x.sum(axis=1))
             [10. 35.]
         """
-        input_x = self.astype(mstype.int32) if self.dtype == mstype.bool_ else self
+        input_x = self.astype(
+            mstype.int32) if self.dtype == mstype.bool_ else self
         dtype = input_x.dtype if dtype is None else dtype
         if not isinstance(keepdims, int):
             raise TypeError("For 'Tensor.sum', the type of the argument 'keepdims' must be int, but "
@@ -3448,8 +3483,10 @@ class Tensor(Tensor_):
         if not validator.check_type_support(input_x.dtype, 'GPU', (mstype.float64, mstype.float32, mstype.float16)):
             input_x = input_x.astype(mstype.float32)
         if 0 in self.shape:
-            input_x = tensor_operator_registry.get('make_tensor')([0], self.dtype)
-        res = tensor_operator_registry.get('sum')(bool(keepdims))(input_x, axis)
+            input_x = tensor_operator_registry.get(
+                'make_tensor')([0], self.dtype)
+        res = tensor_operator_registry.get(
+            'sum')(bool(keepdims))(input_x, axis)
         if initial is not None:
             res += initial
         return res.astype(dtype)
@@ -3507,7 +3544,8 @@ class Tensor(Tensor_):
             input_x = self.ravel()
             axis = 0
         if axis is not None and not isinstance(axis, int):
-            raise TypeError(f"For 'Tensor.repeat', the argument 'axis' should be int, but got {type(axis)}.")
+            raise TypeError(
+                f"For 'Tensor.repeat', the argument 'axis' should be int, but got {type(axis)}.")
         validator.check_axis_in_range(axis, input_x.ndim)
         axis = axis + input_x.ndim if axis < 0 else axis
 
@@ -3525,7 +3563,8 @@ class Tensor(Tensor_):
         repeated_subs = []
         for sub, rep in zip(subs, repeats):
             if rep != 0:
-                repeated_subs.append(tensor_operator_registry.get('repeat_elements')(sub, rep, axis))
+                repeated_subs.append(tensor_operator_registry.get(
+                    'repeat_elements')(sub, rep, axis))
         return tensor_operator_registry.get('concatenate')(axis)(repeated_subs)
 
     def bernoulli(self, p=0.5, seed=-1):
@@ -3671,6 +3710,45 @@ class Tensor(Tensor_):
         s, _, _ = svd_op(full_matrices, compute_uv)(self)
         return s
 
+    def celu(self, alpha=1.0):
+        r"""
+        Computes celu (Continuously differentiable exponential linear units) of input tensors element-wise.
+
+        The formula is defined as follows:
+
+        .. math::
+            \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
+
+        It returns :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))` element-wise.
+
+        The picture about celu looks like this `celu <https://arxiv.org/abs/1704.07483>`_.
+
+        Args:
+            alpha (float): The :math:`\alpha` value for the Celu formulation. Default: 1.0
+
+        Returns:
+            Tensor, has the same shape and data type as self.
+
+        Raises:
+            TypeError: If `alpha` is not a float.
+            ValueError: If `alpha` has the value of 0.
+            TypeError: If `x` is not a Tensor.
+            TypeError: If dtype of `x` is neither float16 nor float32.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
+            >>> print(x.celu())
+            [-0.86466473 -0.63212055  1.          2.        ]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('celu')(alpha)(self)
+
     def hardshrink(self, lambd=0.5):
         r"""
         Apply the Hard Shrink function for tensor. Calculates the output according to the input elements.
@@ -3749,7 +3827,8 @@ class Tensor(Tensor_):
             [2 2 1 2 1]
         """
         self._init_check()
-        output, idx, counts = tensor_operator_registry.get("unique_consecutive")(return_idx, return_counts, axis)(self)
+        output, idx, counts = tensor_operator_registry.get(
+            "unique_consecutive")(return_idx, return_counts, axis)(self)
         if return_idx and return_counts:
             return output, idx, counts
         if return_idx:
@@ -3902,9 +3981,11 @@ class RowTensor(RowTensor_):
         # Directly init a RowTensor from another RowTensor
         if row_tensor is not None:
             if not isinstance(row_tensor, (RowTensor, RowTensor)):
-                raise TypeError(f"Expect input `row_tensor` to be a RowTensor, but got {type(row_tensor)}")
+                raise TypeError(
+                    f"Expect input `row_tensor` to be a RowTensor, but got {type(row_tensor)}")
             if not (indices is None and values is None and shape is None):
-                raise TypeError("If input `row_tensor` is provided, `indices`, `values`, `shapes` should all be `None`")
+                raise TypeError(
+                    "If input `row_tensor` is provided, `indices`, `values`, `shapes` should all be `None`")
             RowTensor_.__init__(self, row_tensor)
         # Init a RowTensor from indices, values and shape
         else:
@@ -3989,7 +4070,8 @@ class SparseTensor(COOTensor_):
         print("WARNING: 'SparseTensor' is deprecated from version 1.7 and will be removed in a future version. " +
               "Please use 'COOTensor' instead.")
         if not (isinstance(indices, Tensor) and isinstance(values, Tensor) and isinstance(shape, tuple)):
-            raise TypeError("Inputs must follow: COOTensor(indices, values, shape).")
+            raise TypeError(
+                "Inputs must follow: COOTensor(indices, values, shape).")
         COOTensor_.__init__(self, indices, values, shape)
 
     @property
@@ -4062,17 +4144,21 @@ class COOTensor(COOTensor_):
         # Directly init a COOTensor from another COOTensor
         if coo_tensor is not None:
             if not isinstance(coo_tensor, (COOTensor, COOTensor_)):
-                raise TypeError(f"Expect input `coo_tensor` to be a COOTensor, but got {type(coo_tensor)}")
+                raise TypeError(
+                    f"Expect input `coo_tensor` to be a COOTensor, but got {type(coo_tensor)}")
             if not (indices is None and values is None and shape is None):
-                raise TypeError("If input `coo_tensor` is provided, `indices`, `values`, `shapes` should all be `None`")
+                raise TypeError(
+                    "If input `coo_tensor` is provided, `indices`, `values`, `shapes` should all be `None`")
             COOTensor_.__init__(self, coo_tensor)
         # Init a COOTensor from indices, values and shape
         else:
             validator.check_coo_tensor_input(indices, values, shape)
-            validator.check_coo_tensor_shape(indices.shape, values.shape, shape)
+            validator.check_coo_tensor_shape(
+                indices.shape, values.shape, shape)
             validator.check_coo_tensor_dtype(indices.dtype)
             if not (indices < Tensor(shape, mstype.int32)).all() or (indices < Tensor(0, mstype.int32)).any():
-                raise ValueError("All the indices should be non-negative integer and in range of the given shape!")
+                raise ValueError(
+                    "All the indices should be non-negative integer and in range of the given shape!")
             COOTensor_.__init__(self, indices, values, shape)
         self.init_finished = True
 
@@ -4115,7 +4201,8 @@ class COOTensor(COOTensor_):
         row_indices = row_indices.astype(idx_dtype)
         col_indices = col_indices[sort_idx]
         values = self.values[sort_idx]
-        indptr = tensor_operator_registry.get("coo2csr")(row_indices, self.shape[0])
+        indptr = tensor_operator_registry.get(
+            "coo2csr")(row_indices, self.shape[0])
         return CSRTensor(indptr, col_indices, values, self.shape)
 
     def to_dense(self):
@@ -4128,7 +4215,8 @@ class COOTensor(COOTensor_):
         Supported Platforms:
             ``GPU``
         """
-        zeros_tensor = tensor_operator_registry.get("zeros")(self.shape, self.values.dtype)
+        zeros_tensor = tensor_operator_registry.get(
+            "zeros")(self.shape, self.values.dtype)
         return tensor_operator_registry.get("tensor_scatter_add")()(
             zeros_tensor, self.indices, self.values)
 
@@ -4251,7 +4339,8 @@ class CSRTensor(CSRTensor_):
         # Directly init a CSRTensor from another CSRTensor
         if csr_tensor is not None:
             if not isinstance(csr_tensor, (CSRTensor, CSRTensor_)):
-                raise TypeError(f"Expect input `csr_tensor` to be a CSRTensor, but got {type(csr_tensor)}")
+                raise TypeError(
+                    f"Expect input `csr_tensor` to be a CSRTensor, but got {type(csr_tensor)}")
             if not (indptr is None and indices is None and values is None and shape is None):
                 raise TypeError(
                     "If input `csr_tensor` is provided, `indptr`, `indices`, `values`, `shapes` should all be `None`")
@@ -4259,7 +4348,8 @@ class CSRTensor(CSRTensor_):
         # Init a CSRTensor from indptr, indices, values and shape
         else:
             validator.check_csr_tensor_input(indptr, indices, values, shape)
-            validator.check_csr_tensor_shape(indptr.shape, indices.shape, values.shape, shape)
+            validator.check_csr_tensor_shape(
+                indptr.shape, indices.shape, values.shape, shape)
             validator.check_csr_tensor_dtype(indptr.dtype, indices.dtype)
             CSRTensor_.__init__(self, indptr, indices, values, shape)
         setattr(self, "__ms_mutable__", True)
@@ -4344,8 +4434,10 @@ class CSRTensor(CSRTensor_):
         Supported Platforms:
             ``GPU`` ``CPU``
         """
-        row_indices = tensor_operator_registry.get("csr2coo")(self.indptr, self.values.shape[0])
-        coo_indices = tensor_operator_registry.get("stack")(1)((row_indices, self.indices))
+        row_indices = tensor_operator_registry.get(
+            "csr2coo")(self.indptr, self.values.shape[0])
+        coo_indices = tensor_operator_registry.get(
+            "stack")(1)((row_indices, self.indices))
         return COOTensor(coo_indices, self.values, self.shape)
 
     def to_dense(self):
@@ -4414,7 +4506,8 @@ class CSRTensor(CSRTensor_):
             [[2.]
             [1.]]
         """
-        validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'CSRTensor.mv')
+        validator.check_value_type(
+            'dense_vector', dense_vector, (Tensor_,), 'CSRTensor.mv')
         return tensor_operator_registry.get("csr_mv")(self, dense_vector)
 
     def sum(self, axis):
@@ -4480,10 +4573,12 @@ def _vm_compare(*args):
 def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
     """Check the tensor input."""
     if input_data is not None and shape is not None:
-        raise ValueError("If input_data is available, shape doesn't need to be set")
+        raise ValueError(
+            "If input_data is available, shape doesn't need to be set")
 
     if init is not None and (shape is None or dtype is None):
-        raise ValueError("init, dtype and shape must have values at the same time.")
+        raise ValueError(
+            "init, dtype and shape must have values at the same time.")
 
     if input_data is not None:
         if isinstance(input_data, np.ndarray) and input_data.ndim > 1 and input_data.size == 0:
@@ -4506,7 +4601,8 @@ def _check_tensor_dynamic_shape(dtype=None, shape=None, init=None):
         if isinstance(shape, list):
             shape = shape_replaced_list
     if -1 in shape and (dtype is None or init is not None):
-        raise ValueError("If setting dynamic shape, dtype must not be None, init must be None")
+        raise ValueError(
+            "If setting dynamic shape, dtype must not be None, init must be None")
     return shape
 
 
