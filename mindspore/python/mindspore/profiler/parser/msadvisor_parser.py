@@ -195,3 +195,4 @@ class Reformator:
         self.get_output_file()
         self.write_aicore()
         self.write_aicpu()
+        
