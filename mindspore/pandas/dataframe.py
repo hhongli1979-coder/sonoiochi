@@ -403,7 +403,6 @@ class DataFrame(PlanOpMixin):
             method=method
         )
 
-
     def sum(self, axis=None, skipna=True, level=None, numeric_only=None, min_count=0, **kwargs):
         if axis is None:
             axis = 0
@@ -427,7 +426,6 @@ class DataFrame(PlanOpMixin):
         result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 
-    # Function to calculate the Standard Deviation of a Data Frame
     def std(self, axis=None, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
         if axis is None:
             axis = 0

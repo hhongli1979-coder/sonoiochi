@@ -60,8 +60,9 @@ def _remote_mask(data, row_indices, column_indices, is_series=False):
         output = data[row_indices]
     else:
         output = data.iloc[row_indices, column_indices]
-    if is_series and len(output.shape) > 1 and output.shape[1] == 1:
-        output = output.squeeze()
+    output_shape = output.shape
+    if is_series and len(output_shape) > 1 and output_shape[1] == 1:
+        output = output.squeeze("columns")
     meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
