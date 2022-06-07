@@ -19,8 +19,6 @@
 #include <limits>
 #include <algorithm>
 #include "include/cuda_fp16.h"
-#include <stdio.h>  
-
 
 const int kMaxQueue = 128;
 
@@ -187,6 +185,7 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
   __shared__ int watermark[1];
   __shared__ T ceil_K;
   __shared__ S ceil_V;
+
   T threadK[thread_queue];  // NOLINT
   S threadV[thread_queue];  // NOLINT
 
@@ -221,7 +220,6 @@ void FastTopK(const int outer_size, const int inner_size, const T *input, S k_cu
   } else {
     TOPK_HELPER(1024, 128, 3, true);
   }
- 
 }
 
 template CUDA_LIB_EXPORT void FastTopK(const int outer_size, const int inner_size, const half *input, int k_cut,
