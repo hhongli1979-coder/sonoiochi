@@ -5415,14 +5415,21 @@ class KLDivLoss(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, reduction='mean'):
+    def __init__(self, reduction=None):
         """Initialize KLDivLoss."""
-        device_target = context.get_context("device_target")
-        if device_target == "CPU":
+        device_target = context.get_context('device_target')
+        # set default value of reduction
+        if reduction is None:
+            if device_target == 'Ascend':
+                reduction = 'batchmean'
+            else:
+                reduction = 'mean'
+
+        if device_target == 'CPU':
             support_mode = ['none', 'mean', 'batchmean', 'sum']
-        elif device_target == "GPU":
+        elif device_target == 'GPU':
             support_mode = ['none', 'mean', 'sum']
-        elif device_target == "Ascend":
+        elif device_target == 'Ascend':
             support_mode = ['none', 'batchmean', 'sum']
         else:
             raise ValueError(f"'{self.name}' unknown device target: '{device_target}'")
