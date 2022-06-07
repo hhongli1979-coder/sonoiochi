@@ -184,25 +184,39 @@ class QueryCompiler:
 
     @classmethod
     def max(cls, input_dataframe, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
-        fold_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-        result = input_dataframe.backend_frame.fold(fold_func)
-        if is_scalar(result):
-            return result
+        map_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        reduce_func = ff.reduce_max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+
+        if level is None:
+            result = input_dataframe.backend_frame.map_reduce(map_func=map_func, reduce_func=reduce_func, axis=axis)
+            if isinstance(input_dataframe, mpd.DataFrame):
+                result = mpd.Series(data=result)
         else:
-            if result.series_like:
-                return mpd.Series(data=result)
-            return mpd.DataFrame(data=result)
+            result = input_dataframe.backend_frame.fold(reduce_func, axis=axis)
+            if isinstance(input_dataframe, mpd.DataFrame):
+                result = mpd.DataFrame(data=result)
+            else:
+                result = mpd.Series(data=result)
+
+        return result
 
     @classmethod
     def min(cls, input_dataframe, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
-        fold_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-        result = input_dataframe.backend_frame.fold(fold_func)
-        if is_scalar(result):
-            return result
+        map_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        reduce_func = ff.reduce_min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+
+        if level is None:
+            result = input_dataframe.backend_frame.map_reduce(map_func=map_func, reduce_func=reduce_func, axis=axis)
+            if isinstance(input_dataframe, mpd.DataFrame):
+                result = mpd.Series(data=result)
         else:
-            if result.series_like:
-                return mpd.Series(data=result)
-            return mpd.DataFrame(data=result)
+            result = input_dataframe.backend_frame.fold(reduce_func, axis=axis)
+            if isinstance(input_dataframe, mpd.DataFrame):
+                result = mpd.DataFrame(data=result)
+            else:
+                result = mpd.Series(data=result)
+
+        return result
 
     @classmethod
     def math_op(cls, df, op, other, axis='columns', level=None, fill_value=None):
@@ -1022,13 +1036,14 @@ class QueryCompiler:
 
     @classmethod
     def any(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-
         if isinstance(input_dataframe, mpd.Series) and level is None:
-            frame = input_dataframe.backend_frame.map(func)
-            return np.any([each.get() for row in frame.partitions for each in row])
+            map_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+            reduce_func = np.any
+            result = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis)
+            return result
         else:
-            frame = input_dataframe.backend_frame.fold(func)
+            fold_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+            frame = input_dataframe.backend_frame.fold(fold_func)
             if isinstance(input_dataframe, mpd.DataFrame) and level is not None:
                 return mpd.DataFrame(data=frame)
             return mpd.Series(data=frame)

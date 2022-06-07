@@ -419,10 +419,12 @@ class DataFrame(PlanOpMixin):
         return output_dataframe
 
     def max(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
+        axis = self._get_axis_number(axis) if axis is not None else 0
         result = self._qc.max(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 
     def min(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
+        axis = self._get_axis_number(axis) if axis is not None else 0
         result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 

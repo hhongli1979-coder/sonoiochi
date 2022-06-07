@@ -92,10 +92,10 @@ def _remote_squeeze(data, axis):
 @ray.remote(num_returns=2)
 def _remote_map_axis(data_id_list, func, axis):
     data_list = ray.get([*data_id_list])
-    if len(data_list) > 0 and type(data_list[0]) == list:
-        axis_df = [d for d in data_list]
-    else:
+    if len(data_list) > 0 and isinstance(data_list[0], (pandas.Series, pandas.DataFrame)):
         axis_df = pandas.concat(data_list, axis=axis)
+    else:
+        axis_df = [d for d in data_list]
     output = func(axis_df)
     if numpy.isscalar(output):
         meta_data = None
