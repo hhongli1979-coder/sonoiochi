@@ -3099,12 +3099,20 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
     # Terminate subprocess launched by multiprocessing.pool
     def _terminate_process(workers):
         for w in workers:
-            if w.exitcode is None:
-                w.terminate()
+            try:
+                if w.exitcode is None:
+                    w.terminate()
+            except Exception:  # pylint: disable=W0703
+                # Block all errors
+                continue
         for w in workers:
             if w._closed is False:  # pylint: disable=W0212
                 # We don't use w.join because join can only used in main process or join will raise an error.
-                w._popen.wait()  # pylint: disable=W0212
+                try:
+                    w._popen.wait()  # pylint: disable=W0212
+                except Exception:  # pylint: disable=W0703
+                    # Block all errors
+                    continue
 
     # Monitor the exit number of subprocesses
     @staticmethod
