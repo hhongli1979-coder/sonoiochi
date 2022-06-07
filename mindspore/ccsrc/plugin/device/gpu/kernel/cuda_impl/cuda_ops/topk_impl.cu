@@ -208,8 +208,6 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 template <typename T, typename S>
 void FastTopK(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
               const T init_K, cudaStream_t stream) {
-  printf("=======outer_size=%d=====",outer_size);
-  printf("=======inner_size=%d=====",inner_size);
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
 
@@ -223,17 +221,7 @@ void FastTopK(const int outer_size, const int inner_size, const T *input, S k_cu
   } else {
     TOPK_HELPER(1024, 128, 3, true);
   }
-  // if (int(pow(input[0], 0.5)) == pow(input[0], 0.5)) {
-  //   printf("==========here is input=====");
-  //   for (int i = 0; i < outer_size * inner_size; i++) {
-  //     printf("=======i=%d=====value=%d", i, *(input + i));
-  //   }
-  //   printf("==========here is output=====");
-  //   for (int i = 0; i < outer_size * k_cut; i++) {
-  //     printf("=======i=%d=====value=%d", i, *(output + i));
-  //   }
-  // }
-  
+ 
 }
 
 template CUDA_LIB_EXPORT void FastTopK(const int outer_size, const int inner_size, const half *input, int k_cut,

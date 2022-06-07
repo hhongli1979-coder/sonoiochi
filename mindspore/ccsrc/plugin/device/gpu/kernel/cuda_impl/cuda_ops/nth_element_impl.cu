@@ -214,7 +214,6 @@ __global__ void SpecialNthElement(int outer_size, int inner_size, T *input, T *o
   }
 
   for (int i = 0; i < outer_size; i++) {
-    // nth_output[i] = output[i * inner_size + k_cut - 1];
     nth_output[i] = input[i * inner_size + output_index[i * inner_size + k_cut - 1]];
   }
 }
@@ -237,10 +236,7 @@ __global__ void GeneralNthElement(const int outer_size, const int inner_size, T 
 template <typename T>
 void NthElement(const int outer_size, const int inner_size, T *input, int32_t input_n, T *output, int32_t *output_index,
                 const T init_K, T *nth_output, const uint32_t &device_id, cudaStream_t stream) {
-  cudaDeviceSetLimit(cudaLimitMallocHeapSize, (outer_size * inner_size + 1024 * 1024) * sizeof(T));
-  size_t size;
-  cudaDeviceGetLimit(&size, cudaLimitMallocHeapSize);
-  printf("Heap size found to be %dn", (int)size);
+  cudaDeviceSetLimit(cudaLimitMallocHeapSize, (outer_size * inner_size + 5 * 1024 * 1024) * sizeof(T));
   GeneralNthElement<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, stream>>>(
     outer_size, inner_size, input, nth_output, input_n);
   return;
