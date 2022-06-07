@@ -173,6 +173,7 @@ from .priority_replay_buffer import _prb_update_op_cpu
 from .equal import _equal_aicpu
 from .priority_replay_buffer import _prb_destroy_op_cpu
 from .right_shift import _right_shift_aicpu
+from .conjugate_transpose import _conjugate_transpose_aicpu
 from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .eye import _eye_aicpu
