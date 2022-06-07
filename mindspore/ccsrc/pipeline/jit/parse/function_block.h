@@ -203,6 +203,8 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   bool is_dead_block_{false};
 
   AnfNodePtr ReadLocalVariable(const std::string &var_name);
+  void SetInterpretForPhiParam(ParameterPtr phi_param, const std::string &var_name);
+  bool CheckVarName(const std::string &var_name);
 };
 }  // namespace parse
 }  // namespace mindspore
