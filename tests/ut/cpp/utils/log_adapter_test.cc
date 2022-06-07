@@ -29,6 +29,9 @@ class TestLogAdapter : public UT::Common {
   void TearDown() override { (void)unsetenv(kMsExceptionDisplayLevel); }
 };
 
+/// Feature: Error message structure optimization, hierarchical printing
+/// Description: set MS_EXCEPTION_DISPLAY_LEVEL to 0 and run pass
+/// Expectation: dmsg and umsg both display
 TEST_F(TestLogAdapter, TestParseExceptionMessage1) {
   (void)setenv(kMsExceptionDisplayLevel, "0", 1);
   try {
@@ -41,6 +44,9 @@ TEST_F(TestLogAdapter, TestParseExceptionMessage1) {
   }
 }
 
+/// Feature: Pass Switch
+/// Description: set MS_EXCEPTION_DISPLAY_LEVEL to 1 and run pass
+/// Expectation: only umsg displays
 TEST_F(TestLogAdapter, TestParseExceptionMessage2) {
   (void)setenv(kMsExceptionDisplayLevel, "1", 1);
   try {
