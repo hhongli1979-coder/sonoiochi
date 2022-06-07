@@ -585,7 +585,7 @@ def axis_repartition(parts, axis=0, mblock_size=32, by='size', by_data=None):
 def set_index(partitions, labels):
     def set_index_1d():
         if labels is None:
-            sub_new_labels = pandas.RangeIndex()
+            sub_new_labels = pandas.RangeIndex(0)
         else:
             sub_new_labels = labels
 
