@@ -1808,51 +1808,152 @@ def test_groupby_key():
         df = module.DataFrame({'Animal': ['Falcon', 'Falcon',
                               'Parrot', 'Parrot'],
                    'Color': ['black', 'white', 'black', 'white'],
+                   'Height': [3, 2, 2, 3],
                    'Max Speed': [380., 370., 24., 26.]})
         return df
 
+    def create_input_series(module):
+        df = module.Series(['Color', 'Max Speed'])
+        return df
+
     def test_list(df):
-        return df.groupby([1, 2, 3, 4]).mean()
+        return df.groupby([1, 2, 3, 4]).sum()
 
     def test_list_of_series(df):
-        return df.groupby([df['Animal'], df['Color']]).mean()
+        return df.groupby([df['Animal'], df['Color']]).sum()
 
     def test_list_of_labels(df):
         ''' This is syntactic sugar of test_list_of_series '''
-        return df.groupby(['Animal', 'Color']).mean()
+        return df.groupby(['Animal', 'Color']).sum()
 
     def test_list_of_dict(df):
-        return df.groupby([{0: 'Falcon', 1: 'Falcon', 2: 'Parrot', 3: 'Parrot'}, {0: 'black', 1: 'black', 2: 'black', 3: 'white2'}]).mean()
+        return df.groupby([{0: 'Falcon', 1: 'Falcon', 2: 'Parrot', 3: 'Parrot'}, {0: 'black', 1: 'white', 2: 'black', 3: 'white'}]).sum()
 
     def test_series_mapping(df):
-        return df.groupby(df['Animal']).mean()
+        return df.groupby(df['Animal']).sum()
 
     def test_dict_mapping(df):
-        return df.groupby({0: 'Falcon', 1: 'Falcon', 2: 'Parrot', 3: 'Parrot'}).mean()
+        return df.groupby({0: 'Falcon', 1: 'Falcon', 2: 'Parrot', 3: 'Parrot'}).sum()
 
     def test_nparray_mapping(df):
         ''' nparray only support mapping, not support labels
         '''
-        return df.groupby(np.array(['Falcon', 'Falcon', 'Falcon', 4])).mean()
+        return df.groupby(np.array(['Falcon', 'Falcon', 'Falcon', 4])).sum()
 
     def test_udf(df):
-        return df.groupby(lambda x: 'isFalcon' if x<3  else 'notFalcon').mean()
+        return df.groupby(lambda x: 'isFalcon' if x<3  else 'notFalcon').sum()
 
-    print("test")
+    def test_getitem_by_str_from_label_groupby(df):
+        ''' test getitem by a str label of a datagrame.groupby created by a label
+        '''
+        return df.groupby('Animal')['Max Speed'].sum()
+
+    def test_getitem_by_list_from_label_groupby(df):
+        return df.groupby('Animal')[['Color', 'Max Speed']].all()
+
+    def test_getitem_by_list_from_lstofindex_groupby(df):
+        return df.groupby([1, 2, 3, 4])[['Color', 'Max Speed']].all()
+
+    def test_getitem_by_str_from_lstoflabels_groupby(df):
+        return df.groupby(['Animal', 'Height'])['Max Speed'].sum()
+
+    def test_getitem_by_list_from_lstoflabels_groupby(df):
+        return df.groupby(['Animal', 'Height'])[['Color', 'Max Speed']].all()
+
+    def test_getitem_by_str_from_mapping_groupby(df):
+        return df.groupby([df['Animal'], df['Height']])['Max Speed'].sum()
+
+    def test_getitem_by_list_from_mapping_groupby(df):
+        return df.groupby([df['Animal'], df['Height']])[['Color', 'Max Speed']].sum()
+
+    def test_getitem_by_tuple(df):
+        return df.groupby([df['Animal'], df['Height']])[('Color', 'Max Speed')].all()
+
+    def test_getitem_by_pd_series(df):
+        ser = pd.Series(['Color', 'Max Speed'])
+        return df.groupby([df['Animal'], df['Height']])[ser].all()
+
+    def test_getitem_by_mpd_series(df):
+        ser = pd.Series(['Color', 'Max Speed']) if isinstance(df, pd.DataFrame) else ms_pd.Series(['Color', 'Max Speed'])
+        return df.groupby([df['Animal'], df['Height']])[ser].all()
+
+    def test_err_func(err_fn, err_type, create_fn):
+        """ General test function for test the correct error output
+        """
+        df = create_fn(pd)
+        with pytest.raises(err_type):
+            err_fn(df)
+        ms_df = create_fn(ms_pd)
+        with pytest.raises(err_type):
+            err_fn(ms_df)
+
+    def test_err_groupby_getitem_by_df(df):
+        df_key = pd.DataFrame(['Color', 'Max Speed'])
+        df.groupby([df['Animal'], df['Height']])[df_key].all()
+
+    def test_err_groupby_getitem_by_dict(df):
+        dct = {0: 'Color', 1: 'Max Speed'}
+        df.groupby([df['Animal'], df['Height']])[dct].all()
+
+    def test_err_groupby_by_class(df):
+        class A:
+            def __init__(self):
+                self.a = 0
+        a = A()
+        df.groupby(a)[['Color', 'Max Speed']].all()
+
+    def test_err_groupby_by_lst_of_class(df):
+        class A:
+            def __init__(self):
+                self.a = 0
+        a = A()
+        df.groupby([a])[['Color', 'Max Speed']].all()
+
+    def test_err_groupby_by_empty_list(df):
+        df.groupby([])[['Color', 'Max Speed']].all()
+
+    def test_err_input_not_df_by_list(df):
+        """ input_dataframe not mpd.DataFrame, by list
+            df should put series here
+        """
+        df.groupby(['Animal', 'Color'])[['Color', 'Max Speed']].all()
+
+    def test_err_input_not_df_by_ser(df):
+        """ input_dataframe not mpd.DataFrame, by ser
+            df should put series here
+        """
+        df.groupby({0: 'Falcon', 1: 'Falcon', 2: 'Parrot', 3: 'Parrot'})[['Color', 'Max Speed']].all()
+
+    def test_err_mapping_with_unaligned_number_of_elements(df):
+        df.groupby([3, 2])[['Color', 'Max Speed']].all()
+
     TESTUTIL.compare(test_list, create_input_dataframe)
     TESTUTIL.compare(test_list_of_labels, create_input_dataframe)
     TESTUTIL.compare(test_list_of_dict, create_input_dataframe)
-    # by is list_of_series
     TESTUTIL.compare(test_list_of_series, create_input_dataframe)
-    # series_mapping
     TESTUTIL.compare(test_series_mapping, create_input_dataframe)
-    # test_dict_mapping
     TESTUTIL.compare(test_dict_mapping, create_input_dataframe)
-    # test_nparray_mapping
     TESTUTIL.compare(test_nparray_mapping, create_input_dataframe)
     # !Note: UDF does not support yet
     # TESTUTIL.compare(test_udf, create_input_dataframe)
-
+    TESTUTIL.compare(test_getitem_by_str_from_label_groupby, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_list_from_label_groupby, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_list_from_lstofindex_groupby, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_str_from_lstoflabels_groupby, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_list_from_lstoflabels_groupby, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_str_from_mapping_groupby, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_list_from_mapping_groupby, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_tuple, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_pd_series, create_input_dataframe)
+    TESTUTIL.compare(test_getitem_by_mpd_series, create_input_dataframe)
+    test_err_func(test_err_groupby_getitem_by_df, TypeError, create_input_dataframe)
+    test_err_func(test_err_groupby_getitem_by_dict, TypeError, create_input_dataframe)
+    test_err_func(test_err_groupby_by_class, TypeError, create_input_dataframe)
+    test_err_func(test_err_groupby_by_lst_of_class, TypeError, create_input_dataframe)
+    test_err_func(test_err_groupby_by_empty_list, ValueError, create_input_dataframe)
+    test_err_func(test_err_input_not_df_by_list, AttributeError, create_input_series)
+    test_err_func(test_err_input_not_df_by_ser, AttributeError, create_input_series)
+    test_err_func(test_err_mapping_with_unaligned_number_of_elements, KeyError, create_input_dataframe)
 
 if __name__ == "__main__":
     import argparse
