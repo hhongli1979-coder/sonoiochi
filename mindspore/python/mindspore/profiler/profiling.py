@@ -46,6 +46,8 @@ from mindspore.profiler.parser.optime_parser import OPComputeTimeParser
 from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
 from mindspore.profiler.parser.hccl_parser import HcclParser
 from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
+from mindspore.profiler.parser.msadvisor_parser import Reformator
+from mindspore.profiler.parser.msadvisor_analyzer import Msadvisor
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -445,6 +447,12 @@ class Profiler:
             self._ascend_pynative_analyse()
         else:
             self._ascend_graph_analyse()
+        
+        # call msadvisor function
+        reformator = Reformator(self._get_profiling_job_id(), self._output_path, self._rank_id)
+        reformator.reformat()
+        msadvisor = Msadvisor(self._get_profiling_job_id(), self._output_path, self._rank_id)
+        msadvisor.call_msadvisor()
 
     def _ascend_graph_memory_analyse(self, points):
         """Analyse memory usage info."""
