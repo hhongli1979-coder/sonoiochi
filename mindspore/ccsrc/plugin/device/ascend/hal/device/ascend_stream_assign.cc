@@ -2173,27 +2173,39 @@ void AscendStreamAssign::CheckEventAssign(const NotNull<KernelGraphPtr> &graph_p
       }
     }
   }
+
   // check event assign
+  uint32_t assigned_event_num = resource_manager.cur_event_num();
   if (!event_map.empty()) {
-    if (min_event_id != 0) {
-      MS_LOG(EXCEPTION) << "Event should start from 0, now is from " << min_event_id;
-    }
-    uint32_t assigned_event_num = resource_manager.cur_event_num();
-    if ((max_event_id != assigned_event_num - 1) || (event_map.size() != assigned_event_num)) {
-      MS_LOG(EXCEPTION) << "Event should be consecutive, however, assigned event num is: " << assigned_event_num
-                        << ", max event id:" << max_event_id << ", event map is:" << event_map;
-    }
     for (const auto &item : event_map) {
       if (item.second.size() != 2) {
-        MS_LOG(EXCEPTION) << "Send/recv should be in pair and share one event id, invalid event id is:" << item.first
-                          << ", event size is:" << item.second.size();
+        MS_LOG(EXCEPTION) << "Send/recv should be in pair and share one event ID, however, " << item.second.size()
+                          << " events share the event ID " << item.first;
       }
       auto first_name = common::AnfAlgo::GetCNodeName(item.second[0]);
       auto second_name = common::AnfAlgo::GetCNodeName(item.second[1]);
       if (!(first_name == kSendOpName && second_name == kRecvOpName)) {
-        MS_LOG(EXCEPTION) << "Send should be before recv, invalid event id is:" << item.first;
+        MS_LOG(EXCEPTION) << "Send should be before recv, however event [ " << first_name << "] is before event ["
+                          << second_name << "], invalid event ID is : " << item.first;
       }
     }
+
+    if (min_event_id != 0) {
+      MS_LOG(EXCEPTION) << "Event ID should start from 0, now is from " << min_event_id
+                        << ". Please check whether the event resource is reset before resource allocation, or the "
+                           "event is applied but not used.";
+    }
+
+    if ((max_event_id != assigned_event_num - 1) || (event_map.size() != assigned_event_num)) {
+      MS_LOG(EXCEPTION) << "Event ID should be consecutive, however, max event ID is " << max_event_id
+                        << ", event map size is " << event_map.size()
+                        << ", applied event num is: " << assigned_event_num
+                        << ". Please check whether event resources are applied but not used.";
+    }
+  } else if (assigned_event_num != 0) {
+    MS_LOG(EXCEPTION)
+      << "There is no event in graph " << graph_ptr->graph_id() << ", however," << assigned_event_num
+      << " event resources have been applied for. Please check whether event resources are applied but not used.";
   }
 }
 
