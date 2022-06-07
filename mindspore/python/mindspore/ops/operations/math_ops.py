@@ -140,22 +140,23 @@ class _BitwiseBinaryOp(_MathBinaryOp):
 
 class Ger(Primitive):
     r"""
-    Ger product of `x1` and `x2`. Calculate the outer product of two one-dimensional arrays.If `x1` is a 1D Tensor of
-    shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`,then `output` must be a Tensor of shape
+    Ger product of `x1` and `x2`. Calculate the outer product of two one-dimensional arrays. If `x1` is a 1D Tensor of
+    shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a Tensor of shape
     :math:`(m * n)`.
 
 
     Inputs:
         - **x1** - (Tensor) - 1-D input Tensor, with dtype of float16 or float32.
-        - **x2** - (Tensor) - 1-D input Tensor, with dtype of float16 or float32.
+        - **x2** - (Tensor) - 1-D input Tensor, with dtype of float16 or float32, must have the same dtype as `x1`.
 
     Outputs:
-        Tensor, output matrix with the same dtype as inputs.With `x1` shape :math:`(m,)` and
-        `x2` shape of :math:`(n,)`,the `output` has shape :math:`(m * n)`.
+        Tensor, output matrix with the same dtype as inputs. With `x1` shape :math:`(m,)` and
+        `x2` shape of :math:`(n,)`, the `output` has shape :math:`(m * n)`.
 
     Raises:
         TypeError: If `x1` or `x2` is not a Tensor.
         TypeError: If the dtype of `x1` and `x2` is neither float16 nor float32.
+        TypeError: If the dtype of `x1` and `x2` are not the same.
         ValueError: If `x1` or `x2` is not a 1D Tensor.
 
     Supported Platforms:
