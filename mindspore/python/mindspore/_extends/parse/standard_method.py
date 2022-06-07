@@ -1978,11 +1978,6 @@ def or_(x, y):
     return x.__or__(y)
 
 
-def matmul(x, y):
-    """Implementation of `matmul` (`@`)."""
-    return x.__matmul__(y)
-
-
 def float_bool(x):
     """Implementation of `float_bool`."""
     return x != 0.0
@@ -2003,6 +1998,11 @@ def str_bool(x):
 def matrix_determinant(x):
     """Computes the determinant of one or more square matrices."""
     return F.matrix_determinant(x)
+
+
+def matmul(x, y):
+    """Computes matrix multiplication between two tensors."""
+    return F.matmul(x, y)
 
 
 def log_matrix_determinant(x):

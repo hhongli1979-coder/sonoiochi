@@ -141,6 +141,7 @@ from .math_func import (
     same_type_shape,
     log,
     log_matrix_determinant,
+    matmul,
     matrix_determinant,
     linspace,
     maximum,

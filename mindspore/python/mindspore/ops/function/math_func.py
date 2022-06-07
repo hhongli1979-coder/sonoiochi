@@ -20,6 +20,7 @@ import numpy as np
 import mindspore.ops as ops
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr
+import mindspore.ops.composite as C
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
@@ -3102,6 +3103,64 @@ def rad2deg(x):
         out = x * 180.0 / math.pi
     return out
 
+
+def matmul(x, y):
+    """
+    Computes matrix multiplication between two tensors.
+
+    Args:
+        x (Tensor): The first tensor to be multiplied.
+        y (Tensor): The second tensor to be multiplied.
+
+    Returns:
+        Tensor, matrix multiplication between two tensors.
+    """
+    shape_ = P.Shape()
+    x_shape = shape_(x)
+    y_shape = shape_(y)
+    x_rank = len(x_shape)
+    y_rank = len(y_shape)
+
+    mat_mul_op = P.BatchMatMul()(x, y)
+
+    if x_rank == 1 and y_rank == 1:
+        mat_mul_op = P.ReduceSum()(tensor_mul(x, y), 0)
+
+    if x_rank == 2 and y_rank == 2:
+        mat_mul_op = P.MatMul()(x, y)
+
+    if x_rank == 1 and y_rank == 2:
+        mat_mul_op = P.Squeeze(0)(P.MatMul()(P.ExpandDims()(x, 0), y))
+
+    if x_rank == 2 and y_rank == 1:
+        mat_mul_op = P.Squeeze(-1)(P.MatMul()(x, P.ExpandDims()(y, 1)))
+
+    if (x_rank > 2 or y_rank > 2) and ((x_rank - y_rank) in [-2, -1, 1, 2]):
+        if (y_rank - x_rank) == 2:
+            x = P.ExpandDims()(x, 0)
+            x = C.repeat_elements(x, rep=y_shape[0], axis=0)
+            x = P.ExpandDims()(x, 1)
+            mat_mul_op = P.Squeeze(1)(P.BatchMatMul()(x, y))
+
+        if (x_rank - y_rank) == 2:
+            y = P.ExpandDims()(y, 0)
+            y = C.repeat_elements(y, rep=x_shape[0], axis=0)
+            y = P.ExpandDims()(y, -1)
+            mat_mul_op = P.Squeeze(-1)(P.BatchMatMul()(x, y))
+
+        if (y_rank - x_rank) == 1:
+            x = P.ExpandDims()(x, 0)
+            x = C.repeat_elements(x, rep=y_shape[0], axis=0)
+            mat_mul_op = P.BatchMatMul()(x, y)
+
+        if (x_rank - y_rank) == 1:
+            y = P.ExpandDims()(y, 0)
+            y = C.repeat_elements(y, rep=x_shape[0], axis=0)
+            mat_mul_op = P.BatchMatMul()(x, y)
+
+    return mat_mul_op
+
+
 #####################################
 # Reduction Operation Functions.
 #####################################
@@ -3334,6 +3393,7 @@ __all__ = [
     'sub',
     'tensor_mul',
     'mul',
+    'matmul',
     'tensor_div',
     'div',
     'tensor_floordiv',
