@@ -74,7 +74,6 @@ bool NthElementGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     return false;
   }
   attr_ptr_->reverse = kernel_ptr->get_reverse();
-  std::cout << "reverse====" << attr_ptr_->reverse << std::endl;
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
   return true;
@@ -85,7 +84,6 @@ int NthElementGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
-  // std::vector<std::vector<int64_t>> work_shapes;
   std::vector<int64_t> input_shape = inputs.at(kIndex0)->GetShapeVector();
   std::vector<int64_t> input_n_shape = inputs.at(kIndex1)->GetShapeVector();
   std::vector<int64_t> output_shape = outputs.at(kIndex0)->GetShapeVector();

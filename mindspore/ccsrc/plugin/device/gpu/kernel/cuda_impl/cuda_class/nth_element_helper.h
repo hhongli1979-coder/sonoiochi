@@ -42,10 +42,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   virtual ~NthElementHelperGpuKernel() = default;
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
-    // std::cout << "=======================this->n= " << this->n_ << std::endl;
-    // constexpr int64_t INPUT_NUM = 2;
     constexpr int64_t OUTPUT_NUM = 1;
-    // constexpr int64_t WORKSPACE_NUM = 4;
     ResetResource();
 
     input_shape_ = input_shapes[0];
@@ -56,11 +53,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       out_size *= input_shape_[i];
     }
     int64_t inner_size = out_size * last_dim_num;
-    // out_size *= k_cut_;
-    //  int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ",
-    //  &input_size_list_); if (inp_flag == -1) {
-    //    return inp_flag;
-    //  }
     int64_t inner_n_size = 1;
     input_size_list_.emplace_back(inner_size * sizeof(T));
     input_size_list_.emplace_back(inner_n_size * sizeof(int32_t));
@@ -73,7 +65,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     if (std::is_same<T, half>::value || std::is_same<T, float>::value) {
-      // std::vector<std::vector<int64_t>> workspace_shapes;
       work_size_list_.emplace_back(inner_size * sizeof(T));
       work_size_list_.emplace_back(inner_size * sizeof(int32_t));
       if (std::is_same<T, half>::value) {
@@ -140,8 +131,6 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     if (reverse_) {
       input_n = inner_size - 1 - input_n;
     }
-    std::cout << "input_n====" << input_n << std::endl;
-    // int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
       float init_k = std::numeric_limits<float>::lowest();
