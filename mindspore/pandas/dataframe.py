@@ -938,7 +938,7 @@ class DataFrame(PlanOpMixin):
             raise ValueError(f"index out of range")
         if not allow_duplicates and column in self.columns:
             raise ValueError(f"Cannot insert {column}, already exists")
-        if isinstance(value, pandas.DataFrame):
+        if isinstance(value, pandas.DataFrame) or isinstance(value, mpd.DataFrame):
             if len(value.columns) != 1:
                 raise ValueError(
                     f"Wrong number of items passed {len(value.columns)}, placement implies 1"
@@ -952,7 +952,7 @@ class DataFrame(PlanOpMixin):
                 value = list(value)
         else:
             value = [value] * self.backend_frame.num_rows
-
+        
         backend_frame = self._qc.insert(
             df=self,
             loc=loc,
