@@ -203,7 +203,7 @@ void LogWriter::RemoveLabelBeforeOutputLog(const std::ostringstream &msg) const 
       }
       return str;
     };
-    // remove lable "#dmsg#" and "#umsg#"
+    // remove label "#dmsg#" and "#umsg#"
     str = replace("#dmsg#", "");
     str = replace("#umsg#", "");
     std::ostringstream replaced_msg;
