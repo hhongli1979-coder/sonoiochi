@@ -1287,6 +1287,14 @@ class Cell(Cell_):
         for _, param in self.parameters_and_names(expand=expand):
             yield param
 
+    def _set_parameters(self, parameters):
+        """Set the parameters to the cell, parameters are from cell.get_parameters()."""
+        param_list = list(parameters)
+        keys = [ele.name for ele in param_list]
+        param_dict = dict(zip(keys, param_list))
+        for param in self.get_parameters():
+            param.set_data(param_dict[param.name].data)
+
     def check_names(self):
         """
         Check the names of cell parameters.
