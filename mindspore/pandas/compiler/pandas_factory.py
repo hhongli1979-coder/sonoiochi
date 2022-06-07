@@ -670,6 +670,22 @@ class SetItem:
             df[self.columns] = other
         return df
 
+class SetItemElement:
+    def __init__(self, method_name, *args, **kwargs):
+        self.args = args
+        self.kwargs = kwargs
+        self.method_name = method_name
+
+    def __call__(self, df, is_seires=False):
+        df = pandas.concat([df])
+        if not is_seires:
+            getattr(df, self.method_name)[self.args[1], self.args[0]] = self.args[2]
+        else:
+            key = self.kwargs['key']
+            value = self.kwargs['value']
+            df[key] = value
+        return df
+
 class GetItem:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
@@ -685,3 +701,17 @@ class Invert:
 
     def __call__(self, df):
         return df.__invert__()
+
+class Concat:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, data, axis=0):
+        return pandas.concat(data, axis)
+
+class ResetIndex:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+    def __call__(self, df, **kwargs):
+        df = df.reset_index(**kwargs)
+        return df

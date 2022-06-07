@@ -189,9 +189,21 @@ class FunctionFactory:
         return cls.ff_.SetItem(columns, value)
 
     @classmethod
+    def set_item_element(cls, method_name, *args, **kwargs):
+        return cls.ff_.SetItemElement(method_name, *args, **kwargs)
+
+    @classmethod
     def get_item(cls, **kwargs):
         return cls.ff_.GetItem(**kwargs)
 
     @classmethod
     def invert(cls):
         return cls.ff_.Invert()
+
+    @classmethod
+    def concat(cls):
+        return cls.ff_.Concat()
+
+    @classmethod
+    def reset_index(cls):
+        return cls.ff_.ResetIndex()
