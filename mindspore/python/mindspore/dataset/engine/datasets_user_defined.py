@@ -313,6 +313,8 @@ class SamplerFn:
 
     def _stop_subprocess(self):
         """Only the main process can call join."""
+        # Need reimport os for os module disappears
+        import os  # pylint: disable=redefined-outer-name, reimported
         if self.need_join is True and self.ppid == os.getpid():
             if hasattr(self, 'eof') and self.eof is not None and not self.eof.is_set():
                 self.eof.set()
