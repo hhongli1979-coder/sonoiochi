@@ -36,6 +36,7 @@ class MemHandler {
   virtual void FreeHost(void *ptr) = 0;
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) = 0;
   virtual void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) = 0;
+  virtual std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) = 0;
 };
 
 class MemScheduler {
@@ -88,6 +89,9 @@ class MemScheduler {
 
   void ClearMemNeedInit() { high_priority_mem_need_init_.clear(); }
 
+  void AddContinuousMemInfo(bool is_input, size_t compute_index, size_t total_size,
+                            const std::vector<size_t> &align_size_list, const std::vector<const void *> &address_key_list);
+
  private:
   void Record(const void *key, const MemEventType &event_type, size_t mem_size = 0);
 
@@ -99,7 +103,13 @@ class MemScheduler {
 
   void *MallocDevice(size_t mem_size, void *stream);
 
+  std::vector<void *> MallocContinuousMem(size_t total_size, const std::vector<size_t> &size_list, void *stream);
+
   void SwapOutAndFreeDevice(const void *key, void *device_ptr, size_t mem_size, void *stream);
+
+  void SwapInContinuousMem(const void *key, void *stream);
+
+  bool SwapInContinuousMem(const std::shared_ptr<ContinuousMemInfo> &info, void *stream);
 
   size_t GetMemSize(const void *key);
 
@@ -115,8 +125,10 @@ class MemScheduler {
 
   bool PreComputeGet(const std::shared_ptr<MemEvent> &event, void *stream);
 
+  void *MallocContinuousMem(const std::shared_ptr<MemEvent> &event, void *stream);
+
   std::map<const void *, MemPriority> mem_priority_;
-  std::map<const void *, std::vector<std::shared_ptr<MemEvent>>> mem_events_;
+  std::map<const void *, MemEventPtrList> mem_events_;
   std::set<const void *> manual_offload_keys_;
   std::vector<std::set<const void *>> step_keys_;
   std::map<const void *, void *> mem_result_;
@@ -134,6 +146,11 @@ class MemScheduler {
   bool updated_{false};
   std::shared_ptr<MemHandler> mem_handler_{nullptr};
   std::shared_ptr<MemOffloadStrategy> strategy_{nullptr};
+  std::shared_ptr<ContinuousMemInfoHelper> continuous_mem_info_helper_{std::make_shared<ContinuousMemInfoHelper>()};
+  std::set<std::shared_ptr<ContinuousMemInfo>> allocated_continuous_mem_;
+  std::set<std::shared_ptr<ContinuousMemInfo>> cur_step_allocated_continuous_mem_;
+  std::map<std::shared_ptr<ContinuousMemInfo>, void *> swapped_continuous_mem_;
+  std::set<const void *> continuous_mem_key_;
 };
 
 class MemSchedulerManager {
