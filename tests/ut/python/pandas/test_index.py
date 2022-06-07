@@ -27,7 +27,7 @@ def test_loc():
                                  index=['row_a', 'row_b', 'row_c'],
                                  columns=['col_a', 'col_b'])
         if module == ms_pd:
-            return ms_pd.DataFrame(backend_frame=pandas_df)
+            return ms_pd.DataFrame(data=pandas_df)
         elif module == pd:
             return pandas_df
 
@@ -78,7 +78,7 @@ def test_iloc():
                                  {'a': 5, 'b': 6, 'c': 7, 'd': 8},
                                  {'a': 9, 'b': 10, 'c': 11, 'd': 12}])
         if module == ms_pd:
-            return ms_pd.DataFrame(backend_frame=pandas_df)
+            return ms_pd.DataFrame(data=pandas_df)
         elif module == pd:
             return pandas_df
 

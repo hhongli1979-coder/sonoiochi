@@ -33,20 +33,20 @@ from .iterator import DataFrameIterator
 
 
 class DataFrame(PlanOpMixin):
-    def __init__(self, backend_frame=None, index=None, columns=None, dtype=None, copy=None):
+    def __init__(self, data=None, index=None, columns=None, dtype=None, copy=None):
         super(DataFrame, self).__init__()
         # Materialize the input data into a DataFrame
-        if isinstance(backend_frame, BaseFrame):
-            self.backend_frame = backend_frame
+        if isinstance(data, BaseFrame):
+            self.backend_frame = data
         else:
             from .compiler.query_compiler import QueryCompiler as qc
-            self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns, dtype=dtype, copy=copy)
+            self.backend_frame = qc.create_backend_frame(data, index=index, columns=columns, dtype=dtype, copy=copy)
 
         if config.mode == 'lazy':
             from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
             self._qc = qc
 
-            if backend_frame is not None:
+            if data is not None:
                 # Build a leaf node for this DataFrame object
                 self = self._qc.leaf_dataframe(self, self._index, self._columns)
         else:

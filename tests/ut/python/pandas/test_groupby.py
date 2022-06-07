@@ -29,7 +29,7 @@ def test_groupby_default_to_pandas_boolean_ops():
                                                                 num_rows=len(pandas_df),
                                                                 num_cols=len(pandas_df.columns))
             output_frame = ms_pd.backend.eager.eager_frame.EagerFrame(np.array([[partition]]))
-            return ms_pd.DataFrame(backend_frame=output_frame)
+            return ms_pd.DataFrame(data=output_frame)
         elif module == pd:
             return pandas_df
 
@@ -53,7 +53,7 @@ def test_groupby_default_to_pandas_nunique_op():
                                                                 num_rows=len(pandas_df),
                                                                 num_cols=len(pandas_df.columns))
             output_frame = ms_pd.backend.eager.eager_frame.EagerFrame(np.array([[partition]]))
-            return ms_pd.DataFrame(backend_frame=output_frame)
+            return ms_pd.DataFrame(data=output_frame)
         elif module == pd:
             return pandas_df
 
@@ -71,7 +71,7 @@ def test_groupby_default_to_pandas_nan_ops():
                                                                 num_rows=len(pandas_df),
                                                                 num_cols=len(pandas_df.columns))
             output_frame = ms_pd.backend.eager.eager_frame.EagerFrame(np.array([[partition]]))
-            return ms_pd.DataFrame(backend_frame=output_frame)
+            return ms_pd.DataFrame(data=output_frame)
         elif module == pd:
             return pandas_df
 
@@ -113,7 +113,7 @@ def test_groupby_default_to_pandas_corrwith_filter_ops():
                                                                   num_rows=len(pandas_df_2),
                                                                   num_cols=len(pandas_df_2.columns))
             output_frame_2 = ms_pd.backend.eager.eager_frame.EagerFrame(np.array([[partition_2]]))
-            return (ms_pd.DataFrame(backend_frame=output_frame), ms_pd.DataFrame(backend_frame=output_frame_2))
+            return (ms_pd.DataFrame(data=output_frame), ms_pd.DataFrame(data=output_frame_2))
         elif module == pd:
             return (pandas_df, pandas_df_2)
 
@@ -142,7 +142,7 @@ def test_groupby_default_to_pandas_periodic_ops():
                                                                 num_rows=len(pandas_df),
                                                                 num_cols=len(pandas_df.columns))
             output_frame = ms_pd.backend.eager.eager_frame.EagerFrame(np.array([[partition]]))
-            return ms_pd.DataFrame(backend_frame=output_frame)
+            return ms_pd.DataFrame(data=output_frame)
         elif module == pd:
             return pandas_df
 
@@ -173,7 +173,7 @@ def test_groupby_default_to_pandas_sample_op():
                                                                 num_rows=len(pandas_df),
                                                                 num_cols=len(pandas_df.columns))
             output_frame = ms_pd.backend.eager.eager_frame.EagerFrame(np.array([[partition]]))
-            return ms_pd.DataFrame(backend_frame=output_frame)
+            return ms_pd.DataFrame(data=output_frame)
         elif module == pd:
             return pandas_df
 
@@ -195,7 +195,7 @@ def test_groupby_default_to_pandas_take_op():
                                                                 num_rows=len(pandas_df),
                                                                 num_cols=len(pandas_df.columns))
             output_frame = ms_pd.backend.eager.eager_frame.EagerFrame(np.array([[partition]]))
-            return ms_pd.DataFrame(backend_frame=output_frame)
+            return ms_pd.DataFrame(data=output_frame)
         elif module == pd:
             return pandas_df
 
