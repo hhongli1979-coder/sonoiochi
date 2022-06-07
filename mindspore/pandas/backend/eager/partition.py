@@ -80,11 +80,7 @@ class Partition(object):
 
         new_data_shape = new_data.shape
         if is_series and len(new_data_shape) > 1 and new_data_shape[1] == 1:
-            new_data = new_data.squeeze()
-
-            if new_data_shape == (1, 1):
-                # Prevent squeezing to scalar
-                new_data = pandas.Series(new_data)
+            new_data = new_data.squeeze("columns")
 
         output_partition = Partition.put(data=new_data, coord=self.coord)
         return output_partition
