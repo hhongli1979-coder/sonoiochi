@@ -19,7 +19,6 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
-#include <memory.h>
 #include <float.h>
 #include "nnacl/op_base.h"
 #include "nnacl/pad_parameter.h"
