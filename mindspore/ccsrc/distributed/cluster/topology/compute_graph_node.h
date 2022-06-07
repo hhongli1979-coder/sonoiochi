@@ -48,6 +48,8 @@ class ComputeGraphNode : public NodeBase {
 
   // Write and read user defined metadata to the meta server node.
   bool PutMetadata(const std::string &name, const std::string &value);
+  bool PutMetadata(const std::string &name, const void *value, const size_t &size);
+
   std::string GetMetadata(const std::string &name, uint32_t timeout = 5);
 
  private:
@@ -71,6 +73,9 @@ class ComputeGraphNode : public NodeBase {
 
   // The TCP client is used to send messages to meta server node.
   std::unique_ptr<rpc::TCPClient> tcp_client_;
+
+  // The TCP client used to send heartbeat to meta server.
+  std::unique_ptr<rpc::TCPClient> hb_client_;
 
   // Incidate whether this node is authenticated by meta server node.
   std::atomic<bool> authenticated_;

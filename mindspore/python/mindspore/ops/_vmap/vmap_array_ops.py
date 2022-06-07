@@ -22,6 +22,7 @@ from mindspore.ops import constexpr
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _bdim_at_front, _raise_value_error, \
     _handle_broadcasting
+from ..operations.array_ops import Fills
 
 
 @vmap_rules_getters.register("Cast")
@@ -141,6 +142,38 @@ def get_tile_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.Concat)
+def get_concat_vmap_rule(prim, axis_size):
+    """VmapRule for `Concat` operation."""
+    if isinstance(prim, str):
+        prim = P.Concat(0)
+        new_axis = 0
+    else:
+        new_axis = prim.axis
+    if new_axis >= 0:
+        new_axis += 1
+
+    def vmap_rule(*inputs_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, *inputs_bdim)
+        if is_all_none:
+            return result
+
+        if not isinstance(inputs_bdim, (tuple, list)):
+            _raise_value_error("The 'x' of P.Concat is neither tuple nor list.")
+
+        args = inputs_bdim[0]
+        vals = ()
+        for each_arg in args:
+            x, bdim = each_arg
+            x = _bdim_at_front(x, bdim, axis_size)
+            vals = vals + (x,)
+
+        out = P.Concat(new_axis)(vals)
+        return (out, 0)
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.Reshape)
 def get_reshape_vmap_rule(prim, axis_size):
     """VmapRule for `Reshape` operation."""
@@ -191,11 +224,15 @@ def get_select_vmap_rule(prim, axis_size):
 
 @vmap_rules_getters.register(P.ScatterAdd)
 @vmap_rules_getters.register(P.ScatterMin)
+@vmap_rules_getters.register(P.ScatterMax)
+@vmap_rules_getters.register(P.ScatterDiv)
 @vmap_rules_getters.register(P.ScatterNdAdd)
 @vmap_rules_getters.register(P.ScatterNdSub)
+@vmap_rules_getters.register(P.ScatterNdMin)
+@vmap_rules_getters.register(P.ScatterNdDiv)
 def get_scatter_add_vmap_rule(prim, axis_size):
     """
-    VmapRule for `Scatter*` operations, such as `ScatterAdd`, `ScatterNdAdd` and `ScatterMin`.
+    VmapRule for `Scatter*` operations, such as `ScatterAdd`, `ScatterNdAdd`, `ScatterMin` and `ScatterMax`.
     sactter_func_map: high-dimensional implementation for recording Scatter class operators
     and ScatterNd class operators.
     sactter_func_list: used to record all Scatter class operators.
@@ -203,10 +240,14 @@ def get_scatter_add_vmap_rule(prim, axis_size):
     sactter_func_map = {
         "ScatterAdd": P.ScatterNdAdd,
         "ScatterMin": P.ScatterNdMin,
+        "ScatterMax": P.ScatterNdMax,
+        "ScatterDiv": P.ScatterNdDiv,
         "ScatterNdAdd": P.ScatterNdAdd,
         "ScatterNdSub": P.ScatterNdSub,
+        "ScatterNdMin": P.ScatterNdMin,
+        "ScatterNdDiv": P.ScatterNdDiv,
     }
-    sactter_func_list = ["ScatterAdd", "ScatterMin"]
+    sactter_func_list = ["ScatterAdd", "ScatterMin", "ScatterMax", "ScatterDiv"]
     if isinstance(prim, str):
         prim_name = prim
         prim = Primitive(prim)
@@ -252,6 +293,7 @@ def get_scatter_add_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.TensorScatterAdd)
 @vmap_rules_getters.register(P.TensorScatterSub)
 @vmap_rules_getters.register(P.TensorScatterMul)
+@vmap_rules_getters.register(P.TensorScatterDiv)
 def get_tensor_scatter_op_vmap_rule(prim, axis_size):
     """
     VmapRule for `TensorScatter*` operations, such as `TensorScatterMul`.
@@ -261,6 +303,7 @@ def get_tensor_scatter_op_vmap_rule(prim, axis_size):
         "TensorScatterAdd": P.TensorScatterAdd,
         "TensorScatterSub": P.TensorScatterSub,
         "TensorScatterMul": P.TensorScatterMul,
+        "TensorScatterDiv": P.TensorScatterDiv,
     }
     if isinstance(prim, str):
         prim_name = prim
@@ -324,6 +367,43 @@ def get_fill_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(Fills)
+def get_fills_vmap_rule(prim, axis_size):
+    """VmapRule for `Fills` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+    cast_op = P.Cast()
+
+    def vmap_rule(x_bdim, value_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, value_bdim)
+        if is_all_none:
+            return result
+        x, x_batch_dim = x_bdim
+        value, value_batch_dim = value_bdim
+        out_type = x.dtype
+        out_shape = x.shape
+        value = cast_op(value, out_type)
+        if value_batch_dim is None:
+            out = P.BroadcastTo(out_shape)(value)
+            return out, x_batch_dim
+        value_rank = F.rank(value)
+        if value_rank != 1 or value_batch_dim != 0:
+            _raise_value_error("The `value` in `F.fills` only accept scalar or 0-dims tensor, thus the value only "
+                               "can be rank: 1 with source axis: 0 in vmap scope, but got value rank: "
+                               "{} with source axis: {}.".format(value_rank, value_batch_dim))
+        if x_batch_dim is None:
+            value = F.reshape(value, (axis_size,) + (1,) * len(out_shape))
+            out = P.BroadcastTo((axis_size,) + out_shape)(value)
+        else:
+            x = _bdim_at_front(x, x_batch_dim, axis_size)
+            out_shape = x.shape
+            value = F.reshape(value, (axis_size,) + (1,) * (len(out_shape) - 1))
+            out = P.BroadcastTo(out_shape)(value)
+        return out, 0
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.Range)
 def get_range_vmap_rule(prim, axis_size):
     """VmapRule for `Range` operation."""
@@ -363,6 +443,16 @@ def get_tensor_shape_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@constexpr
+def _get_one_hot_vmap_axis(orig_axis, ndim, indices_dim):
+    """Find vmap axis for OneHot."""
+    if orig_axis >= 0 and indices_dim <= orig_axis:
+        return orig_axis + 1
+    if indices_dim == (ndim-1) and orig_axis in (-1, (ndim-1)):
+        return ndim-1
+    return orig_axis
+
+
 @vmap_rules_getters.register(P.OneHot)
 def get_one_hot_vmap_rule(prim, axis_size):
     """VmapRule for `OneHot` operation."""
@@ -396,12 +486,7 @@ def get_one_hot_vmap_rule(prim, axis_size):
             _raise_value_error(
                 "The source axis of `off_value` in {} must be None, but got {}.".format(prim_name, off_value_dim))
         ndim = F.rank(indices)
-        new_axis = axis
-        if axis >= 0 and indices_dim <= axis:
-            new_axis = axis + 1
-        elif indices_dim == (ndim - 1):
-            if axis in (-1, (ndim - 1)):
-                new_axis = ndim - 1
+        new_axis = _get_one_hot_vmap_axis(axis, ndim, indices_dim)
         out = P.OneHot(new_axis)(indices, depth, on_value, off_value)
 
         return (out, indices_dim)
@@ -425,6 +510,7 @@ def get_masked_select_vmap_rule(prim, axis_size):
                                "but got {}.".format(mask_dim))
 
         x = _bdim_at_front(x, x_dim, axis_size)
+        mask = _bdim_at_front(mask, mask_dim, axis_size)
         x_shape = F.shape(x)
         mask_shape = F.shape(mask)
         x = _handle_broadcasting(x, x_shape, mask_shape)
@@ -495,6 +581,76 @@ def get_gather_nd_vmap_rule(prim, axis_size):
         indices = concat((prefix, indices))
         out = gather_nd(x, indices)
         out = prim(x, indices)
+        return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Meshgrid)
+def get_meshgrid_vmap_rule(prim, axis_size):
+    """VmapRule for `P.Meshgrid` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+    indexing = prim.indexing
+
+    def vmap_rule(*inputs_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, *inputs_bdim)
+        if is_all_none:
+            return result
+
+        if not isinstance(inputs_bdim, (tuple)):
+            _raise_value_error("The inputs of P.Meshgrid is not tuple.")
+        args = inputs_bdim[0]
+        if len(args) <= 1:
+            _raise_value_error(
+                "The input number of P.Meshgrid must be greater than 1.")
+
+        output_shape = []
+        for each_arg in args:
+            x, bdim = each_arg
+            if bdim is None:
+                _raise_value_error(
+                    "For Meshgrid vmap, the axis of each input must be same.")
+            x = _bdim_at_front(x, bdim, axis_size)
+            if F.rank(x) != 2:
+                _raise_value_error(
+                    "Each input of Meshgrid must be 1D, but got {}.".format(F.rank(x) - 1))
+            output_shape.append(F.shape(x)[-1])
+        output_shape.insert(0, axis_size)
+
+        if indexing == "xy":
+            output_shape[1], output_shape[2] = output_shape[2], output_shape[1]
+
+        shape = tuple(output_shape)
+        vals_out_tuple = ()
+        for each_arg in args:
+            x, bdim = each_arg
+            x = _bdim_at_front(x, bdim, axis_size)
+            x = _handle_broadcasting(x, F.shape(x), output_shape)
+            output = P.BroadcastTo(shape)(x)
+            vals_out_tuple = vals_out_tuple + ((output, 0),)
+
+        return vals_out_tuple
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.MaskedFill)
+def get_masked_fill_vmap_rule(prim, axis_size):
+    """VmapRule for `MaskedFill` operation."""
+
+    def vmap_rule(input_bdim, mask_bdim, value_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim, mask_bdim, value_bdim)
+        if is_all_none:
+            return result
+
+        input_x, x_dim = input_bdim
+        mask, mask_dim = mask_bdim
+        value, value_dim = value_bdim
+        input_x = _bdim_at_front(input_x, x_dim, axis_size)
+        mask = _bdim_at_front(mask, mask_dim, axis_size)
+        value = _bdim_at_front(value, value_dim, axis_size)
+        out = prim(input_x, mask, value)
         return (out, 0)
 
     return vmap_rule

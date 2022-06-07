@@ -19,8 +19,8 @@ import numpy as np
 import cv2
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore.dataset.vision.utils import Inter
 from mindspore import log as logger
 from util import visualize_image, visualize_list, diff_mse, save_and_check_md5, \
@@ -34,7 +34,9 @@ GENERATE_GOLDEN = False
 
 def test_random_rotation_op_c(plot=False):
     """
-    Test RandomRotation in c++ transformations op
+    Feature: RandomRotation op
+    Description: Test RandomRotation in Cpp transformations op
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_rotation_op_c")
 
@@ -70,7 +72,7 @@ def test_random_rotation_op_c(plot=False):
 def test_random_rotation_op_c_area():
     """
     Feature: RandomRotation op
-    Description: Test RandomRotation in C++ transformations op with Interpolation AREA
+    Description: Test RandomRotation in Cpp transformations op with Interpolation AREA
     Expectation: Number of returned data rows is correct
     """
     logger.info("test_random_rotation_op_c_area")
@@ -104,22 +106,24 @@ def test_random_rotation_op_c_area():
 
 def test_random_rotation_op_py(plot=False):
     """
-    Test RandomRotation in python transformations op
+    Feature: RandomRotation op
+    Description: Test RandomRotation in Python transformations op
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_rotation_op_py")
 
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
     # use [90, 90] to force rotate 90 degrees, expand is set to be True to match output size
-    transform1 = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                  vision.RandomRotation((90, 90), expand=True),
-                                                                  vision.ToTensor()])
+    transform1 = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                       vision.RandomRotation((90, 90), expand=True),
+                                                       vision.ToTensor()])
     data1 = data1.map(operations=transform1, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    transform2 = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                  vision.ToTensor()])
+    transform2 = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                       vision.ToTensor()])
     data2 = data2.map(operations=transform2, input_columns=["image"])
 
     num_iter = 0
@@ -141,18 +145,20 @@ def test_random_rotation_op_py(plot=False):
 
 def test_random_rotation_op_py_ANTIALIAS():
     """
-    Test RandomRotation in python transformations op
+    Feature: RandomRotation op
+    Description: Test RandomRotation in Python transformations op with resample=Inter.ANTIALIAS
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_rotation_op_py_ANTIALIAS")
 
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
     # use [90, 90] to force rotate 90 degrees, expand is set to be True to match output size
-    transform1 = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                  vision.RandomRotation((90, 90),
-                                                                                        expand=True,
-                                                                                        resample=Inter.ANTIALIAS),
-                                                                  vision.ToTensor()])
+    transform1 = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                       vision.RandomRotation((90, 90),
+                                                                             expand=True,
+                                                                             resample=Inter.ANTIALIAS),
+                                                       vision.ToTensor()])
     data1 = data1.map(operations=transform1, input_columns=["image"])
 
     num_iter = 0
@@ -163,7 +169,9 @@ def test_random_rotation_op_py_ANTIALIAS():
 
 def test_random_rotation_expand():
     """
-    Test RandomRotation op
+    Feature: RandomRotation op
+    Description: Test RandomRotation with expand
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_rotation_op")
 
@@ -184,7 +192,9 @@ def test_random_rotation_expand():
 
 def test_random_rotation_md5():
     """
-    Test RandomRotation with md5 check
+    Feature: RandomRotation op
+    Description: Test RandomRotation with md5 check
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test RandomRotation with md5 check")
     original_seed = config_get_set_seed(5)
@@ -203,13 +213,13 @@ def test_random_rotation_md5():
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
-    transform2 = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                  vision.RandomRotation((0, 90),
-                                                                                        expand=True,
-                                                                                        resample=Inter.BILINEAR,
-                                                                                        center=(50, 50),
-                                                                                        fill_value=150),
-                                                                  vision.ToTensor()])
+    transform2 = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                       vision.RandomRotation((0, 90),
+                                                                             expand=True,
+                                                                             resample=Inter.BILINEAR,
+                                                                             center=(50, 50),
+                                                                             fill_value=150),
+                                                       vision.ToTensor()])
     data2 = data2.map(operations=transform2, input_columns=["image"])
 
     # Compare with expected md5 from images
@@ -225,7 +235,9 @@ def test_random_rotation_md5():
 
 def test_rotation_diff(plot=False):
     """
-    Test RandomRotation op
+    Feature: RandomRotation op
+    Description: Test RandomRotation difference between Python and Cpp transformations op
+    Expectation: Both datasets are processed the same as expected
     """
     logger.info("test_random_rotation_op")
 
@@ -246,7 +258,7 @@ def test_rotation_diff(plot=False):
         vision.RandomRotation((45, 45)),
         vision.ToTensor(),
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data2 = data2.map(operations=transform, input_columns=["image"])
 

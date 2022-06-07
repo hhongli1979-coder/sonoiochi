@@ -766,8 +766,6 @@ class SymbolTree(Observer, Observable):
                 value.isolate()
                 break
         self._topo_mgr.on_erase_node(node)
-        if self._node_visitor:
-            self._node_visitor.remove_node(node)
         return node
 
     def replace(self, old_node: Node, new_nodes: [Node]) -> Node:
@@ -800,10 +798,10 @@ class SymbolTree(Observer, Observable):
         prev_node: Node = old_node.get_prev()
         if prev_node is None and next_node is None:
             raise RuntimeError("Try replacing a isolated node: ", old_node)
-        if next_node is None:
-            position = self.after(prev_node)
-        else:
+        if prev_node is None:
             position = self.before(next_node)
+        else:
+            position = self.after(prev_node)
         # insert node first, because targets of new_node is determined after insert
         new_tree_root = SymbolTree._link_nodes_and_find_root(new_nodes)
         new_node = self._insert_tree(position, new_tree_root)
@@ -931,6 +929,9 @@ class SymbolTree(Observer, Observable):
         for i in range(len(self._module_ast.body) - 1, -1, -1):
             body = self._module_ast.body[i]
             if not isinstance(body, (ast.Import, ast.ImportFrom)):
+                continue
+            if isinstance(body, ast.ImportFrom) and body.module == "cell":
+                self._module_ast.body.remove(body)
                 continue
             for alias in body.names:
                 name = alias.asname if alias.asname else alias.name

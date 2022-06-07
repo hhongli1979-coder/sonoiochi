@@ -45,6 +45,7 @@ __all__ = ['Softmax',
            'SoftShrink',
            'HShrink',
            'CELU',
+           'Threshold'
            ]
 
 
@@ -705,27 +706,26 @@ class Softsign(Cell):
     Softsign is defined as:
 
     .. math::
-
         \text{SoftSign}(x) = \frac{x}{1 + |x|}
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+        - **x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, with float16 or float32 data type.
 
     Outputs:
-        Tensor, with the same type and shape as the `input_x`.
+        Tensor, with the same type and shape as the `x`.
 
     Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
+        >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
         >>> softsign = nn.Softsign()
-        >>> output = softsign(input_x)
+        >>> output = softsign(x)
         >>> print(output)
         [ 0.        -0.5         0.6666667  0.9677419 -0.9677419]
     """
@@ -1070,6 +1070,61 @@ class HShrink(Cell):
         return self.hshrink(input_x)
 
 
+class Threshold(Cell):
+    r"""Thresholds each element of the input Tensor.
+
+    The formula is defined as follows:
+
+    .. math::
+        y =
+        \begin{cases}
+        x, &\text{ if } x > \text{threshold} \\
+        \text{value}, &\text{ otherwise }
+        \end{cases}
+
+    Args:
+        threshold (Union[int, float]): The value to threshold at.
+        value (Union[int, float]): The value to replace with when element is less than threshold.
+
+    Inputs:
+        - **input_x** (Tensor) - The input of Threshold with data type of float16 or float32.
+
+    Outputs:
+        Tensor, the same shape and data type as the input.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Raises:
+        TypeError: If `threshold` is not a float or an int.
+        TypeError: If `value` is not a float or an int.
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> m = nn.Threshold(0.1, 20)
+        >>> inputs = mindspore.Tensor([0.1, 0.2, 0.3], mindspore.float32)
+        >>> outputs = m(inputs)
+        [ 20.0     0.2      0.3]
+    """
+
+    def __init__(self, threshold, value):
+        """Initialize Threshold."""
+        super().__init__()
+        validator.check_value_type('threshold', threshold, [float, int], self.cls_name)
+        validator.check_value_type('value', value, [float, int], self.cls_name)
+        self.threshold = threshold
+        self.value = value
+        self.greater = P.Greater()
+        self.fill = P.Fill()
+        self.select = P.Select()
+
+    def construct(self, input_x):
+        cond = self.greater(input_x, self.threshold)
+        value = self.fill(input_x.dtype, input_x.shape, self.value)
+        return self.select(cond, input_x, value)
+
+
 _activation = {
     'softmax': Softmax,
     'logsoftmax': LogSoftmax,
@@ -1089,6 +1144,7 @@ _activation = {
     'logsigmoid': LogSigmoid,
     'softshrink': SoftShrink,
     'hshrink': HShrink,
+    'threshold': Threshold
 }
 
 
