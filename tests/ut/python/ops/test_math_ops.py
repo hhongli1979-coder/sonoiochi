@@ -583,6 +583,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[3.142, -3.142], [6.283, -6.283], [1.570, -1.570]], np.float32))],
         'desc_bprop': [Tensor(np.array([[3.142, -3.142], [6.283, -6.283], [1.570, -1.570]], np.float32))],
     }),
+    ('BatchMatMul', {
+        'block': P.BatchMatMul(),
+        'desc_inputs': [Tensor(np.ones([2, 4, 1, 3]).astype(np.float32)),
+                        Tensor(np.ones([2, 4, 3, 4]).astype(np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_lists = [test_case_math_ops]
