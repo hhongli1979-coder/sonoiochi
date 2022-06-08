@@ -856,7 +856,7 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
 
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto node = distributed::cluster::ClusterContext::instance()->node();
+  auto node = distributed::cluster::ClusterContext::instance()->node_base();
   MS_EXCEPTION_IF_NULL(node);
 
   // 1. Build service-size graph.

@@ -27,6 +27,8 @@ bool TopologyNode::Initialize() {
   MS_EXCEPTION_IF_NULL(cgn_);
   rank_id_ = cgn_->rank_id();
 
+  MS_LOG(ERROR) << "call topo node init... for rank id: " << rank_id_ << " this: " << this;
+
   // Initialize the tcp server.
   tcp_server_ = std::make_unique<distributed::rpc::TCPServer>();
   RETURN_IF_FALSE_WITH_LOG(tcp_server_->Initialize(), "Failed to initialize the tcp server.");
@@ -38,6 +40,8 @@ bool TopologyNode::Initialize() {
   auto rank_name = "RNAK_ID_" + std::to_string(rank_id_);
   auto address = ip + ":" + std::to_string(port);
   cgn_->PutMetadata(rank_name, address);
+  MS_LOG(ERROR) << "register topo node address for rank name: " << rank_name << " address: " << address
+                << " rank id: " << rank_id_ << " this: " << this;
 
   // Get the address of the topo node of the next rank from meta server node and create an tcp connection to it.
   // A thread is used because all the addresses of other rank are registered asynchronously into the meta server.
@@ -49,7 +53,9 @@ bool TopologyNode::Initialize() {
 
   // Because all the topo node address metadata are registered into the metadata server asynchronously, a separate
   // thread is needed to fetch these metadata.
+  MS_LOG(ERROR) << "======================== before to init the topo node ring";
   init_thread_ = std::thread([this, next_rank_id]() {
+    MS_LOG(ERROR) << "======================== begin to init the topo node ring";
     size_t retry = 60;
     while (retry-- > 0) {
       // Lookup the address from meta server node.
@@ -59,19 +65,29 @@ bool TopologyNode::Initialize() {
         if (this->tcp_clients_[next_rank_id]->Connect(next_rank_addr)) {
           this->node_addresses_[next_rank_id] = next_rank_addr;
           this->initialized_ = true;
+          MS_LOG(ERROR) << "======================== success to connect to rank " << next_rank_id << " addr "
+                        << next_rank_addr;
           break;
+        } else {
+          MS_LOG(ERROR) << "======================== failed to connect to rank " << next_rank_id << " addr "
+                        << next_rank_addr;
         }
+      } else {
+        MS_LOG(ERROR) << "Failed to get the address of rank : " << next_rank_id << " rank name : " << next_rank_name;
       }
-      MS_LOG(INFO) << "Retry to get the address of next rank : " << next_rank_name;
+      MS_LOG(INFO) << "Retry to get the address of next rank : " << next_rank_name
+                   << ", current rank id : " << this->rank_id_;
       static uint32_t interval = 3;
       sleep(interval);
     }
+    MS_LOG(ERROR) << "======================== end to init the topo node ring";
   });
   return true;
 }
 
 bool TopologyNode::Initialized() {
   init_thread_.join();
+  MS_LOG(ERROR) << "======================== after to init the topo node ring";
   return initialized_;
 }
 
@@ -104,7 +120,7 @@ bool TopologyNode::Finalize() {
 
 bool TopologyNode::SendAsync(size_t rank_id, void *data, size_t size) {
   if (tcp_clients_.find(rank_id) == tcp_clients_.end()) {
-    MS_LOG(ERROR) << "Cann not find tcp client for rank id: " << rank_id;
+    MS_LOG(ERROR) << "Cann not find tcp client for rank id: " << rank_id << ", local rank: " << rank_id_;
     return false;
   }
   auto &tcp_client = tcp_clients_[rank_id];
@@ -125,11 +141,11 @@ bool TopologyNode::SendAsync(size_t rank_id, void *data, size_t size) {
 bool TopologyNode::WaitForSend(size_t rank_id) {
   // Wait for all the pending data to be sent to the destination of specified rank id.
   if (tcp_clients_.find(rank_id) == tcp_clients_.end()) {
-    MS_LOG(ERROR) << "Can not find tcp client for rank id: " << rank_id;
+    MS_LOG(ERROR) << "Can not find tcp client for rank id: " << rank_id << ", local rank: " << rank_id_;
     return false;
   }
   if (node_addresses_.find(rank_id) == node_addresses_.end()) {
-    MS_LOG(ERROR) << "Can not find the address for rank id: " << rank_id;
+    MS_LOG(ERROR) << "Can not find the address for rank id: " << rank_id << ", local rank: " << rank_id_;
   }
   auto &tcp_client = tcp_clients_[rank_id];
   MS_EXCEPTION_IF_NULL(tcp_client);
@@ -152,11 +168,15 @@ bool TopologyNode::Receive(size_t rank_id, MessageBase **message, size_t timeout
     MS_EXCEPTION_IF_NULL(message);
     MS_EXCEPTION_IF_NULL(recv_msg);
     *message = recv_msg;
+  } else {
+    MS_LOG(ERROR) << "Failed to receive message from rank: " << rank_id << ", local rank: " << rank_id_;
   }
   return rt;
 }
 
 size_t TopologyNode::rank_id() { return rank_id_; }
+
+size_t TopologyNode::rank_size() { return total_node_num_; }
 
 MessageBase *const TopologyNode::HandleMessage(MessageBase *const message) {
   MS_EXCEPTION_IF_NULL(message);

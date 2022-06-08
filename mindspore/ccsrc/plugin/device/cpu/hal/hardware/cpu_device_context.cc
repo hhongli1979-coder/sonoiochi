@@ -53,22 +53,28 @@ namespace cpu {
 using mindspore::kernel::KernelBuildInfo;
 
 void CPUDeviceContext::Initialize() {
+  MS_LOG(ERROR) << "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
   if (initialized_) {
     return;
   }
+  MS_LOG(ERROR) << "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
 
   mem_manager_ = std::make_shared<CPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  MS_LOG(ERROR) << "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
 
 #ifndef ENABLE_SECURITY
+  MS_LOG(ERROR) << "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
   // Dump json config file if dump is enabled.
   auto rank_id = GetRankID();
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
   json_parser.CopyDumpJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
+  MS_LOG(ERROR) << "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
 #endif
 
+  MS_LOG(ERROR) << "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
   initialized_ = true;
 }
 
@@ -77,6 +83,10 @@ void CPUDeviceContext::Destroy() {
   if (mem_manager_ != nullptr) {
     mem_manager_->Finalize();
     mem_manager_ = nullptr;
+  }
+  if (collective_comm_lib_ != nullptr) {
+    (void)collective_comm_lib_->Finalize();
+    collective_comm_lib_ = nullptr;
   }
 }
 
@@ -356,27 +366,31 @@ bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
 }
 
 bool CPUDeviceContext::LoadCollectiveCommLib() {
-  bool using_mpi = common::UseMPI();
-  if (using_mpi) {
-    std::string mpi_comm_lib_name = "libmpi_collective.so";
-    auto loader = std::make_shared<CollectiveCommLibLoader>(mpi_comm_lib_name);
-    MS_EXCEPTION_IF_NULL(loader);
-    if (!loader->Initialize()) {
-      MS_LOG(EXCEPTION) << "Failed to load mpi collective library.";
-      return false;
-    }
+  MS_LOG(ERROR) << "================ cpu device context load coll comm lib: " << this;
+  if (collective_comm_lib_ == nullptr) {
+    MS_LOG(ERROR) << "================ cpu device context load coll comm lib1: " << this;
+    bool using_mpi = common::UseMPI();
+    if (using_mpi) {
+      std::string mpi_comm_lib_name = "libmpi_collective.so";
+      auto loader = std::make_shared<CollectiveCommLibLoader>(mpi_comm_lib_name);
+      MS_EXCEPTION_IF_NULL(loader);
+      if (!loader->Initialize()) {
+        MS_LOG(EXCEPTION) << "Failed to load mpi collective library.";
+        return false;
+      }
 
-    void *collective_comm_lib_handle = loader->collective_comm_lib_ptr();
-    MS_EXCEPTION_IF_NULL(collective_comm_lib_handle);
+      void *collective_comm_lib_handle = loader->collective_comm_lib_ptr();
+      MS_EXCEPTION_IF_NULL(collective_comm_lib_handle);
 
-    auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
-    collective_comm_lib_ = instance_func();
-    MS_EXCEPTION_IF_NULL(collective_comm_lib_);
-  } else {
+      auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
+      collective_comm_lib_ = instance_func();
+      MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+    } else {
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-    collective_comm_lib_ = &MsCollectiveCommLib::GetInstance();
-    MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+      collective_comm_lib_ = new MsCollectiveCommLib();
+      MS_EXCEPTION_IF_NULL(collective_comm_lib_);
 #endif
+    }
   }
   return true;
 }

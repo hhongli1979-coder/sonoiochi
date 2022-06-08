@@ -28,11 +28,6 @@ namespace mindspore {
 namespace distributed {
 namespace rpc {
 void DoDisconnect(int fd, Connection *conn, uint32_t error, int soError) {
-  if (LOG_CHECK_EVERY_N()) {
-    MS_LOG(INFO) << "Failed to call connect, fd: " << fd << ", to: " << conn->destination.c_str()
-                 << ", events: " << error << ", errno: " << soError;
-  }
-
   conn->state = ConnectionState::kDisconnecting;
   conn->error_code = soError;
   conn->event_callback(conn);
@@ -364,7 +359,6 @@ bool TCPComm::Connect(const std::string &dst_url) {
   Connection *conn = conn_pool_->FindConnection(dst_url);
 
   if (conn == nullptr) {
-    MS_LOG(INFO) << "Can not found link destination: " << dst_url;
     conn = new (std::nothrow) Connection();
     if (conn == nullptr) {
       MS_LOG(ERROR) << "Failed to create new connection and link fail destination: " << dst_url;

@@ -1208,7 +1208,7 @@ bool DistributedSplitAction(const ResourcePtr &resource) {
   }
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
-  auto node = distributed::cluster::ClusterContext::instance()->node();
+  auto node = distributed::cluster::ClusterContext::instance()->node_base();
   MS_EXCEPTION_IF_NULL(node);
   auto node_role = distributed::cluster::ClusterContext::instance()->node_role();
 

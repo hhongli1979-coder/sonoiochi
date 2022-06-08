@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,20 +32,18 @@ bool Initialize() {
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (cluster::ClusterContext::instance()->initialized() && !collective::CollectiveManager::instance()->initialized()) {
     // Server and Scheduler don't use collective communication library.
-    auto node = cluster::ClusterContext::instance()->node();
+    auto node = cluster::ClusterContext::instance()->node_base();
     MS_EXCEPTION_IF_NULL(node);
     const auto &cluster_ctx = cluster::ClusterContext::instance();
     MS_EXCEPTION_IF_NULL(cluster_ctx);
     if (cluster_ctx->node_role() != kEnvRoleOfScheduler) {
       // Global rank id and size should be manually set if cluster is initialized by MindSpore communication framework.
-      auto abstract_node = std::dynamic_pointer_cast<ps::core::AbstractNode>(cluster_ctx->node());
-      MS_EXCEPTION_IF_NULL(abstract_node);
-      collective::CollectiveManager::instance()->set_global_rank_id(abstract_node->rank_id());
+      collective::CollectiveManager::instance()->set_global_rank_id(node->rank_id());
       auto global_rank_size = cluster_ctx->node_num(cluster_ctx->node_role());
       collective::CollectiveManager::instance()->set_global_rank_size(global_rank_size);
 
       if (RecoveryContext::GetInstance()->enable_recovery()) {
-        RecoveryContext::GetInstance()->set_global_rank_id(abstract_node->rank_id());
+        RecoveryContext::GetInstance()->set_global_rank_id(node->rank_id());
         RecoveryContext::GetInstance()->set_global_rank_size(global_rank_size);
       }
 
