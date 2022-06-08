@@ -477,8 +477,7 @@ void ClearTraceStack() {
 
 void PrintMessage(std::ostringstream &oss, const std::string &content, bool add_title) {
   if (add_title) {
-    std::string message;
-    message = oss.str();
+    std::string message = oss.str();
     size_t length = message.length();
     if ((length != 0) && (message[length - 1] != '\n')) {
       oss << "\n";

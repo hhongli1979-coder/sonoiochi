@@ -34,6 +34,7 @@
 // namespace to support utils module definition
 namespace mindspore {
 constexpr int kNameMaxLength = 18;
+constexpr size_t kStep = 2;
 #if defined(__ANDROID__) || defined(ANDROID)
 constexpr const char *ANDROID_LOG_TAG = "MS_LITE";
 #endif
@@ -261,8 +262,7 @@ void ParseExceptionMessage(const std::string &message, std::ostringstream &oss, 
 }
 
 void PrintMessage(std::ostringstream &oss, const std::string &title, const std::string &content) {
-  std::string message;
-  message = oss.str();
+  std::string message = oss.str();
   size_t length = message.length();
   if ((length != 0) && (message[length - 1] != '\n')) {
     oss << "\n";
@@ -288,8 +288,8 @@ void DisplayDevExceptionMessage(std::ostringstream &oss, const std::vector<std::
     PrintMessage(oss, CPP_CALL_STACK_TITLE, cpp_call_stack_content.str());
 
     size_t size = dmsg.size();
-    if ((size != 0) && (size % 2 == 0)) {
-      for (size_t i = 0; i < size; i += 2) {
+    if ((size != 0) && (size % kStep == 0)) {
+      for (size_t i = 0; i < size; i += kStep) {
         std::ostringstream dmsg_title;
         dmsg_title << "- " << dmsg[i] << " (For framework developers)";
         PrintMessage(oss, dmsg_title.str(), dmsg[i + 1]);
@@ -300,8 +300,8 @@ void DisplayDevExceptionMessage(std::ostringstream &oss, const std::vector<std::
 
 void DisplayUserExceptionMessage(std::ostringstream &oss, const std::vector<std::string> &umsg) {
   size_t size = umsg.size();
-  if ((size != 0) && (size % 2 == 0)) {
-    for (size_t i = 0; i < size; i += 2) {
+  if ((size != 0) && (size % kStep == 0)) {
+    for (size_t i = 0; i < size; i += kStep) {
       std::ostringstream umsg_title;
       umsg_title << "- " << umsg[i];
       PrintMessage(oss, umsg_title.str(), umsg[i + 1]);
