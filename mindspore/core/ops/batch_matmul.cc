@@ -19,6 +19,7 @@
 #include <string>
 #include <memory>
 #include <set>
+#include <complex>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
@@ -26,15 +27,13 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
+
 namespace mindspore {
 namespace ops {
 // batchmatmul
 namespace {
 void BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const ShapeVector yshp, bool transpose_a,
                           bool transpose_b, size_t offset) {
-  if (xshp.empty() || yshp.empty()) {
-    return;
-  }
   if (xshp.size() != yshp.size()) {
     ShapeVector broadcast_input = xshp.size() > yshp.size() ? xshp : yshp;
     for (size_t i = 0; i < broadcast_input.size() - offset; i++) {
@@ -69,13 +68,19 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   auto x_shp = x_shape_map[kShape];
   auto y_shp = y_shape_map[kShape];
   auto context = MsContext::GetInstance();
+  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  if (!is_ascend && x_shp.size() != y_shp.size()) {
+    MS_EXCEPTION(ValueError) << "For '" << prim_name
+                             << "' on cpu/gpu, input 'x1' must have the same size as input 'x2'. But got 'x1' size: "
+                             << x_shp.size() << "'x2' size: " << y_shp.size() << ".";
+  }
   constexpr size_t x_dim_limit = 3;
   constexpr size_t y_dim_limit = 2;
   if (x_shp.size() < x_dim_limit || y_shp.size() < y_dim_limit) {
     MS_EXCEPTION(ValueError)
       << "For '" << prim_name
-      << "', input 'x' must be greater or equal to 3, input 'y' must be greater or equal to 2. But got 'x': "
-      << x_shp.size() << ", 'y': " << y_shp.size() << ".";
+      << "', input 'x1' must be greater or equal to 3, input 'x2' must be greater or equal to 2. But got 'x1': "
+      << x_shp.size() << ", 'x2': " << y_shp.size() << ".";
   }
   constexpr size_t offset = 2;
   std::vector<int> x_last(x_shp.end() - offset, x_shp.end());
@@ -97,6 +102,12 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   }
   (void)primitive->AddAttr("transpose_x1", transpose_a_ptr);
   (void)primitive->AddAttr("transpose_x2", transpose_b_ptr);
+  ShapeVector x_min_shape = x_shape_map[kMinShape];
+  ShapeVector x_max_shape = x_shape_map[kMaxShape];
+  ShapeVector y_min_shape = y_shape_map[kMinShape];
+  ShapeVector y_max_shape = y_shape_map[kMaxShape];
+  CheckAndConvertUtils::CheckMinMaxShape(x_shp, &x_min_shape, &x_max_shape);
+  CheckAndConvertUtils::CheckMinMaxShape(y_shp, &y_min_shape, &y_max_shape);
   // Additional check for dynamic shape
   // Last infer will be real shape values
   bool x_not_dyn =
@@ -109,22 +120,27 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
     auto x_c = x_shp[x_offset + (transpose_a ? 0 : 1)];
     auto y_r = y_shp[y_offset + (transpose_b ? 1 : 0)];
     if (x_c != y_r) {
-      MS_LOG(EXCEPTION) << "For '" << prim_name << "',  x_col must be equal to y_row. But got x_col: " << x_c
-                        << ", y_row: " << y_r << ".";
+      MS_LOG(EXCEPTION) << "For '" << prim_name << "',  x1_col must be equal to x2_row. But got x1_col: " << x_c
+                        << ", x2_row: " << y_r << ".";
     }
   }
-
   ShapeVector ret_shape;
+  ShapeVector ret_min_shape;
+  ShapeVector ret_max_shape;
+
   BatchMatMulMakeShape(&ret_shape, x_shp, y_shp, transpose_a, transpose_b, offset);
-  return std::make_shared<abstract::Shape>(ret_shape);
+  BatchMatMulMakeShape(&ret_min_shape, x_min_shape, y_min_shape, transpose_a, transpose_b, offset);
+  BatchMatMulMakeShape(&ret_max_shape, x_max_shape, y_max_shape, transpose_a, transpose_b, offset);
+  return std::make_shared<abstract::Shape>(ret_shape, ret_min_shape, ret_max_shape);
 }
 
 TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32, kInt64,   kFloat16, kUInt8,     kUInt16,
+                                         kUInt32, kUInt64, kBool,  kFloat32, kFloat64, kComplex64, kComplex128};
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_args[0]->BuildType());
-  (void)types.emplace("w", input_args[1]->BuildType());
+  (void)types.emplace("x1", input_args[0]->BuildType());
+  (void)types.emplace("x2", input_args[1]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   TypePtr x_type = input_args[0]->BuildType();
   if (x_type->type_id() == TypeId::kNumberTypeInt8) {
@@ -134,8 +150,8 @@ TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<Abstrac
     auto out_type = prim->GetAttr("cast_type");
     MS_EXCEPTION_IF_NULL(out_type);
     if (!out_type->isa<Type>()) {
-      MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', MatMul cast_type must be a 'Type', but got: '"
-                               << out_type << "'.";
+      MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', cast_type must be a 'Type', but got: '" << out_type
+                               << "'.";
     }
     x_type = out_type->cast<TypePtr>();
   }
@@ -165,15 +181,12 @@ bool BatchMatmul::get_transpose_b() const {
 
 AbstractBasePtr BatchMatmulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  for (auto item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("BatchMatmul infer", SizeToLong(input_args.size()), kGreaterEqual, input_num,
-                                           primitive->name());
-  return abstract::MakeAbstract(BatchMatmulInferShape(primitive, input_args),
-                                BatchMatmulInferType(primitive, input_args));
+  auto prim_name = primitive->name();
+  const int64_t kInputNum = 2;
+  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
+  auto infer_type = BatchMatmulInferType(primitive, input_args);
+  auto infer_shape = BatchMatmulInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(BatchMatmul, prim::kPrimBatchMatMul, BatchMatmulInfer, nullptr, true);
 }  // namespace ops

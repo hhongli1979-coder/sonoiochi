@@ -760,6 +760,11 @@ test_case_math_ops = [
         'block': KronFunc(),
         'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5]]).astype(np.float32)),
                         Tensor(np.array([[-1, -2, -3], [-4, -6, -8]]).astype(np.float32))],
+    }),
+    ('BatchMatMul', {
+        'block': P.BatchMatMul(),
+        'desc_inputs': [Tensor(np.ones([2, 4, 1, 3]).astype(np.float32)),
+                        Tensor(np.ones([2, 4, 3, 4]).astype(np.float32))],
         'skip': ['backward']}),
     ('Rot90', {
         'block': Rot90Func(),
