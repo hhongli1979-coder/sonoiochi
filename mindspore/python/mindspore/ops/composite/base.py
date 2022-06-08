@@ -350,7 +350,7 @@ class GradOperation(GradOperation_):
                 new_kwargs.pop('sens')
         if isinstance(fn, FunctionType):
             if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
-                _pynative_executor.set_grad_flag(True)
+                _pynative_executor.set_grad_flag(fn, True)
                 _pynative_executor.new_graph(fn, *args, **new_kwargs)
                 output = fn(*args, **new_kwargs)
                 _pynative_executor.end_graph(fn, output, *args, **new_kwargs)
@@ -524,7 +524,7 @@ class _Grad(GradOperation_):
                 args = args[:-1]
         if isinstance(fn, FunctionType):
             if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
-                _pynative_executor.set_grad_flag(True)
+                _pynative_executor.set_grad_flag(fn, True)
                 _pynative_executor.new_graph(fn, *args, **new_kwargs)
                 outputs = fn(*args, **new_kwargs)
                 _pynative_executor.end_graph(fn, outputs, *args, **new_kwargs)

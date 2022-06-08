@@ -850,17 +850,18 @@ class _PynativeExecutor:
         """
         return self._executor.grad_flag()
 
-    def set_grad_flag(self, flag):
+    def set_grad_flag(self, obj, flag):
         """
         Set the flag of building grad graph.
 
         Args:
+            obj (Function/Cell): The function or cell instance.
             flag (bool): Specifying whether building grad graph.
 
         Return:
             None.
         """
-        self._executor.set_grad_flag(flag)
+        self._executor.set_grad_flag(obj, flag)
 
     def set_dynamic_input(self, obj, *args):
         """

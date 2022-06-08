@@ -587,8 +587,6 @@ class Cell(Cell_):
                 item.init_data()
             elif isinstance(item, numpy.ndarray):
                 raise TypeError("For 'Cell', inputs should not be numpy array.")
-        if self.requires_grad:
-            _pynative_executor.set_grad_flag(True)
 
         if self._dynamic_shape_inputs is not None:
             self._check_compile_dynamic_shape(*args)
@@ -1590,6 +1588,8 @@ class Cell(Cell_):
         Returns:
             Cell, the cell itself.
         """
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            _pynative_executor.set_grad_flag(self, requires_grad)
         self.requires_grad = requires_grad
         return self
 

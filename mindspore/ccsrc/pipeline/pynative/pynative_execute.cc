@@ -2199,6 +2199,42 @@ void GradExecutor::SetHookChanged(const py::object &cell) {
   }
 }
 
+void GradExecutor::UpdateGradFlag(const py::object &cell, bool after_run_op) {
+  const auto &cell_id = GetId(cell);
+  if (after_run_op) {
+    // Erase grad flag set by construct, because it is tmp variable
+    auto it = requires_grad_cell_.find(cell_id);
+    if (it != requires_grad_cell_.end() && !it->second.first) {
+      requires_grad_cell_.erase(it);
+    }
+    // Update grad flag to last one
+    if (!requires_grad_stack_.empty() && requires_grad_stack_.top().first == cell_id) {
+      requires_grad_stack_.pop();
+      if (!requires_grad_stack_.empty()) {
+        grad_flag_ = requires_grad_stack_.top().second;
+      }
+    }
+    return;
+  }
+  // Default value
+  if (requires_grad_cell_.empty()) {
+    grad_flag_ = false;
+    return;
+  }
+  auto it = requires_grad_cell_.find(cell_id);
+  if (it != requires_grad_cell_.end()) {
+    grad_flag_ = it->second.second;
+    requires_grad_stack_.push(std::make_pair(cell_id, grad_flag_));
+  }
+}
+
+void GradExecutor::SetGradFlag(const py::object &cell, bool flag) {
+  bool set_by_init = top_cell_ == nullptr;
+  const auto &cell_id = GetId(cell);
+  MS_LOG(DEBUG) << "Cell " << cell_id << " set grad flag " << flag;
+  requires_grad_cell_[cell_id] = std::make_pair(set_by_init, flag);
+}
+
 void GradExecutor::RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) const {
   if (!grad_flag_) {
     MS_LOG(DEBUG) << "Grad flag is set to false, no need to record op info";
@@ -3402,7 +3438,7 @@ void GradExecutor::EndGraphInner(const py::object *ret, const py::object &cell, 
   if (cell_stack_.empty()) {
     if (cell_id == top_cell()->cell_id()) {
       if (top_cell()->is_topest()) {
-        set_grad_flag(false);
+        grad_flag_ = false;
       }
       if (GetHighOrderStackSize() < ARG_SIZE) {
         auto outer_top_cell = PopHighOrderGraphStack();
@@ -3442,7 +3478,7 @@ void GradExecutor::EndGraphInner(const py::object *ret, const py::object &cell, 
     SetForwardLastNodeInfo(out);
     top_cell()->ClearCellHookOp();
     cell_order_ = 0;
-    set_grad_flag(false);
+    grad_flag_ = false;
   }
   // Checkout whether need to compile graph when each top cell has ran finished
   if (is_top_cell_end) {
@@ -4283,10 +4319,12 @@ void GradExecutor::ClearRes() {
   top_cell_ = nullptr;
   bprop_cell_list_.clear();
   already_run_top_cell_.clear();
+  requires_grad_cell_.clear();
   ClearCellRes();
   std::stack<std::pair<std::string, bool>>().swap(bprop_grad_stack_);
   std::stack<std::string>().swap(cell_stack_);
   std::stack<TopCellInfoPtr>().swap(high_order_stack_);
+  std::stack<std::pair<std::string, bool>>().swap(requires_grad_stack_);
 }
 
 GradExecutorPtr PynativeExecutor::grad_executor() const {
@@ -4300,7 +4338,7 @@ ForwardExecutorPtr PynativeExecutor::forward_executor() const {
 
 bool PynativeExecutor::grad_flag() const { return grad_executor()->grad_flag(); }
 
-void PynativeExecutor::set_grad_flag(bool flag) { grad_executor()->set_grad_flag(flag); }
+void PynativeExecutor::set_grad_flag(const py::object &cell, bool flag) { grad_executor()->SetGradFlag(cell, flag); }
 
 void PynativeExecutor::SetHookChanged(const py::object &cell) {
   if (!py::isinstance<Cell>(cell)) {
@@ -4409,6 +4447,7 @@ void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) {
   // Do some initing work before new graph
   forward_executor()->SetFeedDynamicInputAbs(cell, args);
 
+  grad_executor()->UpdateGradFlag(cell, false);
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
@@ -4432,7 +4471,9 @@ void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, c
     ExecuteLazyTask();
   }
 
-  if (!grad_flag()) {
+  bool cur_flag = grad_flag();
+  grad_executor()->UpdateGradFlag(cell, true);
+  if (!cur_flag) {
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
@@ -4506,8 +4547,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("grad_flag", &PynativeExecutor::grad_flag, "pynative grad flag")
                            .def("set_hook_changed", &PynativeExecutor::SetHookChanged, "set pynative hook changed")
                            .def("set_grad_position", &PynativeExecutor::set_grad_position, "set pynative grad position")
-                           .def("set_grad_flag", &PynativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
-                                "Executor set grad flag.")
+                           .def("set_grad_flag", &PynativeExecutor::set_grad_flag, "Executor set grad flag.")
                            .def("set_dynamic_input", &PynativeExecutor::SetDynamicInput, "set dynamic input")
                            .def("get_dynamic_input", &PynativeExecutor::GetDynamicInput, "get dynamic input")
                            .def("set_py_exe_path", &PynativeExecutor::set_py_exe_path,

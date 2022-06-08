@@ -260,7 +260,8 @@ class GradExecutor {
   bool grad_is_running() const { return grad_is_running_; }
   void set_top_cell(TopCellInfoPtr top_cell) { top_cell_ = std::move(top_cell); }
   bool grad_flag() const { return grad_flag_; }
-  void set_grad_flag(bool flag) { grad_flag_ = flag; }
+  void UpdateGradFlag(const py::object &cell, bool after_run_op);
+  void SetGradFlag(const py::object &cell, bool flag);
   void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
   bool in_cell_with_custom_bprop_() const { return custom_bprop_cell_count_ > 0; }
   AnfNodePtr GetInput(const py::object &obj, bool op_mask) const;
@@ -401,6 +402,9 @@ class GradExecutor {
   std::vector<TopCellInfoPtr> top_cell_list_;
   // Record all top cell which has been ran
   mindspore::HashMap<std::string, TopCellInfoPtr> already_run_top_cell_;
+  // For require grad control, key is cell id and value is set by cell init or cell construct and its flag
+  mindspore::HashMap<std::string, std::pair<bool, bool>> requires_grad_cell_;
+  std::stack<std::pair<std::string, bool>> requires_grad_stack_;
   // Use vector for keep order
   ForwardExecutorWeakPtr forward_executor_;
 };
@@ -497,7 +501,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   ForwardExecutorPtr forward_executor() const;
 
   bool grad_flag() const;
-  void set_grad_flag(bool flag);
+  void set_grad_flag(const py::object &cell, bool flag);
   void SetDynamicInput(const py::object &cell, const py::args &args);
   py::object GetDynamicInput(const py::object &actual_input) const;
   void set_graph_phase(const std::string &graph_phase);
