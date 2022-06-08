@@ -287,24 +287,24 @@ void DisplayDevExceptionMessage(std::ostringstream &oss, const std::vector<std::
     cpp_call_stack_content << location.file_ << ":" << location.line_ << " " << location.func_ << "\n";
     PrintMessage(oss, CPP_CALL_STACK_TITLE, cpp_call_stack_content.str());
 
-    if (dmsg.size() >= 2) {
-      for (size_t i = 0; i < dmsg.size(); i++) {
+    size_t size = dmsg.size();
+    if ((size != 0) && (size % 2 == 0)) {
+      for (size_t i = 0; i < size; i += 2) {
         std::ostringstream dmsg_title;
         dmsg_title << "- " << dmsg[i] << " (For framework developers)";
         PrintMessage(oss, dmsg_title.str(), dmsg[i + 1]);
-        i++;
       }
     }
   }
 }
 
 void DisplayUserExceptionMessage(std::ostringstream &oss, const std::vector<std::string> &umsg) {
-  if (umsg.size() >= 2) {
-    for (size_t i = 0; i < umsg.size(); i++) {
+  size_t size = umsg.size();
+  if ((size != 0) && (size % 2 == 0)) {
+    for (size_t i = 0; i < size; i += 2) {
       std::ostringstream umsg_title;
       umsg_title << "- " << umsg[i];
       PrintMessage(oss, umsg_title.str(), umsg[i + 1]);
-      i++;
     }
   }
 }

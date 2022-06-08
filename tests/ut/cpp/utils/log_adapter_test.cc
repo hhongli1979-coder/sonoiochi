@@ -44,7 +44,7 @@ TEST_F(TestLogAdapter, TestParseExceptionMessage1) {
   }
 }
 
-/// Feature: Pass Switch
+/// Feature: Error message structure optimization, hierarchical printing
 /// Description: set MS_EXCEPTION_DISPLAY_LEVEL to 1 and run pass
 /// Expectation: only umsg displays
 TEST_F(TestLogAdapter, TestParseExceptionMessage2) {
