@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-// Get meta_fg_ops registration white list
+// Get meta_fg_ops registration white list.
 static const std::vector<MatcherPtr> &GetMetaFgOps() {
   static const std::vector<MatcherPtr> meta_fg_ops{
     std::make_shared<MetaFgMatcher<prim::GradOperation>>(),
@@ -49,7 +49,7 @@ static AnfNodePtr GenerateUnpackGraphNode(const AnfNodePtr &origin_node, std::ve
     auto unpack_graph = std::make_shared<prim::UnpackGraphPrimitive>(sens_param, true);
     nodes.push_back(NewValueNode(unpack_graph));
     nodes.push_back(func_node);
-    // {unpackcall, {GradOperation, ...}, args...} and other {unpackcall, {meta_fg_opration, ...}, args...}
+    // {unpackcall, {GradOperation, ...}, args...} and other {unpackcall, {meta_fg_opration, ...}, args...}.
     const size_t inputs_begin_index = 2;
     (void)std::transform(inputs_y.begin() + inputs_begin_index, inputs_y.end(), std::back_inserter(nodes),
                          [](const AnfNodePtr &node) { return node; });
@@ -67,7 +67,7 @@ static AnfNodePtr GenerateUnpackGraphNode(const AnfNodePtr &origin_node, std::ve
   return unpack_graph_node;
 }
 
-// Check if node is a specific meta_fg_opration that registered in the meta_fg_ops
+// Check if node is a specific meta_fg_opration that registered in the meta_fg_ops.
 bool CheckMetaFgOps(const AnfNodePtr &node) {
   if (node == nullptr) {
     return false;
@@ -91,7 +91,7 @@ bool CheckMetaFgOps(const AnfNodePtr &node) {
 }
 
 // {{GradOperation, g, w}, Ys}, {UnPackCall, {GradOperation, g, w}, Ys},
-// and other {{meta_fg_opration, ...}, ...} or {UnPackCall, {meta_fg_opration, ...}, ...}
+// and other {{meta_fg_opration, ...}, ...} or {UnPackCall, {meta_fg_opration, ...}, ...}.
 AnfNodePtr MetaFgVarPrepare::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
@@ -140,10 +140,10 @@ AnfNodePtr MetaFgVarPrepare::operator()(const OptimizerPtr &, const AnfNodePtr &
     auto grad_op_ptr = meta_func->cast<prim::GradOperationPtr>();
     sens_param = grad_op_ptr->sens_param();
 
-    // Remove the tuple/list inputs from order list for grad(UnpackGraph(..), list/tuple)(..)
+    // Remove the tuple/list inputs from order list for grad(UnpackGraph(..), list/tuple)(..).
     if (inputs_x.size() > inputs_x_minimum_size) {
       constexpr size_t sequence_input_pos = 2;
-      auto seq_node = inputs_x[sequence_input_pos];
+      auto &seq_node = inputs_x[sequence_input_pos];
       auto prim = GetCNodePrimitiveWithoutDoSignature(seq_node);
       if (prim != nullptr &&
           (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList))) {
@@ -155,7 +155,7 @@ AnfNodePtr MetaFgVarPrepare::operator()(const OptimizerPtr &, const AnfNodePtr &
   }
 
   inputs_x[1] = GenerateUnpackGraphNode(node, inputs_y, func_node, is_unpack, sens_param);
-  // Construct new meta_fg_opration
+  // Construct new meta_fg_opration.
   auto meta_fg_op_cnode = func_graph->NewCNodeBefore(node, inputs_x);
   if (unpack_op_->Match(inputs_y[0])) {
     inputs_y[1] = meta_fg_op_cnode;

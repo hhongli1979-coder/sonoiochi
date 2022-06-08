@@ -150,7 +150,8 @@ class GradOperation : public MetaFuncGraph {
   MS_DECLARE_PARENT(GradOperation, MetaFuncGraph)
 
   FuncGraphPtr GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad_first);
+                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad_first,
+                       bool single_weight);
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 
@@ -164,7 +165,8 @@ class GradOperation : public MetaFuncGraph {
 
  private:
   void GradByParameter(const FuncGraphPtr &k_child, const AnfNodePtr &f_app, const AnfNodePtr &bprop,
-                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad_first);
+                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad_first,
+                       bool single_weight);
 };
 using GradOperationPtr = std::shared_ptr<GradOperation>;
 
