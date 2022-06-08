@@ -21,9 +21,9 @@ const int32_t kSqareNum = 2;
 
 template <typename T>
 __global__ void ApplyLambEralyKernel(const size_t size, T *variable, T *m, T *v, const float *beta1, const float *beta2,
-                                     const float *epsilon, const float *decay, const int32_t *global_step,
-                                     const T *gradient, float *update, float *var_float, float *grad_float,
-                                     float *g_hat_var) {
+                                     const float *epsilon, const T *decay, const int32_t *global_step,
+                                     const T *gradient, const bool *decay_flag, float *update, float *var_float,
+                                     float *grad_float, float *g_hat_var) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     float next_m = (beta1[0] * m[i] + (1 - beta1[0]) * gradient[i]);
     float next_v = (beta2[0] * v[i] + (1 - beta2[0]) * pow(gradient[i], kSqareNum));
@@ -41,13 +41,13 @@ __global__ void ApplyLambEralyKernel(const size_t size, T *variable, T *m, T *v,
 
 template <>
 __global__ void ApplyLambEralyKernel(const size_t size, half *variable, half *m, half *v, const float *beta1,
-                                     const float *beta2, const float *epsilon, const float *decay,
-                                     const int32_t *global_step, const half *gradient, float *update, float *var_float,
-                                     float *grad_float, float *g_hat_var) {
+                                     const float *beta2, const float *epsilon, const half *decay,
+                                     const int32_t *global_step, const half *gradient, const bool *decay_flag,
+                                     float *update, float *var_float, float *grad_float, float *g_hat_var) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     float float_gradient = __half2float(gradient[i]);
     float float_var = __half2float(variable[i]);
-    float float_decay = decay[0];
+    float float_decay = __half2float(decay[0]);
 
     float next_m = (beta1[0] * __half2float(m[i]) + (1 - beta1[0]) * float_gradient);
     float next_v = (beta2[0] * __half2float(v[i]) + (1 - beta2[0]) * pow(float_gradient, kSqareNum));
@@ -64,7 +64,7 @@ __global__ void ApplyLambEralyKernel(const size_t size, half *variable, half *m,
 }
 
 template <typename T>
-__global__ void ApplyLambAfterNormKernel(const size_t size, T *variable, const float *lr, const float *update,
+__global__ void ApplyLambAfterNormKernel(const size_t size, T *variable, const T *lr, const float *update,
                                          const float *trust_ratio) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     variable[i] = variable[i] - trust_ratio[0] * lr[0] * update[i];
@@ -72,24 +72,25 @@ __global__ void ApplyLambAfterNormKernel(const size_t size, T *variable, const f
 }
 
 template <>
-__global__ void ApplyLambAfterNormKernel(const size_t size, half *variable, const float *lr, const float *update,
+__global__ void ApplyLambAfterNormKernel(const size_t size, half *variable, const half *lr, const float *update,
                                          const float *trust_ratio) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
-    variable[i] = __float2half(__half2float(variable[i]) - trust_ratio[0] * lr[0] * update[i]);
+    variable[i] = __float2half(__half2float(variable[i]) - trust_ratio[0] * __half2float(lr[0]) * update[i]);
   }
 }
 
 template <typename T>
 void ApplyLambEraly(const size_t size, T *variable, T *m, T *v, const float *beta1, const float *beta2,
-                    const float *epsilon, const float *decay, const int32_t *global_step, const T *gradient,
-                    float *update, float *var_float, float *grad_float, float *g_hat_var, cudaStream_t cuda_stream) {
+                    const float *epsilon, const T *decay, const int32_t *global_step, const T *gradient,
+                    const bool *decay_flag, float *update, float *var_float, float *grad_float, float *g_hat_var,
+                    cudaStream_t cuda_stream) {
   ApplyLambEralyKernel<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, variable, m, v, beta1, beta2, epsilon,
-                                                                          decay, global_step, gradient, update,
-                                                                          var_float, grad_float, g_hat_var);
+                                                                          decay, global_step, gradient, decay_flag,
+                                                                          update, var_float, grad_float, g_hat_var);
 }
 
 template <typename T>
-CUDA_LIB_EXPORT void ApplyLambLater(const size_t size, T *variable, const float *lr, const float *update,
+CUDA_LIB_EXPORT void ApplyLambLater(const size_t size, T *variable, const T *lr, const float *update,
                                     const float *trust_ratio, cudaStream_t cuda_stream) {
   ApplyLambAfterNormKernel<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, variable, lr, update, trust_ratio);
 }
@@ -97,20 +98,21 @@ CUDA_LIB_EXPORT void ApplyLambLater(const size_t size, T *variable, const float 
 template CUDA_LIB_EXPORT void ApplyLambEraly<float>(const size_t size, float *variable, float *m, float *v,
                                                     const float *beta1, const float *beta2, const float *epsilon,
                                                     const float *decay, const int32_t *global_step,
-                                                    const float *gradient, float *update, float *w_square_ptr,
-                                                    float *g_square_ptr, float *g_hat_square_ptr,
+                                                    const float *gradient, const bool *decay_flag, float *update,
+                                                    float *w_square_ptr, float *g_square_ptr, float *g_hat_square_ptr,
                                                     cudaStream_t cuda_stream);
 
 template CUDA_LIB_EXPORT void ApplyLambEraly<half>(const size_t size, half *variable, half *m, half *v,
                                                    const float *beta1, const float *beta2, const float *epsilon,
-                                                   const float *decay, const int32_t *global_step, const half *gradient,
-                                                   float *update, float *w_square_ptr, float *g_square_ptr,
-                                                   float *g_hat_square_ptr, cudaStream_t cuda_stream);
+                                                   const half *decay, const int32_t *global_step, const half *gradient,
+                                                   const bool *decay_flag, float *update, float *w_square_ptr,
+                                                   float *g_square_ptr, float *g_hat_square_ptr,
+                                                   cudaStream_t cuda_stream);
 
 template CUDA_LIB_EXPORT void ApplyLambLater<float>(const size_t size, float *variable, const float *lr,
                                                     const float *update, const float *trust_ratio,
                                                     cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void ApplyLambLater<half>(const size_t size, half *variable, const float *lr,
+template CUDA_LIB_EXPORT void ApplyLambLater<half>(const size_t size, half *variable, const half *lr,
                                                    const float *update, const float *trust_ratio,
                                                    cudaStream_t cuda_stream);
