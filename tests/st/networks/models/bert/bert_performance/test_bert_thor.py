@@ -149,6 +149,7 @@ def train_process_bert_thor(q, device_id, epoch_size, device_num):
     os.environ['MINDSPORE_HCCL_CONFIG_PATH'] = MINDSPORE_HCCL_CONFIG_PATH
     os.environ['RANK_ID'] = str(device_id)
     os.environ['RANK_SIZE'] = str(device_num)
+    os.environ['MS_ENABLE_NUMA'] = 'True'
 
     D.init()
     rank = device_id % device_num
