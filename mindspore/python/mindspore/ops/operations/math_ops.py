@@ -151,6 +151,17 @@ class Ger(Primitive):
 
     Refer to :func:`mindspore.ops.ger` for more detail.
 
+    Inputs:
+        - **x1** - (Tensor) - Input Tensor, with dtype of float16 or float32.
+        - **x2** - (Tensor) - Input Tensor, with dtype of float16 or float32, must have the same dtype as `x1`.
+
+    Outputs:
+        Tensor, output matrix with the same dtype as inputs, output shape depends on inputs.
+
+    Raises:
+        TypeError: If `x1` or `x2` is not a Tensor.
+        TypeError: If the dtype of `x1` and `x2` are not the same.
+
     Supported Platforms:
         ``Ascend`` ``CPU``
 
