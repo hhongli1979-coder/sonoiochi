@@ -945,6 +945,8 @@ void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphC
   mindspore::ScopedLongRunning long_running;
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
+  // Multithreading can cause peak fluctuations in memory usage.
+  actor_set->is_multi_thread_execution_ = false;
   runtime::GraphScheduler::GetInstance().Run(actor_set, graph_compiler_info.device_contexts_, inputs);
 
   MS_EXCEPTION_IF_NULL(graph_compiler_);
