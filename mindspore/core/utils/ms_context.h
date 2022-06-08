@@ -27,7 +27,6 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #ifdef ENABLE_TDTQUE
-#include "pybind11/pybind11.h"
 #include "mindspore/ccsrc/minddata/dataset/engine/tdt/tdt_handle.h"
 using mindspore::dataset::TdtHandle;
 #endif

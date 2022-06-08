@@ -580,14 +580,17 @@ FuncGraphPtr Tail::GenerateGradFuncGraph(const AbstractTuplePtr &tuple_arg, cons
       }
     }
 
-    // We should deal with 'get_all=True' as other options later:
-    // "The returned result may vary for grad result element number.
+    // The returned result may vary for grad result element number.
     // A single value if only one result, a tuple for multiple results, or a empty tuple for no result.
     //
     // Notice that even if the user set 'get_all=True' and pass multiple inputs,
-    // the 'CanGradArgument' may change it to only one gradient output or no gradient."
+    // the 'CanGradArgument' may change it to only one gradient output or no gradient.
     constexpr size_t args_least_size = 2;
-    if (elements.size() >= args_least_size) {
+    if (elements.size() == args_least_size) {
+      fg->set_output(elements[1]);
+      return fg;
+    }
+    if (elements.size() > args_least_size) {
       fg->set_output(fg->NewCNodeInOrder(elements));
       return fg;
     }
