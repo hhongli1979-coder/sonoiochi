@@ -22,7 +22,6 @@ from mindspore import dtype as mstype
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
 from ...ops import operations as P
-from ...ops import composite as C
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
 from ...ops.composite.base import _append, _insert
@@ -390,10 +389,10 @@ def swapaxes(x, axis1, axis2):
     new_perm = None
     if axis2 + 1 < x.ndim:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
     else:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
     return F.transpose(x, new_perm)
 
@@ -832,6 +831,13 @@ def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_
     Returns a batched diagonal tensor with given batched diagonal values.
     """
     return F.matrix_diag(x, k, num_rows, num_cols, padding_value, align)
+
+
+def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
+    """
+    Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
+    """
+    return F.isclose(x1, x2, rtol, atol, equal_nan)
 
 
 def inv(x):
@@ -1521,6 +1527,49 @@ def hardshrink(x, lambd=0.5):
     return P.HShrink(lambd)(x)
 
 
+def soft_shrink(x, lambd=0.5):
+    """Apply the soft shrink function for a tensor. Calculates the output according to the input elements."""
+    return F.SoftShrink(lambd)(x)
+
+
+def adaptive_avgpool2d(x, output_size):
+    """
+    2D adaptive average pooling for temporal data.
+    """
+    check_value_type("output_size", output_size, [int, tuple], "Tensor")
+    if isinstance(output_size, tuple):
+        check_int(len(output_size), 2, validator.Rel.EQ, "length of output_size", "Tensor")
+    return F.adaptive_avgpool2d(x, output_size)
+
+
+def hardswish(x):
+    r"""
+    Hard swish activation function.
+
+    Calculate Hard Swish for each element of input.
+
+    Args:
+        x (Tensor): Input tensor.
+
+    Returns:
+        Tensor, with the same type and shape as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([-1, -2, 0, 2, 1])
+        >>> print(x.hardswish())
+        [-0.3333  -0.3333  0  1.666  0.6665]
+    """
+    return P.HSwish()(x)
+
+
 def getitem(data, index):
     """Implementation of `getitem`."""
     return data.__getitem__(index)
@@ -1613,8 +1662,12 @@ def enumerate_(x, start=0):
 
 def expand_tensor_as(x, y):
     """Expand tensor"""
-    broadcast_to = P.BroadcastTo(shape_(y))
-    return broadcast_to(x)
+    return P.BroadcastTo(shape_(y))(x)
+
+
+def broadcast_to(x, shape):
+    """Broadcasts tensor to a given shape."""
+    return P.BroadcastTo(shape)(x)
 
 
 def expand_dims(x, axis):
@@ -1627,15 +1680,19 @@ def expand_dims(x, axis):
 
 def masked_fill(x, mask, value):
     """
-    Fills elements of self tensor with value where mask is True.
-    The shape of mask must be equal to the shape of the underlying tensor.
+    Fills elements of Tensor with value where mask is True.
     """
     check_is_tensor(mask)
     check_type_name('mask', mask.dtype, [mstype.bool_], "Tensor")
-    mask_shape = infer_out_shape(x.shape, mask.shape)
-    mask = P.BroadcastTo(mask_shape)(mask)
-    check_value_type('value', value, [int, float], "Tensor")
-    return C.array_ops.masked_fill(x, mask, value)
+    return F.masked_fill(x, mask, value)
+
+
+def intopk(x1, x2, k):
+    """
+    Determines whether the targets are in the top `k` predictions.
+    """
+    check_is_int(k, 'k')
+    return F.intopk(x1, x2, k)
 
 
 def narrow(x, axis, start, length):
@@ -1799,6 +1856,27 @@ def masked_select(x, mask):
     return F.masked_select(x, mask)
 
 
+def inplace_update(x, v, indices):
+    """
+    Update specified rows of x with values in v according to indices.
+    """
+    return F.inplace_update(x, v, indices)
+
+
+def inplace_add(x, v, indices):
+    """
+    Add v into specified rows of x according to indices.
+    """
+    return F.inplace_add(x, v, indices)
+
+
+def inplace_sub(x, v, indices):
+    """
+    Subtract v from specified rows of x according to indices.
+    """
+    return F.inplace_sub(x, v, indices)
+
+
 def coo_to_csr(x):
     """convert coo to csr."""
     row_indices = x.indices[:, 0]
@@ -1925,6 +2003,7 @@ check_type_support = constexpr(validator.check_type_support)
 check_is_int = constexpr(validator.check_is_int)
 check_type_name = constexpr(validator.check_type_name)
 check_value_type = constexpr(validator.check_value_type)
+check_int = constexpr(validator.check_int)
 
 
 def tensor_bool(x):
@@ -1985,6 +2064,16 @@ def lerp(start, end, weight):
 def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     """Returns the matrix norm or vector norm of a given tensor."""
     return F.lp_norm(input_x, axis, p, keep_dims, epsilon)
+
+
+def renorm(input_x, p, dim, maxnorm):
+    """
+    Renormalizes the sub-tensors along dimension `dim`, and each sub-tensor's p-norm should not exceed the
+    'maxnorm'. The values of current sub-tensor don't need change if the p-norm of the sub-tensor is less than
+    `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
+    divided by the p-norm of the substensor and then multiplied by `maxnorm`.
+    """
+    return F.renorm(input_x, p, dim, maxnorm)
 
 
 def list_bool(x):
@@ -2116,24 +2205,17 @@ def space_to_batch_nd(x, block_shape, paddings):
     Divides spatial dimensions into blocks and combines the block size with the original batch.
 
     Refer to :func:`mindspore.ops.space_to_batch_nd` for more detail.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> block_shape = [2, 2]
-        >>> paddings = [[0, 0], [0, 0]]
-        >>> input_x = Tensor(np.array([[[[1, 2], [3, 4]]]]), mindspore.float32)
-        >>> output = input_x.space_to_batch_nd(block_shape, paddings)
-        >>> print(output)
-        [[[[1.]]]
-         [[[2.]]]
-         [[[3.]]]
-         [[[4.]]]]
     """
     return P.SpaceToBatchND(block_shape, paddings)(x)
+
+
+def batch_to_space_nd(x, block_shape, crops):
+    r"""
+    Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
+
+    Refer to :func:`mindspore.ops.batch_to_space_nd` for more detail.
+    """
+    return P.BatchToSpaceND(block_shape, crops)(x)
 
 
 ##################

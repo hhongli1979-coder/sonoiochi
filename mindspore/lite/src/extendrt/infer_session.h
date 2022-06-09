@@ -1,0 +1,49 @@
+/**
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_LITE_EXTENDRT_INFER_SESSION_H
+#define MINDSPORE_LITE_EXTENDRT_INFER_SESSION_H
+#include <string>
+#include <memory>
+#include <map>
+#include <vector>
+#include "include/api/context.h"
+#include "include/api/model.h"
+#include "include/api/graph.h"
+#include "include/api/status.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+
+namespace mindspore {
+class InferSession : public std::enable_shared_from_this<InferSession> {
+ public:
+  virtual ~InferSession() = default;
+  static std::shared_ptr<InferSession> CreateSession(const std::shared_ptr<Context> context);
+  virtual Status Init(const std::shared_ptr<Context> context) = 0;
+  virtual Status CompileGraph(FuncGraphPtr graph) = 0;
+  virtual Status RunGraph() = 0;
+  virtual Status Resize(const std::vector<tensor::TensorPtr> &inputs,
+                        const std::vector<std::vector<int64_t>> &dims) = 0;
+
+  virtual std::vector<tensor::TensorPtr> GetOutputs() = 0;
+  virtual std::vector<tensor::TensorPtr> GetInputs() = 0;
+  virtual tensor::TensorPtr GetOutputByTensorName(const std::string &tensorName) = 0;
+  virtual tensor::TensorPtr GetInputByTensorName(const std::string &name) = 0;
+
+ protected:
+  FuncGraphPtr graph_;
+};
+}  // namespace mindspore
+#endif

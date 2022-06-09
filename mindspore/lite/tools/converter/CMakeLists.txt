@@ -102,8 +102,7 @@ if(MSLITE_ENABLE_ACL)
         include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
     endif()
     add_subdirectory(adapter/acl)
-    link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_CANN_RUNTIME_PATH}
-                ${ASCEND_CANN_RUNTIME_NEW_PATH})
+    link_directories(${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
 
 file(GLOB CXX_API_SRCS
@@ -126,7 +125,6 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/common/context_util.cc
         ${SRC_DIR}/common/graph_util.cc
         ${SRC_DIR}/common/string_util.cc
-        ${SRC_DIR}/common/lite_utils.cc
         ${SRC_DIR}/common/log.cc
         ${SRC_DIR}/common/prim_util.cc
         ${SRC_DIR}/common/tensor_util.cc
@@ -141,7 +139,6 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/tensor.cc
         ${SRC_DIR}/runtime/tensor_category.cc
         ${SRC_DIR}/runtime/schema_tensor_wrapper.cc
-        ${SRC_DIR}/runtime/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
         ${SRC_DIR}/runtime/kernel_registry.cc
         ${SRC_DIR}/registry/register_kernel_impl.cc

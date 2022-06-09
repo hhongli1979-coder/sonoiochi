@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_WEIGHT_DECODER_H_
-#define MINDSPORE_LITE_SRC_WEIGHT_DECODER_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_WEIGHT_DECODER_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_WEIGHT_DECODER_H_
 
 #include <map>
 #include <utility>
@@ -40,7 +40,7 @@ namespace mindspore::lite {
 
 class WeightDecoder {
  public:
-  static int DequantNode(OpParameter *op_parameter, const std::vector<Tensor *> &in_tensors, TypeId dst_data_type,
+  static int DequantNode(const OpParameter *op_parameter, const std::vector<Tensor *> &in_tensors, TypeId dst_data_type,
                          const std::string &model_version, bool float_mode);
   static int DecompressTensor(const SchemaTensorWrapper &src_tensor, lite::Tensor *dst_tensor);
 
@@ -56,6 +56,10 @@ class WeightDecoder {
     if (op_parameter->type_ == schema::PrimitiveType_MatMulFusion) {
       return GetMatMulPreferredDim(op_parameter, index, dims);
     } else if (op_parameter->type_ == schema::PrimitiveType_Conv2dTransposeFusion) {
+      if (model_version.empty() ||
+          model_version.substr(model_version.size() - first_version_offset, model_version.size()) < "1.8.0") {
+        return 0;
+      }
       return GetDeConvPreferredDim(op_parameter, dims);
     } else if (op_parameter->type_ == schema::PrimitiveType_Gather) {
       return GetGatherPreferredDim(op_parameter, in_tensors);
@@ -369,4 +373,4 @@ class WeightDecoder {
 #endif
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_WEIGHT_DECODER_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_WEIGHT_DECODER_H_

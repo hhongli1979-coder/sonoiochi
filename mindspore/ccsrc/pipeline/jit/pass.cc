@@ -58,7 +58,7 @@
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
 #include "frontend/optimizer/irpass/ge/batchnorm_transform.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -198,8 +198,10 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource) {
   (void)TransformTopGraphPass(resource);
 
   auto func_graph = resource->func_graph();
-  // Pynative dynamic shape need add those pass, like convert make_list to make_tuple
-  if (func_graph->has_flag(FUNC_GRAPH_FLAG_DYNAMIC_SHAPE)) {
+  // PyNative dynamic shape need add those pass, like convert make_list to make_tuple.
+  // Cannot execute those pass due to performance reasons if the graph is a dynamic structure graph.
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_DYNAMIC_SHAPE) || !func_graph->has_flag(kFlagIsDynamicStructure)) {
     (void)OptPassAGroup(resource);
     (void)CleanAfterOptAPass(resource);
   }
@@ -247,7 +249,7 @@ namespace {
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
 
 bool parallel_mode() {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
     return false;
   }
@@ -681,7 +683,7 @@ bool CommOpAddAttrs(const ResourcePtr &resource) {
 
 bool AddCacheEmbeddingPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
   if (ps::PSContext::instance()->is_ps_mode()) {
     return true;
   }

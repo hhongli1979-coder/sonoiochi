@@ -105,6 +105,24 @@ inline std::vector<int64_t> GetTensorIntValue(const tensor::TensorPtr input_tens
   return tensor_value;
 }
 
+// Choose the suitable datatype for cudnn
+inline cudnnDataType_t GetCudnnDataType(const std::string &Type) {
+  auto type = kCudnnDtypeMap.find(Type);
+  if (type == kCudnnDtypeMap.end()) {
+    MS_EXCEPTION(TypeError) << Type << " is not supported.";
+  }
+  return type->second;
+}
+
+// Choose the suitable datatype for cublas
+inline cudaDataType_t GetCudaDataType(const std::string &Type) {
+  auto type = kCudaDtypeMap.find(Type);
+  if (type == kCudaDtypeMap.end()) {
+    MS_EXCEPTION(TypeError) << Type << " is not supported.";
+  }
+  return type->second;
+}
+
 class NativeGpuKernelMod : public GpuKernelMod {
  public:
   using ReduceDetail = std::tuple<size_t, TypeId, TypeId>;
@@ -564,6 +582,10 @@ inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, c
   }
   *attr_value = res.value();
   return true;
+}
+
+inline size_t GetTensorSize(std::vector<size_t> shape) {
+  return std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>());
 }
 }  // namespace kernel
 }  // namespace mindspore

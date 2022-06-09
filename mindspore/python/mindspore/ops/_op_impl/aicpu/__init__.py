@@ -21,6 +21,7 @@ from .hsv_to_rgb import _hsv_to_rgb_aicpu
 from .unique import _unique_aicpu
 from .lu_solve import _lu_solve_aicpu
 from .cholesky_inverse import _cholesky_inverse_aicpu
+from .blackman_window import _blackman_window_aicpu
 from .no_repeat_ngram import _no_repeat_ngram_aicpu
 from .init_data_set_queue import _init_data_set_queue_aicpu
 from .embedding_lookup import _embedding_lookup_aicpu
@@ -95,6 +96,7 @@ from .rnnt_loss import _rnnt_loss_aicpu
 from .random_categorical import _random_categorical_aicpu
 from .cast import _cast_aicpu
 from .coalesce import _coalesce_aicpu
+from .list_diff import _list_diff_aicpu
 from .mirror_pad import _mirror_pad_aicpu
 from .select import _select_aicpu
 from .masked_select import _masked_select_aicpu
@@ -156,6 +158,7 @@ from .environ_set import _environ_set_aicpu
 from .environ_get import _environ_get_aicpu
 from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
+from .check_numerics import _check_numerics_aicpu
 from .cummax import _cummax_aicpu
 from .round import _round_aicpu
 from .truncated_normal import _truncated_normal_aicpu
@@ -175,6 +178,7 @@ from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .eye import _eye_aicpu
 from .triu import _triu_aicpu
+from .dense_to_dense_set_operation import _dense_to_dense_set_operation_aicpu
 from .fractional_max_pool3d_with_fixed_ksize import _fractional_max_pool3d_with_fixed_ksize_aicpu
 from .fractional_max_pool3d_grad_with_fixed_ksize import _fractional_max_pool3d_grad_with_fixed_ksize_aicpu
 from .nth_element import _nth_element_aicpu
@@ -196,3 +200,4 @@ from .segment_min import _segment_min_aicpu
 from .segment_sum import _segment_sum_aicpu
 from .scatter_nd_max import _scatter_nd_max_aicpu
 from .conj import _conj_aicpu
+from .scatter_nd_min import _scatter_nd_min_aicpu

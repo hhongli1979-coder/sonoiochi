@@ -15,9 +15,6 @@
  */
 #ifndef MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_ADAPTER_EXPANDER_H_
 #define MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_ADAPTER_EXPANDER_H_
-#include <vector>
-#include <string>
-#include <unordered_set>
 #include <memory>
 #include "common/graph_kernel/core/expander.h"
 #include "ir/func_graph.h"
@@ -46,6 +43,16 @@ class ComplexOpDecorator : public ExpanderDecorator {
   AnfNodePtr Run(const AnfNodePtr &node) override;
 };
 
+class ArgWithValueDeco : public ExpanderDecorator {
+ public:
+  explicit ArgWithValueDeco(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
+  ~ArgWithValueDeco() override = default;
+  static ExpanderPtr Creator(const ExpanderPtr &decorated) {
+    return std::static_pointer_cast<Expander>(std::make_shared<ArgWithValueDeco>(decorated));
+  }
+  AnfNodePtr Run(const AnfNodePtr &node) override;
+};
+
 class COMMON_EXPORT AttrToInputDeco : public ExpanderDecorator {
  public:
   explicit AttrToInputDeco(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
@@ -59,7 +66,7 @@ class COMMON_EXPORT AttrToInputDeco : public ExpanderDecorator {
 /**
  * Get the Expander which is used to expand a cnode to a funcgraph which composite same function with core ops.
  */
-COMMON_EXPORT ExpanderPtr GetExpander(const AnfNodePtr &, bool abstract = true);
+COMMON_EXPORT ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract = true);
 
 /**
  * Inline the expanded func graph to main graph.

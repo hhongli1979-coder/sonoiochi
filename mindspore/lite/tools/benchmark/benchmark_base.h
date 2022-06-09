@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_BENCHMARK_BENCHMARK_BASE_H_
-#define MINNIE_BENCHMARK_BENCHMARK_BASE_H_
+#ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_
+#define MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_
 
 #include <signal.h>
 #include <random>
@@ -121,7 +121,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::model_type_, "modelType", "Input model type. MindIR | MindIR_Lite", "MindIR");
     AddFlag(&BenchmarkFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
     AddFlag(&BenchmarkFlags::config_file_, "configFile", "Config file", "");
-    AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend710", "CPU");
+    AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend310P", "CPU");
     AddFlag(&BenchmarkFlags::cpu_bind_mode_, "cpuBindMode", "Input 0 for NO_BIND, 1 for HIGHER_CPU, 2 for MID_CPU.", 1);
     // MarkPerformance
     AddFlag(&BenchmarkFlags::loop_count_, "loopCount", "Run loop count", 10);
@@ -469,4 +469,4 @@ int SvpSysExit();
 #endif
 
 }  // namespace mindspore::lite
-#endif  // MINNIE_BENCHMARK_BENCHMARK_BASE_H_
+#endif  // MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_

@@ -69,12 +69,6 @@ bool ClusterContext::Initialize() {
     return true;
   }
 
-  // MindSpore cluster does not support PyNative mode.
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(EXCEPTION) << "PyNative mode is not supported in MindSpore cluster.";
-    return false;
-  }
-
   // Step 1: Initialize cluster configuration.
   InitClusterConfig();
 
@@ -92,8 +86,8 @@ bool ClusterContext::Initialize() {
   // Step 3: Initialize some modules for the node, e.g., actor route table proxy.
   if (!IsScheduler()) {
     // Only node which is not the scheduler needs route table proxy.
-    actor_route_table_proxy_ =
-      std::make_shared<ActorRouteTableProxy>(std::dynamic_pointer_cast<ps::core::AbstractNode>(node_));
+    auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base_);
+    actor_route_table_proxy_ = std::make_shared<ActorRouteTableProxy>(cgn);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
   }
 
@@ -200,9 +194,10 @@ bool ClusterContext::BuildCluster() {
   // Init the node according to the process role.
   if (node_role_ == kEnvRoleOfScheduler) {
     auto node_num = node_num_each_role_[kEnvRoleOfWorker] + node_num_each_role_[kEnvRoleOfServer];
-    node_base_ = std::make_shared<topology::MetaServerNode>(node_id, node_num);
+    node_base_ = std::make_shared<topology::MetaServerNode>(node_id, node_role_, node_num);
   } else {
-    node_base_ = std::make_shared<topology::ComputeGraphNode>(node_id);
+    node_base_ = std::make_shared<topology::ComputeGraphNode>(node_id, node_role_);
+    node_base_->set_rank_id(node_->rank_id());
   }
   MS_EXCEPTION_IF_NULL(node_base_);
   RETURN_IF_FALSE_WITH_LOG(node_base_->Initialize(), "Failed to initialize the node.");
@@ -219,6 +214,13 @@ void ClusterContext::InitNodeRole() {
   node_role_ = common::GetEnv(kEnvRole);
   if (kValidRoleName.count(node_role_) == 0) {
     MS_LOG(EXCEPTION) << "Role name '" << node_role_ << "' is invalid. " << kDetailedFailureReason;
+    return;
+  }
+
+  // If node role is valid, judge the execution mode.
+  // MindSpore cluster does not support PyNative mode.
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(EXCEPTION) << "PyNative mode is not supported in MindSpore cluster.";
     return;
   }
 

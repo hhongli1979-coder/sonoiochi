@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_GENERATOR_CONST_BLOCK_CALIB_OUTPUT_H_
-#define MINDSPORE_LITE_MICRO_GENERATOR_CONST_BLOCK_CALIB_OUTPUT_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_GENERATOR_COMPONENT_CONST_BLOCKS_CALIB_OUTPUT_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_GENERATOR_COMPONENT_CONST_BLOCKS_CALIB_OUTPUT_H_
 
 namespace mindspore::lite::micro {
 extern const char *calib_header;
 extern const char *calib_source;
+extern const char *calib_header_cortex;
+extern const char *calib_source_cortex;
 }  // namespace mindspore::lite::micro
-#endif  // MINDSPORE_LITE_MICRO_GENERATOR_CONST_BLOCK_CALIB_OUTPUT_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_GENERATOR_COMPONENT_CONST_BLOCKS_CALIB_OUTPUT_H_

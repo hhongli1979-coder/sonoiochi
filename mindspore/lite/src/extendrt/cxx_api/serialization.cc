@@ -16,13 +16,11 @@
 #include "include/api/serialization.h"
 #include <fstream>
 #include <sstream>
-#include "cxx_api/graph/graph_data.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/load_mindir/load_model.h"
+#include "extendrt/cxx_api/graph/graph_data.h"
 #if !defined(_WIN32) && !defined(_WIN64)
-#include "cxx_api/dlutils.h"
-#include "minddata/dataset/engine/serdes.h"
-#include "minddata/dataset/include/dataset/execute.h"
+#include "extendrt/cxx_api/dlutils.h"
 #endif
 #include "utils/crypto.h"
 

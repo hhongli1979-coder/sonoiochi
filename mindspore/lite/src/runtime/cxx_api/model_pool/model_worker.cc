@@ -83,6 +83,11 @@ Status ModelWorker::ResizeInit() {
   std::vector<std::vector<int64_t>> new_input_shape;
   for (size_t input_idx = 0; input_idx < inputs.size(); input_idx++) {
     new_input_shape.push_back(inputs[input_idx].Shape());
+    for (size_t i = 1; i < new_input_shape.size(); i++) {
+      if (new_input_shape[input_idx][i] == -1) {
+        return kSuccess;
+      }
+    }
     if (new_input_shape[input_idx][0] == -1) {
       // only support resize for batch dim
       new_input_shape[input_idx][0] = kNumInitBatch;
@@ -215,13 +220,14 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
       return kLiteError;
     }
   }
+  bool need_copy_output = true;
   auto model_output = model_->GetOutputs();
   for (size_t i = 0; i < outputs->size(); i++) {
     if (outputs->at(i).MutableData() != nullptr) {
       /* user set graph-output-tensor from outside */
       model_output[i].SetData(outputs->at(i).MutableData());
       model_output[i].SetAllocator(nullptr);
-      need_copy_output_ = false;
+      need_copy_output = false;
     }
   }
   for (size_t i = 0; i < inputs.size(); i++) {
@@ -237,7 +243,7 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
   for (size_t i = 0; i < model_input.size(); i++) {
     model_input[i].SetData(nullptr);
   }
-  if (need_copy_output_) {
+  if (need_copy_output) {
     status = CopyOutputTensor(model_output, outputs);
     if (status != kSuccess) {
       available_ = true;

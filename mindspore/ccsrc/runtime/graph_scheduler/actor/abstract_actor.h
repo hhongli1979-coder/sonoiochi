@@ -22,6 +22,7 @@
 #include <memory>
 #include <utility>
 #include <set>
+#include <unordered_set>
 #include <map>
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
@@ -33,6 +34,19 @@ namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceContext;
 
+// The flag of output data.
+constexpr int kOutputDataFlagInit = 0;
+// Indicates that the output data destination is stack actor, and the output data cannot be reused.
+constexpr int kOutputDataFlagToStack = 1;
+// Indicates that the output data is the batch data, and send data in batches to increase the sending performance.
+constexpr int kOutputDataFlagBatch = 2;
+// Indicates that the output data is the last data in the batch.
+constexpr int kOutputDataFlagLastBatch = 4;
+// Indicates that the output data destination is the internal fusion actor, and uses the synchronous sending interface.
+constexpr int kOutputDataFlagBetweenFusion = 8;
+// Indicates that the output data destination is the fusion actor, and needs to use the fusion output index.
+constexpr int kOutputDataFlagToFusion = 16;
+
 // The abstract common attributes of actors. The actor inheritance relationship:  OpActor --> AbstractActor -->
 // MemoryAwareActor --> DebugAwareActor --> KernelActor/DataSourceActor/CopyActor/LoopCountActor/OutputActor.
 class AbstractActor : public OpActor<DeviceTensor> {
@@ -43,7 +57,8 @@ class AbstractActor : public OpActor<DeviceTensor> {
         recorder_aid_(recorder_aid),
         input_datas_num_(0),
         input_controls_num_(0),
-        running_dependent_msg_num_(0) {}
+        running_dependent_msg_num_(0),
+        parent_fusion_actor_{nullptr} {}
   ~AbstractActor() override = default;
 
   bool IsActive(int msg_num) override { return msg_num >= running_dependent_msg_num_ ? true : false; }
@@ -66,12 +81,16 @@ class AbstractActor : public OpActor<DeviceTensor> {
   const std::vector<std::pair<size_t, AnfNodePtr>> &device_tensor_store_keys() const {
     return device_tensor_store_keys_;
   }
-  const std::vector<AID> &input_data_arrow_aids() const { return input_data_arrow_aids_; }
-  const std::vector<AID> &input_control_arrow_aids() const { return input_control_arrow_aids_; }
+  const std::vector<std::pair<AID, DataArrow *>> &input_data_arrow_aids() const { return input_data_arrow_aids_; }
+  const std::vector<std::pair<AID, ControlArrow *>> &input_control_arrow_aids() const {
+    return input_control_arrow_aids_;
+  }
   const std::map<size_t, std::vector<AnfNodeWeakPtr>> &internal_parameters() const { return internal_parameters_; }
   const mindspore::HashMap<std::string, std::vector<DataArrowPtr>> &batch_output_data_arrows() const {
     return batch_output_data_arrows_;
   }
+  AbstractActor *parent_fusion_actor() const { return parent_fusion_actor_; }
+  const std::unordered_set<std::string> &dependent_actors() const { return dependent_actors_; }
 
  protected:
   friend class GraphScheduler;
@@ -86,8 +105,8 @@ class AbstractActor : public OpActor<DeviceTensor> {
   // Erase input data and input controls when finish actor running.
   virtual void EraseInput(const OpContext<DeviceTensor> *context);
 
-  // Add the data to the member output_data_ and batch_output_data_.
-  void AddOutputData(OpDataUniquePtr<DeviceTensor> &&data, const DataArrowPtr &data_arrow);
+  // Init the member output_data_ and batch_output_data_ by output data arrows.
+  void InitOutputData();
   // Update the output data before send output data.
   virtual void UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
                                 const AnfNodePtr &output_node, OpContext<DeviceTensor> *const context) {}
@@ -95,6 +114,10 @@ class AbstractActor : public OpActor<DeviceTensor> {
   virtual void SendOutput(OpContext<DeviceTensor> *const context);
   // Send recorder info to recorder actor.
   virtual void SendRecorderInfo(OpContext<DeviceTensor> *const context) const {}
+
+  // Fetch the sub actor in the fusion actor by the name.
+  AbstractActor *FetchSubActorInFusionActor(const std::string &sub_actor_name);
+  virtual mindspore::HashMap<std::string, std::shared_ptr<AbstractActor>> FetchSubActors() const { return {}; }
 
   KernelTransformType type_;
 
@@ -106,9 +129,10 @@ class AbstractActor : public OpActor<DeviceTensor> {
 
   // The output_data_nodes_ and output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<AnfNodePtr> output_data_nodes_;
-  // Bool which is the second of pair, indicating whether the output data destination is stack actor, and the output
-  // data cannot be reused.
-  std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, bool>> output_data_;
+  // The second of pair indicates the output data falg. See constant prefixed with kOutputDataFalg for details.
+  std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, int>> output_data_;
+  // Record the fusion output index for output data arrow.
+  mindspore::HashMap<DataArrow *, size_t> data_arrow_to_fusion_actor_indexs_;
   // Used to send batch data in the message which RunBatchOpData needs, the key is the actor name of destination actor.
   mindspore::HashMap<std::string, std::vector<OpData<DeviceTensor> *>> batch_output_data_;
   mindspore::HashMap<std::string, std::vector<DataArrowPtr>> batch_output_data_arrows_;
@@ -131,14 +155,21 @@ class AbstractActor : public OpActor<DeviceTensor> {
   std::map<size_t, std::vector<AnfNodeWeakPtr>> internal_parameters_;
 
   // The dependent input actors.
-  std::vector<AID> input_data_arrow_aids_;
-  std::vector<AID> input_control_arrow_aids_;
+  std::vector<std::pair<AID, DataArrow *>> input_data_arrow_aids_;
+  std::vector<std::pair<AID, ControlArrow *>> input_control_arrow_aids_;
   // The dependent inputs number.
   size_t input_datas_num_;
   size_t input_controls_num_;
 
   // The dependent messages number of actor running.
   int running_dependent_msg_num_;
+
+  // Indicates whether the actor is in fusion actor.
+  AbstractActor *parent_fusion_actor_;
+
+  // All actors that the actor depends on for execution, the dependent actors are expanded by the input data and input
+  // controls. For example, ActorA->ActorB->ActorC, the expanded dependent actors of ActorC are ActorA and ActorB.
+  std::unordered_set<std::string> dependent_actors_;
 };
 
 using AbstractActorPtr = std::shared_ptr<AbstractActor>;

@@ -170,56 +170,9 @@ class Flatten(Primitive):
 
 class AdaptiveAvgPool2D(PrimitiveWithInfer):
     r"""
-    AdaptiveAvgPool2D operation.
+    2D adaptive average pooling for temporal data.
 
-    This operator applies a 2D adaptive average pooling to an input signal composed of multiple input planes.
-    That is, for any input size, the size of the specified output is H x W.
-    The number of output features is equal to the number of input planes.
-
-    The input and output data format can be "NCHW" and "CHW". N is the batch size, C is the number of channels,
-    H is the feature height, and W is the feature width.
-
-    For avg adaptive pool2d:
-
-    ..  math::
-        \begin{align}
-        h_{start} &= floor(i * H_{in} / H_{out})\\
-        h_{end} &= ceil((i + 1) * H_{in} / H_{out})\\
-        w_{start} &= floor(j * W_{in} / W_{out})\\
-        w_{end} &= ceil((j + 1) * W_{in} / W_{out})\\
-        Output(i,j) &= \frac{\sum Input[h_{start}:h_{end}, w_{start}:w_{end}]}{(h_{end}- h_{start})
-        * (w_{end}- w_{start})}
-        \end{align}
-
-    Args:
-        output_size (Union[int, tuple]): The target output size is H x W.
-            ouput_size can be a tuple, or a single H for H x H, and H and W can be int or None
-            which means the output size is the same as the input.
-
-    Inputs:
-        - **input_x** (Tensor) - The input of AdaptiveAvgPool2D, which is a 3D or 4D tensor,
-          with float16, float32 or float64 data type.
-
-    Outputs:
-        Tensor, with the same type as the `input_x`.
-
-        Shape of the output is `input_x_shape[:len(input_x_shape) - len(out_shape)] + out_shape`.
-
-    .. math::
-
-        out\_shape = \begin{cases}
-        input\_x\_shape[-2] + output\_size[1], & \text{if output_size is (None, w);}\\
-        output\_size[0] + input\_x\_shape[-1], & \text{if output_size is (h, None);}\\
-        input\_x\_shape[-2:], & \text{if output_size is (None, None);}\\
-        (h, h), & \text{if output_size is h;}\\
-        (h, w), & \text{if output_size is (h, w)}
-        \end{cases}
-
-    Raises:
-        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
-        TypeError: If `input_x` is not a tensor.
-        TypeError: If dtype of `input_x` is not float16, float32 nor float64.
-        ValueError: If the dimension of `input_x` is less than or equal to the dimension of `output_size`.
+    Refer to :func:`mindspore.ops.adaptive_avgpool2d` for more detail.
 
     Supported Platforms:
         ``GPU``
@@ -867,29 +820,10 @@ class HSwish(PrimitiveWithInfer):
     r"""
     Hard swish activation function.
 
-    Applies hswish-type activation element-wise. The input is a Tensor with any valid shape.
-
-    Hard swish is defined as:
-
-    .. math::
-
-        \text{hswish}(x_{i}) = x_{i} * \frac{ReLU6(x_{i} + 3)}{6},
-
-    where :math:`x_i` is an element of the input Tensor.
-
-    Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
-
-    Outputs:
-        Tensor, with the same type and shape as the `input_x`.
-
-    Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
+    Refer to :func:`mindspore.ops.hardswish` for more detail.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> hswish = ops.HSwish()
@@ -2749,38 +2683,12 @@ class ApplyMomentum(Primitive):
     Refer to the paper `On the importance of initialization and momentum in deep
     learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_  for more details.
 
-    .. math::
-            v_{t+1} = v_{t} \times u + gradients
-
-    If use_nesterov is True:
-
-    .. math::
-            p_{t+1} =  p_{t} - (grad \times lr + v_{t+1} \times u \times lr)
-
-    If use_nesterov is False:
-
-    .. math::
-            p_{t+1} = p_{t} - lr \times v_{t+1}
-
-    Here: where grad, lr, p, v and u denote the gradients, learning_rate, params, moments, and momentum respectively.
-
     Inputs of `variable`, `accumulation` and `gradient` comply with the implicit type conversion rules
     to make the data types consistent.
     If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
     Refer to :class:`mindspore.nn.Momentum` for more details about the formula and usage.
-
-    Note:
-        When separating parameter groups, the weight decay in each group will be applied on the parameters if the
-        weight decay is positive. When not separating parameter groups, the `weight_decay` in the API will be applied
-        on the parameters without 'beta' or 'gamma' in their names if `weight_decay` is positive.
-
-        When separating parameter groups, if you want to centralize the gradient, set grad_centralization to True,
-        but the gradient centralization can only be applied to the parameters of the convolution layer.
-        If the parameters of the non-convolution layer are set to True, an error will be reported.
-
-        To improve parameter groups performance, the customized order of parameters can be supported.
 
     Args:
         use_locking (bool): Whether to enable a lock to protect the variable and accumulation tensors
@@ -3768,7 +3676,7 @@ class FastGeLU(Primitive):
     Refer to :func:`mindspore.ops.fast_gelu` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -7680,27 +7588,10 @@ class InTopK(PrimitiveWithInfer):
     r"""
     Determines whether the targets are in the top `k` predictions.
 
-    Args:
-        k (int): Specifies the number of top elements to be used for computing precision.
-
-    Inputs:
-        - **x1** (Tensor) - A 2D Tensor defines the predictions of a batch of samples with float16 or float32
-          data type.
-        - **x2** (Tensor) - A 1D Tensor defines the labels of a batch of samples with int32 data type. The size of x2
-          must be equal to x1's first dimension. The values of `x2` can not be negative and
-          must be equal to or less than index of x1's second dimension.
-
-    Outputs:
-        Tensor has 1 dimension of type bool and the same shape with `x2`. For labeling sample `i` in `x2`,
-        if the label in the first `k` predictions for sample `i` is in `x1`, then the value is True, otherwise False.
-
-    Raises:
-        TypeError: If `k` is not an int.
-        TypeError: If `x1` or `x2` is not a Tensor.
-        TypeError: If dtype of `x1` is neither float16 nor float32.
+    Refer to :func:`mindspore.ops.intopk` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x1 = Tensor(np.array([[1, 8, 5, 2, 7], [4, 9, 1, 3, 5]]), mindspore.float32)
@@ -8767,7 +8658,7 @@ class SoftShrink(Primitive):
         ValueError: If lambd is less than 0.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mindspore.float16)
@@ -9300,10 +9191,10 @@ class GridSampler3D(Primitive):
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``GPU``
 
     Examples:
-        >>> gridsampler = ops.GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
+        >>> gridsampler = GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
         >>> input_x = Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32))
         >>> grid = Tensor(np.arange(-0.2, 1, 0.1).reshape((2, 2, 1, 1, 3)).astype(np.float32))
         >>> output = gridsampler(input_x, grid)
@@ -9325,6 +9216,9 @@ class GridSampler3D(Primitive):
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
         self.init_prim_io_names(inputs=['input_x', 'grid'], outputs=['output'])
+        self.add_prim_attr('interpolation_mode', interpolation_mode)
+        self.add_prim_attr('padding_mode', padding_mode)
+        self.add_prim_attr('align_corners', align_corners)
 
 
 class FractionalMaxPool(Primitive):
@@ -9714,6 +9608,59 @@ class PSROIPooling(Primitive):
         self.add_prim_attr('output_dim', self.output_dim)
 
 
+class DeformableOffsets(Primitive):
+    r"""
+    Computes the deformed convolution output with the expected input.
+
+    Refer to :func:`mindspore.ops.deformable_conv2d` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 strides,
+                 pads,
+                 ksize,
+                 dilations=(1, 1, 1, 1),
+                 data_format="NCHW",
+                 deformable_groups=1,
+                 modulated=True):
+        """Initialize DeformableOffsets"""
+        self.init_prim_io_names(inputs=['x', 'offsets'], outputs=['y'])
+
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'data_format', self.name)
+        pos_c = 1
+        if self.format == "NHWC":
+            pos_c = 3
+        self.add_prim_attr('format', self.format)
+
+        validator.check_size_and_element_type_of_tuple('strides', strides, 4, int, self.name)
+        if strides[0] != 1 or strides[pos_c] != 1:
+            raise ValueError(f"For '{self.name}', The N and C dimensions of 'strides' must be set to 1.")
+        self.add_prim_attr('strides', strides)
+
+        validator.check_size_and_element_type_of_tuple('pads', pads, 4, int, self.name)
+        self.add_prim_attr('pads', pads)
+
+        validator.check_size_and_element_type_of_tuple('kernel_size', ksize, 2, int, self.name)
+        self.add_prim_attr('ksize', ksize)
+
+        validator.check_size_and_element_type_of_tuple('dilations', dilations, 4, int, self.name)
+        if dilations[0] != 1 or dilations[pos_c] != 1:
+            raise ValueError(f"For '{self.name}', The N and C dimensions of 'dilations' must be set to 1.")
+        self.add_prim_attr('dilations', dilations)
+
+        self.deformable_groups = validator.check_positive_int(deformable_groups, 'deformable_groups', self.name)
+        self.add_prim_attr('deformable_groups', self.deformable_groups)
+
+        self.modulated = validator.check_bool(modulated, 'modulated', self.name)
+        if self.modulated is not True:
+            raise ValueError(f"For '{self.name}', The modulated must be set to True.")
+        self.add_prim_attr('modulated', self.modulated)
+
+
 class GridSampler2D(Primitive):
     """
     This operation samples 2d input_x by using interpolation based on flow field grid, which is usually gennerated by
@@ -9749,8 +9696,8 @@ class GridSampler2D(Primitive):
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
 
     Supported Platforms:
-        ``Ascend````CPU``
-        >>> gridsampler = ops.GridSampler2D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
+        ``Ascend````CPU````GPU``
+        >>> gridsampler = GridSampler2D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
         >>> input_x = Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32))
         >>> grid = Tensor(np.arange(-9, 9, 0.5).reshape((2, 3, 3, 2)).astype(np.float32))
         >>> output = gridsampler(input_x, grid)
@@ -9776,6 +9723,9 @@ class GridSampler2D(Primitive):
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
         self.init_prim_io_names(inputs=['input', 'grid'], outputs=['output'])
+        self.add_prim_attr('interpolation_mode', interpolation_mode)
+        self.add_prim_attr('padding_mode', padding_mode)
+        self.add_prim_attr('align_corners', align_corners)
 
 
 class Pdist(Primitive):
@@ -9791,3 +9741,154 @@ class Pdist(Primitive):
         if p < 0:
             raise ValueError('Pdist p must be a non-negative value, but got `{p}`.')
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
+class UpsampleTrilinear3D(Primitive):
+    r"""
+    Performs upsampling with trilinear interpolation across 3dims for 5dim inputs.
+
+    This operator scale up the volumetric input with specified `output_size` or `scales` factors,
+    using trilinear upscaling algorithm.
+
+    One of `output_size` or `scales` must be given, and cannot specify both.
+
+    Args:
+        output_size (Union[tuple[int], list[int]]): A list of int specifying the output volumetric size. Default: None.
+        scales (Union[tuple[float], list[float]]): A list of float specifying the upsampling factors. Default: None.
+        align_corners (bool): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`,
+                       which exactly aligns the 4 corners of images and resized images. If false,
+                       rescale by :math:`new\_height / height`. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        - **y** (Tensor) - Upsampled output with the same data type as `x`.
+          Tensor of shape :math:`(N, C, D_{out}, H_{out}, W_{out})`.
+
+    Raises:
+        TypeError: If `x` is not a 5D tensor.
+        TypeError: If data type of `x` is not float16, float32.
+        TypeError: If data type of `output_size` is not list(int).
+        TypeError: If data type of `scales` is not list(float).
+        TypeError: If `align_corners` is not a bool.
+        ValueError: If `output_size` is a list and if `output_size` length is not 3.
+        ValueError: If `scales` is a list and if `scales` length is not 3.
+        ValueError: If both `output_size` and `scales` are None.
+        ValueError: If both `output_size` and `scales` are non-empty lists.
+
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+        ...       .reshape([1, 1, 2, 2, 4]), mstype.float32)
+        >>> output_size = [3, 4, 5]
+        >>> net = ops.UpsampleTrilinear3D(output_size = output_size)
+        >>> output = net(x)
+        >>> print(output)
+        [[[[[ 1.  1.7       2.5   3.3   4.]
+            [ 2.  2.7       3.5   4.3   5.]
+            [ 4.  4.7       5.5   6.3   7.]
+            [ 5.  5.7       6.5   7.3   8.]]
+           [[ 5.  5.7       6.5   7.3   8.]
+            [ 6.  6.7       7.5   8.3   9.]
+            [ 8.  8.700001  9.5   10.3  11.]
+            [ 9.  9.700001 10.5   11.3  12.]]
+           [[ 9.  9.7       10.5  11.3  12.]
+            [10.  10.7      11.5  12.3  13.]
+            [12.  12.700001 13.5  14.3  15.]
+            [13.  13.700001 14.5  15.3  16.]]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, output_size=None, scales=None, align_corners=False):
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        if output_size is None:
+            output_size = []
+        if scales is None:
+            scales = []
+        validator.check_value_type('output_size', output_size, [tuple, list], self.name)
+        for item in output_size:
+            validator.check_value_type('output_size_item', item, int, self.name)
+        validator.check_value_type('scales', scales, [tuple, list], self.name)
+        for item in scales:
+            validator.check_value_type('scales_item', item, float, self.name)
+        validator.check_value_type('align_corners', align_corners, bool, self.name)
+        self.add_prim_attr('output_size', output_size)
+        self.add_prim_attr('scales', scales)
+        self.add_prim_attr('align_corners', align_corners)
+
+
+class UpsampleNearest3D(Primitive):
+    r"""
+    Performs nearest neighbor upsampling operation.
+
+    This operator scale up the volumetric input with specified `output_size` or `scales` factors, using nearest
+    neighbor algorithm.
+
+    One of `output_size` or `scales` must be given, and cannot specify both.
+
+    Args:
+        output_size (Union[tuple[int], list[int]]): A tuple or list of int specifying the output volumetric size.
+            Default: None.
+        scales (Union[tuple[float], list[float]]): A tuple or list of float specifying the upsampling factors.
+            Default: None.
+
+    Inputs:
+        - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        - **y** (Tensor) - Upsampled output with the same data type as `x`.
+          Tensor of shape :math:`(N, C, D_{out}, H_{out}, W_{out})`.
+
+    Raises:
+        TypeError: If `x` is not a 5D tensor.
+        TypeError: If data type of `x` is not float16, float32.
+        TypeError: If data type of `output_size` is not list(int).
+        TypeError: If data type of `scales` is not list(float).
+        ValueError: If `output_size` is a list and if `output_size` length is not 3.
+        ValueError: If `scales` is a list and if `scales` length is not 3.
+        ValueError: If both `output_size` and `scales` are None.
+        ValueError: If both `output_size` and `scales` are non-empty lists.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+        ...       .reshape([1, 1, 2, 2, 4]), mstype.float32)
+        >>> output_size = [3, 4, 5]
+        >>> net = ops.UpsampleNearest3D(output_size = output_size)
+        >>> output = net(x)
+        >>> print(output)
+        [[[[[ 1.  1.  2.  3.  4.]
+            [ 1.  1.  2.  3.  4.]
+            [ 5.  5.  6.  7.  8.]
+            [ 5.  5.  6.  7.  8.]]
+           [[ 1.  1.  2.  3.  4.]
+            [ 1.  1.  2.  3.  4.]
+            [ 5.  5.  6.  7.  8.]
+            [ 5.  5.  6.  7.  8.]]
+           [[ 9.  9. 10. 11. 12.]
+            [ 9.  9. 10. 11. 12.]
+            [13. 13. 14. 15. 16.]
+            [13. 13. 14. 15. 16.]]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, output_size=None, scales=None):
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        if output_size is None:
+            output_size = []
+        if scales is None:
+            scales = []
+        validator.check_value_type('output_size', output_size, [tuple, list], self.name)
+        for item in output_size:
+            validator.check_int(item, 0, Rel.GT, 'output_size_item', self.name)
+        validator.check_value_type('scales', scales, [tuple, list], self.name)
+        for item in scales:
+            validator.check_float(item, 0, Rel.GT, 'scales_item', self.name)
+        self.add_prim_attr('output_size', output_size)
+        self.add_prim_attr('scales', scales)

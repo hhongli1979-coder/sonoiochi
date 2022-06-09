@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_LITE_MODEL_H_
-#define MINDSPORE_LITE_SRC_LITE_MODEL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_LITE_MODEL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_LITE_MODEL_H_
 
 #include <string>
 #include <utility>
 #include <vector>
 #include "include/errorcode.h"
 #include "include/model.h"
-#include "include/version.h"
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
@@ -322,10 +321,11 @@ class LiteModel : public Model {
 };
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf,
-                        mindspore::ModelType model_type = mindspore::ModelType::kMindIR_Lite);
+                        mindspore::ModelType model_type = mindspore::ModelType::kMindIR_Lite,
+                        const std::string &path = "");
 LiteModel *LiteImportFromPath(const char *model_path);
 Model *ImportFromPath(const char *model_path);
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_LITE_MODEL_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_LITE_MODEL_H_

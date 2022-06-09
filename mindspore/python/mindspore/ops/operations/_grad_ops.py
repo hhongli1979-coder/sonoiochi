@@ -158,14 +158,14 @@ class KLDivLossGrad(PrimitiveWithInfer):
     def __init__(self, reduction='mean'):
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
-    def infer_shape(self, x_shape, y_shape, doutput_shape):
+    def infer_shape(self, doutput_shape, x_shape, y_shape):
         validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        return x_shape, y_shape
+        return x_shape
 
-    def infer_dtype(self, x_type, y_type, doutput_type):
+    def infer_dtype(self, doutput_type, x_type, y_type):
         args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        return x_type, y_type
+        return x_type
 
 
 class BinaryCrossEntropyGrad(PrimitiveWithInfer):
@@ -1976,7 +1976,7 @@ class SliceGrad(PrimitiveWithInfer):
                 validator.check(f'dy_shape[{i}]', dy_shape[i], f'x_shape[{i}]', x_shape[i], Rel.LE, self.name)
                 validator.check(f'dy_shape[{i}]', dy_shape[i], f'size_shape[{i}]', size_value[i], Rel.EQ, self.name)
 
-        if 'max_shape' in x:
+        if 'max_shape' in x and 'min_shape' in x:
             max_shape = x['max_shape']
             min_shape = x['min_shape']
         else:
@@ -1998,27 +1998,6 @@ class NLLLossGrad(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'loss_grad', 'target', 'weight', 'total_weight'], outputs=['x_grad'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.add_prim_attr('reduction', self.reduction)
-
-    def infer_shape(self, x_shape, y_grad_shape, t_shape, w_shape, tw_shape):
-        validator.check_int(len(x_shape), [1, 2], Rel.IN, "x rank", self.name)
-        validator.check_int(len(t_shape), 1, Rel.EQ, "target rank", self.name)
-        validator.check_int(len(w_shape), 1, Rel.EQ, "weight rank", self.name)
-        validator.check(f"input_shape[0]", x_shape[0], "target_shape", t_shape[0], Rel.EQ, self.name)
-        if len(x_shape) == 1:
-            validator.check(f"input_shape[0]", x_shape[0], "weight_shape", w_shape[0], Rel.EQ, self.name)
-        else:
-            validator.check(f"input_shape[1]", x_shape[1], "weight_shape", w_shape[0], Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, y_grad_dtype, t_dtype, w_dtype, tw_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("x_dtype", x_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("y_grad_dtype", y_grad_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("t_dtype", t_dtype, mstype.int32, self.name)
-        validator.check_tensor_dtype_valid("w_dtype", w_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("tw_dtype", tw_dtype, valid_dtypes, self.name)
-        validator.check('tw_shape_dtype', tw_dtype, 'w_shape_dtype', w_dtype, Rel.EQ, self.name)
-        return x_dtype
 
 
 class SmoothL1LossGrad(Primitive):
@@ -2491,7 +2470,7 @@ class GridSampler3DGrad(Primitive):
         ValueError: If the shape of `grad` is inconsistent with the shape of the output result of forward calculation.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU````GPU``
     """
 
     @prim_attr_register
@@ -2501,6 +2480,9 @@ class GridSampler3DGrad(Primitive):
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
         self.init_prim_io_names(inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])
+        self.add_prim_attr('interpolation_mode', interpolation_mode)
+        self.add_prim_attr('padding_mode', padding_mode)
+        self.add_prim_attr('align_corners', align_corners)
 
 
 class FractionalMaxPoolGrad(Primitive):
@@ -2724,7 +2706,7 @@ class GridSampler2DGrad(Primitive):
         ValueError: If the shape of `grad` is inconsistent with the shape of the output result of forward calculation.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU````GPU``
     """
 
     @prim_attr_register
@@ -2734,3 +2716,6 @@ class GridSampler2DGrad(Primitive):
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
         self.init_prim_io_names(inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])
+        self.add_prim_attr('interpolation_mode', interpolation_mode)
+        self.add_prim_attr('padding_mode', padding_mode)
+        self.add_prim_attr('align_corners', align_corners)

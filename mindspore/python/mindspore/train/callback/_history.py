@@ -21,7 +21,7 @@ from ._callback import Callback
 
 class History(Callback):
     """
-    Records the network outputs information into a `History` object.
+    Records the network outputs and metrics information into a `History` object.
 
     The network outputs information will be the loss value if not custimizing the train network or eval network;
     if the custimized network returns a `Tensor` or `numpy.ndarray`, the mean value of network output
@@ -29,20 +29,20 @@ class History(Callback):
     outputs will be recorded.
 
     Note:
-        Normally used in `mindspore.Model.train`.
+        Normally used in `mindspore.Model.train` or `mindspore.Model.fit`.
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.dataset as ds
-        >>> from mindspore import History
-        >>> from mindspore import Model, nn
+        >>> from mindspore import nn
         >>> data = {"x": np.float32(np.random.rand(64, 10)), "y": np.random.randint(0, 5, (64,))}
         >>> train_dataset = ds.NumpySlicesDataset(data=data).batch(32)
         >>> net = nn.Dense(10, 5)
         >>> crit = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> opt = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> history_cb = History()
-        >>> model = Model(network=net, optimizer=opt, loss_fn=crit, metrics={"recall"})
+        >>> history_cb = ms.History()
+        >>> model = ms.Model(network=net, optimizer=opt, loss_fn=crit, metrics={"recall"})
         >>> model.train(2, train_dataset, callbacks=[history_cb])
         >>> print(history_cb.epoch)
         >>> print(history_cb.history)
@@ -65,7 +65,7 @@ class History(Callback):
 
     def epoch_end(self, run_context):
         """
-        Records the first element of network outputs at the end of epoch.
+        Records the first element of network outputs and metrics information at the end of epoch.
 
         Args:
             run_context (RunContext): Context of the `mindspore.Model.{train | eval}`.  For more details,

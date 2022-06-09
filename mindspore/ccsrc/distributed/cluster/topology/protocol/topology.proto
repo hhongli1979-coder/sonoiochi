@@ -19,6 +19,9 @@ package mindspore.distributed.cluster.topology;
 
 message RegistrationMessage {
   string node_id = 1;
+  string host_name = 2;
+  string role = 3;
+  uint32 rank_id = 4;
 }
 
 message RegistrationRespMessage {
@@ -38,4 +41,10 @@ message HeartbeatMessage {
 message MetadataMessage {
   string name = 1;
   bytes value = 2;
+}
+
+message ActorAddress {
+  string actor_id = 1;
+  string ip = 2;
+  uint32 port = 3;
 }

@@ -18,7 +18,6 @@
 #include <memory>
 #include <map>
 #include <string>
-#include <sstream>
 #include "ops/primitive_c.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
@@ -48,7 +47,7 @@ TypePtr LinSpaceInferType(const PrimitivePtr &primitive, const std::vector<Abstr
     {"start type", start_dtype},
     {"stop type", stop_dtype},
   };
-  return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, {kFloat32}, prim_name);
+  return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, {kFloat32, kFloat64}, prim_name);
 }
 abstract::ShapePtr LinSpaceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
@@ -72,21 +71,16 @@ abstract::ShapePtr LinSpaceInferShape(const PrimitivePtr &primitive, const std::
   CheckAndConvertUtils::CheckValue<size_t>("dimension of 'start'", start_dims, kEqual, "dimension of 'stop'", stop_dims,
                                            prim_name);
 
-  std::stringstream start_ss, end_ss;
   for (size_t i = 0; i < start_dims; ++i) {
-    start_ss.clear();
-    end_ss.clear();
-    start_ss << "the " << std::to_string(i) << " th dimension of 'start'";
-    end_ss << "the " << std::to_string(i) << " th dimension of 'stop'";
-    CheckAndConvertUtils::CheckValue<int64_t>(start_ss.str(), start_shape[i], kEqual, end_ss.str(), stop_shape[i],
-                                              prim_name);
+    CheckAndConvertUtils::CheckValue<int64_t>(std::to_string(i) + "th dimension of 'start'", start_shape[i], kEqual,
+                                              std::to_string(i) + "th dimension of 'stop'", stop_shape[i], prim_name);
   }
 
   // Checked in LinSpaceInferType, num is a Scalar
   const auto num_value = input_args[kInputIndex2]->BuildValue();
   const int64_t num = num_value->cast<Int64ImmPtr>()->value();
 
-  CheckAndConvertUtils::CheckValue<int64_t>("num", num, kGreaterEqual, 0, prim_name);
+  CheckAndConvertUtils::CheckValue<int64_t>("num", num, kGreaterThan, 0, prim_name);
 
   ShapeVector out_shape(start_shape.begin(), start_shape.end());
   out_shape.push_back(num);

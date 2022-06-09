@@ -283,6 +283,30 @@ abstract::AbstractBasePtr MSANFModelParser::GetNodeAbstractFromAttrProtoWithType
       const mind_ir::TensorProto &attr_tensor = attr_proto.tensors(0);
       return GetAbsTensorFromTensorProto(attr_tensor);
     }
+    case mind_ir::AttributeProto_AttributeType_CSR_TENSOR: {
+      std::vector<abstract::AbstractBasePtr> vec;
+      for (int i = 0; i < attr_proto.values_size(); ++i) {
+        auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto.values(i));
+        if (abs == nullptr) {
+          MS_LOG(WARNING) << "Failed to get the CSRTensor's abstract from AttrProto. " << attr_proto.DebugString();
+          return nullptr;
+        }
+        (void)vec.emplace_back(abs);
+      }
+      return std::make_shared<abstract::AbstractCSRTensor>(vec);
+    }
+    case mind_ir::AttributeProto_AttributeType_COO_TENSOR: {
+      std::vector<abstract::AbstractBasePtr> vec;
+      for (int i = 0; i < attr_proto.values_size(); ++i) {
+        auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto.values(i));
+        if (abs == nullptr) {
+          MS_LOG(WARNING) << "Failed to get the COOTensor's abstract from AttrProto. " << attr_proto.DebugString();
+          return nullptr;
+        }
+        (void)vec.emplace_back(abs);
+      }
+      return std::make_shared<abstract::AbstractCOOTensor>(vec);
+    }
     case mind_ir::AttributeProto_AttributeType_TUPLE: {
       std::vector<abstract::AbstractBasePtr> vec;
       for (int i = 0; i < attr_proto.values_size(); ++i) {
@@ -349,15 +373,8 @@ bool MSANFModelParser::SetNodeAbstractFromAttrProto(const mind_ir::AttributeProt
 }
 
 void MSANFModelParser::SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &node_proto, const CNodePtr &cnode_ptr) {
-  auto prim = GetCNodePrimitive(cnode_ptr);
-  auto prim_to_add_attr = prim;
+  auto prim_to_add_attr = GetCNodePrimitiveWithoutDoSignature(cnode_ptr);
   if (prim_to_add_attr != nullptr) {
-    if (prim->isa<prim::DoSignaturePrimitive>()) {
-      auto func = prim->cast<prim::DoSignaturePrimitivePtr>()->function();
-      if (func != nullptr && func->isa<Primitive>()) {
-        prim_to_add_attr = func->cast<PrimitivePtr>();
-      }
-    }
     prim_to_add_attr->set_attr("is_load", MakeValue(true));
   }
   for (int i = 0; i < node_proto.attribute_size(); ++i) {
@@ -369,7 +386,8 @@ void MSANFModelParser::SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &nod
         continue;
       }
       if (prim_to_add_attr != nullptr && !GetAttrValueForCNode(prim_to_add_attr, attr_proto)) {
-        MS_LOG(ERROR) << "Parse prim: " << prim->ToString() << " attributes error: " << attr_proto.DebugString();
+        MS_LOG(ERROR) << "Parse prim: " << prim_to_add_attr->ToString()
+                      << ", attributes error: " << attr_proto.DebugString();
       }
     } else {
       // ref_attr_name is removed in newer versions.
@@ -378,7 +396,8 @@ void MSANFModelParser::SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &nod
         continue;
       }
       if (prim_to_add_attr != nullptr && !SetPrimitiveAttrWithType(prim_to_add_attr, attr_proto)) {
-        MS_LOG(ERROR) << "Parse prim: " << prim->ToString() << " attributes error: " << attr_proto.DebugString();
+        MS_LOG(ERROR) << "Parse prim: " << prim_to_add_attr->ToString()
+                      << ", attributes error: " << attr_proto.DebugString();
       }
     }
   }
@@ -1488,7 +1507,7 @@ bool MSANFModelParser::MSANFParseModelConfigureInfo(const mind_ir::ModelProto &m
 
 bool MSANFModelParser::SetValueForTopGraphParameter(const FuncGraphPtr &topGraph,
                                                     const std::map<std::string, ValuePtr> &weights) {
-  size_t hyper_param_count = 0;
+  size_t fv_param_count = 0;
   auto parameters = topGraph->parameters();
   for (int i = parameters.size() - 1; i >= 0; --i) {
     size_t index = IntToSize(i);
@@ -1512,9 +1531,9 @@ bool MSANFModelParser::SetValueForTopGraphParameter(const FuncGraphPtr &topGraph
       return false;
     }
     parameter->set_default_param(weights_iter->second);
-    hyper_param_count++;
+    fv_param_count++;
   }
-  topGraph->set_hyper_param_count(hyper_param_count);
+  topGraph->set_fv_param_count(fv_param_count);
   return true;
 }
 
@@ -1666,17 +1685,11 @@ bool MSANFModelParser::BuildPrimitiveNode(const mind_ir::PrimitiveProto &primiti
       prim->set_instance_name(prim_type);
     }
   }
-  prim->set_attr("is_load", MakeValue(true));
 
   // Set primitive attributes
-  auto prim_to_add_attr = prim;
-  if (prim->isa<prim::DoSignaturePrimitive>()) {
-    auto func = prim->cast<prim::DoSignaturePrimitivePtr>()->function();
-    if (func != nullptr && func->isa<Primitive>()) {
-      prim_to_add_attr = func->cast<PrimitivePtr>();
-    }
-    prim_to_add_attr->set_attr("is_load", MakeValue(true));
-  }
+  auto prim_to_add_attr = GetValueWithoutDoSignature(prim)->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(prim_to_add_attr);
+  prim_to_add_attr->set_attr("is_load", MakeValue(true));
   for (int i = 0; i < primitive_proto.attribute_size(); ++i) {
     const mind_ir::AttributeProto &attr_proto = primitive_proto.attribute(i);
     if (!SetPrimitiveAttrWithType(prim_to_add_attr, attr_proto)) {

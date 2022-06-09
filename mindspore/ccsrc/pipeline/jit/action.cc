@@ -47,13 +47,12 @@
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/py_pass_manager.h"
-#include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #include "debug/data_dump/dump_json_parser.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
@@ -538,24 +537,6 @@ bool InferenceOptPrepareAction(const ResourcePtr &resource) {
   return InferenceOptPreparePass(resource);
 }
 
-bool EliminateUnusedParameterAction(const ResourcePtr &resource) {
-  static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") != "0");
-  static const auto transform_for_half_unroll_call = (common::GetEnv("MS_DEV_FOR_HALF_UNROLL") == "1");
-  if (!transform_tail_call_to_parallel_call && !transform_for_half_unroll_call) {
-    return true;
-  }
-  MS_EXCEPTION_IF_NULL(resource);
-  FuncGraphPtr func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto parameter_eliminator = opt::irpass::ParameterEliminator();
-  if (transform_for_half_unroll_call) {
-    parameter_eliminator.set_eliminate_only_returned_parameter(true);
-  }
-  bool changed = parameter_eliminator(func_graph, nullptr);
-  MS_LOG(DEBUG) << "Eliminate parameter, changed: " << changed;
-  return true;
-}
-
 namespace {
 abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
@@ -667,7 +648,7 @@ bool OptInlineAction(const ResourcePtr &resource) {
 bool GeOptimizeAction(const ResourcePtr &resource) { return OptimizeAction(resource, kGePasses); }
 
 bool VmOptimizeAction(const ResourcePtr &resource) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
   if (ps::PSContext::instance()->is_ps_mode()) {
     (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
   }
@@ -1093,7 +1074,7 @@ bool ExecuteAction(const ResourcePtr &resource) {
   return true;
 }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
 bool StartPSWorkerAction(const ResourcePtr &) {
   ps::Worker::GetInstance().Run();
   return true;
@@ -1426,8 +1407,6 @@ static std::vector<ActionItem> CommonPipeline() {
   }
 
   (void)actions.emplace_back(std::make_pair("inference_opt_prepare", InferenceOptPrepareAction));
-  // Eliminate unused parameters before renormalize.
-  (void)actions.emplace_back(std::make_pair("elininate_unused_parameter", EliminateUnusedParameterAction));
   // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
   // Auto-monad for side-effects handling.
@@ -1479,7 +1458,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
   (void)actions.emplace_back(std::make_pair("distribtued_split", DistributedSplitAction));
   if (ps::PSContext::instance()->is_worker()) {
     if (distributed::cluster::ClusterContext::instance()->initialized()) {
@@ -1521,7 +1500,7 @@ std::vector<ActionItem> MindIRPipeline() {
   return actions;
 }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
 std::vector<ActionItem> ServerPipeline(const ResourcePtr &resource) {
   if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
     return {std::make_pair("server", StartServerAction)};

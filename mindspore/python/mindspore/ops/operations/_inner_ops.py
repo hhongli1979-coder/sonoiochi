@@ -15,6 +15,7 @@
 
 """Inner operators."""
 from types import FunctionType, MethodType
+from collections.abc import Iterable
 import numpy as np
 
 from mindspore.common import Tensor
@@ -718,8 +719,8 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
+          >>> import mindspore as ms
           >>> import mindspore.nn as nn
-          >>> from mindspore import set_context, GRAPH_MODE
           >>> from mindspore.ops.operations import _inner_ops as inner
           >>> from mindspore.ops import operations as P
           >>> class TestDynamicShapeReshapeNet(nn.Cell):
@@ -733,7 +734,7 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         reshaped_input = self.reshape(input, new_shape)
           >>>
-          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicShapeReshapeNet()
@@ -766,10 +767,10 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
+          >>> import mindspore as ms
           >>> import mindspore.nn as nn
           >>> from mindspore.ops.operations import _inner_ops as inner
           >>> from mindspore.ops import operations as P
-          >>> from mindspore import set_context, GRAPH_MODE
           >>> class AssertDynamicShapeNet(nn.Cell):
           >>>     def __init__(self):
           >>>         super(AssertDynamicShapeNet, self).__init__()
@@ -780,7 +781,7 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         self.error_on_dynamic_shape_input(dynamic_shape_input)
           >>>
-          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0])
           >>> net = TestDynamicShapeReshapeNet()
           >>> output = net(input, new_shape)
@@ -1779,12 +1780,11 @@ class CellBackwardHook(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore
+        >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> from mindspore import set_context, PYNATIVE_MODE
         >>> from mindspore.ops import GradOperation
         >>> from mindspore.ops.operations import _inner_ops as inner
-        >>> set_context(mode=PYNATIVE_MODE)
+        >>> ms.set_context(mode=ms.PYNATIVE_MODE)
         >>> def hook_fn(grad):
         ...     print(grad)
         ...
@@ -1982,12 +1982,12 @@ class KMeansCentroids(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.common.dtype as mstype
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor
         >>> from mindspore.ops import operations as P
-        >>> from mindspore import set_context, GRAPH_MODE
-        >>> set_context(mode=GRAPH_MODE, device_target="Ascend")
+        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
 
         >>> class Net(nn.Cell):
         >>>    def __init__(self):
@@ -2039,3 +2039,77 @@ class KMeansCentroids(PrimitiveWithInfer):
         k = y_shape[0]
         em_size = x_shape[1]
         return (k, em_size), (k, 1), (1)
+
+
+class ClipByNorm(PrimitiveWithInfer):
+    r"""
+    Clips tensor values to a maximum :math:`L_2`-norm.
+
+    Note:
+        The output tensor of this operator remains the same with input tensor if the :math:`L_2`-norm of the input
+        tensor is not greater than the argument `clip_norm`. Otherwise the output tensor will be normalized as:
+
+        .. math::
+            \text{output}(X) = \frac{\text{clip_norm} * X}{L_2(X)},
+
+        where :math:`L_2(X)` is the :math:`L_2`-norm of :math:`X`.
+
+    Args:
+        axis (Union[None, int, tuple(int), list(int)]): Compute the `L_2`-norm along the specific dimension.
+                                                       Default: None, all dimensions to calculate.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape N-D. The type must be float16 or float32.
+        - **clip_norm** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`.
+          Or a Tensor which shape can be broadcast to the shape of `x`. The type must be float16 or float32.
+
+    Outputs:
+        Tensor, clipped Tensor with the same shape as the `x`, whose type is float32.
+
+    Raises:
+        TypeError: If `axis` is not one of None, int, tuple(int) and list(int).
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `clip_norm` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations import _inner_ops as inner
+        >>> clip_by_norm = inner.ClipByNorm()
+        >>> x = Tensor(np.random.randint(0, 10, [4, 16]), mindspore.float32)
+        >>> clip_norm = Tensor(np.array([100]).astype(np.float32))
+        >>> output = clip_by_norm(x, clip_norm)
+        >>> print(output.shape)
+        (4, 16)
+    """
+
+    @prim_attr_register
+    def __init__(self, axis=None):
+        """Initialize ClipByNorm"""
+        self.axis = () if axis is None else axis
+        validator.check_value_type('axis', self.axis, [int, tuple, list], self.name)
+        axis_check = self.axis if isinstance(self.axis, Iterable) else (self.axis,)
+        for i, value in enumerate(axis_check):
+            validator.check_value_type('axis[%d]' % i, value, [int], self.name)
+        self.init_attrs['axis'] = self.axis
+        self.add_prim_attr('axis', self.axis)
+        self.init_prim_io_names(inputs=['x', 'clip_norm'], outputs=['output'])
+
+    def infer_shape(self, x_shape, clip_norm_shape):
+        """Infer shape for ClipByNorm"""
+        x_dim = len(x_shape)
+        axis = self.axis if isinstance(self.axis, Iterable) else (self.axis,)
+        for _, value in enumerate(axis):
+            validator.check_int_range(value, -x_dim, x_dim, Rel.INC_LEFT, 'axis', self.name)
+        return x_shape
+
+    def infer_dtype(self, x_type, clip_norm_type):
+        """Infer data type for ClipByNorm"""
+        validator.check_tensor_dtype_valid("x_type", x_type, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("clip_norm_type", clip_norm_type,
+                                           [mstype.float16, mstype.float32], self.name)
+        return mstype.float32

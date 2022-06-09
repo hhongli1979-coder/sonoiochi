@@ -49,11 +49,12 @@
 #include "common/graph_kernel/uss_atomic_add.h"
 #include "backend/common/pass/getitem_tuple.h"
 #include "common/graph_kernel/core/graph_kernel_pass_manager.h"
-#include "common/graph_kernel/transform_op_optimizer.h"
+#include "common/graph_kernel/core/transform_op_optimizer.h"
 #include "common/graph_kernel/rewrite_output_shape.h"
 #include "common/graph_kernel/graph_kernel_recompute.h"
 #include "common/graph_kernel/reduce_fake_out_mem.h"
 #include "common/graph_kernel/depend_elimination.h"
+#include "common/graph_kernel/tensor_inplace.h"
 #include "common/graph_kernel/floatstatus_addn_fusion.h"
 #include "common/graph_kernel/parallel_optimizer.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
@@ -87,7 +88,7 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   pm->Add(std::make_shared<SpreadUpdateState>(), OptLevel_1);
 
   // Parallel optimizer by UpdateState reorganization
-  pm->Add(std::make_shared<ParallelOptimizer>(), OptLevel_2);
+  pm->Add(std::make_shared<ParallelOptimizer>(PARALLEL_OPS_LIMIT), OptLevel_2);
 
   // Eliminate the common nodes that generated in SpreadUpdateState
   pm->Add(std::make_shared<GraphKernelCSE>(), OptLevel_1);
@@ -136,8 +137,7 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
   pm->Add(std::make_shared<GraphKernelCSE>(), OptLevel_2);
 
   // Eliminate unnecessary transform ops
-  auto level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_trans_op_optimize);
-  pm->Add(std::make_shared<TransformOpOptimizer>(), level, is_gpu);
+  pm->Add(std::make_shared<TransformOpOptimizer>(), OptLevel_2, is_gpu || is_cpu);
   return pm;
 }
 
@@ -183,6 +183,10 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   auto level_low_precision = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_low_precision);
   pm->Add(std::make_shared<DecreaseTransferPrecision>(), level_low_precision);
   pm->Add(std::make_shared<DecreaseComputePrecision>(), level_low_precision, is_ascend);
+
+  // Optimize memory
+  auto memory_optimize_level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_auto_tensor_inplace);
+  pm->Add(std::make_shared<TensorInplace>(), memory_optimize_level);
 
   // Enable tsa and uss
   pm->Add(std::make_shared<TsaAtomicAddToFirstTensor>(), OptLevel_1, is_gpu);

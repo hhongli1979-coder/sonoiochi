@@ -21,11 +21,35 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_broadcast():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+
+    shape = (4, 5, 2, 3, 4, 5, 6)
+    x_np = np.random.rand(2, 3, 1, 5, 1).astype(np.float32)
+    output = P.BroadcastTo(shape)(Tensor(x_np))
+    expect = np.broadcast_to(x_np, shape)
+    assert np.allclose(output.asnumpy(), expect)
+
+    shape = (3, 5, 7, 4, 5, 6)
+    x_np = np.arange(20).reshape((4, 5, 1)).astype(np.int32)
+    output = P.BroadcastTo(shape)(Tensor(x_np))
+    expect = np.broadcast_to(x_np, shape)
+    assert np.allclose(output.asnumpy(), expect)
+
+    shape = (8, 5, 7, 4, 5, 6)
+    x_np = np.arange(24).reshape((1, 4, 1, 6)).astype(np.bool)
+    output = P.BroadcastTo(shape)(Tensor(x_np))
+    expect = np.broadcast_to(x_np, shape)
+    assert np.allclose(output.asnumpy(), expect)
+
+    shape = (3, 4, 5, 2, 3, 4, 5, 7)
+    x_np = np.random.rand(2, 3, 1, 5, 1).astype(np.float16)
+    output = P.BroadcastTo(shape)(Tensor(x_np))
+    expect = np.broadcast_to(x_np, shape)
+    assert np.allclose(output.asnumpy(), expect)
 
     shape = (3, 4, 5, 6)
     x_np = np.random.rand(3, 1, 5, 1).astype(np.float32)
@@ -45,7 +69,7 @@ def test_broadcast():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_broadcast_dyn_init():

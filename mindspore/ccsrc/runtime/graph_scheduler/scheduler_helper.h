@@ -71,10 +71,18 @@ class SchedulerHelper {
   // Fuse the data arrows to batch data arrow for the same destination actor.
   static void FuseDataArrowsToBatchDataArrow(AbstractActor *const actor);
 
+  // The interface of fusing the actors to a fusion actor.
+  static void AddDependency(AbstractActor *const actor, const AbstractActor *dependent_actor);
+  static bool CheckDependency(const std::vector<AbstractActorPtr> &output_actors);
+  static FusionActorPtr BuildFusionActor(const std::vector<AbstractActorPtr> &actors);
+  static void AddArrowForFusionActor(FusionActor *fusion_actor);
+
   // Check whether the actor set is valid.
   static void CheckActorValid(const ActorSet *actor_set);
 
   static void DumpActorSet(const ActorSet *actor_set, std::ofstream &ofs);
+
+  static size_t fusion_actor_index_;
 };
 }  // namespace runtime
 }  // namespace mindspore

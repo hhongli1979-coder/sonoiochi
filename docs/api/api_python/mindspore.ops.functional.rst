@@ -44,7 +44,9 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.adaptive_avgpool2d
     mindspore.ops.pdist
+    mindspore.ops.deformable_conv2d
 
 激活函数
 ^^^^^^^^^^
@@ -56,7 +58,20 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
 
     mindspore.ops.fast_gelu
     mindspore.ops.hardshrink
+    mindspore.ops.hardswish
+    mindspore.ops.padding
     mindspore.ops.tanh
+
+损失函数
+^^^^^^^^^^
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.cross_entropy
+    mindspore.ops.nll_loss
 
 数学运算算子
 ----------------
@@ -105,6 +120,10 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
+    mindspore.ops.inplace_add
+    mindspore.ops.inplace_sub
+    mindspore.ops.inplace_update
+    mindspore.ops.inv
     mindspore.ops.invert
     mindspore.ops.lerp
     mindspore.ops.log
@@ -168,6 +187,7 @@ Reduction算子
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.logsumexp
     mindspore.ops.lp_norm
 
 .. list-table::
@@ -198,6 +218,7 @@ Reduction算子
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
+    mindspore.ops.intopk
     mindspore.ops.isfinite
     mindspore.ops.isnan
     mindspore.ops.le
@@ -240,6 +261,7 @@ Reduction算子
     mindspore.ops.matmul
     mindspore.ops.cdist
     mindspore.ops.ger
+    mindspore.ops.renorm
 
 Tensor操作算子
 ----------------
@@ -279,24 +301,30 @@ Array操作
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.broadcast_to
     mindspore.ops.adaptive_max_pool2d
     mindspore.ops.diag
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
+    mindspore.ops.masked_fill
     mindspore.ops.masked_select
+    mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
     mindspore.ops.meshgrid
     mindspore.ops.nonzero
     mindspore.ops.one_hot
+    mindspore.ops.padding
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.reshape
+    mindspore.ops.flatten
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.shape
     mindspore.ops.size
+    mindspore.ops.gumbel_softmax
     mindspore.ops.space_to_batch_nd
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_min
@@ -360,10 +388,14 @@ Parameter操作算子
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
     mindspore.ops.scatter_nd_add
+    mindspore.ops.scatter_nd_max
+    mindspore.ops.scatter_nd_mul
     mindspore.ops.scatter_nd_sub
+    mindspore.ops.scatter_update
 
 .. list-table::
    :widths: 50 50
@@ -373,8 +405,6 @@ Parameter操作算子
      - Description
    * - mindspore.ops.scatter_nd_update
      - Refer to :class:`mindspore.ops.ScatterNdUpdate`.
-   * - mindspore.ops.scatter_update
-     - Refer to :class:`mindspore.ops.ScatterUpdate`.
 
 调试算子
 ----------------
@@ -471,7 +501,6 @@ Parameter操作算子
     mindspore.ops.batch_dot
     mindspore.ops.clip_by_global_norm
     mindspore.ops.clip_by_value
-    mindspore.ops.clip_by_norm
     mindspore.ops.core
     mindspore.ops.count_nonzero
     mindspore.ops.cummin

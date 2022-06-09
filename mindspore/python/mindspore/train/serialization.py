@@ -189,6 +189,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
     else:
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
 
+
 def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
     """Execute the process of saving checkpoint into file."""
     try:
@@ -234,7 +235,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                         cipher_data += _encrypt(plain_data, len(plain_data), enc_key, len(enc_key), enc_mode)
                     f.write(cipher_data)
 
-        os.chmod(ckpt_file_name, stat.S_IRUSR)
+                os.chmod(ckpt_file_name, stat.S_IRUSR)
 
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
@@ -285,10 +286,10 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                    and `async_save` are not bool type. If the parameter ckpt_file_name is not string type.
 
     Examples:
-        >>> from mindspore import save_checkpoint
+        >>> import mindspore as ms
         >>>
         >>> net = Net()
-        >>> save_checkpoint(net, "lenet.ckpt")
+        >>> ms.save_checkpoint(net, "lenet.ckpt")
     """
     ckpt_file_name = _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name)
     integrated_save = Validator.check_bool(integrated_save)
@@ -398,13 +399,14 @@ def load(file_name, **kwargs):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor, export, load
+        >>> from mindspore import Tensor
         >>>
         >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input_tensor = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
-        >>> export(net, input_tensor, file_name="net", file_format="MINDIR")
-        >>> graph = load("net.mindir")
+        >>> ms.export(net, input_tensor, file_name="net", file_format="MINDIR")
+        >>> graph = ms.load("net.mindir")
         >>> net = nn.GraphCell(graph)
         >>> output = net(input_tensor)
         >>> print(output)
@@ -425,8 +427,8 @@ def load(file_name, **kwargs):
 
     logger.info("Execute the process of loading mindir.")
     if 'dec_key' in kwargs.keys():
-        dec_key = Validator.check_isinstance('dec_key', kwargs['dec_key'], bytes)
-        dec_mode = 'AES-GCM'
+        dec_key = Validator.check_isinstance('dec_key', kwargs.get('dec_key'), bytes)
+        dec_mode = "AES-GCM"
         if 'dec_mode' in kwargs.keys():
             dec_mode = Validator.check_isinstance('dec_mode', kwargs.get('dec_mode'), str)
         graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode)
@@ -479,10 +481,10 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         TypeError: The type of `specify_prefix` or `filter_prefix` is incorrect.
 
     Examples:
-        >>> from mindspore import load_checkpoint
+        >>> import mindspore as ms
         >>>
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
-        >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1", specify_prefix="conv", )
+        >>> param_dict = ms.load_checkpoint(ckpt_file_name, filter_prefix="conv1", specify_prefix="conv", )
         >>> print(param_dict["conv2.weight"])
         Parameter (name=conv2.weight, shape=(16, 6, 5, 5), dtype=Float32, requires_grad=True)
     """
@@ -533,8 +535,8 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                          "failed to load the checkpoint file {}.".format(ckpt_file_name))
 
     if not parameter_dict:
-        raise ValueError(f"The loaded parameter dict is empty after filtering, please check whether "
-                         f"'filter_prefix' was set to filter out all parameters.")
+        raise ValueError(f"The loaded parameter dict is empty after filter or specify, please check whether "
+                         f"'filter_prefix' or 'specify_prefix' are set correctly.")
 
     if net is not None:
         load_param_into_net(net, parameter_dict, strict_load)
@@ -571,7 +573,7 @@ def _check_prefix(prefix):
         prefix = (prefix,)
     if not prefix:
         raise ValueError("For 'load_checkpoint', the argument 'specify_prefix' or 'filter_prefix' can't be empty when"
-                         " 'filter_prefix' is list or tuple.")
+                         " 'specify_prefix' or 'filter_prefix' is list or tuple.")
     for index, pre in enumerate(prefix):
         if not isinstance(pre, str):
             raise TypeError("For 'load_checkpoint', when 'specify_prefix' or 'filter_prefix' is list or tuple, "
@@ -644,12 +646,12 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
 
     Examples:
-        >>> from mindspore import load_checkpoint, load_param_into_net
+        >>> import mindspore as ms
         >>>
         >>> net = Net()
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
-        >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
-        >>> param_not_load = load_param_into_net(net, param_dict)
+        >>> param_dict = ms.load_checkpoint(ckpt_file_name, filter_prefix="conv1")
+        >>> param_not_load = ms.load_param_into_net(net, param_dict)
         >>> print(param_not_load)
         ['conv1.weight']
     """
@@ -861,12 +863,13 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
               Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
 
     Examples:
+        >>> import mindspore as ms
         >>> import numpy as np
-        >>> from mindspore import export, Tensor
+        >>> from mindspore import Tensor
         >>>
         >>> net = LeNet()
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
-        >>> export(net, input_tensor, file_name='lenet', file_format='MINDIR')
+        >>> ms.export(net, input_tensor, file_name='lenet', file_format='MINDIR')
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     if check_input_dataset(*inputs, dataset_type=mindspore.dataset.Dataset):
@@ -890,14 +893,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     file_name = os.path.realpath(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
-        if file_format != 'MINDIR':
-            raise ValueError(f"For 'export', 'enc_key' can be passed in only when 'file_format' == 'MINDIR',"
-                             f" but got 'file_format' {file_format}.")
-
-        enc_key = Validator.check_isinstance('enc_key', kwargs['enc_key'], bytes)
-        enc_mode = 'AES-GCM'
-        if 'enc_mode' in kwargs.keys():
-            enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
+        enc_key, enc_mode = _check_key_mode_type(file_format, **kwargs)
         dataset = kwargs.get('dataset')
         _export(net, file_name, file_format, *inputs, enc_key=enc_key, enc_mode=enc_mode, dataset=dataset)
     else:
@@ -924,37 +920,72 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
         net.set_train(mode=False)
 
     if file_format == 'AIR':
-        phase_name = 'export.air'
-        graph_id, _ = _executor.compile(net, *inputs, phase=phase_name)
-        if not file_name.endswith('.air'):
-            file_name += ".air"
-        if os.path.exists(file_name):
-            os.chmod(file_name, stat.S_IWUSR)
-        if "/" in file_name:
-            real_path = os.path.realpath(file_name[:file_name.rfind("/")])
-            os.makedirs(real_path, exist_ok=True)
-        _executor.export(file_name, graph_id)
-        os.chmod(file_name, stat.S_IRUSR)
+        _save_air(net, file_name, *inputs, **kwargs)
     elif file_format == 'ONNX':
-        total_size = _calculation_net_size(net)
-        if total_size > PROTO_LIMIT_SIZE:
-            raise RuntimeError('Export onnx model failed. Network size is: {}G, it exceeded the protobuf: {}G limit.'
-                               .format(total_size / 1024 / 1024, PROTO_LIMIT_SIZE / 1024 / 1024))
-        phase_name = 'export.onnx'
-        graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
-        onnx_stream = _executor._get_func_graph_proto(net, graph_id)
-        if not file_name.endswith('.onnx'):
-            file_name += ".onnx"
-        if os.path.exists(file_name):
-            os.chmod(file_name, stat.S_IWUSR)
-        with open(file_name, 'wb') as f:
-            f.write(onnx_stream)
-            os.chmod(file_name, stat.S_IRUSR)
+        _save_onnx(net, file_name, *inputs, **kwargs)
     elif file_format == 'MINDIR':
         _save_mindir(net, file_name, *inputs, **kwargs)
 
     if is_dump_onnx_in_training:
         net.set_train(mode=True)
+
+
+def _check_key_mode_type(file_format, **kwargs):
+    """check enc_key and enc_mode are valid"""
+    enc_key = Validator.check_isinstance('enc_key', kwargs.get('enc_key'), bytes)
+    enc_mode = kwargs.get('enc_mode')
+
+    if file_format in ('AIR', 'ONNX'):
+        if callable(enc_mode):
+            return enc_key, enc_mode
+        enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
+        raise RuntimeError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
+
+    enc_mode = 'AES-GCM'
+    if 'enc_mode' in kwargs.keys():
+        enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
+    if enc_mode in ('AES-CBC', 'AES-GCM'):
+        return enc_key, enc_mode
+    raise RuntimeError(f"MindIR only support AES-GCM/AES-CBC encryption, but got {enc_mode}")
+
+
+def _save_air(net, file_name, *inputs, **kwargs):
+    """Save AIR format file."""
+    phase_name = 'export.air'
+    graph_id, _ = _executor.compile(net, *inputs, phase=phase_name)
+    if not file_name.endswith('.air'):
+        file_name += ".air"
+    if os.path.exists(file_name):
+        os.chmod(file_name, stat.S_IWUSR)
+    if "/" in file_name:
+        real_path = os.path.realpath(file_name[:file_name.rfind("/")])
+        os.makedirs(real_path, exist_ok=True)
+    if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
+        _executor.export(file_name, graph_id, enc_key=kwargs.get('enc_key'), encrypt_func=kwargs.get('enc_mode'))
+    else:
+        _executor.export(file_name, graph_id)
+    os.chmod(file_name, stat.S_IRUSR)
+
+
+def _save_onnx(net, file_name, *inputs, **kwargs):
+    """Save ONNX format file."""
+    total_size = _calculation_net_size(net)
+    if total_size > PROTO_LIMIT_SIZE:
+        raise RuntimeError('Export onnx model failed. Network size is: {}G, it exceeded the protobuf: {}G limit.'
+                           .format(total_size / 1024 / 1024, PROTO_LIMIT_SIZE / 1024 / 1024))
+    phase_name = 'export.onnx'
+    graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
+    onnx_stream = _executor._get_func_graph_proto(net, graph_id)
+    if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
+        enc_mode = kwargs.get('enc_mode')
+        onnx_stream = enc_mode(onnx_stream, kwargs.get('enc_key'))
+    if not file_name.endswith('.onnx'):
+        file_name += ".onnx"
+    if os.path.exists(file_name):
+        os.chmod(file_name, stat.S_IWUSR)
+    with open(file_name, 'wb') as f:
+        f.write(onnx_stream)
+        os.chmod(file_name, stat.S_IRUSR)
 
 
 def _generate_front_info_for_param_data_file(is_encrypt, kwargs):
@@ -963,8 +994,8 @@ def _generate_front_info_for_param_data_file(is_encrypt, kwargs):
     front_info += check_code.to_bytes(1, byteorder=sys.byteorder)
     front_info += bytes(63)
     if is_encrypt():
-        front_info = _encrypt(front_info, len(front_info), kwargs['enc_key'],
-                              len(kwargs['enc_key']), kwargs['enc_mode'])
+        front_info = _encrypt(front_info, len(front_info), kwargs.get('enc_key'),
+                              len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
     return front_info
 
 
@@ -1047,7 +1078,6 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
                                       len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
             f.write(write_data)
 
-        # save graph
         graph_file_name = os.path.join(dirname, file_prefix + "_graph.mindir")
         if os.path.exists(graph_file_name):
             os.chmod(graph_file_name, stat.S_IWUSR)
@@ -1056,8 +1086,7 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
             model_string = model.SerializeToString()
             if is_encrypt():
                 model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
-                                        len(kwargs.get('enc_key')),
-                                        kwargs.get('enc_mode'))
+                                        len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
             model_file.write(model_string)
             os.chmod(graph_file_name, stat.S_IRUSR)
 
@@ -1118,8 +1147,8 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
         os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
         model_string = model.SerializeToString()
         if is_encrypt():
-            model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'), len(kwargs.get('enc_key')),
-                                    kwargs.get('enc_mode'))
+            model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
+                                    len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
         f.write(model_string)
         os.chmod(file_name, stat.S_IRUSR)
 
@@ -1231,10 +1260,11 @@ def parse_print(print_file_name):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.ops as ops
         >>> from mindspore import nn
-        >>> from mindspore import Tensor, set_context, GRAPH_MODE
-        >>> set_context(mode=GRAPH_MODE, print_file_path='log.data')
+        >>> from mindspore import Tensor
+        >>> ms.set_context(mode=ms.GRAPH_MODE, print_file_path='log.data')
         >>> class PrintInputTensor(nn.Cell):
         ...         def __init__(self):
         ...             super().__init__()
@@ -1508,7 +1538,8 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, merge_sliced_parameter, Parameter
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor, Parameter
         >>>
         >>> sliced_parameters = [
         ...                      Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])),
@@ -1519,7 +1550,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
         ...                                "network.embedding_table"),
         ...                      Parameter(Tensor(np.array([0.00084451, 0.00089960, -0.00010431])),
         ...                                "network.embedding_table")]
-        >>> merged_parameter = merge_sliced_parameter(sliced_parameters)
+        >>> merged_parameter = ms.merge_sliced_parameter(sliced_parameters)
         >>> print(merged_parameter)
         Parameter (name=network.embedding_table, shape=(12,), dtype=Float64, requires_grad=True)
     """

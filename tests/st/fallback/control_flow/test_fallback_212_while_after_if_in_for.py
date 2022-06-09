@@ -52,7 +52,7 @@ def test_while_after_if_in_for_tensor():
     assert res == 73
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -81,30 +81,6 @@ def test_while_after_if_in_for_tensor_2():
     res_x, res_y = control_flow_while_after_if_in_for()
     assert res_x == 3
     assert res_y == 5
-
-
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_while_after_if_in_for_numpy():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-    @ms_function
-    def control_flow_while_after_if_in_for():
-        x = np.array([1])
-        y = np.array([10])
-        for _ in range(3):
-            z = Tensor([-2])
-            if Tensor(x) < z:
-                y = 0
-            else:
-                x = y - x
-        while Tensor(y[0]) > Tensor(x[0]):
-            y -= x
-        return Tensor(y)
-    res = control_flow_while_after_if_in_for()
-    assert res == 1
 
 
 @pytest.mark.skip(reason='Not support graph fallback feature yet')

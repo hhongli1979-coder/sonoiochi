@@ -3,7 +3,7 @@
 
 .. py:class:: mindspore.ops.Xlogy
 
-    计算第一个输入Tensor乘以第二个输入Tensor的对数。当`x`为零时，则返回零。
+    计算第一个输入Tensor乘以第二个输入Tensor的对数。当 `x` 为零时，则返回零。
 
     .. math::
         out_i = x_{i}\ln{y_{i}}
@@ -22,3 +22,5 @@
     **异常：**
 
     - **TypeError** - 如果 `x` 和 `y` 不是数值型、bool或Tensor。
+    - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32或float64。
+    - **ValueError** - 如果 `x` 不能广播到与 `y` 的shape一致。

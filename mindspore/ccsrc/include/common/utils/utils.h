@@ -37,6 +37,7 @@ constexpr auto kSegmentMaxOpName = "SegmentMax";
 constexpr auto kSegmentMinOpName = "SegmentMin";
 constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kConcatOpName = "Concat";
+constexpr auto kListDiffOpName = "ListDiff";
 constexpr auto kUniqueOpName = "Unique";
 constexpr auto kUniqueConsecutiveOpName = "UniqueConsecutive";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
@@ -261,6 +262,7 @@ constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
 constexpr auto kGatherV2OpName = "Gather";
 constexpr auto kPaddingOpName = "Padding";
+constexpr auto kPoolingOpName = "Pooling";
 constexpr auto kAvgPoolOpName = "AvgPool";
 constexpr auto kAvgPoolGradOpName = "AvgPoolGrad";
 constexpr auto kAvgPool3DOpName = "AvgPool3D";
@@ -297,6 +299,7 @@ constexpr auto kReduceMaxOpName = "ReduceMax";
 constexpr auto kReduceMeanOpName = "ReduceMean";
 constexpr auto kReduceAnyOpName = "ReduceAny";
 constexpr auto kReduceAllOpName = "ReduceAll";
+constexpr auto kRenormOpName = "Renorm";
 constexpr auto kFusedWeightScaleApplyMomentum = "FusedWeightScaleApplyMomentum";
 constexpr auto kFusedWeightApplyMomentum = "FusedWeightApplyMomentum";
 constexpr auto kFusedScaleApplyMomentum = "FusedScaleApplyMomentum";
@@ -368,6 +371,7 @@ constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
+constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
 constexpr auto kNonZeroOpName = "NonZero";
 
 // Communication world group
@@ -392,6 +396,7 @@ constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
 constexpr auto kAttrAsync = "async";
 constexpr auto kAttrOffload = "offload";
+constexpr auto kAttrOutIdx = "out_idx";
 constexpr auto kAttrVisited = "visited";
 constexpr auto kAttrReshapePaddingAxis = "reshape_padding_axis";
 constexpr auto kAttrShape = "shape";
@@ -478,6 +483,7 @@ constexpr auto kAttrSplitDim = "split_dim";
 constexpr auto kAttrNumSplit = "num_split";
 constexpr auto kAttrReduction = "reduction";
 constexpr auto kAttrOutputNum = "output_num";
+constexpr auto kAttrOutputSize = "output_size";
 constexpr auto kAttrSizeSplits = "size_splits";
 constexpr auto kAttrOutputDefault = "output_default";
 constexpr auto kAttrPrimitiveTarget = "primitive_target";
@@ -521,6 +527,10 @@ constexpr auto kAttrDilation = "dilation";
 constexpr auto kAttrPadMode = "pad_mode";
 constexpr auto kAttrPad = "pad";
 constexpr auto kAttrPadding = "padding";
+constexpr auto kAttrMode = "mode";
+constexpr auto kAttrWindow = "window";
+constexpr auto kAttrCeilMode = "ceil_mode";
+constexpr auto kAttrGlobalPooling = "global_pooling";
 constexpr auto kAttrNonTask = "non_task";
 constexpr auto kAttrIsGrad = "is_grad";
 constexpr auto kAttrRecompute = "recompute";
@@ -586,9 +596,9 @@ constexpr auto kAttrBlank = "blank";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";
-constexpr auto kFlagGraphCompiled = "graph_compiled";
 constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
+constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
@@ -648,6 +658,12 @@ constexpr auto kSwitchInputSize = 4;
 constexpr auto kSwitchTrueBranchIndex = 2;
 constexpr auto kSwitchFalseBranchIndex = 3;
 constexpr auto kSwitchBranchesNum = 2;
+
+// index define of GridSampler & GridSamplerGrad
+constexpr int kGridSamplerInputNum = 2;
+constexpr int kGridSamplerOutputNum = 1;
+constexpr int kGridSamplerGradInputNum = 3;
+constexpr int kGridSamplerGradOutputNum = 2;
 
 // index define of switch_layer
 constexpr auto kSwitchLayerInputSize = 3;
@@ -808,14 +824,27 @@ const std::set<std::string> kHWSpecialFormatSet = {
 
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
-const std::set<std::string> kComputeDepend = {
-  kUniqueOpName,         kUniqueConsecutiveOpName,   kComputeAccidentalHitsOpName,
-  kSubAndFilterOpName,   kPadAndShiftOpName,         kCTCGreedyDecoderOpName,
-  kDropoutGenMaskOpName, kMaskedSelectOpName,        kDynamicStitchOpName,
-  kGetNextOpName,        kNonMaxSuppressionV3OpName, kCoalesceOpName,
-  kTruncatedNormal,      kNonDeterministicInts,      kFractionalAvgPoolGradOpName,
-  kSegmentMaxOpName,     kSegmentMinOpName,          kSegmentSumOpName,
-  kNonZeroOpName};
+const std::set<std::string> kComputeDepend = {kUniqueOpName,
+                                              kUniqueConsecutiveOpName,
+                                              kComputeAccidentalHitsOpName,
+                                              kSubAndFilterOpName,
+                                              kPadAndShiftOpName,
+                                              kCTCGreedyDecoderOpName,
+                                              kDropoutGenMaskOpName,
+                                              kMaskedSelectOpName,
+                                              kDynamicStitchOpName,
+                                              kGetNextOpName,
+                                              kListDiffOpName,
+                                              kNonMaxSuppressionV3OpName,
+                                              kCoalesceOpName,
+                                              kTruncatedNormal,
+                                              kNonDeterministicInts,
+                                              kFractionalAvgPoolGradOpName,
+                                              kDenseToDenseSetOperation,
+                                              kSegmentMaxOpName,
+                                              kSegmentMinOpName,
+                                              kSegmentSumOpName,
+                                              kNonZeroOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -834,25 +863,13 @@ const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
   kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kReduceSumOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
-  kCastOpName,      kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kTransposeOpName, kReduceSumOpName,
-  kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName, kReduceAllOpName,       kReduceAnyOpName, kConcatOpName};
+  kCastOpName,      kExpandDimsOpName, kReshapeOpName,    kEmbeddingLookupOpName, kTransposeOpName,
+  kReduceSumOpName, kReduceMinOpName,  kReduceMeanOpName, kReduceMaxOpName,       kReduceAllOpName,
+  kReduceAnyOpName, kConcatOpName,     kScatterNdOpName};
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.
 using OutputInputRefMap = std::map<size_t, size_t>;
-
-static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
-  if (access(file_name.c_str(), F_OK) == -1) {
-    return;
-  }
-  try {
-    if (chmod(common::SafeCStr(file_name), mode) != 0) {
-      MS_LOG(WARNING) << "Change file `" << file_name << "` to mode " << std::oct << mode << " fail.";
-    }
-  } catch (std::exception &e) {
-    MS_LOG(WARNING) << "File `" << file_name << "` change mode failed! May be not exist.";
-  }
-}
 
 static inline uint64_t GetCurrentUSec() {
   struct timeval tv;

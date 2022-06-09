@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_CXX_API_KERNEL_EXECUTOR_KERNEL_EXECUTOR_IMPL_H
-#define MINDSPORE_LITE_SRC_CXX_API_KERNEL_EXECUTOR_KERNEL_EXECUTOR_IMPL_H
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_CXX_API_KERNEL_EXECUTOR_KERNEL_EXECUTOR_IMPL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_CXX_API_KERNEL_EXECUTOR_KERNEL_EXECUTOR_IMPL_H_
 
 #include <vector>
 #include <memory>
@@ -40,6 +40,7 @@ class KernelExecutorImpl {
   Status GetOpParameter();
   Status InitInOutTensor(const std::vector<MSTensor> &inputs, const std::vector<MSTensor> &outputs);
   void FreeInOutTensor();
+  bool TensorIsValid(const MSTensor &ms_tensor, const lite::Tensor *lite_tensor);
 
  private:
   const schema::Primitive *primitive_ = nullptr;
@@ -53,4 +54,4 @@ class KernelExecutorImpl {
   int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_CXX_API_KERNEL_EXECUTOR_KERNEL_EXECUTOR_IMPL_H
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_CXX_API_KERNEL_EXECUTOR_KERNEL_EXECUTOR_IMPL_H_

@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_INCLUDE_ERRORCODE_H_
 #define MINDSPORE_LITE_INCLUDE_ERRORCODE_H_
 
-#include "include/lite_utils.h"
+#include <string>
 
 namespace mindspore {
 namespace lite {
@@ -66,7 +66,7 @@ constexpr int RET_INPUT_PARAM_INVALID = -600; /**< Invalid input param by user. 
 /// \param[in] error_code define return status of procedure.
 ///
 /// \return String of errorcode info.
-String GetErrorInfo(STATUS error_code);
+std::string GetErrorInfo(STATUS error_code);
 
 }  // namespace lite
 }  // namespace mindspore

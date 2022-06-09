@@ -162,6 +162,56 @@ bool IsControlArrowExistForCallNode(const AnfNodePtr &node, const AbstractActor 
   const auto &arrows = arrow_iter->second;
   return std::find(arrows.begin(), arrows.end(), to_actor->GetAID()) != arrows.end();
 }
+
+// Check whether the switch node abstract is functional.
+bool IsPartialInput(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &abstract = node->abstract();
+  if (abstract != nullptr) {
+    if (abstract->isa<abstract::AbstractFunction>()) {
+      return true;
+    }
+    return false;
+  }
+
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+
+  // If the abstract is empty and the node is a cnode, check its true branch.
+  const auto &cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+
+  const auto &inputs = cnode->inputs();
+  if (inputs.size() < kSwitchTrueBranchIndex + 1) {
+    MS_LOG(EXCEPTION) << "Invalid switch node:" << node->DebugString();
+  }
+  const auto &branch_node = inputs[kSwitchTrueBranchIndex];
+  MS_EXCEPTION_IF_NULL(branch_node);
+  const auto &branch_abstract = branch_node->abstract();
+  // If abstract is empty, the default is true.
+  if (branch_abstract == nullptr) {
+    MS_LOG(WARNING) << "Failed to get abstract by true branch input of switch node:" << node->DebugString();
+    return true;
+  }
+
+  if (branch_abstract->isa<abstract::AbstractFunction>()) {
+    return true;
+  } else if (branch_abstract->isa<abstract::AbstractTuple>()) {
+    // In switch layer, the true branch input is a make tuple.
+    auto tuple_abstract = branch_abstract->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_abstract);
+    const auto &sub_abstracts = tuple_abstract->elements();
+    if (sub_abstracts.empty() || sub_abstracts[0] == nullptr) {
+      MS_LOG(WARNING) << "Failed to get abstract by true branch input of switch node:" << node->DebugString();
+      return true;
+    }
+    if (sub_abstracts[0]->isa<abstract::AbstractFunction>()) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 ControlActorSetPtr ControlNodeScheduler::Build(const GraphCompilerInfo &graph_compiler_info,
@@ -217,7 +267,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(const GraphCompile
   // the corresponding backend parameter from the map, and insert it into the host data source actor.
   const auto &control_node_parameters = parser->control_node_parameters();
   for (const auto &parameter : control_node_parameters) {
-    if (IsPersistentDeviceTensor(parameter)) {
+    if (IsPersistentDeviceTensor(parameter.first)) {
       continue;
     }
     if (control_node_ds_actor == nullptr) {
@@ -230,20 +280,20 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(const GraphCompile
     }
 
     auto &node_map = control_node_ds_actor->data_node_position_map_;
-    if (node_map.find(parameter) != node_map.end()) {
+    if (node_map.find(parameter.first) != node_map.end()) {
       continue;
     }
     const auto &backend_parameter_with_context =
-      parser->FetchBackendParameterWithContextByFrontParameter({parameter, 0});
+      parser->FetchBackendParameterWithContextByFrontParameter({parameter.first, 0});
     const auto &backend_node = backend_parameter_with_context.first;
     const auto &device_context = backend_parameter_with_context.second;
     MS_EXCEPTION_IF_NULL(backend_node);
     auto iter =
       find(control_node_ds_actor->data_nodes_.begin(), control_node_ds_actor->data_nodes_.end(), backend_node);
     if (iter != control_node_ds_actor->data_nodes_.end()) {
-      (void)node_map.emplace(parameter, iter - control_node_ds_actor->data_nodes_.begin());
+      (void)node_map.emplace(parameter.first, iter - control_node_ds_actor->data_nodes_.begin());
     } else {
-      if (parameter->kernel_info() == nullptr) {
+      if (parameter.first->kernel_info() == nullptr) {
         // Create kernel info for control node parameters.
         const auto &backend_kernel_info = static_cast<device::KernelInfo *>(backend_node->kernel_info());
         MS_EXCEPTION_IF_NULL(backend_kernel_info);
@@ -256,7 +306,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(const GraphCompile
 
         auto kernel_info = std::make_shared<device::KernelInfo>();
         kernel_info->set_select_kernel_build_info(builder->Build());
-        parameter->set_kernel_info(kernel_info);
+        parameter.first->set_kernel_info(kernel_info);
       }
 
       // Create device tensor.
@@ -267,12 +317,12 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(const GraphCompile
                                             device_address->type_id(), device_address->host_shape());
       MS_EXCEPTION_IF_NULL(new_address);
       MS_LOG(INFO) << "Create new address for node that has no corresponding backend node:"
-                   << common::AnfAlgo::GetNodeDebugString(parameter) << " addr:" << new_address
+                   << common::AnfAlgo::GetNodeDebugString(parameter.first) << " addr:" << new_address
                    << " size:" << device_address->GetSize() << ", type id:" << device_address->type_id();
-      AnfAlgo::SetOutputAddr(new_address, 0, parameter.get());
+      AnfAlgo::SetOutputAddr(new_address, 0, parameter.first.get());
 
-      (void)node_map.emplace(parameter, control_node_ds_actor->data_nodes_.size());
-      (void)control_node_ds_actor->data_nodes_.emplace_back(parameter);
+      (void)node_map.emplace(parameter.first, control_node_ds_actor->data_nodes_.size());
+      (void)control_node_ds_actor->data_nodes_.emplace_back(parameter.first);
       (void)control_node_ds_actor->device_contexts_.emplace_back(device_context);
     }
   }
@@ -836,7 +886,11 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
     MS_EXCEPTION_IF_NULL(actor);
     const auto &switch_actor = dynamic_cast<SwitchActor *>(actor);
     MS_EXCEPTION_IF_NULL(switch_actor);
-    SchedulerHelper::AddPartialArrow(switch_actor, to_actor, from_node_with_index.second, to_node_with_index.second);
+    if (IsPartialInput(from_node)) {
+      SchedulerHelper::AddPartialArrow(switch_actor, to_actor, from_node_with_index.second, to_node_with_index.second);
+    } else {
+      SchedulerHelper::AddDataArrow(switch_actor, to_actor, from_node_with_index.second, to_node_with_index.second);
+    }
   } else if (common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimPartial)) {
     // If the funcgraph of the partial node is a deadnode, in order to ensure the correspondence between formal
     // parameters and real parameters, we need to create an empty partial for it.
@@ -1105,7 +1159,7 @@ void ControlNodeScheduler::LinkControlArrowForControlActor(ActorSet *const actor
     if (copy_actor->input_control_arrow_aids_.empty()) {
       MS_LOG(EXCEPTION) << "Invalid copy actor:" << copy_actor->GetAID();
     }
-    auto from_actor = FetchActor(copy_actor->input_control_arrow_aids_[0].Name());
+    auto from_actor = FetchActor(copy_actor->input_control_arrow_aids_[0].first.Name());
     MS_EXCEPTION_IF_NULL(from_actor);
     auto kernel_actor = dynamic_cast<KernelActor *>(from_actor);
     MS_EXCEPTION_IF_NULL(kernel_actor);
@@ -1318,8 +1372,10 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
       }
       from_actor = FetchActor(parser->FetchGroupNameByKernelGraph(graph) + kExitActorNameSuffix);
       MS_EXCEPTION_IF_NULL(from_actor);
-      if (find(from_actor->output_control_arrows_.begin(), from_actor->output_control_arrows_.end(),
-               to_actor->GetAID()) != from_actor->output_control_arrows_.end()) {
+      if (std::find_if(from_actor->output_control_arrows_.begin(), from_actor->output_control_arrows_.end(),
+                       [&to_actor](auto &output_control_arrow) {
+                         return output_control_arrow->to_op_id_.Name() == to_actor->GetAID().Name();
+                       }) != from_actor->output_control_arrows_.end()) {
         MS_LOG(DEBUG) << "Link auto monad control from actor:" << from_actor->GetAID()
                       << " to actor:" << to_actor->GetAID() << " is already exist.";
         continue;
@@ -1437,13 +1493,6 @@ void ControlNodeScheduler::LinkDataArrowForKernelActor(const GraphCompilerInfo &
   }
 }
 
-void SetCSRTensorIndex(AnfNodePtr front_node, KernelWithIndex *front_node_with_index) {
-  if (front_node != nullptr && common::AnfAlgo::CheckAbsCSRTensor(front_node)) {
-    MS_EXCEPTION_IF_NULL(front_node_with_index);
-    front_node_with_index->second = kCsrTensorValuesIndex;
-  }
-}
-
 void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &graph, ControlActor *const entrance_actor,
                                                       const ControlNodeParserPtr &parser) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -1483,9 +1532,6 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
       if (from_node_with_index.first == nullptr) {
         from_node_with_index = tuple_node_with_index;
       }
-
-      // Adapt CSRTensor to new runtime
-      SetCSRTensorIndex(front_node, &from_node_with_index);
 
       if (common::AnfAlgo::CheckPrimitiveType(from_node_with_index.first, prim::kPrimTupleGetItem)) {
         MS_LOG(WARNING) << "Input node:" << from_node_with_index.first->DebugString()
@@ -1587,7 +1633,12 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
     MS_EXCEPTION_IF_NULL(formal_parameter.first);
     const auto &iter = host_ds_actor->data_node_position_map_.find(formal_parameter.first);
     if (iter != host_ds_actor->data_node_position_map_.end()) {
-      const auto &parameter = host_ds_actor->data_nodes()[iter->second];
+      // If tuple parameter exists in control node cases, fetch the correct parameter
+      // by add the kernel index (formal_parameter.second) to the iter.
+      if (iter->second + formal_parameter.second >= host_ds_actor->data_nodes().size()) {
+        MS_LOG(EXCEPTION) << "Index exceeds data_node.size()";
+      }
+      const auto &parameter = host_ds_actor->data_nodes()[iter->second + formal_parameter.second];
       SchedulerHelper::AddDataArrow(host_ds_actor, to_actor, 0, i, parameter);
     } else {
       MS_LOG(INFO) << "Invalid formal parameter:" << formal_parameter.first->DebugString()

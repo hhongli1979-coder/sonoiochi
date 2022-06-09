@@ -30,6 +30,7 @@
 #include "include/common/debug/anf_dump_utils.h"
 #include "utils/anf_utils.h"
 #include "frontend/parallel/ops_info/ops_utils.h"  // todo: use constant string now
+#include "mindspore/core/utils/file_utils.h"
 
 namespace mindspore {
 class ProtoExporter {
@@ -105,6 +106,8 @@ static irpb::DataType GetNumberDataType(const TypePtr &type) {
       return irpb::DT_COMPLEX64;
     case kNumberTypeComplex128:
       return irpb::DT_COMPLEX128;
+    case kObjectTypeString:
+      return irpb::DT_STRING;
     default:
       MS_LOG(EXCEPTION) << "Unexpected type " << type->type_name();
   }

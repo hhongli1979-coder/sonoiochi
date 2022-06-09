@@ -17,12 +17,13 @@
 import numbers
 from functools import wraps
 import numpy as np
-from mindspore._c_dataengine import TensorOp, TensorOperation
 
+from mindspore._c_dataengine import TensorOp, TensorOperation
 from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER, \
     check_pos_float32, check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, \
     parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, check_value_normalize_std, \
-    check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32
+    check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32, check_non_negative_int32, \
+    check_pos_int32, deprecator_factory
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
 
 
@@ -129,10 +130,10 @@ def check_normalize_py_param(mean, std):
 
 def check_fill_value(fill_value):
     if isinstance(fill_value, int):
-        check_uint8(fill_value)
+        check_uint8(fill_value, "fill_value")
     elif isinstance(fill_value, tuple) and len(fill_value) == 3:
-        for value in fill_value:
-            check_uint8(value)
+        for i, value in enumerate(fill_value):
+            check_uint8(value, "fill_value[{0}]".format(i))
     else:
         raise TypeError("fill_value should be a single integer or a 3-tuple.")
 
@@ -281,7 +282,7 @@ def check_resize(method):
 
 
 def check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts):
-    """Wrapper method to check the parameters of RandomCropDecodeResize and SoftDvppDecodeRandomCropResizeJpeg."""
+    """Wrapper method to check the parameters of RandomCropDecodeResize."""
 
     check_crop_size(size)
     if scale is not None:
@@ -596,6 +597,40 @@ def check_pad(method):
     def new_method(self, *args, **kwargs):
         [padding, fill_value, padding_mode], _ = parse_user_args(method, *args, **kwargs)
         check_padding(padding)
+        check_fill_value(fill_value)
+        type_check(padding_mode, (Border,), "padding_mode")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_pad_to_size(method):
+    """Wrapper method to check the parameters of PadToSize."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [size, offset, fill_value, padding_mode], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(size, (int, list, tuple), "size")
+        if isinstance(size, int):
+            check_pos_int32(size, "size")
+        else:
+            if len(size) != 2:
+                raise ValueError("The size must be a sequence of length 2.")
+            for i, value in enumerate(size):
+                check_pos_int32(value, "size{0}".format(i))
+
+        if offset is not None:
+            type_check(offset, (int, list, tuple), "offset")
+            if isinstance(offset, int):
+                check_non_negative_int32(offset, "offset")
+            else:
+                if len(offset) not in [0, 2]:
+                    raise ValueError("The offset must be empty or a sequence of length 2.")
+                for i, value in enumerate(offset):
+                    check_non_negative_int32(offset[i], "offset{0}".format(i))
+
         check_fill_value(fill_value)
         type_check(padding_mode, (Border,), "padding_mode")
 
@@ -1009,19 +1044,6 @@ def check_random_select_subpolicy_op(method):
     return new_method
 
 
-def check_soft_dvpp_decode_random_crop_resize_jpeg(method):
-    """Wrapper method to check the parameters of SoftDvppDecodeRandomCropResizeJpeg."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [size, scale, ratio, max_attempts], _ = parse_user_args(method, *args, **kwargs)
-        check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts)
-
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
 def check_random_solarize(method):
     """Wrapper method to check the parameters of RandomSolarizeOp."""
 
@@ -1105,3 +1127,25 @@ def check_auto_augment(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def deprecated_c_vision(substitute_name=None, substitute_module=None):
+    """Decorator for version 1.8 deprecation warning for legacy mindspore.dataset.vision.c_transforms operator.
+
+    Args:
+        substitute_name (str, optional): The substitute name for deprecated operator.
+        substitute_module (str, optional): The substitute module for deprecated operator.
+    """
+    return deprecator_factory("1.8", "mindspore.dataset.vision.c_transforms", "mindspore.dataset.vision",
+                              substitute_name, substitute_module)
+
+
+def deprecated_py_vision(substitute_name=None, substitute_module=None):
+    """Decorator for version 1.8 deprecation warning for legacy mindspore.dataset.vision.py_transforms operator.
+
+    Args:
+        substitute_name (str, optional): The substitute name for deprecated operator.
+        substitute_module (str, optional): The substitute module for deprecated operator.
+    """
+    return deprecator_factory("1.8", "mindspore.dataset.vision.py_transforms", "mindspore.dataset.vision",
+                              substitute_name, substitute_module)

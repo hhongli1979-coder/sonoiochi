@@ -149,10 +149,12 @@ from .matmul_v2 import _matmul_v2_tbe
 from .sub import _sub_tbe
 from .sub_ds import _sub_ds_tbe
 from .scatter_nd import _scatter_nd_tbe
+from .scatter_nd_ds import _scatter_nd_ds_tbe
 from .scatter_nd_d import _scatter_nd_d_tbe
 from .scatter_nd_add import _scatter_nd_add_tbe
 from .scatter_nd_add_ds import _scatter_nd_add_ds_tbe
 from .scatter_nd_sub import _scatter_nd_sub_tbe
+from .scatter_nd_sub_ds import _scatter_nd_sub_ds_tbe
 from .scatter_non_aliasing_add import _scatter_non_aliasing_add_tbe
 from .scatter_non_aliasing_add_ds import _scatter_non_aliasing_add_ds_tbe
 from .reduce_mean import _reduce_mean_tbe
@@ -288,6 +290,7 @@ from .greater import _greater_tbe
 from .greater_ds import _greater_ds_tbe
 from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
 from .clip_by_value import _clip_by_value_tbe
+from .clip_by_value_ds import _clip_by_value_ds_tbe
 from .layer_norm_beta_gamma_backprop import _layer_norm_beta_gamma_backprop_tbe
 from .layer_norm_beta_gamma_backprop_ds import _layer_norm_beta_gamma_backprop_ds_tbe
 from .layer_norm_beta_gamma_backprop_v2 import _layer_norm_beta_gamma_backprop_v2_tbe
@@ -374,7 +377,6 @@ from .log1p import _log1p_tbe
 from .resize_bilinear import _resize_bilinear_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
 from .flatten import _flatten_tbe
-from .flatten_ds import _flatten_ds_tbe
 from .roi_align import _roi_align_tbe
 from .roi_align_grad import _roi_align_grad_tbe
 from .bounding_box_decode import _bounding_box_decode_tbe
@@ -397,7 +399,6 @@ from .pack import _pack_tbe
 from .pack_ds import _pack_ds_tbe
 from .unpack import _unpack_tbe
 from .scatter_update import _scatter_update_tbe
-from .scatter_update_ds import _scatter_update_ds_tbe
 from .prelu import _prelu_tbe
 from .prelu_grad import _prelu_grad_tbe
 from .binary_cross_entropy_ds import _binary_cross_entropy_ds_tbe
@@ -489,6 +490,7 @@ from .lamb_next_right import _lamb_next_right_tbe
 from .sparse_gather_v2 import _sparse_gather_v2_tbe
 from .sparse_gather_v2_ds import _sparse_gather_v2_ds_tbe
 from .sparse_apply_r_m_s_prop import _sparse_apply_r_m_s_prop_tbe
+from .sparse_apply_r_m_s_prop_ds import _sparse_apply_r_m_s_prop_ds_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
 from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
@@ -507,6 +509,7 @@ from .lrn_grad import _lrn_grad_tbe
 from .scatter_max import _scatter_max_tbe
 from .scatter_min import _scatter_min_tbe
 from .scatter_sub import _scatter_sub_tbe
+from .scatter_sub_ds import _scatter_sub_ds_tbe
 from .scatter_mul import _scatter_mul_tbe
 from .scatter_div import _scatter_div_tbe
 from .mod import _mod_tbe
@@ -577,3 +580,12 @@ from .parallel_resize_bilinear import _parallel_resize_bilinear_op_info_tbe
 from .parallel_resize_bilinear_grad import _parallel_resize_bilinear_grad_op_info_tbe
 from .p_s_r_o_i_pooling import _p_s_r_o_i_pooling_tbe
 from .p_s_r_o_i_pooling_grad import _p_s_r_o_i_pooling_grad_tbe
+from .renorm import _renorm_tbe
+from .adam_apply_one_ds import _adam_apply_one_ds_tbe
+from .adam_apply_one_with_decay_ds import _adam_apply_one_with_decay_ds_tbe
+from .adaptive_max_pool2d import _adaptive_max_pool2d_tbe
+from .pooling import _pooling_tbe
+from .hard_swish import _hard_swish_tbe
+from .hard_swish_grad import _hard_swish_grad_tbe
+from .hard_swish_ds import _hard_swish_ds_tbe
+from .hard_swish_grad_ds import _hard_swish_grad_ds_tbe

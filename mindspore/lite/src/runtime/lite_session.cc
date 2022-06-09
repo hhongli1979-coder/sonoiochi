@@ -702,7 +702,7 @@ int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount(
   return RET_OK;
 }
 
-std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputs() const { return this->input_vec_; }
+std::vector<mindspore::lite::Tensor *> LiteSession::GetInputs() const { return this->input_vec_; }
 
 int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
   bool expected = false;
@@ -963,7 +963,7 @@ LiteSession::~LiteSession() {
   is_running_.store(false);
 }
 
-mindspore::tensor::MSTensor *LiteSession::GetInputsByTensorName(const std::string &name) const {
+mindspore::lite::Tensor *LiteSession::GetInputsByTensorName(const std::string &name) const {
   auto ret = input_map_.find(name);
   if (ret == input_map_.end()) {
     MS_LOG(WARNING) << "Tensor  " << name << " is not exist";
@@ -972,11 +972,11 @@ mindspore::tensor::MSTensor *LiteSession::GetInputsByTensorName(const std::strin
   return ret->second;
 }
 
-std::vector<mindspore::tensor::MSTensor *> LiteSession::GetOutputsByNodeName(const std::string &node_name) const {
+std::vector<mindspore::lite::Tensor *> LiteSession::GetOutputsByNodeName(const std::string &node_name) const {
   auto ret = output_node_map_.find(node_name);
   if (ret == output_node_map_.end()) {
     MS_LOG(WARNING) << "Node  " << node_name << " is not an output node";
-    std::vector<mindspore::tensor::MSTensor *> empty_ret;
+    std::vector<mindspore::lite::Tensor *> empty_ret;
     return empty_ret;
   }
   return ret->second;
@@ -984,7 +984,7 @@ std::vector<mindspore::tensor::MSTensor *> LiteSession::GetOutputsByNodeName(con
 
 std::vector<std::string> LiteSession::GetOutputTensorNames() const { return this->output_tensor_names_; }
 
-mindspore::tensor::MSTensor *LiteSession::GetOutputByTensorName(const std::string &tensor_name) const {
+mindspore::lite::Tensor *LiteSession::GetOutputByTensorName(const std::string &tensor_name) const {
   auto ret = output_tensor_map_.find(tensor_name);
   if (ret == output_tensor_map_.end()) {
     MS_LOG(WARNING) << "Tensor  " << tensor_name << " is not an output node";
@@ -993,7 +993,7 @@ mindspore::tensor::MSTensor *LiteSession::GetOutputByTensorName(const std::strin
   return ret->second;
 }
 
-std::unordered_map<std::string, mindspore::tensor::MSTensor *> LiteSession::GetOutputs() const {
+std::unordered_map<std::string, mindspore::lite::Tensor *> LiteSession::GetOutputs() const {
   return this->output_tensor_map_;
 }
 
@@ -1010,7 +1010,7 @@ int LiteSession::UpdateInputShapeMap() {
   return RET_OK;
 }
 
-int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs,
+int LiteSession::ResizeInputs(const std::vector<mindspore::lite::Tensor *> &inputs,
                               const std::vector<std::vector<int>> &dims) {
   if (inputs.size() != inputs_.size()) {
     MS_LOG(ERROR) << "Inputs size " << inputs.size() << " is not equal to " << inputs_.size();
@@ -1154,7 +1154,7 @@ int LiteSession::BindGLTexture2DMemory(const std::map<std::string, unsigned int>
   return RET_OK;
 }
 
-int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
+int LiteSession::Resize(const std::vector<mindspore::lite::Tensor *> &inputs,
                         const std::vector<std::vector<int>> &dims) {
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
@@ -1706,6 +1706,20 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
   return RET_OK;
 }
 
+std::string lite::LiteSession::ParseWeightPath() {
+  std::string weight_path = "";
+  if (config_info_ != nullptr) {
+    auto ms_weight = config_info_->find(kWeight);
+    if (ms_weight != config_info_->end()) {
+      auto ms_weight_iter = ms_weight->second;
+      if (ms_weight_iter.find(kWeightPath) != ms_weight_iter.end()) {
+        weight_path = ms_weight_iter[kWeightPath];
+      }
+    }
+  }
+  return weight_path;
+}
+
 int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
                                                 const size_t &buf_size,
                                                 const std::shared_ptr<mindspore::Context> &ms_context) {
@@ -1716,11 +1730,14 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     MS_LOG(ERROR) << "Invalid model_buf";
     return RET_ERROR;
   }
-  auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type);
+  auto weight_path = ParseWeightPath();
+  auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type, weight_path);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
+  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
+  MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   if (buf_model_type == mindspore::ModelType::kMindIR) {
@@ -1743,12 +1760,11 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
     MS_LOG(ERROR) << "Read model file failed";
     return RET_ERROR;
   }
-  auto *model = lite::ImportFromBuffer(model_buf, model_size, true, model_type);
+  auto *model = lite::ImportFromBuffer(model_buf, model_size, true, model_type, model_path);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
-
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = CompileGraph(model);
   if (ret != lite::RET_OK) {
@@ -1768,12 +1784,14 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
     MS_LOG(ERROR) << "Read model file failed";
     return RET_ERROR;
   }
-  auto *model = lite::ImportFromBuffer(model_buf, model_size, true, model_type);
+  auto *model = lite::ImportFromBuffer(model_buf, model_size, true, model_type, model_path);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     delete[] model_buf;
     return RET_ERROR;
   }
+  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, model_size);
+  MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
 
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = CompileGraph(model);

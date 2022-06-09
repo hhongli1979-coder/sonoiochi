@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,11 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_LITE_INCLUDE_LITE_TYPES_H_
 #define MINDSPORE_LITE_INCLUDE_LITE_TYPES_H_
 
-namespace mindspore::lite {
+#include <memory>
+
+namespace mindspore {
+class Allocator;
+using AllocatorPtr = std::shared_ptr<Allocator>;
+
+class Delegate;
+using DelegatePtr = std::shared_ptr<Delegate>;
+
+namespace lite {
+class Tensor;
+
 /// \brief CpuBindMode defined for holding bind cpu strategy argument.
 typedef enum {
   NO_BIND,    /**< no bind */
@@ -49,6 +59,6 @@ typedef enum {
   MT_TRAIN,    /**< Both Train and Inference part of the compiled model are serialized */
   MT_INFERENCE /**< Only the Inference part of the compiled model is serialized */
 } ModelType;
-
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore
 #endif  // MINDSPORE_LITE_INCLUDE_LITE_TYPES_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_KERNEL_EXEC_H_
-#define MINDSPORE_LITE_SRC_KERNEL_EXEC_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -37,8 +37,15 @@
 #include "src/runtime/lite_kernel.h"
 #include "include/api/delegate.h"
 #include "extendrt/mindir_loader/abstract_kernel.h"
+#include "include/lite_types.h"
+
+namespace mindspore::lite {
+using KernelCallBack = std::function<bool(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs,
+                                          const MSCallBackParam &opInfo)>;
+}
 
 using mindspore::infer::Abstractkernel;
+using mindspore::lite::KernelCallBack;
 
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU };
@@ -90,7 +97,7 @@ class KernelExec {
 
   virtual int Execute(const KernelCallBack &before, const KernelCallBack &after) {
     if (before != nullptr) {
-      if (!before(TensorVectorCast(this->in_tensors()), TensorVectorCast(this->out_tensors()),
+      if (!before(this->in_tensors(), this->out_tensors(),
                   {this->name(), schema::EnumNamePrimitiveType(this->type())})) {
         MS_LOG(WARNING) << "run kernel before_callback failed, name: " << this->name();
       }
@@ -99,7 +106,7 @@ class KernelExec {
     auto ret = DoExecute();
 
     if (after != nullptr) {
-      if (!after(TensorVectorCast(this->in_tensors()), TensorVectorCast(this->out_tensors()),
+      if (!after(this->in_tensors(), this->out_tensors(),
                  {this->name(), schema::EnumNamePrimitiveType(this->type())})) {
         MS_LOG(WARNING) << "run kernel after_callback failed, name: " << this->name();
       }
@@ -403,4 +410,4 @@ LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const s
 }
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_KERNEL_EXEC_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_H_

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_LITE_MINDRT_H_
-#define MINDSPORE_LITE_SRC_LITE_MINDRT_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_LITE_MINDRT_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_LITE_MINDRT_H_
 #include <vector>
 #include <memory>
 #include <string>
@@ -61,8 +61,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   virtual int PreInit(std::vector<std::shared_ptr<LiteOpActor>> *actors,
                       std::unordered_map<Tensor *, Tensor *> *input_map);
   virtual int PostInit();
-  int ResizeGraphInput(const std::vector<mindspore::tensor::MSTensor *> &inputs,
-                       const std::vector<std::vector<int>> &dims);
+  int ResizeGraphInput(const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims);
 
  public:
   void AddResultIndex(size_t index);
@@ -120,4 +119,4 @@ static std::atomic_int64_t actor_count = 0;
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::KernelExec *> &kernels,
                                                         lite::InnerContext *ctx, const std::shared_ptr<ActorMgr> &mgr);
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_LITE_MINDRT_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_LITE_MINDRT_H_

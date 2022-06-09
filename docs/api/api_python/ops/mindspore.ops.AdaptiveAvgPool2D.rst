@@ -11,7 +11,7 @@
 
     对于2维的自适应平均池化操作，有如下公式：
 
-    ..  math::
+    .. math::
         \begin{align}
         h_{start} &= floor(i * H_{in} / H_{out})\\
         h_{end} &= ceil((i + 1) * H_{in} / H_{out})\\
@@ -47,6 +47,7 @@
     **异常：**
 
     - **ValueError** - 如果 `output_size` 是tuple，并且 `output_size` 的长度不是2。
+    - **ValueError** - 如果 `input_x` 的维度小于或等于 `output_size` 的维度。
     - **TypeError** - 如果 `input_x` 不是Tensor。
     - **TypeError** - 如果 `input_x` 的数据类型不是float16、float32或者float64。
-    - **ValueError** - 如果 `input_x` 的维度小于或等于 `output_size` 的维度。
+

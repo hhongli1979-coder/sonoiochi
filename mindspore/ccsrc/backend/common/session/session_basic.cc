@@ -612,12 +612,13 @@ void SessionBasic::InitInternalOutputParameter(const AnfNodePtr &out_node, const
     return;
   }
   MS_LOG(INFO) << "Init parameter with pre graph output node: " << out_node->DebugString();
-  auto ref_node = node_graph->GetInternalOutputByFrontNode(out_node);
+  auto ref_node_with_index = node_graph->GetInternalOutputByFrontNode(out_node);
+  auto ref_node = ref_node_with_index.first;
   if (ref_node == nullptr) {
     MS_LOG(INFO) << "No corresponding internal output for output node";
     return;
   }
-  size_t output_idx = 0;
+  size_t output_idx = ref_node_with_index.second;
   if (common::AnfAlgo::CheckPrimitiveType(out_node, prim::kPrimTupleGetItem)) {
     output_idx = common::AnfAlgo::GetTupleGetItemOutIndex(out_node->cast<CNodePtr>());
   }
@@ -2085,6 +2086,17 @@ void SessionBasic::RegisterSummaryCallBackFunc(const CallBackFunc &callback) {
   summary_callback_ = callback;
 }
 
+void SessionBasic::SetSummaryNodesForAllGraphs(KernelGraph *graph, std::vector<KernelGraphPtr> all_graphs) {
+  MS_LOG(DEBUG) << "Set summary nodes for all graphs start.";
+  MS_EXCEPTION_IF_NULL(graph);
+  auto summary_nodes = graph->summary_nodes();
+  std::map<std::string, std::pair<AnfNodePtr, int>> summary;
+  summary.insert(summary_nodes.begin(), summary_nodes.end());
+  RecurseSetSummaryNodes(graph, all_graphs, &summary);
+  graph->set_summary_nodes(summary);
+  MS_LOG(INFO) << "The total summary nodes is: " << summary.size();
+}
+
 void SessionBasic::SetSummaryNodes(KernelGraph *graph) {
   MS_LOG(DEBUG) << "Update summary Start";
   MS_EXCEPTION_IF_NULL(graph);
@@ -2115,6 +2127,19 @@ void SessionBasic::SetSummaryNodes(KernelGraph *graph) {
   }
   graph->set_summary_nodes(summary);
   MS_LOG(DEBUG) << "Update summary end size: " << summary.size();
+}
+
+void SessionBasic::RecurseSetSummaryNodes(KernelGraph *graph, std::vector<KernelGraphPtr> all_graphs,
+                                          std::map<std::string, std::pair<AnfNodePtr, int>> *summary) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(summary);
+  for (auto &child_graph : all_graphs) {
+    MS_EXCEPTION_IF_NULL(child_graph);
+    SetSummaryNodes(child_graph.get());
+    auto child_graph_summary = child_graph->summary_nodes();
+    summary->insert(child_graph_summary.begin(), child_graph_summary.end());
+  }
+  graph->set_summary_nodes(*summary);
 }
 
 void SessionBasic::Summary(KernelGraph *graph) {
@@ -2734,6 +2759,7 @@ std::vector<uint32_t> GenerateBucketSizeList(const KernelGraphPtr &graph, const 
         }
       }
     }
+    MS_LOG(INFO) << "auto parallel remove_number " << remove_number;
     return {grads_count - remove_number};
   }
 
@@ -2828,6 +2854,41 @@ void SessionBasic::InitAllBucket(const KernelGraphPtr &graph, const device::Devi
     MS_LOG(EXCEPTION) << "Duplicate free_bucket_id_map_ graph key:" << graph->graph_id();
   }
   MS_LOG(INFO) << "Status record: end init all bucket. graph id: " << graph->graph_id();
+}
+
+void SessionBasic::DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
+                                      device::DeviceContext *device_context) {
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  if (parallel_mode != parallel::kDataParallel && parallel_mode != parallel::kSemiAutoParallel &&
+      parallel_mode != parallel::kAutoParallel) {
+    MS_LOG(DEBUG) << "No need to do AllReduce";
+    return;
+  }
+
+  MS_EXCEPTION_IF_NULL(device_context);
+  std::shared_ptr<device::Bucket> bucket;
+  auto iter = actor_set_to_bucket_.find(actor_info);
+  if (iter == actor_set_to_bucket_.end()) {
+    static size_t bucket_id = 0;
+    bucket = device_context->CreateBucket(bucket_id++, outputs.size());
+    actor_set_to_bucket_[actor_info] = bucket;
+  } else {
+    bucket = iter->second;
+  }
+
+  MS_EXCEPTION_IF_NULL(bucket);
+  for (auto &output : outputs) {
+    bucket->AddGradTensor(output);
+  }
+  if (bucket->full()) {
+    bucket->Launch();
+  } else {
+    MS_LOG(EXCEPTION) << "Do AllReduce for " << actor_info << " failed, grad size " << outputs.size() << " bucket size "
+                      << bucket->bucket_size() << " not equal";
+  }
+  bucket->Release();
 }
 
 void SessionBasic::AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor) {

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CUSTOM_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CUSTOM_H_
+#ifndef MINDSPORE_LITE_PROVIDERS_NNIE_SRC_CUSTOM_FP32_H_
+#define MINDSPORE_LITE_PROVIDERS_NNIE_SRC_CUSTOM_FP32_H_
 
 #include <vector>
 #include <string>
@@ -30,8 +30,8 @@
 #include "src/nnie_print.h"
 #include "src/custom_allocator.h"
 
+using mindspore::MSTensor;
 using mindspore::kernel::Kernel;
-using mindspore::tensor::MSTensor;
 namespace mindspore {
 namespace nnie {
 class CustomCPUKernel : public Kernel {
@@ -69,4 +69,4 @@ class CustomCPUKernel : public Kernel {
 };
 }  // namespace nnie
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CUSTOM_H_
+#endif  // MINDSPORE_LITE_PROVIDERS_NNIE_SRC_CUSTOM_FP32_H_

@@ -461,21 +461,22 @@ class _Reduce(PrimitiveWithInfer):
         validator.check_tensors_dtypes_same_and_valid(args, valid_dtype, self.name)
         if not isinstance(axis['dtype'], mstype.tensor_type) and axis_v is None:
             raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+        output_max_shape = None
+        output_min_shape = None
         if -1 in input_shp:
             if axis_v is None:
                 max_v = max(input_shp)
-                if 'max_shape' and 'min_shape' in input_x:
+                if 'max_shape' in input_x and 'min_shape' in input_x:
                     input_max_shp = input_x['max_shape']
                     max_v = max(input_max_shp)
                 axis_shape_list = axis['shape']
-                if len(axis_shape_list) != 1:
-                    raise ValueError(f"For '{self.name}', the shape of 'axis' must be 1-D, but "
-                                     f"got {len(axis_shape_list)}.")
+                validator.check_int(len(axis_shape_list), 1, Rel.EQ, 'the shape of axis', self.name)
                 axis_shape = axis_shape_list[0]
                 if axis_shape == -1 and not self.keep_dims:
                     out_shape = np.array([-2]).tolist()
-                    output_min_shape = input_x['min_shape']
-                    output_max_shape = input_x['max_shape']
+                    if 'max_shape' in input_x and 'min_shape' in input_x:
+                        output_min_shape = input_x['min_shape']
+                        output_max_shape = input_x['max_shape']
                 elif not self.keep_dims:
                     out_shape = -1 * np.ones_like(input_shp[:-axis_shape])
                     out_shape = out_shape.tolist()
@@ -489,8 +490,9 @@ class _Reduce(PrimitiveWithInfer):
                     output_max_shape = max_v * np.ones_like(input_shp)
                     output_max_shape = output_max_shape.tolist()
             else:
-                output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
-                output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
+                if 'max_shape' in input_x and 'min_shape' in input_x:
+                    output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
+                    output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
                 out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         else:
             if axis_v is None:
@@ -1604,6 +1606,73 @@ class Neg(Primitive):
     def __init__(self):
         """Initialize Neg"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
+class InplaceUpdate(PrimitiveWithInfer):
+    r"""
+    Updates specified rows with values in `v`.
+
+    Args:
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
+            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
+
+    Inputs:
+        - **x** (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
+          float32, float16 and int32.
+        - **v** (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
+          the first dimension, which must be the same as the size of `indices`.
+
+    Outputs:
+        Tensor, with the same type and shape as the input `x`.
+
+    Raises:
+        TypeError: If `indices` is neither int nor tuple.
+        TypeError: If `indices` is a tuple and its element is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = (0, 1)
+        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplace_update = ops.InplaceUpdate(indices)
+        >>> output = inplace_update(x, v)
+        >>> print(output)
+        [[0.5 1. ]
+         [1.  1.5]
+         [5.  6. ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, indices):
+        """Initialize InplaceUpdate"""
+        self.init_prim_io_names(inputs=['x', 'v'], outputs=['y'])
+        self.indices = indices
+        validator.check_value_type("indices", indices, [int, tuple], self.name)
+        if isinstance(indices, int):
+            self.indices = (indices,)
+        for item in self.indices:
+            validator.check_value_type("item of indices", item, [int], self.name)
+
+    def infer_dtype(self, x_dtype, v_dtype):
+        args = {'x': x_dtype, 'v': v_dtype}
+        valid_type = [mstype.int32, mstype.float16, mstype.float32]
+        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
+        return x_dtype
+
+    def infer_shape(self, x_shape, v_shape):
+        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
+        validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
+                        Rel.EQ, self.name)
+        for i in self.indices:
+            if i < 0 or i >= x_shape[0]:
+                raise ValueError(f"For '{self.name}', the value of indices must be in [0, {x_shape[0]}), "
+                                 f"but got {i}.")
+        x_rank = len(x_shape)
+        for idx in range(x_rank)[1:]:
+            validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
+        return x_shape
 
 
 class InplaceAdd(PrimitiveWithInfer):
@@ -2826,7 +2895,7 @@ class TruncateDiv(Primitive):
         TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2879,7 +2948,7 @@ class TruncateMod(Primitive):
         ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -4882,24 +4951,11 @@ class LinSpace(PrimitiveWithInfer):
     Returns a Tensor whose value is `num` evenly spaced in the interval `start` and `stop` (including `start` and
     `stop`), and the length of the output Tensor is `num`.
 
-    .. math::
-        \begin{aligned}
-        &step = (stop - start)/(num - 1)\\
-        &output = [start, start+step, start+2*step, ... , stop]
-        \end{aligned}
+    Note:
+        In Ascend and GPU, batch dimension input is not supported. Specifically, `start` and `stop` are both required
+        to be 0-D input Tensors.
 
-    Inputs:
-        - **start** (Tensor) - The data type must be float32. Start value of interval, With shape of 0-D.
-        - **stop** (Tensor) - The data type must be float32. Last value of interval, With shape of 0-D.
-        - **num** (int) - Number of ticks in the interval, inclusive of start and stop.
-
-    Outputs:
-        Tensor, has the same shape and dtype as `start`.
-
-    Raises:
-        TypeError: If `start` or `stop` is not a Tensor.
-        TypeError: If dtype of `start` or dtype of `stop` is not float32.
-        TypeError: If `num` is not a int.
+    Refer to :func:`mindspore.ops.linspace` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4912,6 +4968,17 @@ class LinSpace(PrimitiveWithInfer):
         >>> output = linspace(start, stop, num)
         >>> print(output)
         [ 1.    3.25  5.5   7.75 10.  ]
+        >>> start = Tensor([[2, 3, 5], [4, 6, 8]], mindspore.float32)
+        >>> stop = Tensor([[-4, 7, -2], [-10, 26, 18]], mindspore.float32)
+        >>> num = 5
+        >>> output = linspace(start, stop, num)
+        >>> print(output)
+        [[[  2.     0.5   -1.    -2.5   -4.  ]
+          [  3.     4.     5.     6.     7.  ]
+          [  5.     3.25   1.5   -0.25  -2.  ]]
+         [[  4.     0.5   -3.    -6.5  -10.  ]
+          [  6.    11.    16.    21.    26.  ]
+          [  8.    10.5   13.    15.5   18.  ]]]
     """
 
     @prim_attr_register
@@ -5163,7 +5230,7 @@ class Real(PrimitiveWithInfer):
     If input is real, it is returned unchanged.
 
     Inputs:
-        -**input** (Tensor) - The input tensor to compute to.
+        - **input** (Tensor) - The input tensor to compute to.
 
     Outputs:
         Tensor, the shape is the same as the input.
@@ -5266,7 +5333,7 @@ class Trunc(Primitive):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> trunc = ops.Trunc()
@@ -5278,6 +5345,7 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
 class Igamma(Primitive):
@@ -5437,6 +5505,42 @@ class IsClose(Primitive):
             raise ValueError("For IsClose, the `equal_nan` must be True, but got False.")
         validator.check_non_negative_float(rtol, 'rtol', self.name)
         validator.check_non_negative_float(atol, 'atol', self.name)
+
+
+class MatrixSolve(Primitive):
+    """
+    Solves systems of linear equations.
+
+    Args:
+        adjoint(bool): Indicating whether to solve with matrix or its (block-wise) adjoint. Default: False.
+
+    Inputs:
+        - **matrix** (Tensor) - The shape of tensor is :math:`[..., M, M]`.
+        - **rhs** (Tensor) - The shape of tensor is :math:`[..., M, K]`. 'rhs' must have the same type as `matrix`.
+
+    Outputs:
+        A Tensor. Has the same type and shape as 'rhs'.
+
+    Raises:
+        TypeError: If adjoint is not the type of bool.
+        TypeError: If the type of matrix is not one of the following dtype:
+                   mstype.float16, mstype.float32, mstype.float64, mstype.complex64, mstype.complex128.
+        TypeError: If the type of `matrix` is not the same as that of `rhs`.
+        ValueError: If the rank of `matrix` less than 2.
+        ValueError: If the dimension of `matrix` is not the same as `rhs`.
+        ValueError: If the inner-most 2 dimension of `matrix` is not the same.
+        ValueError: If the inner-most 2 dimension of `rhs` does not match `matrix`.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+    """
+
+    @prim_attr_register
+    def __init__(self, adjoint=False):
+        super().__init__(name="MatrixSolve")
+        self.adjoint = validator.check_value_type("adjoint", adjoint, [bool], self.name)
 
 
 class LuSolve(Primitive):
@@ -5789,6 +5893,7 @@ class Bernoulli(Primitive):
         >>> print(output)
         [0, 1, 1]
     """
+
     @prim_attr_register
     def __init__(self, seed=-1):
         """Initialize Bernoulli"""
@@ -5796,3 +5901,36 @@ class Bernoulli(Primitive):
         validator.check_value_type("seed", seed, [int], self.name)
         if seed != -1 and seed < 0:
             raise ValueError(f"Seed must be -1 or a non-negative integer, but got {seed}.")
+
+
+class Renorm(Primitive):
+    """
+    Renormalizes the sub-tensors along dimension `dim`, and each sub-tensor's p-norm should not exceed the
+    'maxnorm'. The values of current sub-tensor don't need change if the p-norm of the sub-tensor is less than
+    `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
+    divided by the p-norm of the substensor and then multiplied by `maxnorm`.
+
+    Refer to :func::`mindspore.ops.renorm` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Example:
+        >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
+        >>> y = Renorm(x, p=1, dim=0, maxnorm=5.)
+        >>> print(y)
+        [[1.       1.        1.        1.       ]
+        [1.6666666 1.6666666 1.6666666 1.6666666]
+        [1.6666667 1.6666667 1.6666667 1.6666667]]
+    """
+
+    @prim_attr_register
+    def __init__(self, p, dim, maxnorm):
+        """Initialize Renorm."""
+        if int(p) <= 0:
+            raise ValueError(f"Renorm op don't support non-positive-norm, but got{p}")
+        validator.check_value_type("p", p, [int], self.name)
+        validator.check_value_type("dim", dim, [int], self.name)
+        validator.check_value_type("maxnorm", maxnorm, [float], self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.add_prim_attr("p", float(p))

@@ -37,6 +37,7 @@ from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Trace
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import Tril
+from mindspore.ops.operations.array_ops import CheckNumerics
 from mindspore.ops.operations.array_ops import SegmentMax
 from mindspore.ops.operations.array_ops import SegmentMin
 from mindspore.ops.operations.array_ops import SegmentSum
@@ -47,8 +48,10 @@ from mindspore.ops.operations.array_ops import Triu
 from mindspore.ops.operations.array_ops import MatrixDiagV3
 from mindspore.ops.operations.array_ops import MatrixDiagPartV3
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3
+from mindspore.ops.operations.array_ops import ScatterNdMax
 from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.array_ops import RangeV2
+from mindspore.ops.operations.array_ops import ListDiff
 from mindspore.ops.operations.nn_ops import FractionalMaxPool, DataFormatVecPermute
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
 from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
@@ -56,6 +59,7 @@ from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedK
 from mindspore.ops.operations.nn_ops import FractionalAvgPool
 from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
 from mindspore.ops.operations.nn_ops import GridSampler2D
+from mindspore.ops.operations.nn_ops import GridSampler3D
 from mindspore.ops.operations.nn_ops import NthElement
 from mindspore.ops.operations.nn_ops import PSROIPooling
 from mindspore.ops.operations.nn_ops import AvgPoolV1
@@ -65,6 +69,7 @@ from mindspore.ops.operations.array_ops import NonZero
 from mindspore.ops.operations._grad_ops import MaxPoolGradV1
 from mindspore.ops.operations.nn_ops import ReLUV3
 from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix
+from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore._c_expression import security
@@ -535,16 +540,29 @@ class ScatterNdAdd(nn.Cell):
         return out
 
 
-class ScatterNdMax(nn.Cell):
+class ScatterNdMaxNet(nn.Cell):
     """ScatterNdMax net definition"""
 
     def __init__(self, ref_shape, dtype=np.float32):
-        super(ScatterNdMax, self).__init__()
-        self.scatter_nd_max = P.ScatterNdMax()
+        super(ScatterNdMaxNet, self).__init__()
+        self.scatter_nd_max = ScatterNdMax()
         self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
 
     def construct(self, indices, updates):
         out = self.scatter_nd_max(self.ref, indices, updates)
+        return out
+
+
+class ScatterNdMin(nn.Cell):
+    """ScatterNdMin net definition"""
+
+    def __init__(self, ref_shape, dtype=np.float32):
+        super(ScatterNdMin, self).__init__()
+        self.scatter_nd_min = P.ScatterNdMin()
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_nd_min(self.ref, indices, updates)
         return out
 
 
@@ -2698,7 +2716,7 @@ test_case_nn_ops = [
                         Tensor(0.99, mstype.float32)],
         'skip': ['backward']}),
     ('GridSampler3D', {
-        'block': P.GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=False),
+        'block': GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=False),
         'desc_inputs': [Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32)),
                         Tensor(np.arange(-0.2, 1, 0.1).reshape((2, 2, 1, 1, 3)).astype(np.float32))],
         'desc_bprop': [Tensor(np.arange(-1, 1, 0.25).reshape((2, 2, 2, 1, 1)).astype(np.float32))]}),
@@ -2767,6 +2785,10 @@ test_case_array_ops = [
     ('Shape', {
         'block': P.Shape(),
         'desc_inputs': [[3, 3, 2, 2]],
+        'skip': ['backward']}),
+    ('CheckNumerics', {
+        'block': CheckNumerics(),
+        'desc_inputs': [[1, 2, 3, 4]],
         'skip': ['backward']}),
     ('Reshape', {
         'block': P.Reshape(),
@@ -3000,6 +3022,12 @@ test_case_array_ops = [
         'desc_const': [5],
         'desc_inputs': [Tensor(1, mstype.float32),
                         Tensor(10, mstype.float32)],
+        'skip': ['backward'],
+    }),
+    ('ListDiff', {
+        'block': ListDiff(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3, 4, 5, 6]), mstype.int32),
+                        Tensor(np.array([1, 3, 5]), mstype.int32)],
         'skip': ['backward'],
     }),
     ('MaskedFill', {
@@ -3345,10 +3373,16 @@ test_case_other_ops = [
                         Tensor(np.array([2.0, 3.0, 4.0, 8.0], np.float32))),
         'skip': ['backward']}),
     ('ScatterNdMax', {
-        'block': ScatterNdMax((8,)),
+        'block': ScatterNdMaxNet((8,)),
         'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
                         Tensor(np.array([2.0, 3.0, 4.0, 8.0], np.float32))),
         'skip': ['backward']}),
+    ('ScatterNdMin', {
+        'block': ScatterNdMin((8,)),
+        'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0, 8.0], np.float32))),
+        'skip': ['backward']}),
+
     ('ScatterNdSub', {
         'block': ScatterNdAdd((8,)),
         'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
@@ -3576,6 +3610,10 @@ test_case_other_ops = [
         'block': P.KLDivLoss('none'),
         'desc_inputs': [Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32)),
                         Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32))],
+        'skip': ['backward']}),
+    ('BlackmanWindow', {
+        'block': BlackmanWindow(periodic=True, dtype=mstype.float32),
+        'desc_inputs': [Tensor(np.array(5).astype(np.int32))],
         'skip': ['backward']}),
 ]
 

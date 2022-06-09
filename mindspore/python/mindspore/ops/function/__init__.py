@@ -25,7 +25,6 @@ from . import (
     math_func,
     nn_func,
     linalg_func,
-    clip_func,
 )
 from .array_func import (
     unique,
@@ -45,6 +44,7 @@ from .array_func import (
     rank,
     reshape,
     reshape_,
+    flatten,
     tensor_slice,
     slice,
     scalar_to_array,
@@ -55,7 +55,9 @@ from .array_func import (
     scatter_nd,
     scatter_nd_add,
     scatter_nd_sub,
+    scatter_nd_mul,
     scatter_nd_div,
+    scatter_nd_max,
     scatter_nd_min,
     gather,
     gather_d,
@@ -71,8 +73,10 @@ from .array_func import (
     scatter_max,
     scatter_min,
     scatter_div,
+    scatter_update,
     nonzero,
     space_to_batch_nd,
+    batch_to_space_nd,
     range,
     select,
     one_hot,
@@ -81,6 +85,7 @@ from .array_func import (
     masked_select,
     meshgrid,
     fills,
+    broadcast_to,
     adaptive_max_pool2d,
 )
 from .parameter_func import (
@@ -132,21 +137,30 @@ from .math_func import (
     ne,
     isfinite,
     isnan,
+    isclose,
     same_type_shape,
     log,
     log_matrix_determinant,
     matrix_determinant,
+    linspace,
     maximum,
     logaddexp,
     logaddexp2,
+    ldexp,
     mv,
+    inplace_add,
+    inplace_sub,
+    inplace_update,
     inv,
     invert,
     minimum,
+    renorm,
     floor,
     logical_not,
     logical_or,
     logical_and,
+    logsumexp,
+    outer,
     sin,
     cos,
     tan,
@@ -182,18 +196,27 @@ from .math_func import (
     exp2,
     deg2rad,
     isreal,
+    rad2deg,
+    truncate_div,
+    truncate_mod,
+    gumbel_softmax,
 )
 from .nn_func import (
+    adaptive_avgpool2d,
+    deformable_conv2d,
     fast_gelu,
     hardshrink,
+    soft_shrink,
+    intopk,
+    hardswish,
     softsign,
     pdist,
+    nll_loss,
+    cross_entropy,
+    grid_sample,
 )
 from .linalg_func import (
     svd,
-)
-from .clip_func import (
-    clip_by_norm,
 )
 
 __all__ = []
@@ -202,5 +225,4 @@ __all__.extend(parameter_func.__all__)
 __all__.extend(math_func.__all__)
 __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
-__all__.extend(clip_func.__all__)
 __all__.sort()

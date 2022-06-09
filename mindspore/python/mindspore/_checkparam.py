@@ -272,6 +272,20 @@ class Validator:
         return check_number(arg_value, 0, Rel.GT, int, arg_name, prim_name)
 
     @staticmethod
+    def check_positive_int_sequence(sequence, arg_name=None, prim_name=None):
+        """
+        Check argument is positive sequence, which mean all element > 0 in sequence.
+
+        Usage:
+        - sequence = check_positive_int_sequence(sequence)
+        - sequence = check_positive_int_sequence(sequence, "dims")
+        """
+        for idx, element in enumerate(sequence):
+            arg_idx = '{}[{}]'.format(arg_name if arg_name else 'arg_name', idx)
+            check_number(element, 0, Rel.GT, int, arg_idx, prim_name)
+        return sequence
+
+    @staticmethod
     def check_negative_int(arg_value, arg_name=None, prim_name=None):
         """
         Check argument is negative integer, which mean arg_value < 0.
@@ -303,6 +317,20 @@ class Validator:
         - number = check_non_negative_int(number, "bias")
         """
         return check_number(arg_value, 0, Rel.GE, int, arg_name, prim_name)
+
+    @staticmethod
+    def check_non_negative_int_sequence(sequence, arg_name=None, prim_name=None):
+        """
+        Check argument is positive sequence, which mean all element >= 0 in sequence.
+
+        Usage:
+        - sequence = check_non_negative_int_sequence(sequence)
+        - sequence = check_non_negative_int_sequence(sequence, "dims")
+        """
+        for idx, element in enumerate(sequence):
+            arg_idx = '{}[{}]'.format(arg_name if arg_name else 'arg_name', idx)
+            check_number(element, 0, Rel.GE, int, arg_idx, prim_name)
+        return sequence
 
     @staticmethod
     def check_float(arg_value, value, rel, arg_name=None, prim_name=None):
@@ -493,11 +521,13 @@ class Validator:
         if not hit:
             if addition_error_info is None:
                 addition_error_info = ''
+            else:
+                addition_error_info = ' ' + addition_error_info
             type_str = (f"type '{type(type_).__name__}'" if isinstance(type_, (tuple, list)) else str(type_))
             raise TypeError(f"For '{prim_name}', the type of '{arg_name}'"
                             f" must be {'one of ' if len(template_types) > 1 else ''}"
                             f"{', '.join((str(x) for x in template_types))}, but got {type_str}"
-                            f" {addition_error_info}.The supported data types depend on the hardware that"
+                            f"{addition_error_info}.The supported data types depend on the hardware that"
                             f" executes the operator, for more details, please refer to the MindSpore official "
                             f"website to get more information about the data type.")
 
@@ -1019,6 +1049,13 @@ class Validator:
                 raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}"
                                 f"{type_names if num_types > 1 else type_names[0]}, "
                                 f"but got '{element}' with type '{type(element).__name__}'.")
+
+    @staticmethod
+    def check_size_and_element_type_of_tuple(arg_name, arg_value, expect_size, expect_element_type, prim_name=None):
+        """Check the size and element type of a tuple."""
+        Validator.check_value_type(arg_name, arg_value, [tuple], prim_name)
+        Validator.check_equal_int(len(arg_value), expect_size, arg_name + ' size', prim_name)
+        Validator.check_element_type_of_iterable('arg_name', arg_value, [expect_element_type], prim_name)
 
 
 def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):

@@ -172,6 +172,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__le__", std::string("le")},                                      // C.le
        {"__ge__", std::string("ge")},                                      // C.ge
        {"expand_as", std::string("expand_tensor_as")},                     // C.expand_as
+       {"broadcast_to", std::string("broadcast_to")},                      // P.BroadcastTo
        {"view", std::string("view")},                                      // C.view
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
@@ -199,6 +200,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"astype", std::string("astype")},                                  // P.cast()
        {"cumsum", std::string("cumsum")},                                  // P.cumsum()
        {"copy", std::string("copy")},                                      // copy()
+       {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
+       {"inplace_add", std::string("inplace_add")},                        // P.InplaceAdd
+       {"inplace_sub", std::string("inplace_sub")},                        // P.InplaceSub
        {"lerp", std::string("lerp")},                                      // lerp()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
        {"matrix_determinant", std::string("matrix_determinant")},          // log_matrix_determinant()
@@ -217,9 +221,11 @@ BuiltInTypeMap &GetMethodMap() {
        {"resize", std::string("resize")},                                  // P.Reshape()
        {"select", std::string("select")},                                  // P.Select()
        {"space_to_batch_nd", std::string("space_to_batch_nd")},            // P.SpaceToBatchND
+       {"batch_to_space_nd", std::string("batch_to_space_nd")},            // P.BatchToSpaceND
        {"choose", std::string("choose")},                                  // P.Select()
        {"diagonal", std::string("diagonal")},                              // P.Eye()
        {"matrix_diag", std::string("matrix_diag")},                        // matrix_diag()
+       {"isclose", std::string("isclose")},                                // P.IsClose()
        {"inv", std::string("inv")},                                        // inv()
        {"invert", std::string("invert")},                                  // invert()
        {"matrix_band_part", std::string("matrix_band_part")},              // matrix_band_part()
@@ -232,6 +238,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"tensor_scatter_min", std::string("tensor_scatter_min")},          // P.TensorScatterMin()
        {"tensor_scatter_div", std::string("tensor_scatter_div")},          // P.TensorScatterDiv()
        {"lp_norm", std::string("lp_norm")},                                // lp_norm()
+       {"renorm", std::string("renorm")},                                  // renorm()
        {"trace", std::string("trace")},                                    // P.Eye()
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
@@ -240,11 +247,15 @@ BuiltInTypeMap &GetMethodMap() {
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
        {"cdist", std::string("cdist")},                                    // P.cdist
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
+       {"hardswish", std::string("hardswish")},                            // P.HSwish
+       {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink
        {"one_hot", std::string("one_hot")},                                // P.OneHot
+       {"intopk", std::string("intopk")},                                  // P.InTopK
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
        {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()
        {"diag", std::string("diag")},                                      // P.Diag()
        {"pdist", std::string("pdist")},                                    // F.pdist()
+       {"adaptive_avgpool2d", std::string("adaptive_avgpool2d")},          // P.AdaptiveAvgPool2D
        {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
      }},
     {kObjectTypeRowTensorType,

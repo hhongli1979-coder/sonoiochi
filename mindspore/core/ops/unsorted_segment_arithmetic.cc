@@ -57,8 +57,8 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
     }
   }
   if (num_segments_value <= 0) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name
-                            << "', num_segments value must be greater than 0, but got: " << num_segments_value << ".";
+    MS_EXCEPTION(ValueError) << "For '" << prim_name
+                             << "', num_segments value must be greater than 0, but got: " << num_segments_value << ".";
   }
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -66,19 +66,20 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
 
   for (auto ids_shape_value : ids_shape) {
     if (ids_shape_value < 0) {
-      MS_EXCEPTION(TypeError) << "For '" << prim_name
-                              << "', segment_ids value must be non-negtive tensor, but got: " << ids_shape_value << ".";
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', segment_ids value must be non-negtive tensor, but got: " << ids_shape_value
+                               << ".";
     }
   }
 
   if (x_shape.size() < ids_shape.size()) {
-    MS_EXCEPTION(TypeError) << "For " << prim_name << ", invalid input_args and segment_ids shape size";
+    MS_EXCEPTION(ValueError) << "For " << prim_name << ", invalid input_args and segment_ids shape size";
   }
 
   for (size_t i = 0; i < ids_shape.size(); i++) {
     if (x_shape[i] != ids_shape[i]) {
-      MS_EXCEPTION(TypeError) << "For " << prim_name << ", invalid input_args and segment_ids shape[" << i
-                              << "]: " << x_shape[i] << ", " << ids_shape[i];
+      MS_EXCEPTION(ValueError) << "For " << prim_name
+                               << ", the first shape of input_x should be equal to length of segments_id";
     }
   }
 
@@ -106,14 +107,18 @@ TypePtr UnsortedSegmentArithmeticInferType(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckTensorTypeValid("segment_ids type", ids_ptr, ids_type_set, prim_name);
 
   /* check num_segments */
-  auto num_ptr = input_args[kInputIndex1]->BuildType();
+  auto num_ptr = input_args[kInputIndex2]->BuildType();
   MS_EXCEPTION_IF_NULL(num_ptr);
-  if (!num_ptr->isa<TensorType>()) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name
-                            << "', num_segments must be a tensor, but got: " << num_ptr->ToString() << ".";
-  }
   std::set<TypePtr> num_type_set = {kInt32, kInt64};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("num_segments type", num_ptr, num_type_set, prim_name);
+
+  if (num_ptr->isa<TensorType>()) {
+    auto num_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+    if (num_shape.size() != 0) {
+      MS_EXCEPTION(TypeError) << "For '" << prim_name
+                              << "', num_segments must be an integer, but got: " << num_ptr->ToString() << ".";
+    }
+  }
+  (void)CheckAndConvertUtils::CheckTypeValid("num_segments type", num_ptr, num_type_set, prim_name);
 
   /* check input_x */
   auto in_type_ptr = input_args[kInputIndex0]->BuildType();

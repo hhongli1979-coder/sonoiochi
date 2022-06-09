@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef DPICO_MANAGER_ACL_MODEL_HELPER_H_
-#define DPICO_MANAGER_ACL_MODEL_HELPER_H_
+#ifndef MINDSPORE_LITE_PROVIDERS_DPICO_MANAGER_ACL_MODEL_HELPER_H_
+#define MINDSPORE_LITE_PROVIDERS_DPICO_MANAGER_ACL_MODEL_HELPER_H_
 
 #include <vector>
 #include <unordered_map>
 #include "include/svp_acl_mdl.h"
 #include "include/api/types.h"
-#include "include/lite_utils.h"
 #include "include/schema/model_generated.h"
 #include "common/custom_enum.h"
+#include "include/lite_types.h"
+
 namespace mindspore {
 namespace lite {
 struct AclDataInfo {
@@ -48,4 +49,4 @@ int WriteDetBoxesToTensorData(const std::vector<std::vector<float>> &det_boxes,
 int AclMalloc(void **buf, size_t size);
 }  // namespace lite
 }  // namespace mindspore
-#endif  // DPICO_MANAGER_ACL_MODEL_HELPER_H_
+#endif  // MINDSPORE_LITE_PROVIDERS_DPICO_MANAGER_ACL_MODEL_HELPER_H_

@@ -759,8 +759,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
                                          requires_grad=False)
 
         # initialize fake ops
-        self.fake_quant_weight = quant_config.weight(ema=False,
-                                                     channel_axis=channel_axis,
+        self.fake_quant_weight = quant_config.weight(channel_axis=channel_axis,
                                                      num_channels=out_channels)
         self.freeze_bn = False
         self.bn_train = P.BatchNorm(is_training=True, epsilon=self.eps,
@@ -777,7 +776,20 @@ class Conv2dBnFoldQuantOneConv(Cell):
 
     @classmethod
     def from_float(cls, convbn: Conv2dBnAct, quant_config: QuantConfig):
-        """A class method to create `Conv2dBnFoldQuantOneConv` from a `Conv2dBnAct`"""
+        """
+        A class method to create `Conv2dBnFoldQuantOneConv` from a `Conv2dBnAct`
+
+        Examples:
+            >>> from mindspore import nn
+            >>> ic = 10
+            >>> oc = 100
+            >>> kernel_size = 3
+            >>> conv_bn_op = nn.Conv2dBnAct(ic, oc, kernel_size)
+            >>> # when apply QAT on `conv_bn_op`, QAT need to create a quant Conv2dBnAct whose weight is fake-quanted,
+            >>> quant_config: QuantConfig = QuantConfig(weight=FakeQuantWithMinMaxObserver.partial_init(),
+            >>>                                         activation=FakeQuantWithMinMaxObserver.partial_init())
+            >>> conv_bn_quant = nn.Conv2dBnFoldQuantOneConv.from_float(conv_bn_op, quant_config)
+        """
 
         kwargs = {'in_channels': convbn.conv.in_channels,
                   'out_channels': convbn.conv.out_channels,
@@ -1012,8 +1024,7 @@ class Conv2dBnFoldQuant(Cell):
                                          requires_grad=False)
 
         # initialize fake ops
-        self.fake_quant_weight = quant_config.weight(ema=False,
-                                                     channel_axis=channel_axis,
+        self.fake_quant_weight = quant_config.weight(channel_axis=channel_axis,
                                                      num_channels=out_channels)
         self.batchnorm_fold = BatchNormFoldCell(epsilon=eps, momentum=momentum, freeze_bn=freeze_bn)
         self.correct_mul = Q.CorrectionMul(channel_axis)
@@ -1032,7 +1043,20 @@ class Conv2dBnFoldQuant(Cell):
 
     @classmethod
     def from_float(cls, convbn: Conv2dBnAct, quant_config: QuantConfig):
-        """A class method to create `Conv2dBnFoldQuantOneConv` from a `Conv2dBnAct`"""
+        """
+        A class method to create `Conv2dBnFoldQuantOneConv` from a `Conv2dBnAct`
+
+        Examples:
+            >>> from mindspore import nn
+            >>> ic = 10
+            >>> oc = 100
+            >>> kernel_size = 3
+            >>> conv_bn_op = nn.Conv2dBnAct(ic, oc, kernel_size)
+            >>> # when apply QAT on `conv_bn_op`, QAT need to create a quant Conv2dBnAct whose weight is fake-quanted
+            >>> quant_config: QuantConfig = QuantConfig(weight=FakeQuantWithMinMaxObserver.partial_init(),
+            >>>                                         activation=FakeQuantWithMinMaxObserver.partial_init())
+            >>> conv_bn_quant = nn.Conv2dBnFoldQuant.from_float(conv_bn_op, quant_config)
+        """
 
         kwargs = {'in_channels': convbn.conv.in_channels,
                   'out_channels': convbn.conv.out_channels,
@@ -1231,8 +1255,7 @@ class Conv2dBnWithoutFoldQuant(Cell):
         weight_shape = [out_channels, in_channels // group, *self.kernel_size]
         channel_axis = 0
         self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
-        self.fake_quant_weight = quant_config.weight(ema=False,
-                                                     channel_axis=channel_axis,
+        self.fake_quant_weight = quant_config.weight(channel_axis=channel_axis,
                                                      num_channels=out_channels,
                                                      quant_dtype=quant_dtype)
         self.batchnorm = BatchNorm2d(out_channels, eps=eps, momentum=momentum)
@@ -1376,13 +1399,25 @@ class Conv2dQuant(Cell):
                              dilation=self.dilation,
                              group=self.group)
         channel_axis = 0
-        self.fake_quant_weight = quant_config.weight(ema=False,
-                                                     channel_axis=channel_axis,
+        self.fake_quant_weight = quant_config.weight(channel_axis=channel_axis,
                                                      num_channels=out_channels)
 
     @classmethod
     def from_float(cls, conv: Conv2d, quant_config: QuantConfig):
-        """A class method to create `Conv2dQuant` from a `Conv2d`"""
+        """
+        A class method to create `Conv2dQuant` from a `Conv2d`
+
+        Examples:
+            >>> from mindspore import nn
+            >>> ic = 10
+            >>> oc = 100
+            >>> kernel_size = 3
+            >>> conv_op = nn.Conv2d(ic, oc, kernel_size)
+            >>> # when apply QAT on `conv_op`, QAT need to create a quant conv2d whose weight is fake-quanted
+            >>> quant_config: QuantConfig = QuantConfig(weight=FakeQuantWithMinMaxObserver.partial_init(),
+            >>>                                         activation=FakeQuantWithMinMaxObserver.partial_init())
+            >>> conv_quant = nn.Conv2dQuant.from_float(conv_op, quant_config)
+        """
         conv_quant = cls(
             conv.in_channels,
             conv.out_channels,
@@ -1516,13 +1551,24 @@ class DenseQuant(Cell):
                             f"but got {activation}.")
 
         self.activation_flag = self.activation is not None
-        self.fake_quant_weight = quant_config.weight(ema=False,
-                                                     channel_axis=0,
+        self.fake_quant_weight = quant_config.weight(channel_axis=0,
                                                      num_channels=out_channels)
 
     @classmethod
     def from_float(cls, dense: Dense, quant_config: QuantConfig):
-        """A class method to create `DenseQuant` from a `Dense`"""
+        """
+        A class method to create `DenseQuant` from a `Dense`
+
+        Examples:
+            >>> from mindspore import nn
+            >>> ic = 10
+            >>> oc = 100
+            >>> dense_op = nn.Dense(ic, oc)
+            >>> # when apply QAT on `dense_op`, QAT need to create a quant dense whose weight is fake-quanted
+            >>> quant_config: QuantConfig = QuantConfig(weight=FakeQuantWithMinMaxObserver.partial_init(),
+            >>>                                         activation=FakeQuantWithMinMaxObserver.partial_init())
+            >>> dense_quant = nn.DenseQuant.from_float(dense_op, quant_config)
+        """
         dense_quant = cls(
             dense.in_channels,
             dense.out_channels,

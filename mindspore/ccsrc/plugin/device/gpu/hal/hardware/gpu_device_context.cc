@@ -214,12 +214,19 @@ DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *const device_ptr, s
   return device_address;
 }
 
-void GPUDeviceContext::PreprocessBeforeRun(const KernelGraphPtr &graph) const {
-  if (!graph->is_from_single_op()) {
+void GPUDeviceContext::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+  if (kernel_graph->is_dynamic_shape()) {
+    profiler_inst->SetNetDynamicShapeStatus();
+  }
+  if (!kernel_graph->is_from_single_op()) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    if (graph->is_dynamic_shape() && ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-      opt::DynamicShapeConvertPass(graph);
+    if (kernel_graph->is_dynamic_shape() && ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+      opt::DynamicShapeConvertPass(kernel_graph);
     }
   }
 }
@@ -266,34 +273,35 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
 
 void GPUDeviceContext::FuseOperators(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>();
   // In the dynamic shape scene, the infershape stage needs to call the primitive infer function.
   // When the fusion operator generates a new primitive, but there
   // is no corresponding primitive infer function, an error will occur.
   // Therefore, this kind of scene does not support dynamic shape.
   if (graph->is_dynamic_shape()) {
-    MS_LOG(INFO) << "Dynamic shape skip fusion";
-    return;
+    MS_LOG(INFO) << "Dynamic shape skip some fusion pass";
+    pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
+  } else {
+    pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
+    pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
+    pm->AddPass(std::make_shared<opt::AdamFusion>());
+    pm->AddPass(std::make_shared<opt::AllToAllFusion>());
+    pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());
+    pm->AddPass(std::make_shared<opt::ApplyMomentumScaleFusion>());
+    pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayFusion>());
+    if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+      pm->AddPass(std::make_shared<opt::CastAllFusion>("cast_all"));
+    }
+    pm->AddPass(std::make_shared<opt::CombineMomentumFusion>("combine_momentum"));
+    pm->AddPass(std::make_shared<opt::ReplaceMomentumCastFusion>());
+    pm->AddPass(std::make_shared<opt::ReplaceAddNFusion>());
+    pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
+    pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
+    pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
+    pm->AddPass(std::make_shared<opt::NeighborExchangeV2Fusion>());
+    pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradFusion>());
   }
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  auto pm = std::make_shared<opt::PassManager>();
-  pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
-  pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
-  pm->AddPass(std::make_shared<opt::AdamFusion>());
-  pm->AddPass(std::make_shared<opt::AllToAllFusion>());
-  pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());
-  pm->AddPass(std::make_shared<opt::ApplyMomentumScaleFusion>());
-  pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayFusion>());
-  if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-    pm->AddPass(std::make_shared<opt::CastAllFusion>("cast_all"));
-  }
-  pm->AddPass(std::make_shared<opt::CombineMomentumFusion>("combine_momentum"));
-  pm->AddPass(std::make_shared<opt::ReplaceMomentumCastFusion>());
-  pm->AddPass(std::make_shared<opt::ReplaceAddNFusion>());
-  pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
-  pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
-  pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
-  pm->AddPass(std::make_shared<opt::NeighborExchangeV2Fusion>());
-  pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradFusion>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
@@ -355,40 +363,42 @@ void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
 }
 }  // namespace
 
-void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
+void GPUDeviceContext::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  if (graph->is_from_single_op()) {
-    RunOpOptimize(graph);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  if (kernel_graph->is_from_single_op()) {
+    RunOpOptimize(kernel_graph);
 
-    FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
-    SetOperatorInfo(graph);
+    FormatTransformChecker::GetInstance().CheckSupportFormatTransform(kernel_graph);
+    SetOperatorInfo(kernel_graph);
 
-    RunOpHardwareOptimize(graph);
+    RunOpHardwareOptimize(kernel_graph);
 
-    RunOpHideNopNode(graph);
-    RunOpRemoveNopNode(graph);
-    UpdateKernelRefInfo(graph);
+    RunOpHideNopNode(kernel_graph);
+    RunOpRemoveNopNode(kernel_graph);
+    UpdateKernelRefInfo(kernel_graph);
   } else {
     // Optimization pass which is irrelevant to device type or format.
-    OptimizeGraphWithoutDeviceInfo(graph);
+    OptimizeGraphWithoutDeviceInfo(kernel_graph);
 
-    FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
-    SetOperatorInfo(graph);
+    FormatTransformChecker::GetInstance().CheckSupportFormatTransform(kernel_graph);
+    SetOperatorInfo(kernel_graph);
 
     // Optimization pass which is relevant to device type or format.
-    OptimizeGraphWithDeviceInfo(graph);
+    OptimizeGraphWithDeviceInfo(kernel_graph);
 
     // Run final optimization.
-    opt::CommonFinalOptimization(graph);
+    opt::CommonFinalOptimization(kernel_graph);
 
     // Graph kernel fusion optimization
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-      graphkernel::GraphKernelOptimize(graph);
-      graph->SetExecOrderByDefault();
+      graphkernel::GraphKernelOptimize(kernel_graph);
+      kernel_graph->SetExecOrderByDefault();
     }
 
     // Assign the stream and insert the send/recv node for all reduce kernel, so must be the last in the optimizer.
-    device::gpu::AssignGpuStream(graph);
+    device::gpu::AssignGpuStream(kernel_graph);
   }
 }
 

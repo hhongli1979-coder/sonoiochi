@@ -403,6 +403,7 @@ class _MindsporeFunctionExecutor:
                     self.input_signature.append(args_list[-1])
                 Validator.check_dynamic_shape(self.input_signature, args_list)
                 compile_args = tuple(self.input_signature)
+                _pynative_executor.set_dynamic_input(self.obj, *compile_args)
         return compile_args
 
 
@@ -767,17 +768,17 @@ class _PynativeExecutor:
         """
         self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
-    def del_cell(self, cell_id=""):
+    def del_cell(self, obj):
         """
         Clean resource for cell.
 
         Args:
-            cell_id (str): The ID of cell object.
+            obj (Function/Cell): The function or cell instance.
 
         Return:
             None.
         """
-        self._executor.clear_cell(cell_id)
+        self._executor.clear_cell(obj)
 
     def clear_res(self):
         """
@@ -1213,7 +1214,7 @@ class _CellGraphExecutor:
             graph_proto = obj.get_func_graph_proto()
         return graph_proto
 
-    def export(self, file_name, graph_id):
+    def export(self, file_name, graph_id, enc_key=None, encrypt_func=None):
         """
         Export graph.
 
@@ -1222,7 +1223,7 @@ class _CellGraphExecutor:
             graph_id (str): id of graph to be exported
         """
         from .._c_expression import export_graph
-        export_graph(file_name, 'AIR', graph_id)
+        export_graph(file_name, 'AIR', graph_id, encrypt_func, enc_key)
 
     def fetch_info_for_quant_export(self, exec_id):
         """Get graph proto from pipeline."""

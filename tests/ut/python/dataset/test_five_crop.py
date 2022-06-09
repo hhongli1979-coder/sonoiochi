@@ -31,7 +31,9 @@ GENERATE_GOLDEN = False
 
 def test_five_crop_op(plot=False):
     """
-    Test FiveCrop
+    Feature: FiveCrop op
+    Description: Test FiveCrop op basic usage
+    Expectation: Output is the same as expected output
     """
     logger.info("test_five_crop")
 
@@ -95,13 +97,16 @@ def test_five_crop_error_msg():
     with pytest.raises(RuntimeError) as info:
         for _ in data:
             pass
-    error_msg = "TypeError: execute_py() takes 2 positional arguments but 6 were given"
+    error_msg = \
+        "Unexpected error. map operation: [ToTensor] failed. The op is OneToOne, can only accept one tensor as input."
     assert error_msg in str(info.value)
 
 
 def test_five_crop_md5():
     """
-    Test FiveCrop with md5 check
+    Feature: FiveCrop op
+    Description: Test FiveCrop op with md5 check
+    Expectation: Passes the md5 check test
     """
     logger.info("test_five_crop_md5")
 
