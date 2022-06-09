@@ -49,7 +49,7 @@ class GroupConvCreator {
 
   void SetShapeOfTensors();
   int CreateConvs(std::vector<kernel::LiteKernel *> *group_convs);
-  void CopyQuantParam(const std::vector<lite::Tensor *> *tensors);
+  void CopyQuantParam(const std::vector<lite::Tensor *> *tensors, const int group_id);
   int GetSingleConvParam(ConvParameter *conv_param, std::vector<lite::Tensor *> *new_inputs,
                          std::vector<lite::Tensor *> *new_outputs, int group_id);
 

@@ -111,9 +111,20 @@ lite::Tensor *CreateVarTensor(const TensorInfo &tensor_info, bool inferred) {
 }
 
 /* Class GroupConv Creator Implement Part */
-void GroupConvCreator::CopyQuantParam(const std::vector<lite::Tensor *> *tensors) {
+void GroupConvCreator::CopyQuantParam(const std::vector<lite::Tensor *> *tensors, const int group_id) {
   for (size_t j = 0; j < origin_inputs_.size(); ++j) {
-    CopyTensorQuantParam(tensors->at(j), origin_inputs_.at(j));
+    int quant_params_size = static_cast<int>(origin_inputs_.at(j)->quant_params().size());
+    if (quant_params_size == 1) {
+      CopyTensorQuantParam(tensors->at(j), origin_inputs_.at(j));
+    } else {
+      auto tensor = tensors->at(j);
+      for (int i = 0; i < conv_param_->input_channel_; ++i) {
+        int quant_params_index = group_id * conv_param_->input_channel_ + i;
+        if (quant_params_index < quant_params_size) {
+          tensor->AddQuantParam(origin_inputs_.at(j)->quant_params().at(quant_params_index));
+        }
+      }
+    }
   }
 }
 

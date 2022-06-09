@@ -111,7 +111,7 @@ int GroupConvolutionInt8CPUKernel::Prepare() {
       MS_LOG(ERROR) << "GetSingleConv for fp32 group conv failed.";
       return lite::RET_ERROR;
     }
-    group_conv_creator_->CopyQuantParam(&new_inputs);
+    group_conv_creator_->CopyQuantParam(&new_inputs, i);
     (void)group_convs_.emplace_back(
       CpuConvInt8KernelSelect(new_inputs, new_outputs, reinterpret_cast<OpParameter *>(new_conv_param), ctx_));
   }
