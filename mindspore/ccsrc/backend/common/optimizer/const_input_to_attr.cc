@@ -20,6 +20,8 @@
 #include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "include/common/utils/anfalgo.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -125,6 +127,12 @@ void ConstInputToAttrInfoRegistry::Register(const std::string &op_name,
 bool ConstInputToAttrInfoRegistry::GetRegisterByOpName(const std::string &op_name,
                                                        ConstInputToAttrInfoRegister *reg) const {
   if (op_input_to_attr_map_.find(op_name) != op_input_to_attr_map_.end()) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    if (op_name == kReduceSumOpName && device == kAscendDevice) {
+      return false;
+    }
     *reg = op_input_to_attr_map_.at(op_name);
     MS_LOG(DEBUG) << op_name << " const2attr find in registry.";
     return true;
