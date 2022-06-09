@@ -52,6 +52,9 @@ class COMMON_EXPORT Common {
   static bool GetDebugExitSuccess();
   static void DebugTerminate(bool val, bool exit_success);
 
+  // Get time stamp since epoch in microseconds
+  static uint64_t GetTimeStamp();
+
  private:
   static bool IsEveryFilenameValid(const std::string &path, size_t length_limit, const std::string &error_message);
 

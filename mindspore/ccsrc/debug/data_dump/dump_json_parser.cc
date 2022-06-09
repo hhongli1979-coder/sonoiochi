@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 #include "debug/data_dump/dump_json_parser.h"
+#include <fcntl.h>
 #include <fstream>
 #include "utils/log_adapter.h"
+#include "utils/file_utils.h"
 #include "include/common/debug/common.h"
 #include "debug/utils.h"
 #include "utils/ms_context.h"
@@ -257,31 +259,85 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     MS_LOG(ERROR) << "Incorrect parameter.";
     return false;
   }
-
-  auto file_path = Common::CreatePrefixPath(filename + ".npy");
-  if (!file_path.has_value()) {
-    MS_LOG(ERROR) << "CreatePrefixPath failed.";
-    return false;
-  }
-  const std::string file_path_str = file_path.value();
-  MS_LOG(INFO) << "Dump path is " << file_path_str;
-  ChangeFileMode(file_path_str, S_IWUSR);
-  std::ofstream fd(file_path_str, std::ios::out | std::ios::trunc | std::ios::binary);
-  if (!fd.is_open()) {
-    MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed." << ErrnoToString(errno);
-  }
-  std::string npy_header = GenerateNpyHeader(shape, type);
-  if (!npy_header.empty()) {
-    fd << npy_header;
-    (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
-    if (fd.bad()) {
-      fd.close();
-      MS_LOG(EXCEPTION) << "Write mem to file " << file_path_str << " failed.";
+  const std::string npy_suffix = ".npy";
+  bool is_long_file = false;
+  // The loop_count and max_loop is used to create a new file name if the long file name is changed to a existed file
+  // name, max_loop is used to avoid the foreverloop.
+  size_t loop_count = 0;
+  size_t max_loop = 2;
+  while (loop_count < max_loop) {
+    auto file_path = Common::CreatePrefixPath(filename + npy_suffix);
+    if (!file_path.has_value()) {
+      MS_LOG(ERROR) << "CreatePrefixPath failed.";
+      return false;
     }
-    fd.close();
-    ChangeFileMode(file_path_str, S_IRUSR);
+    std::string file_path_str = file_path.value();
+    if (file_path_str.rfind(npy_suffix) != file_path_str.length() - npy_suffix.length()) {
+      is_long_file = true;
+      file_path_str = file_path_str + npy_suffix;
+      MS_LOG(WARNING) << "The original filename is too long, change it to a random string: " << file_path_str;
+    }
+    MS_LOG(INFO) << "Dump path is " << file_path_str;
+    ChangeFileMode(file_path_str, S_IWUSR);
+    int fd = open(file_path_str.c_str(), O_WRONLY | O_CREAT, O_EXCL);
+    if (fd < 0 && is_long_file && loop_count < max_loop) {
+      loop_count += 1;
+      continue;
+    } else if (fd < 0 && is_long_file) {
+      MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed: " << ErrnoToString(errno)
+                        << ". And the max trial number is reached.";
+    } else if (fd < 0) {
+      MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed: " << ErrnoToString(errno);
+    }
+    std::string npy_header = GenerateNpyHeader(shape, type);
+    if (!npy_header.empty()) {
+      ssize_t ret = write(fd, (const void *)npy_header.data(), npy_header.length());
+      if (ret != static_cast<ssize_t>(npy_header.length())) {
+        (void)close(fd);
+        MS_LOG(EXCEPTION) << "Error in write npy_header to file";
+      }
+      ret = write(fd, reinterpret_cast<const void *>(data), len);
+      if (ret != static_cast<ssize_t>(len)) {
+        (void)close(fd);
+        MS_LOG(EXCEPTION) << "Write mem to file " << file_path_str << " failed.";
+      }
+      (void)close(fd);
+      ChangeFileMode(file_path_str, S_IRUSR);
+    } else {
+      MS_LOG(ERROR) << "Failed to generate npy header with shape: " << shape << "type: " << type;
+      return false;
+    }
+    if (!is_long_file) {
+      return true;
+    }
+    // If the is long file name, write the mapping for original filename and random string.
+    std::optional<std::string> prefix_path;
+    std::optional<std::string> random_name;
+    FileUtils::SplitDirAndFileName(file_path_str, &prefix_path, &random_name);
+    auto random_name_str = random_name.value();
+    auto mapping_file = Common::CreatePrefixPath(prefix_path.value() + "/mapping.csv");
+    if (!mapping_file.has_value()) {
+      MS_LOG(ERROR) << "CreatePrefixPath for mapping.csv failed.";
+      return false;
+    }
+    const std::string mapping_file_str = mapping_file.value();
+    // try to open file
+    ChangeFileMode(mapping_file_str, S_IWUSR);
+    std::ofstream fout(mapping_file_str, std::ofstream::app);
+    if (!fout.is_open()) {
+      MS_LOG(WARNING) << "Open file for mapping.csv failed.";
+      return false;
+    }
+    std::optional<std::string> origin_name;
+    FileUtils::SplitDirAndFileName(filename, &prefix_path, &origin_name);
+    auto origin_name_str = origin_name.value();
+    origin_name_str = origin_name_str + npy_suffix;
+    fout << random_name_str << "," << origin_name_str << "\n";
+    fout.close();
+    ChangeFileMode(mapping_file_str, S_IRUSR);
+    return true;
   }
-  return true;
+  return false;
 }
 
 void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
