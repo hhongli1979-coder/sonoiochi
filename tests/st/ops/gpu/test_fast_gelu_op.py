@@ -95,7 +95,7 @@ def test_fast_gelu_grad(shape, dtype):
     net = FastGeluNet()
     grad = FastGeLUGrad(net)
     output = grad(dy_ms, x_ms)
-    assert np_all_close_with_loss(output[0].asnumpy(), expect)
+    assert np_all_close_with_loss(output.asnumpy(), expect)
 
 
 @pytest.mark.level0

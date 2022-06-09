@@ -166,7 +166,7 @@ def control_flow_if_in_if(input_net, x, expect1, expect2):
 def test_if_in_if():
     x = Tensor(2, mstype.int32)
     expect1 = Tensor(17, mstype.int32)
-    expect2 = (Tensor(1, mstype.int32),)
+    expect2 = Tensor(1, mstype.int32)
     control_flow_if_in_if(IfInIfNet, x, expect1, expect2)
 
 

@@ -97,7 +97,7 @@ def test_mish_grad(mode, dtype, tol):
     net = MishNet()
     grad = MishGradNet(net)
     output = grad(x, dy)
-    assert np.allclose(output[0].asnumpy(), expect, atol=tol, rtol=tol, equal_nan=True)
+    assert np.allclose(output.asnumpy(), expect, atol=tol, rtol=tol, equal_nan=True)
 
 
 @pytest.mark.level0
@@ -137,7 +137,7 @@ def test_mish_grad_vmap(mode):
                                 [-0.24231756, -1.1413976, -0.6648672]],
                                [[-1.3482721, 0.22441003, 0.05531899],
                                 [-0.41695648, -1.2767013, 0.12779452]]]]).astype(np.float32)
-    assert np.allclose(output[0].asnumpy(), expect_output, atol=1e-4, rtol=1e-4, equal_nan=True)
+    assert np.allclose(output.asnumpy(), expect_output, atol=1e-4, rtol=1e-4, equal_nan=True)
 
     # # Case 2
     output = F.vmap(MishGradNet(MishNet()), (0, 1), 0)(x, dout)
@@ -149,7 +149,7 @@ def test_mish_grad_vmap(mode):
                                 [-1.5877693, -0.378688, 0.07318222]],
                                [[-1.3482721, 0.22441003, 0.05531899],
                                 [-0.41695648, -1.2767013, 0.12779452]]]]).astype(np.float32)
-    assert np.allclose(output[0].asnumpy(), expect_output, atol=1e-4, rtol=1e-4, equal_nan=True)
+    assert np.allclose(output.asnumpy(), expect_output, atol=1e-4, rtol=1e-4, equal_nan=True)
 
     # # Case 3
     output = F.vmap(MishGradNet(MishNet()), (0, 0), 1)(x, dout)
@@ -161,7 +161,7 @@ def test_mish_grad_vmap(mode):
                                 [-1.6688104, -0.24026635, 0.17010784]],
                                [[-1.3482721, 0.22441003, 0.05531899],
                                 [-0.41695648, -1.2767013, 0.12779452]]]]).astype(np.float32)
-    assert np.allclose(output[0].asnumpy(), expect_output, atol=1e-4, rtol=1e-4, equal_nan=True)
+    assert np.allclose(output.asnumpy(), expect_output, atol=1e-4, rtol=1e-4, equal_nan=True)
 
 
 @pytest.mark.level0
@@ -200,4 +200,4 @@ def test_mish_grad_dynamic_shape(mode):
                                 [-0.24231756, -1.1413976, -0.6648672]],
                                [[-1.3482721, 0.22441003, 0.05531899],
                                 [-0.41695648, -1.2767013, 0.12779452]]]]).astype(np.float32)
-    assert np.allclose(output[0].asnumpy(), expect_output, atol=1e-4, rtol=1e-4, equal_nan=True)
+    assert np.allclose(output.asnumpy(), expect_output, atol=1e-4, rtol=1e-4, equal_nan=True)
