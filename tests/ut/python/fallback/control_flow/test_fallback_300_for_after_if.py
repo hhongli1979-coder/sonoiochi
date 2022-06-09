@@ -54,7 +54,7 @@ def test_for_after_if_4():
             x = x + min(x, y)
 
         z = (Tensor(1), Tensor(2), Tensor(3))
-        for i in zip(z):
+        for i in z:
             x = x * i
         return x
 
