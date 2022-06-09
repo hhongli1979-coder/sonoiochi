@@ -24,7 +24,20 @@
 
 namespace mindspore {
 namespace opt {
-NodeSliceInfo::NodeSliceInfo(const CNodePtr &node) { Init(node); }
+void NodeSliceInfo::Init(const std::vector<size_t> input_idxs, const std::vector<size_t> output_idxs,
+                         const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  node_ = node;
+
+  for (auto input_idx : input_idxs) {
+    auto shape = AnfAlgo::GetInputDeviceShape(node, input_idx);
+    input_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(input_idx, shape));
+  }
+  for (auto output_idx : output_idxs) {
+    auto shape = AnfAlgo::GetOutputDeviceShape(node, output_idx);
+    output_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(output_idx, shape));
+  }
+}
 
 void NodeSliceInfo::Init(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -42,15 +55,19 @@ void NodeSliceInfo::Init(const CNodePtr &node) {
   }
 }
 
-void NodeSliceInfo::UpdateInputTensorSlices(const std::vector<ShapeSliceInfo> &shape_slices, size_t cut_value) {
+void NodeSliceInfo::UpdateInputTensorSlices(std::vector<ShapeSliceInfo> *shape_slices, size_t cut_value) {
   for (auto &tensor_slice : input_tensor_slices_) {
     bool updated = false;
-    for (auto &shape_slice : shape_slices) {
-      if (tensor_slice->GetTensorIdx() != shape_slice.idx) {
+    for (auto &shape_slice : *shape_slices) {
+      if (tensor_slice->GetTensorIdx() != shape_slice.tensor_idx) {
         continue;
       }
       for (auto &input_range : shape_slice.shape_range) {
-        tensor_slice->UpdateSliceShapeInfo(input_range.second.size(), input_range.first, input_range.second);
+        if (!tensor_slice->UpdateShapeRangeAndOthers(input_range.second.size(), input_range.first, shape_slice.is_depth,
+                                                     &input_range.second)) {
+          MS_LOG(EXCEPTION) << "Node [" << node_->fullname_with_scope() << "] update " << shape_slice.tensor_idx
+                            << "th input tensor slice shape with axis " << input_range.first << " failed!";
+        }
       }
       updated = true;
       break;
@@ -62,15 +79,57 @@ void NodeSliceInfo::UpdateInputTensorSlices(const std::vector<ShapeSliceInfo> &s
   }
 }
 
-void NodeSliceInfo::UpdateOutputTensorSlices(const std::vector<ShapeSliceInfo> &shape_slices, size_t cut_value) {
+bool NodeSliceInfo::UpdateEveryAxis(const TensorSliceInfoPtr &tensor_slice, ShapeSliceInfo *shape_slice,
+                                    size_t *cut_value) {
+  MS_EXCEPTION_IF_NULL(tensor_slice);
+  // one cut method may cut multi axis
+  for (auto &dim_range : shape_slice->shape_range) {
+    auto shape = AnfAlgo::GetOutputDeviceShape(node_, tensor_slice->GetTensorIdx());
+    size_t dim_value = shape.at(dim_range.first);
+    if (dim_value == 0) {
+      MS_LOG(ERROR) << "Dim" << dim_range.first << " has value 0.";
+      return false;
+    }
+    // calc cut num
+    size_t new_cut = 1;
+    if (dim_value >= *cut_value) {
+      new_cut = *cut_value;
+    } else {
+      new_cut = dim_value;
+      // tbd
+      *cut_value = *cut_value / dim_value;
+    }
+    if (!dim_range.second.empty()) {
+      // if have range data passed by peer input, then use the range data to update output
+      if (!tensor_slice->UpdateShapeRangeAndOthers(new_cut, dim_range.first, shape_slice->is_depth,
+                                                   &dim_range.second)) {
+        MS_LOG(ERROR) << "Node [" << node_->fullname_with_scope() << "] update " << shape_slice->tensor_idx
+                      << "th output tensor slice shape with axis " << dim_range.first << " failed!";
+        return false;
+      }
+    } else {
+      if (!tensor_slice->CutShapeAndRangeWithOneNode(*cut_value, dim_range.first)) {
+        MS_LOG(ERROR) << "Node [" << node_->fullname_with_scope() << "] cut " << shape_slice->tensor_idx
+                      << "th output tensor slice shape with axis " << dim_range.first << " failed!";
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+void NodeSliceInfo::UpdateOutputTensorSlices(std::vector<ShapeSliceInfo> *shape_slices, size_t cut_value) {
   for (auto &tensor_slice : output_tensor_slices_) {
     bool updated = false;
-    for (auto &shape_slice : shape_slices) {
-      if (tensor_slice->GetTensorIdx() != shape_slice.idx) {
+    for (auto &shape_slice : *shape_slices) {
+      if (tensor_slice->GetTensorIdx() != shape_slice.tensor_idx) {
         continue;
       }
-      for (auto &output_range : shape_slice.shape_range) {
-        tensor_slice->UpdateSliceShapeInfo(output_range.second.size(), output_range.first, output_range.second);
+      if (shape_slice.shape_range.empty()) {
+        continue;
+      }
+      if (!UpdateEveryAxis(tensor_slice, &shape_slice, &cut_value)) {
+        MS_LOG(EXCEPTION) << "Node [" << node_->fullname_with_scope() << "] Update output tensor slice shape failed!";
       }
       updated = true;
       break;

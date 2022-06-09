@@ -400,7 +400,7 @@ void SetFusionOpRefInfos(session::KernelGraph *kernel_graph, const std::vector<A
 }
 
 size_t GetSliceNumFromSgtSliceInfo(const ThreadSliceInfo &slice_info) {
-  return slice_info.thread_mode == static_cast<uint32_t>(ThreadMode::MANUAL) ? 1 : slice_info.slice_num;
+  return slice_info.thread_mode == static_cast<uint32_t>(ThreadMode::kThreadManual) ? 1 : slice_info.slice_num;
 }
 
 void CopyBasicSgtSliceInfo(const ThreadSliceInfo &src, ThreadSliceInfo *dst) {
@@ -515,7 +515,7 @@ bool SetInputSgtSliceInfo(const std::vector<std::pair<AnfNodePtr, size_t>> &inpu
       changed = true;
       common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(src_slice_info.thread_scope_id), fusion_kernel);
       common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(src_slice_info.thread_mode), fusion_kernel);
-      if (src_slice_info.thread_mode == static_cast<uint32_t>(ThreadMode::MANUAL)) {
+      if (src_slice_info.thread_mode == static_cast<uint32_t>(ThreadMode::kThreadManual)) {
         common::AnfAlgo::SetNodeAttr(kAttrFftsPlus, MakeValue(true), fusion_kernel);
       }
       MS_LOG(DEBUG) << "Copy basic slice info from node: " << src_node->fullname_with_scope()
