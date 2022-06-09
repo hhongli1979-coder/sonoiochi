@@ -194,6 +194,7 @@ class DfGraphConvertor {
   void UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void AddGraphConstInput(const OperatorPtr &op);
   OperatorPtr ToOperatorPtr(const AnfNodePtr &node);
+  OperatorPtrList ToOperatorPtrForMakeTuple(const AnfNodePtr &node, bool is_src);
   bool IsSourceEdgeNode(const AnfNodePtr &node);
   bool IsControlEdgeNode(const AnfNodePtr &node);
   void AddEdgeForLoad(const AnfNodePtr &node);
@@ -203,6 +204,8 @@ class DfGraphConvertor {
   void AutoMonadSetControlInput(const AnfNodePtr &node);
   void AutoMonadCollectInput(const AnfNodePtr &node);
   void AutoMonadSetInput(const AnfNodePtr &node);
+  void DependSetControlInput(const AnfNodePtr &node);
+  void InsertOperator(const AnfNodePtr &node, OperatorPtrList &op_listi, bool is_src);
   void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,
                        int index);
   void UpdateTupleOutCache(void);

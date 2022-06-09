@@ -1737,15 +1737,59 @@ bool DfGraphConvertor::IsControlEdgeNode(const AnfNodePtr &node) {
   return true;
 }
 
+OperatorPtrList DfGraphConvertor::ToOperatorPtrForMakeTuple(const AnfNodePtr &node, bool is_src) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  OperatorPtrList op_list;
+  auto inputs = cnode->inputs();
+  if (is_src) {
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      if (IsPrimitiveCNode(inputs[i], prim::kPrimMakeTuple)) {
+        auto ops = ToOperatorPtrForMakeTuple(inputs[i], is_src);
+        op_list.insert(op_list.end(), ops.begin(), ops.end());
+      } else {
+        auto op = ToOperatorPtr(inputs[i]);
+        if (op != nullptr) {
+          op_list.push_back(op);
+        }
+      }
+    }
+  } else {
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto mng = func_graph->manager();
+    if (mng == nullptr) {
+      mng = Manage(func_graph, true);
+      func_graph->set_manager(mng);
+    }
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    if (manager->node_users().find(node) == manager->node_users().end()) {
+      MS_LOG(EXCEPTION) << "Can't find node in nodes_users.";
+    }
+    auto &users = manager->node_users()[node];
+    for (const auto &iter : users) {
+      auto user_node = iter.first;
+      auto op = ToOperatorPtr(user_node);
+      if (op != nullptr) {
+        op_list.push_back(op);
+      }
+    }
+  }
+  return op_list;
+}
+
 OperatorPtr DfGraphConvertor::ToOperatorPtr(const AnfNodePtr &node) {
   auto real_node = GetRealOpNode(node);
   if (IsValueNode<Primitive>(real_node) || IsPrimitiveCNode(real_node, prim::kPrimLoad) ||
-      IsPrimitiveCNode(real_node, prim::kPrimUpdateState)) {
+      IsPrimitiveCNode(real_node, prim::kPrimUpdateState) || IsPrimitiveCNode(real_node, prim::kPrimReturn) ||
+      IsPrimitiveCNode(real_node, prim::kPrimMakeTuple)) {
     return nullptr;
   }
-  auto op = Convert(GetRealOpNode(node));
+  auto op = Convert(real_node);
   if (op == nullptr) {
-    MS_LOG(ERROR) << "Convert real op node to operator failed, " << node->ToString();
+    MS_LOG(ERROR) << "Convert real op node to operator failed, " << node->DebugString();
     error_ = FAILED;
     return nullptr;
   }
@@ -1875,9 +1919,96 @@ void DfGraphConvertor::AutoMonadSetControlInput(const AnfNodePtr &node) {
   AutoMonadSetInput(node);
 }
 
+void DfGraphConvertor::InsertOperator(const AnfNodePtr &node, OperatorPtrList &op_list, bool is_src) {
+  if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
+    if (is_src) {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto src_node = TraceLoad(cnode);
+      return InsertOperator(src_node, op_list, true);
+    } else {
+      MS_EXCEPTION_IF_NULL(node);
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto depend_input1 = cnode->input(kIndex1);
+      auto depend_input2 = cnode->input(kIndex2);
+      auto func_graph = node->func_graph();
+      MS_EXCEPTION_IF_NULL(func_graph);
+      auto mng = func_graph->manager();
+      if (mng == nullptr) {
+        mng = Manage(func_graph, true);
+        func_graph->set_manager(mng);
+      }
+      auto manager = func_graph->manager();
+      MS_EXCEPTION_IF_NULL(manager);
+      if (manager->node_users().find(node) == manager->node_users().end()) {
+        MS_LOG(EXCEPTION) << "Can't find node in nodes_users.";
+      }
+      auto &users = manager->node_users()[node];
+      for (const auto &iter : users) {
+        auto user_node = iter.first;
+        InsertOperator(user_node, op_list, false);
+      }
+    }
+  } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    auto ops = ToOperatorPtrForMakeTuple(node, is_src);
+    for (auto op : ops) {
+      if (op != nullptr) {
+        op_list.push_back(op);
+      }
+    }
+  } else {
+    auto op = ToOperatorPtr(node);
+    if (op != nullptr) {
+      op_list.push_back(op);
+    }
+  }
+}
+
+void DfGraphConvertor::DependSetControlInput(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto depend_input1 = cnode->input(kIndex1);
+  auto depend_input2 = cnode->input(kIndex2);
+  auto func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto mng = func_graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(func_graph, true);
+    func_graph->set_manager(mng);
+  }
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  if (manager->node_users().find(node) == manager->node_users().end()) {
+    MS_LOG(EXCEPTION) << "Can't find node in nodes_users.";
+  }
+  auto &users = manager->node_users()[node];
+  OperatorPtrList src_op_list;
+  InsertOperator(depend_input1, src_op_list, true);
+  InsertOperator(depend_input2, src_op_list, true);
+  std::vector<ControlEdge> control_edges;
+  for (const auto &iter : users) {
+    auto user_node = iter.first;
+    OperatorPtrList dst_op_list;
+    InsertOperator(user_node, dst_op_list, false);
+    for (auto src_op : src_op_list) {
+      for (auto dst_op : dst_op_list) {
+        control_edges.push_back({src_op, dst_op});
+      }
+    }
+  }
+  if (!control_edges.empty()) {
+    control_edge_cache_[node.get()] = control_edges;
+  }
+}
+
 void DfGraphConvertor::SetOpControlInput(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   AutoMonadSetControlInput(node);
+  if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+    DependSetControlInput(node);
+  }
   if (control_edge_cache_.find(node.get()) == control_edge_cache_.end()) {
     return;
   }

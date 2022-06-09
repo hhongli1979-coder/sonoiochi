@@ -47,6 +47,7 @@ using AnfGraph = FuncGraph;
 using AnfGraphPtr = FuncGraphPtr;
 using Operator = ge::Operator;
 using OperatorPtr = std::shared_ptr<ge::Operator>;
+using OperatorPtrList = std::vector<OperatorPtr>;
 using DfGraph = ge::Graph;
 using DfGraphPtr = std::shared_ptr<DfGraph>;
 using TensorMap = mindspore::HashMap<std::string, std::shared_ptr<MeTensor>>;
