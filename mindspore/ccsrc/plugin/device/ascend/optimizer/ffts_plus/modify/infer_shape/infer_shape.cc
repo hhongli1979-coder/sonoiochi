@@ -21,10 +21,26 @@
 #include <memory>
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape_utils.h"
 
 namespace mindspore {
 namespace opt {
+namespace {
+bool GetUsedAxisTypeInfoStub() { return false; }
+
+bool GetUsedTensorSliceIdx(const std::vector<ShapeSliceInfo> &input_shape_slices, int32_t tensor_idx,
+                           size_t *input_slice_vec_idx) {
+  for (size_t i = 0; i < input_shape_slices.size(); ++i) {
+    if (input_shape_slices[i].tensor_idx == IntToSize(tensor_idx)) {
+      *input_slice_vec_idx = i;
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace
+
 void UsedCutPlan::AddCutPlanAndCut(const CutPlan &cut_plan, size_t cut) {
   cut_plans_.push_back(cut_plan);
   cuts_.push_back(cut);
@@ -55,7 +71,7 @@ int32_t UsedCutPlan::GetCutId(size_t cut_plan_idx) const { return GetCutPlan(cut
 std::vector<int32_t> UsedCutPlan::GetAllInputTensorIdx() const {
   std::vector<int32_t> res;
   for (const auto &cut_plan : cut_plans_) {
-    for (const auto &tensor_cut : cut_plan.in_tensor_cut) {
+    for (const auto &tensor_cut : cut_plan.in_tensor_cuts) {
       if (std::count(res.begin(), res.end(), tensor_cut.tensor_idx) == 0) {
         res.push_back(tensor_cut.tensor_idx);
       }
@@ -67,7 +83,7 @@ std::vector<int32_t> UsedCutPlan::GetAllInputTensorIdx() const {
 std::vector<int32_t> UsedCutPlan::GetAllOutputTensorIdx() const {
   std::vector<int32_t> res;
   for (const auto &cut_plan : cut_plans_) {
-    for (const auto &tensor_cut : cut_plan.out_tensor_cut) {
+    for (const auto &tensor_cut : cut_plan.out_tensor_cuts) {
       if (std::count(res.begin(), res.end(), tensor_cut.tensor_idx) == 0) {
         res.push_back(tensor_cut.tensor_idx);
       }
@@ -198,23 +214,233 @@ void InferNodeShape::FillOutputShapeRange(size_t cut_plan_idx, std::vector<Shape
     }
     output_shape_slices->push_back(output_shape_slice);
   }
-  node_slice_info_->UpdateOutputTensorSlices(output_shape_slices, cut);
+  node_slice_info_->UpdateOutputTensorSlices(cut, output_shape_slices);
 }
 
 bool InferNodeShape::GetReduceInputTensorShape(const CutPlan &cut_plan, size_t cut,
                                                std::vector<ShapeSliceInfo> *input_shape_slices) {
   MS_EXCEPTION_IF_NULL(input_shape_slices);
+  std::vector<int64_t> axes;
+  for (const auto &in_tensor_cut : cut_plan.in_tensor_cuts) {
+    size_t in_tensor_idx = IntToSize(in_tensor_cut.tensor_idx);
+    ShapeSliceInfo in_shape_slice;
+    in_shape_slice.tensor_idx = in_tensor_idx;
+    auto shape = AnfAlgo::GetInputDeviceShape(node_, in_tensor_idx);
+    axes = in_tensor_cut.axes;
+    if (axes.size() != 1) {
+      MS_LOG(ERROR) << "Invalid cut axis size, should be 1, but got " << axes.size();
+      return false;
+    }
+    size_t axis = LongToSize(axes[0]);
+    if (axis > shape.size()) {
+      MS_LOG(ERROR) << "Axis out of range, shape size is " << shape.size() << ", but got axis " << axis;
+      return false;
+    }
+    std::vector<DimRange> dim_range_vec;
+    if (!InferShapeUtils::ConvertShape2ShapeRange(shape[axis], cut, &dim_range_vec)) {
+      MS_LOG(ERROR) << "ConvertShape2ShapeRange failed!";
+      return false;
+    }
+    in_shape_slice.shape_range[axis] = dim_range_vec;
+    input_shape_slices->push_back(in_shape_slice);
+  }
+  node_slice_info_->UpdateInputTensorSlices(cut, input_shape_slices);
+
+  for (const auto &out_tensor_cut : cut_plan.out_tensor_cuts) {
+    TensorReduceInfo tensor_reduce_info;
+    tensor_reduce_info.tensor_idx = out_tensor_cut.tensor_idx;
+    tensor_reduce_info.reduce_type = out_tensor_cut.reduce_type;
+    tensor_reduce_info.axis = axes[0];
+    tensor_reduce_infos_.push_back(tensor_reduce_info);
+  }
+  MS_LOG(INFO) << "Node [" << node_->fullname_with_scope() << "] cut be reduce.";
+  node_slice_info_->set_tensor_reduce_infos(tensor_reduce_infos_);
+  return true;
+}
+
+bool InferNodeShape::GetNodeOutputCutSlices(
+  const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx,
+  std::map<size_t, std::vector<std::vector<std::vector<size_t>>>> *node_output_slices) {
+  MS_EXCEPTION_IF_NULL(node_output_slices);
+  // Transform output_shape_slices(tensor_idx, axis, cut_idx, range) to node_output_slices(tensor_idx, cut_idx, axis,
+  // range)
+  for (size_t cut_output_idx = 0; cut_output_idx < output_shape_slices.size(); ++cut_output_idx) {
+    const auto &output_shape_range = output_shape_slices[cut_output_idx].shape_range;
+    // TODO(hs): only support one axis cut in one cutplan now
+    if (output_shape_range.size() != 1) {
+      MS_LOG(WARNING) << "Currently can only cut one axis in one cut plan, but got " << output_shape_range.size()
+                      << " axis.";
+      return false;
+    }
+    size_t tensor_idx = output_shape_slices[cut_output_idx].tensor_idx;
+    const auto &output_shape = AnfAlgo::GetOutputDeviceShape(node_, tensor_idx);
+    std::vector<std::vector<size_t>> slice_shape_range;
+    for (auto [axis, range_vec] : output_shape_range) {
+      // TODO(ycj): Currently only support one axis cut(output_shape_range.size = 1), if there is multi axis cut in one
+      // cut plan, need op to support first, and then modify ConvertShapeRange2SliceShapeRange
+      if (axis >= output_shape.size()) {
+        MS_LOG(WARNING) << "Axis out of range, got shape size [" << output_shape.size() << "] and axis [" << axis
+                        << "].";
+        return false;
+      }
+      if (range_vec.empty()) {
+        if (!InferShapeUtils::ConvertShape2ShapeRange(output_shape[axis], cut, &range_vec)) {
+          MS_LOG(ERROR) << "ConvertShape2ShapeRange failed.";
+          return false;
+        }
+      }
+      if (cut_idx >= range_vec.size()) {
+        MS_LOG(WARNING) << "Cut idx out of range, got shape range size [" << range_vec.size() << "] and cut idx ["
+                        << cut_idx << "].";
+        return false;
+      }
+      InferShapeUtils::ConvertShapeRange2SliceShapeRange(range_vec[cut_idx], output_shape, axis, &slice_shape_range);
+    }
+    if (node_output_slices->find(tensor_idx) == node_output_slices->end()) {
+      std::vector<std::vector<std::vector<size_t>>> curr_slice_vec{slice_shape_range};
+      (*node_output_slices)[tensor_idx] = curr_slice_vec;
+    } else {
+      (*node_output_slices)[tensor_idx].push_back(slice_shape_range);
+    }
+  }
+  return true;
+}
+
+bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut,
+                                       size_t cut_idx,
+                                       std::map<size_t, std::vector<std::vector<size_t>>> *output_cut_slice) {
+  MS_EXCEPTION_IF_NULL(output_cut_slice);
+  // Collect cut slice from output_shape_slices(tensor_idx, axis, cut_idx, range) to output_cut_slice(tensor_idx, axis,
+  // range)
+  for (size_t cut_output_idx = 0; cut_output_idx < output_shape_slices.size(); ++cut_output_idx) {
+    const auto &output_shape_range = output_shape_slices[cut_output_idx].shape_range;
+    // TODO(hs): only support one axis cut in one cutplan now
+    if (output_shape_range.size() != 1) {
+      MS_LOG(WARNING) << "Can only cut one axis in one cut plan, but got " << output_shape_range.size() << " axis.";
+      return false;
+    }
+    size_t tensor_idx = output_shape_slices[cut_output_idx].tensor_idx;
+    const auto &output_shape = AnfAlgo::GetOutputDeviceShape(node_, tensor_idx);
+    std::vector<std::vector<size_t>> slice_shape_range;
+    for (auto [axis, range_vec] : output_shape_range) {
+      // TODO(ycj): Currently only support one axis cut(output_shape_range.size = 1), if there is multi axis cut in one
+      // cut plan, need op to support first, and then modify ConvertShapeRange2SliceShapeRange
+      if (axis >= output_shape.size()) {
+        MS_LOG(WARNING) << "Axis out of range, got shape size [" << output_shape.size() << "] and axis [" << axis
+                        << "].";
+        return false;
+      }
+      if (range_vec.empty()) {
+        if (!InferShapeUtils::ConvertShape2ShapeRange(output_shape[axis], cut, &range_vec)) {
+          MS_LOG(ERROR) << "ConvertShape2ShapeRange failed.";
+          return false;
+        }
+      }
+      if (cut_idx >= range_vec.size()) {
+        MS_LOG(WARNING) << "Cut idx out of range, got shape range size [" << range_vec.size() << "] and cut idx ["
+                        << cut_idx << "].";
+        return false;
+      }
+      InferShapeUtils::ConvertShapeRange2SliceShapeRange(range_vec[cut_idx], output_shape, axis, &slice_shape_range);
+    }
+    (*output_cut_slice)[tensor_idx] = slice_shape_range;
+  }
+  return true;
+}
+
+bool InferNodeShape::CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) {
+  auto infer_func = GetInferSliceFunc(node_);
+  if (infer_func == nullptr) {
+    MS_LOG(WARNING) << "Op [" << common::AnfAlgo::GetCNodeName(node_)
+                    << "] has no InferDataSlice impl currently, skip infer.";
+    return false;
+  }
+
+  return infer_func(node_, output_slices, input_slices);
+}
+
+bool InferNodeShape::UpdateInputShapeSlice(const SliceTensorMap &input_cut_slice, const CutPlan &cut_plan,
+                                           std::vector<ShapeSliceInfo> *input_shape_slices) {
+  for (const auto &in_tensor_cut : cut_plan.in_tensor_cuts) {
+    if (in_tensor_cut.axes.size() != 1) {
+      MS_LOG(WARNING) << "Currently can only cut one axis in one cut plan, but got " << in_tensor_cut.axes.size()
+                      << " axis.";
+      return false;
+    }
+    size_t input_slice_vec_idx;
+    if (!GetUsedTensorSliceIdx(*input_shape_slices, in_tensor_cut.tensor_idx, &input_slice_vec_idx)) {
+      MS_LOG(WARNING) << "Invalid tensor idx " << in_tensor_cut.tensor_idx;
+      return false;
+    }
+    for (int64_t ax : in_tensor_cut.axes) {
+      if (ax < 0) {
+        MS_LOG(WARNING) << "Invalid axis " << ax;
+        return false;
+      }
+      const auto &cut_slice = input_cut_slice.at(in_tensor_cut.tensor_idx);
+      size_t axis = LongToSize(ax);
+      if (axis >= cut_slice.size()) {
+        MS_LOG(WARNING) << "Axis out of range, got cut slice shape size [" << cut_slice.size() << "] and axis [" << axis
+                        << "].";
+        return false;
+      }
+      if (cut_slice[axis].size() < 2) {
+        MS_LOG(WARNING) << "Cut slice dimrange has wrong size " << cut_slice[axis].size() << ", should be 2.";
+        return false;
+      }
+      (*input_shape_slices)[input_slice_vec_idx].shape_range[axis].emplace_back(cut_slice[axis][0], cut_slice[axis][1]);
+    }
+  }
   return true;
 }
 
 bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_shape_slices, const CutPlan &cut_plan,
                                       size_t cut, std::vector<ShapeSliceInfo> *input_shape_slices) {
   MS_EXCEPTION_IF_NULL(input_shape_slices);
+  for (const auto &in_tensor_cut : cut_plan.in_tensor_cuts) {
+    ShapeSliceInfo in_shape_slice;
+    in_shape_slice.tensor_idx = IntToSize(in_tensor_cut.tensor_idx);
+    input_shape_slices->push_back(in_shape_slice);
+  }
+
+  // TODO(ycj): Axis slice method
+  bool axis_type_ret = GetUsedAxisTypeInfoStub();
+  // tensor_idx : cut_idx, axis, range
+  std::map<size_t, std::vector<std::vector<std::vector<size_t>>>> node_output_slices;
+  for (size_t cut_idx = 0; cut_idx < cut; ++cut_idx) {
+    if (!GetNodeOutputCutSlices(output_shape_slices, cut, cut_idx, &node_output_slices)) {
+      MS_LOG(WARNING) << "Get node output cut slice failed.";
+      return false;
+    }
+    // tensor_idx : axis, range
+    SliceTensorMap output_cut_slice;
+    SliceTensorMap input_cut_slice;
+    if (!GetOutputCutSlice(output_shape_slices, cut, cut_idx, &output_cut_slice)) {
+      MS_LOG(WARNING) << "Get output cut slice failed.";
+      return false;
+    }
+    if (axis_type_ret) {
+      // TODO(ycj): Axis slice method
+    } else {
+      if (!CallInferDataSlice(output_cut_slice, &input_cut_slice)) {
+        MS_LOG(WARNING) << "CallInferDataSlice failed!";
+        return false;
+      }
+    }
+    if (!UpdateInputShapeSlice(input_cut_slice, cut_plan, input_shape_slices)) {
+      MS_LOG(WARNING) << "UpdateInputShapeSlice failed!";
+      return false;
+    }
+  }
+
+  if (cut != 1 && !axis_type_ret) {
+    data_slice_vec_.push_back(node_output_slices);
+  }
   return true;
 }
 
-void InferNodeShape::InferInputTensorShape(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices) {
-  MS_EXCEPTION_IF_NULL(output_shape_slices);
+void InferNodeShape::InferInputTensorShape(size_t cut_plan_idx,
+                                           const std::vector<ShapeSliceInfo> &output_shape_slices) {
   size_t cut = used_cut_plan_.GetCutNum(cut_plan_idx);
   if (cut == 0) {
     MS_LOG(INFO) << "Node [" << node_->fullname_with_scope() << "]'s cut num is 0, no need to infer input shape.";
@@ -231,9 +457,10 @@ void InferNodeShape::InferInputTensorShape(size_t cut_plan_idx, std::vector<Shap
     return;
   }
   // call infer shape
-  if (CallOpInferShape(*output_shape_slices, cut_plan, cut, &input_shape_slices)) {
-    node_slice_info_->UpdateInputTensorSlices(&input_shape_slices, cut);
-    // node_slice_info_->UpdateSingleOpSliceVec();
+  if (CallOpInferShape(output_shape_slices, cut_plan, cut, &input_shape_slices)) {
+    node_slice_info_->UpdateInputTensorSlices(cut, &input_shape_slices);
+    node_slice_info_->set_data_slice_vec(data_slice_vec_);
+    return;
   }
   // TODO(ycj): call attempt infer shape
   MS_LOG(EXCEPTION) << "Node [" << node_->fullname_with_scope() << "] CallOpInferShape failed!";
@@ -243,7 +470,7 @@ void InferNodeShape::InferSingleNode() {
   for (size_t i = 0; i < used_cut_plan_.GetCutPlanNum(); ++i) {
     std::vector<ShapeSliceInfo> output_shape_slices;
     FillOutputShapeRange(i, &output_shape_slices);
-    InferInputTensorShape(i, &output_shape_slices);
+    InferInputTensorShape(i, output_shape_slices);
   }
 }
 
@@ -259,6 +486,7 @@ bool InferShape::InferShapeForFFTS(const KernelGraphPtr &graph, const std::vecto
                                    HashMap<AnfNodePtr, NodeSliceInfoPtr> *node_slice_info_map) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node_slice_info_map);
+  MS_LOG(INFO) << "FFTSPlus start infer shape for graph: " << graph->graph_id() << ".";
   if (nodes.size() != cuts.size()) {
     MS_LOG(ERROR) << "Mismatch size of nodes and cuts, got nodes size: " << nodes.size()
                   << ", cuts size: " << cuts.size();
@@ -278,6 +506,7 @@ bool InferShape::InferShapeForFFTS(const KernelGraphPtr &graph, const std::vecto
     auto node_slice_info = infer_node_shape->Process();
     node_slice_info_map->emplace(node, node_slice_info);
   }
+  MS_LOG(INFO) << "FFTSPlus end infer shape for graph: " << graph->graph_id() << ".";
   return true;
 }
 
@@ -298,8 +527,8 @@ void InferShape::InferShapeForFFTSStub(const KernelGraphPtr &graph, const FFTSKn
       auto output_shape_slices =
         infer_node_shape->InferNodeOutputShapeStub(cnode, node_info.cut_type[0], node_info.cut_value[0]);
       node_slice_info->set_scope_id(node_info.scope_id);
-      node_slice_info->UpdateInputTensorSlices(&input_shape_slices, node_info.cut_value[0]);
-      node_slice_info->UpdateOutputTensorSlices(&output_shape_slices, node_info.cut_value[0]);
+      node_slice_info->UpdateInputTensorSlices(node_info.cut_value[0], &input_shape_slices);
+      node_slice_info->UpdateOutputTensorSlices(node_info.cut_value[0], &output_shape_slices);
       node_slice_info_map->emplace(cnode, node_slice_info);
     }
   }

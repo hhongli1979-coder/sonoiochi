@@ -56,19 +56,19 @@ bool FFTSPlusGraphOptimizer::KnowledgeLibQuery(const KernelGraphPtr &graph) {
 }
 
 void FFTSPlusGraphOptimizer::VerifyPreProcess(const KernelGraphPtr &graph) {
-  MS_LOG(INFO) << "[FFTSPlus] Start get valid cut plan for graph" << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] Start get valid cut plan for graph " << graph->graph_id() << ".";
 
-  MS_LOG(INFO) << "[FFTSPlus] Start get valid cut plan for graph" << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] Start get valid cut plan for graph " << graph->graph_id() << ".";
 }
 
 void FFTSPlusGraphOptimizer::OnlineTuning(const KernelGraphPtr &graph) {
-  MS_LOG(INFO) << "[FFTSPlus] Start PGM for online tuning with graph: " << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] Start PGM for online tuning with graph " << graph->graph_id() << ".";
   auto knowledge_lib = pgm_.Tune(*graph);
   {
     std::lock_guard<std::mutex> lock(mutex_);
     ffts_knowledge_libs_.insert_or_assign(graph->graph_id(), std::move(knowledge_lib));
   }
-  MS_LOG(INFO) << "[FFTSPlus] PGM finished with graph: " << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] PGM finished with graph " << graph->graph_id() << ".";
 }
 
 void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {

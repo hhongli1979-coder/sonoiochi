@@ -23,16 +23,20 @@
 #include <utility>
 #include "base/base.h"
 #include "ir/anf.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/modify/op_cut/op_cut.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/tensor_slice_info.h"
 
 namespace mindspore {
 namespace opt {
+// cutplan_idx, {tensor_idx : cut_idx, axis, range}
+using DataSlice = std::vector<std::map<size_t, std::vector<std::vector<std::vector<size_t>>>>>;
+
 struct ShapeSliceInfo {
   // input or output index
   size_t tensor_idx;
   // if is depth
   bool is_depth = true;
-  // key: dim idx, value: shape range for the dim
+  // key: axis, value: shape range for the dim
   std::map<size_t, std::vector<DimRange>> shape_range;
 };
 
@@ -43,8 +47,8 @@ class NodeSliceInfo {
 
   void Init(const CNodePtr &node);
   void Init(const std::vector<size_t> input_idxs, const std::vector<size_t> output_idxs, const CNodePtr &node);
-  void UpdateInputTensorSlices(std::vector<ShapeSliceInfo> *shape_slices, size_t cut_value);
-  void UpdateOutputTensorSlices(std::vector<ShapeSliceInfo> *shape_slices, size_t cut_value);
+  void UpdateInputTensorSlices(size_t cut_value, std::vector<ShapeSliceInfo> *shape_slices);
+  void UpdateOutputTensorSlices(size_t cut_value, std::vector<ShapeSliceInfo> *shape_slices);
 
   uint32_t scope_id() { return scope_id_; }
   void set_scope_id(uint32_t scope_id) { scope_id_ = scope_id; }
@@ -57,6 +61,12 @@ class NodeSliceInfo {
   std::vector<size_t> GetOutputShapeRangeStart(size_t output_idx, size_t slice_idx);
   std::vector<size_t> GetInputCutList(size_t input_idx);
   std::vector<size_t> GetOutputCutList(size_t output_idx);
+  void set_data_slice_vec(const DataSlice &data_slice_vec) { data_slice_vec_ = data_slice_vec; }
+  const DataSlice &data_slice_vec() { return data_slice_vec_; }
+  void set_tensor_reduce_infos(const std::vector<TensorReduceInfo> &tensor_reduce_infos) {
+    tensor_reduce_infos_ = tensor_reduce_infos;
+  }
+  const std::vector<TensorReduceInfo> &tensor_reduce_infos() { return tensor_reduce_infos_; }
 
   void SetSliceNodes(const std::vector<AnfNodePtr> &slice_nodes);
   std::vector<AnfNodePtr> GetSliceNodesByOutputIdx(size_t output_idx);
@@ -76,6 +86,10 @@ class NodeSliceInfo {
   std::vector<TensorSliceInfoPtr> input_tensor_slices_;
   // slice info for output tensors
   std::vector<TensorSliceInfoPtr> output_tensor_slices_;
+  // reduce info for output tensors
+  std::vector<TensorReduceInfo> tensor_reduce_infos_;
+  // used to update attr in SliceNodes
+  DataSlice data_slice_vec_;
   // sliced nodes, size of slice_num
   std::vector<AnfNodePtr> slice_nodes_;
   // get item list for output, size of output num

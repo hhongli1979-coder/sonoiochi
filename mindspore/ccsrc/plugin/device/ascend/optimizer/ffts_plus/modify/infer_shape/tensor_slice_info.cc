@@ -33,20 +33,22 @@ bool TensorSliceInfo::UpdateShapeRangeAndOthers(size_t cut_value, size_t axis, b
   MS_EXCEPTION_IF_NULL(range_vec);
   if (cut_value < range_vec->size()) {
     // cut num of next node is greater than current node, need aggregate
-    std::vector<DimRange> orig_range_vec = *range_vec;
-    if (!InferShapeUtils::AggregateShapeRange(orig_range_vec, orig_range_vec.size(), cut_value, range_vec, is_depth)) {
-      MS_LOG(ERROR) << "Aggregate shape range failed! Original shape range: " << orig_range_vec
+    std::vector<DimRange> target_range_vec;
+    if (!InferShapeUtils::AggregateShapeRange(*range_vec, range_vec->size(), cut_value, is_depth, &target_range_vec)) {
+      MS_LOG(ERROR) << "Aggregate shape range failed! Original shape range: " << *range_vec
                     << ", cut_value: " << cut_value << ", is_depth: " << is_depth;
       return false;
     }
+    *range_vec = target_range_vec;
   } else if (cut_value > range_vec->size()) {
     // cut num of next node is smaller than current node, need separate
-    std::vector<DimRange> orig_range_vec = *range_vec;
-    if (!InferShapeUtils::SeparateShapeRange(orig_range_vec, orig_range_vec.size(), cut_value, range_vec, is_depth)) {
-      MS_LOG(ERROR) << "Separate shape range failed! Original shape range: " << orig_range_vec
+    std::vector<DimRange> target_range_vec;
+    if (!InferShapeUtils::SeparateShapeRange(*range_vec, range_vec->size(), cut_value, is_depth, &target_range_vec)) {
+      MS_LOG(ERROR) << "Separate shape range failed! Original shape range: " << *range_vec
                     << ", cut_value: " << cut_value << ", is_depth: " << is_depth;
       return false;
     }
+    *range_vec = target_range_vec;
   }
 
   CutShapeAndRangeStart(cut_value, axis, *range_vec);
