@@ -145,7 +145,7 @@ bool FootPrint::findOffset(const std::vector<DynamicBitSet> *constraints, const 
       auto allocated_tensor = m_starts_[i]->m_start_tensor_;
       while (allocated_tensor != nullptr) {
         if ((*constraints)[block.m_start_tensor_->index_].IsBitTrue(allocated_tensor->index_) == false) {
-          l_interval.emplace_back(Interval(allocated_tensor));
+          l_interval.push_back(Interval(allocated_tensor));
         }
         allocated_tensor = allocated_tensor->right_;
       }
