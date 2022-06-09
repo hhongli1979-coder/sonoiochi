@@ -190,9 +190,34 @@ def check_erasing_value(value):
                          "or a string 'random', or a sequence of 3 elements for RGB respectively.")
 
 
+def check_resized_crop(method):
+    """A wrapper that wraps a parameter checker around the original function(crop operation)."""
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [top, left, height, width, size, interpolation], _ = parse_user_args(method, *args, **kwargs)
+        if top is not None:
+            type_check(top, (int,), "top")
+            check_value(top, (0, INT32_MAX), "top")
+        if left is not None:
+            type_check(left, (int,), "left")
+            check_value(left, (0, INT32_MAX), "left")
+        if height is not None:
+            type_check(height, (int,), "height")
+            check_value(height, (1, INT32_MAX), "height")
+        if width is not None:
+            type_check(width, (int,), "width")
+            check_value(width, (1, INT32_MAX), "width")
+        if interpolation is None:
+            raise KeyError("Interpolation should not be None")
+        type_check(interpolation, (Inter,), "interpolation")
+        check_crop_size(size)
+
+        return method(self, *args, **kwargs)
+    return new_method
+
+
 def check_crop(method):
     """A wrapper that wraps a parameter checker around the original function(crop operation)."""
-
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [coordinates, size], _ = parse_user_args(method, *args, **kwargs)

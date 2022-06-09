@@ -219,6 +219,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/kernels/image/hwc_to_chw_op.cc
         ${MINDDATA_DIR}/kernels/image/normalize_op.cc
         ${MINDDATA_DIR}/kernels/image/resize_op.cc
+        ${MINDDATA_DIR}/kernels/image/resized_crop_op.cc
         ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc
         ${MINDDATA_DIR}/kernels/image/rgb_to_bgr_op.cc
         ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
@@ -273,6 +274,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/kernels/ir/vision/resize_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/resize_preserve_ar_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/resize_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/resized_crop_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_bgr_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_gray_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_bgr_ir.cc
@@ -364,6 +366,7 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/image/hwc_to_chw_op.cc
             ${MINDDATA_DIR}/kernels/image/normalize_op.cc
             ${MINDDATA_DIR}/kernels/image/resize_op.cc
+            ${MINDDATA_DIR}/kernels/image/resized_crop_op.cc
             ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc
             ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
             ${MINDDATA_DIR}/kernels/image/rotate_op.cc
@@ -415,6 +418,7 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/ir/vision/resize_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/resize_preserve_ar_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/resize_with_bbox_ir.cc
+            ${MINDDATA_DIR}/kernels/ir/vision/resized_crop_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_bgr_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_rgb_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_gray_ir.cc
@@ -574,6 +578,7 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
         ${MINDDATA_DIR}/kernels/ir/vision/resize_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/resize_preserve_ar_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/resize_with_bbox_ir.cc
+        ${MINDDATA_DIR}/kernels/ir/vision/resized_crop_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_bgr_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_rgb_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_gray_ir.cc

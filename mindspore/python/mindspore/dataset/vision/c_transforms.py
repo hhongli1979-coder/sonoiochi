@@ -1512,6 +1512,70 @@ class RandomCropWithBBox(ImageTensorOperation):
                                                border_type)
 
 
+class ResizedCrop(ImageTensorOperation):
+    """
+    Crop the input image at a specific location, and resize the cropped image using a selected interpolation mode.
+   
+    Args:
+        top: The ordinate of the upper left corner of the crop image.
+        left: Abscissa of the upper left corner of the crop image.
+        height: Height of cropped image.
+        width: Width of cropped image.
+        size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
+            If size is an integer, a square of size (size, size) will be cropped with this value.
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
+        interpolation (Inter, optional): Image interpolation mode (default=Inter.LINEAR).
+            It can be any of [Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC].
+
+            - Inter.LINEAR, means interpolation method is bilinear interpolation.
+
+            - Inter.NEAREST, means interpolation method is nearest-neighbor interpolation.
+
+            - Inter.BICUBIC, means interpolation method is bicubic interpolation.
+
+            - Inter.AREA, means interpolation method is pixel area interpolation.
+
+            - Inter.PILCUBIC, means interpolation method is bicubic interpolation like implemented in pillow, input
+              should be in 3 channels format.
+    
+    
+    Raises:
+        TypeError: If `top` is not of type int.
+        TypeError: If `left` is not of type int.
+        TypeError: If `height` is not of type int.
+        TypeError: If `width` is not of type int.
+        TypeError: If `size` is not of type int or Sequence[int].
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
+        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+    
+    Examples:
+        >>> from mindspore.dataset.vision import Inter
+        >>> decode_op = c_vision.Decode()
+        >>> resizedcrop_op = c_vision.ResizedCrop(1, 1, 1, 1, [100, 75], Inter.BICUBIC)
+        >>> transforms_list = [decode_op, resizedcrop_op]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_resized_crop
+    def __init__(self, top, left, height, width, size, interpolation=Inter.BILINEAR):
+        if isinstance(size, int):
+            size = (size, size)
+        
+        self.top = top
+        self.left = left
+        self.height = height
+        self.width = width 
+        self.size = size
+        self.interpolation = interpolation
+
+    def parse(self):
+        return cde.ResizedCropOperation(self.top, self.left, self.height, 
+                                        self.width, self.size, DE_C_INTER_MODE[self.interpolation])
+
+
 class RandomEqualize(ImageTensorOperation):
     """
     Apply histogram equalization on the input image with a given probability.
