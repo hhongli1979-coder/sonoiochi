@@ -37,13 +37,6 @@ __device__ DataType ReduceBlock(const DataType &value) {
     return reduced;
 }
 
-// 多线程核函数
-// template <typename IndexType>
-// __global__ void SegmentProdPosKernel(const IndexType *segment_ids, size_t outer_size, size_t inner_size, size_t segment_size, 
-//                                   const uint32_t &device_id, cudaStream_t cuda_stream) {
-    
-//     return;
-// }
 
 template <typename DataType, typename IndexType>
 __global__ void SegmentProdKernel(const DataType *input, const IndexType *segment_ids, DataType *output,
@@ -83,42 +76,42 @@ __global__ void SegmentProdKernel(const DataType *input, const IndexType *segmen
     return;
 }
 
-// Return floor(log2(n)) for positive integer n. Returns -1 iff n == 0.
-inline int Log2Floor(uint32_t n) {
-    if (n == 0) return -1;
-    int log = 0;
-    for (int i = 4; i >= 0; --i) {
-        int shift = (1 << i);
-        uint32_t x = n >> shift;
-        if (x) {
-            n = x;
-            log += shift;
-        }
-    }
-    return log;
-}
+// // Return floor(log2(n)) for positive integer n. Returns -1 iff n == 0.
+// inline int Log2Floor(uint32_t n) {
+//     if (n == 0) return -1;
+//     int log = 0;
+//     for (int i = 4; i >= 0; --i) {
+//         int shift = (1 << i);
+//         uint32_t x = n >> shift;
+//         if (x) {
+//             n = x;
+//             log += shift;
+//         }
+//     }
+//     return log;
+// }
 
-// Return floor(log2(n)) for positive integer n. Returns -1 iff n == 0.
-// Log2Floor64() is defined in terms of Log2Floor32()
-inline int Log2Floor64(uint64_t n) {
-    // Scan n first high 32 then low 32 bits.
-    const uint32_t topbits = static_cast<uint32_t>(n >> 32);
-    if (topbits == 0) {
-        // Top bits are zero, so scan in bottom bits
-        return Log2Floor(static_cast<uint32_t>(n));
-    } else {
-        return 32 + Log2Floor(topbits);
-    }
-}
+// // Return floor(log2(n)) for positive integer n. Returns -1 iff n == 0.
+// // Log2Floor64() is defined in terms of Log2Floor32()
+// inline int Log2Floor64(uint64_t n) {
+//     // Scan n first high 32 then low 32 bits.
+//     const uint32_t topbits = static_cast<uint32_t>(n >> 32);
+//     if (topbits == 0) {
+//         // Top bits are zero, so scan in bottom bits
+//         return Log2Floor(static_cast<uint32_t>(n));
+//     } else {
+//         return 32 + Log2Floor(topbits);
+//     }
+// }
 
-inline int Log2Ceiling64(uint64_t n) {
-    int floor = Log2Floor64(n);
-    if (n == (n & ~(n - 1))) {  // zero or a power of two
-        return floor;
-    } else {
-        return floor + 1;
-    }
-}
+// inline int Log2Ceiling64(uint64_t n) {
+//     int floor = Log2Floor64(n);
+//     if (n == (n & ~(n - 1))) {  // zero or a power of two
+//         return floor;
+//     } else {
+//         return floor + 1;
+//     }
+// }
 
 template <typename DataType, typename IndexType>
 CUDA_LIB_EXPORT void SegmentProd(const DataType *input, const IndexType *segment_ids, DataType *output, 
