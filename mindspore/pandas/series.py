@@ -447,3 +447,35 @@ class Series(PlanOpMixin):
 
     def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
         return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+
+    def astype(self, dtype, copy=True, errors='raise'):
+        """Cast a pandas object to a specified dtype.
+
+        Args:
+            dtype (data type, dict): should be a numpy dtype or a python type.
+            copy (bool): return a copy if True.
+            errors {'raise', 'ignore'}: control whether to raise or ignore errors.
+
+        Returns:
+            Casted: same type as self.
+
+        Raises:
+            TypeError: when type of copy is not bool.
+            ValueError: when errors got unexpected values.
+            KeyError: when column names in dtype not found in self.
+        """
+        if not isinstance(copy, bool):
+            raise TypeError(f"copy should be either True or False, got {copy}")
+        if errors not in ['raise', 'ignore']:
+            raise ValueError(f"value of errors should be in ['ignore', 'raise'], got {errors}")
+        if isinstance(dtype, dict):
+            for col_name in dtype.keys():
+                if col_name not in self.columns:
+                    raise KeyError(
+                        "Only a column name can be used for the "
+                        "key in a dtype mappings argument. "
+                        f"'{col_name}' not found in columns."
+                    )
+
+        return self._qc.astype(self, dtype=dtype, copy=copy, errors=errors)
+
