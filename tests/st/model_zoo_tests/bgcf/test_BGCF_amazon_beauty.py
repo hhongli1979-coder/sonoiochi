@@ -28,6 +28,7 @@ def test_BGCF_amazon_beauty():
     model_name = "bgcf"
     utils.copy_files(model_path, cur_path, model_name)
     cur_model_path = os.path.join(cur_path, model_name)
+    print("just a print.")
 
     old_list = ["num_epoch: 600"]
     new_list = ["num_epoch: 50"]
