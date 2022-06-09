@@ -77,6 +77,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         need_erase_(need_erase),
         strategy_(strategy) {}
   ~GraphCompilerInfo();
+  void compile_finish() const { compiled_ = true; }
   std::vector<KernelGraphPtr> graphs_;
   std::vector<DeviceContext *> device_contexts_;
   std::vector<std::vector<int64_t> *> tensors_mask_;
@@ -89,6 +90,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   std::string name_;
   bool need_erase_;
   mutable GraphExecutionStrategy strategy_;
+  mutable bool compiled_{false};
 };
 
 class GraphCompiler {
