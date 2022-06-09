@@ -34,7 +34,7 @@ enum OverlapFlag : uint32_t {
 struct TensorCut {
   int32_t tensor_idx = -1;                // tensor index in input/output
   OverlapFlag overlap_flag = kNoOverlap;  // if is overlap (used by split input)
-  std::vector<int64_t> axes;              // axis to be splitd (used by input/split output)
+  std::vector<int64_t> axes;  // axis to be splitd (used by input/split output), currently only support one axis
   kernel::OpReduceType reduce_type =
     kernel::OpReduceType::REDUCE_ADD;  // reduce type for output (used by reduce output)
   bool is_atomic = false;              // if op is atomic (used by reduce output)
@@ -43,13 +43,19 @@ struct TensorCut {
 struct CutPlan {
   bool is_reduce = false;  // if is reduce
   int32_t cut_id = -1;
-  std::vector<TensorCut> in_tensor_cut;
-  std::vector<TensorCut> out_tensor_cut;
+  std::vector<TensorCut> in_tensor_cuts;
+  std::vector<TensorCut> out_tensor_cuts;
+};
+
+struct TensorReduceInfo {
+  int32_t tensor_idx = -1;
+  int64_t axis = -1;
+  kernel::OpReduceType reduce_type = kernel::OpReduceType::REDUCE_ADD;
 };
 
 class NodeCalcInfo {
  public:
-  explicit NodeCalcInfo(const std::string &node_name) : node_name_(node_name) {}
+  explicit NodeCalcInfo(const CNodePtr &node);
   ~NodeCalcInfo() = default;
 
   bool GetInputTensorShapeDim(size_t tensor_idx, size_t axis, int64_t *dim_value) const;
@@ -69,14 +75,15 @@ class NodeCalcInfo {
   bool IsValidCutPlan(const CutPlan &cut_plan) const;
   bool IsHighestAxis(const CutPlan &cut_plan) const;
 
-  std::vector<CutPlan> cut_plans_;
+  std::vector<CutPlan> cut_plans_;  // cut plans which may be used later, parsed form OpCalcInfo
   std::string node_name_;
-  std::vector<std::vector<int64_t>> in_tensor_vec_;
-  std::vector<std::vector<int64_t>> out_tensor_vec_;
+  std::vector<std::vector<int64_t>> in_tensor_shapes_;   // device shape of inputs of original node
+  std::vector<std::vector<int64_t>> out_tensor_shapes_;  // device shape of outputs of original node
 };
 
 using NodeCalcInfoPtr = std::shared_ptr<NodeCalcInfo>;
 
+// Parse & get cut plans from OpCalcInfo according to indexes in OpCuts
 bool ParseOpCutInfo(const kernel::OpCalcInfo &op_calc_info, const std::vector<OpCut> &op_cuts,
                     const NodeCalcInfoPtr &node_calc_info);
 }  // namespace opt

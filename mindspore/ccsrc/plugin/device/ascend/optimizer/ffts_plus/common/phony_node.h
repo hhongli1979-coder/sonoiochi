@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <tuple>
 #include "base/base.h"
 #include "ir/anf.h"
 #include "backend/common/session/kernel_graph.h"
@@ -28,6 +29,8 @@
 
 namespace mindspore {
 namespace opt {
+using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
+
 void GetPhonySplitOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex> *split_node_list);
 
 void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size_t, int64_t, int64_t>> *split_info);

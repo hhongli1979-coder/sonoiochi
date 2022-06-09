@@ -29,10 +29,12 @@ void NodeSliceInfo::Init(const std::vector<size_t> input_idxs, const std::vector
   MS_EXCEPTION_IF_NULL(node);
   node_ = node;
 
+  input_tensor_slices_.clear();
   for (auto input_idx : input_idxs) {
     auto shape = AnfAlgo::GetInputDeviceShape(node, input_idx);
     input_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(input_idx, shape));
   }
+  output_tensor_slices_.clear();
   for (auto output_idx : output_idxs) {
     auto shape = AnfAlgo::GetOutputDeviceShape(node, output_idx);
     output_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(output_idx, shape));
@@ -44,18 +46,20 @@ void NodeSliceInfo::Init(const CNodePtr &node) {
   node_ = node;
 
   auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  input_tensor_slices_.clear();
   for (size_t i = 0; i < input_num; ++i) {
     auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, i);
     input_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(i, shape));
   }
   auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
+  output_tensor_slices_.clear();
   for (size_t i = 0; i < output_num; ++i) {
     auto shape = common::AnfAlgo::GetOutputInferShape(node, i);
     output_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(i, shape));
   }
 }
 
-void NodeSliceInfo::UpdateInputTensorSlices(std::vector<ShapeSliceInfo> *shape_slices, size_t cut_value) {
+void NodeSliceInfo::UpdateInputTensorSlices(size_t cut_value, std::vector<ShapeSliceInfo> *shape_slices) {
   for (auto &tensor_slice : input_tensor_slices_) {
     bool updated = false;
     for (auto &shape_slice : *shape_slices) {
@@ -118,7 +122,7 @@ bool NodeSliceInfo::UpdateEveryAxis(const TensorSliceInfoPtr &tensor_slice, Shap
   return true;
 }
 
-void NodeSliceInfo::UpdateOutputTensorSlices(std::vector<ShapeSliceInfo> *shape_slices, size_t cut_value) {
+void NodeSliceInfo::UpdateOutputTensorSlices(size_t cut_value, std::vector<ShapeSliceInfo> *shape_slices) {
   for (auto &tensor_slice : output_tensor_slices_) {
     bool updated = false;
     for (auto &shape_slice : *shape_slices) {

@@ -21,13 +21,29 @@
 
 namespace mindspore {
 namespace opt {
+bool InferShapeUtils::IsCutInputTensor(const CutPlan &cut_plan, int32_t input_idx) {
+  return std::any_of(cut_plan.in_tensor_cuts.begin(), cut_plan.in_tensor_cuts.end(),
+                     [&input_idx](const TensorCut &tensor_cut) { return tensor_cut.tensor_idx == input_idx; });
+}
+
 bool InferShapeUtils::IsCutOutputTensor(const CutPlan &cut_plan, int32_t output_idx) {
-  return std::any_of(cut_plan.out_tensor_cut.begin(), cut_plan.out_tensor_cut.end(),
+  return std::any_of(cut_plan.out_tensor_cuts.begin(), cut_plan.out_tensor_cuts.end(),
                      [&output_idx](const TensorCut &tensor_cut) { return tensor_cut.tensor_idx == output_idx; });
 }
 
+std::vector<int64_t> InferShapeUtils::GetAxisOfInputTensor(const CutPlan &cut_plan, int32_t input_idx) {
+  auto &in_tensor_cuts = cut_plan.in_tensor_cuts;
+  auto tensor_cut_iter =
+    std::find_if(in_tensor_cuts.begin(), in_tensor_cuts.end(),
+                 [input_idx](const TensorCut &tensor_cut) { return tensor_cut.tensor_idx == input_idx; });
+  if (tensor_cut_iter == in_tensor_cuts.end()) {
+    return {};
+  }
+  return tensor_cut_iter->axes;
+}
+
 std::vector<int64_t> InferShapeUtils::GetAxisOfOutputTensor(const CutPlan &cut_plan, int32_t output_idx) {
-  auto &out_tensor_cuts = cut_plan.out_tensor_cut;
+  auto &out_tensor_cuts = cut_plan.out_tensor_cuts;
   auto tensor_cut_iter =
     std::find_if(out_tensor_cuts.begin(), out_tensor_cuts.end(),
                  [output_idx](const TensorCut &tensor_cut) { return tensor_cut.tensor_idx == output_idx; });
@@ -64,6 +80,17 @@ bool InferShapeUtils::ConvertShape2ShapeRange(size_t dim_value, size_t cut, std:
   return true;
 }
 
+void InferShapeUtils::ConvertShapeRange2SliceShapeRange(const DimRange &range, const std::vector<size_t> &shape,
+                                                        size_t axis, std::vector<std::vector<size_t>> *slice_range) {
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (i == axis) {
+      slice_range->push_back({range.first, range.second});
+    } else {
+      slice_range->push_back({});
+    }
+  }
+}
+
 bool InferShapeUtils::GetBroadShapeRange(const std::vector<DimRange> &orig_range, size_t target_cut,
                                          std::vector<DimRange> *target_range) {
   MS_EXCEPTION_IF_NULL(target_range);
@@ -77,7 +104,7 @@ bool InferShapeUtils::GetBroadShapeRange(const std::vector<DimRange> &orig_range
 }
 
 bool InferShapeUtils::SeparateShapeRange(const std::vector<DimRange> &orig_range, size_t orig_cut, size_t target_cut,
-                                         std::vector<DimRange> *target_range, bool is_depth) {
+                                         bool is_depth, std::vector<DimRange> *target_range) {
   MS_EXCEPTION_IF_NULL(target_range);
   if (orig_cut == 0) {
     MS_LOG(ERROR) << "Original cut num should not be 0.";
@@ -108,13 +135,14 @@ bool InferShapeUtils::SeparateShapeRange(const std::vector<DimRange> &orig_range
     for (auto &dst_range : dst_range_vec) {
       dst_range.first = orig_range[i].first + dst_range.first;
       dst_range.second = orig_range[i].first + dst_range.second;
+      target_range->push_back(dst_range);
     }
   }
   return true;
 }
 
 bool InferShapeUtils::AggregateShapeRange(const std::vector<DimRange> &orig_range, size_t orig_cut, size_t target_cut,
-                                          std::vector<DimRange> *target_range, bool is_depth) {
+                                          bool is_depth, std::vector<DimRange> *target_range) {
   MS_EXCEPTION_IF_NULL(target_range);
   if (target_cut == 0) {
     MS_LOG(ERROR) << "Target cut num should not be 0.";

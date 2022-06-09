@@ -49,9 +49,9 @@ void GraphModify::ModifyGraph() {
   // // set node cut info
   // SetNodeCutInfo();
   // std::vector<CNodePtr> auto_nodes;
-  // std::vector<int64_t> auto_cuts;
+  // std::vector<size_t> auto_cuts;
   // std::vector<CNodePtr> manual_nodes;
-  // std::vector<int64_t> manual_cuts;
+  // std::vector<size_t> manual_cuts;
   // GetAutoAndManualNodesWithBackwardSort(&auto_nodes, &auto_cuts, &manual_nodes, &manual_cuts);
   // // infer slice shape
   // auto infer_shape = std::make_shared<InferShape>();
@@ -106,7 +106,7 @@ void GraphModify::SetNodeCutInfo() {
     if (!kernel::OpSliceUtil::GetOpSliceInfo(node->cast<CNodePtr>(), op_calc_info)) {
       continue;
     }
-    auto node_calc_info = std::make_shared<NodeCalcInfo>(node->fullname_with_scope());
+    auto node_calc_info = std::make_shared<NodeCalcInfo>(node->cast<CNodePtr>());
     if (!ParseOpCutInfo(op_calc_info, op_cut_map_[node], node_calc_info)) {
       continue;
     }
@@ -160,6 +160,9 @@ void GraphModify::GetAutoAndManualNodesWithBackwardSort(std::vector<CNodePtr> *a
 }
 
 void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(knowledge_lib);
+  MS_LOG(INFO) << "Start slice nodes for graph " << graph->graph_id() << ".";
   auto nodes = TopoSort(graph->get_return());
   // slice all real cnode
   for (auto &node : nodes) {
@@ -167,18 +170,24 @@ void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowled
     if (AnfUtils::IsRealCNodeKernel(node)) {
       auto cnode = node->cast<CNodePtr>();
       if (node_slice_info_map_.count(cnode) == 0) {
-        (void)node_slice_info_map_.emplace(cnode, std::make_shared<NodeSliceInfo>());
+        auto node_slice_info = std::make_shared<NodeSliceInfo>();
+        node_slice_info->Init(cnode);
+        (void)node_slice_info_map_.emplace(cnode, node_slice_info);
       }
       SliceNode(cnode, graph, knowledge_lib);
     }
   }
+  MS_LOG(INFO) << "End slice nodes for graph " << graph->graph_id() << ".";
 }
 
 // TODO(lqk/ycj): using pass elimanate phonysplit/phonyconcat
 void GraphModify::SliceNode(const CNodePtr &node, const KernelGraphPtr &graph,
                             const FFTSKnowledgeLibPtr &knowledge_lib) {
   MS_EXCEPTION_IF_NULL(node);
-  auto slice_info = node_slice_info_map_.at(node);
+  if (node_slice_info_map_.find(node) == node_slice_info_map_.end()) {
+    return;
+  }
+  auto slice_info = node_slice_info_map_[node];
   size_t slice_num = slice_info->slice_num();
   std::vector<AnfNodePtrList> input_slice_nodes;
   bool is_first_node = GetInputSliceNodes(node, graph, slice_num, slice_info, &input_slice_nodes);
@@ -186,6 +195,7 @@ void GraphModify::SliceNode(const CNodePtr &node, const KernelGraphPtr &graph,
   std::vector<AnfNodePtr> slice_nodes;
   if (slice_num == 1) {
     // not sliced, just replace input
+    MS_LOG(INFO) << "Node [" << node->fullname_with_scope() << "]'s slice size is " << slice_num;
     for (size_t input_idx = 0; input_idx < input_slice_nodes.size(); ++input_idx) {
       auto manager = graph->manager();
       MS_EXCEPTION_IF_NULL(manager);
@@ -193,7 +203,7 @@ void GraphModify::SliceNode(const CNodePtr &node, const KernelGraphPtr &graph,
     }
     slice_nodes.push_back(node);
   } else {
-    MS_LOG(INFO) << "Slice node[" << node->fullname_with_scope() << "] with slice size " << slice_num;
+    MS_LOG(INFO) << "Slice node [" << node->fullname_with_scope() << "] with slice size " << slice_num;
     for (size_t slice_idx = 0; slice_idx < slice_num; ++slice_idx) {
       std::vector<AnfNodePtr> slice_node_inputs = {CopyPrimNodeWithAttrs(node)};
       std::for_each(input_slice_nodes.begin(), input_slice_nodes.end(),
@@ -353,10 +363,14 @@ void GraphModify::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const st
         auto in_tensor_slice_info = slice_info->GetInputTensorSlice(input_idx);
         const auto &input_shape = in_tensor_slice_info->GetShapeBySliceIdx(slice_idx);
         const auto &input_shape_start = in_tensor_slice_info->GetShapeRangeStartBySliceIdx(slice_idx);
+        if (input_shape_start.size() != input_shape.size()) {
+          MS_LOG(WARNING) << "Input shape start size is not equal to shape size, skip set thread slice info for node["
+                          << slice_nodes[slice_idx]->fullname_with_scope();
+          return;
+        }
         std::vector<DimRange> in_tensor_slice;
         for (size_t dim = 0; dim < input_shape.size(); ++dim) {
-          (void)in_tensor_slice.emplace_back(input_shape_start.at(dim),
-                                             input_shape_start.at(dim) + input_shape.at(dim));
+          (void)in_tensor_slice.emplace_back(input_shape_start[dim], input_shape_start[dim] + input_shape[dim]);
         }
         thread_slice_info.orig_input_shapes.push_back(common::AnfAlgo::GetPrevNodeOutputInferShape(node, input_idx));
         thread_slice_info.input_shapes[0].push_back(std::move(input_shape));
@@ -368,10 +382,14 @@ void GraphModify::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const st
         auto out_tensor_slice_info = slice_info->GetOutputTensorSlice(output_idx);
         const auto &output_shape = out_tensor_slice_info->GetShapeBySliceIdx(slice_idx);
         const auto &output_shape_start = out_tensor_slice_info->GetShapeRangeStartBySliceIdx(slice_idx);
+        if (output_shape_start.size() != output_shape.size()) {
+          MS_LOG(WARNING) << "Output shape start size is not equal to shape size, skip set thread slice info for node["
+                          << slice_nodes[slice_idx]->fullname_with_scope();
+          return;
+        }
         std::vector<DimRange> out_tensor_slice;
         for (size_t dim = 0; dim < output_shape.size(); ++dim) {
-          (void)out_tensor_slice.emplace_back(output_shape_start.at(dim),
-                                              output_shape_start.at(dim) + output_shape.at(dim));
+          (void)out_tensor_slice.emplace_back(output_shape_start[dim], output_shape_start[dim] + output_shape[dim]);
         }
         thread_slice_info.orig_output_shapes.push_back(common::AnfAlgo::GetOutputInferShape(node, output_idx));
         thread_slice_info.output_shapes[0].push_back(std::move(output_shape));
