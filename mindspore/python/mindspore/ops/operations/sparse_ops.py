@@ -379,3 +379,14 @@ class DenseToDenseSetOperation(Primitive):
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y_indices', 'y_values', 'y_shape'])
         validator.check_value_type("set_operation", set_operation, [str], self.name)
         validator.check_value_type("validate_indices", validate_indices, [bool], self.name)
+
+
+class SparseAdd(Primitive):
+    @prim_attr_register
+    def __init__(self, dense_shape, thresh=0):
+        self.add_prim_attr("a_shape", dense_shape)
+        self.add_prim_attr("b_shape", dense_shape)
+        self.add_prim_attr("thresh", thresh)
+        self.init_prim_io_names(
+            inputs=["a_indices", "a_values", "b_indices", "b_values"],
+            outputs=["sum_indices", "sum_values"])
