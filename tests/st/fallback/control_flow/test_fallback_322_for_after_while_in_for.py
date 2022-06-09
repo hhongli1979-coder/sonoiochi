@@ -83,7 +83,6 @@ def test_for_after_while_in_for_2():
     assert res_y == 9
 
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
 def test_for_after_while_in_for_3():
     """
     Feature: JIT Fallback
@@ -100,7 +99,7 @@ def test_for_after_while_in_for_3():
                 x = x + abs(Tensor([-i]))
 
         z = (Tensor(0), Tensor(1), Tensor(2))
-        for i in zip(z):
+        for i in z:
             x = x + i
         return x
 
