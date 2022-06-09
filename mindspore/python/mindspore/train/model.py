@@ -279,6 +279,11 @@ class Model:
         if self._loss_scale_manager is not None and self._optimizer is None:
             raise ValueError("The argument 'optimizer' can not be None when set 'loss_scale_manager'.")
 
+        if network.get_inputs():
+            net_set_inputs_temp = network.get_inputs()
+        if self._loss_fn:
+            if self._loss_fn.get_inputs():
+                loss_set_inputs = self._check_loss_fn_set_inputs()
         if self._optimizer:
             amp_config = {}
             if self._loss_scale_manager_set:
@@ -300,9 +305,19 @@ class Model:
             if self._optimizer is None:
                 # In this case, multiple optimizer(s) is supposed to be included in 'self._network'
                 _set_multi_subgraphs()
-        if self._network.get_inputs() is not None:
-            network.set_inputs(*self._network.get_inputs())
+        if self._loss_fn:
+            if self._loss_fn.get_inputs() and network.get_inputs():
+                network.set_inputs(*net_set_inputs_temp, *loss_set_inputs)
+        elif network.get_inputs():
+            network.set_inputs(*net_set_inputs_temp)
         return network
+
+    def _check_loss_fn_set_inputs(self):
+        loss_set_inputs = []
+        for ele in self._loss_fn.get_inputs():
+            if ele is not None:
+                loss_set_inputs.append(ele)
+        return loss_set_inputs
 
     def _build_eval_network(self, metrics, eval_network, eval_indexes):
         """Build the network for evaluation."""
