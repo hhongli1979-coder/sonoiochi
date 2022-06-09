@@ -225,7 +225,7 @@ class Validator:
         if not rel_fn(arg_value, value):
             rel_str = Rel.get_strs(rel).format(f'{value_name}: {value}')
             msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
-            raise excp_cls(f'{msg_prefix} \'{arg_name}\' should be {rel_str}, but got {arg_value}.')
+            raise excp_cls(f'{msg_prefix} \'{arg_name}\' must be {rel_str}, but got {arg_value}.')
         return arg_value
 
     @staticmethod

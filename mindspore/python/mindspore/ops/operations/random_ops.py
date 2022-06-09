@@ -826,7 +826,7 @@ class UniformCandidateSampler(PrimitiveWithInfer):
         Validator.check("value of range_max", range_max, '', 0, Rel.GT, self.name)
         self.num_true = num_true
         if unique:
-            Validator.check('value of num_sampled', num_sampled, "value of range_max", range_max, Rel.LE, self.name)
+            Validator.check('num_sampled', num_sampled, "value of range_max", range_max, Rel.LE, self.name)
         Validator.check("value of seed", seed, '', 0, Rel.GE, self.name)
         self.num_sampled = num_sampled
 
