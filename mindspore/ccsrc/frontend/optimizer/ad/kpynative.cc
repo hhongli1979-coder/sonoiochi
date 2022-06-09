@@ -1092,18 +1092,30 @@ void KPynativeCellImpl::SetOutput(const AnfNodePtrList &weights, const std::vect
     grad_weights_spec = std::make_shared<abstract::AbstractTuple>(grad_weights_abs_list);
   }
 
+  constexpr size_t args_least_size = 2;
   AnfNodePtr tape_output;
   if (grad_inputs && grad_weights) {
+    AnfNodePtr tape_weight_output;
+    if (grad_weights_list.size() == args_least_size) {
+      tape_weight_output = grad_weights_list[1];
+    } else {
+      tape_weight_output = tape_->NewCNode(grad_weights_list);
+      tape_weight_output->set_abstract(grad_weights_spec);
+    }
     tape_output = tape_->NewCNode(
-      {NewValueNode(prim::kPrimMakeTuple), tape_->NewCNode(grad_inputs_list), tape_->NewCNode(grad_weights_list)});
+      {NewValueNode(prim::kPrimMakeTuple), tape_->NewCNode(grad_inputs_list), tape_weight_output});
     tape_output->set_abstract(
-      std::make_shared<abstract::AbstractTuple>(abstract::AbstractBasePtrList{grad_inputs_spec, grad_weights_spec}));
+      std::make_shared<abstract::AbstractTuple>(abstract::AbstractBasePtrList{grad_inputs_spec, tape_weight_output->abstract()}));
   } else if (grad_inputs || (grad_position.size() > 1)) {
     tape_output = tape_->NewCNode(grad_inputs_list);
     tape_output->set_abstract(grad_inputs_spec);
   } else if (grad_weights) {
-    tape_output = tape_->NewCNode(grad_weights_list);
-    tape_output->set_abstract(grad_weights_spec);
+    if (grad_weights_list.size() == args_least_size) {
+      tape_output = grad_weights_list[1];
+    } else {
+      tape_output = tape_->NewCNode(grad_weights_list);
+      tape_output->set_abstract(grad_weights_spec);
+    }
   } else if (cell_inputs_.empty()) {
     tape_output = tape_->NewCNode(grad_inputs_list);
     tape_output->set_abstract(grad_inputs_spec);
