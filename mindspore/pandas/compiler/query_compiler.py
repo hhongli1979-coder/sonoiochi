@@ -1150,8 +1150,6 @@ class QueryCompiler:
         sorted_dataframe = cls.default_to_pandas(input_dataframe, df_method=pandas.DataFrame.sort_values, by=by,
                                                  axis=axis, ascending=ascending, inplace=inplace, kind=kind,
                                                  na_position=na_position, ignore_index=ignore_index, key=key)
-        if inplace:
-            return None
         return sorted_dataframe
 
     @classmethod

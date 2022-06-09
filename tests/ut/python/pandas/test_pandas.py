@@ -925,11 +925,51 @@ def test_set_index():
    
 def test_sort_values():
 
-    def test_sort_values(df):
-        df = df.sort_values(by='A')
+    def test_sort_values_default(df):
+        df = df.sort_values(by=['A', 'B', 'C'])
         return df
 
-    TESTUTIL.compare(test_sort_values, create_fn=TESTUTIL.create_df_range)
+    def test_sort_values_axis(df):
+        df = df.sort_values(by=['A', 'B', 'C'], axis=0)
+        return df
+
+    def test_sort_values_descending(df):
+        df = df.sort_values(by=['A', 'B', 'C'], ascending=False)
+        return df
+
+    def test_sort_values_inplace(df):
+        df = df.sort_values(by=['A', 'B', 'C'], inplace=True)
+        return df
+
+    def test_sort_values_mergesort(df):
+        df = df.sort_values(by=['A', 'B', 'C'], kind='mergesort')
+        return df
+
+    def test_sort_values_heapsort(df):
+        df = df.sort_values(by=['A', 'B', 'C'], kind='heapsort')
+        return df
+
+    def test_sort_values_stable(df):
+        df = df.sort_values(by=['A', 'B', 'C'], kind='stable')
+        return df
+
+    def test_sort_values_na_position(df):
+        df = df.sort_values(by=['A', 'B', 'C'], na_position='first')
+        return df
+
+    def test_sort_values_na_ignore_index(df):
+        df = df.sort_values(by=['A', 'B', 'C'], ignore_index=True)
+        return df
+
+    TESTUTIL.compare(test_sort_values_default, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_sort_values_axis, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_sort_values_descending, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_sort_values_inplace, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_sort_values_mergesort, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_sort_values_heapsort, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_sort_values_stable, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_sort_values_na_position, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_sort_values_na_ignore_index, create_fn=TESTUTIL.create_df_range)
 
 def test_drop_duplicates():
 
