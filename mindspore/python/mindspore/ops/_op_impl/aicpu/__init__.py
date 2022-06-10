@@ -258,3 +258,4 @@ from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
 from .unique_consecutive import _unique_consecutive_aicpu
 from .sparse_tensor_dense_mat_mul import _sparse_tensor_dense_mat_mul_aicpu
+from .linear_sum_assignment import _linear_sum_assignment_aicpu
