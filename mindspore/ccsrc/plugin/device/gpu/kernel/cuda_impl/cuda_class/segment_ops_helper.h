@@ -40,18 +40,18 @@ enum SegmentOpsOptype {
 
 static const std::map<std::string, SegmentOpsOptype> kSegmentOpsOpTypeMap = {
   {"Segment_max", SEGMENT_OP_MAX}, 
-  {"Segment_min",SEGMENT_OP_MIN}, 
+  {"Segment_min", SEGMENT_OP_MIN}, 
   {"Segment_mean", SEGMENT_OP_MEAN}, 
   {"Segment_sum", SEGMENT_OP_SUM},
   {"Segment_prod", SEGMENT_OP_PROD}};
 
-template <typename T,typename S>
+template <typename T, typename S>
 class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
  public:
   explicit SegmentOpsHelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
       : GpuKernelHelperBase(kernel_name, device_id) {
     is_null_input_ = false;
-    Segment_ops_op_type_ =  SEGMENT_OP_INVALID_TYPE;
+    Segment_ops_op_type_ = SEGMENT_OP_INVALID_TYPE;
   }
 
   virtual ~SegmentOpsHelperGpuKernel() = default;
@@ -65,13 +65,18 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       return -1;
     }
     Segment_ops_op_type_ = iter->second;
-    constexpr size_t INPUT_NUM = 1;
-    int flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
-    output_size_list_ = input_size_list_;
-    is_null_input_ = (flag == 1);
-    if (flag != 0) {
-      return flag;
+    constexpr size_t INPUT_NUM = 2;  // inputs 1 or 2
+    constexpr size_t OUTPUT_NUM = 2;
+    int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
+    if (inp_flag != 0) {
+      return inp_flag;
     }
+    int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
+    if (out_flag != 0) {
+      return out_flag;
+    }
+    is_null_input_ = (inp_flag == 1);
+    
     return 0;
   }
 
@@ -80,9 +85,15 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     if (is_null_input_) {
       return 0;
     }
-    static std::map<SegmentOpsOptype, std::function<void(const size_t, const T *, T *, const uint32_t, cudaStream_t)>>
-      func_map = {{SEGMENT_OP_MAX, SegmentMax<T>}, {SEGMENT_OP_MIN, SegmentMin<T>}, {SEGMENT_OP_MEAN, SegmentMean<T>},
-                  {SEGMENT_OP_SUM, SegmentSum<T>}, {SEGMENT_OP_PROD, SegmentProd<T>}};
+    // error here: SegmentXxx<typename DataType, typename IndexType>, where to put the second type
+    // static std::map<SegmentOpsOptype, std::function<void(const size_t, const T *, T *, const uint32_t, cudaStream_t)>>
+    //   func_map = {{SEGMENT_OP_MAX, SegmentMax<T>}, {SEGMENT_OP_MIN, SegmentMin<T>}, {SEGMENT_OP_MEAN, SegmentMean<T>},
+    //               {SEGMENT_OP_SUM, SegmentSum<T>}, {SEGMENT_OP_PROD, SegmentProd<T>}};
+    // function match the func defined in xxx.cuh
+    static std::map<SegmentOpsOptype, 
+           std::function<void(const T *, const S *, T *, const uint32_t, cudaStream_t)>> func_map = {
+      {SEGMENT_OP_MAX, SegmentMax<T,S>}, {SEGMENT_OP_MIN, SegmentMin<T,S>}, {SEGMENT_OP_MEAN, SegmentMean<T,S>},
+      {SEGMENT_OP_SUM, SegmentSum<T,S>}, {SEGMENT_OP_PROD, SegmentProd<T,S>}};
     auto iter = func_map.find(Segment_ops_op_type_);
     if (iter != func_map.end()) {
       T *input_addr;
@@ -109,6 +120,6 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
   SegmentOpsOptype Segment_ops_op_type_;
   bool is_null_input_;
 };
-}
-}
-#endif  
+}  // namespace cukernel
+}  // namespace mindspore 
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_BESSEL_HELPER_H_

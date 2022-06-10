@@ -21,7 +21,7 @@
 template <typename DataType>
 __device__ DataType ReduceBlock(const DataType &value) {
     extern __shared__ __align__(16) char shared_data[];
-    DataType *share_data_ptr = reinterpret_cast<DataType *>(share_data);
+    DataType *share_data_ptr = reinterpret_cast<DataType *>(shared_data);
     const unsigned int x = threadIdx.x;
     const unsigned int y = threadIdx.y;
     const unsigned int tid = y * blockDim.x + x;
@@ -53,8 +53,7 @@ __global__ void SegmentSumKernel(const DataType *input, const IndexType *segment
             // Load segment range.
             size_t begin = segment_ids[seg];
             size_t end = segment_ids[seg + 1];
-            // Reduce over the segment.
-            // Loop over the segment, reducing blockDim.y elements at a time.
+            DataType result = DataType(init_value);
             for (size_t pos = begin; pos < end; pos += blockDim.y) {
                 size_t pos_id = pos + y;
                 bool y_valid = pos_id < end;
@@ -65,7 +64,7 @@ __global__ void SegmentSumKernel(const DataType *input, const IndexType *segment
                 // Reduce along the columns of the block, returning result in first row.
                 block_result = ReduceBlock(block_result);
                 if (y == 0 && x_valid) {
-                    result +=block_result,result;
+                    result += block_result;
                 }
             }
             if (y == 0 && x_valid) {
@@ -159,8 +158,8 @@ template CUDA_LIB_EXPORT void SegmentSum<uint8_t, int32_t>(const uint8_t *input,
                                                             uint8_t *output, size_t outer_size, size_t inner_size, 
                                                             size_t segment_size, 
                                                             const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SegmentSum<uint16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
-                                                             int16_t *output, size_t outer_size, size_t inner_size, 
+template CUDA_LIB_EXPORT void SegmentSum<uint16_t, int32_t>(const uint16_t *input, const int32_t *segment_ids, 
+                                                             uint16_t *output, size_t outer_size, size_t inner_size, 
                                                              size_t segment_size, 
                                                              const uint32_t &device_id, cudaStream_t cuda_stream); 
 template CUDA_LIB_EXPORT void SegmentSum<uint32_t, int32_t>(const uint32_t *input, const int32_t *segment_ids, 
@@ -203,8 +202,8 @@ template CUDA_LIB_EXPORT void SegmentSum<uint8_t, int64_t>(const uint8_t *input,
                                                             uint8_t *output, size_t outer_size, size_t inner_size, 
                                                             size_t segment_size, 
                                                             const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SegmentSum<uint16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
-                                                             int16_t *output, size_t outer_size, size_t inner_size, 
+template CUDA_LIB_EXPORT void SegmentSum<uint16_t, int64_t>(const uint16_t *input, const int64_t *segment_ids, 
+                                                             uint16_t *output, size_t outer_size, size_t inner_size, 
                                                              size_t segment_size, 
                                                              const uint32_t &device_id, cudaStream_t cuda_stream); 
 template CUDA_LIB_EXPORT void SegmentSum<uint32_t, int64_t>(const uint32_t *input, const int64_t *segment_ids, 

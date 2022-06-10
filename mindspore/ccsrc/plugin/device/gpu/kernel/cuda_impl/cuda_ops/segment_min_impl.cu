@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin\device\gpu\kernel\cuda_impl\cuda_ops\segment_min_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/segment_min_impl.cuh"
 #include <limits>
 #include "include/cuda_fp16.h"
 
