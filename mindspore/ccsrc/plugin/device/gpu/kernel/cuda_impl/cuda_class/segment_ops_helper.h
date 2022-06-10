@@ -81,8 +81,8 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       return 0;
     }
     static std::map<SegmentOpsOptype, std::function<void(const size_t, const T *, T *, const uint32_t, cudaStream_t)>>
-      func_map = {SEGMENT_OP_MAX, CalSegmentMax<T>},   {SEGMENT_OP_MIN, CalSegmentMin<T>},   {SEGMENT_OP_MEAN, CalSegmentMean<T>},
-                  {SEGMENT_OP_SUM, CalSegmentSum<T>}, {SEGMENT_OP_PROD, CalSegmentProd<T>}};
+      func_map = {{SEGMENT_OP_MAX, SegmentMax<T>}, {SEGMENT_OP_MIN, SegmentMin<T>}, {SEGMENT_OP_MEAN, SegmentMean<T>},
+                  {SEGMENT_OP_SUM, SegmentSum<T>}, {SEGMENT_OP_PROD, SegmentProd<T>}};
     auto iter = func_map.find(Segment_ops_op_type_);
     if (iter != func_map.end()) {
       T *input_addr;

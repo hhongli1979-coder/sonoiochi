@@ -18,7 +18,8 @@ import pytest
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore.ops import composite as C
-from mindspore.ops.operations.math_ops import Segment_max, Segment_min, Segment_mean, Segment_sum,Segment_prod
+from mindspore.ops import operations as P
+from mindspore.ops.operations.math_ops import SegmentMax, SegmentMin, SegmentMean, SegmentSum, SegmentProd
 from mindspore.nn import Cell
 import mindspore.common.dtype as mstype  
 
@@ -27,7 +28,7 @@ context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 class  Segment_max_net(Cell):
     def __init__(self):
         super().__init__()
-        self.segmentmax = Segment_max()
+        self.segmentmax = SegmentMax()
 
     def construct(self, x):
         return self.segmentmax(x)
@@ -35,7 +36,7 @@ class  Segment_max_net(Cell):
 class  Segment_min_net(Cell):
     def __init__(self):
         super().__init__()
-        self.segmentmin = Segment_min()
+        self.segmentmin = SegmentMin()
 
     def construct(self, x):
         return self.segmentmin(x)
@@ -44,7 +45,7 @@ class  Segment_min_net(Cell):
 class  Segment_mean_net(Cell):
     def __init__(self):
         super().__init__()
-        self.segmentmean = Segment_mean()
+        self.segmentmean = SegmentMean()
 
     def construct(self, x):
         return self.segmentmean(x)
@@ -52,7 +53,7 @@ class  Segment_mean_net(Cell):
 class  Segment_sum_net(Cell):
     def __init__(self):
         super().__init__()
-        self.segmentsum = Segment_sum()
+        self.segmentsum = SegmentSum()
 
     def construct(self, x):
         return self.segmentsum(x)
@@ -60,7 +61,7 @@ class  Segment_sum_net(Cell):
 class  Segment_prod_net(Cell):
     def __init__(self):
         super().__init__()
-        self.segmentprod = Segment_prod()
+        self.segmentprod = SegmentProd()
 
     def construct(self, x):
         return self.segmentprod(x)

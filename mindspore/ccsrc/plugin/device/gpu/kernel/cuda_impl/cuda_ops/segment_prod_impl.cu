@@ -37,13 +37,6 @@ __device__ DataType ReduceBlock(const DataType &value) {
     return reduced;
 }
 
-// 多线程核函数
-// template <typename IndexType>
-// __global__ void SegmentProdPosKernel(const IndexType *segment_ids, size_t outer_size, size_t inner_size, size_t segment_size, 
-//                                   const uint32_t &device_id, cudaStream_t cuda_stream) {
-    
-//     return;
-// }
 
 template <typename DataType, typename IndexType>
 __global__ void SegmentProdKernel(const DataType *input, const IndexType *segment_ids, DataType *output,
@@ -65,7 +58,7 @@ __global__ void SegmentProdKernel(const DataType *input, const IndexType *segmen
             // Loop over the segment, reducing blockDim.y elements at a time.
             for (size_t pos = begin; pos < end; pos += blockDim.y) {
                 size_t pos_id = pos + y;
-                const y_valid = pos_id < end;
+                bool y_valid = pos_id < end;
                 const int64_t input_idx = static_cast<int64_t>(pos_id) * inner_size + x;
                 // Load the input row from global mem.
                 DataType block_result = x_valid && y_valid ? input[input_idx] : DataType(init_value);
@@ -83,42 +76,42 @@ __global__ void SegmentProdKernel(const DataType *input, const IndexType *segmen
     return;
 }
 
-// Return floor(log2(n)) for positive integer n. Returns -1 iff n == 0.
-inline int Log2Floor(uint32_t n) {
-    if (n == 0) return -1;
-    int log = 0;
-    for (int i = 4; i >= 0; --i) {
-        int shift = (1 << i);
-        uint32_t x = n >> shift;
-        if (x) {
-            n = x;
-            log += shift;
-        }
-    }
-    return log;
-}
+// // Return floor(log2(n)) for positive integer n. Returns -1 iff n == 0.
+// inline int Log2Floor(uint32_t n) {
+//     if (n == 0) return -1;
+//     int log = 0;
+//     for (int i = 4; i >= 0; --i) {
+//         int shift = (1 << i);
+//         uint32_t x = n >> shift;
+//         if (x) {
+//             n = x;
+//             log += shift;
+//         }
+//     }
+//     return log;
+// }
 
-// Return floor(log2(n)) for positive integer n. Returns -1 iff n == 0.
-// Log2Floor64() is defined in terms of Log2Floor32()
-inline int Log2Floor64(uint64_t n) {
-    // Scan n first high 32 then low 32 bits.
-    const uint32_t topbits = static_cast<uint32_t>(n >> 32);
-    if (topbits == 0) {
-        // Top bits are zero, so scan in bottom bits
-        return Log2Floor(static_cast<uint32_t>(n));
-    } else {
-        return 32 + Log2Floor(topbits);
-    }
-}
+// // Return floor(log2(n)) for positive integer n. Returns -1 iff n == 0.
+// // Log2Floor64() is defined in terms of Log2Floor32()
+// inline int Log2Floor64(uint64_t n) {
+//     // Scan n first high 32 then low 32 bits.
+//     const uint32_t topbits = static_cast<uint32_t>(n >> 32);
+//     if (topbits == 0) {
+//         // Top bits are zero, so scan in bottom bits
+//         return Log2Floor(static_cast<uint32_t>(n));
+//     } else {
+//         return 32 + Log2Floor(topbits);
+//     }
+// }
 
-inline int Log2Ceiling64(uint64_t n) {
-    int floor = Log2Floor64(n);
-    if (n == (n & ~(n - 1))) {  // zero or a power of two
-        return floor;
-    } else {
-        return floor + 1;
-    }
-}
+// inline int Log2Ceiling64(uint64_t n) {
+//     int floor = Log2Floor64(n);
+//     if (n == (n & ~(n - 1))) {  // zero or a power of two
+//         return floor;
+//     } else {
+//         return floor + 1;
+//     }
+// }
 
 template <typename DataType, typename IndexType>
 CUDA_LIB_EXPORT void SegmentProd(const DataType *input, const IndexType *segment_ids, DataType *output, 
@@ -149,91 +142,91 @@ CUDA_LIB_EXPORT void SegmentProd(const DataType *input, const IndexType *segment
 }
 
 // 一些函数模板实例化
-CUDA_LIB_EXPORT void SegmentProd<float, int32_t>(const float *input, const int32_t *segment_ids, 
-                                                 float *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<double, int32_t>(const double *input, const int32_t *segment_ids, 
-                                                  double *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<half, int32_t>(const half *input, const int32_t *segment_ids, 
-                                                half *output, size_t outer_size, size_t inner_size, 
-                                                size_t segment_size, 
-                                                const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<int8_t, int32_t>(const int8_t *input, const int32_t *segment_ids, 
-                                                 int8_t *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<int16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
-                                                  int16_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentProd<int32_t, int32_t>(const int32_t *input, const int32_t *segment_ids, 
-                                                   int32_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentProd<int64_t, int32_t>(const int64_t *input, const int32_t *segment_ids, 
-                                                   int64_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<uint8_t, int32_t>(const uint8_t *input, const int32_t *segment_ids, 
-                                                  uint8_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<uint16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
-                                                   int16_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentProd<uint32_t, int32_t>(const uint32_t *input, const int32_t *segment_ids, 
-                                                    uint32_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentProd<uint64_t, int32_t>(const uint64_t *input, const int32_t *segment_ids, 
-                                                    uint64_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<float, int64_t>(const float *input, const int64_t *segment_ids, 
-                                                 float *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<double, int64_t>(const double *input, const int64_t *segment_ids, 
-                                                  double *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<half, int64_t>(const half *input, const int64_t *segment_ids, 
-                                                half *output, size_t outer_size, size_t inner_size, 
-                                                size_t segment_size, 
-                                                const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<int8_t, int64_t>(const int8_t *input, const int64_t *segment_ids, 
-                                                 int8_t *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<int16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
-                                                  int16_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentProd<int32_t, int64_t>(const int32_t *input, const int64_t *segment_ids, 
-                                                   int32_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentProd<int64_t, int64_t>(const int64_t *input, const int64_t *segment_ids, 
-                                                   int64_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<uint8_t, int64_t>(const uint8_t *input, const int64_t *segment_ids, 
-                                                  uint8_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentProd<uint16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
-                                                   int16_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentProd<uint32_t, int64_t>(const uint32_t *input, const int64_t *segment_ids, 
-                                                    uint32_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentProd<uint64_t, int64_t>(const uint64_t *input, const int64_t *segment_ids, 
-                                                    uint64_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);                                                              
+template CUDA_LIB_EXPORT void SegmentProd<float, int32_t>(const float *input, const int32_t *segment_ids, 
+                                                          float *output, size_t outer_size, size_t inner_size, 
+                                                          size_t segment_size, 
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<double, int32_t>(const double *input, const int32_t *segment_ids, 
+                                                           double *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<half, int32_t>(const half *input, const int32_t *segment_ids, 
+                                                         half *output, size_t outer_size, size_t inner_size, 
+                                                         size_t segment_size, 
+                                                         const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<int8_t, int32_t>(const int8_t *input, const int32_t *segment_ids, 
+                                                           int8_t *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<int16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
+                                                            int16_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentProd<int32_t, int32_t>(const int32_t *input, const int32_t *segment_ids, 
+                                                            int32_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentProd<int64_t, int32_t>(const int64_t *input, const int32_t *segment_ids, 
+                                                            int64_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<uint8_t, int32_t>(const uint8_t *input, const int32_t *segment_ids, 
+                                                            uint8_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<uint16_t, int32_t>(const uint16_t *input, const int32_t *segment_ids, 
+                                                             uint16_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentProd<uint32_t, int32_t>(const uint32_t *input, const int32_t *segment_ids, 
+                                                             uint32_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentProd<uint64_t, int32_t>(const uint64_t *input, const int32_t *segment_ids, 
+                                                             uint64_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<float, int64_t>(const float *input, const int64_t *segment_ids, 
+                                                          float *output, size_t outer_size, size_t inner_size, 
+                                                          size_t segment_size, 
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<double, int64_t>(const double *input, const int64_t *segment_ids, 
+                                                           double *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<half, int64_t>(const half *input, const int64_t *segment_ids, 
+                                                         half *output, size_t outer_size, size_t inner_size, 
+                                                         size_t segment_size, 
+                                                         const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<int8_t, int64_t>(const int8_t *input, const int64_t *segment_ids, 
+                                                           int8_t *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<int16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
+                                                            int16_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentProd<int32_t, int64_t>(const int32_t *input, const int64_t *segment_ids, 
+                                                            int32_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentProd<int64_t, int64_t>(const int64_t *input, const int64_t *segment_ids, 
+                                                            int64_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<uint8_t, int64_t>(const uint8_t *input, const int64_t *segment_ids, 
+                                                            uint8_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentProd<uint16_t, int64_t>(const uint16_t *input, const int64_t *segment_ids, 
+                                                             uint16_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentProd<uint32_t, int64_t>(const uint32_t *input, const int64_t *segment_ids, 
+                                                             uint32_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentProd<uint64_t, int64_t>(const uint64_t *input, const int64_t *segment_ids, 
+                                                             uint64_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);

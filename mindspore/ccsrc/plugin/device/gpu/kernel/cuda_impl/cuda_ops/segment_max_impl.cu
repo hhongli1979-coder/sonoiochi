@@ -32,7 +32,7 @@ __device__ DataType ReduceBlock(const DataType &value) {
     __syncthreads();
     for (unsigned k = blockDim.y / 2; k > 0; k /= 2) {
         if (y < k) {
-             share_data_ptr[tid] = MAX(shared_data_ptr[(y + k) * blockDim.x + x], share_data_ptr[tid]);  // oprator??
+            share_data_ptr[tid] = MAX(shared_data_ptr[(y + k) * blockDim.x + x], share_data_ptr[tid]);  // oprator??
         }
         __syncthreads();
     }
@@ -60,7 +60,7 @@ __global__ void SegmentMaxKernel(const DataType *input, const IndexType *segment
             // Loop over the segment, reducing blockDim.y elements at a time.
             for (size_t pos = begin; pos < end; pos += blockDim.y) {
                 size_t pos_id = pos + y;
-                const y_valid = pos_id < end;
+                bool y_valid = pos_id < end;
                 const int64_t input_idx = static_cast<int64_t>(pos_id) * inner_size + x;
                 // Load the input row from global mem.
                 DataType block_result = x_valid && y_valid ? input[input_idx] : DataType(init_value);
@@ -127,92 +127,91 @@ CUDA_LIB_EXPORT void SegmentMax(const DataType *input, const IndexType *segment_
 
 }
 
-// 一些函数模板实例化
-CUDA_LIB_EXPORT void SegmentMax<float, int32_t>(const float *input, const int32_t *segment_ids, 
-                                                 float *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<double, int32_t>(const double *input, const int32_t *segment_ids, 
-                                                  double *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<half, int32_t>(const half *input, const int32_t *segment_ids, 
-                                                half *output, size_t outer_size, size_t inner_size, 
-                                                size_t segment_size, 
-                                                const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<int8_t, int32_t>(const int8_t *input, const int32_t *segment_ids, 
-                                                 int8_t *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<int16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
-                                                  int16_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentMax<int32_t, int32_t>(const int32_t *input, const int32_t *segment_ids, 
-                                                   int32_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentMax<int64_t, int32_t>(const int64_t *input, const int32_t *segment_ids, 
-                                                   int64_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<uint8_t, int32_t>(const uint8_t *input, const int32_t *segment_ids, 
-                                                  uint8_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<uint16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
-                                                   int16_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentMax<uint32_t, int32_t>(const uint32_t *input, const int32_t *segment_ids, 
-                                                    uint32_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentMax<uint64_t, int32_t>(const uint64_t *input, const int32_t *segment_ids, 
-                                                    uint64_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<float, int64_t>(const float *input, const int64_t *segment_ids, 
-                                                 float *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<double, int64_t>(const double *input, const int64_t *segment_ids, 
-                                                  double *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<half, int64_t>(const half *input, const int64_t *segment_ids, 
-                                                half *output, size_t outer_size, size_t inner_size, 
-                                                size_t segment_size, 
-                                                const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<int8_t, int64_t>(const int8_t *input, const int64_t *segment_ids, 
-                                                 int8_t *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<int16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
-                                                  int16_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentMax<int32_t, int64_t>(const int32_t *input, const int64_t *segment_ids, 
-                                                   int32_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentMax<int64_t, int64_t>(const int64_t *input, const int64_t *segment_ids, 
-                                                   int64_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<uint8_t, int64_t>(const uint8_t *input, const int64_t *segment_ids, 
-                                                  uint8_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMax<uint16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
-                                                   int16_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentMax<uint32_t, int64_t>(const uint32_t *input, const int64_t *segment_ids, 
-                                                    uint32_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentMax<uint64_t, int64_t>(const uint64_t *input, const int64_t *segment_ids, 
-                                                    uint64_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);                                                              
+template CUDA_LIB_EXPORT void SegmentMax<float, int32_t>(const float *input, const int32_t *segment_ids, 
+                                                          float *output, size_t outer_size, size_t inner_size, 
+                                                          size_t segment_size, 
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<double, int32_t>(const double *input, const int32_t *segment_ids, 
+                                                           double *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<half, int32_t>(const half *input, const int32_t *segment_ids, 
+                                                         half *output, size_t outer_size, size_t inner_size, 
+                                                         size_t segment_size, 
+                                                         const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<int8_t, int32_t>(const int8_t *input, const int32_t *segment_ids, 
+                                                           int8_t *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<int16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
+                                                            int16_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentMax<int32_t, int32_t>(const int32_t *input, const int32_t *segment_ids, 
+                                                            int32_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentMax<int64_t, int32_t>(const int64_t *input, const int32_t *segment_ids, 
+                                                            int64_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<uint8_t, int32_t>(const uint8_t *input, const int32_t *segment_ids, 
+                                                            uint8_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<uint16_t, int32_t>(const uint16_t *input, const int32_t *segment_ids, 
+                                                             uint16_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentMax<uint32_t, int32_t>(const uint32_t *input, const int32_t *segment_ids, 
+                                                             uint32_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentMax<uint64_t, int32_t>(const uint64_t *input, const int32_t *segment_ids, 
+                                                             uint64_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<float, int64_t>(const float *input, const int64_t *segment_ids, 
+                                                          float *output, size_t outer_size, size_t inner_size, 
+                                                          size_t segment_size, 
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<double, int64_t>(const double *input, const int64_t *segment_ids, 
+                                                           double *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<half, int64_t>(const half *input, const int64_t *segment_ids, 
+                                                         half *output, size_t outer_size, size_t inner_size, 
+                                                         size_t segment_size, 
+                                                         const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<int8_t, int64_t>(const int8_t *input, const int64_t *segment_ids, 
+                                                           int8_t *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<int16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
+                                                            int16_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentMax<int32_t, int64_t>(const int32_t *input, const int64_t *segment_ids, 
+                                                            int32_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentMax<int64_t, int64_t>(const int64_t *input, const int64_t *segment_ids, 
+                                                            int64_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<uint8_t, int64_t>(const uint8_t *input, const int64_t *segment_ids, 
+                                                            uint8_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMax<uint16_t, int64_t>(const uint16_t *input, const int64_t *segment_ids, 
+                                                             uint16_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentMax<uint32_t, int64_t>(const uint32_t *input, const int64_t *segment_ids, 
+                                                             uint32_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentMax<uint64_t, int64_t>(const uint64_t *input, const int64_t *segment_ids, 
+                                                             uint64_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);

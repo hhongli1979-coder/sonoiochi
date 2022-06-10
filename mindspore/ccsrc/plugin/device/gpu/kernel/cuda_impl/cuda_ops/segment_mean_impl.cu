@@ -54,7 +54,7 @@ __global__ void SegmentMeanKernel(const DataType *input, const IndexType *segmen
             size_t begin = segment_ids[seg];
             size_t end = segment_ids[seg + 1];
             // Reduce over the segment.
-            DataType segment_len = DataType(static_cast<double>(end_pos - beg_pos));
+            DataType segment_len = DataType(static_cast<double>(end - begin));
             // Loop over the segment, reducing blockDim.y elements at a time.
             for (size_t pos = begin; pos < end; pos += blockDim.y) {
                 size_t pos_id = pos + y;
@@ -127,92 +127,91 @@ CUDA_LIB_EXPORT void SegmentMean(const DataType *input, const IndexType *segment
 
 }
 
-// 一些函数模板实例化
-CUDA_LIB_EXPORT void SegmentMean<float, int32_t>(const float *input, const int32_t *segment_ids, 
-                                                 float *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<double, int32_t>(const double *input, const int32_t *segment_ids, 
-                                                  double *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<half, int32_t>(const half *input, const int32_t *segment_ids, 
-                                                half *output, size_t outer_size, size_t inner_size, 
-                                                size_t segment_size, 
-                                                const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<int8_t, int32_t>(const int8_t *input, const int32_t *segment_ids, 
-                                                 int8_t *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<int16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
-                                                  int16_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentMean<int32_t, int32_t>(const int32_t *input, const int32_t *segment_ids, 
-                                                   int32_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentMean<int64_t, int32_t>(const int64_t *input, const int32_t *segment_ids, 
-                                                   int64_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<uint8_t, int32_t>(const uint8_t *input, const int32_t *segment_ids, 
-                                                  uint8_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<uint16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
-                                                   int16_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentMean<uint32_t, int32_t>(const uint32_t *input, const int32_t *segment_ids, 
-                                                    uint32_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentMean<uint64_t, int32_t>(const uint64_t *input, const int32_t *segment_ids, 
-                                                    uint64_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<float, int64_t>(const float *input, const int64_t *segment_ids, 
-                                                 float *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<double, int64_t>(const double *input, const int64_t *segment_ids, 
-                                                  double *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<half, int64_t>(const half *input, const int64_t *segment_ids, 
-                                                half *output, size_t outer_size, size_t inner_size, 
-                                                size_t segment_size, 
-                                                const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<int8_t, int64_t>(const int8_t *input, const int64_t *segment_ids, 
-                                                 int8_t *output, size_t outer_size, size_t inner_size, 
-                                                 size_t segment_size, 
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<int16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
-                                                  int16_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentMean<int32_t, int64_t>(const int32_t *input, const int64_t *segment_ids, 
-                                                   int32_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentMean<int64_t, int64_t>(const int64_t *input, const int64_t *segment_ids, 
-                                                   int64_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<uint8_t, int64_t>(const uint8_t *input, const int64_t *segment_ids, 
-                                                  uint8_t *output, size_t outer_size, size_t inner_size, 
-                                                  size_t segment_size, 
-                                                  const uint32_t &device_id, cudaStream_t cuda_stream);
-CUDA_LIB_EXPORT void SegmentMean<uint16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
-                                                   int16_t *output, size_t outer_size, size_t inner_size, 
-                                                   size_t segment_size, 
-                                                   const uint32_t &device_id, cudaStream_t cuda_stream); 
-CUDA_LIB_EXPORT void SegmentMean<uint32_t, int64_t>(const uint32_t *input, const int64_t *segment_ids, 
-                                                    uint32_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);   
-CUDA_LIB_EXPORT void SegmentMean<uint64_t, int64_t>(const uint64_t *input, const int64_t *segment_ids, 
-                                                    uint64_t *output, size_t outer_size, size_t inner_size, 
-                                                    size_t segment_size, 
-                                                    const uint32_t &device_id, cudaStream_t cuda_stream);                                                              
+template CUDA_LIB_EXPORT void SegmentMean<float, int32_t>(const float *input, const int32_t *segment_ids, 
+                                                          float *output, size_t outer_size, size_t inner_size, 
+                                                          size_t segment_size, 
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<double, int32_t>(const double *input, const int32_t *segment_ids, 
+                                                           double *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<half, int32_t>(const half *input, const int32_t *segment_ids, 
+                                                         half *output, size_t outer_size, size_t inner_size, 
+                                                         size_t segment_size, 
+                                                         const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<int8_t, int32_t>(const int8_t *input, const int32_t *segment_ids, 
+                                                           int8_t *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<int16_t, int32_t>(const int16_t *input, const int32_t *segment_ids, 
+                                                            int16_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentMean<int32_t, int32_t>(const int32_t *input, const int32_t *segment_ids, 
+                                                            int32_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentMean<int64_t, int32_t>(const int64_t *input, const int32_t *segment_ids, 
+                                                            int64_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<uint8_t, int32_t>(const uint8_t *input, const int32_t *segment_ids, 
+                                                            uint8_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<uint16_t, int32_t>(const uint16_t *input, const int32_t *segment_ids, 
+                                                             uint16_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentMean<uint32_t, int32_t>(const uint32_t *input, const int32_t *segment_ids, 
+                                                             uint32_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentMean<uint64_t, int32_t>(const uint64_t *input, const int32_t *segment_ids, 
+                                                             uint64_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<float, int64_t>(const float *input, const int64_t *segment_ids, 
+                                                          float *output, size_t outer_size, size_t inner_size, 
+                                                          size_t segment_size, 
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<double, int64_t>(const double *input, const int64_t *segment_ids, 
+                                                           double *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<half, int64_t>(const half *input, const int64_t *segment_ids, 
+                                                         half *output, size_t outer_size, size_t inner_size, 
+                                                         size_t segment_size, 
+                                                         const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<int8_t, int64_t>(const int8_t *input, const int64_t *segment_ids, 
+                                                           int8_t *output, size_t outer_size, size_t inner_size, 
+                                                           size_t segment_size, 
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<int16_t, int64_t>(const int16_t *input, const int64_t *segment_ids, 
+                                                            int16_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentMean<int32_t, int64_t>(const int32_t *input, const int64_t *segment_ids, 
+                                                            int32_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentMean<int64_t, int64_t>(const int64_t *input, const int64_t *segment_ids, 
+                                                            int64_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<uint8_t, int64_t>(const uint8_t *input, const int64_t *segment_ids, 
+                                                            uint8_t *output, size_t outer_size, size_t inner_size, 
+                                                            size_t segment_size, 
+                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SegmentMean<uint16_t, int64_t>(const uint16_t *input, const int64_t *segment_ids, 
+                                                             uint16_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream); 
+template CUDA_LIB_EXPORT void SegmentMean<uint32_t, int64_t>(const uint32_t *input, const int64_t *segment_ids, 
+                                                             uint32_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void SegmentMean<uint64_t, int64_t>(const uint64_t *input, const int64_t *segment_ids, 
+                                                             uint64_t *output, size_t outer_size, size_t inner_size, 
+                                                             size_t segment_size, 
+                                                             const uint32_t &device_id, cudaStream_t cuda_stream);
