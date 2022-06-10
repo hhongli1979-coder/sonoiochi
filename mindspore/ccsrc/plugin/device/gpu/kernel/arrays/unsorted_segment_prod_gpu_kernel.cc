@@ -18,6 +18,9 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+using KernelRunFunc = UnsortedSegmentProdGpuKernelMod::KernelRunFunc;
+}  // namespace
 #define UNSORTED_SEGMENT_PROD_GPU_REGISTER(T_DT, S_DT, T, S)              \
   KernelAttr().AddInputAttr(T_DT).AddInputAttr(S_DT).AddOutputAttr(T_DT), \
     &UnsortedSegmentProdGpuKernelMod::LaunchKernel<T, S>
@@ -52,16 +55,12 @@ bool UnsortedSegmentProdGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   kernel_name_ = base_operator->name();
   batch_rank_ = base_operator->get_batch_rank();
 
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
-    return false;
-  }
-  kernel_func_ = func_list_[index].second;
-
   data_unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   ids_unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex1).first);
+
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
+    return false;
+  }
   return true;
 }
 
@@ -134,8 +133,8 @@ bool UnsortedSegmentProdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
   return true;
 }
 
-std::vector<std::pair<KernelAttr, UnsortedSegmentProdGpuKernelMod::UnsortedSegmentProdFunc>>
-  UnsortedSegmentProdGpuKernelMod::func_list_ = {
+const std::vector<std::pair<KernelAttr, KernelRunFunc>> &UnsortedSegmentProdGpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
     {UNSORTED_SEGMENT_PROD_GPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, double, int)},
     {UNSORTED_SEGMENT_PROD_GPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
     {UNSORTED_SEGMENT_PROD_GPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, float, int)},
@@ -152,12 +151,7 @@ std::vector<std::pair<KernelAttr, UnsortedSegmentProdGpuKernelMod::UnsortedSegme
     {UNSORTED_SEGMENT_PROD_GPU_DY_REGISTER(kNumberTypeFloat16, kNumberTypeInt32, kNumberTypeInt64, half, int)},
     {UNSORTED_SEGMENT_PROD_GPU_DY_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int, int)},
     {UNSORTED_SEGMENT_PROD_GPU_DY_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt64, int, int)}};
-
-std::vector<KernelAttr> UnsortedSegmentProdGpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, UnsortedSegmentProdFunc> &pair) { return pair.first; });
-  return support_list;
+  return func_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, UnsortedSegmentProd, UnsortedSegmentProdGpuKernelMod);

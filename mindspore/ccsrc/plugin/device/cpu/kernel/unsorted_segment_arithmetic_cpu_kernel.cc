@@ -19,12 +19,13 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kUnsortedSegmentArithInputsNum = 2;
-constexpr size_t kUnsortedSegmentArithOutputsNum = 1;
 using KernelRunFunc = UnsortedSegmentArithmeticCpuKernelMod::KernelRunFunc;
 }  // namespace
-#define UNSORTED_SEGNMENT_ARITHMETIC_CPU_REGISTER(T_DT, S_DT, T, S)       \
+#define UNSORTED_SEGMENT_ARITHMETIC_CPU_REGISTER(T_DT, S_DT, T, S)        \
   KernelAttr().AddInputAttr(T_DT).AddInputAttr(S_DT).AddOutputAttr(T_DT), \
+    &UnsortedSegmentArithmeticCpuKernelMod::LaunchKernel<T, S>
+#define UNSORTED_SEGMENT_ARITHMETIC_CPU_DY_REGISTER(T_DT, S_DT, DT, T, S)                  \
+  KernelAttr().AddInputAttr(T_DT).AddInputAttr(S_DT).AddInputAttr(DT).AddOutputAttr(T_DT), \
     &UnsortedSegmentArithmeticCpuKernelMod::LaunchKernel<T, S>
 
 template <typename T, typename S>
@@ -89,10 +90,6 @@ bool UnsortedSegmentArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_ope
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }
-
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kUnsortedSegmentArithInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kUnsortedSegmentArithOutputsNum, kernel_name_);
-
   return true;
 }
 
@@ -141,13 +138,18 @@ int UnsortedSegmentArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_op
 
 const std::vector<std::pair<KernelAttr, KernelRunFunc>> &UnsortedSegmentArithmeticCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
-    {UNSORTED_SEGNMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
-    {UNSORTED_SEGNMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
-    {UNSORTED_SEGNMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, float, int32_t)},
-    {UNSORTED_SEGNMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt64, float, int64_t)},
-    {UNSORTED_SEGNMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt32, int32_t, int32_t)},
-    {UNSORTED_SEGNMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt64, int32_t, int64_t)},
-  };
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, float, int32_t)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt64, float, int64_t)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt32, int32_t, int32_t)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt64, int32_t, int64_t)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_DY_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeInt32, double, int)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_DY_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeInt64, double, int)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_DY_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeInt32, float, int)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_DY_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeInt64, float, int)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_DY_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int, int)},
+    {UNSORTED_SEGMENT_ARITHMETIC_CPU_DY_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt64, int, int)}};
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnsortedSegmentMin, UnsortedSegmentArithmeticCpuKernelMod);

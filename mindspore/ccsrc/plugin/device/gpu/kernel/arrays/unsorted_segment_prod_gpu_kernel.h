@@ -29,7 +29,8 @@
 
 namespace mindspore {
 namespace kernel {
-class UnsortedSegmentProdGpuKernelMod : public NativeGpuKernelMod {
+class UnsortedSegmentProdGpuKernelMod : public NativeGpuKernelMod,
+                                        public MatchKernelHelper<UnsortedSegmentProdGpuKernelMod> {
  public:
   UnsortedSegmentProdGpuKernelMod() {}
   ~UnsortedSegmentProdGpuKernelMod() {}
@@ -46,16 +47,10 @@ class UnsortedSegmentProdGpuKernelMod : public NativeGpuKernelMod {
     return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+
  protected:
-  std::vector<KernelAttr> GetOpSupport() override;
-  template <typename T, typename S>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                    const std::vector<AddressPtr> &outputs, void *stream_ptr);
-  using UnsortedSegmentProdFunc =
-    std::function<bool(UnsortedSegmentProdGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &, void *)>;
-  UnsortedSegmentProdFunc kernel_func_;
-  static std::vector<std::pair<KernelAttr, UnsortedSegmentProdFunc>> func_list_;
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   void ResetResource();
