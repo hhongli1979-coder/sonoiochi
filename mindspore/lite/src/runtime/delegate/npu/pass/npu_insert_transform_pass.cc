@@ -24,11 +24,19 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore {
-std::set<mindspore::schema::PrimitiveType> insert_nodes = {
-  schema::PrimitiveType_Concat,       schema::PrimitiveType_AddFusion, schema::PrimitiveType_Eltwise,
-  schema::PrimitiveType_Activation,   schema::PrimitiveType_Split,     schema::PrimitiveType_PadFusion,
-  schema::PrimitiveType_StridedSlice, schema::PrimitiveType_MulFusion, schema::PrimitiveType_DivFusion,
-  schema::PrimitiveType_Cast};
+std::set<mindspore::schema::PrimitiveType> format_depend_nodes = {
+  schema::PrimitiveType_Conv2DFusion,  schema::PrimitiveType_Conv2dTransposeFusion,
+  schema::PrimitiveType_MaxPoolFusion, schema::PrimitiveType_AvgPoolFusion,
+  schema::PrimitiveType_CropAndResize, schema::PrimitiveType_InstanceNorm,
+  schema::PrimitiveType_ArgMaxFusion,  schema::PrimitiveType_FullConnection,
+  schema::PrimitiveType_ScaleFusion,   schema::PrimitiveType_ExpandDims,
+  schema::PrimitiveType_Unsqueeze,     schema::PrimitiveType_SliceFusion,
+  schema::PrimitiveType_BroadcastTo,   schema::PrimitiveType_TileFusion,
+  schema::PrimitiveType_Resize,        schema::PrimitiveType_MatMulFusion,
+  schema::PrimitiveType_Gather,        schema::PrimitiveType_Gather,
+  schema::PrimitiveType_Squeeze,       schema::PrimitiveType_Reshape,
+  schema::PrimitiveType_Unsqueeze,     schema::PrimitiveType_Transpose,
+};
 
 // this pass goal is to minimize subgraphs generated
 // by inserting nchw2nhwc or nhwc2nchw before or after the operator (e.g. concat, add, etc..) together with
@@ -50,7 +58,7 @@ std::set<mindspore::schema::PrimitiveType> insert_nodes = {
 
 InsertState NPUInsertTransformPass::GetInsertState(NPUOp *op) {
   // filter out irrelevant op
-  if (insert_nodes.find(op->type()) == insert_nodes.end()) {
+  if (format_depend_nodes.find(op->type()) != format_depend_nodes.end()) {
     return InsertState::InsertNone;
   }
   // current op is target op
@@ -96,14 +104,9 @@ InsertState NPUInsertTransformPass::GetInsertState(NPUOp *op) {
       need_post_insert = true;
     }
   }
-
-  // won't insert any thing if num of transpose tensor is smaller than half of total op inputs and op outputs, unless
-  // current op is the graph input or output op, since we should avoid to build a single op subgraph in this case.
-  // won't insert if total input output are all transpose tensor, the fusion pass will handle this.
   size_t transpose_tensor_num = transpose_input_num + transpose_output_num;
-  size_t connected_in_out_tensor_num = in_out_tensor_num - graph_output_num - graph_input_num;
-  if (transpose_tensor_num == 0 || transpose_tensor_num * INPUT_SIZE2 < connected_in_out_tensor_num ||
-      transpose_tensor_num == in_out_tensor_num) {
+  if (!IsNeedInsert(transpose_tensor_num, graph_input_num, graph_output_num, in_out_tensor_num, need_pre_insert,
+                    need_post_insert)) {
     return InsertState::InsertNone;
   }
   InsertState ret = (need_pre_insert && need_post_insert)
@@ -112,6 +115,25 @@ InsertState NPUInsertTransformPass::GetInsertState(NPUOp *op) {
                                          : (need_post_insert ? InsertState::PostInsert : InsertState::InsertNone));
 
   return ret;
+}
+
+bool NPUInsertTransformPass::IsNeedInsert(size_t transpose_tensor_num, size_t graph_input_num, size_t graph_output_num,
+                                          size_t in_out_tensor_num, bool need_pre_insert, bool need_post_insert) {
+  // won't insert any thing if num of transpose tensor is smaller than half of total op inputs and op outputs, unless
+  // current op is the graph input or output op, since we should avoid to build a single op subgraph in this case.
+  // won't insert if total input output are all transpose tensor, the fusion pass will handle this.
+  size_t valid_in_out_tensor_num = in_out_tensor_num;
+  if (!need_pre_insert) {
+    valid_in_out_tensor_num -= graph_output_num;
+  }
+  if (!need_post_insert) {
+    valid_in_out_tensor_num -= graph_input_num;
+  }
+  if (transpose_tensor_num == 0 || transpose_tensor_num * REPEAT_TIMES2 < valid_in_out_tensor_num ||
+      transpose_tensor_num == in_out_tensor_num) {
+    return false;
+  }
+  return true;
 }
 
 int NPUInsertTransformPass::InsertTransNode(NPUOp *op, NPUOp *post_op, const mindspore::MSTensor &trans_in_tensor,
@@ -257,7 +279,7 @@ int NPUInsertTransformPass::Run(NPUGraph *subgraph) {
   all_ops_ = subgraph_->GetOps();
   all_tensors_ = subgraph_->GetInsertTensors();
   std::vector<NPUOp *> insert_ops;
-  for (int j = 0; j < INPUT_SIZE2; ++j) {
+  for (int j = 0; j < REPEAT_TIMES2; ++j) {
     for (size_t i = 0; i < all_ops_->size(); i++) {
       auto op = (*all_ops_)[i];
       auto insert_state = GetInsertState(op);

@@ -21,11 +21,6 @@
 #include "src/runtime/delegate/npu/npu_converter_utils.h"
 
 namespace mindspore {
-std::unordered_map<schema::PrimitiveType, std::set<int>> nodes2const_index{
-  {schema::PrimitiveType_Split, {1}},
-  {schema::PrimitiveType_PadFusion, {1, 2}},
-  {schema::PrimitiveType_StridedSlice, {1, 2, 3}}};
-
 NPUOp *NPUPassUtils::CreateNchw2NhwcOp(const std::vector<mindspore::MSTensor> &in_tensors,
                                        const std::vector<mindspore::MSTensor> &out_tensors, const std::string &name) {
   std::vector<int> perm = {0, 2, 3, 1};
@@ -189,23 +184,11 @@ NPUOp *NPUPassUtils::OpInputFromOp(NPUOp *op, mindspore::MSTensor in_tensor) {
 }
 
 std::vector<mindspore::MSTensor> NPUPassUtils::GetNonConstInputs(NPUOp *op) {
-  if (op == nullptr) {
-    return std::vector<mindspore::MSTensor>{};
-  }
-  auto type = op->type();
-  auto it = nodes2const_index.find(type);
-  if (it != nodes2const_index.end()) {
-    auto const_input_indices = it->second;
-    std::vector<mindspore::MSTensor> non_const_in_tensors;
-    auto in_tensors = op->inputs();
-    for (auto i = 0; i < in_tensors.size(); ++i) {
-      if (const_input_indices.find(i) == const_input_indices.end()) {
-        non_const_in_tensors.push_back(in_tensors[i]);
-      }
-    }
-    return non_const_in_tensors;
-  }
-  return op->inputs();
+  MS_CHECK_TRUE_MSG(op != nullptr, {}, "Input op is null!");
+  std::vector<mindspore::MSTensor> non_const_in_tensors;
+  std::copy_if(op->inputs().begin(), op->inputs().end(), std::back_inserter(non_const_in_tensors),
+               [](const auto &tensor) { return !tensor.IsConst(); });
+  return non_const_in_tensors;
 }
 
 bool NPUPassUtils::Scale4dCase(NPUOp *op) {
