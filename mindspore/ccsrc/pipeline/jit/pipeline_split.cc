@@ -601,6 +601,7 @@ bool PipelineSplit(const ResourcePtr &res) {
   transformer->MainGraph();
   // step2: Do color broadcast
   transformer->BroadCastColoring();
+  transformer->LabelGenMaskFusion();
   transformer->LabelMicroBatch();
   // step3: Handle shared parameters
   transformer->ParameterColoring();

@@ -196,6 +196,29 @@ void PipelineTransformer::CreateForwardGroup() {
   group_.push_back(g_back.name());
 }
 
+void PipelineTransformer::LabelGenMaskFusion() {
+  auto fgs = manager_->func_graphs();
+  int64_t fusion_id = 0;
+  for (auto &fg : fgs) {
+    if (fg == root_ || fg == main_graph_) {
+      continue;
+    }
+    auto stage = fg->stage();
+    if (stage != -1 && stage != stage_) {
+      continue;
+    }
+    auto nodes = fg->nodes();
+    for (auto &node : nodes) {
+      if (!IsPrimitiveCNode(node, prim::kPrimDropoutGenMask)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      cnode->AddPrimalAttr("fusion", MakeValue(fusion_id));
+      fusion_id += 1;
+    }
+  }
+}
+
 void PipelineTransformer::Coloring() {
   auto need_coloring = true;
   std::set<int64_t> stage_set;
