@@ -207,6 +207,7 @@ from .nn_func import (
     hardshrink,
     intopk,
     softsign,
+    softmax,
     pdist,
     nll_loss,
     cross_entropy,
