@@ -233,6 +233,39 @@ AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, cons
   return nullptr;
 }
 
+void GenMaskFusion(const FuncGraphPtr &root) {
+  std::vector<CNodePtr> genmasks;
+  std::set<int64_t> fusion_set;
+  std::vector<CNodePtr> temp;
+  auto ret = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  auto all_nodes = DeepScopedGraphSearch(ret);
+  auto manager = root->manager();
+  auto node_users_map = root->node_users();
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimDropoutGenMask) || IsPrimitiveCNode(node, prim::kPrimDropoutGenMaskV3)) {
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode->HasPrimalAttr("fusion")) {
+        genmask.push_back(cnode);
+        fusion_set.insert(GetValue<int64_t>(cnode->GetPrimalAttr("fusion")));
+      }
+    }
+  }
+  for (auto &id : fusion_set) {
+    temp.clear();
+    for (auto &mask : genmasks) {
+      if (GetValue<int64_t>(mask->GetPrimalAttr("fusion")) == id) {
+        temp.push_back(mask);
+      }
+    }
+    auto mask_first = temp.front();
+    for (size_t i = 1; i < temp.size(); ++i) {
+      auto user_node = node_users_map[temp[i]].front().first->cast<CNodePtr>();
+      manager->SetEdge(user_node, 2, mask_first);
+    }
+  }
+}
+
 void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();

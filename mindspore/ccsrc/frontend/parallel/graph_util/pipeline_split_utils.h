@@ -28,6 +28,7 @@ namespace parallel {
 using PipelinePair = std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>>;
 AnfNodePtr FindAccuGrad(const CNodePtr &cnode);
 bool IsLastStage();
+void GenMaskFusion(const FuncGraphPtr &root);
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
                             const AnfNodePtr &accu_parameter, const NodeUsersMap &node_user_map);
 void InsertVirtualAccuGrad(const AnfNodePtr &recv, const FuncGraphManagerPtr &manager, const AnfNodePtr &param);

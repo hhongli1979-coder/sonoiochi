@@ -52,6 +52,7 @@ class PipelineTransformer {
   virtual ~PipelineTransformer() = default;
   void Coloring();
   void MainGraph();
+  void LabelGenMaskFusion();
   void LabelMicroBatch();
   void BroadCastColoring();
   void CutGraph();
