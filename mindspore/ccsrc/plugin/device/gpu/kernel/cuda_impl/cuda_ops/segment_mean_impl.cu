@@ -21,7 +21,7 @@
 template <typename DataType>
 __device__ DataType ReduceBlock(const DataType &value) {
     extern __shared__ __align__(16) char shared_data[];
-    DataType *share_data_ptr = reinterpret_cast<DataType *>(share_data);
+    DataType *share_data_ptr = reinterpret_cast<DataType *>(shared_data);
     const unsigned int x = threadIdx.x;
     const unsigned int y = threadIdx.y;
     const unsigned int tid = y * blockDim.x + x;
@@ -53,7 +53,7 @@ __global__ void SegmentMeanKernel(const DataType *input, const IndexType *segmen
             // Load segment range.
             size_t begin = segment_ids[seg];
             size_t end = segment_ids[seg + 1];
-            // Reduce over the segment.
+            DataType result = DataType(init_value);
             DataType segment_len = DataType(static_cast<double>(end - begin));
             // Loop over the segment, reducing blockDim.y elements at a time.
             for (size_t pos = begin; pos < end; pos += blockDim.y) {
@@ -66,7 +66,7 @@ __global__ void SegmentMeanKernel(const DataType *input, const IndexType *segmen
                 // Reduce along the columns of the block, returning result in first row.
                 block_result = ReduceBlock(block_result);
                 if (y == 0 && x_valid) {
-                    result +=block_result,result;
+                    result += block_result;
                 }
             }
             if (y == 0 && x_valid) {

@@ -20,6 +20,7 @@
 
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h" 
 
+#define KWARPSIZE 32
 template <typename T>
 CUDA_LIB_EXPORT void SegmentMin(const T *input, const int *segment_ids, size_t outer_size, 
                                   size_t inner_size, T *output, cudaStream_t stream);

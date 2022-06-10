@@ -51,7 +51,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
   explicit SegmentOpsHelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
       : GpuKernelHelperBase(kernel_name, device_id) {
     is_null_input_ = false;
-    Segment_ops_op_type_ =  SEGMENT_OP_INVALID_TYPE;
+    Segment_ops_op_type_ = SEGMENT_OP_INVALID_TYPE;
   }
 
   virtual ~SegmentOpsHelperGpuKernel() = default;
@@ -80,9 +80,13 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     if (is_null_input_) {
       return 0;
     }
-    static std::map<SegmentOpsOptype, std::function<void(const size_t, const T *, T *, const uint32_t, cudaStream_t)>>
-      func_map = {{SEGMENT_OP_MAX, SegmentMax<T>}, {SEGMENT_OP_MIN, SegmentMin<T>}, {SEGMENT_OP_MEAN, SegmentMean<T>},
-                  {SEGMENT_OP_SUM, SegmentSum<T>}, {SEGMENT_OP_PROD, SegmentProd<T>}};
+    // error here: SegmentXxx<typename DataType, typename IndexType>, where to put the second type
+    // static std::map<SegmentOpsOptype, std::function<void(const size_t, const T *, T *, const uint32_t, cudaStream_t)>>
+    //   func_map = {{SEGMENT_OP_MAX, SegmentMax<T>}, {SEGMENT_OP_MIN, SegmentMin<T>}, {SEGMENT_OP_MEAN, SegmentMean<T>},
+    //               {SEGMENT_OP_SUM, SegmentSum<T>}, {SEGMENT_OP_PROD, SegmentProd<T>}};
+    static std::map<SegmentOpsOptype, std::function<void(const size_t, const T *, T *, const S *, S *, const uint32_t, cudaStream_t)>>
+      func_map = {{SEGMENT_OP_MAX, SegmentMax<T,S>}, {SEGMENT_OP_MIN, SegmentMin<T>}, {SEGMENT_OP_MEAN, SegmentMean<T,S>},
+                  {SEGMENT_OP_SUM, SegmentSum<T,S>}, {SEGMENT_OP_PROD, SegmentProd<T,S>}};
     auto iter = func_map.find(Segment_ops_op_type_);
     if (iter != func_map.end()) {
       T *input_addr;
