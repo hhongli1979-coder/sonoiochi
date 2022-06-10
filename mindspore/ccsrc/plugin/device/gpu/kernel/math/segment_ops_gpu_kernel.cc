@@ -30,7 +30,7 @@ constexpr auto Segment_prod = "Segment_prod";
 template <typename T,typename S>
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreateSegmentOpsKernelPtr(const std::string &kernel_name,
                                                                          const uint32_t &device_id) {
-  return std::make_unique<cukernel:SegmentOpsHelperGpuKernel<T,S>>(kernel_name, device_id);
+  return std::make_unique<cukernel::SegmentOpsHelperGpuKernel<T,S>>(kernel_name, device_id);
 }
 using SegmentOpsPtrCreatorFunc =
   std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
@@ -164,7 +164,7 @@ bool SegmentOpsGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << kernel_name_ << " does not support this kernel data type: " << kernel_attr << ".";
+    MS_LOG(ERROR) << kernel_name_ << " does not support this kernel data type: " << tensor_attr << ".";
     return false;
   }
   helper_ptr_ = std::move(kernel_attr_map.at(kernel_type_)[index].second(kernel_name_, device_id_));
@@ -187,7 +187,7 @@ int SegmentOpsGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
                                const std::vector<KernelTensorPtr> &outputs,
                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   for (const auto &input : inputs) {
-    auto input_shape = input->GetShapeVector()
+    auto input_shape = input->GetShapeVector();
     if (!IsValidShape(input_shape)) {
       return KRET_UNKNOWN_SHAPE;
     }

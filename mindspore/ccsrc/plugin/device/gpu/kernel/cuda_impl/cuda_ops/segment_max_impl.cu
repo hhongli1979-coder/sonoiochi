@@ -32,7 +32,7 @@ __device__ DataType ReduceBlock(const DataType &value) {
     __syncthreads();
     for (unsigned k = blockDim.y / 2; k > 0; k /= 2) {
         if (y < k) {
-             share_data_ptr[tid] = MAX(shared_data_ptr[(y + k) * blockDim.x + x], share_data_ptr[tid]);  // oprator??
+            share_data_ptr[tid] = MAX(shared_data_ptr[(y + k) * blockDim.x + x], share_data_ptr[tid]);  // oprator??
         }
         __syncthreads();
     }
@@ -60,7 +60,7 @@ __global__ void SegmentMaxKernel(const DataType *input, const IndexType *segment
             // Loop over the segment, reducing blockDim.y elements at a time.
             for (size_t pos = begin; pos < end; pos += blockDim.y) {
                 size_t pos_id = pos + y;
-                const y_valid = pos_id < end;
+                bool y_valid = pos_id < end;
                 const int64_t input_idx = static_cast<int64_t>(pos_id) * inner_size + x;
                 // Load the input row from global mem.
                 DataType block_result = x_valid && y_valid ? input[input_idx] : DataType(init_value);
