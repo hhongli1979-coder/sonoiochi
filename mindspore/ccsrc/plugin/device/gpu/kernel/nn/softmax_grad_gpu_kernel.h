@@ -114,33 +114,36 @@ class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
     auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
+    if (axis == -1 || axis == SizeToInt(input_shape.size())) {
+      axis = 1;
+
+      std::vector<size_t> reshape;
+      size_t dim0 = 1;
+      for (size_t i = 0; i < input_shape.size() - 1; i++) {
+        dim0 *= input_shape[i];
+      }
+      reshape.push_back(dim0);
+      reshape.push_back(input_shape[input_shape.size() - 1]);
+      input_shape = reshape;
+    }
+
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
       return true;
     }
+    
     shape_size_ = input_shape.size();
     if (shape_size_ != 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be equal to 2, but got "
                         << shape_size_;
     }
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    if (kernel_name == "LogSoftmaxGrad") {
-      algo_ = CUDNN_SOFTMAX_LOG;
-      auto axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
-      InitSizeByAxis(input_shape, axis);
-    } else {
-      algo_ = CUDNN_SOFTMAX_ACCURATE;
-      std::vector<int> axis;
-      std::vector<int64_t> axis_me = GetAttr<std::vector<int64_t>>(kernel_node, "axis");
-      (void)std::transform(axis_me.begin(), axis_me.end(), std::back_inserter(axis),
-                           [](const int64_t &value) { return static_cast<int>(value); });
-      if (axis.size() < 1) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'axis' cannot be equal to 0, but got "
-                          << axis.size();
-      }
-      InitSizeByAxis(input_shape, axis[0]);
-    }
+  
+    algo_ = CUDNN_SOFTMAX_LOG;
+    InitSizeByAxis(input_shape, axis);
+  
     CHECK_CUDNN_RET_WITH_EXCEPT(
       kernel_node_,
       cudnnSetTensor4dDescriptor(y_desc_, CUDNN_TENSOR_NCHW, cudnn_data_type_, SizeToInt(batch_size_),
