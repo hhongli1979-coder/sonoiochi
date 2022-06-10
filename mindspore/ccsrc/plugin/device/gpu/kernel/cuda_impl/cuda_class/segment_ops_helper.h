@@ -40,7 +40,7 @@ enum SegmentOpsOptype {
 
 static const std::map<std::string, SegmentOpsOptype> kSegmentOpsOpTypeMap = {
   {"Segment_max", SEGMENT_OP_MAX}, 
-  {"Segment_min",SEGMENT_OP_MIN}, 
+  {"Segment_min", SEGMENT_OP_MIN}, 
   {"Segment_mean", SEGMENT_OP_MEAN}, 
   {"Segment_sum", SEGMENT_OP_SUM},
   {"Segment_prod", SEGMENT_OP_PROD}};
@@ -90,9 +90,10 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     //   func_map = {{SEGMENT_OP_MAX, SegmentMax<T>}, {SEGMENT_OP_MIN, SegmentMin<T>}, {SEGMENT_OP_MEAN, SegmentMean<T>},
     //               {SEGMENT_OP_SUM, SegmentSum<T>}, {SEGMENT_OP_PROD, SegmentProd<T>}};
     // function match the func defined in xxx.cuh
-    static std::map<SegmentOpsOptype, std::function<void(const T *, const S *, T *, size_t, size_t, size_t, const uint32_t, cudaStream_t)>>
-      func_map = {{SEGMENT_OP_MAX, SegmentMax<T,S>}, {SEGMENT_OP_MIN, SegmentMin<T,S>}, {SEGMENT_OP_MEAN, SegmentMean<T,S>},
-                  {SEGMENT_OP_SUM, SegmentSum<T,S>}, {SEGMENT_OP_PROD, SegmentProd<T,S>}};
+    static std::map<SegmentOpsOptype, 
+           std::function<void(const T *, const S *, T *, const uint32_t, cudaStream_t)>> func_map = {
+      {SEGMENT_OP_MAX, SegmentMax<T,S>}, {SEGMENT_OP_MIN, SegmentMin<T,S>}, {SEGMENT_OP_MEAN, SegmentMean<T,S>},
+      {SEGMENT_OP_SUM, SegmentSum<T,S>}, {SEGMENT_OP_PROD, SegmentProd<T,S>}};
     auto iter = func_map.find(Segment_ops_op_type_);
     if (iter != func_map.end()) {
       T *input_addr;
