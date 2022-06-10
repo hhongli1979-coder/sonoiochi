@@ -84,8 +84,7 @@ FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_spec_
                                {NewValueNode(prim::kPrimMakeKeywordArg), NewValueNode(item.first), dict_get_item});
                            });
     } else {
-      MS_LOG(EXCEPTION) << "The arguments of UnpackCall operator should be tuple, list or dict, but got "
-                        << args_spec_list[index]->ToString();
+      (void)elems.push_back(ret_graph->add_parameter());
     }
   }
   // Add to order list to trace if fn_node had side effect.
