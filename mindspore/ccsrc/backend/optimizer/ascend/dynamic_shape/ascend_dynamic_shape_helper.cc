@@ -52,6 +52,7 @@ bool IsDynamicOp(const BaseRef &n) {
 
   CNodePtr cnode = utils::cast<CNodePtr>(n);
   MS_EXCEPTION_IF_NULL(cnode);
+
   auto op_name = AnfAlgo::GetCNodeName(cnode);
   return kComputeDepend.find(op_name) != kComputeDepend.end();
 }
