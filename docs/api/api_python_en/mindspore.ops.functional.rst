@@ -132,6 +132,7 @@ Element-by-Element Operations
     mindspore.ops.neg
     mindspore.ops.pow
     mindspore.ops.round
+    mindspore.ops.kl_div
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sub

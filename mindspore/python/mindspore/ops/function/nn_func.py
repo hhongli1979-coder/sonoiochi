@@ -17,6 +17,7 @@
 
 from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN
+from ...common.tensor import Tensor
 
 
 def adaptive_avgpool2d(x, output_size):
@@ -109,8 +110,48 @@ def adaptive_avgpool2d(x, output_size):
     return adaptive_avgpool2d_(x)
 
 
+slice_ = P.Slice()
 fast_gelu_ = P.FastGeLU()
 softsign_ = P.Softsign()
+hardswish_ = P.HSwish()
+
+
+def celu(x, alpha=1.0):
+    r"""
+    Computes celu (Continuously differentiable exponential linear units) of input tensors element-wise.
+
+    .. math::
+
+        \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
+
+    It returns :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))` element-wise.
+
+    The picture about celu looks like this `celu <https://arxiv.org/abs/1704.07483>`_.
+
+    Args:
+        x (Tensor): The input of celu with data type of float16 or float32.
+        alpha (float): The :math:`\alpha` value for the Celu formulation. Default: 1.0
+
+    Returns:
+        Tensor, has the same data type and shape as the input.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Raises:
+        TypeError: If `alpha` is not a float.
+        ValueError: If `alpha` has the value of 0.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Examples:
+        >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
+        >>> output = ops.celu(x, alpha=1.0)
+        >>> print(output)
+        [-0.86466473 -0.63212055  1.          2.        ]
+    """
+    celu_op = P.CeLU(alpha)
+    return celu_op(x)
 
 
 def fast_gelu(x):
@@ -144,6 +185,67 @@ def fast_gelu(x):
          [ 1.9375000e+00 -1.0052517e-03  8.9824219e+00]]
     """
     return fast_gelu_(x)
+
+
+def kl_div(logits, labels, reduction='mean'):
+    r"""
+    Computes the Kullback-Leibler divergence between the logits and the labels.
+
+    The updating formulas of KLDivLoss algorithm are as follows,
+
+    .. math::
+        L = \{l_1,\dots,l_N\}^\top, \quad
+        l_n = target_n \cdot (\log target_n - x_n)
+
+    Then,
+
+    .. math::
+        \ell(x, target) = \begin{cases}
+        L, & \text{if reduction} = \text{'none';}\\
+        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
+        \operatorname{batchmean}(L), & \text{if reduction} = \text{'batchmean';}\\
+        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        \end{cases}
+
+    where :math:`x` represents `logits`.
+    :math:`target` represents `labels`.
+    :math:`\ell(x, target)` represents `output`.
+
+    Args:
+        logits (Tensor): The input Tensor. The data type must be float16, float32 or float64.
+        labels (Tensor): The label Tensor which has the same shape and data type as `logits`.
+        reduction (str): Specifies the reduction to be applied to the output.
+            Its value must be one of 'none', 'mean', 'batchmean' or 'sum'. Default: 'mean'.
+
+    Returns:
+        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
+        Otherwise it is a scalar.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Raises:
+        TypeError: If `reduction` is not a str.
+        TypeError: If neither `logits` nor `labels` is a Tensor.
+        TypeError: If dtype of `logits` or `labels` is not float32.
+
+    Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...
+        ...     def construct(self, logits, labels):
+        ...         result = mindspore.ops.functional.kl_div(logits, labels, 'mean')
+        ...         return result
+        ...
+        >>> net = Net()
+        >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
+        >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
+        >>> output = net(logits, labels)
+        >>> print(output)
+        -0.23333333
+    """
+    return P.KLDivLoss(reduction=reduction)(logits, labels)
 
 
 def hardshrink(x, lambd=0.5):
@@ -185,6 +287,42 @@ def hardshrink(x, lambd=0.5):
     return hshrink_op(x)
 
 
+def hardswish(x):
+    r"""
+    Hard swish activation function.
+
+    Applies hswish-type activation element-wise. The input is a Tensor with any valid shape.
+
+    Hard swish is defined as:
+
+    .. math::
+
+        \text{hswish}(x_{i}) = x_{i} * \frac{ReLU6(x_{i} + 3)}{6},
+
+    where :math:`x_i` is an element of the input Tensor.
+
+    Args:
+        x (Tensor): The input to compute the Hard Swish with data type of float16 or float32.
+
+    Returns:
+        Tensor, has the same data type and shape as the input.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
+        >>> output = ops.hardswish(x)
+        >>> print(result)
+        [-0.3333  -0.3333  0  1.666  0.6665]
+    """
+    return hardswish_(x)
+
+
 def softsign(x):
     r"""
     Softsign activation function.
@@ -218,88 +356,116 @@ def softsign(x):
     return softsign_(x)
 
 
-def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=None, dilations=(1, 1, 1, 1), groups=1,
-                      data_format="NCHW", deformable_groups=1, modulated=True):
+def soft_shrink(x, lambd=0.5):
     r"""
-    Computes a 2D deformable convolution given 4D `x`, `weight` and `offsets` tensors.
+    Soft shrink activation function. Calculates the output according to the input elements.
+    Refer to :func:`mindspore.ops.SoftShrink` for more detail.
 
-    Note:
-        For Ascend platform, only support cases when `in_channels` can be divisible by 8, `deformable_groups` is 1
-        and `offsets` value is float which needs to contain a decimal part. For example: `x` is
-        `(batch, 2, in_height, in_width)`, or `deformable_groups` is 2, or `offsets` assign with 'numpy.ones()'
-        function, none of these scenarios are supported.
-        This is an experimental interface that is subject to change or deletion.
+    Examples:
+        >>> x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mindspore.float32)
+        >>> output = ops.soft_shrink(x)
+        >>> print(output)
+        [[ 0.02979  0.287    0.676  ]
+         [ 0.2837   0.1216  -0.6543 ]]
+    """
+    soft_shrink_op = P.SoftShrink(lambd)
+    return soft_shrink_op(x)
+
+
+def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=None, dilations=(1, 1, 1, 1), groups=1,
+                      deformable_groups=1, modulated=True):
+    r"""
+    Given 4D tensor inputs `x`, `weight` and `offsets`, compute a 2D deformable convolution. The deformable convolution
+    operation can be expressed as follow:
+    Deformable Convolution v1:
+
+    .. math::
+        y(p)=\sum_{k=1}^{K}w_{k}\cdot x(p+p_{k}+\Delta{p_{k}})
+
+    Deformable Convolution v2:
+
+    .. math::
+        y(p)=\sum_{k=1}^{K}w_{k}\cdot x(p+p_{k}+\Delta{p_{k}})\cdot \Delta{m_{k}}
+
+    Where :math:`\Delta{p_{k}}` and :math:`\Delta{m_{k}}` are the learnable offset and modulation scalar for the k-th
+    location. For details, please refer to `Deformable ConvNets v2: More Deformable, Better Results
+    <https://arxiv.org/abs/1811.11168>`_ and `Deformable Convolutional Networks <https://arxiv.org/abs/1703.06211>`_.
 
     Args:
-        x (Tensor): A 4D tensor of input image. With the format "NCHW" or "NHWC", the data is stored in the order of:
-            :math:`(batch, in_channels, in_height, in_width)` when the format is "NCHW".
-        weight (Tensor): A 4D tensor of learnable filters. Must have the same type as `x`. The data is stored in the
-            order of: :math:`(out_channels, in_channels / groups, filter_height, filter_width)` when the format of
-            `x` is "NCHW".
-        offsets (Tensor): A 4D tensor of x-y coordinates offset and mask. With the format "NCHW" or "NHWC", when the
-            format is "NCHW", the data is stored in the order of:
-            :math:`(batch, deformable_groups * filter_height * filter_width * 3, out_height, out_width)`.
-        kernel_size (tuple[int]): Required. A tuple of 2 integers. The size of kernel.
-        strides (tuple[int]): Required. A tuple of 4 integers. The stride of the sliding window for each dimension of
+        x (Tensor): A 4D tensor of input image. With the format "NCHW",
+            the shape is :math:`(N, C_{in}, H_{in}, W_{in})`. Dtype: float16 or float32.
+        weight (Tensor): A 4D tensor of learnable filters. Must have the same type as `x`.
+            The shape is :math:`(C_{out}, C_{in} / groups, H_{f}, W_{f})`.
+        offsets (Tensor): A 4D tensor of x-y coordinates offset and mask. With the format "NCHW",
+            the shape is :math:`(batch, 3 * deformable_groups * H_{f} * W_{f}, H_{out}, W_{out})`. Note the C dimension
+            is stored in the order of (offset_x, offset_y, mask). Must have the same type as `x`.
+        kernel_size (tuple[int]): A tuple of 2 integers. The size of kernel.
+        strides (tuple[int]): A tuple of 4 integers. The stride of the sliding window for each dimension of
             input. The dimension order is interpreted according to the data format of `x`. The N and C dimensions must
             be set to 1.
-        padding (tuple[int]): Required. A list of 4 integers. The number of pixels to add to each (top, bottom, left,
+        padding (tuple[int]): A tuple of 4 integers. The number of pixels to add to each (top, bottom, left,
             right) side of the input.
-        bias (Tensor): Optional. An 1D tensor of additive biases to the filter outputs. The data is stored in the
-            order of: :math:`(out_channels)`.
-        dilations (tuple[int]): Optional. A list of 4 integers. The dilation factor for each dimension of input. The
+        bias (Tensor, Optional): An 1D tensor of additive biases to the filter outputs.
+            The shape is :math:`(out_channels)`. Defaults to None.
+        dilations (tuple[int], Optional): A tuple of 4 integers. The dilation factor for each dimension of input. The
             dimension order is interpreted according to the data format of `x`. The N and C dimensions must be set
             to 1. Defaults to (1, 1, 1, 1).
-        groups (int): Optional. An integer of type int32. The number of blocked connections from input channels
+        groups (int, Optional): An integer of type int32. The number of blocked connections from input channels
             to output channels. In_channels and out_channels must both be divisible by `groups`. Defaults to 1.
-        data_format (str): Optional. The value for data format, is 'NCHW' or 'NHWC'. Defaults to 'NCHW'.
-        deformable_groups (int) -  Optional. An integer of type int32. The number of deformable group partitions.
+        deformable_groups (int, Optional): An integer of type int32. The number of deformable group partitions.
             In_channels must be divisible by `deformable_groups`. Defaults to 1.
-        modulated (bool) -  Optional. Specify version of DeformableConv2D, True means v2, False means v1, currently
-            only support v2. Defaults to True.
+        modulated (bool, Optional): Specifies version of DeformableConv2D, True means v2, False means v1, currently
+            only supports v2. Defaults to True.
 
     Returns:
-        Tensor, A 4D Tensor of output feature map. With the same type as `x`. With the format "NCHW" or "NHWC", the
-            data is stored in the order of: :math:`(batch, out_channels, out_height, out_width)` when the format is
-            "NCHW".
+        Tensor, A 4D Tensor of output feature map. With the same type as `x`. With the format "NCHW",
+        the shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
+
         .. math::
             \begin{array}{ll} \\
-                \text{out\_height} = {\frac{\text{in\_height} + \text{pad\_top} + \text{pad\_bottom}
-                - (\text{dilation\_h} * (\text{filter\_height} - 1) + 1)}{\text{stride\_h}}} + 1 \\
-                \text{out\_width} = {\frac{\text{in\_width} + \text{pad\_left} + \text{pad\_right}
-                - (\text{dilation\_w} * (\text{filter\_width} - 1) + 1)}{\text{stride\_w}}} + 1 \\
+                H_{out} = \left \lfloor{\frac{H_{in} + padding[0] + padding[1] - (H_{f} - 1) \times
+                \text{dilations[3]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
+                W_{out} = \left \lfloor{\frac{W_{in} + padding[2] + padding[3] - (W_{f} - 1) \times
+                \text{dilations[4]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
             \end{array}
 
     Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
         TypeError: If `strides`, `padding`, `kernel_size` or `dilations` is not a tuple with integer elements.
         TypeError: If `modulated` is not a bool.
+        ValueError: If the tuple size of `strides`, `padding`, `kernel_size` or `dilations` is not expected.
         ValueError: The N or C dimensions of 'strides' or `dilations` is not set to 1.
-        ValueError: If `data_format` is neither 'NCHW' nor 'NHWC'.
         ValueError: If `modulated` is not set to True.
+
+    .. note::
+        - This is an experimental interface that is subject to change or deletion.
+        - For Ascend platform, the following cases are not supported:
+            - :math:`C_{in}` cannot be divisible by 8, e.g. `x` is :math:`(N, 2, H_{in}, W_{in})`
+            - `deformable_groups` is 1, e.g. `deformable_groups` is 2
+            - `offsets` value is float which does not contain a decimal part, e.g. `offsets` is assigned with
+            "numpy.ones()"
+            - `kernel_size` is less than 2, e.g. `kernel_size` is (1, 1)
 
     Examples:
         >>> x = Tensor(np.ones((4, 3, 10, 10)), mstype.float32)
         >>> kh, kw = 3, 3
         >>> weight = Tensor(np.ones((5, 3, kh, kw)), mstype.float32)
         >>> offsets = Tensor(np.ones((4, 3 * kh * kw, 8, 8)), mstype.float32)
-        >>> output = ops.deformable_conv2d(x, weight, offsets, (kh, kw), (1, 1, 1, 1), (0, 0, 0, 0), data_format="NCHW")
+        >>> output = ops.deformable_conv2d(x, weight, offsets, (kh, kw), (1, 1, 1, 1), (0, 0, 0, 0))
         >>> print(output.shape)
         (4, 5, 8, 8)
     """
-    deformable_offsets = NN.DeformableOffsets(strides, padding, kernel_size, dilations, data_format, deformable_groups,
+    deformable_offsets = NN.DeformableOffsets(strides, padding, kernel_size, dilations, "NCHW", deformable_groups,
                                               modulated)
     fm_offset = deformable_offsets(x, offsets)
 
     weight_shape = weight.shape
     out_channel = weight_shape[0]
-    if data_format == "NHWC":
-        out_channel = weight_shape[3]
     strides_conv = (kernel_size[0], kernel_size[1])
-    conv = P.Conv2D(out_channel, kernel_size, 1, "valid", 0, strides_conv, 1, groups, data_format)
-    bias_add = P.BiasAdd(data_format)
+    conv = P.Conv2D(out_channel, kernel_size, 1, "valid", 0, strides_conv, 1, groups)
+    bias_add = P.BiasAdd()
 
     output = conv(fm_offset, weight)
     if bias is not None:
@@ -344,6 +510,98 @@ def pdist(x, p=2.0):
     """
     pdist_ = NN.Pdist(p=p)
     return pdist_(x)
+
+
+def pad(input_x, paddings):
+    r"""
+    Pads the input tensor according to the paddings.
+
+    The formula to calculate the shape of the output tensor is as follows,
+
+    .. math::
+        \begin{aligned}
+            &\text{ input_x_shape} = (N_{1},N_{2},...,N_{n}) \\
+            &\begin{aligned}
+                \text{output_shape = }(&N_{1}+paddings[0,0]+paddings[0,1], \\
+                                 & N_{2}+paddings[1,0]+paddings[1,1], \\
+                                 &... , \\
+                                 & N_{n}+paddings[n-1,0]+paddings[n-1,1])
+            \end{aligned}
+        \end{aligned}
+
+    Args:
+        input_x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
+        paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
+            paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to be
+            extended(if this value > 0) or clipped(if this value < 0) ahead of the input tensor in the `D` th
+            dimension, and paddings[D, 1] indicates how many sizes to be extended(if this value > 0) or
+            clipped(if this value < 0) behind the input tensor in the `D` th dimension.
+
+    Returns:
+        Tensor, the tensor after padding.
+
+    Raises:
+        TypeError: If `paddings` is not a tuple.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If shape of `paddings` is not :math:`(N, 2)`.
+        ValueError: If paddings.size is not equal to 2 * len(input_x).
+        ValueError: If the calculated output shape contains zero or negative dimension.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> paddings = ((1, 2), (2, 1))
+        >>> output = ops.pad(input_x, paddings)
+        >>> print(output)
+        [[ 0.   0.   0.   0.   0.   0. ]
+         [ 0.   0.  -0.1  0.3  3.6  0. ]
+         [ 0.   0.   0.4  0.5 -3.2  0. ]
+         [ 0.   0.   0.   0.   0.   0. ]
+         [ 0.   0.   0.   0.   0.   0. ]]
+    """
+    if not isinstance(input_x, Tensor):
+        raise TypeError(f"For 'pad', the type of 'input_x' must be Tensor, but got {type(input_x)}.")
+    if not isinstance(paddings, tuple):
+        raise TypeError(f"For 'pad', the type of 'paddings' must be tuple, but got {type(paddings)}.")
+    for _, pd in enumerate(paddings):
+        if not isinstance(pd, (list, tuple)) or len(pd) != 2 or not isinstance(pd[0], int) or \
+                not isinstance(pd[1], int):
+            raise TypeError(f"For 'pad', each element in 'paddings' must be a list or tuple of 2 int, but got {pd}.")
+    x_shape = input_x.shape
+    if len(x_shape) != len(paddings):
+        raise ValueError(f"For 'pad', the size of paddings must be 2 * {len(x_shape)}, but got {2 * len(paddings)}")
+    pad_all_non_negative = True
+    pad_all_non_positive = True
+    slice_begin = []
+    slice_size = []
+    non_negative_padding = []
+    for i, pd in enumerate(paddings):
+        sz = x_shape[i] + pd[0]
+        if sz <= 0:
+            raise ValueError(f"For 'pad', input_x_shape[{i}] + paddings[{i}, 0] is {sz}, which is <= 0 and causes "
+                             f"the output shape invalid.")
+        sz = sz + pd[1]
+        if sz <= 0:
+            raise ValueError(f"For 'pad', input_x_shape[{i}] + paddings[{i}, 0] + paddings[{i}, 1] is {sz}, which is "
+                             f"<= 0 and causes the output shape invalid.")
+        slice_size.append(sz)
+        if pd[0] < 0:
+            slice_begin.append(abs(pd[0]))
+        else:
+            slice_begin.append(0)
+        if pd[0] < 0 or pd[1] < 0:
+            pad_all_non_negative = False
+        if pd[0] > 0 or pd[1] > 0:
+            pad_all_non_positive = False
+        non_negative_padding.append((max(0, pd[0]), max(0, pd[1])))
+    if pad_all_non_negative:
+        return P.Pad(paddings)(input_x)
+    if pad_all_non_positive:
+        return slice_(input_x, slice_begin, slice_size)
+    out = P.Pad(tuple(non_negative_padding))(input_x)
+    return slice_(out, slice_begin, slice_size)
 
 
 def cross_entropy(inputs, target, weight=None, ignore_index=-100, reduction='mean', label_smoothing=0.0):
@@ -671,16 +929,64 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     return NN.GridSampler3D(interpolation_mode, padding_mode, align_corners)(input_x, grid)
 
 
+def resize_bilinear(x, size, align_corners=False, half_pixel_centers=False):
+    r"""
+    Resizes an image to a certain size using the bilinear interpolation.
+
+    The resizing only affects the lower two dimensions which represent the height and width.
+
+    Args:
+        x (Tensor): Image to be resized. Input images must be a 4-D tensor with shape
+            :math:`(batch, channels, height, width)`, with data type of float32 or float16.
+        size (Union[tuple[int], list[int]]): A tuple or list of 2 int elements :math:`(new\_height, new\_width)`,
+            the new size of the images.
+        align_corners (bool): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`,
+                       which exactly aligns the 4 corners of images and resized images. If false,
+                       rescale by :math:`new\_height / height`. Default: False.
+        half_pixel_centers (bool): Whether half pixel center. If set to True, `align_corners` should be False.
+                           Default: False.
+
+    Returns:
+        Tensor, resized image. 4-D with shape :math:`(batch, channels, new\_height, new\_width)`,
+        with the same data type as input `x`.
+
+    Raises:
+        TypeError: If `align_corners` is not a bool.
+        TypeError: If `half_pixel_centers` is not a bool.
+        TypeError: If `align_corners` and `half_pixel_centers` are all True.
+        ValueError: If `half_pixel_centers` is True and device_target is CPU.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> x = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
+        >>> output = resize_bilinear(x, (5, 5))
+        >>> print(output)
+        [[[[1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+    """
+    return NN.ResizeBilinearV2(align_corners, half_pixel_centers)(x, size)
+
+
 __all__ = [
+    'kl_div',
     'adaptive_avgpool2d',
+    'celu',
     'deformable_conv2d',
     'fast_gelu',
     'hardshrink',
+    'soft_shrink',
     'intopk',
+    'hardswish',
     'softsign',
     'pdist',
+    'pad',
     'cross_entropy',
     'grid_sample',
+    'resize_bilinear',
     'nll_loss'
 ]
 __all__.sort()

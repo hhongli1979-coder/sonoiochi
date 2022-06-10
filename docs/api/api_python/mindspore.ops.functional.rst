@@ -132,6 +132,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.neg
     mindspore.ops.pow
     mindspore.ops.round
+    mindspore.ops.kl_div
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sub
