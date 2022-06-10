@@ -22,20 +22,6 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-bool IsBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
-  if (lhs.size() != rhs.size()) {
-    return true;
-  }
-  for (size_t i = 0; i < lhs.size(); i++) {
-    if (lhs[i] != rhs[i]) {
-      return true;
-    }
-  }
-  return false;
-}
-}  // namespace
-
 bool BroadcastOpGradGpuKernelMod::GetOpType() {
   const std::map<std::string, BroadcastGradOpType> kBroadcastTypeMap = {
     {prim::kPrimMaximumGrad->name(), BROADCAST_GRAD_TYPE_MAXIMUM},
@@ -87,88 +73,33 @@ int BroadcastOpGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  ResetResource();
-  unit_size_ = GetTypeByte(TypeIdToType(inputs.at(kIndex0)->GetDtype()));
-  std::vector<size_t> shape0;
-  auto origin_shape0 = inputs.at(kIndex0)->GetShapeVector();
-  (void)std::transform(origin_shape0.begin(), origin_shape0.end(), std::back_inserter(shape0), LongToSize);
-  std::vector<size_t> shape1;
-  auto origin_shape1 = inputs.at(kIndex1)->GetShapeVector();
-  (void)std::transform(origin_shape1.begin(), origin_shape1.end(), std::back_inserter(shape1), LongToSize);
-  std::vector<size_t> shape2;
-  auto origin_shape2 = inputs.at(kIndex2)->GetShapeVector();
-  (void)std::transform(origin_shape2.begin(), origin_shape2.end(), std::back_inserter(shape2), LongToSize);
+  x1_shape_.clear();
+  auto origin_x1_shape = inputs.at(kIndex0)->GetShapeVector();
+  (void)std::transform(origin_x1_shape.begin(), origin_x1_shape.end(), std::back_inserter(x1_shape_), LongToSize);
 
-  is_null_input_ = CHECK_SHAPE_NULL(shape0, kernel_name_, "input_0") ||
-                   CHECK_SHAPE_NULL(shape1, kernel_name_, "input_1") ||
-                   CHECK_SHAPE_NULL(shape2, kernel_name_, "input_2");
+  x2_shape_.clear();
+  auto origin_x2_shape1 = inputs.at(kIndex1)->GetShapeVector();
+  (void)std::transform(origin_x2_shape1.begin(), origin_x2_shape1.end(), std::back_inserter(x2_shape_), LongToSize);
+
+  dy_shape_.clear();
+  auto origin_dy_shape = inputs.at(kIndex2)->GetShapeVector();
+  (void)std::transform(origin_dy_shape.begin(), origin_dy_shape.end(), std::back_inserter(dy_shape_), LongToSize);
+
+  is_null_input_ = CHECK_SHAPE_NULL(x1_shape_, kernel_name_, "x1") || CHECK_SHAPE_NULL(x2_shape_, kernel_name_, "x2") ||
+                   CHECK_SHAPE_NULL(dy_shape_, kernel_name_, "dy");
   if (is_null_input_) {
     return KRET_OK;
   }
-  need_broadcast_ = IsBroadcast(shape0, shape1);
-  if (need_broadcast_ && shape0.size() > kMaxShapeSize) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it's dimension of input cannot be greater than " << kMaxShapeSize
-                  << ", but got " << shape0.size();
+  need_broadcast_ = broadcast_utils::IsBroadcast(x1_shape_, x2_shape_);
+  if (!need_broadcast_) {
+    return KRET_OK;
+  }
+  if (!broadcast_utils::AlignedBroadCastShape(dy_shape, &x1_shape, &x2_shape)) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it's dimension of input x1 and x2 can not broadcast:  " << x1_shape
+                  << " vs " << x2_shape;
     return KRET_RESIZE_FAILED;
   }
-
-  for (size_t i = 0; i < shape2.size(); i++) {
-    if (need_broadcast_) {
-      dy_shape_[i] = shape2[i];
-    }
-    output_num_ *= shape2[i];
-  }
-
-  int x0_offset = SizeToInt(shape2.size()) - SizeToInt(shape0.size());
-  for (size_t i = 0; i < shape0.size(); i++) {
-    if (need_broadcast_) {
-      if ((SizeToInt(i) + x0_offset) >= 0 && (SizeToInt(i) + x0_offset) < kMaxShapeSize) {
-        x0_shape_[i + x0_offset] = shape0[i];
-      } else {
-        auto index = i + x0_offset;
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', it's dimension of input cannot be greater than "
-                      << kMaxShapeSize << ", but got " << (index + 1);
-        return KRET_RESIZE_FAILED;
-      }
-    }
-    input0_num_ *= shape0[i];
-  }
-  int x1_offset = SizeToInt(shape2.size()) - SizeToInt(shape1.size());
-  for (size_t i = 0; i < shape1.size(); i++) {
-    if (need_broadcast_) {
-      if ((SizeToInt(i) + x1_offset) >= 0 && (SizeToInt(i) + x1_offset) < kMaxShapeSize) {
-        x1_shape_[i + x1_offset] = shape1[i];
-      } else {
-        auto index = i + x1_offset;
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', it's dimension of input cannot be greater than "
-                      << kMaxShapeSize << ", but got " << (index + 1);
-        return KRET_RESIZE_FAILED;
-      }
-    }
-    input1_num_ *= shape1[i];
-  }
-  InitSizeLists();
   return KRET_OK;
-}
-
-void BroadcastOpGradGpuKernelMod::InitSizeLists() {
-  input_size_list_.emplace_back(input0_num_ * unit_size_);
-  input_size_list_.emplace_back(input1_num_ * unit_size_);
-  input_size_list_.emplace_back(output_num_ * unit_size_);
-  output_size_list_.emplace_back(input0_num_ * unit_size_);
-  output_size_list_.emplace_back(input1_num_ * unit_size_);
-}
-
-void BroadcastOpGradGpuKernelMod::ResetResource() noexcept {
-  input0_num_ = 1;
-  input1_num_ = 1;
-  output_num_ = 1;
-  std::fill(x0_shape_, x0_shape_ + kMaxShapeSize, 1);
-  std::fill(x1_shape_, x1_shape_ + kMaxShapeSize, 1);
-  std::fill(dy_shape_, dy_shape_ + kMaxShapeSize, 1);
-  input_size_list_.clear();
-  output_size_list_.clear();
-  workspace_size_list_.clear();
 }
 
 template <typename T>
@@ -182,59 +113,67 @@ bool BroadcastOpGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   auto dx2 = GetDeviceAddress<T>(outputs, kIndex1);
 
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
-    cudaMemsetAsync(dx1, 0, outputs[0]->size, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    cudaMemsetAsync(dx1, 0, outputs[kIndex0]->size, reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "BroadcastOpGradGpuKernelMod cudaMemSet Failed");
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
-    cudaMemsetAsync(dx2, 0, outputs[1]->size, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    cudaMemsetAsync(dx2, 0, outputs[kIndex1]->size, reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "BroadcastOpGradGpuKernelMod cudaMemSet Failed");
   if (need_broadcast_) {
-    BroadcastGrad(x0_shape_[kIndex0], x0_shape_[kIndex1], x0_shape_[kIndex2], x0_shape_[kIndex3], x1_shape_[kIndex0],
-                  x1_shape_[kIndex1], x1_shape_[kIndex2], x1_shape_[kIndex3], dy_shape_[kIndex0], dy_shape_[kIndex1],
-                  dy_shape_[kIndex2], dy_shape_[kIndex3], grad_x_, grad_y_, op_type_, x1, x2, dy, dx1, dx2, device_id_,
+    BroadcastGrad(x1_shape_[kIndex0], x1_shape_[kIndex1], x1_shape_[kIndex2], x1_shape_[kIndex3], x1_shape_[kIndex4],
+                  x1_shape_[kIndex5], x1_shape_[kIndex6], x2_shape_[kIndex0], x2_shape_[kIndex1], x2_shape_[kIndex2],
+                  x2_shape_[kIndex3], x2_shape_[kIndex4], x2_shape_[kIndex5], x2_shape_[kIndex6], dy_shape_[kIndex0],
+                  dy_shape_[kIndex1], dy_shape_[kIndex2], dy_shape_[kIndex3], dy_shape_[kIndex4], dy_shape_[kIndex5],
+                  dy_shape_[kIndex6], grad_x_, grad_y_, op_type_, x1, x2, dy, dx1, dx2, device_id_,
                   reinterpret_cast<cudaStream_t>(cuda_stream_));
   } else {
+    output_num_ = outputs[kIndex0]->size / sizeof(T);
     NoBroadcastGrad(output_num_, grad_x_, grad_y_, op_type_, x1, x2, dy, dx1, dx2, device_id_,
                     reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
   return true;
 }
 
-std::vector<std::pair<KernelAttr, BroadcastOpGradGpuKernelMod::BroadCastFunc>> BroadcastOpGradGpuKernelMod::func_list_ =
-  {{KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeInt32),
-    &BroadcastOpGradGpuKernelMod::LaunchKernel<int>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt64)
-      .AddInputAttr(kNumberTypeInt64)
-      .AddInputAttr(kNumberTypeInt64)
-      .AddOutputAttr(kNumberTypeInt64)
-      .AddOutputAttr(kNumberTypeInt64),
-    &BroadcastOpGradGpuKernelMod::LaunchKernel<int64_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeFloat16)
-      .AddInputAttr(kNumberTypeFloat16)
-      .AddInputAttr(kNumberTypeFloat16)
-      .AddOutputAttr(kNumberTypeFloat16)
-      .AddOutputAttr(kNumberTypeFloat16),
-    &BroadcastOpGradGpuKernelMod::LaunchKernel<half>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeFloat32)
-      .AddInputAttr(kNumberTypeFloat32)
-      .AddInputAttr(kNumberTypeFloat32)
-      .AddOutputAttr(kNumberTypeFloat32)
-      .AddOutputAttr(kNumberTypeFloat32),
-    &BroadcastOpGradGpuKernelMod::LaunchKernel<float>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeFloat64)
-      .AddInputAttr(kNumberTypeFloat64)
-      .AddInputAttr(kNumberTypeFloat64)
-      .AddOutputAttr(kNumberTypeFloat64)
-      .AddOutputAttr(kNumberTypeFloat64),
-    &BroadcastOpGradGpuKernelMod::LaunchKernel<double>}};
+const std::vector<std::pair<KernelAttr, BroadcastOpGradGradGpuKernelMod::KernelRunFunc>>
+  &BroadcastOpGradGradGpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, BroadcastOpGradGradGpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt32),
+     &BroadcastOpGradGpuKernelMod::LaunchKernel<int>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &BroadcastOpGradGpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddOutputAttr(kNumberTypeFloat16)
+       .AddOutputAttr(kNumberTypeFloat16),
+     &BroadcastOpGradGpuKernelMod::LaunchKernel<half>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32),
+     &BroadcastOpGradGpuKernelMod::LaunchKernel<float>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat64),
+     &BroadcastOpGradGpuKernelMod::LaunchKernel<double>},
+  };
+  return func_list;
+}
 
 std::vector<KernelAttr> BroadcastOpGradGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

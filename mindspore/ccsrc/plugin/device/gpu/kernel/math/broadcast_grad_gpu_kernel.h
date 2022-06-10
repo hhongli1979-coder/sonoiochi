@@ -29,10 +29,10 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr int kMaxShapeSize = 4;
-class BroadcastOpGradGpuKernelMod : public NativeGpuKernelMod {
+constexpr int kMaxDim = 7;
+class BroadcastOpGradGpuKernelMod : public NativeGpuKernelMod, public MatchKernelHelper<DropoutNDGpuKernelMod> {
  public:
-  BroadcastOpGradGpuKernelMod() { ResetResource(); }
+  BroadcastOpGradGpuKernelMod() = default;
   ~BroadcastOpGradGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -50,13 +50,12 @@ class BroadcastOpGradGpuKernelMod : public NativeGpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  std::vector<KernelAttr> GetOpSupport() override;
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
-  void ResetResource() noexcept;
-
-  void InitSizeLists();
-
   bool GetOpType();
 
   template <typename T>
@@ -65,17 +64,14 @@ class BroadcastOpGradGpuKernelMod : public NativeGpuKernelMod {
                                            const std::vector<kernel::AddressPtr> &)>;
 
   BroadcastGradOpType op_type_{BROADCAST_GRAD_TYPE_INVALID};
+  size_t output_num_ = {1};
   bool need_broadcast_{false};
   bool is_null_input_{false};
   bool grad_x_{false};
   bool grad_y_{false};
-  size_t unit_size_{1};
-  size_t input0_num_{1};
-  size_t input1_num_{1};
-  size_t output_num_{1};
-  size_t x0_shape_[kMaxShapeSize] = {1, 1, 1, 1};
-  size_t x1_shape_[kMaxShapeSize] = {1, 1, 1, 1};
-  size_t dy_shape_[kMaxShapeSize] = {1, 1, 1, 1};
+  std::vector<size_t> x1_shape_;
+  std::vector<size_t> x2_shape_;
+  std::vector<size_t> dy_shape_;
   void *cuda_stream_{nullptr};
   BroadCastFunc kernel_func_{};
   static std::vector<std::pair<KernelAttr, BroadCastFunc>> func_list_;
