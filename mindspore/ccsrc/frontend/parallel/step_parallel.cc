@@ -3153,6 +3153,7 @@ static void PipelinePreProcess(const FuncGraphPtr &root, const FuncGraphManagerP
     HandleMicroBatch(all_nodes, manager);
     ParameterStartNode(all_nodes, manager);
     LastStageEndNode(all_nodes, manager, root);
+    GenMaskFusion(root);
   }
 }
 
@@ -3161,7 +3162,6 @@ static void PipelinePostProcess(const FuncGraphPtr &root, const std::vector<AnfN
   if (pipeline_stages > 1) {
     AddVirtualAssignAdd(root);
     HandleReceiveParam(root, all_nodes);
-    LabelGenMaskMicro(root);
   }
 }
 

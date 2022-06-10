@@ -87,6 +87,8 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
     return;
   }
+  bool full_batch = ParallelContext::GetInstance()->full_batch();
+  auto dev_num = g_device_manager->stage_device_num();
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<Shapes> shape_list = ExtractShape(cnode);
@@ -102,8 +104,16 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
     for (size_t j = 0; j < shape_list[0][i].size(); j++) {
       input_strategy.push_back(1);
     }
+    if (!full_batch && input_strategy.size() > 0) {
+      input_strategy[0] = dev_num;
+      auto prim = GetCNodePrimitive(node);
+      auto attrs = prim->attrs();
+      attrs["skip_redistribution"] = MakeValue<bool>(true);
+      prim->SetAttrs(attrs);
+    }
     elements.push_back(MakeValue(input_strategy));
   }
+
   ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
   cnode->AddPrimalAttr(IN_STRATEGY, strategy);
 }
@@ -221,6 +231,39 @@ AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, cons
     }
   }
   return nullptr;
+}
+
+void GenMaskFusion(const FuncGraphPtr &root) {
+  std::vector<CNodePtr> genmasks;
+  std::set<int64_t> fusion_set;
+  std::vector<CNodePtr> temp;
+  auto ret = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  auto all_nodes = DeepScopedGraphSearch(ret);
+  auto manager = root->manager();
+  auto node_users_map = manager->node_users();
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimDropoutGenMask) || IsPrimitiveCNode(node, prim::kPrimDropoutGenMaskV3)) {
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode->HasPrimalAttr("fusion")) {
+        genmasks.push_back(cnode);
+        fusion_set.insert(GetValue<int64_t>(cnode->GetPrimalAttr("fusion")));
+      }
+    }
+  }
+  for (auto &id : fusion_set) {
+    temp.clear();
+    for (auto &mask : genmasks) {
+      if (GetValue<int64_t>(mask->GetPrimalAttr("fusion")) == id) {
+        temp.push_back(mask);
+      }
+    }
+    auto mask_first = temp.front();
+    for (size_t i = 1; i < temp.size(); ++i) {
+      auto user_node = node_users_map[temp[i]].front().first->cast<CNodePtr>();
+      manager->SetEdge(user_node, 2, mask_first);
+    }
+  }
 }
 
 void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {

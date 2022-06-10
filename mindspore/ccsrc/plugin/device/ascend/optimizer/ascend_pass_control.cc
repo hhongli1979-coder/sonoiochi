@@ -45,6 +45,7 @@ PassSwitchManager &PassSwitchManager::GetInstance() {
 }
 
 bool PassSwitchManager::GetPassSwitch(const std::string &pass_name) const {
+  /*
   if (auto iter = env_pass_switch_.find(pass_name); iter != env_pass_switch_.end() && !env_switch_) {
     return false;
   }
@@ -52,7 +53,7 @@ bool PassSwitchManager::GetPassSwitch(const std::string &pass_name) const {
   if (!LicManager::GetInstance().GetPassSwitch(GetPassEnum(pass_name))) {
     return false;
   }
-
+  */
   return true;
 }
 

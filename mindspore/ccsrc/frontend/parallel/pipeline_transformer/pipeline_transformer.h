@@ -53,6 +53,7 @@ class PipelineTransformer {
   void Coloring();
   void LabelGenMaskFusion();
   void MainGraph();
+  void LabelGenMaskFusion();
   void LabelMicroBatch();
   void BroadCastColoring();
   void CutGraph();
