@@ -68,6 +68,11 @@ class UnsortedSegmentProdGpuKernelMod : public NativeGpuKernelMod {
   size_t output_dim1_ = 1;
   size_t data_unit_size_ = 0; /* size of T */
   size_t ids_unit_size_ = 0;  /* size of S */
+  int64_t batch_rank_ = 0;
+  int64_t batch_size_ = 1;
+  int64_t in_stride_ = 1;
+  int64_t ids_stride_ = 1;
+  int64_t out_stride_ = 1;
 };
 }  // namespace kernel
 }  // namespace mindspore
