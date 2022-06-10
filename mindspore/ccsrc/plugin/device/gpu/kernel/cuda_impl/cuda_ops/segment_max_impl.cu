@@ -27,16 +27,16 @@ __device__ DataType ReduceBlock(const DataType &value) {
     const int x = threadIdx.x;
     const int y = threadIdx.y;
     const unsigned int tid = y * blockDim.x + x;
-    share_data_ptr[tid] = value;
+    shared_data_ptr[tid] = value;
     // Reduce over the y dimension of the block.
     __syncthreads();
     for (unsigned k = blockDim.y / 2; k > 0; k /= 2) {
         if (y < k) {
-            share_data_ptr[tid] = MAX(shared_data_ptr[(y + k) * blockDim.x + x], share_data_ptr[tid]);  // oprator??
+            shared_data_ptr[tid] = MAX(shared_data_ptr[(y + k) * blockDim.x + x], shared_data_ptr[tid]);
         }
         __syncthreads();
     }
-    return  share_data_ptr[tid];
+    return  shared_data_ptr[tid];
 }
 
 
