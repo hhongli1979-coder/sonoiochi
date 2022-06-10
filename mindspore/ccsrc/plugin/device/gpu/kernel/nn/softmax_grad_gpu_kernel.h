@@ -170,6 +170,9 @@ class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     channel_size_ = 0;
     height_ = 0;
     width_ = 0;
+    input_size_ = 0;
+    output_size_ = 0;
+    workspace_size_ = 0;
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
