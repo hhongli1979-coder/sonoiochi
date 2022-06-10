@@ -4134,6 +4134,50 @@ class Tensor(Tensor_):
         validator.check_value_type("k", k, [int], "Tensor")
         return tensor_operator_registry.get('intopk')(self, x, k)
 
+    def avgpool(self, kernel_size=1, strides=1, pad_mode='valid', data_format='NCHW'):
+        r"""
+        Average pooling operation.
+
+        Refer to :func:`mindspore.ops.adaptive_avgpool2d` for more detail.
+
+        Args:
+            kernel_size (Union[int, tuple[int]]): The size of kernel used to take the average value.
+                It is an int number that represents height and width of the kernel, or a tuple
+                of two int numbers that represent height and width respectively. Default: 1.
+            strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+                the height and width of movement are both strides, or a tuple of two int numbers that
+                represent height and width of movement respectively. Default: 1.
+            pad_mode (str): The optional value for pad mode, is 'same' or 'valid'. Default: 'valid'.
+            data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'.
+                Default: 'NCHW'.
+
+        Returns:
+            Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+        Raises:
+            TypeError: If `kernel_size` or `strides` is neither int nor tuple.
+            ValueError: If `kernel_size` or `strides` is less than 1.
+            ValueError: If `pad_mode` is neither 'valid' nor 'same' with not case sensitive.
+            ValueError: If `data_format` is neither 'NCHW' nor 'NHWC'.
+            ValueError: If shape length of self tensor is not equal to 4.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
+            >>> output = x.avgpool(kernel_size=2, strides=1, pad_mode='VALID')
+            >>> print(output)
+            [[[[ 2.5   3.5   4.5]
+            [ 6.5   7.5   8.5]]
+            [[14.5  15.5  16.5]
+            [18.5  19.5  20.5]]
+            [[26.5  27.5  28.5]
+            [30.5  31.5  32.5]]]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get("avgpool")(self, kernel_size, strides, pad_mode, data_format)
+
     def adaptive_avgpool2d(self, output_size):
         """
         2D adaptive average pooling for temporal data.
