@@ -24,7 +24,6 @@
 #include "src/runtime/delegate/npu/op/transpose_npu.h"
 
 namespace mindspore {
-extern std::unordered_map<schema::PrimitiveType, std::set<int>> nodes2const_index;
 class NPUPassUtils {
  public:
   static NPUOp *CreateNchw2NhwcOp(const std::vector<mindspore::MSTensor> &in_tensors,

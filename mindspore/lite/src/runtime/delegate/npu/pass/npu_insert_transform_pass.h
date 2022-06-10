@@ -29,6 +29,8 @@ class NPUInsertTransformPass : public NPUBasePass {
 
  private:
   InsertState GetInsertState(NPUOp *op);
+  bool IsNeedInsert(size_t transpose_tensor_num, size_t graph_input_num, size_t graph_output_num,
+                    size_t in_out_tensor_num, bool need_pre_insert, bool need_post_insert);
   int InsertPreNodes(NPUOp *op, std::vector<NPUOp *> *trans_ops);
   int InsertPostNodes(NPUOp *op, std::vector<NPUOp *> *trans_ops);
   int InsertTransNode(NPUOp *op, NPUOp *post_op, const mindspore::MSTensor &trans_in_tensor,
@@ -36,7 +38,6 @@ class NPUInsertTransformPass : public NPUBasePass {
 
  private:
   int total = 0;
-  NPUGraph *subgraph_ = nullptr;
   std::vector<NPUOp *> *all_ops_ = nullptr;
   std::vector<mindspore::MSTensor *> *all_tensors_ = nullptr;
 };
