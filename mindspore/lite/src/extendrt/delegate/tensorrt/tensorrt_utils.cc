@@ -147,49 +147,69 @@ nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, const 
   return SetTranspose(network, input, perm);
 }
 
+nvinfer1::IConstantLayer *GetConstantLayerByName(nvinfer1::INetworkDefinition *network, const std::string &name) {
+  for (int i = 0; i < network->getNbLayers(); i++) {
+    nvinfer1::ILayer *tensor = network->getLayer(i);
+    if (std::string(tensor->getName()) == name) {
+      nvinfer1::IConstantLayer *constant_layer = dynamic_cast<nvinfer1::IConstantLayer *>(tensor);
+      if (constant_layer != nullptr) {
+        return constant_layer;
+      }
+      MS_LOG(ERROR) << "Conflict tensor name in TensorRT network";
+    }
+  }
+  return nullptr;
+}
+
 nvinfer1::ITensor *ConvertConstantTensor(nvinfer1::INetworkDefinition *network, const mindspore::MSTensor &ms_tensor,
                                          const std::string &op_name) {
   if (network == nullptr) {
     MS_LOG(ERROR) << "network is null for ConvertConstantTensor";
     return nullptr;
   }
-  nvinfer1::Dims dims = ConvertCudaDims(ms_tensor.Shape());
-  if (dims.nbDims == -1) {
-    MS_LOG(WARNING) << ms_tensor.Name() << " ConvertCudaDims failed, convert as scalar.";
-    dims.nbDims = 1;
-    dims.d[0] = 1;
-  }
-  nvinfer1::DataType data_type = ConvertDataType(ms_tensor.DataType());
-  if (ms_tensor.Data() == nullptr) {
-    MS_LOG(ERROR) << "ConvertConstantTensor from a MSTensor with nullptr data: " << ms_tensor.Name();
-    return nullptr;
-  }
-  nvinfer1::Weights weights{data_type, ms_tensor.Data().get(), ms_tensor.ElementNum()};
-  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
-  if (constant_tensor == nullptr) {
-    MS_LOG(ERROR) << "create constant_tensor failed.";
-    return nullptr;
-  }
   auto name = ms_tensor.Name() + "_" + op_name;
-  constant_tensor->setName(name.c_str());
+  nvinfer1::IConstantLayer *constant_tensor = GetConstantLayerByName(network, name);
+  if (constant_tensor == nullptr) {
+    nvinfer1::Dims dims = ConvertCudaDims(ms_tensor.Shape());
+    if (dims.nbDims == -1) {
+      MS_LOG(WARNING) << ms_tensor.Name() << " ConvertCudaDims failed, convert as scalar.";
+      dims.nbDims = 1;
+      dims.d[0] = 1;
+    }
+    nvinfer1::DataType data_type = ConvertDataType(ms_tensor.DataType());
+    if (ms_tensor.Data() == nullptr) {
+      MS_LOG(ERROR) << "ConvertConstantTensor from a MSTensor with nullptr data: " << ms_tensor.Name();
+      return nullptr;
+    }
+    nvinfer1::Weights weights{data_type, ms_tensor.Data().get(), ms_tensor.ElementNum()};
+    constant_tensor = network->addConstant(dims, weights);
+    if (constant_tensor == nullptr) {
+      MS_LOG(ERROR) << "create constant_tensor failed.";
+      return nullptr;
+    }
+    constant_tensor->setName(name.c_str());
+  }
   return constant_tensor->getOutput(0);
 }
 
 nvinfer1::ITensor *ConvertScalarToITensor(nvinfer1::INetworkDefinition *network, size_t shape_size, const void *value,
                                           const DataType data_type, const std::string &op_name) {
-  nvinfer1::Dims dims = ConvertCudaDims(1, shape_size);
-  if (dims.nbDims == -1) {
-    MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name;
-    return nullptr;
-  }
-  nvinfer1::Weights weights{ConvertDataType(data_type), value, 1};
-  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
-  if (constant_tensor == nullptr) {
-    MS_LOG(ERROR) << "create constant_tensor failed.";
-    return nullptr;
-  }
   auto name = op_name + "_constant";
-  constant_tensor->setName(name.c_str());
+  nvinfer1::IConstantLayer *constant_tensor = GetConstantLayerByName(network, name);
+  if (constant_tensor == nullptr) {
+    nvinfer1::Dims dims = ConvertCudaDims(1, shape_size);
+    if (dims.nbDims == -1) {
+      MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name;
+      return nullptr;
+    }
+    nvinfer1::Weights weights{ConvertDataType(data_type), value, 1};
+    constant_tensor = network->addConstant(dims, weights);
+    if (constant_tensor == nullptr) {
+      MS_LOG(ERROR) << "create constant_tensor failed.";
+      return nullptr;
+    }
+    constant_tensor->setName(name.c_str());
+  }
   return constant_tensor->getOutput(0);
 }
 
@@ -222,34 +242,37 @@ nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *net
     MS_LOG(ERROR) << "network is null for ConvertTensorWithExpandDims";
     return nullptr;
   }
-  std::vector<int64_t> shape(expand_shape_size);
-  size_t shape_size = ms_tensor.Shape().size();
-  size_t expand_size = expand_shape_size - shape_size;
-  for (size_t i = 0; i < expand_shape_size; ++i) {
-    if (i < expand_size) {
-      shape[i] = 1;
-    } else {
-      shape[i] = ms_tensor.Shape()[i - expand_size];
-    }
-  }
-  nvinfer1::Dims dims = ConvertCudaDims(shape);
-  if (dims.nbDims == -1) {
-    MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name;
-    return nullptr;
-  }
-  nvinfer1::DataType data_type = ConvertDataType(ms_tensor.DataType());
-  if (ms_tensor.Data() == nullptr) {
-    MS_LOG(ERROR) << "ConvertTensorWithExpandDims from a MSTensor with nullptr data";
-    return nullptr;
-  }
-  nvinfer1::Weights weights{data_type, ms_tensor.Data().get(), ms_tensor.ElementNum()};
-  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
-  if (constant_tensor == nullptr) {
-    MS_LOG(ERROR) << "create constant_tensor failed.";
-    return nullptr;
-  }
   auto name = ms_tensor.Name() + "_" + op_name;
-  constant_tensor->setName(name.c_str());
+  nvinfer1::IConstantLayer *constant_tensor = GetConstantLayerByName(network, name);
+  if (constant_tensor == nullptr) {
+    std::vector<int64_t> shape(expand_shape_size);
+    size_t shape_size = ms_tensor.Shape().size();
+    size_t expand_size = expand_shape_size - shape_size;
+    for (size_t i = 0; i < expand_shape_size; ++i) {
+      if (i < expand_size) {
+        shape[i] = 1;
+      } else {
+        shape[i] = ms_tensor.Shape()[i - expand_size];
+      }
+    }
+    nvinfer1::Dims dims = ConvertCudaDims(shape);
+    if (dims.nbDims == -1) {
+      MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name;
+      return nullptr;
+    }
+    nvinfer1::DataType data_type = ConvertDataType(ms_tensor.DataType());
+    if (ms_tensor.Data() == nullptr) {
+      MS_LOG(ERROR) << "ConvertTensorWithExpandDims from a MSTensor with nullptr data";
+      return nullptr;
+    }
+    nvinfer1::Weights weights{data_type, ms_tensor.Data().get(), ms_tensor.ElementNum()};
+    constant_tensor = network->addConstant(dims, weights);
+    if (constant_tensor == nullptr) {
+      MS_LOG(ERROR) << "create constant_tensor failed.";
+      return nullptr;
+    }
+    constant_tensor->setName(name.c_str());
+  }
   return constant_tensor->getOutput(0);
 }
 

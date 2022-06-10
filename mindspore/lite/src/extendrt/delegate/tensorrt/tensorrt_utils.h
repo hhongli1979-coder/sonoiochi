@@ -74,6 +74,8 @@ nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, const 
 
 std::experimental::optional<ActivationParams> TryConvertActivationType(schema::ActivationType activation_type);
 
+nvinfer1::IConstantLayer *GetConstantLayerByName(nvinfer1::INetworkDefinition *network, const std::string &name);
+
 nvinfer1::ITensor *ConvertConstantTensor(nvinfer1::INetworkDefinition *network, const mindspore::MSTensor &ms_tensor,
                                          const std::string &op_name);
 
