@@ -228,3 +228,4 @@ class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_SOFTMAX_GRAD_GPU_KERNEL_H_
+
