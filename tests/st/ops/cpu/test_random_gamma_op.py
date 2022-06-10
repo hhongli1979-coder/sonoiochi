@@ -27,7 +27,7 @@ class RandomGammaTEST(nn.Cell):
         self.seed = seed
 
     def construct(self, shape, alpha, beta):
-        return C.gamma(shape, alpha, beta, self.seed)
+        return C.random_gamma(shape, alpha, beta, self.seed)
 
 
 @pytest.mark.level0
@@ -36,8 +36,8 @@ class RandomGammaTEST(nn.Cell):
 @pytest.mark.parametrize("dtype", [np.float64, np.float32, np.float16])
 def test_gamma_op(dtype):
     """
-    Feature: Gamma cpu kernel
-    Description: test the gamma beta is a tensor.
+    Feature: RandomGamma cpu kernel
+    Description: test the random gamma beta is a tensor.
     Expectation: match to tensorflow benchmark.
     """
 
@@ -49,10 +49,12 @@ def test_gamma_op(dtype):
 
     ms.set_context(mode=ms.GRAPH_MODE, device_target='CPU')
     output = gamma_test(shape, alpha, beta)
+    print(output)
     assert (output.shape == expect).all()
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
-    output = ms.ops.gamma(shape, alpha, beta)
+    output = ms.ops.random_gamma(shape, alpha, beta)
+    print(output)
     assert (output.shape == expect).all()
 
     ms.set_context(mode=ms.GRAPH_MODE, device_target='CPU')
@@ -60,5 +62,5 @@ def test_gamma_op(dtype):
     assert (output.shape == expect).all()
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
-    output = ms.ops.gamma(shape, alpha, None)
+    output = ms.ops.random_gamma(shape, alpha, None)
     assert (output.shape == expect).all()
