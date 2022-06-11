@@ -272,6 +272,16 @@ OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
   return getNormalOutput(op, index);
 }
 
+std::vector<OutHandler> OpAdapterImpl::getOutputs(const OperatorPtr &op) {
+  MS_EXCEPTION_IF_NULL(op);
+  if (IsCustomOp(op)) {
+    // TODO
+    MS_LOG(ERROR) << "Not implemented";
+    return std::vector<OutHandler>{};
+  }
+  return getNormalOutputs(op);
+}
+
 OutHandler OpAdapterImpl::getCustomOutput(const OperatorPtr &op, int index) const {
   MS_EXCEPTION_IF_NULL(op);
   auto it = cus_output_map_->find(op->GetOpType());
@@ -304,6 +314,27 @@ OutHandler OpAdapterImpl::getNormalOutput(const OperatorPtr &op, int index) {
     MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ") has no OUTPUT and DYN_OUTPUT index(" << index << ")!";
     return OutHandler();
   }
+}
+
+std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) {
+  MS_EXCEPTION_IF_NULL(op);
+  MS_EXCEPTION_IF_NULL(op);
+  if (!dyn_output_map_.empty() && !output_map_.empty()) {
+    MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ") has both OUTPUT and DYN_OUTPUT is not supported!";
+    return std::vector<OutHandler>{};
+  }
+  std::vector<OutHandler> handles;
+  for (const auto &item : output_map_) {
+    handles.emplace_back(OutHandler(op, item.second.name));
+  }
+  if (!dyn_output_map_.empty()) {
+    auto dyn_output_name = dyn_output_map_.begin()->second.name;
+    auto dyn_output_size = op->GetDynamicOutputNum(dyn_output_name);
+    for (int i = 0; i < dyn_output_size; i++) {
+      handles.emplace_back(OutHandler(op, dyn_output_name + std::to_string(i)));
+    }
+  }
+  return handles;
 }
 
 Status OpAdapterImpl::UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp,
