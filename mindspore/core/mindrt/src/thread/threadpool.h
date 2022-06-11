@@ -77,7 +77,7 @@ typedef struct TaskSplit {
 class ThreadPool;
 class Worker {
  public:
-  explicit Worker(ThreadPool *pool, size_t index) : pool_(pool), worker_id_(index) {}
+  explicit Worker(ThreadPool *pool, size_t index);
   virtual ~Worker();
   // create thread and start running at the same time
   virtual void CreateThread();
@@ -116,11 +116,15 @@ class Worker {
   inline void set_alive(bool flag) { alive_ = flag; }
   inline bool alive() { return alive_; }
 
+  uint64_t active_timestamp() const { return active_timestamp_; }
+  ThreadPool *pool() { return pool_; }
+
  protected:
   void SetAffinity();
   void Run();
   void YieldAndDeactive();
   virtual void WaitUntilActive();
+  inline void set_active_timestamp(uint64_t timestamp) { active_timestamp_ = timestamp; }
 
   bool alive_{true};
   std::thread thread_;
@@ -145,6 +149,8 @@ class Worker {
   ThreadPool *pool_{nullptr};
   HQueue<TaskSplit> *local_task_queue_;
   size_t worker_id_{0};
+  // record the timestamp when active
+  uint64_t active_timestamp_;
 };
 
 class MS_CORE_API ThreadPool {

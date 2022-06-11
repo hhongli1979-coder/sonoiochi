@@ -17,10 +17,15 @@
 #include <sched.h>
 #include <unistd.h>
 #endif
+#include "src/common/utils.h"
 #include "thread/threadpool.h"
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+Worker::Worker(ThreadPool *pool, size_t index) : pool_(pool), worker_id_(index) {
+  active_timestamp_ = lite::GetTimeUs();
+}
+
 Worker::~Worker() {
   {
     std::lock_guard<std::mutex> _l(mutex_);
@@ -165,6 +170,7 @@ void Worker::YieldAndDeactive() {
     status_.store(kThreadIdle);
   }
   spin_count_++;
+  set_active_timestamp(lite::GetTimeUs());
   std::this_thread::yield();
 }
 

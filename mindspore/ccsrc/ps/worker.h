@@ -78,6 +78,9 @@ class BACKEND_EXPORT Worker {
   bool running() const { return running_; }
   void Finalize();
 
+  uint64_t active_timestamp() const { return active_timestamp_; }
+  inline void set_active_timestamp(uint64_t timestamp) { active_timestamp_ = timestamp; }
+
  private:
   Worker() : server_num_(-1), running_(false), key_cnt_(0) {}
   ~Worker() = default;
@@ -128,6 +131,8 @@ class BACKEND_EXPORT Worker {
   bool running_;
   std::mutex running_mutex_;
   size_t key_cnt_;
+  // record the timestamp when active
+  uint64_t active_timestamp_;
   std::map<std::string, size_t> param_to_key_;
   std::map<size_t, bool> init_keys_;
   std::map<size_t, int64_t> key_to_optimId_;

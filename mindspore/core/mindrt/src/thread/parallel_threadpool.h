@@ -54,10 +54,11 @@ class ParallelWorker : public Worker {
     parallel_pool_ = nullptr;
   }
 
-  void Active() override { cond_var_.notify_one(); }
+  void Active() override;
 
  protected:
   void WaitUntilActive() override;
+  void WaitForActiveOrTimeout();
 
  private:
   void Run();
@@ -93,25 +94,7 @@ class ParallelThreadPool : public ActorThreadPool {
 
   int ParallelLaunch(const Func &func, Content content, int task_num) override;
 
-  void PushActorToQueue(ActorBase *actor) override {
-    if (!actor) {
-      return;
-    }
-    {
-#ifdef USE_HQUEUE
-      while (!actor_queue_.Enqueue(actor)) {
-      }
-#else
-      std::lock_guard<std::mutex> _l(actor_mutex_);
-      actor_queue_.push(actor);
-#endif
-    }
-    THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());
-    size_t size = workers_.size() > tasks_size_ ? tasks_size_ : workers_.size();
-    for (size_t i = 0; i < size; i++) {
-      workers_[i]->Active();
-    }
-  }
+  void PushActorToQueue(ActorBase *actor) override;
 
   inline bool RunTaskOnce(int start, int end);
 
