@@ -71,6 +71,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     if (inp_flag != 0) {
       return inp_flag;
     }
+    input_shape_ = input_shapes[0];
     int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
     if (out_flag != 0) {
       return out_flag;
@@ -132,6 +133,8 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
 
  private:
   SegmentOpsOptype Segment_ops_op_type_;
+  int64_t axis_;
+  std::vector<int64_t> input_shape_;
   bool is_null_input_;
 };
 }  // namespace cukernel
