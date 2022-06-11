@@ -280,10 +280,26 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   if (x_shp.size() != SHAPE_SIZE || y_shp.size() != SHAPE_SIZE) {
     MS_LOG(EXCEPTION) << "MatMul inputs should have the same dimension size and equal to 2.";
   }
-  ValuePtr transpose_a_ptr = primitive->GetAttr("transpose_a");
-  ValuePtr transpose_b_ptr = primitive->GetAttr("transpose_b");
-  bool transpose_a = GetValue<bool>(transpose_a_ptr);
-  bool transpose_b = GetValue<bool>(transpose_b_ptr);
+  bool transpose_a{false};
+  bool transpose_b{false};
+  if (args_spec_list.size() == 2) {
+    ValuePtr transpose_a_ptr = primitive->GetAttr("transpose_a");
+    ValuePtr transpose_b_ptr = primitive->GetAttr("transpose_b");
+    transpose_a = GetValue<bool>(transpose_a_ptr);
+    transpose_b = GetValue<bool>(transpose_b_ptr);
+  }
+  if (args_spec_list.size() == 4) {
+    ValuePtr transpose_a_ptr = args_spec_list[2]->GetValueTrack();
+    ValuePtr transpose_b_ptr = args_spec_list[3]->GetValueTrack();
+    if (!(transpose_a_ptr->isa<Scalar>()) || !(transpose_a_ptr->cast<ScalarPtr>()->isa<BoolImm>())) {
+      MS_EXCEPTION(TypeError) << "For 'MatMul', transpose_a must be a scalar bool.";
+    }
+    transpose_a = transpose_a_ptr->cast<ScalarPtr>()->IsOne();
+    if (!(transpose_b_ptr->isa<Scalar>()) || !(transpose_b_ptr->cast<ScalarPtr>()->isa<BoolImm>())) {
+      MS_EXCEPTION(TypeError) << "For '" << op_name << "', the transpose_b must be a scalar bool.";
+    }
+    transpose_b = transpose_b_ptr->cast<ScalarPtr>()->IsOne();
+  }
   ShapeVector x_min_shape = x->shape()->min_shape();
   ShapeVector x_max_shape = x->shape()->max_shape();
   ShapeVector y_min_shape = y->shape()->min_shape();
@@ -298,8 +314,11 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
     auto x_col = x_shp[(transpose_a ? 0 : 1)];
     auto y_row = y_shp[(transpose_b ? 1 : 0)];
     if (x_col != y_row) {
-      MS_LOG(EXCEPTION) << "MatMul shape error, got x_col: " << x_col << ", y_row: " << y_row
-                        << ". In MatMul x_col and y_row should be equal.";
+      MS_EXCEPTION(ValueError) << "For '" << op_name
+                               << "', the input dimensions must be equal, but got 'x1_col': " << x_col
+                               << " and x2_row: " << y_row << ". And 'x' shape (" << x_shp[0] << ", " << x_shp[1]
+                               << ")(transpose_a=" << (transpose_a ? "True" : "False") << "), 'y' shape (" << y_shp[0]
+                               << ", " << y_shp[1] << ")(transpose_b=" << (transpose_b ? "True" : "False") << ").";
     }
   }
   ShapeVector ret_shape;

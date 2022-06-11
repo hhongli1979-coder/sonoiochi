@@ -30,6 +30,30 @@ MS_REG_GPU_KERNEL_TWO(
   MatMul,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
   MatMulGpuKernelMod, half, float)
+MS_REG_GPU_KERNEL_TWO(MatMul,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeFloat64)
+                        .AddInputAttr(kNumberTypeFloat64)
+                        .AddInputAttr(kNumberTypeBool)
+                        .AddInputAttr(kNumberTypeBool)
+                        .AddOutputAttr(kNumberTypeFloat64),
+                      MatMulGpuKernelMod, double, double)
+MS_REG_GPU_KERNEL_TWO(MatMul,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeFloat32)
+                        .AddInputAttr(kNumberTypeFloat32)
+                        .AddInputAttr(kNumberTypeBool)
+                        .AddInputAttr(kNumberTypeBool)
+                        .AddOutputAttr(kNumberTypeFloat32),
+                      MatMulGpuKernelMod, float, float)
+MS_REG_GPU_KERNEL_TWO(MatMul,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeFloat16)
+                        .AddInputAttr(kNumberTypeFloat16)
+                        .AddInputAttr(kNumberTypeBool)
+                        .AddInputAttr(kNumberTypeBool)
+                        .AddOutputAttr(kNumberTypeFloat16),
+                      MatMulGpuKernelMod, half, float)
 MS_REG_GPU_KERNEL_TWO(
   BatchMatMul,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
