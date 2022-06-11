@@ -1086,18 +1086,16 @@ abstract::AbstractBasePtr RowTensor::ToAbstract() {
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
-  auto abs_sparse_tensor = std::make_shared<abstract::AbstractRowTensor>(dtype, shape_);
-
-  abs_sparse_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-  abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-
+  auto indices = indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  auto values = values_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
   std::vector<abstract::AbstractBasePtr> abstract_shape;
   (void)std::transform(
     shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
     [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
-  abs_sparse_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
+  auto shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  AbstractBasePtrList element_list{indices, values, shape};
 
-  return abs_sparse_tensor;
+  return std::make_shared<abstract::AbstractRowTensor>(element_list);
 }
 }  // namespace tensor
 }  // namespace mindspore

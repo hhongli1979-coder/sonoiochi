@@ -284,11 +284,8 @@ AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const Primitiv
                               << "th dimension of values " << values_shp[i] << ", but got " << dense_shape_vec[i];
     }
   }
-  auto ret = std::make_shared<AbstractRowTensor>(values->element()->BuildType(), dense_shape_vec);
-  ret->set_indices(indices);
-  ret->set_values(values);
-  ret->set_dense_shape(dense_shape);
-  return ret;
+  AbstractBasePtrList element_list{indices, values, dense_shape};
+  return std::make_shared<abstract::AbstractRowTensor>(element_list);
 }
 
 AbstractBasePtr InferImplRowTensorGetValues(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -317,8 +314,8 @@ AbstractBasePtr InferImplRowTensorGetDenseShape(const AnalysisEnginePtr &, const
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 1);
   auto row_tensor = CheckArg<AbstractRowTensor>(op_name, args_spec_list, 0);
-  MS_EXCEPTION_IF_NULL(row_tensor->dense_shape());
-  return row_tensor->dense_shape();
+  MS_EXCEPTION_IF_NULL(row_tensor->shape());
+  return row_tensor->shape();
 }
 
 AbstractBasePtr InferImplRowTensorAdd(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -329,7 +326,7 @@ AbstractBasePtr InferImplRowTensorAdd(const AnalysisEnginePtr &, const Primitive
   CheckArgsSize(op_name, args_spec_list, args_size);
   auto row_tensor = CheckArg<AbstractRowTensor>(op_name, args_spec_list, 0);
   auto tensor = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  MS_EXCEPTION_IF_NULL(row_tensor->dense_shape());
+  MS_EXCEPTION_IF_NULL(row_tensor->shape());
   MS_EXCEPTION_IF_NULL(tensor->shape());
   return args_spec_list[0];
 }

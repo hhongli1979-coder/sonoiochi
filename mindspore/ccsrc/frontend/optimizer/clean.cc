@@ -44,7 +44,6 @@ using mindspore::abstract::AbstractDictionary;
 using mindspore::abstract::AbstractDictionaryPtr;
 using mindspore::abstract::AbstractList;
 using mindspore::abstract::AbstractListPtr;
-using mindspore::abstract::AbstractRowTensor;
 using mindspore::abstract::AbstractScalar;
 using mindspore::abstract::AbstractSequence;
 using mindspore::abstract::AbstractSequencePtr;
@@ -456,7 +455,7 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
 };
 
 // ==================================================================
-// CleanAfterOptARewriter converts List, Sparse, RowTensor to Tuple.
+// CleanAfterOptARewriter converts List to Tuple.
 // ==================================================================
 class CleanAfterOptARewriter : public BaseRewriter {
  public:
@@ -631,7 +630,7 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return nullptr;
   }
 
-  // AbstractSequence, AbstractDict, AbstractRowTensor --> AbstractTuple.
+  // AbstractSequence, AbstractDict --> AbstractTuple.
   static AbstractTuplePtr ConvertToAbstractTuple(const AbstractBasePtr &abs, size_t depth) {
     if (depth > kMaxSeqRecursiveDepth) {
       MS_LOG(EXCEPTION) << "List or Dict nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
@@ -686,18 +685,11 @@ class CleanAfterOptARewriter : public BaseRewriter {
       }
       return std::make_shared<AbstractTuple>(elements);
     }
-    // AbstractRowTensor --> AbstractTuple.
-    auto abs_row_tensor = abs->cast<std::shared_ptr<AbstractRowTensor>>();
-    if (abs_row_tensor != nullptr) {
-      std::vector<AbstractBasePtr> elements{abs_row_tensor->indices(), abs_row_tensor->values(),
-                                            abs_row_tensor->dense_shape()};
-      return std::make_shared<AbstractTuple>(std::move(elements));
-    }
     return nullptr;
   }
 
   AbstractBasePtr ConvertAbstract(const AbstractBasePtr &abs) override {
-    // AbstractSequence, AbstractDict, AbstractRowTensor --> AbstractTuple.
+    // AbstractSequence, AbstractDict --> AbstractTuple.
     return ConvertToAbstractTuple(abs, 0);
   }
 };
