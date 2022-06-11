@@ -346,6 +346,44 @@ class MatchKernelHelper {
   KernelRunFunc kernel_func_;
 };
 
+namespace broadcast_utils {
+bool IsBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
+  if (lhs.size() != rhs.size()) {
+    return true;
+  }
+  for (size_t i = 0; i < lhs.size(); i++) {
+    if (lhs[i] != rhs[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool AlignedBroadCastShape(std::vector<size_t> &broadcast_shape, std::vector<size_t> *lhs, std::vector<size_t> *rhs) {
+  size_t broadcast_rank = broadcast_shape.size();
+  size_t l_rank = lhs->size();
+  size_t r_rank = rhs->size();
+  std::vector<size_t> aligned_lhs(broadcast_rank, 1);
+  std::vector<size_t> aligned_rhs(broadcast_rank, 1);
+
+  if (l_rank > broadcast_rank || r_rank > broadcast_rank) {
+    return false;
+  }
+
+  size_t l_offset = broadcast_rank - l_rank;
+  for (size_t i = 0; i < l_rank; i++) {
+    aligned_lhs[i + l_offset] = *lhs[i];
+  }
+  size_t r_offset = broadcast_rank - r_rank;
+  for (size_t i = 0; i < r_rank; i++) {
+    aligned_rhs[i + r_offset] = *rhs[i];
+  }
+  *lhs = aligned_lhs;
+  *rhs = aligned_rhs;
+  return true;
+}
+}  // namespace broadcast_utils
+
 #define CHECK_KERNEL_INPUTS_NUM(actual_inputs_num, expect_inputs_num, kernel_name)                     \
   do {                                                                                                 \
     if ((actual_inputs_num) != (expect_inputs_num)) {                                                  \
