@@ -286,6 +286,13 @@ constexpr auto kNumGroups = "num_groups";
 constexpr auto kIndexing = "indexing";
 constexpr auto kModulated = "modulated";
 constexpr auto kAdjoint = "adjoint";
+constexpr auto kNFft = "n_fft";
+constexpr auto kHopLength = "hop_length";
+constexpr auto kWinLength = "win_length";
+constexpr auto kCenter = "center";
+constexpr auto kNormalized = "normalized";
+constexpr auto kOnesided = "onesided";
+constexpr auto kReturnComplex = "return_complex";
 
 enum Index : size_t {
   kInputIndex0 = 0,

@@ -20,7 +20,7 @@ Note:
 
 import math
 
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
@@ -3281,3 +3281,51 @@ class NeighborListUpdate(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('refresh_count', refresh_count_dtype, [mstype.int32],
                                            self.name)
         return mstype.float32
+
+
+class STFT(Primitive):
+    """
+    STFTs can be used as a way of quantifying the change of a nonstationary signal’s frequency and phase content over time.
+
+    Args:
+        n_fft (int): The size of Fourier transform.
+        hop_length (int): The distance between neighboring sliding window
+            frames.
+        win_length (int): the size of window frame and STFT filter.
+        normalized (bool): controls whether to return the normalized STFT results
+        onesided (bool): controls whether to return half of results to
+            avoid redundancy for real inputs.
+        return_complex (bool, optional): whether to return a complex tensor, or
+            a real tensor with an extra last dimension for the real and
+            imaginary components.
+
+    input:
+        - **input** (Tensor) - Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
+          n_fft (int): The size of Fourier transform.
+        - **window** (Tensor) - the optional window function.
+
+
+    output:
+        - **output** (Tensor) - A tensor containing the STFT result with shape described above.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input = Tensor(np.random.rand(2,7192), mindspore.float32)
+        >>> window =  Tensor(np.random.rand(64), mindspore.float32)
+        >>> stft = ops.STFT(64, 16, 64, False, True, True)
+        >>> output = stft(input, window)
+        >>> print(output.shape)
+        (2, 33, 446)
+    """
+    @prim_attr_register
+    def __init__(self, n_fft, hop_length, win_length, normalized, onesided, return_complex):
+        """Initialize STFT."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type('n_fft', n_fft, [int], self.name)
+        validator.check_value_type('hop_length', hop_length, [int], self.name)
+        validator.check_value_type('win_length', win_length, [int], self.name)
+        validator.check_value_type('normalized', normalized, [bool], self.name)
+        validator.check_value_type('onesided', onesided, [bool], self.name)
+        validator.check_value_type('return_complex', return_complex, [bool], self.name)

@@ -22,6 +22,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
+from mindspore.nn import layer
 from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
                                    BesselK1e, Renorm, Lcm, Gcd)
 from ...common import dtype as mstype
@@ -3382,6 +3383,79 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
         ret = y_soft
     return ret
 
+def stft(input, n_fft, hop_length=None, win_length=None, window=None, center=True, pad_mode="REFLECT", normalized=False, onesided=None, return_complex=None):
+    """
+    STFTs can be used as a way of quantifying the change of a nonstationary signal’s frequency and phase content over time.
+
+    Args:
+        inputs (Tensor): Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
+        n_fft (int): The size of Fourier transform.
+        hop_length (int, optional): The distance between neighboring sliding window
+            frames. Default: ``None`` (treated as equal to ``floor(n_fft / 4)``)
+        win_length (int, optional): the size of window frame and STFT filter.
+            Default: ``None``  (treated as equal to :attr:`n_fft`)
+        window (Tensor, optional): the optional window function.
+            Default: ``None`` (treated as window of all :math:`1` s)
+        center (bool, optional): whether to pad :attr:`input` on both sides so
+            that the :math:`t`-th frame is centered at time :math:`t \times \text{hop\_length}`.
+            Default: ``True``
+        pad_mode (string, optional): controls the padding method used when
+            :attr:`center` is ``True``. Default: ``"REFLECT"``
+        normalized (bool, optional): controls whether to return the normalized STFT results
+             Default: ``False``
+        onesided (bool, optional): controls whether to return half of results to
+            avoid redundancy for real inputs.
+            Default: ``True`` for real :attr:`input` and :attr:`window`, ``False`` otherwise.
+        return_complex (bool, optional): whether to return a complex tensor, or
+            a real tensor with an extra last dimension for the real and
+            imaginary components.
+            Default: ``True`` for complex :attr:`input` or :attr:`window`, ``False`` otherwise.`
+
+    Returns:
+        Tensor.
+
+        - **output** (Tensor) - A tensor containing the STFT result with shape described above.
+
+    Raises:
+        TypeError: If the input is not a tensor.
+        ValueError: If input arguments have values not specified above.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input = Tensor(np.random.rand(2,7192), mindspore.float32)
+        >>> output = ops.stft(n_fft=64, input=input)
+        >>> print(output.shape)
+        (2, 33, 450, 2)
+    """
+    if hop_length is None:
+        hop_length=int(np.floor(n_fft / 4))
+    if win_length is None:
+        win_length=int(np.floor(n_fft))
+    if window is None:
+        window = P.Ones()((win_length,), mstype.float32)
+    if onesided is None:
+        if dtype(input) not in [mstype.complex64, mstype.complex128] and dtype(window) not in [mstype.complex64, mstype.complex128]:
+            onesided = True
+        else:
+            onesided = False
+    if return_complex is None:
+        if dtype(input) in [mstype.complex64, mstype.complex128] or dtype(window) in [mstype.complex64, mstype.complex128]:
+            return_complex = True
+        else:
+            return_complex = False
+    if center:
+        signal_dim = len(input.shape)
+        pad = n_fft // 2
+        if signal_dim == 1:
+            input = layer.Pad(((pad,pad)), pad_mode)(input)
+        elif signal_dim == 2:
+            input = layer.Pad(((0,0),(pad,pad)), pad_mode)(input)
+        else:
+            raise ValueError(f"Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor, but got {signal_dim}")
+    stft_ = P.STFT(n_fft, hop_length, win_length, normalized, onesided, return_complex)
+    return stft_(input, window)
 
 __all__ = [
     'addn',
@@ -3488,6 +3562,7 @@ __all__ = [
     'rad2deg',
     'truncate_div',
     'truncate_mod',
-    'gumbel_softmax'
+    'gumbel_softmax',
+    'stft'
 ]
 __all__.sort()
