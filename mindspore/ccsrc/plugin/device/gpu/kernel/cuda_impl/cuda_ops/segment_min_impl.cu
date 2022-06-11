@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/segment_max_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/segment_min_impl.cuh"
 #include <algorithm>
 
 #define Min(a,b) (a>b)?(b): (a)
