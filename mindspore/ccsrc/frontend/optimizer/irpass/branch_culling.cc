@@ -166,6 +166,31 @@ bool HasDependencyOnSubGraph(const FuncGraphPtr &graph, const AnfNodePtr &state)
   return false;
 }
 
+bool IsUsedByRealKernelExceptReturn(const FuncGraphPtr &graph, const AnfNodePtr &node) {
+  std::vector<AnfNodePtr> nodes;
+  MS_LOG(ERROR) << "===== node: " << node->fullname_with_scope();
+  nodes.push_back(node);
+  auto manager = graph->manager();
+  while (!nodes.empty()) {
+    auto cur_node = nodes.front();
+    MS_EXCEPTION_IF_NULL(cur_node);
+    nodes.erase(nodes.begin());
+    if (IsPrimitiveCNode(cur_node, prim::kPrimReturn)) {
+      MS_LOG(ERROR) << "=== only return, node: " << node->fullname_with_scope();
+      return false;
+    }
+    if (AnfUtils::IsRealKernel(cur_node)) {
+      MS_LOG(ERROR) << "=== used by real node: " << cur_node->fullname_with_scope()
+                    << ", node: " << node->fullname_with_scope();
+      return true;
+    }
+    auto node_users = manager->node_users()[cur_node];
+    std::transform(node_users.begin(), node_users.end(), std::back_inserter(nodes),
+                   [](const std::pair<AnfNodePtr, int> &node_user) { return node_user.first; });
+  }
+  return false;
+}
+
 // trace the node that should add switch and replace them with new nodes in the graph
 FuncGraphPtr TransformGraphCondBranchNodes(
   const FuncGraphPtr &graph, const AnfNodePtr &cond,
@@ -217,7 +242,7 @@ FuncGraphPtr TransformGraphCondBranchNodes(
         auto load_state_input = cnode_load->inputs()[kLoadStateInput];
         MS_EXCEPTION_IF_NULL(load_state_input);
         if ((load_real_input->func_graph() != nullptr && load_real_input->func_graph() != graph) &&
-            !HasDependencyOnSubGraph(graph, load_state_input)) {
+            !(IsUsedByRealKernelExceptReturn(graph, input_node) && HasDependencyOnSubGraph(graph, load_state_input))) {
           input_node = generate_func(graph, cond, input_node);
           repl_node_inputs[std::pair<AnfNodePtr, size_t>(node, index)] = input_node;
           should_replace = true;
