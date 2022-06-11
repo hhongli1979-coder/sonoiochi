@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_BESSEL_HELPER_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_BESSEL_HELPER_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_SEGMENT_OPS_HELPER_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_SEGMENT_OPS_HELPER_H_
 
 #include <map>
 #include <string>
@@ -66,7 +66,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     }
     Segment_ops_op_type_ = iter->second;
     constexpr size_t INPUT_NUM = 2;  // inputs 1 or 2
-    constexpr size_t OUTPUT_NUM = 2;
+    constexpr size_t OUTPUT_NUM = 1;
     int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
     if (inp_flag != 0) {
       return inp_flag;
@@ -97,8 +97,21 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     auto iter = func_map.find(Segment_ops_op_type_);
     if (iter != func_map.end()) {
       T *input_addr;
+      S *seg;
       T *output_addr;
+      size_t outer_size = 1;
+      for (int64_t i = axis_ - 1; i >= 0; i--) {
+        outer_size *= input_shape_[i];
+      }
+      size_t inner_size = 1;
+      for (int64_t i = axis_ + 1; i < static_cast<int64_t>(input_shape_.size()); i++) {
+        inner_size *= input_shape_[i];
+      }
       int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_addr);
+      if (flag != 0) {
+        return flag;
+      }
+      flag = GetDeviceAddress<S>(work_ptrs, 0, kernel_name_, &seg);
       if (flag != 0) {
         return flag;
       }
@@ -106,8 +119,9 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       if (flag != 0) {
         return flag;
       }
-      iter->second(input_size_list_[0] / sizeof(T), input_addr, output_addr, device_id_,
-                   reinterpret_cast<cudaStream_t>(cuda_stream));
+      iter->second(input_addr, seg, output_addr, 
+                   outer_size, inner_size, input_size_list_[1] / sizeof(T), 
+                   device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
       MS_LOG(ERROR) << "For 'SegmentOpsOp', only support these types: " << kernel::Map2Str(kSegmentOpsOpTypeMap)
                     << " currently, but got " << kernel_name_;
@@ -122,4 +136,4 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
 };
 }  // namespace cukernel
 }  // namespace mindspore 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_BESSEL_HELPER_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_SEGMENT_OPS_HELPER_H_
