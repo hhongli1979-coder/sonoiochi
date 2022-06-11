@@ -20,9 +20,11 @@
 
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h" 
 
-#define KWARPSIZE 32
-template <typename T>
-CUDA_LIB_EXPORT void SegmentMin(const T *input, const int *segment_ids, size_t outer_size, 
-                                  size_t inner_size, T *output, cudaStream_t stream);
+template <typename DataType, typename IndexType>
+CUDA_LIB_EXPORT void SegmentMin(const DataType *input, const IndexType *segment_ids, DataType *output, 
+                                 size_t outer_size, size_t inner_size, size_t segment_size, 
+                                 const uint32_t &device_id, cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_SEGMENT_MIN_IMPL_CUH_
+
+
