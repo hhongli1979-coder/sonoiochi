@@ -120,7 +120,7 @@ class DfGraphConvertor {
   DfGraphConvertor &GenerateCheckpointGraph();
   DfGraphConvertor &GenerateBroadcastGraph(const TensorOrderMap &tensors);
   void InitParamWithData(const TensorOrderMap &tensors);
-  OutHandler GetNormalOpInput(const AnfNodePtr &pred);
+  OutHandler GetNormalOpInput(const AnfNodePtr &node, const AnfNodePtr &pred);
   void DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i);
   void SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   void SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broadcast, const std::vector<GeTensorDesc> &broadcast_desc,
@@ -201,6 +201,8 @@ class DfGraphConvertor {
                    mindspore::HashMap<AnfNodePtr, DfsVisitFlag> *flag_map);
   AnfNodePtr ParseLoadInput(const CNodePtr &cnode) const;
   void AutoMonadSetControlInput(const AnfNodePtr &node);
+  void SetControlInputForNoOp(const AnfNodePtr &node);
+  bool IsNoOpTypeNode(const AnfNodePtr &node);
   void AutoMonadCollectInput(const AnfNodePtr &node);
   void AutoMonadSetInput(const AnfNodePtr &node);
   void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,
@@ -229,6 +231,12 @@ class DfGraphConvertor {
   void SetWhileOutputHandle(const OperatorPtr &prev_while_op);
   void GetWhileUsedInputIndex(const std::vector<AnfNodePtr> &graphs);
   AnfNodePtr GetPred();
+
+  bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, uint32_t input_index);
+  void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input, uint64_t input_index);
+  void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node);
+  void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
+  void SetGraphOutput();
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
