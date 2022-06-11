@@ -2745,6 +2745,11 @@ def outer(x1, x2):
     return y
 
 
+_matmul = P.MatMul()
+def matmul(a, b, transpose_a=False, transpose_b=False):
+    return _matmul(a, b, transpose_a, transpose_b)
+
+
 def mv(mat, vec):
     """
     Multiplies matrix `mat` and vector `vec`.
@@ -3367,6 +3372,7 @@ __all__ = [
     'lp_norm',
     'tensor_gt',
     'logaddexp',
+    'matmul',
     'mv',
     'outer',
     'gt',
