@@ -48,17 +48,12 @@ uint64_t AscendMemoryManager::GetMsMaxMemSize() { return AscendMemAdapter::GetIn
 
 uint64_t AscendMemoryManager::GetMsUsedHbmSize() { return AscendMemAdapter::GetInstance().GetMsUsedHbmSize(); }
 
-void *AscendMemoryManager::MallocDevice(size_t size) {
-  auto align_size = GetCommonAlignSize(size);
-  return AscendMemoryPool::GetInstance().AllocTensorMem(align_size);
-}
-
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem) {
   auto align_size = GetCommonAlignSize(size);
   const auto device_addr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem);
   if (device_addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << align_size
-                      << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
+    MS_LOG(WARNING) << "Fail to alloc memory, size: " << align_size
+                    << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
   }
   return device_addr;
 }

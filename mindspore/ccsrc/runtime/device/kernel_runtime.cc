@@ -1739,7 +1739,8 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
   if (mem_scheduler->optimized()) {
     return;
   }
-  mem_scheduler->SetMemHandler(mem_manager_);
+  std::shared_ptr<MemHandler> mem_handler = std::make_shared<MemHandlerImpl>(mem_manager_);
+  mem_scheduler->SetMemHandler(mem_handler);
   mem_scheduler->SetTotalStep(graph.execution_order().size());
 
   if (mem_scheduler->need_record_event()) {
