@@ -38,9 +38,8 @@ __device__ void CdistZeroNormalcompute(const void *in_data0, const void *in_data
 }
 
 template <typename T>
-__global__ void CdistZero(size_t out_size, T *in_data0, T *in_data1, T *out_data, int64_t r0, int64_t r1,
+__global__ void CdistZero(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t,  int64_t r0, int64_t r1,
                           int64_t m, double p, int64_t batch) {
-  auto out_data_t = out_data;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
     for (int64_t p_i = 0; p_i < r0; p_i++) {
       auto in_data_tmp1 = in_data1;
@@ -78,9 +77,8 @@ __device__ void CdistOneNormalcompute(const void *in_data0, const void *in_data1
 }
 
 template <typename T>
-__global__ void CdistOne(size_t out_size, T *in_data0, T *in_data1, T *out_data, int64_t r0, int64_t r1,
+__global__ void CdistOne(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t,  int64_t r0, int64_t r1,
                           int64_t m, double p, int64_t batch) {
-  auto out_data_t = out_data;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
     for (int64_t p_i = 0; p_i < r0; p_i++) {
       auto in_data_tmp1 = in_data1;
@@ -120,9 +118,8 @@ __device__ void CdistTwoNormalcompute(const void *in_data0, const void *in_data1
 }
 
 template <typename T>
-__global__ void CdistTwo(size_t out_size, T *in_data0, T *in_data1, T *out_data, int64_t r0, int64_t r1,
+__global__ void CdistTwo(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t,  int64_t r0, int64_t r1,
                           int64_t m, double p, int64_t batch) {
-  auto out_data_t = out_data;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
     for (int64_t p_i = 0; p_i < r0; p_i++) {
       auto in_data_tmp1 = in_data1;
@@ -161,9 +158,8 @@ __device__ void CdistPNormalcompute(const void *in_data0, const void *in_data1, 
 }
 
 template <typename T>
-__global__ void CdistP(size_t out_size, T *in_data0, T *in_data1, T *out_data, int64_t r0, int64_t r1,
+__global__ void CdistP(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t,  int64_t r0, int64_t r1,
                           int64_t m, double p, int64_t batch) {
-  auto out_data_t = out_data;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
     for (int64_t p_i = 0; p_i < r0; p_i++) {
       auto in_data_tmp1 = in_data1;
@@ -201,9 +197,8 @@ __device__ void CdistInfNormalcompute(const void *in_data0, const void *in_data1
 }
 
 template <typename T>
-__global__ void CdistInf(size_t out_size, T *in_data0, T *in_data1, T *out_data, int64_t r0, int64_t r1,
+__global__ void CdistInf(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t, int64_t r0, int64_t r1,
                           int64_t m, double p, int64_t batch) {
-  auto out_data_t = out_data;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
     for (int64_t p_i = 0; p_i < r0; p_i++) {
       auto in_data_tmp1 = in_data1;
@@ -232,22 +227,26 @@ bool checkinf(const double p)  {
 template <typename T>
 void CalCdist(size_t out_size, T *in_data0, T *in_data1, T *out_data, int64_t r0, int64_t r1, int64_t m, double p,
               int64_t batch, const uint32_t &device_id, cudaStream_t cuda_stream) {
+  T *out_data_t;
+  cudaMalloc((void**) &out_data_t, sizeof(T) * out_size);
+  memset(out_data_t, 0, out_size * sizeof(T));
   if (p == 0.0) {
     CdistZero<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                          in_data1, out_data, r0, r1, m, p, batch);
+                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
   }  else if (checkinf(p)) {
     CdistInf<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                          in_data1, out_data, r0, r1, m, p, batch);
+                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
   } else if (p == 1.0) {
     CdistOne<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                          in_data1, out_data, r0, r1, m, p, batch);
+                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
   } else if (p == 2.0) {
     CdistTwo<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                          in_data1, out_data, r0, r1, m, p, batch);
+                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
   } else {
     CdistP<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                          in_data1, out_data, r0, r1, m, p, batch);
+                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
   }
+  cudaFree(out_data_t);
   return;
 }
 
