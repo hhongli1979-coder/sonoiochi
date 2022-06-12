@@ -616,11 +616,12 @@ class Reshape(PrimitiveWithInfer):
             for i in range(shape_rank):
                 if min_shape[i] == max_shape[i] and min_shape[i] != 1:
                     out_shape[i] = min_shape[i]
+            return out_shape, min_shape, max_shape
         elif is_shape_unknown(x_shp) and "max_shape" in x:
             # when dynamic memory allocation is supported, max_shape can be left out
-            min_shape = [1] * shape_rank
-            max_shape = [int(np.prod(x["max_shape"]))] * shape_rank
-        return out_shape, min_shape, max_shape
+            min_shape = None
+            max_shape = None
+            return out_shape
 
     @staticmethod
     def _update_shape_range(out, x, shape_v, neg_index, dim_prod):

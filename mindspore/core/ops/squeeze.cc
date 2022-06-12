@@ -72,7 +72,11 @@ abstract::ShapePtr SqueezeInferShape(const PrimitivePtr &primitive, const std::v
       }
     }
   }
-  return std::make_shared<abstract::Shape>(ret_shape, ret_min_shape, ret_max_shape);
+  if (!min_shape.empty() && !max_shape.empty()) {
+    return std::make_shared<abstract::Shape>(ret_shape, ret_min_shape, ret_max_shape);
+  } else {
+    return std::make_shared<abstract::Shape>(ret_shape);
+  }
 }
 
 TypePtr SqueezeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

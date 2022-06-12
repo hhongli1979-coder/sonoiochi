@@ -90,7 +90,7 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
     std::any_of(x_shape.begin(), x_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
   bool is_y_dyn =
     std::any_of(y_shape.begin(), y_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
-  if (is_x_dyn || is_y_dyn) {
+  if ((is_x_dyn || is_y_dyn) and x_min_shape.empty() and y_min_shape.empty() and x_max_shape.empty() and y_max_shape.empty()) {
     auto min_broadcast_shape = CalBroadCastShape(x_min_shape, y_min_shape, op_name);
     auto max_broadcast_shape = CalBroadCastShape(x_max_shape, y_max_shape, op_name);
     return std::make_shared<abstract::Shape>(broadcast_shape, min_broadcast_shape, max_broadcast_shape);
