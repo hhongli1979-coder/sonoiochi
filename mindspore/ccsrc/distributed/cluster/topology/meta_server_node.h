@@ -95,8 +95,8 @@ class MetaServerNode : public NodeBase {
         total_node_num_(node_num),
         topo_state_(TopoState::kInitializing),
         enable_monitor_(true),
-        next_rank_id_(-1),
-        node_timeout_(node_timeout) {}
+        node_timeout_(node_timeout),
+        next_rank_id_(0) {}
   ~MetaServerNode() override = default;
 
   bool Initialize() override;
@@ -146,6 +146,9 @@ class MetaServerNode : public NodeBase {
   // Recover metadata from the configuration if recovery is enabled.
   bool Recovery();
 
+  // Allocate a new valid rank id for new registered compute graph node.
+  uint32_t AllocateRankId();
+
   // Persist the required metadata of cluster into storage through configuration.
   bool Persist();
 
@@ -183,9 +186,6 @@ class MetaServerNode : public NodeBase {
   // The start time of this meta server node.
   std::chrono::high_resolution_clock::time_point start_time_;
 
-  // The next assignable rank id for new registered compute graph node.
-  std::atomic<size_t> next_rank_id_;
-
   // The metadata written and read by users.
   std::map<std::string, std::string> metadata_;
 
@@ -195,6 +195,10 @@ class MetaServerNode : public NodeBase {
 
   // A key-value pairs metadata config used for failover recovery if enabled.
   std::unique_ptr<recovery::Configuration> configuration_;
+
+  // The next valid rank id for compute graph nodes.
+  std::atomic<uint32_t> next_rank_id_;
+  mutable std::shared_mutex rank_mutex_;
 };
 }  // namespace topology
 }  // namespace cluster

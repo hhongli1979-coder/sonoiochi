@@ -144,9 +144,9 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
   const auto &node_id = registration.node_id();
   const auto &host_name = registration.host_name();
   const auto &role = registration.role();
-  const auto &rank_id = registration.rank_id();
   std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) == nodes_.end()) {
+    auto rank_id = AllocateRankId();
     std::shared_ptr<NodeInfo> node_info = std::make_shared<NodeInfo>(node_id);
     node_info->host_name = host_name;
     node_info->role = role;
@@ -160,7 +160,7 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
 
     RegistrationRespMessage reg_resp_msg;
     reg_resp_msg.set_success(true);
-    reg_resp_msg.set_rank_id(++next_rank_id_);
+    reg_resp_msg.set_rank_id(rank_id);
     reg_resp_msg.set_node_num(total_node_num_);
     std::string content = reg_resp_msg.SerializeAsString();
 
@@ -168,10 +168,13 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     MS_EXCEPTION_IF_NULL(message);
     return message.release();
   } else {
-    MS_LOG(ERROR) << "The node: " << node_id << " have been registered before.";
+    MS_LOG(INFO) << "The node: " << node_id << " have been recovered.";
+    auto node_info = nodes_[node_id];
+    MS_EXCEPTION_IF_NULL(node_info);
 
     RegistrationRespMessage reg_resp_msg;
     reg_resp_msg.set_success(true);
+    reg_resp_msg.set_rank_id(node_info->rank_id);
     std::string content = reg_resp_msg.SerializeAsString();
 
     auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess, content);
@@ -442,6 +445,11 @@ bool MetaServerNode::Persist() {
   configuration_->Put(kComputeNodeStates, node_states.dump());
   configuration_->Flush();
   return true;
+}
+
+uint32_t MetaServerNode::AllocateRankId() {
+  std::shared_lock<std::shared_mutex> lock(rank_mutex_);
+  return next_rank_id_++;
 }
 
 TopoState MetaServerNode::TopologyState() { return topo_state_; }
