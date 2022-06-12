@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-#include "plugin/device/gpu/kernel/arrays/cdist_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/math/cdist_gpu_kernel.h"
 #include <utility>
 #include <algorithm>
-#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 
 namespace mindspore {
 namespace kernel {
@@ -32,8 +31,8 @@ bool CdistGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the kernel type should be in [float16, float32, double], but got:
-                     " << kernel_attr << ".";
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the kernel type should be in [float16, float32, double], but got: "
+                  << kernel_attr << ".";
     return false;
   }
   kernel_func_ = func_list_[index].second;
@@ -43,14 +42,8 @@ bool CdistGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
                                                           inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
   std::vector<int64_t> p_shape = std::vector<int64_t>(inputs.at(kIndex2)->GetDeviceShapeAdaptively().begin(),
                                                           inputs.at(kIndex2)->GetDeviceShapeAdaptively().end());
-  auto in_shape_size = x_shape.size();
-//  if (y_shape.size() != in_shape_size || in_shape_size < 2) {
-//    MS_LOG(ERROR) << "invalid input shape, input0 shape size " << in_shape_size << ", input1 shape size "
-//                  << in_shape1.size() << ", kernel_name_ " << kernel_name_;
-//    return KRET_RESIZE_FAILED;
-//  }
   p_ = kernel_ptr_->get_p();
-
+  batch_ = 0;
   unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   InitSizeLists();
   if (!is_input_dynamic_shape_.has_value()) {
@@ -68,8 +61,8 @@ bool CdistGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
 }
 
 int CdistGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                             const std::vector<KernelTensorPtr> &outputs,
-                             const std::map<uint32_t, tensor::TensorPtr> &) {
+                              const std::vector<KernelTensorPtr> &outputs,
+                              const std::map<uint32_t, tensor::TensorPtr> &) {
   for (const auto &input : inputs) {
     // If any input shape contains -1, means input shape is dynamic, so just return do nothing.
     auto input_shape = input->GetShapeVector();
@@ -96,7 +89,6 @@ int CdistGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
                   << in_shape1.size() << ", kernel_name_ " << kernel_name_;
     return KRET_RESIZE_FAILED;
   }
-  batch_ = 0;
   for (size_t i = 0; i < in_shape_size - 2; i++) {
     batch_ += in_shape0[i];
   }
@@ -104,7 +96,6 @@ int CdistGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   r0_ = in_shape0[in_shape_size - 2];
   m_ = in_shape0[in_shape_size - 1];
   r1_ = in_shape1[in_shape_size - 2];
-  thread_num_ = std::min(static_cast<size_t>(batch_), pool_->GetKernelThreadNum());
 
   return KRET_OK;
 }
@@ -116,26 +107,21 @@ bool CdistGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   T *in_data1_ = GetDeviceAddress<T>(inputs, 1);
   T *out_data_ = GetDeviceAddress<T>(outputs, 0);
 
-  auto batch_per_thread = UP_DIV(batch_, thread_num_);
-  int64_t start = batch_per_thread * device_id_;
-  int64_t end = start + batch_per_thread;
-  end = std::min(end, batch_);
-
-  const auto *in_data0 = reinterpret_cast<T *>(in_data0_) + start * r0_ * m_;
-  const auto *in_data1 = reinterpret_cast<T *>(in_data1_) + start * r1_ * m_;
-  auto *out_data = reinterpret_cast<T *>(out_data_) + start * r0_ * r1_;
-  CalCdist(out_size_, *in_data0_, *in_data1_, *out_data_, r0_, r1_, m_, p_, start, end, device_id_,
+  // const auto *in_data0 = reinterpret_cast<T *>(in_data0_);
+  // const auto *in_data1 = reinterpret_cast<T *>(in_data1_);
+  // auto *out_data = reinterpret_cast<T *>(out_data_);
+  CalCdist(out_size_, in_data0_, in_data1_, out_data_, r0_, r1_, m_, p_, batch_, device_id_,
            reinterpret_cast<cudaStream_t>(cuda_stream_));
 // const size_t size, Tensor& result, const Tensor& x1, const Tensor& x2, double p,
 //                                    const uint32_t &device_id, cudaStream_t cuda_stream);
   return true;
 }
 
-std::vector<std::pair<KernelAttr, TriuGpuKernelMod::TriuFunc>> CdistGpuKernelMod::func_list_ = {
+std::vector<std::pair<KernelAttr, CdistGpuKernelMod::CdistFunc>> CdistGpuKernelMod::func_list_ = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
    &CdistGpuKernelMod::LaunchKernel<half>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-   &CdistGpuKernelMod::LaunchKernel<float>}};
+   &CdistGpuKernelMod::LaunchKernel<float>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
    &CdistGpuKernelMod::LaunchKernel<double>}};
 
@@ -145,6 +131,7 @@ std::vector<KernelAttr> CdistGpuKernelMod::GetOpSupport() {
                        [](const std::pair<KernelAttr, CdistFunc> &pair) { return pair.first; });
   return support_list;
 }
+
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Cdist, CdistGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

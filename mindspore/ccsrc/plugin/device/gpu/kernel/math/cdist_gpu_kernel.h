@@ -55,7 +55,7 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
  protected:
   void ResetResource() noexcept {
     is_null_input_ = false;
-    b_ = 0;
+    batch_ = 0;
     r0_ = 0;
     r1_ = 0;
     m_ = 0;
@@ -86,7 +86,7 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
 
  private:
-  int64_t b_;
+  int64_t batch_;
   int64_t r0_;
   int64_t m_;
   int64_t r1_;
