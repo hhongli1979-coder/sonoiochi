@@ -361,7 +361,7 @@ class Distribution(Cell):
                 'cross_entropy')
 
     def _get_dist_args(self, *args, **kwargs):
-        return raise_not_implemented_util('get_dist_args', self.name, *args, **kwargs)
+        return raise_not_implemented_util('get_dist_args', self.name)
 
     def get_dist_args(self, *args, **kwargs):
         """
@@ -391,7 +391,7 @@ class Distribution(Cell):
         name = self.name
 
         def raise_error(*args, **kwargs):
-            return raise_not_implemented_util(func_name, name, *args, **kwargs)
+            return raise_not_implemented_util(func_name, name)
         return raise_error
 
     def log_prob(self, value, *args, **kwargs):
@@ -578,7 +578,7 @@ class Distribution(Cell):
         return self.log_base(self._call_survival(value, *args, **kwargs))
 
     def _kl_loss(self, *args, **kwargs):
-        return raise_not_implemented_util('kl_loss', self.name, *args, **kwargs)
+        return raise_not_implemented_util('kl_loss', self.name)
 
     def kl_loss(self, dist, *args, **kwargs):
         """
@@ -599,7 +599,7 @@ class Distribution(Cell):
         return self._kl_loss(dist, *args, **kwargs)
 
     def _mean(self, *args, **kwargs):
-        return raise_not_implemented_util('mean', self.name, *args, **kwargs)
+        return raise_not_implemented_util('mean', self.name)
 
     def mean(self, *args, **kwargs):
         """
@@ -619,7 +619,7 @@ class Distribution(Cell):
         return self._mean(*args, **kwargs)
 
     def _mode(self, *args, **kwargs):
-        return raise_not_implemented_util('mode', self.name, *args, **kwargs)
+        return raise_not_implemented_util('mode', self.name)
 
     def mode(self, *args, **kwargs):
         """
@@ -691,7 +691,7 @@ class Distribution(Cell):
         return self.sq_base(self._sd(*args, **kwargs))
 
     def _entropy(self, *args, **kwargs):
-        return raise_not_implemented_util('entropy', self.name, *args, **kwargs)
+        return raise_not_implemented_util('entropy', self.name)
 
     def entropy(self, *args, **kwargs):
         """
@@ -738,7 +738,7 @@ class Distribution(Cell):
         return self._entropy(*args, **kwargs) + self._kl_loss(dist, *args, **kwargs)
 
     def _sample(self, *args, **kwargs):
-        return raise_not_implemented_util('sample', self.name, *args, **kwargs)
+        return raise_not_implemented_util('sample', self.name)
 
     def sample(self, *args, **kwargs):
         """
@@ -806,4 +806,4 @@ class Distribution(Cell):
             return self._get_dist_args(*args, **kwargs)
         if name == 'get_dist_type':
             return self._get_dist_type()
-        return raise_not_implemented_util(name, self.name, *args, **kwargs)
+        return raise_not_implemented_util(name, self.name)
