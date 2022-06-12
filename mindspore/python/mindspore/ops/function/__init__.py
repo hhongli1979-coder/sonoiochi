@@ -61,6 +61,7 @@ from .array_func import (
     scatter_nd_min,
     gather,
     gather_d,
+    gather_elements,
     gather_nd,
     scalar_cast,
     masked_fill,
@@ -87,6 +88,7 @@ from .array_func import (
     fills,
     broadcast_to,
     adaptive_max_pool2d,
+    col2im,
 )
 from .parameter_func import (
     assign,
@@ -140,6 +142,7 @@ from .math_func import (
     isnan,
     isclose,
     same_type_shape,
+    gcd,
     log,
     log_matrix_determinant,
     matrix_determinant,
@@ -201,9 +204,11 @@ from .math_func import (
     truncate_div,
     truncate_mod,
     gumbel_softmax,
+    matmul,
 )
 from .nn_func import (
     adaptive_avgpool2d,
+    celu,
     deformable_conv2d,
     fast_gelu,
     hardshrink,
@@ -212,12 +217,17 @@ from .nn_func import (
     hardswish,
     softsign,
     pdist,
+    pad,
     nll_loss,
     cross_entropy,
     grid_sample,
 )
 from .linalg_func import (
     svd,
+)
+from .sparse_func import (
+    dense_to_sparse_coo,
+    dense_to_sparse_csr,
 )
 
 __all__ = []
@@ -226,4 +236,5 @@ __all__.extend(parameter_func.__all__)
 __all__.extend(math_func.__all__)
 __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
+__all__.extend(sparse_func.__all__)
 __all__.sort()

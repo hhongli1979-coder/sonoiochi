@@ -1056,28 +1056,6 @@ class InstanceNorm(PrimitiveWithInfer):
         self.momentum = validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
         self._update_parameter = True
 
-    def infer_shape(self, input_x, gamma, beta, mean, variance):
-        input_shape_norm = input_x
-        validator.check_equal_int(len(gamma), 1, "gamma rank", self.name)
-        validator.check("gamma shape", gamma, "beta shape", beta, Rel.EQ, self.name)
-        validator.check("gamma shape[0]", gamma[0], "input channel", input_shape_norm[1], Rel.EQ, self.name)
-        validator.check_equal_int(len(mean), 1, "mean rank", self.name)
-
-        validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
-        validator.check("mean shape", mean, "gamma shape", gamma, Rel.EQ, self.name)
-        save_mean_shape = gamma
-        save_mean_shape[0] = save_mean_shape[0] * input_shape_norm[0]
-        return input_x, save_mean_shape, save_mean_shape
-
-    def infer_dtype(self, input_x, gamma, beta, mean, variance):
-        validator.check_tensor_dtype_valid("input_x", input_x, [mstype.float16, mstype.float32], self.name)
-        args = {"gamma": gamma, "beta": beta}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float32], self.name)
-        args_moving = {"mean": mean, "variance": variance}
-        valid_dtypes = [mstype.tensor_type(mstype.float32)]
-        validator.check_types_same_and_valid(args_moving, valid_dtypes, self.name)
-        return input_x, gamma, gamma
-
 
 class BNTrainingReduce(Primitive):
     """
@@ -4084,23 +4062,9 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
 class Pad(PrimitiveWithInfer):
     r"""
     Pads the input tensor according to the paddings.
-    For example,
-    to pad only the last dimension of the input tensor, then pad has the form (padding_left,padding_right);
-    to pad the last 2 dimensions of the input tensor, then use
-    ((padding_top, padding_bottom), (padding_left, padding_right));
-    to pad the last 3 dimensions, use
-    ((padding_front, padding_back), (padding_top, padding_bottom), (padding_left, padding_right)).
 
-    .. math::
-        \begin{aligned}
-            &\text{ input_x_shape} = (N_{1},N_{2},...,N_{n}) \\
-            &\begin{aligned}
-                \text{output_shape = }(&N_{1}+paddings[0,0]+paddings[0,1], \\
-                                 & N_{2}+paddings[1,0]+paddings[1,1], \\
-                                 &... , \\
-                                 & N_{n}+paddings[n-1,0]+paddings[n-1,1])
-            \end{aligned}
-        \end{aligned}
+    Refer to :func:`mindspore.ops.pad` for more detail. Use :func:`mindspore.ops.pad` instead if `paddings` has
+    negative values.
 
     Args:
         paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
@@ -8768,7 +8732,7 @@ class ApplyAdagradDA(Primitive):
                       conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> class ApplyAdagradDANet(nn.Cell):

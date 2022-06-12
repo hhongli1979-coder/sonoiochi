@@ -35,6 +35,7 @@ from mindspore.ops.operations.math_ops import BesselJ0, BesselJ1, BesselK0, Bess
                                               BesselK1e, Bucketize
 from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Trace
+from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import Tril
 from mindspore.ops.operations.array_ops import CheckNumerics
@@ -50,6 +51,7 @@ from mindspore.ops.operations.array_ops import MatrixDiagPartV3
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3
 from mindspore.ops.operations.array_ops import ScatterNdMax
 from mindspore.ops.operations.math_ops import Lcm
+from mindspore.ops.operations.math_ops import Gcd
 from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.array_ops import RangeV2
 from mindspore.ops.operations.array_ops import ListDiff
@@ -1491,6 +1493,11 @@ test_case_math_ops = [
                         Tensor(np.array([10., 10., 10., 10.]).astype(np.float32)),
                         Tensor(0.5, mstype.float32)],
         'desc_bprop': [Tensor(np.array([1., 2., 3., 4.]).astype(np.float32))]}),
+    ('Gcd', {
+        'block': Gcd(),
+        'desc_inputs': [Tensor(np.array([3, 4, 5]).astype(np.int32)),
+                        Tensor(np.array([4, 5, 6]).astype(np.int32))],
+        'skip': ['backward']}),
     ('LessEqual', {
         'block': P.LessEqual(),
         'desc_inputs': [Tensor(np.random.rand(4).astype(np.float16)),
@@ -1581,6 +1588,10 @@ test_case_math_ops = [
         'block': P.CholeskyInverse(upper=False),
         'desc_inputs': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))]}),
+    ('Cholesky', {
+        'block': Cholesky(),
+        'desc_inputs': [Tensor(np.array([[1, 1], [1, 2]]).astype(np.float32))],
+        'skip': ['backward']}),
     ('DenseToCSRSparseMatrix', {
         'block': DenseToCSRSparseMatrix(),
         'desc_inputs': [Tensor(np.array([[1, 0], [0, 1]]).astype(np.float32)),

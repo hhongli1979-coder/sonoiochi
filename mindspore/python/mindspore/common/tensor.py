@@ -1354,6 +1354,86 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('matrix_band_part')(self, lower, upper)
 
+    def pad(self, paddings):
+        r"""
+        Pads the current tensor according to the paddings.
+
+        Refer to :func:`mindspore.ops.pad` for more detail.
+
+        Args:
+            paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of current tensor. All elements
+                of paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to
+                be extended ahead of the current tensor in the `D` th dimension, and paddings[D, 1] indicates how many
+                sizes to be extended (if this value > 0) or clipped(if this value < 0) ahead of the current tensor in
+                the `D` th dimension, and paddings[D, 1] indicates how many sizes to be extended(if this value > 0) or
+                clipped(if this value < 0) behind the current tensor in the `D` th dimension.
+
+        Returns:
+            Tensor, the tensor after padding.
+
+        Raises:
+            TypeError: If `paddings` is not a tuple.
+            ValueError: If shape of `paddings` is not :math:`(N, 2)`.
+            ValueError: If paddings.size is not equal to 2 * len(current tensor).
+            ValueError: If the calculated output shape contains zero or negative dimension.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+            >>> paddings = ((1, 2), (2, 1))
+            >>> output = input_x.pad(paddings)
+            >>> print(output)
+            [[ 0.   0.   0.   0.   0.   0. ]
+             [ 0.   0.  -0.1  0.3  3.6  0. ]
+             [ 0.   0.   0.4  0.5 -3.2  0. ]
+             [ 0.   0.   0.   0.   0.   0. ]
+             [ 0.   0.   0.   0.   0.   0. ]]
+        """
+        self._init_check()
+        if not isinstance(paddings, tuple):
+            raise TypeError(f"For 'Tensor.pad', the type of 'paddings' must be tuple, but got {type(paddings)}.")
+        for _, pd in enumerate(paddings):
+            if not isinstance(pd, (list, tuple)) or len(pd) != 2 or not isinstance(pd[0], int) or \
+                    not isinstance(pd[1], int):
+                raise TypeError(f"For 'Tensor.pad', each element in 'paddings' must be a list or tuple of 2 int, "
+                                f"but got {pd}.")
+        x_shape = self.shape
+        if len(x_shape) != len(paddings):
+            raise ValueError(f"For 'Tensor.pad', the size of paddings must be 2 * {len(x_shape)}, but "
+                             f"got {2 * len(paddings)}")
+        pad_all_non_negative = True
+        pad_all_non_positive = True
+        slice_begin = []
+        slice_size = []
+        non_negative_padding = []
+        for i, pd in enumerate(paddings):
+            sz = x_shape[i] + pd[0]
+            if sz <= 0:
+                raise ValueError(f"For 'Tensor.pad', input_x_shape[{i}] + paddings[{i}, 0] is {sz}, which is <= 0 and "
+                                 f"causes the output shape invalid.")
+            sz = sz + pd[1]
+            if sz <= 0:
+                raise ValueError(f"For 'Tensor.pad', input_x_shape[{i}] + paddings[{i}, 0] + paddings[{i}, 1] is {sz}, "
+                                 f"which is <= 0 and causes the output shape invalid.")
+            slice_size.append(sz)
+            if pd[0] < 0:
+                slice_begin.append(abs(pd[0]))
+            else:
+                slice_begin.append(0)
+            if pd[0] < 0 or pd[1] < 0:
+                pad_all_non_negative = False
+            if pd[0] > 0 or pd[1] > 0:
+                pad_all_non_positive = False
+            non_negative_padding.append((max(0, pd[0]), max(0, pd[1])))
+        if pad_all_non_negative:
+            return tensor_operator_registry.get("pad")(paddings)(self)
+        if pad_all_non_positive:
+            return tensor_operator_registry.get("slice")(self, slice_begin, slice_size)
+        out = tensor_operator_registry.get("pad")(tuple(non_negative_padding))(self)
+        return tensor_operator_registry.get("slice")(out, slice_begin, slice_size)
+
     def padding(self, pad_dim_size=8):
         r"""
         Extends the last dimension of this Tensor from 1 to pad_dim_size, by filling with 0.
@@ -1572,6 +1652,46 @@ class Tensor(Tensor_):
         perm = validator.check_transpose_axis(axes, self.ndim)
         return tensor_operator_registry.get('transpose')()(self, perm)
 
+    def col2im(self, output_size, kernel_size, dilation, padding_value, stride):
+        """
+        Combines an array of sliding local blocks into a large containing tensor.
+
+        Args:
+            output_size (Tensor): 1D tensor with 2 elements of data type int.
+            kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+                for height and width. If type is int, it means that height equal with width. Must be specified.
+            dilation (Union[int, tuple[int], list[int]]): The size of the dilation, should be two int
+                for height and width. If type is int, it means that height equal with width. Default: 1.
+            padding_value (Union[int, tuple[int], list[int]]): The size of the padding, should be two int
+                for height and width. If type is int, it means that height equal with width. Default: 1.
+            stride (Union[int, tuple[int], list[int]]): The size of the stride, should be two int
+                for height and width. If type is int, it means that height equal with width. Default: 0.
+
+        Returns:
+            A 4D Tensor, with same type as input 'x'.
+
+        Raises:
+            TypeError: If :attr:`kernel_size`, `dilation`, `padding_value`, `stride` data type is not in
+                Union[int, tuple[int], list[int]].
+            ValueError: If :attr:`kernel_size`, `dilation`, `stride` value is less than zero or elements
+                number more than 2.
+            ValueError: If :attr:`padding_value` value is not greater than zero or elements number more than 2.
+
+        Supported Platforms:
+            ``GPU``
+
+        Examples:
+            >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
+            >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
+            >>> y = x.col2im(output_size, kernel_size=[2, 2], dilation=[2, 2], padding_value=[2, 2], stride=[2, 2])
+            >>> print(y.shape)
+            (16, 16, 8, 8)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('col2im')(self, output_size, kernel_size, dilation, padding_value, stride)
+
+
+
     def reshape(self, *shape):
         """
         Give a new shape to a tensor without changing its data.
@@ -1775,10 +1895,10 @@ class Tensor(Tensor_):
         perm = tuple(range(0, self.ndim))
         if axis2 + 1 < self.ndim:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
         else:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
         return tensor_operator_registry.get('transpose')()(self, new_perm)
 
@@ -3621,6 +3741,41 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('masked_select')(self, mask)
 
+    def gather_elements(self, dim, index):
+        """
+        Gathers values along an axis specified by dim.
+
+        Args:
+            dim (int): The axis along which to index. It must be int32 or int64.
+            index (Tensor): The indices of elements to gather. It can be one of the following data types:
+                int32, int64. The value range of each index element is [-x_rank[dim], x_rank[dim]).
+
+        Returns:
+            Tensor, has the same shape as index tensor and same data type as input tensor.
+
+        Raises:
+            TypeError: If dtype of `dim` or `index` is neither int32 nor int64.
+            ValueError: If length of shape of `x` is not equal to length of shape of `index`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.int32)
+            >>> index = Tensor(np.array([[0, 0], [1, 0]]), mindspore.int32)
+            >>> dim = 1
+            >>> output = x.gather_elements(dim, index)
+            >>> print(output)
+            [[1 1]
+             [4 3]]
+        """
+        self._init_check()
+        validator.check_value_type('index', index, (Tensor_,), 'Tensor.gather_elements')
+        return tensor_operator_registry.get('gather_elements')(self, dim, index)
+
     def nonzero(self):
         """
         Return a tensor of the positions of all non-zero values.
@@ -3690,6 +3845,45 @@ class Tensor(Tensor_):
 
         s, _, _ = svd_op(full_matrices, compute_uv)(self)
         return s
+
+    def celu(self, alpha=1.0):
+        r"""
+        Computes celu (Continuously differentiable exponential linear units) of input tensors element-wise.
+
+        The formula is defined as follows:
+
+        .. math::
+            \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
+
+        It returns :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))` element-wise.
+
+        The picture about celu looks like this `celu <https://arxiv.org/abs/1704.07483>`_.
+
+        Args:
+            alpha (float): The :math:`\alpha` value for the Celu formulation. Default: 1.0
+
+        Returns:
+            Tensor, has the same shape and data type as self.
+
+        Raises:
+            TypeError: If `alpha` is not a float.
+            ValueError: If `alpha` has the value of 0.
+            TypeError: If `x` is not a Tensor.
+            TypeError: If dtype of `x` is neither float16 nor float32.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
+            >>> print(x.celu())
+            [-0.86466473 -0.63212055  1.          2.        ]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('celu')(alpha)(self)
 
     def hardshrink(self, lambd=0.5):
         r"""
@@ -3773,6 +3967,67 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('soft_shrink')(lambd)(self)
+
+    def to_coo(self):
+        """
+        Convert a Tensor to COOTensor.
+
+        Note:
+            Only 2-D tensor is supported for now.
+
+        Returns:
+            COOTensor, a 2-D coo_tensor, containing:
+            indices: the positions of all non-zero values of the input.
+            values: the non-zero values of the dense tensor.
+            shape: the shape of the coo_tensor.
+
+        Raises:
+            ValueError: If input tensor is not 2-D.
+
+        Supported Platforms:
+            ``GPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1,  0], [-5, 0]]), mindspore.float32)
+            >>> output = x.to_coo()
+            >>> print(output)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('dense_to_sparse_coo')(self)
+
+    def to_csr(self):
+        """
+        Convert a Tensor to CSRTensor.
+
+        Note:
+            Only 2-D tensor is supported for now.
+
+        Returns:
+            CSRTensor, a 2-D csr_tensor, containing:
+            indptr: indicates the start and end point for `values` in each row.
+            indices: the column positions of all non-zero values of the input.
+            values: the non-zero values of the dense tensor.
+            shape: the shape of the csr_tensor.
+
+        Raises:
+            ValueError: If input tensor is not 2-D.
+
+        Supported Platforms:
+            ``GPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1,  0], [-5, 0]]), mindspore.float32)
+            >>> output = x.to_csr()
+            >>> print(output)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('dense_to_sparse_csr')(self)
 
     def unique_consecutive(self, return_idx=False, return_counts=False, axis=None):
         """
@@ -4365,6 +4620,15 @@ class CSRTensor(CSRTensor_):
     Constructs a sparse tensor in CSR (Compressed Sparse Row) format, with specified
     values indicated by `values` and row and column positions indicated by `indptr`
     and `indices`.
+
+    For example, if indptr is [0, 1, 2, 2], indices is [1, 2], values is [1., 2.], shape is
+    (3, 4), then the dense representation of the sparse tensor will be:
+
+    .. code-block::
+
+        [[0., 1., 0., 0.],
+         [0., 0., 2., 0.],
+         [0., 0., 0., 0.]]
 
     Note:
         This is an experimental feature and is subjected to change.
