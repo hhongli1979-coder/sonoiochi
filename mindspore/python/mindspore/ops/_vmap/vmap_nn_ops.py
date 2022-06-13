@@ -453,23 +453,25 @@ def get_apply_adam_with_amsgrad_rule(prim, axis_size):
         grad, grad_dim = grad_bdim
 
         if var_dim is None:
-            if any(dim is not None for dim in [m_dim, v_dim, vhat_dim, beta1_power_dim, beta2_power_dim, lr_dim, grad_dim]):
+            if any(dim is not None for dim in [m_dim, v_dim, vhat_dim, beta1_power_dim,
+                                               beta2_power_dim, lr_dim, grad_dim]):
                 ValueError("The source axis of `var` is None, "
                            "but the source axis of `m/v/vhat/beta1_power/beta2_power/lr/grad` is not None. "
-                           "The excution of operator `{}` cannot be guaranteed.".format(prim_name))
+                           "The execution of operator `{}` cannot be guaranteed.".format(prim_name))
             out_var, out_m, out_v, out_vhat = prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
             return ((out_var, None), (out_m, None), (out_v, None), (out_vhat, None))
         elif any(dim != 0 for dim in [var_dim, m_dim, v_dim, vhat_dim]):
             ValueError("For `{}`, the source axis of `var/m/v/vhat` must be 0, "
-                       "but get `var`: {}, `m`: {}, `v`: {}, `vhat`: {}".format(prim_name, var_dim, m_dim, v_dim, vhat_dim))
+                       "but get `var`: {}, `m`: {}, `v`: {}, `vhat`: {}".format(prim_name, var_dim,
+                                                                                m_dim, v_dim, vhat_dim))
+        else:
+            beta1_power = _bdim_at_front(beta1_power, beta1_power_dim, axis_size)
+            beta2_power = _bdim_at_front(beta2_power, beta2_power_dim, axis_size)
+            lr = _bdim_at_front(lr, lr_dim, axis_size)
+            grad = _bdim_at_front(grad, grad_dim, axis_size)
 
-        beta1_power = _bdim_at_front(beta1_power, beta1_power_dim, axis_size)
-        beta2_power = _bdim_at_front(beta2_power, beta2_power_dim, axis_size)
-        lr = _bdim_at_front(lr, lr_dim, axis_size)
-        grad = _bdim_at_front(grad, grad_dim, axis_size)
-
-        out_var, out_m, out_v, out_vhat = prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
-        return ((out_var, 0), (out_m, 0), (out_v, 0), (out_vhat, 0))
+            out_var, out_m, out_v, out_vhat = prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
+            return ((out_var, 0), (out_m, 0), (out_v, 0), (out_vhat, 0))
 
     return vmap_rule
 
