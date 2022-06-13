@@ -129,14 +129,12 @@ def matrix_band_part(x, lower, upper):
     r"""
     Copy a tensor setting everything outside a central band in each innermost matrix to zero.
 
-    The shapes of `x`, `lower` and `upper` need to be the same or broadcast.
-
     Args:
         x (Tensor): Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
             The data type must be float16, float32, float64, int32 or int64.
-        lower (Union[int, Tensor]): Number of subdiagonals to keep. The data type must be int32 or int64.
+        lower (int): Number of subdiagonals to keep. It must be int32 or int64.
             If negative, keep entire lower triangle.
-        upper (Union[int, Tensor]): Number of superdiagonals to keep. The data type must be int32 or int64.
+        upper (int): Number of superdiagonals to keep. It must be int32 or int64.
             If negative, keep entire upper triangle.
 
     Returns:
@@ -144,12 +142,9 @@ def matrix_band_part(x, lower, upper):
 
     Raises:
         TypeError: If dtype of `x` is not one of float16, float32, float64, int32 or int64.
-        TypeError: If `lower` is neither a number nor a Tensor.
-        TypeError: If `upper` is neither a number nor a Tensor.
-        TypeError: If dtype of `lower` is neither int32 nor a int64.
-        TypeError: If dtype of `upper` is neither int32 nor a int64.
+        TypeError: If dtype of `lower` is not int32 or int64.
+        TypeError: If dtype of `upper` is not int32 or int64.
         ValueError: If the shape of `x` is not greater than or equal to 2D.
-        ValueError: If the shapes of `x`, `lower` and `upper` could not be broadcast.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -620,7 +615,7 @@ def ger(x1, x2):
 
     Args:
         x1 (Tensor): input Tensor, with dtype of float16 or float32.
-        x2 (Tensor): input Tensor, with dtype of float16 or float32, must have the same dtype as `x1`.
+        x2 (Tensor): input Tensor, with dtype of float16 or float32.
 
     Returns:
         Tensor, output matrix with the same dtype as inputs. With `x1` shape :math:`(*B, m)` and
@@ -629,7 +624,6 @@ def ger(x1, x2):
     Raises:
         TypeError: If `x1` or `x2` is not a Tensor.
         TypeError: If the dtype of `x1` and `x2` is neither float16 nor float32.
-        TypeError: If the dtype of `x1` and `x2` are not the same.
         ValueError: If the batch dimension shapes :math:`(*B,)` of `x1` and `x2` are different.
 
     Supported Platforms:
@@ -1961,30 +1955,6 @@ def gather_d(x, dim, index):
     return gather_d_(x, dim, index)
 
 
-def gather_elements(x, dim, index):
-    """
-    Gathers values along an axis specified by dim.
-
-    Refer to :func:`mindspore.ops.gather_d` for more detail.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> import mindspore
-        >>> from mindspore import Tensor
-        >>> x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.int32)
-        >>> index = Tensor(np.array([[0, 0], [1, 0]]), mindspore.int32)
-        >>> dim = 1
-        >>> output = mindspore.ops.gather_elements(x, dim, index)
-        >>> print(output)
-        [[1 1]
-         [4 3]]
-    """
-    return gather_d_(x, dim, index)
-
-
 def gather_nd(input_x, indices):
     r"""
     Gathers slices from a tensor by indices.
@@ -2614,7 +2584,6 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
     """
     return AdaptiveMaxPool2D(output_size, return_indices)(input_x)
 
-
 ##############################
 # Type Conversion Functions.
 ##############################
@@ -2870,33 +2839,28 @@ def masked_select(x, mask):
     return masked_select_(x, mask)
 
 
-def masked_fill(input_x, mask, value):
+def masked_fill(x, mask, value):
     """
-    Fills elements of Tensor with value where mask is True.
+    Fills elements of self tensor with value where mask is True.
 
-    The shapes of `input_x` and `mask` need to be the same or broadcastable. If `value` is a Tensor of shape
-    :math:`(*B)`, then the `input_x` shape should be :math:`(*B, *N)`, `mask` shape should be :math:`(*B, *M)`,
-    where `*N` and `*M` should be the same or broadcastable.
-
-    Note:
-        In Ascend, batch dimension input is not supported. Specifically, `value` is required to be equal to be a
-        0-dimensional Tensor or a float number.
+    The shapes of `input` and `mask` need to be the same or broadcast.
 
     Args:
-        input_x (Tensor): The source Tensor whose data type is one of float16, float32, int8, int32.
+        input (Tensor): The source tensor whose data type is one of float16, float32, int8, int32.
         mask (Tensor[bool]): The boolean mask.
-        value (Union[float, Tensor]): The value to fill in with, which dtype is the same as `input_x`.
+        value (Union[float, Tensor]): The value to fill in with, which only supports
+          a 0-dimensional tensor or a float number.
 
     Returns:
-        Tensor, has the same type and shape as `input_x`.
+        Tensor, has the same type and shape as `input`.
 
     Raises:
+        TypeError: If `input` or `mask` is not a tensor.
+        TypeError: If `value` is neither float number nor tensor.
+        TypeError: If dtype of `input` or `value` is not one of float16, float32, int8, int32.
+        TypeError: If dtype of `value` is different from that of `input`.
         TypeError: If dtype of `mask` is not bool.
-        TypeError: If `input_x` or `mask` is not a Tensor.
-        ValueError: If the shapes of `input_x` and `mask` could not be broadcast.
-        TypeError: If dtype of `input_x` or `value` is not one of float16, float32, int8, int32.
-        TypeError: If dtype of `value` is different from that of `input_x`.
-        TypeError: If `value` is neither float number nor Tensor.
+        ValueError: If the shapes of `input` and `mask` could not be broadcast.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2908,7 +2872,7 @@ def masked_fill(input_x, mask, value):
         >>> print(output)
         [0.5 0.5 3.  0.5]
     """
-    return masked_fill_(input_x, mask, value)
+    return masked_fill_(x, mask, value)
 
 
 def diag(input_x):
@@ -2991,6 +2955,58 @@ def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
     return c2i(input_x, output_size)
 
 
+def split(input_x, axis=0, output_num=1):
+    r"""
+    Splits the input tensor into output_num of tensors along the given axis and output numbers.
+
+    The `input_x` tensor will be split into equally sized sub-tensors.
+    This requires that `input_x.shape(axis)` is divisible by `output_num`.
+
+    Args:
+        input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        axis (int): Index of the split position. Default: 0.
+        output_num (int): The number of output tensors. Must be positive int. Default: 1.
+
+    Returns:
+        tuple[Tensor], the shape of each output tensor is the same, which is
+        :math:`(y_1, y_2, ..., y_S)`. And the data type is the same with `input_x`.
+
+    Raises:
+        TypeError: If `axis` or `output_num` is not an int.
+        ValueError: If `axis` is out of the range [-len(`input_x.shape`), len(`input_x.shape`)),
+            or if the `output_num` is less than or equal to 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 1, 1, 1], [2, 2, 2, 2]]), mindspore.int32)
+        >>> print(x)
+        [[1 1 1 1]
+         [2 2 2 2]]
+        >>> output = ops.split(x, 1, 2)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Int32, value=
+        [[1, 1],
+         [2, 2]]), Tensor(shape=[2, 2], dtype=Int32, value=
+        [[1, 1],
+         [2, 2]]))
+        >>> output = ops.split(x, 1, 4)
+        >>> print(output)
+        (Tensor(shape=[2, 1], dtype=Int32, value=
+        [[1],
+         [2]]), Tensor(shape=[2, 1], dtype=Int32, value=
+        [[1],
+         [2]]), Tensor(shape=[2, 1], dtype=Int32, value=
+        [[1],
+         [2]]), Tensor(shape=[2, 1], dtype=Int32, value=
+        [[1],
+         [2]]))
+    """
+    split_ = P.Split(axis, output_num)
+    return split_(input_x)
+
+
 __all__ = [
     'unique',
     'unique_consecutive',
@@ -3037,7 +3053,6 @@ __all__ = [
     'tensor_scatter_min',
     'gather',
     'gather_d',
-    'gather_elements',
     'gather_nd',
     'one_hot',
     'masked_fill',
@@ -3054,6 +3069,7 @@ __all__ = [
     'adaptive_max_pool2d',
     'meshgrid',
     'broadcast_to',
-    'col2im'
+    'col2im',
+    'split'
 ]
 __all__.sort()
