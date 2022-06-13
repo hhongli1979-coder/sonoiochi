@@ -5935,6 +5935,7 @@ class SegmentProd(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SegmentProd"""
+        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
 
 
@@ -5975,6 +5976,7 @@ class SegmentMax(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SegmentMax"""
+        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
 
 
@@ -6015,6 +6017,7 @@ class SegmentMin(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SegmentMin"""
+        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
 
     
@@ -6055,6 +6058,7 @@ class SegmentMean(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SegmentMean"""
+        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
 
 
@@ -6095,4 +6099,5 @@ class SegmentSum(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SegmentSum"""
+        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
