@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """csr_ops"""
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 
 
 class CSRReduceSum(PrimitiveWithInfer):
@@ -350,3 +350,65 @@ class CSRDiv(PrimitiveWithInfer):
         """Initialize CSRDiv"""
         self.init_prim_io_names(inputs=['indptr', 'indices', 'values', 'dense_shape', 'dense_tensor'],
                                 outputs=['output'])
+
+class SparseMatrixAdd(Primitive):
+    """
+    Addition of two CSR Tensors : C = alpha * A + beta * B
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **a_indptr** (Tensor) - A Tensor.
+        - **a_indices** (Tensor) - A Tensor.
+        - **a_values** (Tensor) - A Tensor.
+        - **b_indptr** (Tensor) - A Tensor.
+        - **b_indices** (Tensor) - A Tensor.
+        - **b_values** (Tensor) - A Tensor.
+        - **alpha** (Tensor) - A Tensor.
+        - **beta** (Tensor) - A Tensor.
+
+    Outputs:
+        - **c_indptr** (Tensor) - A Tensor. Same type as `a_indptr`.
+        - **c_indices** (Tensor) - A Tensor. Same type as `a_indices`.
+        - **c_values** (Tensor) - A Tensor. Same type as `a_values`.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations import _csr_ops
+        >>> class Net(nn.Cell):
+        ...     def __init__(self, csra_shape, csrb_shape):
+        ...         super(Net, self).__init__()
+        ...         self.op = _csr_ops.SparseMatrixAdd(csra_shape, csrab_shape)
+        ...
+        ...     def construct(self, a_indptr, a_indices, a_values, b_indptr, b_indices, b_values, alpha, beta):
+        ...         return self.op(a_indptr, a_indices, a_values, b_indptr, b_indices, b_values, alpha, beta)
+        >>> a_indptr = Tensor([0, 1, 2])
+        >>> a_indices = Tensor([0, 1])
+        >>> a_values = Tensor([1, 2], dtype=mstype.float32)
+        >>> shape = (2, 6)
+        >>> b_indptr = Tensor([0, 1, 2])
+        >>> b_indices = Tensor([0, 1])
+        >>> b_values = Tensor([1, 2], dtype=mstype.float32)
+        >>> alpha = Tensor(1, mstype.float32)
+        >>> beta = Tensor(1, mstype.float32)
+        >>> out = Net(shape, shape)(a_indptr, a_indices, a_values, b_indptr, b_indices, b_values, alpha, beta)
+        >>> print(out)
+        (Tensor(shape=[3], dtype=Int64, values = [0, 1, 2]),
+         Tensor(shape=[2], dtype=Int64, values = [0, 1]),
+         Tensor(shape=[2], dtype=Float32, values = [2.0, 4.0]))
+    """
+    @prim_attr_register
+    def __init__(self, csra_shape, csrb_shape):
+        '''Init for SparseMatrixAdd'''
+        if csra_shape != csrb_shape:
+            raise ValueError(f'{self.name} A shape and B shape should be same, ',
+                             f'but got A = {csra_shape} and B = {csrb_shape}.')
+        self.add_prim_attr("dense_shape", csra_shape)
+        self.init_prim_io_names(inputs=['a_indptr', 'a_indices', 'a_values',
+                                        'b_indptr', 'b_indices', 'b_values', 'alpha', 'beta'],
+                                outputs=['c_indptr', 'c_indices', 'c_values'])

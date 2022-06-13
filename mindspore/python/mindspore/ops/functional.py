@@ -912,6 +912,13 @@ def make_sparse_tensor(indices, values, dense_shape):
     return make_coo_tensor(indices, values, dense_shape)
 
 
+def sparse_matrix_add(csr_a, csr_b, alpha, beta):
+    '''SparseMatrixAdd'''
+    sparse_matrix_add_op = _csr_ops.SparseMatrixAdd(csr_a.shape, csr_b.shape)
+    return sparse_matrix_add_op(csr_a.indptr, csr_a.indices, csr_a.values,
+                                csr_b.indptr, csr_b.indices, csr_b.values, alpha, beta)
+
+
 make_csr_tensor = Primitive('MakeCSRTensor')
 csr_tensor_get_values = Primitive('CSRTensorGetValues')
 csr_tensor_get_indices = Primitive('CSRTensorGetIndices')
