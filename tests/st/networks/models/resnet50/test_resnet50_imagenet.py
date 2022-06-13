@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,13 +17,11 @@
 
 import os
 import time
-from multiprocessing import Process, Queue
-import pytest
 import numpy as np
 
 from mindspore import context
 from mindspore.common.tensor import Tensor
-from mindspore.communication.management import init
+import mindspore.communication.management as D
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 from mindspore.train.callback import Callback
@@ -39,9 +37,8 @@ from tests.st.networks.models.resnet50.src.metric import DistAccuracy, ClassifyC
 from tests.st.networks.models.resnet50.src.CrossEntropySmooth import CrossEntropySmooth
 
 
-MINDSPORE_HCCL_CONFIG_PATH = "/home/workspace/mindspore_config/hccl/rank_table_8p.json"
-dataset_path = "/home/workspace/mindspore_dataset/imagenet/imagenet_original/train"
-eval_path = "/home/workspace/mindspore_dataset/imagenet/imagenet_original/val"
+DATASET_PATH = "/home/workspace/mindspore_dataset/imagenet/imagenet_original/train"
+EVAL_PATH = "/home/workspace/mindspore_dataset/imagenet/imagenet_original/val"
 
 np.random.seed(1)
 ds.config.set_seed(1)
@@ -56,6 +53,8 @@ class LossGet(Callback):
         self._per_print_times = per_print_times
         self._loss = 0.0
         self.data_size = data_size
+        self.epoch_time = None
+        self._per_step_mseconds = None
 
     def step_end(self, run_context):
         cb_params = run_context.original_args()
@@ -90,21 +89,22 @@ class LossGet(Callback):
         return self._per_step_mseconds
 
 
-def train_process(q, device_id, epoch_size, device_num, enable_hccl):
-    os.system("mkdir " + str(device_id))
-    os.chdir(str(device_id))
+def test_resnet_imagenet_8p_mpi():
+    """
+    Feature: Resnet50 network.
+    Description: Train and evaluate resnet50 network on imagenet dataset with mpi.
+    Expectation: accuracy > 0.1, time cost < 26.
+    """
+    epoch_size = 2
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    context.set_context(device_id=device_id)
-    os.environ['MINDSPORE_HCCL_CONFIG_PATH'] = MINDSPORE_HCCL_CONFIG_PATH
-    os.environ['RANK_ID'] = str(device_id)
-    os.environ['RANK_SIZE'] = str(device_num)
-    if enable_hccl:
-        context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          gradients_mean=True, all_reduce_fusion_config=[107, 160])
-        init()
+    context.set_context(enable_graph_kernel=False)
+    context.reset_auto_parallel_context()
+    context.reset_ps_context()
+    context.set_auto_parallel_context(device_num=8, parallel_mode=ParallelMode.DATA_PARALLEL,
+                                      gradients_mean=True, all_reduce_fusion_config=[107, 160])
+    D.init()
 
     # network
-
     net = resnet50(class_num=config.class_num)
 
     # evaluation network
@@ -118,7 +118,7 @@ def train_process(q, device_id, epoch_size, device_num, enable_hccl):
                               num_classes=config.class_num)
 
     # train dataset
-    dataset = create_dataset(dataset_path=dataset_path, do_train=True,
+    dataset = create_dataset(dataset_path=DATASET_PATH, do_train=True,
                              repeat_num=1, batch_size=config.batch_size)
 
     step_size = dataset.get_dataset_size()
@@ -126,7 +126,7 @@ def train_process(q, device_id, epoch_size, device_num, enable_hccl):
     dataset.__loop_size__ = step_size * eval_interval
 
     # evaluation dataset
-    eval_dataset = create_dataset(dataset_path=eval_path, do_train=False,
+    eval_dataset = create_dataset(dataset_path=EVAL_PATH, do_train=False,
                                   repeat_num=1, batch_size=config.eval_batch_size)
 
     # loss scale
@@ -163,84 +163,19 @@ def train_process(q, device_id, epoch_size, device_num, enable_hccl):
     # model
     model = Model(net, loss_fn=loss, optimizer=opt,
                   loss_scale_manager=loss_scale, amp_level="O2", keep_batchnorm_fp32=False,
-                  metrics={'acc': DistAccuracy(batch_size=config.eval_batch_size, device_num=device_num)},
+                  metrics={'acc': DistAccuracy(batch_size=config.eval_batch_size, device_num=8)},
                   eval_network=dist_eval_network)
 
     # callbacks
     loss_cb = LossGet(1, step_size)
 
     # train and eval
-    print("run_start", device_id)
     acc = 0.0
     time_cost = 0.0
-    for epoch_idx in range(0, int(epoch_size / eval_interval)):
+    for _ in range(0, int(epoch_size / eval_interval)):
         model.train(1, dataset, callbacks=loss_cb)
-        eval_start = time.time()
         output = model.eval(eval_dataset)
-        eval_cost = (time.time() - eval_start) * 1000
-        acc = float(output["acc"])
+        acc = float(output.get('acc', 0.0))
         time_cost = loss_cb.get_per_step_time()
-        loss = loss_cb.get_loss()
-        print("the {} epoch's resnet result:\n "
-              "device{}, training loss {}, acc {}, "
-              "training per step cost {:.2f} ms, eval cost {:.2f} ms, total_cost {:.2f} ms".format(
-                  epoch_idx, device_id, loss, acc, time_cost, eval_cost, time_cost * step_size + eval_cost))
-    q.put({'acc': acc, 'cost': time_cost})
-
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
-def test_resnet_imagenet_8p():
-    """
-    Feature: Resnet50 network.
-    Description: Train and evaluate resnet50 network on imagenet dataset.
-    Expectation: accuracy > 0.1, time cost < 26.
-    """
-    context.set_context(enable_graph_kernel=False, enable_sparse=False)
-    context.reset_auto_parallel_context()
-    context.reset_ps_context()
-
-    q = Queue()
-    device_num = 8
-    epoch_size = 2
-    enable_hccl = True
-    process = []
-    for i in range(device_num):
-        device_id = i
-        process.append(Process(target=train_process,
-                               args=(q, device_id, epoch_size, device_num, enable_hccl)))
-
-    cpu_count = os.cpu_count()
-    each_cpu_count = cpu_count // device_num
-    for i in range(device_num):
-        process[i].start()
-        if each_cpu_count > 1:
-            cpu_start = each_cpu_count * i
-            cpu_end = each_cpu_count * (i + 1)
-            process_cpu = [x for x in range(cpu_start, cpu_end)]
-            pid1 = process[i].pid
-            os.sched_setaffinity(pid1, set(process_cpu))
-
-    print("Waiting for all subprocesses done...")
-
-    for i in range(device_num):
-        process[i].join()
-
-    # resnet
-    acc = 0.0
-    cost = 0.0
-    for i in range(device_num):
-        assert not q.empty()
-        output = q.get()
-        acc += output['acc']
-        cost += output['cost']
-    acc = acc / device_num
-    cost = cost / device_num
-
-    for i in range(device_num):
-        os.system("rm -rf " + str(i))
-    print("End training...")
     assert acc > 0.1
-    assert cost < 26
+    assert time_cost < 26

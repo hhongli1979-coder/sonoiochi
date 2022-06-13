@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -31,11 +31,13 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.nn.optim import thor
 from mindspore.train.model import Model
 from mindspore.train.train_thor import ConvertModelUtils
-import mindspore.dataset.transforms.c_transforms as C
+import mindspore.dataset.transforms as C
 
-from tests.models.official.nlp.bert.src.bert_for_pre_training import BertNetworkWithLoss, BertTrainOneStepCell
-from tests.models.official.nlp.bert.src.utils import get_bert_thor_lr, get_bert_thor_damping
-from tests.models.official.nlp.bert.src.bert_model import BertConfig
+from tests.st.networks.models.bert.bert_performance.src.bert_for_pre_training import BertNetworkWithLoss, \
+    BertTrainOneStepCell
+
+from tests.st.networks.models.bert.bert_performance.src.utils import get_bert_thor_lr, get_bert_thor_damping
+from tests.st.networks.models.bert.bert_performance.src.bert_model import BertConfig
 
 MINDSPORE_HCCL_CONFIG_PATH = "/home/workspace/mindspore_config/hccl/rank_table_8p.json"
 DATASET_PATH = "/home/workspace/mindspore_dataset/bert/thor/en-wiki-512_test_first1wan"
