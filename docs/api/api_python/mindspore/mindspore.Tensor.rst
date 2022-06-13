@@ -968,7 +968,6 @@ mindspore.Tensor
         **异常：**
 
         - **TypeError** - `paddings` 不是tuple。
-        - **TypeError** - `input_x` 不是Tensor。
         - **ValueError** - `paddings` 的shape不是 :math:`(N, 2)` 。
         - **ValueError** - `paddings` 的大小不等于2 * len(当前Tensor)。
         - **ValueError** - 计算出来的输出Tensor的shape里存在0或负数。
