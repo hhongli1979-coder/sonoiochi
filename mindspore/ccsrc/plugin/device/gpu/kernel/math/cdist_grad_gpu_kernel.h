@@ -23,7 +23,7 @@
 #include <algorithm>
 #include <functional>
 #include <map>
-#include "mindspore/core/ops/cdist_grad.h"
+#include "mindspore/core/ops/grad/cdist_grad.h"
 #include "abstract/utils.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
@@ -97,11 +97,11 @@ class CdistGradGpuKernelMod : public NativeGpuKernelMod {
 
   size_t unit_size_{1};
   size_t input_elements_;
-  CdistFunc kernel_func_{};
+  CdistGradFunc kernel_func_{};
   bool is_null_input_{false};
   void *cuda_stream_{nullptr};
   std::optional<bool> is_input_dynamic_shape_ = {};
-  static std::vector<std::pair<KernelAttr, CdistFunc>> func_list_;
+  static std::vector<std::pair<KernelAttr, CdistGradFunc>> func_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

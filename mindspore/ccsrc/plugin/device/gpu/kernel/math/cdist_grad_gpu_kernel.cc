@@ -22,7 +22,7 @@ namespace mindspore {
 namespace kernel {
 bool CdistGradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                             const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr_ = std::dynamic_pointer_cast<ops::Cdist>(base_operator);
+  auto kernel_ptr_ = std::dynamic_pointer_cast<ops::CdistGrad>(base_operator);
   kernel_name_ = kernel_ptr_->name();
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
@@ -74,6 +74,7 @@ int CdistGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   }
   std::vector<int64_t> in_shape0 = inputs[1]->GetShapeVector();
   std::vector<int64_t> in_shape1 = inputs[2]->GetShapeVector();
+  std::vector<int64_t> output_shape = outputs[0]->GetShapeVector();
   auto in_shape_size = in_shape0.size();
   out_size_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
   if (in_shape1.size() != in_shape_size || in_shape_size < 2) {
@@ -105,7 +106,7 @@ bool CdistGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, 
   T *t1_start_ = GetDeviceAddress<T>(inputs, 1);
   T *t2_start_ = GetDeviceAddress<T>(inputs, 2);
   T *res_start_ = GetDeviceAddress<T>(outputs, 0);
-  memset(res_start, 0, batch_ * r0_ * r1_ * sizeof(T));
+  memset(res_start_, 0, batch_ * r0_ * r1_ * sizeof(T));
   if (p_ == 0.0) {
     return true;
   }
@@ -115,7 +116,7 @@ bool CdistGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, 
   return true;
 }
 
-std::vector<std::pair<KernelAttr, CdistGradGpuKernelMod::CdistFunc>> CdistGradGpuKernelMod::func_list_ = {
+std::vector<std::pair<KernelAttr, CdistGradGpuKernelMod::CdistGradFunc>> CdistGradGpuKernelMod::func_list_ = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
    &CdistGradGpuKernelMod::LaunchKernel<half>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
