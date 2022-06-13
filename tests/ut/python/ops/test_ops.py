@@ -3598,6 +3598,14 @@ test_case_other_ops = [
                         Tensor(np.random.randint(0, 4, size=(4)).astype(np.int32))
                         ],
         'skip': ['backward']}),
+    ('CropAndResizeGradImage', {
+        'block': P.CropAndResizeGradImage(mstype.float32),
+        'desc_inputs': [Tensor(np.random.uniform(0, 10, size=(2, 5, 5, 2)).astype(np.float32)),
+                        Tensor(np.random.uniform(0, 1, size=(2, 4)).astype(np.float32)),
+                        Tensor(np.random.randint(0, 2, size=(2)).astype(np.int32)),
+                        Tensor(np.array([2, 10, 10, 2]).astype(np.int32))
+                        ],
+        'skip': ['backward']}),
     ('PSROIPooling', {
         'block': PSROIPooling(1.0/16, 7, 3),
         'desc_inputs': [Tensor(np.random.randint(0, 255, size=(4, 3 * 7 * 7, 80, 48)).astype(np.float32)),

@@ -57,7 +57,7 @@ from .control_ops import GeSwitch, Merge
 from .custom_ops import (Custom)
 from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSummary,
                         TensorSummary, HistogramSummary, Print, Assert)
-from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB)
+from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB, CropAndResizeGradImage)
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay, FusedAdaFactor,
                         FusedAdaFactorWithGlobalNorm)
@@ -136,6 +136,7 @@ __all__ = [
     'Sort',
     'EditDistance',
     'CropAndResize',
+    'CropAndResizeGradImage',
     'Add',
     'TensorAdd',
     'Argmax',
