@@ -29,7 +29,7 @@
 namespace mindspore::lite {
 class MindrtExecutor : public Executor {
  public:
-  explicit MindrtExecutor(std::unordered_map<Tensor *, Tensor *> *output_map) : output_tensor_map_(output_map) {}
+  explicit MindrtExecutor(std::unordered_map<Tensor *, Tensor *> *output_map) : Executor(output_map) {}
   virtual ~MindrtExecutor() { MindrtTerminate(op_actors_); }
 
   int Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
@@ -42,17 +42,12 @@ class MindrtExecutor : public Executor {
   int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
              const std::vector<std::vector<int>> &dims) override;
 
- private:
-  void TransferGraphOutput();
-  void FreeOutputTensor();
-
  protected:
   int PrepareInputData(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs);
   int PrepareOutputData(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &outputs);
   std::vector<std::shared_ptr<LiteOpActor>> op_actors_;
   std::vector<OpDataPtr<Tensor>> input_data_;
   std::vector<OpDataPtr<Tensor>> output_data_;
-  std::unordered_map<Tensor *, Tensor *> *output_tensor_map_;
 };
 
 }  // namespace mindspore::lite
