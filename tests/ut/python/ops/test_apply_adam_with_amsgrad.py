@@ -14,6 +14,7 @@
 # ============================================================================
 """ test apply_adam_with_amsgrad """
 import math
+import pytest
 import numpy as np
 
 import mindspore.nn as nn
@@ -56,46 +57,40 @@ class ApplyAdamWithAmsgradNet(nn.Cell):
 rtol = 1e-6
 atol = 1e-6
 
-context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-print("GRAPH GPU")
-net = ApplyAdamWithAmsgradNet()
-gradient = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
-output = net(Tensor(0.9, mstype.float32), Tensor(0.999, mstype.float32), Tensor(0.01, mstype.float32), gradient)
-np.testing.assert_allclose(net.var.asnumpy(), expect_var, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.m.asnumpy(), expect_m, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.v.asnumpy(), expect_v, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.vhat.asnumpy(), expect_vhat, rtol=rtol, atol=atol)
-print("PASS")
 
-context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
-print("PYNATIVE GPU")
-net = ApplyAdamWithAmsgradNet()
-gradient = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
-output = net(Tensor(0.9, mstype.float32), Tensor(0.999, mstype.float32), Tensor(0.01, mstype.float32), gradient)
-np.testing.assert_allclose(net.var.asnumpy(), expect_var, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.m.asnumpy(), expect_m, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.v.asnumpy(), expect_v, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.vhat.asnumpy(), expect_vhat, rtol=rtol, atol=atol)
-print("PASS")
+def test_apply_adam_with_amsgrad():
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    net = ApplyAdamWithAmsgradNet()
+    gradient = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
+    output = net(Tensor(0.9, mstype.float32), Tensor(0.999, mstype.float32), Tensor(0.01, mstype.float32), gradient)
+    np.testing.assert_allclose(net.var.asnumpy(), expect_var, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.m.asnumpy(), expect_m, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.v.asnumpy(), expect_v, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.vhat.asnumpy(), expect_vhat, rtol=rtol, atol=atol)
 
-context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-print("GRAPH CPU")
-net = ApplyAdamWithAmsgradNet()
-gradient = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
-output = net(Tensor(0.9, mstype.float32), Tensor(0.999, mstype.float32), Tensor(0.01, mstype.float32), gradient)
-np.testing.assert_allclose(net.var.asnumpy(), expect_var, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.m.asnumpy(), expect_m, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.v.asnumpy(), expect_v, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.vhat.asnumpy(), expect_vhat, rtol=rtol, atol=atol)
-print("PASS")
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    net = ApplyAdamWithAmsgradNet()
+    gradient = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
+    output = net(Tensor(0.9, mstype.float32), Tensor(0.999, mstype.float32), Tensor(0.01, mstype.float32), gradient)
+    np.testing.assert_allclose(net.var.asnumpy(), expect_var, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.m.asnumpy(), expect_m, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.v.asnumpy(), expect_v, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.vhat.asnumpy(), expect_vhat, rtol=rtol, atol=atol)
 
-context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
-print("PYNATIVE CPU")
-net = ApplyAdamWithAmsgradNet()
-gradient = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
-output = net(Tensor(0.9, mstype.float32), Tensor(0.999, mstype.float32), Tensor(0.01, mstype.float32), gradient)
-np.testing.assert_allclose(net.var.asnumpy(), expect_var, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.m.asnumpy(), expect_m, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.v.asnumpy(), expect_v, rtol=rtol, atol=atol)
-np.testing.assert_allclose(net.vhat.asnumpy(), expect_vhat, rtol=rtol, atol=atol)
-print("PASS")
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    net = ApplyAdamWithAmsgradNet()
+    gradient = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
+    output = net(Tensor(0.9, mstype.float32), Tensor(0.999, mstype.float32), Tensor(0.01, mstype.float32), gradient)
+    np.testing.assert_allclose(net.var.asnumpy(), expect_var, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.m.asnumpy(), expect_m, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.v.asnumpy(), expect_v, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.vhat.asnumpy(), expect_vhat, rtol=rtol, atol=atol)
+
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    net = ApplyAdamWithAmsgradNet()
+    gradient = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
+    output = net(Tensor(0.9, mstype.float32), Tensor(0.999, mstype.float32), Tensor(0.01, mstype.float32), gradient)
+    np.testing.assert_allclose(net.var.asnumpy(), expect_var, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.m.asnumpy(), expect_m, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.v.asnumpy(), expect_v, rtol=rtol, atol=atol)
+    np.testing.assert_allclose(net.vhat.asnumpy(), expect_vhat, rtol=rtol, atol=atol)

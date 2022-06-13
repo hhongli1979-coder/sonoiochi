@@ -17,25 +17,25 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/apply_adam_with_amsgrad_impl.cuh"
 #include "include/cuda_fp16.h"
 
-template <typename T>
-__device__ __forceinline__ T Max(T x, T y) {
-  return static_cast<T>(x > y ? x : y);
-}
+// template <typename T>
+// __device__ __forceinline__ T Max(T x, T y) {
+//   return static_cast<T>(x > y ? x : y);
+// }
 
-template <>
-__device__ __forceinline__ half Max(half x, half y) {
-  return __float2half(__half2float(x) > __half2float(y) ? __half2float(x) : __half2float(y));
-}
+// template <>
+// __device__ __forceinline__ half Max(half x, half y) {
+//   return __float2half(__half2float(x) > __half2float(y) ? __half2float(x) : __half2float(y));
+// }
 
-template <typename T>
-__device__ __forceinline__ T SqrtFunc(T x) {
-  return sqrt(x);
-}
+// template <typename T>
+// __device__ __forceinline__ T SqrtFunc(T x) {
+//   return sqrt(x);
+// }
 
-template <>
-__device__ __forceinline__ half SqrtFunc(half x) {
-  return __float2half(sqrt(__half2float(x)));
-}
+// template <>
+// __device__ __forceinline__ half SqrtFunc(half x) {
+//   return __float2half(sqrt(__half2float(x)));
+// }
 
 template <typename T>
 __global__ void ApplyAdamWithAmsgradKernel(const size_t size,
@@ -52,13 +52,13 @@ __global__ void ApplyAdamWithAmsgradKernel(const size_t size,
                                    const float epsilon) {
 
   const T one = static_cast<T>(1.0);
-  const T new_learning_rate = lr[0] * SqrtFunc(one - beta2_power[0]) / (one - beta1_power[0]);
+  const T new_learning_rate = lr[0] * sqrt(one - beta2_power[0]) / (one - beta1_power[0]);
 
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     m[i] += (grad[i] - m[i]) * (one - beta1);
     v[i] += (grad[i] * grad[i] - v[i]) * (one - beta2);
-    vhat[i] = Max(vhat[i], v[i]);
-    var[i] -= new_learning_rate * m[i] / (SqrtFunc(vhat[i]) + epsilon);
+    vhat[i] = static_cast<T>(vhat[i] > v[i] ? vhat[i] : v[i]);
+    var[i] -= new_learning_rate * m[i] / (sqrt(vhat[i]) + epsilon);
   }
 }
 
@@ -76,13 +76,13 @@ __global__ void ApplyAdamWithAmsgradKernel(const size_t size,
                                    const float beta2,
                                    const float epsilon) {
   const float one = static_cast<float>(1.0);
-  const float new_learning_rate = __half2float(lr[0]) * SqrtFunc(one - __half2float(beta2_power[0])) / (one - __half2float(beta1_power[0]));
+  const float new_learning_rate = __half2float(lr[0]) * sqrt(one - __half2float(beta2_power[0])) / (one - __half2float(beta1_power[0]));
 
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     m[i] += (__half2float(grad[i]) - __half2float(m[i])) * (one - beta1);
     v[i] += (__half2float(grad[i]) * __half2float(grad[i]) - __half2float(v[i])) * (one - beta2);
-    vhat[i] = Max(vhat[i], v[i]);
-    var[i] -= __float2half(new_learning_rate) * m[i] / (SqrtFunc(vhat[i]) + __float2half(epsilon));
+    vhat[i] = __float2half(__half2float(vhat[i]) > __half2float(v[i]) ? __half2float(vhat[i]) : __half2float(v[i]));
+    var[i] -= __float2half(new_learning_rate) * m[i] / (__float2half(sqrt(__half2float(vhat[i]))) + __float2half(epsilon));
   }
 }
 
