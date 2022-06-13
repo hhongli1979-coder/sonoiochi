@@ -186,6 +186,7 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
     if use_amsgrad:
         raise Exception("""Adam with amsgrad is currently not supported when the gradients are sparse!
                         Please set use_amsgrad=False for sparse gradients.""")
+                        
     success = True
     indices = gradient.indices
     values = gradient.values
