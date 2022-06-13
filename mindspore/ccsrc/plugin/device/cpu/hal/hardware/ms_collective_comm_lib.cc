@@ -146,7 +146,8 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
   }
 
   // Create the group info which contains the unique id and send it to the meta server.
-  std::string group_info_key = kGroupInfoPrefix + group_name;
+  std::string role_prefix = cgn_->role() + "_";
+  std::string group_info_key = role_prefix + kGroupInfoPrefix + group_name;
   if (!cgn_->PutMetadata(group_info_key, root_info, root_info_size)) {
     MS_LOG(ERROR) << "Failed to send unique id to meta server.";
     return false;
@@ -177,7 +178,10 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
     return false;
   }
 
-  auto ret = memcpy_s(root_info, root_info_size, resp_msg.unique_id().data(), resp_msg.unique_id().length());
+  std::string role_prefix = cgn_->role() + "_";
+  std::string group_info_key = role_prefix + kGroupInfoPrefix + group_name;
+  auto unique_id = cgn_->GetMetadata(group_info_key);
+  auto ret = memcpy_s(root_info, root_info_size, unique_id.data(), unique_id.length());
   if (ret != EOK) {
     MS_LOG(WARNING) << "The memcpy_s error, errorno(" << ret << ")";
     return false;
