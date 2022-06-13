@@ -209,6 +209,11 @@ class ActorDispatcher {
   }
 
   static bool get_is_memory_allocation_sync() { return is_memory_allocation_sync_; }
+  static bool get_is_memory_free_sync() { return is_memory_free_sync_; }
+  static void is_memory_allocation_sync(bool is_memory_allocation_sync) {
+    is_memory_allocation_sync_ = is_memory_allocation_sync;
+  }
+  static void is_is_memory_free_sync(bool is_memory_free_sync) { is_memory_free_sync_ = is_memory_free_sync; }
 
   // The first five executions are for warm-up, the next five executions are statistics of multi thread execution time,
   // and the next next five executions are statistics of single thread execution time. The first 30 step which do search
@@ -233,6 +238,7 @@ class ActorDispatcher {
   // Decide whether alloc and free memory synchronously.
   // The memory manager actor will not send and recv message if true.
   static bool is_memory_allocation_sync_;
+  static bool is_memory_free_sync_;
 };
 
 void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num);
