@@ -25,6 +25,7 @@ namespace mindspore {
 namespace runtime {
 bool ActorDispatcher::is_multi_thread_execution_ = true;
 bool ActorDispatcher::is_memory_allocation_sync_ = true;
+bool ActorDispatcher::is_memory_free_sync_ = true;
 
 namespace {
 void FreeValueNodeMemory(const std::vector<std::weak_ptr<ValueNode>> &held_by_nodes, DeviceTensor *device_tensor) {
