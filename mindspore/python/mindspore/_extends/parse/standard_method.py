@@ -1361,6 +1361,18 @@ def one_hot(self, depth, on_value, off_value, axis=-1):
     return P.OneHot(axis)(self, depth, on_value, off_value)
 
 
+def gather_elements(x, dim, index):
+    r"""
+    Gathers values along an axis specified by dim.
+
+    Refer to :func:`mindspore.ops.gather_d` for more detail.
+    """
+    check_value_type('x', x, (Tensor,), 'Tensor.gather_elements')
+    check_value_type('dim', dim, (int,), 'Tensor.gather_elements')
+    check_value_type('index', index, (Tensor,), 'Tensor.gather_elements')
+    return F.gather_elements(x, dim, index)
+
+
 def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
     """
     Return sum of array elements over a given axis.
@@ -1495,6 +1507,13 @@ def repeat(x, repeats, axis=None):
         if rep != 0:
             repeated_subs.append(repeat_elements(sub, rep, axis))
     return P.Concat(axis)(repeated_subs)
+
+
+def celu(x, alpha=1.0):
+    r"""
+    Apply the Hard Shrink function for a tensor. Calculates the output according to the input elements.
+    """
+    return P.CeLU(alpha)(x)
 
 
 def hardshrink(x, lambd=0.5):
@@ -1716,6 +1735,22 @@ def narrow(x, axis, start, length):
     The dimension axis is input from start to start + length.
     """
     return F.narrow(x, axis, start, length)
+
+
+def to_csr(x):
+    """
+    Convert a Tensor to CSRTensor.
+    Please refer to tensor.py Tensor::to_csr(self) for more details.
+    """
+    return F.dense_to_sparse_csr(x)
+
+
+def to_coo(x):
+    """
+    Convert a Tensor to COOTensor.
+    Please refer to tensor.py Tensor::to_coo(self) for more details.
+    """
+    return F.dense_to_sparse_coo(x)
 
 
 @constexpr
@@ -2041,7 +2076,7 @@ def or_(x, y):
 
 def matmul(x, y):
     """Implementation of `matmul` (`@`)."""
-    return x.__matmul__(y)
+    return F.matmul(x, y)
 
 
 def float_bool(x):

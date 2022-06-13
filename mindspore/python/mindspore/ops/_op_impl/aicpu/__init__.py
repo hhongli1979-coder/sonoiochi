@@ -102,6 +102,7 @@ from .select import _select_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
+from .mul import _mul_aicpu
 from .standard_normal import _standard_normal_aicpu
 from .gamma import _gamma_aicpu
 from .sub import _sub_aicpu
@@ -162,6 +163,7 @@ from .check_numerics import _check_numerics_aicpu
 from .cummax import _cummax_aicpu
 from .lcm import _lcm_aicpu
 from .round import _round_aicpu
+from .gcd import _gcd_aicpu
 from .truncated_normal import _truncated_normal_aicpu
 from .floor_div import _floor_div_aicpu
 from .non_deterministic_ints import _non_deterministic_ints_aicpu

@@ -116,6 +116,44 @@ softsign_ = P.Softsign()
 hardswish_ = P.HSwish()
 
 
+def celu(x, alpha=1.0):
+    r"""
+    Computes celu (Continuously differentiable exponential linear units) of input tensors element-wise.
+
+    .. math::
+
+        \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
+
+    It returns :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))` element-wise.
+
+    The picture about celu looks like this `celu <https://arxiv.org/abs/1704.07483>`_.
+
+    Args:
+        x (Tensor): The input of celu with data type of float16 or float32.
+        alpha (float): The :math:`\alpha` value for the Celu formulation. Default: 1.0
+
+    Returns:
+        Tensor, has the same data type and shape as the input.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Raises:
+        TypeError: If `alpha` is not a float.
+        ValueError: If `alpha` has the value of 0.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Examples:
+        >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
+        >>> output = ops.celu(x, alpha=1.0)
+        >>> print(output)
+        [-0.86466473 -0.63212055  1.          2.        ]
+    """
+    celu_op = P.CeLU(alpha)
+    return celu_op(x)
+
+
 def fast_gelu(x):
     r"""
     Fast Gaussian Error Linear Units activation function.
@@ -342,10 +380,12 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
 
     .. note::
         - This is an experimental interface that is subject to change or deletion.
-        - For Ascend platform, only supports cases when :math:`C_{in}` can be divisible by 8, `deformable_groups` is 1
-          and `offsets` value is float which needs to contain a decimal part. For example, these scenarios where the
-          shape of `x` is :math:`(N, 2, H_{in}, W_{in})`, `deformable_groups` is 2 or `offsets` is assigned with
-          "numpy.ones()" function are not supported.
+        - For Ascend platform, the following cases are not supported:
+            - :math:`C_{in}` cannot be divisible by 8, e.g. `x` is :math:`(N, 2, H_{in}, W_{in})`
+            - `deformable_groups` is 1, e.g. `deformable_groups` is 2
+            - `offsets` value is float which does not contain a decimal part, e.g. `offsets` is assigned with
+            "numpy.ones()"
+            - `kernel_size` is less than 2, e.g. `kernel_size` is (1, 1)
 
     Examples:
         >>> x = Tensor(np.ones((4, 3, 10, 10)), mstype.float32)
@@ -830,6 +870,7 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
 
 __all__ = [
     'adaptive_avgpool2d',
+    'celu',
     'deformable_conv2d',
     'fast_gelu',
     'hardshrink',

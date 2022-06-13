@@ -1095,9 +1095,6 @@ class Tensor(Tensor_):
         `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
         divided by the p-norm of the substensor and then multiplied by `maxnorm`.
 
-        Note:
-            The input must be a tensor.
-
         Args:
             p (float): P-norm.
             dim (int): The dimension that expected to get the slice-tensor.
@@ -1895,10 +1892,10 @@ class Tensor(Tensor_):
         perm = tuple(range(0, self.ndim))
         if axis2 + 1 < self.ndim:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
         else:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
         return tensor_operator_registry.get('transpose')()(self, new_perm)
 
@@ -3741,6 +3738,41 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('masked_select')(self, mask)
 
+    def gather_elements(self, dim, index):
+        """
+        Gathers values along an axis specified by dim.
+
+        Args:
+            dim (int): The axis along which to index. It must be int32 or int64.
+            index (Tensor): The indices of elements to gather. It can be one of the following data types:
+                int32, int64. The value range of each index element is [-x_rank[dim], x_rank[dim]).
+
+        Returns:
+            Tensor, has the same shape as index tensor and same data type as input tensor.
+
+        Raises:
+            TypeError: If dtype of `dim` or `index` is neither int32 nor int64.
+            ValueError: If length of shape of `x` is not equal to length of shape of `index`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.int32)
+            >>> index = Tensor(np.array([[0, 0], [1, 0]]), mindspore.int32)
+            >>> dim = 1
+            >>> output = x.gather_elements(dim, index)
+            >>> print(output)
+            [[1 1]
+             [4 3]]
+        """
+        self._init_check()
+        validator.check_value_type('index', index, (Tensor_,), 'Tensor.gather_elements')
+        return tensor_operator_registry.get('gather_elements')(self, dim, index)
+
     def nonzero(self):
         """
         Return a tensor of the positions of all non-zero values.
@@ -3810,6 +3842,45 @@ class Tensor(Tensor_):
 
         s, _, _ = svd_op(full_matrices, compute_uv)(self)
         return s
+
+    def celu(self, alpha=1.0):
+        r"""
+        Computes celu (Continuously differentiable exponential linear units) of input tensors element-wise.
+
+        The formula is defined as follows:
+
+        .. math::
+            \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
+
+        It returns :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))` element-wise.
+
+        The picture about celu looks like this `celu <https://arxiv.org/abs/1704.07483>`_.
+
+        Args:
+            alpha (float): The :math:`\alpha` value for the Celu formulation. Default: 1.0
+
+        Returns:
+            Tensor, has the same shape and data type as self.
+
+        Raises:
+            TypeError: If `alpha` is not a float.
+            ValueError: If `alpha` has the value of 0.
+            TypeError: If `x` is not a Tensor.
+            TypeError: If dtype of `x` is neither float16 nor float32.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
+            >>> print(x.celu())
+            [-0.86466473 -0.63212055  1.          2.        ]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('celu')(alpha)(self)
 
     def hardshrink(self, lambd=0.5):
         r"""
@@ -3893,6 +3964,67 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('soft_shrink')(lambd)(self)
+
+    def to_coo(self):
+        """
+        Convert a Tensor to COOTensor.
+
+        Note:
+            Only 2-D tensor is supported for now.
+
+        Returns:
+            COOTensor, a 2-D coo_tensor, containing:
+            indices: the positions of all non-zero values of the input.
+            values: the non-zero values of the dense tensor.
+            shape: the shape of the coo_tensor.
+
+        Raises:
+            ValueError: If input tensor is not 2-D.
+
+        Supported Platforms:
+            ``GPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1,  0], [-5, 0]]), mindspore.float32)
+            >>> output = x.to_coo()
+            >>> print(output)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('dense_to_sparse_coo')(self)
+
+    def to_csr(self):
+        """
+        Convert a Tensor to CSRTensor.
+
+        Note:
+            Only 2-D tensor is supported for now.
+
+        Returns:
+            CSRTensor, a 2-D csr_tensor, containing:
+            indptr: indicates the start and end point for `values` in each row.
+            indices: the column positions of all non-zero values of the input.
+            values: the non-zero values of the dense tensor.
+            shape: the shape of the csr_tensor.
+
+        Raises:
+            ValueError: If input tensor is not 2-D.
+
+        Supported Platforms:
+            ``GPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1,  0], [-5, 0]]), mindspore.float32)
+            >>> output = x.to_csr()
+            >>> print(output)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('dense_to_sparse_csr')(self)
 
     def unique_consecutive(self, return_idx=False, return_counts=False, axis=None):
         """
@@ -4485,6 +4617,15 @@ class CSRTensor(CSRTensor_):
     Constructs a sparse tensor in CSR (Compressed Sparse Row) format, with specified
     values indicated by `values` and row and column positions indicated by `indptr`
     and `indices`.
+
+    For example, if indptr is [0, 1, 2, 2], indices is [1, 2], values is [1., 2.], shape is
+    (3, 4), then the dense representation of the sparse tensor will be:
+
+    .. code-block::
+
+        [[0., 1., 0., 0.],
+         [0., 0., 2., 0.],
+         [0., 0., 0., 0.]]
 
     Note:
         This is an experimental feature and is subjected to change.

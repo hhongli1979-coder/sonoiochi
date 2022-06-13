@@ -277,6 +277,28 @@ mindspore.Tensor
         - **ValueError** - 如果当前Tensor的维度信息与输入参数 `input_y` 不相同。
         - **ValueError** - 如果当前Tensor或输入参数 `input_y` 不是2维或3维。
 
+    .. py:method:: celu(alpha=1.0)
+        
+        celu激活函数，按输入元素计算输出，公式定义如下：
+        
+        .. math::
+            \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
+            
+        **参数：**
+        
+        - **alpha** (float) - celu公式定义的阈值 :math:`\alpha` 。默认值：1.0。
+        
+        **返回：**
+        
+        Tensor，shape和数据类型与输入相同。
+        
+        **异常：**
+        
+        - **TypeError** - `alpha` 不是float。
+        - **ValueError** - `alpha` 的值为零。
+        - **TypeError** - `x` 不是tensor。
+        - **TypeError** - `x` 的dtype既不是float16也不是float32。
+
     .. py:method:: clip(xmin, xmax, dtype=None)
 
         裁剪Tensor中的值。
@@ -472,6 +494,39 @@ mindspore.Tensor
         **返回：**
 
         与输入的张量具有相同的数据类型的Tensor。
+    
+    .. py:method:: gather_elements(dim, index)
+
+        获取指定轴的元素。
+
+        对于三维Tensor，输出为：
+
+        .. code-block::
+
+            output[i][j][k] = x[index[i][j][k]][j][k]  # if dim == 0
+
+            output[i][j][k] = x[i][index[i][j][k]][k]  # if dim == 1
+
+            output[i][j][k] = x[i][j][index[i][j][k]]  # if dim == 2
+
+        `index` 与当前Tensor拥有一样的维度长度，且除 `dim` 维外其他维度一致。如果维度 `dim` 为i，当前Tensor是shape为 :math:`(z_0, z_1, ..., z_i, ..., z_{n-1})` 的n维Tensor，则 `index` 必须是shape为 :math:`(z_0, z_1, ..., y, ..., z_{n-1})` 的n维Tensor，其中 `y` 大于等于1。输出的shape与 `index` 相同。
+
+        **参数：**
+
+        - **dim** (int) - 获取元素的轴。数据类型为int32或int64。取值范围为[-x_rank, x_rank)。
+        - **index** (Tensor) - 获取收集元素的索引。支持的数据类型包括：int32，int64。每个索引元素的取值范围为[-x_rank[dim], x_rank[dim])。
+
+        **返回：**
+
+        Tensor，shape与 `index` 相同，即其shape为 :math:`(z_0, z_1, ..., y, ..., z_{n-1})`，数据类型与 `x` 相同。
+
+        **异常：**
+
+        - **TypeError** - `dim` 或 `index` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - `x` 和 `index` 的维度长度不一致。
+        - **ValueError** - `x` 和 `index` 除 `dim` 维外的维度不一致。
+        - **ValueError** - `dim` 的值不在合理范围内。
+
 
     .. py:method:: gather_nd(indices)
 
@@ -1129,8 +1184,7 @@ mindspore.Tensor
 
     .. py:method:: renorm(p, dim, maxnorm)
 
-        沿维度 `dim` 重新规范Tensor的子张量，并且每个子张量的p范数不超过给定的最大范数 `maxnorm` 。
-        如果子张量的p范数小于 `maxnorm` ，则当前子张量不需要修改；否则该子张量需要修改为对应位置的原值除以该子张量的p范数，然后再乘上 `maxnorm` 。
+        沿维度 `dim` 重新规范Tensor的子张量，并且每个子张量的p范数不超过给定的最大范数 `maxnorm` 。 如果子张量的p范数小于 `maxnorm` ，则当前子张量不需要修改；否则该子张量需要修改为对应位置的原值除以该子张量的p范数，然后再乘上 `maxnorm` 。
 
         **参数：**
 
@@ -1643,5 +1697,40 @@ mindspore.Tensor
         **返回：**
 
         Tensor，具有与入参 `shape` 相同的维度。
-    
 
+    .. py:method:: to_coo()
+
+        将一个Tensor稀疏化成一个COOTensor
+
+        .. note::
+            现在只支持2维Tensor。
+
+        **返回：**
+
+        返回一个2维的COOTensor，是原稠密Tensor的稀疏化表示。其中数据分别为：
+        - **indices** (Tensor) - 二维整数张量，其中N和ndims分别表示稀疏张量中 `values` 的数量和COOTensor维度的数量。
+        - **values** (Tensor) - 一维张量，用来给 `indices` 中的每个元素提供数值。
+        - **shape** (tuple(int)) - 整数元组，用来指定稀疏矩阵的稠密形状。目前只支持2维Tensor输入，所以 `shape` 长度只能为2。
+
+        **异常：**
+
+        - **ValueError** - `tensor` 不是2维Tensor。
+
+    .. py:method:: to_csr()
+
+        将一个Tensor稀疏化成一个CSRTensor
+
+        .. note::
+            现在只支持2维Tensor。
+
+        **返回：**
+
+        返回一个2维的CSRTensor，是原稠密Tensor的稀疏化表示。其中数据分别为：
+        - **indptr** (Tensor) - 一维整数张量，其中M等于 `shape[0] + 1` , 表示每行非零元素的在 `values` 中存储的起止位置。
+        - **indices** (Tensor) - 一维整数张量，其中N等于非零元素数量，表示每个元素的列索引值。
+        - **values** (Tensor) - 一维张量，用来表示索引对应的数值。
+        - **shape** (tuple(int)) - 整数元组，用来指定稀疏矩阵的稠密形状。目前只支持2维Tensor输入，所以 `shape` 长度只能为2。
+
+        **异常：**
+
+        - **ValueError** - `tensor` 不是2维Tensor。

@@ -57,6 +57,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.celu
     mindspore.ops.fast_gelu
     mindspore.ops.hardshrink
     mindspore.ops.hardswish
@@ -309,6 +310,7 @@ Array操作
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
+    mindspore.ops.gather_elements
     mindspore.ops.gather_nd
     mindspore.ops.masked_fill
     mindspore.ops.masked_select

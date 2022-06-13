@@ -179,6 +179,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
        {"__ms_iter__", std::string("array_iter")},                         // C.array_iter
        {"__ms_to_array__", prim::kPrimIdentity},                           // P.identity,
+       {"gather_elements", std::string("gather_elements")},                // P.GatherD
        {"item", std::string("item")},                                      // P.item,
        {"itemset", std::string("itemset")},                                // P.itemset,
        {"transpose", std::string("transpose")},                            // P.transpose
@@ -247,6 +248,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
        {"cdist", std::string("cdist")},                                    // P.cdist
+       {"celu", std::string("celu")},                                      // P.celu
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"hardswish", std::string("hardswish")},                            // P.HSwish
        {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink
@@ -258,6 +260,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"pdist", std::string("pdist")},                                    // F.pdist()
        {"adaptive_avgpool2d", std::string("adaptive_avgpool2d")},          // P.AdaptiveAvgPool2D
        {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
+       {"to_coo", std::string("to_coo")},                                  // dense_to_sparse_coo()
+       {"to_csr", std::string("to_csr")},                                  // dense_to_sparse_csr()
        {"col2im", std::string("col2im")},                                  // P.Col2Im
      }},
     {kObjectTypeRowTensorType,
