@@ -901,11 +901,11 @@ class TypeCast(TensorOperation):
         This operation supports running on Ascend or GPU platforms by Offload.
 
     Args:
-        data_type (mindspore.dtype or numpy.dtype): mindspore.dtype or numpy.dtype (e.g. :class:`numpy.float32`)
-        to be cast to.
+        data_type (Union[mindspore.dtype, numpy.dtype]): mindspore.dtype or numpy.dtype (e.g. :class:`numpy.float32`)
+            to be cast to.
 
     Raises:
-        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.ndarray`.
+        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.dtype`.
 
     Supported Platforms:
         ``CPU`` ``Ascend`` ``GPU``
@@ -942,6 +942,7 @@ class Unique(TensorOperation):
     Perform the unique operation on the input tensor, only support transform one column each time.
 
     Return 3 tensor: unique output tensor, index tensor, count tensor.
+
     - Output tensor contains all the unique elements of the input tensor
       in the same order that they occur in the input tensor.
     - Index tensor that contains the index of each element of the input tensor in the unique output tensor.

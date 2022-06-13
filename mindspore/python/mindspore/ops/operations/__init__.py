@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast, Im2Col, NewIm2Col,
                         LoadIm2Col, UpdateThorGradient, Cholesky, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
-from ._ms_hybrid import (ms_hybrid)
+from ._ms_kernel import (ms_kernel, ms_hybrid)
 from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unstack,
                         Diag, DiagPart, DType, ExpandDims, Eye,
                         Fill, Ones, Zeros, GatherNd, GatherV2, Gather, SparseGatherV2, InvertPermutation,
@@ -38,7 +38,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         SameTypeShape, ScatterAdd, ScatterSub, ScatterMul, ScatterDiv, ScatterMax, ScatterMin,
                         ScatterUpdate, ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select,
                         Shape, DynamicShape, TensorShape, Size, Slice, Split, SplitV, TransShape, ParallelConcat,
-                        Padding, UniqueWithPad, ScatterNdMin,
+                        Padding, UniqueWithPad, ScatterNdMin, ScatterNdMax,
                         ScatterNdAdd, ScatterNdSub, ScatterNdDiv, ScatterNonAliasingAdd, ReverseV2, Rint,
                         Squeeze, StridedSlice, Tile, EditDistance, Sort, Transpose, TupleToArray,
                         UnsortedSegmentMin, UnsortedSegmentMax,
@@ -342,6 +342,7 @@ __all__ = [
     'ScatterNdSub',
     'ScatterNdDiv',
     'ScatterNdMin',
+    'ScatterNdMax',
     'ScatterNonAliasingAdd',
     'ReverseV2',
     'Rint',
@@ -591,6 +592,7 @@ __sponge__ = [
 ]
 
 __custom__ = [
+    "ms_kernel",
     "ms_hybrid",
 ]
 

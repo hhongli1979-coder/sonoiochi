@@ -363,12 +363,20 @@ GraphCompilerInfo::~GraphCompilerInfo() {
 }
 
 namespace {
+bool IsNopNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  static mindspore::HashSet<std::string> nop_node_primitives = {
+    prim::kPrimReshape->name(), kExpandDimsOpName,  prim::kPrimSqueeze->name(),
+    prim::kPrimFlatten->name(), kFlattenGradOpName, prim::kPrimReformat->name()};
+  return nop_node_primitives.find(common::AnfAlgo::GetCNodeName(node)) != nop_node_primitives.end();
+}
 // Fetch the real input of the nop node recursively.
 AnfNodePtr FetchRealNodeByNopNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!common::AnfAlgo::IsNopNode(node)) {
+  if ((!node->isa<CNode>()) || (!IsNopNode(node))) {
     return node;
   }
+
   const auto &cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
@@ -406,6 +414,16 @@ void EliminateNodesFromGraph(CNode *node, const std::set<AnfNodePtr> &eliminate_
       // If input is an eliminate node, replace it by its real input.
       const auto &real_input = FetchRealNodeByNopNode(input);
       MS_EXCEPTION_IF_NULL(real_input);
+
+      // Since the output of previous node will be cached, the cache needs to be updated after eliminating the nopnode.
+      auto kernel_info = node->kernel_info();
+      if (kernel_info) {
+        auto runtime_cache = kernel_info->runtime_cache();
+        if (runtime_cache.runtime_cache().is_valid()) {
+          runtime_cache.runtime_cache().update_prev_node_output(
+            new_inputs.size() - 1, common::AnfAlgo::VisitKernelWithReturnType(real_input, 0));
+        }
+      }
       new_inputs.emplace_back(real_input);
     }
     const auto &cnode = input->cast<CNodePtr>();
@@ -414,7 +432,52 @@ void EliminateNodesFromGraph(CNode *node, const std::set<AnfNodePtr> &eliminate_
   }
   node->set_inputs(new_inputs);
 }
-}  // namespace
+
+// Check whether a cnode has a monad input.
+bool HasMonadInput(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &inputs = cnode->inputs();
+  for (const auto &input : inputs) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (HasAbstractMonad(input)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Collect all nopnodes which are input of kernel that not support multi-thread execute.
+std::set<CNodePtr> FetchNopNodeNotSupportEliminate(const KernelGraph *const graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  std::set<CNodePtr> invalid_nopnodes;
+
+  for (const auto &cnode : graph->execution_order()) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    // If target is not cpu, the total cnode in graph can skip.
+    auto target = GetCNodeTarget(cnode);
+    if (target != kCPUDevice) {
+      break;
+    }
+
+    // kernel not support multi-thread execute will be inited in launch kernel, so its input cannot be eliminated.
+    if (kOpNotSupportMultiThreadExecList.find(common::AnfAlgo::GetCNodeName(cnode)) !=
+        kOpNotSupportMultiThreadExecList.end()) {
+      const auto &inputs = cnode->inputs();
+      for (const auto &input : inputs) {
+        MS_EXCEPTION_IF_NULL(input);
+        const auto &input_with_index = common::AnfAlgo::VisitKernelWithReturnType(input, 0);
+        if ((input_with_index.first != nullptr) && (input_with_index.first->isa<CNode>()) &&
+            IsNopNode(input_with_index.first)) {
+          // Collect all of the nopnode inputs.
+          invalid_nopnodes.emplace(input->cast<CNodePtr>());
+          MS_LOG(INFO) << "Add invalid nopnode:" << input->DebugString()
+                       << " for node not support mulit-thread execute list.";
+        }
+      }
+    }
+  }
+  return invalid_nopnodes;
+}
 
 void EliminateNopNode(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -426,12 +489,15 @@ void EliminateNopNode(KernelGraph *graph) {
     return;
   }
 
+  // Invalid nopnode is those cannot be eliminated in some scene.
+  const auto &invalid_nopnodes = FetchNopNodeNotSupportEliminate(graph);
   const auto &graph_outputs = graph->graph_output_map();
   // Collect all the nopnodes that can be eliminated.
   for (const auto &cnode : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(cnode);
-    // Nopnode as graph output cannot be eliminated.
-    if ((!common::AnfAlgo::IsNopNode(cnode)) || (graph_outputs.find({cnode, 0}) != graph_outputs.end())) {
+    // Nopnode as graph output or has side effect cannot be eliminated.
+    if (!IsNopNode(cnode) || (graph_outputs.find({cnode, 0}) != graph_outputs.end()) || HasMonadInput(cnode) ||
+        (invalid_nopnodes.find(cnode) != invalid_nopnodes.end())) {
       new_execution_order.emplace_back(cnode);
       continue;
     }
@@ -445,6 +511,7 @@ void EliminateNopNode(KernelGraph *graph) {
   EliminateNodesFromGraph(graph->return_node().get(), nop_nodes, &checked_nodes);
   graph->set_execution_order(new_execution_order);
 }
+}  // namespace
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
                                     const DeviceContext *device_context, device::RunMode run_mode,
@@ -840,6 +907,12 @@ void GraphCompiler::RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef
                                        GraphOutputInfo *const graph_output_info) const {
   MS_EXCEPTION_IF_NULL(session_);
   session_->HandleOpOutputs(kernel, op_outputs, ref_count, op_output_map, graph_output_info);
+}
+
+void GraphCompiler::DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
+                                       device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(session_);
+  session_->DoAllReduceOnGrads(actor_info, outputs, device_context);
 }
 
 void GraphCompiler::AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor) {

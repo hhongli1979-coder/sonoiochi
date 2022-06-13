@@ -37,6 +37,7 @@ constexpr auto kSegmentMaxOpName = "SegmentMax";
 constexpr auto kSegmentMinOpName = "SegmentMin";
 constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kConcatOpName = "Concat";
+constexpr auto kListDiffOpName = "ListDiff";
 constexpr auto kUniqueOpName = "Unique";
 constexpr auto kUniqueConsecutiveOpName = "UniqueConsecutive";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
@@ -261,6 +262,7 @@ constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
 constexpr auto kGatherV2OpName = "Gather";
 constexpr auto kPaddingOpName = "Padding";
+constexpr auto kPoolingOpName = "Pooling";
 constexpr auto kAvgPoolOpName = "AvgPool";
 constexpr auto kAvgPoolGradOpName = "AvgPoolGrad";
 constexpr auto kAvgPool3DOpName = "AvgPool3D";
@@ -394,6 +396,7 @@ constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
 constexpr auto kAttrAsync = "async";
 constexpr auto kAttrOffload = "offload";
+constexpr auto kAttrOutIdx = "out_idx";
 constexpr auto kAttrVisited = "visited";
 constexpr auto kAttrReshapePaddingAxis = "reshape_padding_axis";
 constexpr auto kAttrShape = "shape";
@@ -480,6 +483,7 @@ constexpr auto kAttrSplitDim = "split_dim";
 constexpr auto kAttrNumSplit = "num_split";
 constexpr auto kAttrReduction = "reduction";
 constexpr auto kAttrOutputNum = "output_num";
+constexpr auto kAttrOutputSize = "output_size";
 constexpr auto kAttrSizeSplits = "size_splits";
 constexpr auto kAttrOutputDefault = "output_default";
 constexpr auto kAttrPrimitiveTarget = "primitive_target";
@@ -523,6 +527,10 @@ constexpr auto kAttrDilation = "dilation";
 constexpr auto kAttrPadMode = "pad_mode";
 constexpr auto kAttrPad = "pad";
 constexpr auto kAttrPadding = "padding";
+constexpr auto kAttrMode = "mode";
+constexpr auto kAttrWindow = "window";
+constexpr auto kAttrCeilMode = "ceil_mode";
+constexpr auto kAttrGlobalPooling = "global_pooling";
 constexpr auto kAttrNonTask = "non_task";
 constexpr auto kAttrIsGrad = "is_grad";
 constexpr auto kAttrRecompute = "recompute";
@@ -572,6 +580,7 @@ constexpr auto kAttrRecvSrcRanks = "recv_src_ranks";
 constexpr auto kAttrRecvSrcRoles = "recv_src_roles";
 constexpr auto kAttrInterProcessEdgeNames = "inter_process_edge_names";
 constexpr auto kAttrInterProcessEdgeLabel = "inter_process_edge_label";
+constexpr auto kAttrIsMuxRpcKernel = "is_mux_rpc_kernel";
 constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
 constexpr auto kAttrGroupRankIds = "group_rank_ids";
 constexpr auto kAttrReuseCommunication = "reuse_communication_node";
@@ -588,9 +597,9 @@ constexpr auto kAttrBlank = "blank";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";
-constexpr auto kFlagGraphCompiled = "graph_compiled";
 constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
+constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
@@ -826,6 +835,7 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kMaskedSelectOpName,
                                               kDynamicStitchOpName,
                                               kGetNextOpName,
+                                              kListDiffOpName,
                                               kNonMaxSuppressionV3OpName,
                                               kCoalesceOpName,
                                               kTruncatedNormal,
@@ -861,19 +871,6 @@ const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.
 using OutputInputRefMap = std::map<size_t, size_t>;
-
-static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
-  if (access(file_name.c_str(), F_OK) == -1) {
-    return;
-  }
-  try {
-    if (chmod(common::SafeCStr(file_name), mode) != 0) {
-      MS_LOG(WARNING) << "Change file `" << file_name << "` to mode " << std::oct << mode << " fail.";
-    }
-  } catch (std::exception &e) {
-    MS_LOG(WARNING) << "File `" << file_name << "` change mode failed! May be not exist.";
-  }
-}
 
 static inline uint64_t GetCurrentUSec() {
   struct timeval tv;

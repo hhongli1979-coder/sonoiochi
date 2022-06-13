@@ -67,6 +67,7 @@ from .squeeze import _squeeze_aicpu
 from .acos import _acos_aicpu
 from .acos_grad import _acos_grad_aicpu
 from .real_div import _real_div_aicpu
+from .expand import _expand_aicpu
 from .expand_dims import _expand_dims_aicpu
 from .range_v2 import _range_v2_aicpu
 from .randperm import _randperm_aicpu
@@ -96,11 +97,13 @@ from .rnnt_loss import _rnnt_loss_aicpu
 from .random_categorical import _random_categorical_aicpu
 from .cast import _cast_aicpu
 from .coalesce import _coalesce_aicpu
+from .list_diff import _list_diff_aicpu
 from .mirror_pad import _mirror_pad_aicpu
 from .select import _select_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
+from .mul import _mul_aicpu
 from .standard_normal import _standard_normal_aicpu
 from .gamma import _gamma_aicpu
 from .sub import _sub_aicpu
@@ -159,7 +162,9 @@ from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
 from .check_numerics import _check_numerics_aicpu
 from .cummax import _cummax_aicpu
+from .lcm import _lcm_aicpu
 from .round import _round_aicpu
+from .gcd import _gcd_aicpu
 from .truncated_normal import _truncated_normal_aicpu
 from .floor_div import _floor_div_aicpu
 from .non_deterministic_ints import _non_deterministic_ints_aicpu
@@ -200,3 +205,4 @@ from .segment_sum import _segment_sum_aicpu
 from .scatter_nd_max import _scatter_nd_max_aicpu
 from .conj import _conj_aicpu
 from .scatter_nd_min import _scatter_nd_min_aicpu
+from .cholesky import _cholesky_aicpu

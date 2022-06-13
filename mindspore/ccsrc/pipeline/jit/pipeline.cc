@@ -28,6 +28,7 @@
 
 #include "utils/hash_map.h"
 #include "pybind_api/pybind_patch.h"
+#include "pybind11/pybind11.h"
 #include "ir/param_info.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -1422,6 +1423,12 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   MS_EXCEPTION_IF_NULL(backend);
   // The data set graph compiling and running of mindRT.
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+#ifdef WITH_BACKEND
+    if (ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable()) {
+      ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
+    }
+#endif
+
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
@@ -1554,18 +1561,29 @@ uint32_t GetHcclRankSize() {
   return rank_size;
 }
 
-void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase) {
+void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
+                 const py::object encrypt, char *key) {
 #ifdef ENABLE_D
-  ExportDFGraph(file_name, phase);
+  ExportDFGraph(file_name, phase, encrypt, key);
 #else
   MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
 #endif
 }
 
-FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len,
-                        const std::string &dec_mode) {
-  MindIRLoader mindir_loader(false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode, false);
-  auto func_graph = mindir_loader.LoadMindIR(file_name);
+FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode,
+                        const py::object decrypt) {
+  FuncGraphPtr func_graph;
+  if (dec_mode == "Customized") {
+    py::bytes key_bytes(dec_key);
+    py::bytes model_stream = decrypt(file_name, key_bytes);
+    std::string model_string(model_stream);
+
+    MindIRLoader mindir_loader;
+    func_graph = mindir_loader.LoadMindIR(model_string.c_str(), model_string.size());
+  } else {
+    MindIRLoader mindir_loader(false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode, false);
+    func_graph = mindir_loader.LoadMindIR(file_name);
+  }
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);

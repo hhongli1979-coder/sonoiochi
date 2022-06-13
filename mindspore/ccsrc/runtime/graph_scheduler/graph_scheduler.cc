@@ -58,6 +58,11 @@
 #include "distributed/cluster/dummy_cluster_context.h"
 #endif
 #include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/core/utils/file_utils.h"
+
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+#include "utils/numa_interface.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
@@ -65,6 +70,23 @@ using distributed::cluster::ClusterContext;
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
 namespace {
+constexpr char kNumaEnableEnv[] = "MS_ENABLE_NUMA";
+constexpr char kNumaEnableEnv2[] = "DATASET_ENABLE_NUMA";
+
+int64_t GetLoopCount(const GraphCompilerInfo &graph_compiler_info) {
+  const auto &graphs = graph_compiler_info.graphs_;
+  if (graphs.empty()) {
+    MS_LOG(EXCEPTION) << "No graphs found in GraphCompilerInfo";
+  }
+  MS_EXCEPTION_IF_NULL(graphs[0]);
+  auto loop_count = ConfigManager::GetInstance().iter_num();
+  if ((graph_compiler_info.strategy_ == GraphExecutionStrategy::kStep) ||
+      (graphs.size() == 1 && graphs[0]->is_loop_count_sink()) || graphs[0]->has_flag(kFlagPyNativeRunInGraph)) {
+    loop_count = 1;
+  }
+  return loop_count;
+}
+
 bool IsNeedInsertCopyActor(const DeviceContext *from_device_context, const DeviceContext *to_device_context) {
   MS_EXCEPTION_IF_NULL(from_device_context);
   MS_EXCEPTION_IF_NULL(to_device_context);
@@ -150,7 +172,7 @@ void IntHandler(int, siginfo_t *, void *) {
 }
 #endif
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined _WIN64) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
 bool SendFinishTransform(const std::string &actor_set_name) {
   auto node = ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
@@ -358,6 +380,7 @@ void GraphScheduler::Initialize() {
   }
   init_ = true;
 
+  BindNumaNode();
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kDeviceDataSourceActor,
                                       &GraphScheduler::LinkDataArrowForBaseActor);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kHostDataSourceActor,
@@ -479,7 +502,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   Optimize(actor_set);
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined _WIN64) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
   if (ClusterContext::instance()->initialized() && RecoveryContext::GetInstance()->enable_recovery()) {
     while (!SendFinishTransform(graph_compiler_info.name_)) {
       MS_LOG(WARNING) << "Send finish transform graph failed.";
@@ -500,7 +523,13 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   auto actor_manager = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actor_manager);
   for (auto actor : actors) {
-    (void)actor_manager->Spawn(actor);
+    MS_EXCEPTION_IF_NULL(actor);
+    // The sub actors in the fusion actor do not participate in message interaction.
+    if (actor->parent_fusion_actor_ == nullptr) {
+      (void)actor_manager->Spawn(actor);
+    } else {
+      actor->Init();
+    }
   }
 
 #ifdef ENABLE_RPC_ACTOR
@@ -570,7 +599,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceCont
   const size_t kSecondsToMilliseconds = 1000;
   SetActorExecutionStrategy(actor_set, strategy, (end_time - start_time) * kSecondsToMilliseconds);
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined _WIN64) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
   DoDisasterRecovery(actor_set->name_);
 #endif
 }
@@ -633,7 +662,7 @@ ActorSet *GraphScheduler::Fetch(const ActorInfo &actor_info) const {
   if (iter != actors_.end()) {
     return iter->second.get();
   } else {
-    MS_LOG(ERROR) << "Can't find the actors map of " << actor_info;
+    MS_LOG(DEBUG) << "Can't find the actors map of " << actor_info;
     return nullptr;
   }
 }
@@ -752,6 +781,7 @@ void GraphScheduler::Optimize(const ActorSetPtr &actor_set) {
   MS_EXCEPTION_IF_NULL(optimizer);
   optimizer->AddPass(std::make_shared<InvalidDataArrowElimination>());
   optimizer->AddPass(std::make_shared<BatchDataArrowFusion>());
+  optimizer->AddPass(std::make_shared<MultiActorFusion>());
   optimizer->Optimize(actor_set);
 }
 
@@ -936,12 +966,7 @@ LoopCountActorPtr GraphScheduler::BuildLoopCountActor(const GraphCompilerInfo &g
     return nullptr;
   }
 
-  auto loop_count = ConfigManager::GetInstance().iter_num();
-  if ((graph_compiler_info.strategy_ == GraphExecutionStrategy::kStep) ||
-      (graph_compiler_info.graphs_.size() == 1 && graph_compiler_info.graphs_[0]->is_loop_count_sink())) {
-    loop_count = 1;
-  }
-
+  auto loop_count = GetLoopCount(graph_compiler_info);
   auto actor_name = graph_compiler_info.name_ + kLoopCountActorNameSuffix;
   auto loop_count_actor =
     std::make_shared<LoopCountActor>(actor_name, loop_count, memory_manager_aid_, debug_aid_, recorder_aid_,
@@ -959,12 +984,7 @@ OutputActorPtr GraphScheduler::BuildOutputActor(const GraphCompilerInfo &graph_c
     return nullptr;
   }
 
-  auto loop_count = ConfigManager::GetInstance().iter_num();
-  if ((graph_compiler_info.strategy_ == GraphExecutionStrategy::kStep) ||
-      (graph_compiler_info.graphs_.size() == 1 && graph_compiler_info.graphs_[0]->is_loop_count_sink())) {
-    loop_count = 1;
-  }
-
+  auto loop_count = GetLoopCount(graph_compiler_info);
   auto actor_name = graph_compiler_info.name_ + kOutputActorNameSuffix;
   auto output_actor = std::make_shared<OutputActor>(actor_name, loop_count, graph_compiler_info.outputs_num_);
   MS_LOG(INFO) << "Create output actor: " << actor_name;
@@ -2232,6 +2252,31 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
                     << ", front node: " << backend_front_map.second->DebugString();
     }
   }
+}
+
+void GraphScheduler::BindNumaNode() {
+  auto numa_enable = common::GetEnv(kNumaEnableEnv);
+  auto numa_enable2 = common::GetEnv(kNumaEnableEnv2);
+  if ((numa_enable.empty() || numa_enable != "1") && (numa_enable2.empty() || numa_enable2 != "1")) {
+    return;
+  }
+
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+  uint32_t rank_id = CommManager::GetInstance().GetRank();
+  MS_LOG(INFO) << "Bind numa node for rank " << rank_id;
+  if (numa_handle_ == nullptr) {
+    numa_handle_ = GetNumaAdapterHandle();
+    if (numa_handle_ == nullptr) {
+      MS_LOG(EXCEPTION) << "Load numa library failed.";
+    }
+  }
+
+  auto ret = NumaBind(numa_handle_.get(), rank_id);
+  if (ret != StatusCode::kSuccess) {
+    MS_LOG(EXCEPTION) << "Bind numa node failed, ret = " << ret.GetErrDescription();
+  }
+  MS_LOG(INFO) << "Numa bind memory and cpu successful.";
+#endif
 }
 }  // namespace runtime
 }  // namespace mindspore

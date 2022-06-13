@@ -822,12 +822,6 @@ LocationPtr Parser::GetLocation(const py::object &node) const {
   return location;
 }
 
-void Parser::UpdateBlockPyParams(const FunctionBlockPtr &block, const FunctionBlockPtr &pre_block) {
-  block->UpdateGlobalPyParam(pre_block->global_py_params());
-  const auto &[keys, values] = pre_block->local_py_params();
-  block->UpdateLocalPyParam(keys, values);
-}
-
 void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const FunctionBlockPtr &true_block,
                                  const FunctionBlockPtr &false_block) {
   MS_EXCEPTION_IF_NULL(true_block);
@@ -840,8 +834,8 @@ void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const Functi
 
   static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
-    UpdateBlockPyParams(true_block, pre_block);
-    UpdateBlockPyParams(false_block, pre_block);
+    true_block->UpdateGlobalPyParam(pre_block->global_py_params());
+    false_block->UpdateGlobalPyParam(pre_block->global_py_params());
   }
 }
 
@@ -1184,7 +1178,8 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   if (namespace_info.size() == namespace_info_size) {
     auto syntax_support = namespace_info[flag_index].cast<int32_t>();
     SymbolPtr symbol = std::make_shared<Symbol>(namespace_info[symbol_index].cast<std::string>());
-    if (syntax_support != SYNTAX_SUPPORTED && name_id == symbol->name()) {
+    if (syntax_support != SYNTAX_SUPPORTED && syntax_support != SYNTAX_UNSUPPORTED_SPECIAL_TYPE &&
+        name_id == symbol->name()) {
       call_cnode->set_interpret(true);
       call_cnode = HandleInterpret(block, call_cnode, node);
     }
@@ -1772,7 +1767,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
                     << true_block->ToString() << ", true_end: " << true_end->ToString();
     }
     if (use_fallback) {
-      UpdateBlockPyParams(after_block, true_end);
+      after_block->UpdateGlobalPyParam(true_end->global_py_params());
     }
   }
 
@@ -1794,7 +1789,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
                     << false_block->ToString() << ", false_end: " << false_end->ToString();
     }
     if (use_fallback) {
-      UpdateBlockPyParams(after_block, false_end);
+      after_block->UpdateGlobalPyParam(false_end->global_py_params());
     }
   }
   auto switch_app = block->ConditionalJump(bool_node, true_block, false_block);
@@ -1862,9 +1857,9 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
-    UpdateBlockPyParams(header_block, block);
-    UpdateBlockPyParams(body_block, block);
-    UpdateBlockPyParams(after_block, block);
+    header_block->UpdateGlobalPyParam(block->global_py_params());
+    body_block->UpdateGlobalPyParam(block->global_py_params());
+    after_block->UpdateGlobalPyParam(block->global_py_params());
   }
   AnfNodePtr condition_node = ParseExprNode(header_block, test_node);
   condition_node = header_block->ForceToWhileCond(condition_node);
@@ -1935,6 +1930,13 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   py::object iter_obj = python_adapter::GetPyObjAttr(node, "iter");
   AnfNodePtr iter_node = ParseExprNode(block, iter_obj);
   MS_EXCEPTION_IF_NULL(iter_node);
+  bool interpret_without_internal =
+    IsPrimitiveCNode(iter_node, prim::kPrimPyInterpret) && !iter_node->interpret_internal_type();
+  if (iter_node->interpret() || interpret_without_internal) {
+    MS_EXCEPTION(TypeError) << "Parsing syntax 'for x in xs', xs can not be interpret node but got "
+                            << iter_node->DebugString()
+                            << ".\nNodeInfo: " << trace::GetDebugInfo(iter_node->debug_info());
+  }
   // Generate node for loop count and convert it to tensor, to make the loop not unroll
   CNodePtr scalar_len = block->func_graph()->NewCNodeInOrder({op_len, iter_node});
   FunctionBlockPtr header_block = GenerateBlock(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
@@ -1955,8 +1957,8 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   CNodePtr target_var = body_func_graph->NewCNodeInOrder({op_getitem, iter_node, loop_var});
   static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
-    UpdateBlockPyParams(header_block, block);
-    UpdateBlockPyParams(body_block, block);
+    header_block->UpdateGlobalPyParam(block->global_py_params());
+    body_block->UpdateGlobalPyParam(block->global_py_params());
   }
   WriteAssignVars(body_block, target_node, target_var);
 
@@ -1981,7 +1983,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   block->Jump(header_block, {NewValueNode(static_cast<int64_t>(0))});
   body_block->Mature();
   if (use_fallback) {
-    UpdateBlockPyParams(after_block, block);
+    after_block->UpdateGlobalPyParam(block->global_py_params());
   }
 
   header_block->ConditionalJump(cond_node, body_block, after_block);
@@ -1991,7 +1993,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
   FunctionBlockPtr after_body_block = ParseStatements(body_block, body_node);
   if (use_fallback) {
-    UpdateBlockPyParams(after_body_block, block);
+    after_body_block->UpdateGlobalPyParam(block->global_py_params());
   }
   if (after_body_block->func_graph()->get_return() == nullptr) {
     after_body_block->Jump(header_block, {loop_var_inc});
@@ -2044,8 +2046,8 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
 
   static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
-    UpdateBlockPyParams(header_block, block);
-    UpdateBlockPyParams(body_block, block);
+    header_block->UpdateGlobalPyParam(block->global_py_params());
+    body_block->UpdateGlobalPyParam(block->global_py_params());
   }
 
   // Get variable name of 'x' in statement 'for x in xs'
@@ -2073,7 +2075,7 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   block->Jump(header_block, {iter_node, NewValueNode(static_cast<int64_t>(0))});
   body_block->Mature();
   if (use_fallback) {
-    UpdateBlockPyParams(after_block, block);
+    after_block->UpdateGlobalPyParam(block->global_py_params());
   }
   header_block->ConditionalJump(cond_node, body_block, after_block);
 
@@ -2087,7 +2089,7 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   body_block->Jump(rolled_body_block, {});
   auto rolled_body_call = dyn_cast<CNode>(body_block->func_graph()->output());
   if (use_fallback) {
-    UpdateBlockPyParams(rolled_body_block, block);
+    rolled_body_block->UpdateGlobalPyParam(block->global_py_params());
   }
 
   // Parse loop body statements with loop context.
@@ -2095,7 +2097,7 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
   FunctionBlockPtr after_body_block = ParseStatements(rolled_body_block, body_node);
   if (use_fallback) {
-    UpdateBlockPyParams(after_body_block, block);
+    after_body_block->UpdateGlobalPyParam(block->global_py_params());
   }
   MS_LOG(DEBUG) << "Finish rolled block, after_body_block: " << after_body_block->ToString()
                 << ", rolled_body_block: " << rolled_body_block->ToString();
@@ -2619,22 +2621,20 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
     MS_LOG(EXCEPTION) << "Convert data failed";
   }
   auto global_dict_node = NewValueNode(globals_converted_value);
-  // Prepare local parameters.
-  // Filter the func_graph node where the current node is located.
-  auto current_fg = value_node->func_graph();
+  // Prepare local parameters. Select the needed local parameters for script.
   auto [keys, values] = block->local_py_params();
   std::vector<AnfNodePtr> filter_keys;
   std::vector<AnfNodePtr> filter_values;
-  for (auto iter = values.begin(); iter != values.end(); ++iter) {
-    auto value = iter->second;
-    auto fg = GetValueNode<FuncGraphPtr>(value);
-    if (fg == current_fg) {
-      continue;
+  const py::set &ids = data_converter::GetPythonScriptIds(py::str(script_text));
+  for (const auto &id : ids) {
+    const auto &id_str = py::str(id);
+    const auto &iter = values.find(id_str);
+    if (iter != values.end()) {
+      (void)filter_keys.emplace_back(keys[iter->first]);
+      (void)filter_values.emplace_back(iter->second);
     }
-    const std::string &name = iter->first;
-    (void)filter_keys.emplace_back(keys[name]);
-    (void)filter_values.emplace_back(value);
   }
+
   auto local_dict_node = ParseDictByKeysAndValues(block, filter_keys, filter_values);
   // Update the valued node if it need interpreting.
   constexpr int recursive_level = 2;

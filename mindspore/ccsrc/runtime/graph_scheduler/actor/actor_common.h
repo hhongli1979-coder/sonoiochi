@@ -97,6 +97,10 @@ enum class KernelTransformType {
   kFusionActor
 };
 
+#define SET_FLAG(value, flag) ((value) = ((value) | (flag)))
+#define TEST_FLAG(value, flag) (((value) & (flag)) == (flag))
+#define CLEAR_FLAG(value, flag) ((value) = ((value) & (~flag)))
+
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
   {                                                            \
     (op_context).error_info_ = message;                        \
@@ -193,6 +197,13 @@ class ActorDispatcher {
     (actor->*method)(std::forward<Args1>(args)...);
   }
 
+  template <typename T, typename... Args0, typename... Args1>
+  static void SendSync(OpActor<DeviceTensor> *to_actor, void (T::*method)(Args0...), Args1 &&... args) {
+    T *actor = static_cast<T *>(to_actor);
+    MS_EXCEPTION_IF_NULL(actor);
+    (actor->*method)(std::forward<Args1>(args)...);
+  }
+
   static void is_multi_thread_execution(bool is_multi_thread_execution) {
     is_multi_thread_execution_ = is_multi_thread_execution;
   }
@@ -274,6 +285,9 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
 std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &node);
 // Fetch the output indexes which may be modified that exist in the ref node.
 std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &node, const KernelGraphPtr &graph);
+
+// Check whether this process is parameter server and enable embedding cache.
+bool is_embedding_cache_server();
 }  // namespace runtime
 }  // namespace mindspore
 

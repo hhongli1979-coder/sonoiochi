@@ -135,6 +135,52 @@ def _check_infer_attr_reduce(axis, keep_dims, prim_name):
             validator.check_value_type('axis[%d]' % index, value, [int], prim_name)
 
 
+class Expand(Primitive):
+    """
+    Returns a new view of the self tensor with singleton dimensions expanded to a larger size.
+
+    Note:
+        Passing -1 as the size for a dimension means not changing the size of that dimension.
+        Tensor can be also expanded to a larger number of dimensions, and the new ones will be appended at the front.
+        For the new dimensions, the size cannot be set to -1.
+
+    Inputs:
+         - **x** (Tensor) - The shape of tensor is (x_1, x_2, ..., x_R).
+         - **shape** (Tensor) - The new shape of x.
+
+    Outputs:
+         - **y** (Tensor) - Tensor after expansion.
+
+    Raises:
+        TypeError: If any input is not Tensor.
+        TypeError: If the type of `shape` is not one of the following dtype: int16, int32, int64.
+        ValueError: If `shape` is not a 1-D tensor.
+        ValueError: If the size of `shape` is less than the size of `x.shape`.
+        ValueError: If the expanded `shape` is not equal to the existing shape of `x` at a dimension that is not 1.
+        ValueError: If the expanded size < 0 and it is in a leading, non-existing dimension.
+        ValueError: If the number of elements of output is more than 1000000.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> shape = Tensor(np.array([3,4]), mindspore.int32)
+        >>> expand = ops.Expand()
+        >>> y = expand(x, shape)
+        >>> print(y)
+        [[1. 1. 1. 1.]
+         [2. 2. 2. 2.]
+         [3. 3. 3. 3.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Expand."""
+        self.add_prim_attr("max_length", 1000000)
+        self.init_prim_io_names(inputs=['x', 'shape'], outputs=['y'])
+
+
 class ExpandDims(PrimitiveWithInfer):
     """
     Adds an additional dimension to `input_x` at the given axis.
@@ -530,9 +576,13 @@ class Col2Im(Primitive):
         ValueError: If x.shape[3] does not match the calculated number of sliding blocks.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore.ops.operations.array_ops import Col2Im
         >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
         >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
-        >>> col2im = P.Col2Im(kernel_size=[2, 2], dilation=[2, 2], padding=[2, 2], stride=[2, 2])
+        >>> col2im = Col2Im(kernel_size=[2, 2], dilation=[2, 2], padding=[2, 2], stride=[2, 2])
         >>> y = col2im(x, output_size)
         >>> print(y.shape)
         (16, 16, 8, 8)
@@ -2011,7 +2061,7 @@ class Argmin(PrimitiveWithInfer):
         TypeError: If `output_type` is neither int32 nor int64.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([2.0, 3.1, 1.2]), mindspore.float32)
@@ -2034,7 +2084,6 @@ class Argmin(PrimitiveWithInfer):
         if axis is None:
             axis = 0
         x_rank = len(x_shape)
-        validator.check_int_range(axis, -x_rank, x_rank, Rel.INC_LEFT, "axis", self.name)
         axis = axis + x_rank if axis < 0 else axis
         ouput_shape = [x_shape[i] for i in range(x_rank) if i != axis]
         return ouput_shape
@@ -2042,6 +2091,64 @@ class Argmin(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
         return mstype.tensor_type(self.output_type)
+
+
+class ArgminV2(Primitive):
+    """
+    Returns the indices of the minimum value of a tensor across the axis.
+
+    If the shape of input tensor is :math:`(x_1, ..., x_N)`, the shape of the output tensor is
+    :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+
+    Note:
+        This operator only supports dynamic shape. As for static shape, please use operator `Argmin` instead.
+
+    Inputs:
+        - **x** (Tensor) - Input tensor.
+          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **axis** (int) - Axis where the Argmin operator applies to. Default: -1.
+
+    Outputs:
+        Tensor, indices of the min value of input tensor across the axis.
+
+    Raises:
+        TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> class ArgMinV2DynatimicShape(nn.Cell):
+        ...     def __init__(self, gather_axis=1, argmin_axis=1):
+        ...         super(ArgMinV2DynatimicShape, self).__init__()
+        ...         self.unique = P.Unique()
+        ...         self.gather = P.Gather()
+        ...         self.argmin = ArgminV2()
+        ...         self.gather_axis = gather_axis
+        ...         self.argmin_axis = argmin_axis
+        ...     def construct(self, x, indices):
+        ...         unique_index, _ = self.unique(indices)
+        ...         y = self.gather(x, unique_index, self.gather_axis)
+        ...         z = self.argmin(y, self.argmin_axis)
+        ...         return z
+        >>>
+        >>> x = Tensor(np.array([[4, 8, 1, 6], [4, 3, 6, 2], [4, 4, 1, 1]]).astype(np.float32))
+        >>> index = Tensor([1, 2], dtype=mindspore.int32)
+        >>> net = ArgMinV2DynatimicShape()
+        >>> res = net(x, index)
+        >>> print(res)
+        [1 0 1]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ArgminV2"""
+        self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
+
+    def __call__(self, x, axis=-1):
+        args = [x, axis]
+        output = _run_op(self, self.name, args)
+        return output
 
 
 class ArgMaxWithValue(PrimitiveWithInfer):
@@ -3088,7 +3195,7 @@ class Unstack(Primitive):
     This is the opposite of pack.
 
     Args:
-        axis (int): Dimension along which to pack. Default: 0.
+        axis (int): Dimension along which to unpack. Default: 0.
                     Negative values wrap around. The range is [-R, R).
 
     Inputs:
@@ -3119,11 +3226,36 @@ class Unstack(Primitive):
         validator.check_value_type("axis", axis, [int], self.name)
 
 
-class Slice(PrimitiveWithInfer):
+class Slice(Primitive):
     """
     Slices a tensor in the specified shape.
 
     Refer to :func:`mindspore.ops.slice` for more detail.
+    Slice the tensor `input_x` in shape of `size` and starting at the location specified by `begin`,
+    The slice `begin` represents the offset in each dimension of `input_x`,
+    The slice `size` represents the size of the output tensor.
+
+    Note that `begin` is zero-based and `size` is one-based.
+
+    If `size[i]` is -1, all remaining elements in dimension i are included in the slice.
+    This is equivalent to setting :math:`size[i] = input_x.shape(i) - begin[i]`.
+
+    Inputs:
+        - **input_x** (Tensor): The target tensor.
+          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **begin** (Union[tuple, list]): The beginning of the slice. Only constant value(>=0) is allowed.
+        - **size** (Union[tuple, list]): The size of the slice. Only constant value is allowed.
+
+    Outputs:
+        Tensor, the shape is : input `size`, the data type is the same as `input_x`.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `begin` or `size` is neither tuple nor list.
+        ValueError: If `input_x`, `begin` and `size` not be equal in size.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3154,64 +3286,6 @@ class Slice(PrimitiveWithInfer):
     def __init__(self):
         """Initialize slice"""
         self.init_prim_io_names(inputs=['x', 'begin', 'size'], outputs=['output'])
-
-    def __infer__(self, x, begin, size):
-        x_shape = x['shape']
-        x_shp_len = len(x_shape)
-        begin_v, size_v = begin['value'], size['value']
-
-        if 'max_shape' in x and 'min_shape' in x:
-            max_shape = x['max_shape']
-            min_shape = x['min_shape']
-        else:
-            min_shape = x['shape']
-            max_shape = x['shape']
-        if begin_v is None or size_v is None:
-            # if size_v is not None and begin_v is None, it should be also a dynamic output shape.
-            if size_v is None:
-                if size['shape'][0] < 0:
-                    raise ValueError(f"For '{self.name}', the size shape haven't support dynamic yet.")
-                out_shape = [-1] * size['shape'][0]
-            else:
-                out_shape = [-1] * len(size_v)
-            return {'shape': out_shape,
-                    'dtype': x['dtype'],
-                    'value': None,
-                    'min_shape': min_shape,
-                    'max_shape': max_shape}
-        validator.check_valid_input('begin', begin['value'], self.name)
-        validator.check_valid_input('size', size['value'], self.name)
-        validator.check_value_type("input begin", begin_v, [tuple, list], self.name)
-        validator.check_value_type("input size", size_v, [tuple, list], self.name)
-        for key, value in zip(('begin', 'size'), (begin_v, size_v)):
-            validator.check(f'len of {key}', len(value),
-                            'len x\'s dim', x_shp_len)
-        size_v = list(size_v)
-        is_dynamic = False
-        for i in range(x_shp_len):
-            validator.check_non_negative_int(begin_v[i], f'input begin[{i}]')
-            if x_shape[i] == -1:
-                is_dynamic = True
-                continue
-            if size_v[i] == -1:
-                size_v[i] = x_shape[i] - begin_v[i]
-            validator.check_positive_int(size_v[i], f'input size[{i}]')
-            if x_shape[i] < begin_v[i] + size_v[i]:
-                y = begin_v[i] + size_v[i]
-                raise ValueError(f"For '{self.name}', the sliced shape can not be greater than origin shape, "
-                                 f"but got sliced shape is {y}, and origin shape is {x_shape}.")
-        if not is_dynamic:
-            return {'shape': size_v,
-                    'dtype': x['dtype'],
-                    'value': None}
-        if size_v[i] >= 0:
-            min_shape[i] = size_v[i]
-            max_shape[i] = size_v[i]
-        return {'shape': size_v,
-                'dtype': x['dtype'],
-                'value': None,
-                'min_shape': min_shape,
-                'max_shape': max_shape}
 
 
 class Coalesce(Primitive):
@@ -4267,6 +4341,11 @@ class ScatterUpdate(Primitive):
         [[2. 1.2  1.]
          [3. 1.2  1.]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=True):
@@ -4569,7 +4648,7 @@ class ScatterAdd(_ScatterOpDynamic):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class ScatterSub(_ScatterOpDynamic):
+class ScatterSub(Primitive):
     r"""
     Updates the value of the input tensor through the subtraction operation.
 
@@ -4671,12 +4750,17 @@ class ScatterSub(_ScatterOpDynamic):
         [[ -8.  -8.  -8.]
          [-12. -12. -12.]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
         """Initialize ScatterSub"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
 
 
@@ -5005,7 +5089,7 @@ class ScatterNdAdd(_ScatterNdOp):
     """
 
 
-class ScatterNdSub(_ScatterNdOp):
+class ScatterNdSub(Primitive):
     r"""
     Applies sparse subtraction to individual values or slices in a tensor.
 
@@ -5052,6 +5136,19 @@ class ScatterNdSub(_ScatterNdOp):
           [ 0  0  0  0]
           [ 0  0  0  0]]]
     """
+
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize ScatterNdSub"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class ScatterNdMul(_ScatterNdOp):
@@ -6188,6 +6285,7 @@ class GatherD(Primitive):
     def __init__(self):
         """Initialize GatherD"""
         self.init_prim_io_names(inputs=['x', 'dim', 'index'], outputs=['output'])
+        self.set_const_input_indexes([1])
 
 
 class Identity(Primitive):
@@ -6323,28 +6421,7 @@ class MaskedFill(Primitive):
     """
     Fills elements with value where mask is True.
 
-    The shapes of `input` and `mask` need to be the same or broadcast. If `value` is a Tensor of shape :math:`(*B)`,
-    then the first few shape of `input` and `mask` must be :math:`*B`, which means a batch dimension input.
-
-    Note:
-        In Ascend, batch dimension input is not supported. Specifically, `value` is required to be equal to be a
-        0-dimensional tensor or a float number.
-
-    Inputs:
-        - **input** (Tensor) - The source tensor whose data type is one of float16, float32, int8, int32.
-        - **mask** (Tensor[bool]) - The boolean mask.
-        - **value** (Union[float, Tensor]) – The value to fill in with, which dtype is the same as `input`.
-
-    Outputs:
-        Tensor, has the same type and shape as `input`.
-
-    Raises:
-        TypeError: If `input` or `mask` is not a tensor.
-        TypeError: If `value` is neither float number nor tensor.
-        TypeError: If dtype of `input` or `value` is not one of float16, float32, int8, int32.
-        TypeError: If dtype of `value` is different from that of `input`.
-        TypeError: If dtype of `mask` is not bool.
-        ValueError: If the shapes of `input` and `mask` could not be broadcast.
+    Refer to :func:`mindspore.ops.masked_fill` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6832,6 +6909,57 @@ class TensorScatterDiv(_TensorScatterOp):
     def __init__(self):
         super().__init__("TensorScatterDiv")
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
+
+
+class ListDiff(Primitive):
+    r"""Computes the difference between two lists of numbers.
+
+    Given a list `x` and a list `y`, this operation returns a list `out` that
+    represents all values that are in `x` but not in `y`. The returned list `out`
+    is sorted in the same order that the numbers appear in `x` (duplicates are
+    preserved). This operation also returns a list `idx` that represents the
+    position of each `out` element in `x`. In other words:
+
+    `out[i] = x[idx[i]] for i in [0, 1, ..., len(out) - 1]`
+
+    Inputs:
+        - **x**: A 1-D `Tensor`. Values to keep. type support list [float16, float32,
+          float64, uint8, uint16, int8, int16, int32, int64]
+        - **y**: A 1-D `Tensor`. Must have the same type as `x`. 1-D. Values to remove.
+
+    Outputs:
+        - **out**: A 1-D `Tensor`. Has the same type as `x`.
+        - **idx**: A 1-D `Tensor` of type `out_idx`.
+
+    Raises:
+        ValueError: If `x` or `y` shape is not 1D.
+        TypeError: If `x` or `y` is not a Tensor.
+        TypeError: If `x` or `y` datetype not in support list.
+        TypeError: If `x` has different data type with `y`.
+        TypeError: If attr `out_idx` not in [mstype.int32, mstype.int64].
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.arange(1, 7, 1), dtype=mstype.int32) # [1, 2, 3, 4, 5, 6]
+        >>> y = Tensor([1, 3, 5], dtype=mstype.int32)
+        >>> op = ops.ListDiff() # out_idx default is mstype.int32
+        >>> out, idx = op(x, y)
+        >>> print(out)
+        [2 4 6]
+        >>> print(idx)
+        [1 3 5]
+    """
+
+    @prim_attr_register
+    def __init__(self, out_idx=mstype.int32):
+        """Initialize ListDiff"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['out', 'idx'])
+        validator.check_value_type("out_idx", out_idx, [mstype.Type], self.name)
+        validator.check("out_idx", out_idx, "", [mstype.int32, mstype.int64], Rel.IN, self.name, excp_cls=TypeError)
+        self.out_idx = out_idx
+        self.add_prim_attr('out_idx', out_idx)
 
 
 class SplitV(Primitive):

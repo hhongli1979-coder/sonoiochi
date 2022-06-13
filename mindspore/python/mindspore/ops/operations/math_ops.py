@@ -1177,6 +1177,43 @@ class CumProd(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
 
 
+class Lcm(Primitive):
+    """
+    Computes least common multiplier of input tensors element-wise.
+    The shape of two inputs should be broadcastable, and data type of them should be
+    one of: int32, int64
+
+    Inputs:
+        - **x1** (Tensor) - The first input tensor.
+        - **x2** (Tensor) - The second input tensor.
+
+    Outputs:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is one
+        with higher digits in the two inputs.
+
+    Raises:
+        TypeError: If data type `x1` or `x2` is not int32 or int64.
+        ValueError: If shape of two inputs are not broadcastable.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([7, 8, 9]))
+        >>> x2 = Tensor(np.array([14, 6, 12]))
+        >>> lcm_ = ops.Lcm()
+        >>> y = lcm_(x1, x2)
+        >>> print(y)
+        [14 24 36]
+    """
+
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
 class Cdist(Primitive):
     """
     Computes batched the p-norm distance between each pair of the two collections of row vectors.
@@ -3558,6 +3595,43 @@ class Lerp(Primitive):
         self.init_prim_io_names(inputs=['start', 'end', 'weight'], outputs=['output'])
 
 
+class Gcd(Primitive):
+    """
+    Computes greatest common divisor of input tensors element-wise.
+    The shape of two inputs should be broadcastable, and data type of them should be
+    one of: int32, int64
+
+    Inputs:
+        - **x1** (Tensor) - The first input tensor.
+        - **x2** (Tensor) - The second input tensor.
+
+    Outputs:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is one
+        with higher digits in the two inputs.
+
+    Raises:
+        TypeError: If data type `x1` or `x2` is not int32 or int64.
+        ValueError: If shape of two inputs are not broadcastable.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([7, 8, 9]))
+        >>> x2 = Tensor(np.array([14, 6, 12]))
+        >>> gcd_ = ops.Gcd()
+        >>> y = gcd_(x1, x2)
+        >>> print(y)
+        [7 2 3]
+    """
+
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
 class Less(_LogicBinaryOp):
     r"""
     Computes the boolean value of :math:`x < y` element-wise.
@@ -5333,7 +5407,7 @@ class Trunc(Primitive):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> trunc = ops.Trunc()
@@ -5345,6 +5419,7 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
 class Igamma(Primitive):
@@ -5504,6 +5579,42 @@ class IsClose(Primitive):
             raise ValueError("For IsClose, the `equal_nan` must be True, but got False.")
         validator.check_non_negative_float(rtol, 'rtol', self.name)
         validator.check_non_negative_float(atol, 'atol', self.name)
+
+
+class MatrixSolve(Primitive):
+    """
+    Solves systems of linear equations.
+
+    Args:
+        adjoint(bool): Indicating whether to solve with matrix or its (block-wise) adjoint. Default: False.
+
+    Inputs:
+        - **matrix** (Tensor) - The shape of tensor is :math:`[..., M, M]`.
+        - **rhs** (Tensor) - The shape of tensor is :math:`[..., M, K]`. 'rhs' must have the same type as `matrix`.
+
+    Outputs:
+        A Tensor. Has the same type and shape as 'rhs'.
+
+    Raises:
+        TypeError: If adjoint is not the type of bool.
+        TypeError: If the type of matrix is not one of the following dtype:
+                   mstype.float16, mstype.float32, mstype.float64, mstype.complex64, mstype.complex128.
+        TypeError: If the type of `matrix` is not the same as that of `rhs`.
+        ValueError: If the rank of `matrix` less than 2.
+        ValueError: If the dimension of `matrix` is not the same as `rhs`.
+        ValueError: If the inner-most 2 dimension of `matrix` is not the same.
+        ValueError: If the inner-most 2 dimension of `rhs` does not match `matrix`.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+    """
+
+    @prim_attr_register
+    def __init__(self, adjoint=False):
+        super().__init__(name="MatrixSolve")
+        self.adjoint = validator.check_value_type("adjoint", adjoint, [bool], self.name)
 
 
 class LuSolve(Primitive):
@@ -5856,6 +5967,7 @@ class Bernoulli(Primitive):
         >>> print(output)
         [0, 1, 1]
     """
+
     @prim_attr_register
     def __init__(self, seed=-1):
         """Initialize Bernoulli"""
@@ -6101,3 +6213,55 @@ class SegmentSum(Primitive):
         """Initialize SegmentSum"""
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
+
+class Cholesky(Primitive):
+    """
+    Computes the Cholesky decomposition of a symmetric positive-definite matrix `A`
+    or for batches of symmetric positive-definite matrices.
+
+    If `upper` is `True`, the returned matrix `U` is upper-triangular, and the decomposition has the form:
+
+    .. math::
+        A = U^TU
+
+    If `upper` is `False`, the returned matrix `L` is lower-triangular, and the decomposition has the form:
+
+    .. math::
+        A = LL^T
+
+    Args:
+        upper (bool): Flag that indicates whether to return a upper or lower triangular matrix.
+            Default: False.
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(*, N, N)`, where :math:`*` is zero or more batch dimensions
+          consisting of symmetric positive-definite matrices, with float32 or float64 data type.
+
+    Outputs:
+        Tensor, has the same shape and data type as `input_x`.
+
+    Raises:
+        TypeError: If `upper` is not a bool.
+        TypeError: If dtype of `input_x` is not one of: float64, float32.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `input_x` is not batch square.
+        ValueError: If `input_x` is not symmetric positive definite.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1.0, 1.0], [1.0, 2.0]]), mindspore.float32)
+        >>> cholesky = ops.Cholesky(upper=False)
+        >>> output = cholesky(input_x)
+        >>> print(output)
+        [[1. 0.]
+         [1. 1.]]
+    """
+
+    @prim_attr_register
+    def __init__(self, upper=False):
+        """Initialize Cholesky"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
+        validator.check_value_type('upper', upper, [bool], self.name)
+        

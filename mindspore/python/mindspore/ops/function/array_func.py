@@ -22,6 +22,7 @@ from mindspore.ops.primitive import constexpr
 from ..operations.array_ops import UniqueConsecutive
 from ..operations.array_ops import NonZero, MatrixDiagV3
 from ..operations.array_ops import Fills
+from ..operations.array_ops import Col2Im
 from ..operations.array_ops import ScatterNdMax
 from ..operations.array_ops import ScatterNdMul
 from ..operations.nn_ops import AdaptiveMaxPool2D
@@ -128,12 +129,14 @@ def matrix_band_part(x, lower, upper):
     r"""
     Copy a tensor setting everything outside a central band in each innermost matrix to zero.
 
+    The shapes of `x`, `lower` and `upper` need to be the same or broadcast.
+
     Args:
         x (Tensor): Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
             The data type must be float16, float32, float64, int32 or int64.
-        lower (int): Number of subdiagonals to keep. It must be int32 or int64.
+        lower (Union[int, Tensor]): Number of subdiagonals to keep. The data type must be int32 or int64.
             If negative, keep entire lower triangle.
-        upper (int): Number of superdiagonals to keep. It must be int32 or int64.
+        upper (Union[int, Tensor]): Number of superdiagonals to keep. The data type must be int32 or int64.
             If negative, keep entire upper triangle.
 
     Returns:
@@ -141,9 +144,12 @@ def matrix_band_part(x, lower, upper):
 
     Raises:
         TypeError: If dtype of `x` is not one of float16, float32, float64, int32 or int64.
-        TypeError: If dtype of `lower` is not int32 or int64.
-        TypeError: If dtype of `upper` is not int32 or int64.
+        TypeError: If `lower` is neither a number nor a Tensor.
+        TypeError: If `upper` is neither a number nor a Tensor.
+        TypeError: If dtype of `lower` is neither int32 nor a int64.
+        TypeError: If dtype of `upper` is neither int32 nor a int64.
         ValueError: If the shape of `x` is not greater than or equal to 2D.
+        ValueError: If the shapes of `x`, `lower` and `upper` could not be broadcast.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -614,7 +620,7 @@ def ger(x1, x2):
 
     Args:
         x1 (Tensor): input Tensor, with dtype of float16 or float32.
-        x2 (Tensor): input Tensor, with dtype of float16 or float32.
+        x2 (Tensor): input Tensor, with dtype of float16 or float32, must have the same dtype as `x1`.
 
     Returns:
         Tensor, output matrix with the same dtype as inputs. With `x1` shape :math:`(*B, m)` and
@@ -623,6 +629,7 @@ def ger(x1, x2):
     Raises:
         TypeError: If `x1` or `x2` is not a Tensor.
         TypeError: If the dtype of `x1` and `x2` is neither float16 nor float32.
+        TypeError: If the dtype of `x1` and `x2` are not the same.
         ValueError: If the batch dimension shapes :math:`(*B,)` of `x1` and `x2` are different.
 
     Supported Platforms:
@@ -1954,6 +1961,30 @@ def gather_d(x, dim, index):
     return gather_d_(x, dim, index)
 
 
+def gather_elements(x, dim, index):
+    """
+    Gathers values along an axis specified by dim.
+
+    Refer to :func:`mindspore.ops.gather_d` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.int32)
+        >>> index = Tensor(np.array([[0, 0], [1, 0]]), mindspore.int32)
+        >>> dim = 1
+        >>> output = mindspore.ops.gather_elements(x, dim, index)
+        >>> print(output)
+        [[1 1]
+         [4 3]]
+    """
+    return gather_d_(x, dim, index)
+
+
 def gather_nd(input_x, indices):
     r"""
     Gathers slices from a tensor by indices.
@@ -2539,11 +2570,11 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
         Shape of the output is `input_x_shape[:len(input_x_shape) - len(out_shape)] + out_shape`.
 
     Raises:
-        ValueError: If `output_size` is not int or tuole.
-        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
+        TypeError: If `output_size` is not int or tuple.
         TypeError: If `input_x` is not a tensor.
         TypeError: If `return_indices` is not a bool.
         TypeError: If dtype of `input_x` is not float16, float32 or float64.
+        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
         ValueError: If the dimension of `input_x` is not NCHW or CHW.
 
     Supported Platforms:
@@ -2582,6 +2613,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
          [[8. 9.]]]
     """
     return AdaptiveMaxPool2D(output_size, return_indices)(input_x)
+
 
 ##############################
 # Type Conversion Functions.
@@ -2838,28 +2870,33 @@ def masked_select(x, mask):
     return masked_select_(x, mask)
 
 
-def masked_fill(x, mask, value):
+def masked_fill(input_x, mask, value):
     """
-    Fills elements of self tensor with value where mask is True.
+    Fills elements of Tensor with value where mask is True.
 
-    The shapes of `input` and `mask` need to be the same or broadcast.
+    The shapes of `input_x` and `mask` need to be the same or broadcastable. If `value` is a Tensor of shape
+    :math:`(*B)`, then the `input_x` shape should be :math:`(*B, *N)`, `mask` shape should be :math:`(*B, *M)`,
+    where `*N` and `*M` should be the same or broadcastable.
+
+    Note:
+        In Ascend, batch dimension input is not supported. Specifically, `value` is required to be equal to be a
+        0-dimensional Tensor or a float number.
 
     Args:
-        input (Tensor): The source tensor whose data type is one of float16, float32, int8, int32.
+        input_x (Tensor): The source Tensor whose data type is one of float16, float32, int8, int32.
         mask (Tensor[bool]): The boolean mask.
-        value (Union[float, Tensor]): The value to fill in with, which only supports
-          a 0-dimensional tensor or a float number.
+        value (Union[float, Tensor]): The value to fill in with, which dtype is the same as `input_x`.
 
     Returns:
-        Tensor, has the same type and shape as `input`.
+        Tensor, has the same type and shape as `input_x`.
 
     Raises:
-        TypeError: If `input` or `mask` is not a tensor.
-        TypeError: If `value` is neither float number nor tensor.
-        TypeError: If dtype of `input` or `value` is not one of float16, float32, int8, int32.
-        TypeError: If dtype of `value` is different from that of `input`.
         TypeError: If dtype of `mask` is not bool.
-        ValueError: If the shapes of `input` and `mask` could not be broadcast.
+        TypeError: If `input_x` or `mask` is not a Tensor.
+        ValueError: If the shapes of `input_x` and `mask` could not be broadcast.
+        TypeError: If dtype of `input_x` or `value` is not one of float16, float32, int8, int32.
+        TypeError: If dtype of `value` is different from that of `input_x`.
+        TypeError: If `value` is neither float number nor Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2871,7 +2908,7 @@ def masked_fill(x, mask, value):
         >>> print(output)
         [0.5 0.5 3.  0.5]
     """
-    return masked_fill_(x, mask, value)
+    return masked_fill_(input_x, mask, value)
 
 
 def diag(input_x):
@@ -2907,6 +2944,51 @@ def diag(input_x):
          [0, 0, 0, 4]]
     """
     return diag_(input_x)
+
+
+def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
+    """
+    Combines an array of sliding local blocks into a large containing tensor.
+
+    Args:
+        input_x (Tensor): 4D tensor with data type float16 or float.
+        output_size (Tensor): 1D tensor with 2 elements of data type int.
+        kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+            for height and width. If type is int, it means that height equal with width. Must be specified.
+        dilation (Union[int, tuple[int], list[int]]): The size of the dilation, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+        padding_value (Union[int, tuple[int], list[int]]): The size of the padding, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+        stride (Union[int, tuple[int], list[int]]): The size of the stride, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 0.
+
+    Returns:
+        A 4D Tensor, with same type as 'input_x'.
+
+    Raises:
+        TypeError: If :attr:`kernel_size`, `dilation`, `padding_value`, `stride` data type is not in
+            Union[int, tuple[int], list[int]].
+        ValueError: If :attr:`kernel_size`, `dilation`, `padding_value`, `stride` value is not
+            greater than zero or elements number more than 2.
+        ValueError: If :attr:`padding_value` value is less than zero or elements number more than 2.
+        ValueError: If input_x.shape[2] != kernel_size[0] * kernel_size[1].
+        ValueError: If input_x.shape[3] does not match the calculated number of sliding blocks.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
+        >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
+        >>> output = ops.col2im(x, output_size, [2, 2], [2, 2], [2, 2], [2, 2])
+        >>> print(output.shape)
+        (16, 16, 8, 8)
+    """
+    c2i = Col2Im(kernel_size, dilation, padding_value, stride)
+    return c2i(input_x, output_size)
 
 
 __all__ = [
@@ -2955,6 +3037,7 @@ __all__ = [
     'tensor_scatter_min',
     'gather',
     'gather_d',
+    'gather_elements',
     'gather_nd',
     'one_hot',
     'masked_fill',
@@ -2971,5 +3054,6 @@ __all__ = [
     'adaptive_max_pool2d',
     'meshgrid',
     'broadcast_to',
+    'col2im'
 ]
 __all__.sort()

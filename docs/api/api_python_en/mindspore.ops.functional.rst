@@ -44,7 +44,10 @@ Neural Network
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.adaptive_avgpool2d
+    mindspore.ops.pad
     mindspore.ops.pdist
+    mindspore.ops.deformable_conv2d
 
 Activation Functions
 ^^^^^^^^^^^^^^^^^^^^
@@ -56,6 +59,7 @@ Activation Functions
 
     mindspore.ops.fast_gelu
     mindspore.ops.hardshrink
+    mindspore.ops.hardswish
     mindspore.ops.softsign
     mindspore.ops.tanh
 
@@ -211,6 +215,7 @@ Comparison operators
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.argmin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -299,12 +304,14 @@ Array Operation
 
     mindspore.ops.adaptive_max_pool2d
     mindspore.ops.broadcast_to
+    mindspore.ops.col2im
     mindspore.ops.diag
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
     mindspore.ops.intopk
+    mindspore.ops.masked_fill
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
@@ -496,7 +503,6 @@ Other Operators
     mindspore.ops.batch_dot
     mindspore.ops.clip_by_global_norm
     mindspore.ops.clip_by_value
-    mindspore.ops.clip_by_norm
     mindspore.ops.core
     mindspore.ops.count_nonzero
     mindspore.ops.cummin

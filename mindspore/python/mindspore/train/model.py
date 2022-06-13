@@ -18,6 +18,7 @@ from functools import wraps
 
 import os
 import math
+import copy
 import numpy as np
 
 from mindspore import log as logger
@@ -25,7 +26,7 @@ from .serialization import save_checkpoint, load_checkpoint
 from .callback._checkpoint import ModelCheckpoint
 from .callback._checkpoint import _chg_ckpt_file_name_if_same_exist
 from ..common.tensor import Tensor
-from ..nn.metrics import get_metrics
+from ..nn.metrics import get_metrics, get_metric_fn
 from .._checkparam import check_input_data, check_output_data, Validator
 from .callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor
 from .callback import __all__ as internal_cb_names
@@ -147,7 +148,8 @@ class Model:
             If you want to config boost mode by yourself, you can set boost_config_dict as `boost.py`.
 
     Examples:
-        >>> from mindspore import Model, nn
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, num_class=10, num_channel=1):
@@ -173,7 +175,7 @@ class Model:
         >>> net = Net()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-        >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
         >>> # For details about how to build the dataset, please refer to the function `create_dataset` in tutorial
         >>> # document on the official website:
         >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
@@ -682,8 +684,9 @@ class Model:
             need_exec_callback_epoch_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
             if need_exec_callback_epoch_end:
                 list_callback.on_train_epoch_end(run_context)
-            if "metrics" in cb_params:
+            if "metrics" in cb_params or "eval_results" in cb_params:
                 cb_params.pop("metrics")
+                cb_params.pop("eval_results")
 
             should_stop = run_context.get_stop_requested()
             if should_stop:
@@ -879,8 +882,9 @@ class Model:
             self._flush_from_cache(cb_params)
 
             list_callback.on_train_epoch_end(run_context)
-            if "metrics" in cb_params:
+            if "metrics" in cb_params or "eval_results" in cb_params:
                 cb_params.pop("metrics")
+                cb_params.pop("eval_results")
             should_stop = run_context.get_stop_requested()
             if should_stop:
                 break
@@ -935,16 +939,18 @@ class Model:
                                  Default: 0.
 
         Examples:
-            >>> from mindspore import Model, nn, FixedLossScaleManager
+            >>> import mindspore as ms
+            >>> from mindspore import nn
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
             >>> dataset = create_custom_dataset()
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-            >>> loss_scale_manager = FixedLossScaleManager()
+            >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
+                                 loss_scale_manager=loss_scale_manager)
             >>> model.train(2, dataset)
         """
         Validator.check_bool(dataset_sink_mode)
@@ -961,6 +967,7 @@ class Model:
             raise ValueError("Parameter server mode does not support 'data_sink_mode=True'.")
 
         Validator.check_is_int(sink_size)
+        Validator.check_non_negative_int(epoch)
         Validator.check_non_negative_int(initial_epoch)
         if initial_epoch >= epoch:
             raise ValueError(f"For 'Model.train', the parameter 'epoch' must bigger than parameter 'initial_epoch',"
@@ -1016,7 +1023,7 @@ class Model:
                                        "when using customized callbacks." % (cb_name, invalid_methods_names))
                     else:
                         raise ValueError("For %s callback, %s methods may not be supported in later version, "
-                                         "Use methods prefixed with 'on_train' or 'on_eval' instead when"
+                                         "Use methods prefixed with 'on_train' or 'on_eval' instead when "
                                          "using customized callbacks." % (cb_name, invalid_methods_names))
 
     def fit(self, epoch, train_dataset, valid_dataset=None, valid_frequency=1, callbacks=None,
@@ -1064,7 +1071,8 @@ class Model:
                                  Default: 0.
 
         Examples:
-            >>> from mindspore import Model, nn, FixedLossScaleManager
+            >>> import mindspore as ms
+            >>> from mindspore import nn
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
@@ -1073,7 +1081,7 @@ class Model:
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics="accuracy")
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics="accuracy")
             >>> model.fit(2, train_dataset, valid_dataset)
         """
 
@@ -1092,9 +1100,10 @@ class Model:
             raise ValueError("Parameter server mode does not support 'data_sink_mode=True'.")
 
         Validator.check_is_int(sink_size)
+        Validator.check_non_negative_int(epoch)
         Validator.check_non_negative_int(initial_epoch)
         if initial_epoch >= epoch:
-            raise ValueError(f"For 'Model.train', the parameter 'epoch' must bigger than parameter 'initial_epoch',"
+            raise ValueError(f"For 'Model.fit', the parameter 'epoch' must bigger than parameter 'initial_epoch',"
                              f" but got the parameter 'epoch' is {epoch}, 'initial_epoch' is {initial_epoch}.")
         dataset_size = train_dataset.get_dataset_size()
         if dataset_size == 0:
@@ -1108,8 +1117,8 @@ class Model:
         _device_number_check(self._parallel_mode, self._device_number)
 
         if not isinstance(valid_frequency, (int, list)):
-            raise ValueError(f"For 'Model.fit', the type of 'valid_frequency' must be a list or a integer, but got"
-                             "type {type(validation_freq)}.")
+            raise TypeError(f"For 'Model.fit', the type of 'valid_frequency' must be a list or a integer, but got "
+                            f"type {type(valid_frequency)}.")
 
         if valid_dataset and not self._metric_fns:
             raise ValueError("For 'Model.fit', if valid_dataset is not None, the model argument 'metrics' can not be"
@@ -1156,16 +1165,18 @@ class Model:
                                             the combine like graph phase.
 
         Examples:
-            >>> from mindspore import Model, nn, FixedLossScaleManager
+            >>> import mindspore as ms
+            >>> from mindspore import nn
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
             >>> dataset = create_custom_dataset()
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-            >>> loss_scale_manager = FixedLossScaleManager()
+            >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
+                                 loss_scale_manager=loss_scale_manager)
             >>> model.build(dataset, epoch=2)
             >>> model.train(2, dataset)
         """
@@ -1204,10 +1215,10 @@ class Model:
 
         with _CallbackManager(callbacks) as list_callback:
             if dataset_sink_mode:
-                return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params)
-            return self._eval_process(valid_dataset, list_callback, cb_params)
+                return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params, add_eval_loss=True)
+            return self._eval_process(valid_dataset, list_callback, cb_params, add_eval_loss=True)
 
-    def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None):
+    def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None, add_eval_loss=False):
         """
         Evaluation. The data would be passed to network through dataset channel.
 
@@ -1235,15 +1246,22 @@ class Model:
             cb_params.net_outputs = outputs
             list_callback.on_eval_step_end(run_context)
             self._update_metrics(outputs)
+            if add_eval_loss:
+                eval_loss_fn = get_metric_fn("loss")
+                eval_loss_fn.update(outputs[self._eval_indexes[0]])
 
         list_callback.on_eval_epoch_end(run_context)
         metrics = self._get_metrics()
         cb_params.metrics = metrics
+        if add_eval_loss:
+            eval_loss = eval_loss_fn.eval()
+            cb_params.eval_results = copy.deepcopy(metrics)
+            cb_params.eval_results.update({"eval_loss": eval_loss})
         list_callback.on_eval_end(run_context)
 
         return metrics
 
-    def _eval_process(self, valid_dataset, list_callback=None, cb_params=None):
+    def _eval_process(self, valid_dataset, list_callback=None, cb_params=None, add_eval_loss=False):
         """
         Evaluation. The data would be passed to network directly.
 
@@ -1270,11 +1288,18 @@ class Model:
             cb_params.net_outputs = outputs
             list_callback.on_eval_step_end(run_context)
             self._update_metrics(outputs)
+            if add_eval_loss:
+                eval_loss_fn = get_metric_fn("loss")
+                eval_loss_fn.update(outputs[self._eval_indexes[0]])
 
         list_callback.on_eval_epoch_end(run_context)
         valid_dataset.reset()
         metrics = self._get_metrics()
         cb_params.metrics = metrics
+        if add_eval_loss:
+            eval_loss = eval_loss_fn.eval()
+            cb_params.eval_results = copy.deepcopy(metrics)
+            cb_params.eval_results.update({"eval_loss": eval_loss})
         list_callback.on_eval_end(run_context)
         return metrics
 
@@ -1305,14 +1330,15 @@ class Model:
             the model in the test mode.
 
         Examples:
-            >>> from mindspore import Model, nn
+            >>> import mindspore as ms
+            >>> from mindspore import nn
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
             >>> dataset = create_custom_dataset()
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-            >>> model = Model(net, loss_fn=loss, optimizer=None, metrics={'acc'})
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=None, metrics={'acc'})
             >>> acc = model.eval(dataset, dataset_sink_mode=False)
         """
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
@@ -1368,10 +1394,10 @@ class Model:
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Model, Tensor
+            >>> from mindspore import Tensor
             >>>
             >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
-            >>> model = Model(Net())
+            >>> model = ms.Model(Net())
             >>> result = model.predict(input_data)
         """
         self._predict_network.set_train(False)
@@ -1452,22 +1478,22 @@ class Model:
             >>> # mindspore.cn.
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Model, set_context, Tensor, nn, FixedLossScaleManager, GRAPH_MODE
-            >>> from mindspore import ParallelMode, set_auto_parallel_context
+            >>> from mindspore import Tensor, nn
             >>> from mindspore.communication import init
             >>>
-            >>> set_context(mode=GRAPH_MODE)
+            >>> ms.set_context(mode=ms.GRAPH_MODE)
             >>> init()
-            >>> set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+            >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL)
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
             >>> dataset = create_custom_dataset()
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-            >>> loss_scale_manager = FixedLossScaleManager()
+            >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
+                                 loss_scale_manager=loss_scale_manager)
             >>> layout_dict = model.infer_train_layout(dataset)
         """
         self._infer_train_check(train_dataset, dataset_sink_mode, sink_size)
@@ -1508,15 +1534,14 @@ class Model:
             >>> # mindspore.cn.
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Model, set_context, Tensor, GRAPH_MODE
-            >>> from mindspore import ParallelMode, set_auto_parallel_context
+            >>> from mindspore import Tensor
             >>> from mindspore.communication import init
             >>>
-            >>> set_context(mode=GRAPH_MODE)
+            >>> ms.set_context(mode=ms.GRAPH_MODE)
             >>> init()
-            >>> set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+            >>> ms.set_auto_parallel_context(full_batch=True, parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL)
             >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
-            >>> model = Model(Net())
+            >>> model = ms.Model(Net())
             >>> predict_map = model.infer_predict_layout(input_data)
         """
         if context.get_context("mode") != context.GRAPH_MODE:

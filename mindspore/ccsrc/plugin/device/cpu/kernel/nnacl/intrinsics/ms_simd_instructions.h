@@ -42,6 +42,7 @@
 
 #define MS_SIMD_INSTRUCTION_F32(instruction) MS_SIMD_INSTRUCTION(instruction, _F32)
 #define MS_SIMD_INSTRUCTION_EPI32(instruction) MS_SIMD_INSTRUCTION(instruction, _EPI32)
+#define MS_SIMD_INSTRUCTION_MASK(instruction) MS_SIMD_INSTRUCTION(instruction, _MASK)
 
 // define (float/int) data
 #define SIMD_F32 MS_SIMD_INSTRUCTION_F32(MS_FLOAT)
@@ -51,6 +52,7 @@
 // move (float/int) data
 #define SIMD_MOV_F32 MS_SIMD_INSTRUCTION_F32(MS_MOV)
 #define SIMD_MOV_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_MOV)
+#define SIMD_SET0_F32 MS_SIMD_INSTRUCTION(MS_MOV, _VAL0_F32)
 
 // load (float/int) data
 #define SIMD_LD_F32 MS_SIMD_INSTRUCTION_F32(MS_LD)
@@ -165,9 +167,13 @@
 #define SIMD_EXP_ST_F32 MS_SIMD_INSTRUCTION(simd_exp, )
 #define SIMD_EXP_F32 MS_SIMD_INSTRUCTION(simd_exp, _f32)
 
+// cmp (float/int) op
 #define SIMD_CMPLE_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLE)
 #define SIMD_CMPGT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPGT)
 #define SIMD_BLEND_F32 MS_SIMD_INSTRUCTION_F32(MS_BLEND)
+
+// logical op
+#define SIMD_AND_MASK MS_SIMD_INSTRUCTION_MASK(MS_AND)
 
 // int32/float mutual conversion
 #define SIMD_EPI32_TO_F32 MS_SIMD_INSTRUCTION(MS, _INT32_TO_FLOAT32)
@@ -258,6 +264,7 @@
 #define MS_MIN32_EPI32(value1, value2) ((value1) < (value2) ? (value1) : (value2))
 #define MS_MAX32_F32(value1, value2) (fmax((value1), (value2)))
 #define MS_MAX32_EPI32(value1, value2) ((value1) > (value2) ? (value1) : (value2))
+#define MS_SQRT32_F32(value) (sqrt(value))
 
 static inline float simd_exp32_f32(float data) {
   typedef union {

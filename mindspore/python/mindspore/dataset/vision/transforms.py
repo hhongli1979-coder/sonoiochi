@@ -76,6 +76,7 @@ from ..transforms.transforms import CompoundOperation, PyTensorOperation, Tensor
 class AdjustGamma(TensorOperation, PyTensorOperation):
     r"""
     Apply gamma correction on input image. Input image is expected to be in [..., H, W, C] or [H, W] format.
+
     .. math::
         I_{\text{out}} = 255 \times \text{gain} \times \left(\frac{I_{\text{in}}}{255}\right)^{\gamma}
 
@@ -107,7 +108,7 @@ class AdjustGamma(TensorOperation, PyTensorOperation):
 
     @check_adjust_gamma
     def __init__(self, gamma, gain=1):
-        super(AdjustGamma, self).__init__()
+        super().__init__()
         self.gamma = gamma
         self.gain = gain
         self.random = False
@@ -560,8 +561,8 @@ class Decode(TensorOperation, PyTensorOperation):
 
     Raises:
         RuntimeError: If given tensor is not a 1D sequence.
-        ValueError: If the input is not raw image bytes.
-        ValueError: If the input image is already decoded.
+        RuntimeError: If the input is not raw image bytes.
+        RuntimeError: If the input image is already decoded.
 
     Supported Platforms:
         ``CPU``
@@ -817,6 +818,9 @@ class HsvToRgb(PyTensorOperation):
         is_hwc (bool): If True, means the input image is in shape of (H, W, C) or (N, H, W, C).
             Otherwise, it is in shape of (C, H, W) or (N, C, H, W). Default: False.
 
+    Raises:
+        TypeError: If `is_hwc` is not of type bool.
+
     Supported Platforms:
         ``CPU``
 
@@ -1012,10 +1016,10 @@ class MixUp(PyTensorOperation):
 
     Examples:
         >>> # first decode the image
-        >>> image_folder_dataset = image_folder_dataset.map(operations=c_vision.Decode(),
+        >>> image_folder_dataset = image_folder_dataset.map(operations=vision.Decode(),
         ...                                                 input_columns="image")
         >>> # then ont hot decode the label
-        >>> image_folder_dataset = image_folder_dataset.map(operations=c_transforms.OneHot(10),
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms.OneHot(10),
         ...                                                 input_columns="label")
         >>> # batch the samples
         >>> batch_size = 4
@@ -1114,6 +1118,7 @@ class Normalize(TensorOperation):
     Raises:
         TypeError: If `mean` is not of type sequence.
         TypeError: If `std` is not of type sequence.
+        TypeError: If `is_hwc` is not of type bool.
         ValueError: If `mean` is not in range [0.0, 255.0].
         ValueError: If `mean` is not in range (0.0, 255.0].
 
@@ -1157,6 +1162,7 @@ class NormalizePad(TensorOperation):
         TypeError: If `mean` is not of type sequence.
         TypeError: If `std` is not of type sequence.
         TypeError: If `dtype` is not of type string.
+        TypeError: If `is_hwc` is not of type bool.
         ValueError: If `mean` is not in range [0.0, 255.0].
         ValueError: If `mean` is not in range (0.0, 255.0].
 
@@ -1216,7 +1222,7 @@ class Pad(TensorOperation, PyTensorOperation):
               value of edge.
 
     Note:
-        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
         the first value and right/bottom with the second, to padding left/right with the first one
         and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
         left, top, right and bottom respectively.
@@ -1720,7 +1726,7 @@ class RandomCrop(TensorOperation, PyTensorOperation):
               value of edge.
 
     Note:
-        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
         the first value and right/bottom with the second, to padding left/right with the first one
         and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
         left, top, right and bottom respectively.
@@ -1905,7 +1911,7 @@ class RandomCropWithBBox(TensorOperation):
               value of edge.
 
     Note:
-        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
         the first value and right/bottom with the second, to padding left/right with the first one
         and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
         left, top, right and bottom respectively.
@@ -2963,8 +2969,8 @@ class Resize(TensorOperation, PyTensorOperation):
             the same image aspect ratio.
             If size is a sequence of length 2, it should be (height, width).
         interpolation (Inter, optional): Image interpolation mode (default=Inter.BILINEAR).
-           It can be any of [Inter.BILINEAR, Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC,
-           Inter.ANTIALIAS].
+            It can be any of [Inter.BILINEAR, Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC,
+            Inter.ANTIALIAS].
 
             - Inter.BILINEAR, bilinear interpolation.
             - Inter.LINEAR, bilinear interpolation, here is the same as Inter.BILINEAR.

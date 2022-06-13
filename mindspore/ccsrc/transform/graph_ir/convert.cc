@@ -1738,6 +1738,11 @@ bool DfGraphConvertor::IsControlEdgeNode(const AnfNodePtr &node) {
 }
 
 OperatorPtr DfGraphConvertor::ToOperatorPtr(const AnfNodePtr &node) {
+  auto real_node = GetRealOpNode(node);
+  if (IsValueNode<Primitive>(real_node) || IsPrimitiveCNode(real_node, prim::kPrimLoad) ||
+      IsPrimitiveCNode(real_node, prim::kPrimUpdateState)) {
+    return nullptr;
+  }
   auto op = Convert(GetRealOpNode(node));
   if (op == nullptr) {
     MS_LOG(ERROR) << "Convert real op node to operator failed, " << node->ToString();
@@ -1886,6 +1891,7 @@ void DfGraphConvertor::SetOpControlInput(const AnfNodePtr &node) {
   for (auto &item : control_edges) {
     (void)item.dest_op->AddControlInput(*item.src_op);
   }
+  control_edge_cache_.clear();
 }
 
 const std::vector<std::string> trans_var_list = {string(kNameAssign), string(kNameAssignAdd), string(kNameAssignSub)};
@@ -2352,7 +2358,6 @@ void DfGraphConvertor::ConvertTile(const FuncGraphPtr anf_graph) {
 
 std::vector<int64_t> DfGraphConvertor::CastToInt(const ValuePtr &value) {
   if (value == nullptr) {
-    MS_LOG(WARNING) << "Value ptr is nullptr.";
     return {};
   }
   std::vector<int64_t> cur_value = {};
@@ -2409,6 +2414,32 @@ void DfGraphConvertor::ConvertReshape(const CNodePtr node) {
   op_cache_[node.get()] = op;
 }
 
+void DfGraphConvertor::ConvertAllReduce(const CNodePtr node) {
+  MS_LOG(INFO) << "Add AllReduce fusion_id";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  // get shape form attr
+  auto value_node = node->input(0)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  MS_EXCEPTION_IF_NULL(value_node->value());
+  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto fusion_value = primitive->GetAttr("fusion");
+  auto fusion = GetValue<int64_t>(fusion_value);
+  int64_t fusion_id = -1;
+
+  if (fusion != 0 && fusion != 1) {
+    fusion_id = fusion;
+  }
+
+  (void)op->SetAttr("fusion_id", fusion_id);
+  op_cache_[node.get()] = op;
+}
+
 void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
   MS_EXCEPTION_IF_NULL(node);
   OpAdapterPtr adpt = FindAdapter(node, training_);
@@ -2430,6 +2461,29 @@ void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
   op_cache_[node.get()] = op;
 }
 
+void DfGraphConvertor::ConvertOCRRecPreHandle(const CNodePtr node) {
+  MS_LOG(INFO) << "Add OCRRecognitionPreHandle _op_max_shape attr";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  // get shape form attr
+  auto value_node = node->input(0)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  MS_EXCEPTION_IF_NULL(value_node->value());
+  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto value = primitive->GetAttr("_op_max_shape");
+  if (value == nullptr) {
+    return;
+  }
+  auto op_max_shape = GetValue<std::string>(value);
+  (void)op->SetAttr("_op_max_shape", op_max_shape);
+  op_cache_[node.get()] = op;
+}
+
 AnfNodePtr DfGraphConvertor::TraceTupleGetItem(const CNodePtr &node, uint64_t *index) {
   const int TUPLE_GET_ITEM_INDEX = 2;
   if (node->inputs().size() < 3) {  // "tuple_getitem" primitive must have 3 inputs
@@ -2446,7 +2500,15 @@ AnfNodePtr DfGraphConvertor::TraceTupleGetItem(const CNodePtr &node, uint64_t *i
 
 AnfNodePtr DfGraphConvertor::TraceDepend(const CNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
-  if (cnode->inputs().size() < 3) {  // "Depend" primitive have 3 inputs
+  if (cnode->inputs().size() != 3) {  // "Depend" primitive have 3 inputs
+    MS_LOG(EXCEPTION) << "length of inputs of depend is not equal to 3";
+  }
+  return cnode->inputs()[1];
+}
+
+AnfNodePtr DfGraphConvertor::TraceLoad(const CNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode->inputs().size() < 3) {  // "Load" primitive have 3 inputs
     MS_LOG(EXCEPTION) << "length of inputs of depend is less than 3";
   }
   return cnode->inputs()[1];
@@ -2512,7 +2574,7 @@ OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node, const std::stack
 // get the real operator through maketuple tuple_getitem depend
 OutHandler DfGraphConvertor::TraceRealOp(AnfNodePtr node) {
   bool flag = IsPrimitiveCNode(node, prim::kPrimTupleGetItem) || IsPrimitiveCNode(node, prim::kPrimMakeTuple) ||
-              IsPrimitiveCNode(node, prim::kPrimDepend);
+              IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad);
   std::stack<uint64_t> index_stack;
   auto draw_index = node.get();
   while (flag) {
@@ -2533,6 +2595,9 @@ OutHandler DfGraphConvertor::TraceRealOp(AnfNodePtr node) {
       }
     } else if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
       node = TraceDepend(node->cast<CNodePtr>());
+      flag = true;
+    } else if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
+      node = TraceLoad(node->cast<CNodePtr>());
       flag = true;
     }
   }
@@ -2665,10 +2730,20 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
     return true;
   }
 
+  if (name == prim::kPrimOCRRecognitionPreHandle->name()) {
+    ConvertOCRRecPreHandle(node);
+    return true;
+  }
+
   // Add attr pad mode to Conv2D
   if (name == prim::kPrimConv2D->name() || name == prim::kPrimDepthwiseConv2dNative->name() ||
       name == kNameConv2DBackpropInputV2) {
     ConvertConv2D(node);
+    return true;
+  }
+
+  if (name == prim::kPrimAllReduce->name()) {
+    ConvertAllReduce(node);
     return true;
   }
 
@@ -2685,6 +2760,22 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   }
 
   return true;
+}
+
+void CheckAndAddScopeAttrInt(const OperatorPtr op, const PrimitivePtr primitive, const std::string &attr_name) {
+  auto attr_value = primitive->GetAttr(attr_name);
+  if (attr_value != nullptr) {
+    auto value = GetValue<int64_t>(attr_value);
+    (void)op->SetAttr(attr_name, value);
+  }
+}
+
+void CheckAndAddScopeAttrString(const OperatorPtr op, const PrimitivePtr primitive, const std::string &attr_name) {
+  auto attr_value = primitive->GetAttr(attr_name);
+  if (attr_value != nullptr) {
+    auto value = GetValue<std::string>(attr_value);
+    (void)op->SetAttr(attr_name, value);
+  }
 }
 
 OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
@@ -2716,6 +2807,15 @@ OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
 
   // set attribute for primitive
   (void)adpt->setAttr(op, node);
+  MS_LOG(INFO) << "begin to set attr for subgraph multi dims";
+  auto value_node = node->input(0)->cast<ValueNodePtr>();
+  if (value_node != nullptr && value_node->value()->cast<PrimitivePtr>() != nullptr) {
+    auto primitive = value_node->value()->cast<PrimitivePtr>();
+    CheckAndAddScopeAttrInt(op, primitive, "_subgraph_multi_dims_index");
+    CheckAndAddScopeAttrString(op, primitive, "_subgraph_multi_dims_input_dims");
+    CheckAndAddScopeAttrString(op, primitive, "_subgraph_multi_dims_input_shape");
+  }
+  MS_LOG(INFO) << "set attr for subgraph multi dims end";
 
   // add into cache
   (void)op_cache_.emplace(node.get(), op);

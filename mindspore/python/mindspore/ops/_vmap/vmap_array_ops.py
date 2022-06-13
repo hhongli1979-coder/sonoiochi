@@ -16,7 +16,9 @@
 """array_ops vmap impl."""
 
 import numpy as np
+import mindspore
 import mindspore.numpy as mnp
+from mindspore import ops
 from mindspore.common import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
@@ -25,8 +27,8 @@ from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _bdim_at_front, _raise_value_error, \
     _handle_broadcasting, get_unsupported_dynamic_vmap_rule, _broadcast_by_axis
 from ..operations.array_ops import Fills
-from ..operations.array_ops import ScatterNdMax
 from ..operations.array_ops import UniqueConsecutive
+from ..operations.array_ops import Col2Im
 
 
 @vmap_rules_getters.register("Cast")
@@ -46,6 +48,33 @@ def get_cast_vmap_rule(prim, axis_size):
                                "but got {}.".format(prim_name, type_dim))
         out = prim(input_x, dtype)
         return (out, x_dim)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Argmin)
+def get_unop_vmap_rule(prim, axis_size):
+    """VmapRule for `Argmin` operations."""
+    if isinstance(prim, str):
+        axis = -1
+        output_type = mindspore.int32
+    else:
+        axis = prim.axis
+        output_type = prim.output_type
+
+    @constexpr
+    def trans_axis(axis, rank, dim):
+        if axis < 0:
+            axis += rank - 1
+        axis_processed = axis + 1 if dim <= axis else axis
+        return axis_processed
+
+    def vmap_rule(x_bdim):
+        var, dim = x_bdim
+        rank = ops.rank(var)
+        axis_new = trans_axis(axis, rank, dim)
+        out = P.Argmin(axis_new, output_type)(var)
+        return (out, dim)
 
     return vmap_rule
 
@@ -273,6 +302,7 @@ def get_scatter_nd_vmap_rule(prim, axis_size):
     --- step 5
     Reshape the output tensor to `[10, 6, 4, 5]`
     """
+
     @constexpr
     def _refine_shape(shape):
         offset = shape[1]
@@ -312,6 +342,7 @@ def get_scatter_nd_vmap_rule(prim, axis_size):
         out = prim(new_indices, updates, new_shape)
         real_out = P.Reshape()(out, shape)
         return (real_out, 0)
+
     return vmap_rule
 
 
@@ -322,7 +353,9 @@ def get_scatter_nd_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.ScatterNdAdd)
 @vmap_rules_getters.register(P.ScatterNdSub)
 @vmap_rules_getters.register(P.ScatterNdMin)
+@vmap_rules_getters.register(P.ScatterNdMax)
 @vmap_rules_getters.register(P.ScatterNdDiv)
+@vmap_rules_getters.register(P.ScatterNdUpdate)
 @vmap_rules_getters.register(P.ScatterUpdate)
 def get_scatter_op_vmap_rule(prim, axis_size):
     """
@@ -334,12 +367,14 @@ def get_scatter_op_vmap_rule(prim, axis_size):
     sactter_func_map = {
         "ScatterAdd": P.ScatterNdAdd,
         "ScatterMin": P.ScatterNdMin,
-        "ScatterMax": ScatterNdMax,
+        "ScatterMax": P.ScatterNdMax,
         "ScatterDiv": P.ScatterNdDiv,
         "ScatterNdAdd": P.ScatterNdAdd,
         "ScatterNdSub": P.ScatterNdSub,
         "ScatterNdMin": P.ScatterNdMin,
+        "ScatterNdMax": P.ScatterNdMax,
         "ScatterNdDiv": P.ScatterNdDiv,
+        "ScatterNdUpdate": P.ScatterNdUpdate,
         "ScatterUpdate": P.ScatterNdUpdate
     }
     sactter_func_list = ["ScatterAdd", "ScatterMin", "ScatterMax", "ScatterDiv", "ScatterUpdate"]
@@ -624,6 +659,28 @@ def get_matrix_band_part_vmap_rule(prim, axis_size):
     if isinstance(prim, str):
         prim = Primitive(prim)
 
+    @constexpr
+    def _get_expanded_shape(shape):
+        if not shape:
+            return 1, 1
+        expanded_dim_num = 0
+        visit_count = 0
+        for dim in shape[::-1]:
+            visit_count += 1
+            if dim != 1 and visit_count == 1:
+                expanded_dim_num += 2
+                break
+            if dim != 1:
+                expanded_dim_num += 1
+            if visit_count == 2:
+                break
+        if len(shape) < 2 and expanded_dim_num < 2:
+            expanded_dim_num += 1
+        expanded_shape = shape
+        for _ in range(expanded_dim_num):
+            expanded_shape += (1,)
+        return expanded_shape
+
     def vmap_rule(x_bdim, lower_bdim, upper_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x_bdim, lower_bdim, upper_bdim)
         if is_all_none:
@@ -632,13 +689,36 @@ def get_matrix_band_part_vmap_rule(prim, axis_size):
         x, x_dim = x_bdim
         lower, lower_dim = lower_bdim
         upper, upper_dim = upper_bdim
-        if lower_dim is not None:
-            _raise_value_error("The source axis of `lower` in `P.array_ops.MatrixBandPart` currently does not support"
-                               "setting to None, but got {}.".format(lower_dim))
-        if upper_dim is not None:
-            _raise_value_error("The source axis of `upper` in `P.array_ops.MatrixBandPart` currently does not support"
-                               "setting to None, but got {}.".format(upper_dim))
+        if F.rank(x) < 2:
+            _raise_value_error(
+                "For '{}', the dims of input x must be greater than or equal to 2D, but got {}.".format(prim.name,
+                                                                                                        F.rank(x)))
         x = _bdim_at_front(x, x_dim, axis_size)
+        if isinstance(lower, Tensor):
+            lower = _bdim_at_front(lower, lower_dim, 1)
+        if isinstance(upper, Tensor):
+            upper = _bdim_at_front(upper, upper_dim, 1)
+
+        x_shape = F.shape(x)
+        lower_shape = ()
+        upper_shape = ()
+        if isinstance(lower, Tensor):
+            lower_shape = _get_expanded_shape(F.shape(lower))
+        if isinstance(upper, Tensor):
+            upper_shape = _get_expanded_shape(F.shape(upper))
+
+        if isinstance(lower, Tensor):
+            x = _handle_broadcasting(x, x_shape, lower_shape)
+            lower = _handle_broadcasting(lower, lower_shape, x_shape)
+        if isinstance(lower, Tensor) and isinstance(upper, Tensor):
+            lower_shape = F.shape(lower)
+            lower = _handle_broadcasting(lower, lower_shape, upper_shape)
+            upper = _handle_broadcasting(upper, upper_shape, lower_shape)
+        if isinstance(upper, Tensor):
+            upper_shape = F.shape(upper)
+            upper = _handle_broadcasting(upper, upper_shape, x_shape)
+            x = _handle_broadcasting(x, x_shape, upper_shape)
+
         out = prim(x, lower, upper)
         return (out, 0)
 
@@ -885,7 +965,7 @@ def get_gather_vmap_rule(prim, axis_size):
     @constexpr
     def get_x_dst_shape(x_shape, axis):
         target_axis_size = x_shape[axis + 1]
-        x_dst_shape = x_shape[0:axis] + (axis_size * target_axis_size,) + x_shape[axis+2:]
+        x_dst_shape = x_shape[0:axis] + (axis_size * target_axis_size,) + x_shape[axis + 2:]
         max_axis_size = axis_size * target_axis_size
 
         return target_axis_size, x_dst_shape, max_axis_size
@@ -942,8 +1022,11 @@ def get_gather_vmap_rule(prim, axis_size):
         output = prim(x, indices, axis)
 
         return (output, axis)
+
     return vmap_rule
 
+
 get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(P.Unique)(get_unsupported_dynamic_vmap_rule)
-get_unsupported_dynamic_vmap_rule =\
+get_unsupported_dynamic_vmap_rule = \
     vmap_rules_getters.register(UniqueConsecutive)(get_unsupported_dynamic_vmap_rule)
+get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(Col2Im)(get_unsupported_dynamic_vmap_rule)

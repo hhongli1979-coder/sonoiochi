@@ -16,14 +16,17 @@
 """Defines math operators with functional form."""
 
 import math
+from itertools import zip_longest
+from collections import deque
 import numpy as np
 import mindspore.ops as ops
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
+from mindspore._checkparam import check_is_number
 from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
-                                   BesselK1e, Renorm)
+                                   BesselK1e, Renorm, Lcm, Gcd)
 from ...common import dtype as mstype
 from ...common.tensor import Tensor
 from ..._c_expression import Tensor as Tensor_
@@ -270,6 +273,38 @@ def exp2(x):
     if x.dtype == mstype.float16:
         tensor_2 = Tensor(np.array(2.0).astype(np.float16))
     return exp2_(tensor_2, x)
+
+
+def argmin(x, axis=-1):
+    """
+    Returns the indices of the minimum value of a tensor across the axis.
+
+    If the shape of input tensor is :math:`(x_1, ..., x_N)`, the shape of the output tensor is
+    :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+
+    Args:
+        x (Tensor): Input tensor. The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        axis (int): Axis where the Argmin operation applies to. Default: -1.
+
+    Returns:
+        Tensor, indices of the min value of input tensor across the axis.
+
+    Raises:
+        TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([2.0, 3.1, 1.2]), mindspore.float32)
+        >>> index = ops.argmin(input_x)
+        >>> print(index)
+        2
+    """
+    return P.Argmin(axis)(x)
+
+
+neg_tensor = P.Neg()
 
 
 def neg(x):
@@ -1901,13 +1936,14 @@ def matrix_determinant(x):
 
     Args:
         x (Tensor): A matrix to be calculated. The matrix must be at least two dimensions, and the last two
-          dimensions must be the same size.
+          dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
 
     Returns:
        y (Tensor): The shape is `x_shape[:-2]`, the dtype is same as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` not float32, float64, complex64 or complex128.
         ValueError: If the last two dimensions of `x` is not same size.
         ValueError: If the dimension of `x` is less than 2.
 
@@ -1929,7 +1965,7 @@ def log_matrix_determinant(x):
 
     Args:
         x (Tensor): A matrix to be calculated. The matrix must be at least two dimensions, and the last two
-          dimensions must be the same size.
+          dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
 
     Returns:
        sign (Tensor): The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
@@ -1938,6 +1974,7 @@ def log_matrix_determinant(x):
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` not float32, float64, complex64 or complex128.
         ValueError: If the last two dimensions of `x` is not same size.
         ValueError: If the dimension of `x` is less than 2.
 
@@ -2432,6 +2469,13 @@ def isnan(x):
     return isnan_(x)
 
 
+def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
+    """
+    Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
+    """
+    return P.IsClose(rtol=rtol, atol=atol, equal_nan=equal_nan)(x1, x2)
+
+
 def isreal(x):
     """
     Returns a new tensor with boolean elements representing whether each element of `x` is real-valued.
@@ -2786,6 +2830,39 @@ def mv(mat, vec):
     return out
 
 
+def lcm(x1, x2):
+    """
+    Computes least common multiplier of input tensors element-wise.
+    The shape of two inputs should be broadcastable, and data type of them should be
+    one of: int32, int64
+
+    Inputs:
+        - **x1** (Tensor) - The first input tensor.
+        - **x2** (Tensor) - The second input tensor.
+
+    Outputs:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is one
+        with higher digits in the two inputs.
+
+    Raises:
+        TypeError: If data type `x1` or `x2` is not int32 or int64.
+        ValueError: If shape of two inputs are not broadcastable.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([7, 8, 9]))
+        >>> x2 = Tensor(np.array([14, 6, 12]))
+        >>> y = ops.lcm(x1, x2)
+        >>> print(y)
+        [14 24 36]
+    """
+
+    lcm_ = Lcm()
+    return lcm_(x1, x2)
+
+
 def cdist(x, y, p=2.0):
     """
     Computes batched the p-norm distance between each pair of the two collections of row vectors.
@@ -2822,6 +2899,39 @@ def cdist(x, y, p=2.0):
     """
     cdist_ = P.Cdist(p)
     return cdist_(x, y)
+
+
+def gcd(x1, x2):
+    """
+    Computes greatest common divisor of input tensors element-wise.
+    The shape of two inputs should be broadcastable, and data type of them should be
+    one of: int32, int64
+
+    Inputs:
+        - **x1** (Tensor) - The first input tensor.
+        - **x2** (Tensor) - The second input tensor.
+
+    Outputs:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is one
+        with higher digits in the two inputs.
+
+    Raises:
+        TypeError: If data type `x1` or `x2` is not int32 or int64.
+        ValueError: If shape of two inputs are not broadcastable.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([7, 8, 9]))
+        >>> x2 = Tensor(np.array([14, 6, 12]))
+        >>> y = ops.gcd(x1, x2)
+        >>> print(y)
+        [7 2 3]
+    """
+
+    gcd_ = Gcd()
+    return gcd_(x1, x2)
 
 
 def lerp(start, end, weight):
@@ -3201,9 +3311,6 @@ def renorm(input_x, p, dim, maxnorm):
     `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
     divided by the p-norm of the substensor and then multiplied by `maxnorm`.
 
-    Note:
-        The input must be a tensor.
-
     Args:
         input_x: A Tensor, types: float32 or float16.
         p (float): P-norm.
@@ -3308,12 +3415,252 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     return ret
 
 
+def _check_same_type(dtype1, dtype2):
+    return dtype1 == dtype2
+
+
+@constexpr
+def _max(*args):
+    """Returns the maximum value."""
+    return max(*args)
+
+
+@constexpr
+def _min(*args):
+    """Returns the minimum value."""
+    return min(*args)
+
+
+@constexpr
+def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
+    """Infers the shape of the last two dimensions after performing matmul."""
+    shape_rem = []
+    if ndim1 >= 2:
+        shape_rem.append(shape1[-2])
+    if transpose_b:
+        if ndim2 >= 2:
+            shape_rem.append(shape2[-2])
+    else:
+        if ndim1 >= 1:
+            shape_rem.append(shape2[-1])
+    return tuple(shape_rem)
+
+
+@constexpr
+def _check_matmul_shapes(shape1, shape2, prim_name=None):
+    """Checks shape1 and shape2 are valid to perform matmul, and returns output shape after broadcasting."""
+    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+    ndim1, ndim2 = len(shape1), len(shape2)
+    if ndim1 < 1 or ndim2 < 1:
+        raise ValueError(f"{msg_prefix} dimension of input operands must be at least 1, but got "
+                         f"the length of shape1: {ndim1}, the length of shape2: {ndim2}.")
+    if ndim2 >= 2 and shape1[-1] != shape2[-2]:
+        raise ValueError(f"{msg_prefix} shape1[-1] must be equal to shape2[-2] when the length of shape2 "
+                         f"is greater than or equal to 2, but got shape1[-1]: {shape1[-1]}, "
+                         f"shape2[-2]: {shape2[-2]}.")
+    shape_out = deque()
+    for items in zip_longest(reversed(shape1[:-2]), reversed(shape2[:-2]), fillvalue=1):
+        max_size = max(items)
+        if any(item not in (1, max_size) for item in items):
+            raise ValueError(f"{msg_prefix} operands could not be broadcast together with shape1 {shape1} and "
+                             f"shape2 {shape2}.")
+        shape_out.appendleft(max_size)
+    return tuple(shape_out)
+
+
+@constexpr
+def _tile_size(shape, out_shape, ndim):
+    """Returns tile_size such that shape*tile_size = out_shape"""
+    size = [1] * ndim
+    for idx, (i, j) in enumerate(zip(shape, out_shape)):
+        if i != j:
+            size[idx] = j
+    return tuple(size)
+
+
+@constexpr
+def _check_need_broadcast(shape1, shape2):
+    """Returns True if broadcast is necessary for batchmatmul."""
+    return shape1[:-2] != shape2[:-2]
+
+
+def _expand(x, ndim):
+    """Expand x to ndim from axis, which can be 0 or -1."""
+    rank_op = P.Rank()
+    expand_dims_op = P.ExpandDims()
+    while rank_op(x) < ndim:
+        x = expand_dims_op(x, 0)
+    return x
+
+
+def _broadcast_to(x, shape_cur, shape_to, ndim_to):
+    """Broadcasts x from shape_cur to shape_to."""
+    tile_op = P.Tile()
+    size = _tile_size(shape_cur, shape_to, ndim_to)
+    return tile_op(x, size)
+
+
+def matmul(x1, x2):
+    """
+    Returns the matrix product of two tensors.
+
+    Note:
+        Numpy arguments `out`, `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        On GPU, the supported dtypes are np.float16 and np.float32.
+        On CPU, the supported dtypes are np.float16 and np.float32.
+
+    Args:
+        x1 (Tensor): Input tensor, scalar not allowed.
+          The last dimension of `x1` must be the same size as the second last dimension of `x2`.
+          And the shape of x1 and x2 could be broadcast.
+        x2 (Tensor): Input tensor, scalar not allowed.
+          The last dimension of `x1` must be the same size as the second last dimension of `x2`.
+          And the shape of x1 and x2 could be broadcast.
+
+    Returns:
+        Tensor or scalar, the matrix product of the inputs. This is a scalar only
+        when both `x1`, `x2` are 1-d vectors.
+
+    Raises:
+        ValueError: If the last dimension of `x1` is not the same size as the
+            second-to-last dimension of `x2`, or if a scalar value is passed in.
+        ValueError: If the shape of `x1` and `x2` could not broadcast together.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> import mindspore
+        >>> # case 1 : Reasonable application of broadcast mechanism
+        >>> x1 = Tensor(np.arange(2*3*4).reshape(2, 3, 4), mindspore.float32)
+        >>> x2 = Tensor(np.arange(4*5).reshape(4, 5), mindspore.float32)
+        >>> output = ops.matmul(x1, x2)
+        >>> print(output)
+        [[[  70.   76.   82.   88.   94.]
+        [ 190.  212.  234.  256.  278.]
+        [ 310.  348.  386.  424.  462.]]
+        [[ 430.  484.  538.  592.  646.]
+        [ 550.  620.  690.  760.  830.]
+        [ 670.  756.  842.  928. 1014.]]]
+        >>> print(output.shape)
+        (2, 3, 5)
+        >>> # case 2 : the rank of `x1` is 1
+        >>> x1 = Tensor(np.ones([1, 2]), mindspore.float32)
+        >>> x2 = Tensor(np.ones([2,]), mindspore.float32)
+        >>> output = ops.matmul(x1, x2)
+        >>> print(output)
+        [2.]
+        >>> print(output.shape)
+        (1,)
+    """
+    dtype_op = P.DType()
+    rank_op = P.Rank()
+    shape_op = P.Shape()
+    reshape_op = P.Reshape()
+
+    dtype1 = dtype_op(x1)
+    dtype2 = dtype_op(x2)
+    if not _check_same_type(dtype1, dtype2):
+        x1 = x1.astype(mstype.float32)
+        x2 = x2.astype(mstype.float32)
+
+    ndim1_orig, ndim2_orig = rank_op(x1), rank_op(x2)
+    shape1_orig, shape2_orig = shape_op(x1), shape_op(x2)
+    transpose_b = ndim2_orig == 1
+    shape_backbone = _check_matmul_shapes(shape1_orig, shape2_orig, 'matmul')
+    # infers the shape of the output
+    shape_out = shape_backbone + _infer_shape_rem(shape1_orig, shape2_orig,
+                                                  ndim1_orig, ndim2_orig, transpose_b)
+
+    x1 = _expand(x1, 2)
+    x2 = _expand(x2, 2)
+    if rank_op(x2) == 2:
+        if rank_op(x1) > 2:
+            x1 = reshape_op(x1, (-1, shape1_orig[-1]))
+        res = P.MatMul(False, transpose_b)(x1, x2)
+    else:
+        # broadcasts x1.shape[:-2] with x2.shape[:-2]
+        ndim_aligned = _max(ndim1_orig, ndim2_orig)
+        x1 = _expand(x1, ndim_aligned)
+        x2 = _expand(x2, ndim_aligned)
+        shape1_aligned, shape2_aligned = shape_op(x1), shape_op(x2)
+        x1 = _broadcast_to(x1, shape1_aligned[:-2], shape_backbone, ndim_aligned)
+        x2 = _broadcast_to(x2, shape2_aligned[:-2], shape_backbone, ndim_aligned)
+        res = P.BatchMatMul(False, transpose_b)(x1, x2)
+
+    return reshape_op(res, shape_out)
+
+
+def baddbmm(x, batch1, batch2, beta=1, alpha=1):
+    r"""
+    Performs a batch matrix-matrix product of matrices in batch1 and batch2. input is added to the final result.
+    The formula is defined as follows:
+
+    .. math::
+        \text{out}_{i} = \beta \text{input}_{i} + \alpha (\text{batch1}_{i} \mathbin{@} \text{batch2}_{i})
+
+    Args:
+        x (Tensor): The tensor to be added.
+        batch1 (Tensor): The first batch of matrices to be multiplied.
+        batch2 (Tensor): The second batch of matrices to be multiplied.
+        alpha: multiplier for `batch1 @ batch2`.
+        beta: multiplier for input.
+
+    Returns:
+        Tensor, the output tensor.
+
+    Raises:
+        TypeError: For Baddbmm, inputs are not tensors.
+        ValueError: If `batch1` and `batch2` are not 3-D tensors.
+        TypeError: For inputs of type FloatTensor or DoubleTensor, \
+                    arguments beta and alpha not be real numbers, otherwise not be integers.
+        ValueError: For Baddbmm, attributes alpha and beta are not real numbers
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.ones([1, 3, 3]).astype(np.float32))
+        >>> batch1 = Tensor(np.ones([1, 3, 4]).astype(np.float32))
+        >>> batch2 = Tensor(np.ones([1, 4, 3]).astype(np.float32))
+        >>> output = ops.baddbmm(input, batch1, batch2)
+        >>> print(output)
+        [[[5. 5. 5.]
+          [5. 5. 5.]
+          [5. 5. 5.]]]
+    """
+    dtypeop = P.DType()
+    bmmop = P.BatchMatMul(False, False)
+    if not (isinstance(x, Tensor) and isinstance(batch1, Tensor) and isinstance(batch2, Tensor)):
+        raise TypeError("For Baddbmm, inputs must be all tensors.")
+    if len(batch1.shape) != 3 or len(batch2.shape) != 3:
+        raise ValueError("For batch1 and batch2 must be 3-D tensors each containing the same number of matrices, "
+                         f"but got length of batch1:'{len(batch1.shape)}', length of batch2:'{len(batch2.shape)}'.")
+    input_dtype = dtypeop(x)
+    if not (input_dtype == dtypeop(batch1) and input_dtype == dtypeop(batch2)):
+        raise TypeError("For Baddbmm, the inputs should be the same dtype.")
+    if input_dtype in (mstype.float16, mstype.float32, mstype.float64):
+        if not (isinstance(alpha, (int, float)) and isinstance(beta, (int, float))):
+            raise TypeError("For attributes alpha and beta should be real numbers.")
+        check_is_number(alpha, (int, float))
+        check_is_number(beta, (int, float))
+    else:
+        if not (isinstance(alpha, int) and isinstance(beta, int)):
+            raise TypeError("For inputs of type not FloatTensor or DoubleTensor, "
+                            "arguments beta and alpha must be integers.")
+    y = beta * x + alpha * (bmmop(batch1, batch2))
+    return y
+
+
 __all__ = [
     'addn',
     'absolute',
     'abs',
     'tensor_add',
     'add',
+    'argmin',
     'neg_tensor',
     'neg',
     'tensor_lt',
@@ -3358,6 +3705,7 @@ __all__ = [
     'inplace_sub',
     'isfinite',
     'isnan',
+    'isclose',
     'isreal',
     'log',
     'log_matrix_determinant',
@@ -3412,6 +3760,8 @@ __all__ = [
     'rad2deg',
     'truncate_div',
     'truncate_mod',
-    'gumbel_softmax'
+    'gumbel_softmax',
+    'matmul',
+    'baddbmm'
 ]
 __all__.sort()

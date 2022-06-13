@@ -35,7 +35,7 @@ class DSCallback:
 
     Examples:
         >>> from mindspore.dataset import DSCallback
-        >>> from mindspore.dataset.transforms import c_transforms
+        >>> from mindspore.dataset.transforms import transforms
         >>>
         >>> class PrintInfo(DSCallback):
         ...     def ds_epoch_end(self, ds_run_context):
@@ -43,7 +43,7 @@ class DSCallback:
         ...         print(ds_run_context.cur_step_num)
         >>>
         >>> dataset = ds.MnistDataset(mnist_dataset_dir, num_samples=100)
-        >>> op = c_transforms.OneHot(10)
+        >>> op = transforms.OneHot(10)
         >>> dataset = dataset.map(operations=op, callbacks=PrintInfo())
     """
 
@@ -153,13 +153,11 @@ class WaitedDSCallback(Callback, DSCallback):
 
     Examples:
         >>> import mindspore.nn as nn
+        >>> import mindspore as ms
         >>> from mindspore.dataset import WaitedDSCallback
-        >>> from mindspore import set_context, GRAPH_MODE
-        >>> from mindspore import Model
-        >>> from mindspore import Callback
         >>> import mindspore.dataset as ds
         >>>
-        >>> set_context(mode=GRAPH_MODE, device_target="CPU")
+        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="CPU")
         >>>
         >>> # custom callback class for data synchronization in data pipeline
         >>> class MyWaitedCallback(WaitedDSCallback):
@@ -178,7 +176,7 @@ class WaitedDSCallback(Callback, DSCallback):
         ...         self.events.append(event)
         >>>
         >>> # custom callback class for data synchronization in network training
-        >>> class MyMSCallback(Callback):
+        >>> class MyMSCallback(ms.Callback):
         ...     def __init__(self, events):
         ...         self.events = events
         ...
@@ -213,7 +211,7 @@ class WaitedDSCallback(Callback, DSCallback):
         >>> data = data.map(operations=(lambda x: x), callbacks=my_cb1)
         >>>
         >>> net = Net()
-        >>> model = Model(net)
+        >>> model = ms.Model(net)
         >>>
         >>> # add the data and network callback objects to the model training callback list
         >>> model.train(2, data, dataset_sink_mode=False, callbacks=[my_cb2, my_cb1])

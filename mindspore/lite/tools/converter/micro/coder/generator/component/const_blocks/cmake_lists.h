@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,8 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_GENERATOR_COMPONENT_CONST_BLOCKS_CMAKE_LISTS_H_
 
 namespace mindspore::lite::micro {
-extern const char bench_cmake_lists_txt[];
-extern const char src_cmake_lists_txt[];
+extern const char bench_cmake_lists[];
+extern const char bench_cmake_lists_cortex[];
+extern const char src_cmake_lists[];
 }  // namespace mindspore::lite::micro
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_GENERATOR_COMPONENT_CONST_BLOCKS_CMAKE_LISTS_H_

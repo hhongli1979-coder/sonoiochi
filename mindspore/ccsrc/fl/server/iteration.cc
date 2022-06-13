@@ -179,6 +179,7 @@ void Iteration::SetIterationRunning() {
   if (instance_name_.empty()) {
     MS_LOG(WARNING) << "instance name is empty";
     instance_name_ = "instance_" + start_time_.time_str_mill;
+    ps::PSContext::instance()->set_instance_name(instance_name_);
   }
   global_iter_timer_->Start(std::chrono::milliseconds(global_iteration_time_window_));
 }
@@ -273,6 +274,12 @@ bool Iteration::EnableServerInstance(std::string *result) {
 
   // End enabling server instance.
   is_instance_being_updated_ = false;
+  if (server_node_->rank_id() == kLeaderServerRank) {
+    MS_ERROR_IF_NULL_W_RET_VAL(server_recovery_, false);
+    if (!server_recovery_->Save(iteration_num_, instance_state_)) {
+      MS_LOG(WARNING) << "Save recovery data failed.";
+    }
+  }
   return true;
 }
 

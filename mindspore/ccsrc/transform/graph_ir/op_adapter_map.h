@@ -105,7 +105,6 @@ constexpr const char kNameNonZeroWithValue[] = "NonZeroWithValue";
 constexpr const char kNameNonZeroWithValueShape[] = "NonZeroWithValueShape";
 constexpr const char kNameScatterUpdate[] = "ScatterUpdate";
 constexpr const char kNameScatterNdUpdate[] = "ScatterNdUpdate";
-constexpr const char kNameScatterMax[] = "ScatterMax";
 constexpr const char kNameNMSWithMask[] = "NMSWithMask";
 constexpr const char kNameCheckValid[] = "CheckValid";
 constexpr const char kNameSmoothL1Loss[] = "SmoothL1Loss";
@@ -190,6 +189,7 @@ constexpr const char kNameScatterSub[] = "ScatterSub";
 constexpr const char kNameScatterMul[] = "ScatterMul";
 constexpr const char kNameScatterDiv[] = "ScatterDiv";
 constexpr const char kNameScatterMin[] = "ScatterMin";
+constexpr const char kNameScatterMax[] = "ScatterMax";
 constexpr const char kNameScatterNdAdd[] = "ScatterNdAdd";
 constexpr const char kNameScatterNdSub[] = "ScatterNdSub";
 constexpr const char kNameScatterNonAliasingAdd[] = "ScatterNonAliasingAdd";
@@ -355,6 +355,8 @@ constexpr const char kNameWhile[] = "While";
 constexpr const char kNameKMeansCentroids[] = "KMeansCentroids";
 constexpr const char kNameIsNan[] = "IsNan";
 constexpr const char kNameKLDiv[] = "KLDivLoss";
+constexpr const char kNameStringLength[] = "StringLength";
+constexpr const char kNameGetShape[] = "GetShape";
 
 class OpAdapterDesc;
 

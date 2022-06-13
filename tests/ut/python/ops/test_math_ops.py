@@ -464,6 +464,24 @@ class IsRealFunc(nn.Cell):
         return y
 
 
+class LcmFunc(nn.Cell):
+    def __init__(self):
+        super(LcmFunc, self).__init__()
+        self.lcm = ops.function.lcm
+
+    def construct(self, x1, x2):
+        return self.lcm(x1, x2)
+
+
+class GcdFunc(nn.Cell):
+    def __init__(self):
+        super(GcdFunc, self).__init__()
+        self.gcd = ops.function.gcd
+
+    def construct(self, x1, x2):
+        return self.gcd(x1, x2)
+
+
 class Rad2degNet(nn.Cell):
     def __init__(self):
         super(Rad2degNet, self).__init__()
@@ -471,6 +489,17 @@ class Rad2degNet(nn.Cell):
 
     def construct(self, x):
         return self.rad2deg(x)
+
+
+class BaddbmmNet(nn.Cell):
+    def __init__(self, beta=1, alpha=1):
+        super(BaddbmmNet, self).__init__()
+        self.beta = beta
+        self.alpha = alpha
+        self.baddbmm = ops.baddbmm
+
+    def construct(self, x, batch1, batch2):
+        return self.baddbmm(x, batch1, batch2, self.beta, self.alpha)
 
 
 test_case_math_ops = [
@@ -583,6 +612,13 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[3.142, -3.142], [6.283, -6.283], [1.570, -1.570]], np.float32))],
         'desc_bprop': [Tensor(np.array([[3.142, -3.142], [6.283, -6.283], [1.570, -1.570]], np.float32))],
     }),
+    ('Baddbmm', {
+        'block': BaddbmmNet(),
+        'desc_inputs': [Tensor(np.ones([1, 3, 3]).astype(np.float32)),
+                        Tensor(np.ones([1, 3, 4]).astype(np.float32)),
+                        Tensor(np.ones([1, 4, 3]).astype(np.float32))],
+        'skip': ['backward']
+    }),
 ]
 
 test_case_lists = [test_case_math_ops]
@@ -628,10 +664,20 @@ raise_set = [
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
         'skip': ['backward']}),
+    ('Gcd', {
+        'block': GcdFunc(),
+        'desc_inputs': [Tensor(np.array([2, 5, 8]).astype(np.int32)),
+                        Tensor(np.array([4, 3, 12]).astype(np.int32))],
+        'skip': ['backward']}),
     ('Zeta', {
         'block': Zeta(),
         'desc_inputs': [Tensor(np.array([1, 1, 1, 1], np.float32)),
                         Tensor([0.5, 0.5, 0.5, 0.5], mstype.float32)]}),
+    ('Lcm', {
+        'block': LcmFunc(),
+        'desc_inputs': [Tensor(np.array([2, 5, 8]).astype(np.int32)),
+                        Tensor(np.array([4, 3, 12]).astype(np.int32))],
+        'skip': ['backward']}),
     ('Igamma', {
         'block': Igamma(),
         'desc_inputs': [Tensor(np.array([1.1, 2.2, -4.1], np.float32)),
@@ -668,6 +714,12 @@ raise_set = [
     ('Rad2deg_2_Error', {
         'block': (lambda x: Rad2degNet(), {'exception': TypeError}),
         'desc_inputs': [Tensor(np.array([[3, -3], [6, -6], [1, -1]], np.int32))]}),
+    ('Baddbmm_Error', {
+        'block': (BaddbmmNet(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.ones([1, 3, 3]).astype(np.float32)),
+                        Tensor(np.ones([1, 3, 4]).astype(np.float32)),
+                        [1, 2]],
+        'skip': ['backward']}),
 ]
 
 

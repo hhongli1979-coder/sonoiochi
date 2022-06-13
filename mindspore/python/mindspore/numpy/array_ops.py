@@ -973,8 +973,8 @@ def unique(x, return_inverse=False):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> from mindspore import set_context, GRAPH_MODE
-        >>> set_context(mode=GRAPH_MODE)
+        >>> import mindspore as ms
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> input_x = np.asarray([1, 2, 2, 2, 3, 4, 5]).astype('int32')
         >>> output_x = np.unique(input_x)
         >>> print(output_x)
@@ -1387,7 +1387,7 @@ def split(x, indices_or_sections, axis=0):
         axis (int): The axis along which to split. Default: 0.
 
     Returns:
-        A list of sub-tensors.
+        A tuple of sub-tensors.
 
     Raises:
         TypeError: If argument `indices_or_sections` is not integer,
@@ -1879,7 +1879,7 @@ def take(a, indices, axis=None, mode='clip'):
         [5 7]]
     """
     _check_input_tensor(a, indices)
-    return a.take(indices, axis=axis, mode=mode)
+    return a.take(indices, axis, mode)
 
 
 def repeat(a, repeats, axis=None):

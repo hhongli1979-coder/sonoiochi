@@ -151,6 +151,7 @@ constexpr auto kOutputChannel = "output_channel";
 constexpr auto kOutputNum = "output_num";
 constexpr auto kOutputPaddings = "output_paddings";
 constexpr auto kOutputType = "output_type";
+constexpr auto kOutIdx = "out_idx";
 constexpr auto kOutQuantized = "out_quantized";
 constexpr auto kP = "p";
 constexpr auto kPad = "pad";
@@ -284,6 +285,8 @@ constexpr auto kAffine = "affine";
 constexpr auto kNumGroups = "num_groups";
 constexpr auto kIndexing = "indexing";
 constexpr auto kModulated = "modulated";
+constexpr auto kAdjoint = "adjoint";
+constexpr auto kInplaceAlgo = "inplace_algo";
 
 enum Index : size_t {
   kInputIndex0 = 0,
@@ -304,5 +307,6 @@ enum Index : size_t {
   kInputIndex15,
   kInputIndex16,
 };
+enum Dims : size_t { kDim0 = 0, kDim1, kDim2, kDim3, kDim4, kDim5, kDim6, kDim7, kDim8 };
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_NAME_H

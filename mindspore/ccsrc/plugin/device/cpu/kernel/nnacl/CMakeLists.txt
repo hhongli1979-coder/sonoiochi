@@ -160,7 +160,7 @@ if("${X86_64_SIMD}" STREQUAL "avx512")
                           ${NNACL_DIR}/fp32/matmul_avx512_fp32.c)
 
     set_source_files_properties(${MS_X86_AVX512_SRC} PROPERTIES LANGUAGE C
-        COMPILE_FLAGS "${CMAKE_C_FLAGS} -mavx512f")
+        COMPILE_FLAGS "${CMAKE_C_FLAGS} -mavx512f -fPIC")
 
 endif()
 
@@ -200,10 +200,17 @@ if(ENABLE_CPU)
     endif()
 endif()
 
+set(nnacl_static_obj $<TARGET_OBJECTS:nnacl_mid>)
 ########################### arm fp16 build optimize library ########################
 if(PLATFORM_ARM)
     add_subdirectory(${NNACL_DIR}/optimize)
+    if(TARGET nnacl_optimize_mid)
+        set(nnacl_static_obj ${nnacl_static_obj} $<TARGET_OBJECTS:nnacl_optimize_mid>)
+    endif()
+    if(TARGET nnacl_fp16_mid)
+        set(nnacl_static_obj ${nnacl_static_obj} $<TARGET_OBJECTS:nnacl_fp16_mid>)
+    endif()
 endif()
-add_library(nnacl_static STATIC $<TARGET_OBJECTS:nnacl_mid>)
+add_library(nnacl_static STATIC ${nnacl_static_obj})
 set_target_properties(nnacl_static PROPERTIES OUTPUT_NAME "nnacl")
 set_target_properties(nnacl_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)

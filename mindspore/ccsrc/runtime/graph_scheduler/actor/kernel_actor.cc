@@ -197,6 +197,7 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
     if (ActorDispatcher::get_is_memory_allocation_sync()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
                                 device_contexts_[0], context, GetAID());
+      OnMemoryAllocFinish(context);
     } else {
       ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
                             device_contexts_[0], context, GetAID());
@@ -229,27 +230,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
   PreLaunchKernel(context);
 
-  try {
-    if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
-      // In disaster recovery scenarios, run dag in this step failed, the rest operators of graph do not need launch,
-      // especially the collective communication operators.
-      MS_LOG(WARNING) << "Collective communication need reinitialize, skip launch kernel: "
-                      << kernel_->fullname_with_scope();
-    } else {
-      auto ret = device_contexts_[0]->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
-                                                   launch_info_.outputs_);
-      if (!ret) {
-        std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
-        SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
-      }
-    }
-  } catch (const std::exception &e) {
-    if (strategy_ == GraphExecutionStrategy::kPipeline) {
-      MsException::Instance().SetException();
-    }
-    std::string error_info = "Launch kernel exception: " + kernel_->fullname_with_scope();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
-  }
+  LaunchKernel(context);
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
@@ -262,8 +243,9 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
 
 void KernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
   running_dependent_msg_num_ = 1;
-  ActorDispatcher::Send(*debug_aid_, &DebugActor::Debug, kernel_, &launch_info_, device_contexts_[0], context,
-                        &GetAID());
+  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::Debug, kernel_, &launch_info_, device_contexts_[0], context,
+                            &GetAID());
+  OnDebugFinish(context);
 }
 
 void KernelActor::OnDebugFinish(OpContext<DeviceTensor> *context) {
@@ -445,6 +427,30 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
     MS_EXCEPTION_IF_NULL(launch_info_.workspaces_[i]);
     launch_info_.workspaces_[i]->addr = workspace_device_tensors_[i]->GetMutablePtr();
     launch_info_.workspaces_[i]->size = workspace_device_tensors_[i]->GetSize();
+  }
+}
+
+void KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
+  try {
+    if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
+      // In disaster recovery scenarios, run dag in this step failed, the rest operators of graph do not need launch,
+      // especially the collective communication operators.
+      MS_LOG(WARNING) << "Collective communication need reinitialize, skip launch kernel: "
+                      << kernel_->fullname_with_scope();
+    } else {
+      auto ret = device_contexts_[0]->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
+                                                   launch_info_.outputs_);
+      if (!ret) {
+        std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
+      }
+    }
+  } catch (const std::exception &e) {
+    if (strategy_ == GraphExecutionStrategy::kPipeline) {
+      MsException::Instance().SetException();
+    }
+    std::string error_info = "Launch kernel exception: " + kernel_->fullname_with_scope();
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
   }
 }
 

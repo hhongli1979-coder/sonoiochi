@@ -22,13 +22,13 @@ from mindspore import dtype as mstype
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
 from ...ops import operations as P
-from ...ops import composite as C
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
 from ...ops.composite.base import _append, _insert
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations._inner_ops import Format
+from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
@@ -43,6 +43,7 @@ _format = Format()
 _reduce_sum_default = P.ReduceSum()
 _reduce_sum_keepdims = P.ReduceSum(True)
 _mean_keepdims = P.ReduceMean(True)
+_csr_mm = _csr_ops.CSRMM()
 
 itemsize_map = {mstype.bool_: 1, mstype.int8: 1, mstype.uint8: 1,
                 mstype.float16: 2, mstype.int16: 2, mstype.uint16: 2,
@@ -834,6 +835,13 @@ def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_
     return F.matrix_diag(x, k, num_rows, num_cols, padding_value, align)
 
 
+def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
+    """
+    Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
+    """
+    return F.isclose(x1, x2, rtol, atol, equal_nan)
+
+
 def inv(x):
     """
     Computes Reciprocal of input tensor element-wise.
@@ -853,6 +861,14 @@ def matrix_band_part(x, lower, upper):
     Copy a tensor setting everything outside a central band in each innermost matrix to zero.
     """
     return F.matrix_band_part(x, lower, upper)
+
+
+def pad(input_x, paddings):
+    r"""
+    Pads the input tensor according to the paddings.
+    Refer to :func:`mindspore.ops.pad` for more detail.
+    """
+    return F.pad(input_x, paddings)
 
 
 def padding(x, pad_dim_size=8):
@@ -1347,6 +1363,18 @@ def one_hot(self, depth, on_value, off_value, axis=-1):
     return P.OneHot(axis)(self, depth, on_value, off_value)
 
 
+def gather_elements(x, dim, index):
+    r"""
+    Gathers values along an axis specified by dim.
+
+    Refer to :func:`mindspore.ops.gather_d` for more detail.
+    """
+    check_value_type('x', x, (Tensor,), 'Tensor.gather_elements')
+    check_value_type('dim', dim, (int,), 'Tensor.gather_elements')
+    check_value_type('index', index, (Tensor,), 'Tensor.gather_elements')
+    return F.gather_elements(x, dim, index)
+
+
 def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
     """
     Return sum of array elements over a given axis.
@@ -1483,6 +1511,13 @@ def repeat(x, repeats, axis=None):
     return P.Concat(axis)(repeated_subs)
 
 
+def celu(x, alpha=1.0):
+    r"""
+    Apply the Hard Shrink function for a tensor. Calculates the output according to the input elements.
+    """
+    return P.CeLU(alpha)(x)
+
+
 def hardshrink(x, lambd=0.5):
     r"""
     Apply the Hard Shrink function for a tensor. Calculates the output according to the input elements.
@@ -1519,6 +1554,49 @@ def hardshrink(x, lambd=0.5):
         [ 0.      0.     -2.1233]]
     """
     return P.HShrink(lambd)(x)
+
+
+def soft_shrink(x, lambd=0.5):
+    """Apply the soft shrink function for a tensor. Calculates the output according to the input elements."""
+    return F.SoftShrink(lambd)(x)
+
+
+def adaptive_avgpool2d(x, output_size):
+    """
+    2D adaptive average pooling for temporal data.
+    """
+    check_value_type("output_size", output_size, [int, tuple], "Tensor")
+    if isinstance(output_size, tuple):
+        check_int(len(output_size), 2, validator.Rel.EQ, "length of output_size", "Tensor")
+    return F.adaptive_avgpool2d(x, output_size)
+
+
+def hardswish(x):
+    r"""
+    Hard swish activation function.
+
+    Calculate Hard Swish for each element of input.
+
+    Args:
+        x (Tensor): Input tensor.
+
+    Returns:
+        Tensor, with the same type and shape as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([-1, -2, 0, 2, 1])
+        >>> print(x.hardswish())
+        [-0.3333  -0.3333  0  1.666  0.6665]
+    """
+    return P.HSwish()(x)
 
 
 def getitem(data, index):
@@ -1631,15 +1709,11 @@ def expand_dims(x, axis):
 
 def masked_fill(x, mask, value):
     """
-    Fills elements of self tensor with value where mask is True.
-    The shape of mask must be equal to the shape of the underlying tensor.
+    Fills elements of Tensor with value where mask is True.
     """
     check_is_tensor(mask)
     check_type_name('mask', mask.dtype, [mstype.bool_], "Tensor")
-    mask_shape = infer_out_shape(x.shape, mask.shape)
-    mask = P.BroadcastTo(mask_shape)(mask)
-    check_value_type('value', value, [int, float], "Tensor")
-    return C.array_ops.masked_fill(x, mask, value)
+    return F.masked_fill(x, mask, value)
 
 
 def intopk(x1, x2, k):
@@ -1650,12 +1724,35 @@ def intopk(x1, x2, k):
     return F.intopk(x1, x2, k)
 
 
+def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
+    """
+    Combines an array of sliding local blocks into a large containing tensor.
+    """
+    return F.col2im(input_x, output_size, kernel_size, dilation, padding_value, stride)
+
+
 def narrow(x, axis, start, length):
     """
     Returns a narrowed tensor from input tensor.
     The dimension axis is input from start to start + length.
     """
     return F.narrow(x, axis, start, length)
+
+
+def to_csr(x):
+    """
+    Convert a Tensor to CSRTensor.
+    Please refer to tensor.py Tensor::to_csr(self) for more details.
+    """
+    return F.dense_to_sparse_csr(x)
+
+
+def to_coo(x):
+    """
+    Convert a Tensor to COOTensor.
+    Please refer to tensor.py Tensor::to_coo(self) for more details.
+    """
+    return F.dense_to_sparse_coo(x)
 
 
 @constexpr
@@ -1958,6 +2055,7 @@ check_type_support = constexpr(validator.check_type_support)
 check_is_int = constexpr(validator.check_is_int)
 check_type_name = constexpr(validator.check_type_name)
 check_value_type = constexpr(validator.check_value_type)
+check_int = constexpr(validator.check_int)
 
 
 def tensor_bool(x):
@@ -1980,7 +2078,7 @@ def or_(x, y):
 
 def matmul(x, y):
     """Implementation of `matmul` (`@`)."""
-    return x.__matmul__(y)
+    return F.matmul(x, y)
 
 
 def float_bool(x):
@@ -2197,6 +2295,11 @@ def csr_abs(x):
 def csr_mv(x, dense_vector):
     """Implementation of `mv` for CSRTensor."""
     return F.csr_mv(x, dense_vector)
+
+
+def csr_mm(x, dense):
+    """Implementation of `mm` for CSRTensor."""
+    return _csr_mm(x.indptr, x.indices, x.values, x.shape, dense)
 
 
 def csr_to_tuple(x):

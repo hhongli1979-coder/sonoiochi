@@ -26,7 +26,6 @@ from ..operations import _inner_ops as inner
 from ..operations import _rl_inner_ops as rl_ops
 from ... import context
 from .._utils.utils import range_op, get_1d_shape
-from ..operations.nn_ops import DeformableOffsets
 
 
 @bprop_getters.register(P.BiasAdd)
@@ -1204,8 +1203,8 @@ def get_bprop_kl_div_loss(self):
     grad = G.KLDivLossGrad(self.reduction)
 
     def bprop(x, y, out, dout):
-        dx, dy = grad(x, y, dout)
-        return dx, dy
+        dx = grad(dout, x, y)
+        return dx, zeros_like(y)
 
     return bprop
 
@@ -1220,6 +1219,19 @@ def get_bprop_dropout(self):
         dy, _ = dout
         dx = grad(dy, mask)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.DropoutGrad)
+def get_bprop_dropout_grad(self):
+    """Grad definition for `DropoutGrad` operation."""
+    grad = G.DropoutGrad(self.keep_prob)
+
+    def bprop(x, mask, out, dout):
+        dy = dout
+        dx = grad(dy, mask)
+        return dx, zeros_like(mask)
 
     return bprop
 
@@ -1281,7 +1293,7 @@ def get_bprop_basic_lstm_cell(self):
     return bprop
 
 
-@bprop_getters.register(DeformableOffsets)
+@bprop_getters.register(nps.DeformableOffsets)
 def get_bprop_deformable_offsets(self):
     """Grad definition for `DeformableOffsets` operation."""
     grad = G.DeformableOffsetsGrad(self.strides, self.pads, self.ksize, self.dilations, self.data_format,

@@ -154,6 +154,7 @@ from .scatter_nd_d import _scatter_nd_d_tbe
 from .scatter_nd_add import _scatter_nd_add_tbe
 from .scatter_nd_add_ds import _scatter_nd_add_ds_tbe
 from .scatter_nd_sub import _scatter_nd_sub_tbe
+from .scatter_nd_sub_ds import _scatter_nd_sub_ds_tbe
 from .scatter_non_aliasing_add import _scatter_non_aliasing_add_tbe
 from .scatter_non_aliasing_add_ds import _scatter_non_aliasing_add_ds_tbe
 from .reduce_mean import _reduce_mean_tbe
@@ -390,6 +391,7 @@ from .sgd import _sgd_tbe
 from .lars_update import _lars_update_tbe
 from .lars_update_ds import _lars_update_ds_tbe
 from .arg_min import _arg_min_tbe
+from .arg_min_v2_ds import _arg_min_v2_ds_tbe
 from .bn_training_update_v2 import _bn_training_update_v2_tbe
 from .bn_training_update_v3 import _bn_training_update_v3_tbe
 from .square_sum_all import _square_sum_all_tbe
@@ -397,6 +399,7 @@ from .square_sum_all_ds import _square_sum_all_ds_tbe
 from .pack import _pack_tbe
 from .pack_ds import _pack_ds_tbe
 from .unpack import _unpack_tbe
+from .unpack_ds import _unpack_ds_tbe
 from .scatter_update import _scatter_update_tbe
 from .prelu import _prelu_tbe
 from .prelu_grad import _prelu_grad_tbe
@@ -508,6 +511,7 @@ from .lrn_grad import _lrn_grad_tbe
 from .scatter_max import _scatter_max_tbe
 from .scatter_min import _scatter_min_tbe
 from .scatter_sub import _scatter_sub_tbe
+from .scatter_sub_ds import _scatter_sub_ds_tbe
 from .scatter_mul import _scatter_mul_tbe
 from .scatter_div import _scatter_div_tbe
 from .mod import _mod_tbe
@@ -580,3 +584,10 @@ from .p_s_r_o_i_pooling import _p_s_r_o_i_pooling_tbe
 from .p_s_r_o_i_pooling_grad import _p_s_r_o_i_pooling_grad_tbe
 from .renorm import _renorm_tbe
 from .adam_apply_one_ds import _adam_apply_one_ds_tbe
+from .adam_apply_one_with_decay_ds import _adam_apply_one_with_decay_ds_tbe
+from .adaptive_max_pool2d import _adaptive_max_pool2d_tbe
+from .pooling import _pooling_tbe
+from .hard_swish import _hard_swish_tbe
+from .hard_swish_grad import _hard_swish_grad_tbe
+from .hard_swish_ds import _hard_swish_ds_tbe
+from .hard_swish_grad_ds import _hard_swish_grad_ds_tbe

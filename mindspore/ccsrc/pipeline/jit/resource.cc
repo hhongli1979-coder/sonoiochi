@@ -179,6 +179,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
        {"__ms_iter__", std::string("array_iter")},                         // C.array_iter
        {"__ms_to_array__", prim::kPrimIdentity},                           // P.identity,
+       {"gather_elements", std::string("gather_elements")},                // P.GatherD
        {"item", std::string("item")},                                      // P.item,
        {"itemset", std::string("itemset")},                                // P.itemset,
        {"transpose", std::string("transpose")},                            // P.transpose
@@ -225,9 +226,11 @@ BuiltInTypeMap &GetMethodMap() {
        {"choose", std::string("choose")},                                  // P.Select()
        {"diagonal", std::string("diagonal")},                              // P.Eye()
        {"matrix_diag", std::string("matrix_diag")},                        // matrix_diag()
+       {"isclose", std::string("isclose")},                                // P.IsClose()
        {"inv", std::string("inv")},                                        // inv()
        {"invert", std::string("invert")},                                  // invert()
        {"matrix_band_part", std::string("matrix_band_part")},              // matrix_band_part()
+       {"pad", std::string("pad")},                                        // P.Pad
        {"padding", std::string("padding")},                                // padding()
        {"searchsorted", std::string("searchsorted")},                      // P.Select()
        {"take", std::string("take")},                                      // P.GatherNd()
@@ -245,14 +248,21 @@ BuiltInTypeMap &GetMethodMap() {
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
        {"cdist", std::string("cdist")},                                    // P.cdist
+       {"celu", std::string("celu")},                                      // P.celu
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
+       {"hardswish", std::string("hardswish")},                            // P.HSwish
+       {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink
        {"one_hot", std::string("one_hot")},                                // P.OneHot
        {"intopk", std::string("intopk")},                                  // P.InTopK
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
        {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()
        {"diag", std::string("diag")},                                      // P.Diag()
        {"pdist", std::string("pdist")},                                    // F.pdist()
+       {"adaptive_avgpool2d", std::string("adaptive_avgpool2d")},          // P.AdaptiveAvgPool2D
        {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
+       {"to_coo", std::string("to_coo")},                                  // dense_to_sparse_coo()
+       {"to_csr", std::string("to_csr")},                                  // dense_to_sparse_csr()
+       {"col2im", std::string("col2im")},                                  // P.Col2Im
      }},
     {kObjectTypeRowTensorType,
      {
@@ -267,6 +277,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_tuple", std::string("csr_to_tuple")},  // C.csr_to_tuple
        {"to_coo", std::string("csr_to_coo")},      // C.csr_to_coo
        {"to_dense", std::string("csr_to_dense")},  // C.csr_to_dense
+       {"mm", std::string("csr_mm")},              // C.csr_mm
      }},
     {kObjectTypeCOOTensorType,
      {

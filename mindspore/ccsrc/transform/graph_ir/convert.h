@@ -154,6 +154,7 @@ class DfGraphConvertor {
   AnfNodePtr TraceTupleGetItem(const CNodePtr &node, uint64_t *index);
   AnfNodePtr TraceMakeTuple(const CNodePtr &node, uint64_t index);
   AnfNodePtr TraceDepend(const CNodePtr &node);
+  AnfNodePtr TraceLoad(const CNodePtr &node);
   OutHandler TraceRealOp(AnfNodePtr node);
   OutHandler GetHandler(const AnfNodePtr &node);
   OutHandler GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack, AnfNode *const draw_index);
@@ -174,6 +175,8 @@ class DfGraphConvertor {
   void ConvertTile(const FuncGraphPtr anf_graph);
   AnfNodePtr CreateCast(const AnfNodePtr &input, const TypePtr &dst_type) const;
   void ConvertReshape(const CNodePtr node);
+  void ConvertAllReduce(const CNodePtr node);
+  void ConvertOCRRecPreHandle(const CNodePtr node);
   void ConvertConv2D(const CNodePtr node);
   std::vector<int64_t> CastToInt(const ValuePtr &value);
   bool CheckCNode(const std::string &name, const CNodePtr node);

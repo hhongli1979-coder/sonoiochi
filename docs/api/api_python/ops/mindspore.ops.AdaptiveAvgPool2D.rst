@@ -47,6 +47,7 @@
     **异常：**
 
     - **ValueError** - 如果 `output_size` 是tuple，并且 `output_size` 的长度不是2。
+    - **ValueError** - 如果 `input_x` 的维度小于或等于 `output_size` 的维度。
     - **TypeError** - 如果 `input_x` 不是Tensor。
     - **TypeError** - 如果 `input_x` 的数据类型不是float16、float32或者float64。
-    - **ValueError** - 如果 `input_x` 的维度小于或等于 `output_size` 的维度。
+

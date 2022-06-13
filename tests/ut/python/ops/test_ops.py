@@ -35,6 +35,7 @@ from mindspore.ops.operations.math_ops import BesselJ0, BesselJ1, BesselK0, Bess
                                               BesselK1e, Bucketize
 from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Trace
+from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import Tril
 from mindspore.ops.operations.array_ops import CheckNumerics
@@ -49,8 +50,11 @@ from mindspore.ops.operations.array_ops import MatrixDiagV3
 from mindspore.ops.operations.array_ops import MatrixDiagPartV3
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3
 from mindspore.ops.operations.array_ops import ScatterNdMax
+from mindspore.ops.operations.math_ops import Lcm
+from mindspore.ops.operations.math_ops import Gcd
 from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.array_ops import RangeV2
+from mindspore.ops.operations.array_ops import ListDiff
 from mindspore.ops.operations.nn_ops import FractionalMaxPool, DataFormatVecPermute
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
 from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
@@ -71,6 +75,7 @@ from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix
 from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
+from mindspore.ops.operations.array_ops import Expand
 from mindspore._c_expression import security
 from tests.security_utils import security_off_wrap
 from ..ut_filter import non_graph_engine
@@ -1489,6 +1494,11 @@ test_case_math_ops = [
                         Tensor(np.array([10., 10., 10., 10.]).astype(np.float32)),
                         Tensor(0.5, mstype.float32)],
         'desc_bprop': [Tensor(np.array([1., 2., 3., 4.]).astype(np.float32))]}),
+    ('Gcd', {
+        'block': Gcd(),
+        'desc_inputs': [Tensor(np.array([3, 4, 5]).astype(np.int32)),
+                        Tensor(np.array([4, 5, 6]).astype(np.int32))],
+        'skip': ['backward']}),
     ('LessEqual', {
         'block': P.LessEqual(),
         'desc_inputs': [Tensor(np.random.rand(4).astype(np.float16)),
@@ -1498,6 +1508,11 @@ test_case_math_ops = [
         'block': P.Less(),
         'desc_inputs': [[2, 1, 4, 5], [2, 1, 4, 5]],
         'desc_bprop': [Tensor(np.zeros((2, 1, 4, 5), np.bool_))],
+        'skip': ['backward']}),
+    ('Lcm', {
+        'block': Lcm(),
+        'desc_inputs': [Tensor(np.array([3, 4, 5]).astype(np.int64)),
+                        Tensor(np.array([4, 5, 6]).astype(np.int64))],
         'skip': ['backward']}),
     ('RealDiv_0', {
         'block': P.RealDiv(),
@@ -1574,6 +1589,10 @@ test_case_math_ops = [
         'block': P.CholeskyInverse(upper=False),
         'desc_inputs': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))]}),
+    ('Cholesky', {
+        'block': Cholesky(),
+        'desc_inputs': [Tensor(np.array([[1, 1], [1, 2]]).astype(np.float32))],
+        'skip': ['backward']}),
     ('DenseToCSRSparseMatrix', {
         'block': DenseToCSRSparseMatrix(),
         'desc_inputs': [Tensor(np.array([[1, 0], [0, 1]]).astype(np.float32)),
@@ -2825,6 +2844,11 @@ test_case_array_ops = [
         'desc_const': [mstype.int32],
         'desc_inputs': [[2, 3, 4, 5]],
         'desc_bprop': [Tensor(np.ones((2, 3, 4, 5)).astype(np.int32))]}),
+    ('Expand', {
+        'block': Expand(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.float32)),
+                        Tensor(np.array([5, 2, 3]).astype(np.int32))],
+        'skip': ['backward']}),
     ('ExpandDims', {
         'block': P.ExpandDims(),
         'desc_const': [0],
@@ -3021,6 +3045,12 @@ test_case_array_ops = [
         'desc_const': [5],
         'desc_inputs': [Tensor(1, mstype.float32),
                         Tensor(10, mstype.float32)],
+        'skip': ['backward'],
+    }),
+    ('ListDiff', {
+        'block': ListDiff(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3, 4, 5, 6]), mstype.int32),
+                        Tensor(np.array([1, 3, 5]), mstype.int32)],
         'skip': ['backward'],
     }),
     ('MaskedFill', {

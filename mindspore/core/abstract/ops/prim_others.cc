@@ -569,6 +569,7 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
 AbstractBasePtr InferImplCSRGather(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: the indptr and indices of a sparse csr tensor, a dense tensor, and the shape of the sparse tensor.
+  constexpr size_t csr_row_num = 2;
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, kSizeFour);
   auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexZero);
@@ -592,6 +593,11 @@ AbstractBasePtr InferImplCSRGather(const AnalysisEnginePtr &, const PrimitivePtr
 
   MS_EXCEPTION_IF_NULL(indices->shape());
   ShapeVector out_shape = indices->shape()->shape();
+  MS_EXCEPTION_IF_NULL(dense->shape());
+  ShapeVector dense_shape = dense->shape()->shape();
+  for (size_t i = csr_row_num; i < dense_shape.size(); ++i) {
+    out_shape.push_back(dense_shape[i]);
+  }
   MS_EXCEPTION_IF_NULL(dense->element());
   auto ret = std::make_shared<AbstractTensor>(dense->element()->BuildType(), out_shape);
   return ret;
@@ -955,39 +961,20 @@ AbstractBasePtr InferImplTransData(const AnalysisEnginePtr &, const PrimitivePtr
   MS_EXCEPTION_IF_NULL(output);
   return output;
 }
-AbstractBasePtr InferImplTensorMove(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
-  // An object of a subclass of AbstractBase
-  CheckArgsSize(primitive->name(), args_spec_list, 1);
-  auto output = args_spec_list[0];
-  MS_EXCEPTION_IF_NULL(output);
-  return output;
-}
 AbstractBasePtr InferImplAdamApplyOne(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const AbstractBasePtrList &args_spec_list) {
   // An object of a subclass of AbstractBase
-  constexpr auto kAdamApplyOneNum = 10;
-  constexpr auto kAdamInputNum1 = 1;
-  constexpr auto kAdamInputNum2 = 2;
-  constexpr auto kAdamInputNum3 = 3;
-  constexpr auto kAdamInputNum4 = 4;
-  constexpr auto kAdamInputNum5 = 5;
-  constexpr auto kAdamInputNum6 = 6;
-  constexpr auto kAdamInputNum7 = 7;
-  constexpr auto kAdamInputNum8 = 8;
-  constexpr auto kAdamInputNum9 = 9;
-
-  CheckArgsSize(primitive->name(), args_spec_list, kAdamApplyOneNum);
+  CheckArgsSize(primitive->name(), args_spec_list, 10);
   auto input0 = args_spec_list[0];
-  auto input1 = args_spec_list[kAdamInputNum1];
-  auto input2 = args_spec_list[kAdamInputNum2];
-  auto input3 = args_spec_list[kAdamInputNum3];
-  auto input4 = args_spec_list[kAdamInputNum4];
-  auto mul0_x = args_spec_list[kAdamInputNum5];
-  auto mul1_x = args_spec_list[kAdamInputNum6];
-  auto mul2_x = args_spec_list[kAdamInputNum7];
-  auto mul3_x = args_spec_list[kAdamInputNum8];
-  auto add2_y = args_spec_list[kAdamInputNum9];
+  auto input1 = args_spec_list[1];
+  auto input2 = args_spec_list[2];
+  auto input3 = args_spec_list[3];
+  auto input4 = args_spec_list[4];
+  auto mul0_x = args_spec_list[5];
+  auto mul1_x = args_spec_list[6];
+  auto mul2_x = args_spec_list[7];
+  auto mul3_x = args_spec_list[8];
+  auto add2_y = args_spec_list[9];
 
   auto square0 = ops::SquareInfer(nullptr, primitive, {input0});
   auto mul1 = ops::MulInfer(nullptr, primitive, {mul1_x, input0});
@@ -1004,6 +991,90 @@ AbstractBasePtr InferImplAdamApplyOne(const AnalysisEnginePtr &, const Primitive
 
   AbstractBasePtrList rets = {add1, add0, sub0};
   return std::make_shared<AbstractTuple>(rets);
+}
+AbstractBasePtr InferImplTensorMove(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const AbstractBasePtrList &args_spec_list) {
+  // An object of a subclass of AbstractBase
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  auto output = args_spec_list[0];
+  MS_EXCEPTION_IF_NULL(output);
+  return output;
+}
+AbstractBasePtr InferImplAdamApplyOneWithDecay(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                               const AbstractBasePtrList &args_spec_list) {
+  // An object of a subclass of AbstractBase
+  CheckArgsSize(primitive->name(), args_spec_list, 11);
+  auto input0 = args_spec_list[0];
+  auto input1 = args_spec_list[1];
+  auto input2 = args_spec_list[2];
+  auto input3 = args_spec_list[3];
+  auto input4 = args_spec_list[4];
+  auto mul0_x = args_spec_list[5];
+  auto mul1_x = args_spec_list[6];
+  auto mul2_x = args_spec_list[7];
+  auto mul3_x = args_spec_list[8];
+  auto mul4_x = args_spec_list[9];
+  auto add2_y = args_spec_list[10];
+
+  auto mul0 = ops::MulInfer(nullptr, primitive, {mul0_x, input2});
+  auto mul1 = ops::MulInfer(nullptr, primitive, {mul1_x, input0});
+  auto square0 = ops::SquareInfer(nullptr, primitive, {input0});
+  auto add0 = ops::AddInfer(nullptr, primitive, {mul0, mul1});
+  auto mul2 = ops::MulInfer(nullptr, primitive, {mul2_x, input1});
+  auto mul3 = ops::MulInfer(nullptr, primitive, {mul3_x, square0});
+  auto add1 = ops::AddInfer(nullptr, primitive, {mul2, mul3});
+  auto sqrt0 = InferImplSqrt(nullptr, primitive, {add1});
+  auto add2 = ops::AddInfer(nullptr, primitive, {add2_y, sqrt0});
+  auto mul4 = ops::MulInfer(nullptr, primitive, {mul4_x, input3});
+  auto real_div0 = ops::RealDivInfer(nullptr, primitive, {add0, add2});
+  auto add3 = ops::AddInfer(nullptr, primitive, {mul4, real_div0});
+  auto mul5 = ops::MulInfer(nullptr, primitive, {input4, add3});
+  auto sub0 = ops::SubInfer(nullptr, primitive, {input3, mul5});
+  AbstractBasePtrList rets = {add1, add0, sub0};
+  return std::make_shared<AbstractTuple>(rets);
+}
+AbstractBasePtr InferImplCSRMM(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const AbstractBasePtrList &args_spec_list) {
+  // Inputs: a sparse tensor and a dense tensor.
+  constexpr auto kCSRMMInputsNum = 5;
+  constexpr auto kCSRMMShapeSize = 2;
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, kCSRMMInputsNum);
+  auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto indices = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  auto values = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+  auto shape = CheckArg<AbstractTuple>(op_name, args_spec_list, 3);
+  auto dense = CheckArg<AbstractTensor>(op_name, args_spec_list, 4);
+  MS_EXCEPTION_IF_NULL(indptr);
+  MS_EXCEPTION_IF_NULL(indices);
+  MS_EXCEPTION_IF_NULL(values);
+  MS_EXCEPTION_IF_NULL(shape);
+  MS_EXCEPTION_IF_NULL(dense);
+
+  CheckSparseIndicesDtypeInt32(indptr->element()->BuildType(), "Indptr");
+  CheckSparseIndicesDtypeInt32(indices->element()->BuildType(), "Indices");
+
+  ShapeVector sparse_shape = ConvertToShapeVector(shape);
+  auto dense_shape = dense->shape()->shape();
+  if (sparse_shape.size() != kCSRMMShapeSize || dense_shape.size() != kCSRMMShapeSize) {
+    MS_EXCEPTION(ValueError) << "Currently, only support " << kCSRMMShapeSize << "-D inputs! "
+                             << "But csr tensor has " << sparse_shape.size() << " dimensions, "
+                             << "and dense tensor has " << dense_shape.size() << " dimensions, ";
+  }
+  if (dense_shape[kIndexZero] != sparse_shape[kIndexOne]) {
+    MS_EXCEPTION(ValueError) << "The dense's shape[0] should be equal to csr tensor's shape[1]"
+                             << ", but dense's shape[0] is: " << dense_shape[kIndexZero]
+                             << "and csr tensor's shape[1] is" << sparse_shape[kIndexOne];
+  }
+
+  ShapeVector out_shape = {sparse_shape[kIndexZero], dense_shape[kIndexOne]};
+  auto ret = std::make_shared<AbstractTensor>(values->element()->BuildType(), out_shape);
+  // SetAttr
+  auto nnz_vec = indices->shape()->shape();
+  auto csr_avg_rows = nnz_vec[kIndexZero] / dense_shape[kIndexZero];
+  primitive->set_attr(kCSRAvgRows, MakeValue(csr_avg_rows));
+  primitive->set_attr(kIsCSR, MakeValue(true));
+  return ret;
 }
 }  // namespace abstract
 }  // namespace mindspore

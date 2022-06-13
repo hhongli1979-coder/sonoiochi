@@ -311,7 +311,7 @@ def test_batch_csr_ops():
     assert np.allclose(graph_res_elemwise[0].values.asnumpy(), expect3)
     assert np.allclose(graph_res_elemwise[1].values.asnumpy(), expect4)
 
-    expect5 = np.array([1., 1.], dtype=np.float32)
+    expect5 = np.array([[1, 1, 1], [2, 2, 2]], dtype=np.float32)
     res_gather = test_ops_pynative_gather()
     test_ops_graph_gather = ms_function(test_ops_pynative_gather)
     graph_res_gather = test_ops_graph_gather()
@@ -340,11 +340,13 @@ def test_csr_ops():
     dense_tensor = Tensor([[1., 1, 1, 1], [1, 1, 1, 1]], dtype=mstype.float32)
     dense_vector = Tensor([[1.], [1], [1], [1]], dtype=mstype.float32)
     csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+    dense_matrix = Tensor([[1., 2.], [1, 2.], [1, 2.], [1., 2.]], dtype=mstype.float32)
 
     def test_ops_pynative_dense():
         dense1 = F.csr_reduce_sum(csr_tensor, 1)
         dense2 = F.csr_mv(csr_tensor, dense_vector)
-        return dense1, dense2
+        dense3 = csr_tensor.mm(dense_matrix)
+        return dense1, dense2, dense3
 
     def test_ops_pynative_sparse():
         sparse1 = csr_tensor * dense_tensor
@@ -359,10 +361,13 @@ def test_csr_ops():
     graph_res_dense = test_ops_graph_dense()
     expect1 = np.array([[2.], [1.]], dtype=np.float32)
     expect2 = np.array([[2.], [1.]], dtype=np.float32)
+    expect3 = np.array([[2., 4.], [1., 2.]], dtype=np.float32)
     assert np.allclose(pynative_res_dense[0].asnumpy(), expect1)
     assert np.allclose(pynative_res_dense[1].asnumpy(), expect2)
+    assert np.allclose(pynative_res_dense[2].asnumpy(), expect3)
     assert np.allclose(graph_res_dense[0].asnumpy(), expect1)
     assert np.allclose(graph_res_dense[1].asnumpy(), expect2)
+    assert np.allclose(graph_res_dense[2].asnumpy(), expect3)
 
     pynative_res_sparse = test_ops_pynative_sparse()
     graph_res_sparse = test_ops_graph_sparse()
@@ -773,3 +778,28 @@ def test_bprop2():
     compare_res(test_csr_to_abs(indptr, indices, values, dense_shape), values_absgrad)
     compare_res(test_csr_to_coo(indptr, indices, values, dense_shape), values_on)
     compare_res(test_csr_to_dense(indptr, indices, values, dense_shape), values_on)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_dense_to_csr():
+    """
+    Feature: Test dense tensor to csr methods.
+    Description: Test tensor.to_csr().
+    Expectation: Success.
+    """
+    dense_tensor = Tensor([[0, 1, 2, 0], [0, 0, 0, 0], [1, 0, 0, 0]], dtype=mstype.float32)
+    def test_to_csr(dense_tensor):
+        return dense_tensor.to_csr()
+
+    csr_tensor = test_to_csr(dense_tensor)
+    csr_tensor_graph = ms_function(test_to_csr)(dense_tensor)
+    expect = CSRTensor(Tensor([0, 2, 2, 3], dtype=mstype.int32),
+                       Tensor([1, 2, 0], dtype=mstype.int32),
+                       Tensor([1, 2, 1], dtype=mstype.float32),
+                       (3, 4))
+    assert isinstance(csr_tensor, CSRTensor)
+    assert isinstance(csr_tensor_graph, CSRTensor)
+    compare_csr(csr_tensor, expect)
+    compare_csr(csr_tensor_graph, expect)

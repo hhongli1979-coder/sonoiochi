@@ -137,6 +137,7 @@ DE_C_CONVERT_COLOR_MODE = {ConvertMode.COLOR_BGR2BGRA: cde.ConvertMode.DE_COLOR_
 class AdjustGamma(ImageTensorOperation):
     r"""
     Apply gamma correction on input image. Input image is expected to be in [..., H, W, C] or [H, W] format.
+
     .. math::
         I_{\text{out}} = 255 \times \text{gain} \times \left(\frac{I_{\text{in}}}{255}\right)^{\gamma}
 
@@ -912,7 +913,7 @@ class Pad(ImageTensorOperation):
               value of edge.
 
     Note:
-        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
         the first value and right/bottom with the second, to padding left/right with the first one
         and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
         left, top, right and bottom respectively.
@@ -1291,7 +1292,7 @@ class RandomCrop(ImageTensorOperation):
               value of edge.
 
     Note:
-        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
         the first value and right/bottom with the second, to padding left/right with the first one
         and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
         left, top, right and bottom respectively.
@@ -1460,7 +1461,7 @@ class RandomCropWithBBox(ImageTensorOperation):
               value of edge.
 
     Note:
-        The behaviour when `padding` is a sequence of length 2 will change from padding left/top with
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
         the first value and right/bottom with the second, to padding left/right with the first one
         and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
         left, top, right and bottom respectively.
@@ -2504,16 +2505,6 @@ class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
 
     Supported Platforms:
         ``CPU``
-
-    Examples:
-        >>> # decode, randomly crop and resize image, keeping aspect ratio
-        >>> transforms_list1 = [c_vision.SoftDvppDecodeRandomCropResizeJpeg(90)]
-        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list1,
-        ...                                                 input_columns=["image"])
-        >>> # decode, randomly crop and resize to landscape style
-        >>> transforms_list2 = [c_vision.SoftDvppDecodeRandomCropResizeJpeg((80, 100))]
-        >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=transforms_list2,
-        ...                                                     input_columns=["image"])
     """
 
     def __init__(self, size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.), max_attempts=10):
@@ -2553,16 +2544,6 @@ class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
 
     Supported Platforms:
         ``CPU``
-
-    Examples:
-        >>> # decode and resize image, keeping aspect ratio
-        >>> transforms_list1 = [c_vision.SoftDvppDecodeResizeJpeg(70)]
-        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list1,
-        ...                                                 input_columns=["image"])
-        >>> # decode and resize to portrait style
-        >>> transforms_list2 = [c_vision.SoftDvppDecodeResizeJpeg((80, 60))]
-        >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=transforms_list2,
-        ...                                                     input_columns=["image"])
     """
 
     def __init__(self, size):

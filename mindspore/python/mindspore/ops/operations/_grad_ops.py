@@ -158,14 +158,14 @@ class KLDivLossGrad(PrimitiveWithInfer):
     def __init__(self, reduction='mean'):
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
-    def infer_shape(self, x_shape, y_shape, doutput_shape):
+    def infer_shape(self, doutput_shape, x_shape, y_shape):
         validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        return x_shape, y_shape
+        return x_shape
 
-    def infer_dtype(self, x_type, y_type, doutput_type):
+    def infer_dtype(self, doutput_type, x_type, y_type):
         args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        return x_type, y_type
+        return x_type
 
 
 class BinaryCrossEntropyGrad(PrimitiveWithInfer):
@@ -612,12 +612,6 @@ class InstanceNormGrad(PrimitiveWithInfer):
     def __init__(self, epsilon=0.0, momentum=0.1):
         self.init_prim_io_names(inputs=['dy', 'x', 'gamma', 'save_mean', 'save_variance'],
                                 outputs=['dx', 'bn_gamma', 'bn_beta'])
-
-    def infer_shape(self, y_backprop_shape, x_shape, gamma_shape, save_mean_shape, save_variance_shape):
-        return (x_shape, gamma_shape, gamma_shape)
-
-    def infer_dtype(self, y_backprop_type, x_type, gamma_type, save_mean_type, save_variance_type):
-        return (x_type, gamma_type, gamma_type)
 
 
 class EinsumGrad(PrimitiveWithInfer):
@@ -1846,6 +1840,29 @@ class ResizeNearestNeighborGrad(Primitive):
         self.init_prim_io_names(inputs=['grads', 'size'], outputs=['y'])
 
 
+class ResizeLinear1DGrad(Primitive):
+    """
+    Compute gradient of `ResizeLinear1D` operator.
+
+    Note:
+        This is an experimental feature and is subjected to change.
+
+    Args:
+        coordinate_transformation_mode (string): Default is 'align_corners'. Describes how to transform the coordinate
+            in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel', 'asymmetric'.
+    """
+
+    @prim_attr_register
+    def __init__(self, coordinate_transformation_mode="align_corners"):
+        """Initialize ResizeLinear1DGrad"""
+        self.init_prim_io_names(
+            inputs=['grads', 'input_x'], outputs=['y'])
+        validator.check_value_type(
+            "coordinate_transformation_mode", coordinate_transformation_mode, [str], self.name)
+        validator.check_string(coordinate_transformation_mode, ["align_corners", "half_pixel", "asymmetric"],
+                               "coordinate_transformation_mode", self.name)
+
+
 class ROIAlignGrad(PrimitiveWithInfer):
     """
     ROIAlignGrad operator.
@@ -1940,8 +1957,12 @@ class _ActivationGrad(PrimitiveWithInfer):
         return x_dtype
 
 
-class HSwishGrad(_ActivationGrad):
+class HSwishGrad(Primitive):
     """Gets the gradient of HSwish operation."""
+    @prim_attr_register
+    def __init__(self):
+        """Initialize HSwishGrad"""
+        self.init_prim_io_names(inputs=['y_grad', 'x'], outputs=['output'])
 
 
 class HSigmoidGrad(_ActivationGrad):

@@ -28,6 +28,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
+#include "mindspore/core/utils/file_utils.h"
 
 using mindspore::runtime::DeviceTensorStore;
 
@@ -126,12 +127,6 @@ void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &ad
     MS_LOG(ERROR) << "DumpMemToFile Failed: flag:" << trans_flag << ", path:" << file_path << ", host_format:" << format
                   << ".!";
   }
-}
-
-uint64_t GetTimeStamp() {
-  auto cur_sys_time = std::chrono::system_clock::now();
-  uint64_t timestamp = std::chrono::duration_cast<std::chrono::microseconds>(cur_sys_time.time_since_epoch()).count();
-  return timestamp;
 }
 
 /*
