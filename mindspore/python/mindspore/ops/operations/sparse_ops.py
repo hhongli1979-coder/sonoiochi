@@ -510,12 +510,12 @@ class SparseConcat(Primitive):
   Examples:
       >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int32)
       >>> values0 = Tensor([1, 2], dtype=mstype.int32)
-      >>> shape0 = Tensor((3, 4))
+      >>> shape0 = (3, 4)
       >>> input0 = COOTensor(indics0, values0, shape0)
       >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int32)
       >>> values1 = Tensor([3, 4], dtype=mstype.int32)
-      >>> shape1 = Tensor((3, 4))
-      >>> input1 = COOTensor(indics01, values1, shape1)
+      >>> shape1 = (3, 4)
+      >>> input1 = COOTensor(indics1, values1, shape1)
       >>> sparse_concat = ops.SparseConcat()
       >>> axis = 1
       >>> out = sparse_concat(axis, (input0, input1))
