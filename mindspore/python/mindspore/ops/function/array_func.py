@@ -2614,6 +2614,57 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
     """
     return AdaptiveMaxPool2D(output_size, return_indices)(input_x)
 
+def sparse_concat(axis, sp_input, expand_nonconcat_dim=true):
+  """
+  concatenates the input SparseTensor(COO format) along the specified dimension. demo API now
+
+  Args:
+        expand_nonconcat_dim (bool): If true, allow the expansion in the non-concat dimensions.
+        this args paramter reserved, temporarily unavailable now. Default: True.
+
+  Inputs:
+      - **axis** (Tensor/Scalar) - A 1-D Tensor or Scalar, decide the dimension to concatenation along.
+      The value must be in rang [-rank, rank), where rank is the number of dimensions in each input
+      SparseTensor. Support int32, int64.
+      - **sp_input** (COO Sparse Tensor) - the list of SparseTensor which need to concatenates.
+
+  Outputs:
+    - **output** (COO sparse tensor) - the result of concatenates the input SparseTensor along the
+    specified dimension.
+
+  Raises:
+    TypeError: If each sp_inputs shape is not equal when expand_nonconcat_dim set false.
+    TypeError: If only one sparse tensor input.
+
+  Supported Platforms:
+        ``GPU`` ``CPU``
+
+  Examples:
+      >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int32)
+      >>> values0 = Tensor([1, 2], dtype=mstype.int32)
+      >>> shape0 = (3, 4)
+      >>> input0 = COOTensor(indics0, values0, shape0)
+      >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int32)
+      >>> values1 = Tensor([3, 4], dtype=mstype.int32)
+      >>> shape1 = (3, 4)
+      >>> input1 = COOTensor(indics1, values1, shape1)
+      >>> sparse_concat = ops.SparseConcat()
+      >>> axis = 1
+      >>> out = sparse_concat(axis, (input0, input1))
+      >>> print(out)
+      shape = [3 4]
+      [0 1]: "1"
+      [0 4]: "3"
+      [1 2]: "4"
+      [1 5]: "2"
+    """
+    sparse_to_dense_op = P.SparseToDense()
+    concat_op = P.Concat(axis)
+    out_list = []
+    for input in sp_input:
+        out_list.append(sparse_to_dense_op(input.indices, input.values, input.shape)
+    concat_out = concat_op(out_list)
+    return concat_out.to_coo()
 
 ##############################
 # Type Conversion Functions.
