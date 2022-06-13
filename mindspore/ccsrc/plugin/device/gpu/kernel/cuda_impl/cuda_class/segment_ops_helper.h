@@ -83,7 +83,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     }    
     is_null_input_ = (inp_flag == 1) || (seg_flag == 1) || (out_flag == 1);
     if (is_null_input_) {
-      InitSizeLists();
+      // InitSizeLists();
       return 0;
     }
     
@@ -105,7 +105,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       inner_size_ *= input_shape_[i];
     }
 
-    InitSizeLists();
+    // InitSizeLists();
     return 0;
   }
 
