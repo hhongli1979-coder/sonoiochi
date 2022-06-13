@@ -65,19 +65,24 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       return -1;
     }
     Segment_ops_op_type_ = iter->second;
-    constexpr size_t INPUT_NUM = 2;  // inputs 1 or 2
-    constexpr size_t OUTPUT_NUM = 1;
-    int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
+    constexpr size_t INPUT_NUM = 1;  // inputs 1 or 2
+    constexpr size_t OUTPUT_NUM = 1;    
+    auto input_shape_ = input_shapes[0];
+    auto segment_ids_shape_ = input_shapes[1];
+    auto output_shape_ = output_shapes[0];
+    int inp_flag = CalShapesSizeInBytes<T>(input_shape_, INPUT_NUM, kernel_name_, "input_shape", &input_size_list_[0]);
     if (inp_flag != 0) {
       return inp_flag;
     }
-    input_shape_ = input_shapes[0];
+    int seg_flag = CalShapesSizeInBytes<T>(segment_ids_shape_, INPUT_NUM, kernel_name_, "segment_ids_shape", &input_size_list_[1]);
+    if (seg_flag != 0) {
+      return seg_flag;
+    }
     int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
     if (out_flag != 0) {
       return out_flag;
-    }
-    is_null_input_ = (inp_flag == 1);
-    
+    }    
+    is_null_input_ = (inp_flag == 1) || (seg_flag == 1) || (out_flag == 1);
     return 0;
   }
 
@@ -86,28 +91,42 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     if (is_null_input_) {
       return 0;
     }
-    // error here: SegmentXxx<typename DataType, typename IndexType>, where to put the second type
-    // static std::map<SegmentOpsOptype, std::function<void(const size_t, const T *, T *, const uint32_t, cudaStream_t)>>
-    //   func_map = {{SEGMENT_OP_MAX, SegmentMax<T>}, {SEGMENT_OP_MIN, SegmentMin<T>}, {SEGMENT_OP_MEAN, SegmentMean<T>},
-    //               {SEGMENT_OP_SUM, SegmentSum<T>}, {SEGMENT_OP_PROD, SegmentProd<T>}};
-    // function match the func defined in xxx.cuh
     static std::map<SegmentOpsOptype, 
            std::function<void(const T *, const S *, T *, size_t, size_t, size_t, const uint32_t, cudaStream_t)>> func_map = {
       {SEGMENT_OP_MAX, SegmentMax<T,S>}, {SEGMENT_OP_MIN, SegmentMin<T,S>}, {SEGMENT_OP_MEAN, SegmentMean<T,S>},
       {SEGMENT_OP_SUM, SegmentSum<T,S>}, {SEGMENT_OP_PROD, SegmentProd<T,S>}};
     auto iter = func_map.find(Segment_ops_op_type_);
-    if (iter != func_map.end()) {
+    if (iter != func_map.end()) {      
+      if (is_null_input_) {
+        // InitSizeLists();
+        return 0;
+      }
+      if (output_shapes.size() < 1) {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of output cannot be less than 1, but got "
+                          << output_shapes.size();
+      }
+      num_segments_ = output_shapes[0];
+      input_size_ = 1;
+      for (size_t i = 0; i < input_shapes.size(); i++) {
+        input_size_ *= input_shapes[i];
+      }
+      segment_ids_size_ = 1;
+      for (size_t i = 0; i < segment_ids_shapes.size(); i++) {
+        segment_ids_size_ *= segment_ids_shapes[i];
+      }
+      output_size_ = 1;
+      for (size_t i = 0; i < output_shapes.size(); i++) {
+        output_size_ *= output_shapes[i];
+      }
+      outer_size_ = input_shapes[0];
+      inner_size_ = 1;
+      for (size_t i = 1; i < input_shapes.size(); i++) {
+        inner_size_ *= input_shapes[i];
+      }
+
       T *input_addr;
       S *seg;
       T *output_addr;
-      size_t outer_size = 1;
-      for (int64_t i = axis_ - 1; i >= 0; i--) {
-        outer_size *= input_shape_[i];
-      }
-      size_t inner_size = 1;
-      for (int64_t i = axis_ + 1; i < static_cast<int64_t>(input_shape_.size()); i++) {
-        inner_size *= input_shape_[i];
-      }
       int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_addr);
       if (flag != 0) {
         return flag;
@@ -121,7 +140,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
         return flag;
       }
       iter->second(input_addr, seg, output_addr, 
-                   outer_size, inner_size, input_size_list_[1] / sizeof(T), 
+                   outer_size_, inner_size_, segment_size_, 
                    device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
       MS_LOG(ERROR) << "For 'SegmentOpsOp', only support these types: " << kernel::Map2Str(kSegmentOpsOpTypeMap)
@@ -131,10 +150,34 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     return 0;
   }
 
- private:
+  void ResetResource() noexcept override {
+    num_segments_ = 1;
+    inner_size_ = 1;
+    outer_size_ = 1;
+    input_size_ = 1;
+    segment_ids_size_ = 1;
+    output_size_ = 1;
+    is_null_input_ = false;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+    }
+
+protected:
+  void InitSizeLists() override {
+    input_size_list_.push_back(input_size_ * sizeof(T));
+    input_size_list_.push_back(segment_ids_size_ * sizeof(S));
+    output_size_list_.push_back(output_size_ * sizeof(T));
+  }
+
+private:
   SegmentOpsOptype Segment_ops_op_type_;
-  int64_t axis_;
-  std::vector<int64_t> input_shape_;
+  int64_t num_segments_;
+  size_t inner_size_;
+  size_t outer_size_;
+  size_t input_size_;
+  size_t segment_ids_size_;
+  size_t output_size_;
   bool is_null_input_;
 };
 }  // namespace cukernel
