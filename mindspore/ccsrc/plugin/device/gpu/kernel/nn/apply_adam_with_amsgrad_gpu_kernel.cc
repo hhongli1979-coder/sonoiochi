@@ -182,7 +182,8 @@ bool ApplyAdamWithAmsgradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr
   return true;
 }
 
-std::vector<std::pair<KernelAttr, ApplyAdamWithAmsgradGpuKernelMod::ApplyAdamWithAmsgradFunc>> ApplyAdamWithAmsgradGpuKernelMod::func_list_ = {
+std::vector<std::pair<KernelAttr, ApplyAdamWithAmsgradGpuKernelMod::ApplyAdamWithAmsgradFunc>> 
+ApplyAdamWithAmsgradGpuKernelMod::func_list_ = {
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat64)
      .AddInputAttr(kNumberTypeFloat64)

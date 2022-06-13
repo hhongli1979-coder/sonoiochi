@@ -31,10 +31,10 @@ class Net(nn.Cell):
         self.weight = Parameter(Tensor(np.ones([64, 10]).astype(np.float32)), name="weight")
         self.bias = Parameter(Tensor(np.ones([10]).astype((np.float32))), name="bias")
         self.matmul = P.MatMul()
-        self.biasAdd = P.BiasAdd()
+        self.biasadd = P.BiasAdd()
 
     def construct(self, x):
-        x = self.biasAdd(self.matmul(x, self.weight), self.bias)
+        x = self.biasadd(self.matmul(x, self.weight), self.bias)
         return x
 
 
