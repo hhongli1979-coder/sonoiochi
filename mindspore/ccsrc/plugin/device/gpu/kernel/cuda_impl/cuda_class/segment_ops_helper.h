@@ -69,11 +69,13 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     constexpr size_t OUTPUT_NUM = 1;    
     auto input_shape_ = input_shapes[0];
     auto segment_ids_shape_ = input_shapes[1];
-    int inp_flag = CalShapesSizeInBytes<T>(input_shape_, INPUT_NUM, kernel_name_, "input_shape", &input_size_list_[0]);
+    std::vector<std::vector<int64_t>> input_data_shapes{input_shapes[0]};
+    int inp_flag = CalShapesSizeInBytes<T>(input_data_shapes, INPUT_NUM, kernel_name_, "input_shape", &input_size_list_[0]);
     if (inp_flag != 0) {
       return inp_flag;
     }
-    int seg_flag = CalShapesSizeInBytes<S>(segment_ids_shape_, INPUT_NUM, kernel_name_, "segment_ids_shape", &input_size_list_[1]);
+    std::vector<std::vector<int64_t>> input_id_shapes{input_shapes[1]};
+    int seg_flag = CalShapesSizeInBytes<S>(input_id_shapes, INPUT_NUM, kernel_name_, "segment_ids_shape", &input_size_list_[1]);
     if (seg_flag != 0) {
       return seg_flag;
     }
@@ -106,7 +108,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     // InitSizeLists();
-    return 0;
+    return CheckKernelParam();
   }
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
