@@ -803,18 +803,14 @@ std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) {
   return ParseSelectAndCheckResult(json_ret, node);
 }
 
-bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
+bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, const nlohmann::json &kernel_json) {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
   MS_LOG(DEBUG) << "Check supported for op [" << full_name << "]";
   auto json_creator = std::make_shared<CheckTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
-  nlohmann::json kernel_info;
   nlohmann::json check_json;
-  if (!json_creator->GenJson(node, &kernel_info)) {
-    MS_LOG(EXCEPTION) << "Gen check json failed.[" << full_name << "]" << trace::DumpSourceLines(node);
-  }
-  JsonAssemble(kCheckSupport, kernel_info, &check_json);
+  JsonAssemble(kCheckSupport, kernel_json, &check_json);
   auto check_ret = DispatchCompileTask(check_json);
   auto json_ret = TurnStrToJson(check_ret);
   std::string check_info = ParseSelectAndCheckResult(json_ret, node);
