@@ -8,34 +8,28 @@ constexpr int RADIX_BITS = 2;
 constexpr int RADIX_SIZE = 4;
 constexpr int RADIX_MASK = (RADIX_SIZE - 1);
 
-
-__device__ __forceinline__ unsigned int ACTIVE_MASK()
-{
+__device__ __forceinline__ unsigned int ACTIVE_MASK() {
 #if !defined(USE_ROCM)
-    return __activemask();
+  return __activemask();
 #else
-// will be ignored anyway
-    return 0xffffffff;
+  // will be ignored anyway
+  return 0xffffffff;
 #endif
 }
 
 #if defined(USE_ROCM)
-__device__ __forceinline__ unsigned long long int WARP_BALLOT(int predicate)
-{
-return __ballot(predicate);
-}
+__device__ __forceinline__ unsigned long long int WARP_BALLOT(int predicate) { return __ballot(predicate); }
 #else
-__device__ __forceinline__ unsigned int WARP_BALLOT(int predicate, unsigned int mask = 0xffffffff)
-{
+__device__ __forceinline__ unsigned int WARP_BALLOT(int predicate, unsigned int mask = 0xffffffff) {
 #if !defined(USE_ROCM)
-    return __ballot_sync(mask, predicate);
+  return __ballot_sync(mask, predicate);
 #else
-    return __ballot(predicate);
+  return __ballot(predicate);
 #endif
 }
 #endif
 
-template <typename T, typename=std::enable_if_t<std::is_integral<T>::value>>
+template <typename T, typename = std::enable_if_t<std::is_integral<T>::value>>
 static __device__ __host__ T ceil_div(T a, T b) {
   return (a + b - 1) / b;
 }
@@ -81,8 +75,7 @@ struct Bitfield<unsigned int> {
     return (val & ~m) | to_insert;
 #else
     unsigned int ret;
-    asm("bfi.b32 %0, %1, %2, %3, %4;" :
-        "=r"(ret) : "r"(to_insert), "r"(val), "r"(pos), "r"(len));
+    asm("bfi.b32 %0, %1, %2, %3, %4;" : "=r"(ret) : "r"(to_insert), "r"(val), "r"(pos), "r"(len));
     return ret;
 #endif
   }
@@ -117,8 +110,7 @@ struct Bitfield<uint64_t> {
     return (val & ~m) | to_insert;
 #else
     uint64_t ret;
-    asm("bfi.b64 %0, %1, %2, %3, %4;" :
-        "=l"(ret) : "l"(to_insert), "l"(val), "r"(pos), "r"(len));
+    asm("bfi.b64 %0, %1, %2, %3, %4;" : "=l"(ret) : "l"(to_insert), "l"(val), "r"(pos), "r"(len));
     return ret;
 #endif
   }
@@ -150,26 +142,18 @@ template <>
 struct MedianTypeConfig<uint8_t> {
   typedef uint32_t RadixType;
 
-  static inline __device__ RadixType Convert(uint8_t v) {
-    return v;
-  }
+  static inline __device__ RadixType Convert(uint8_t v) { return v; }
 
-  static inline __device__ uint8_t Deconvert(RadixType v) {
-    return v;
-  }
+  static inline __device__ uint8_t Deconvert(RadixType v) { return v; }
 };
 
 template <>
 struct MedianTypeConfig<int8_t> {
   typedef uint32_t RadixType;
 
-  static inline __device__ RadixType Convert(int8_t v) {
-    return 128u + v;
-  }
+  static inline __device__ RadixType Convert(int8_t v) { return 128u + v; }
 
-  static inline __device__ int8_t Deconvert(RadixType v) {
-    return v - 128;
-  }
+  static inline __device__ int8_t Deconvert(RadixType v) { return v - 128; }
 };
 
 template <>
@@ -181,9 +165,7 @@ struct MedianTypeConfig<int16_t> {
     return 32768u + v;
   }
 
-  static inline __device__ int16_t Deconvert(RadixType v) {
-    return v - 32768;
-  }
+  static inline __device__ int16_t Deconvert(RadixType v) { return v - 32768; }
 };
 
 template <>
@@ -195,9 +177,7 @@ struct MedianTypeConfig<int32_t> {
     return 2147483648u + v;
   }
 
-  static inline __device__ int32_t Deconvert(RadixType v) {
-    return v - 2147483648u;
-  }
+  static inline __device__ int32_t Deconvert(RadixType v) { return v - 2147483648u; }
 };
 
 template <>
@@ -209,9 +189,7 @@ struct MedianTypeConfig<int64_t> {
     return 9223372036854775808ull + v;
   }
 
-  static inline __device__ int64_t Deconvert(RadixType v) {
-    return v - 9223372036854775808ull;
-  }
+  static inline __device__ int64_t Deconvert(RadixType v) { return v - 9223372036854775808ull; }
 };
 
 template <>
@@ -282,15 +260,8 @@ struct MedianTypeConfig<at::BFloat16> {
 // This produces and broadcasts the seen counts for a single block only.
 // `smem` must have at least `RadixSize` elements.
 template <typename T, typename R_T, typename S, int RadixSize, int RadixBits>
-__device__ void CountRadixUsingMask(
-    int counts[RadixSize],
-    int *smem,
-    R_T desired,
-    R_T desired_mask,
-    int radix_digit_pos,
-    S size,
-    S stride,
-    const T* data) {
+__device__ void CountRadixUsingMask(int counts[RadixSize], int *smem, R_T desired, R_T desired_mask,
+                                    int radix_digit_pos, S size, S stride, const T *data) {
   // Clear out per-thread counts from a previous round
 #pragma unroll
   for (int i = 0; i < RadixSize; ++i) {
@@ -344,8 +315,7 @@ __device__ void CountRadixUsingMask(
 // This finds the unique value `v` that matches the pattern
 // ((v & desired) == desired_mask) in our sorted int format
 template <typename T, typename R_T, typename S>
-__device__ T FindPattern(T* smem, const T* data, S size, S stride,
-                         R_T desired, R_T desired_mask) {
+__device__ T FindPattern(T *smem, const T *data, S size, S stride, R_T desired, R_T desired_mask) {
   if (threadIdx.x < 2) {
     smem[threadIdx.x] = static_cast<T>(0);
   }
@@ -381,7 +351,7 @@ __device__ T FindPattern(T* smem, const T* data, S size, S stride,
 
 // Returns the top-Kth element found in the data using radix selection
 template <typename T, typename R_T, typename S>
-__device__ void RadixSelect(const T* data, S kth, bool largest, S size, S stride, int* smem, T* top_k) {
+__device__ void RadixSelect(const T *data, S kth, bool largest, S size, S stride, int *smem, T *top_k) {
   // Per-thread buckets into which we accumulate digit counts in our
   // radix
   int counts[RADIX_SIZE];
@@ -399,15 +369,8 @@ __device__ void RadixSelect(const T* data, S kth, bool largest, S size, S stride
   for (int digit_pos = sizeof(T) * 8 - RADIX_BITS; digit_pos >= 0; digit_pos -= RADIX_BITS) {
     // Count radix distribution for the current position and reduce
     // across all threads
-    CountRadixUsingMask<T, R_T, S, RADIX_SIZE, RADIX_BITS>(
-        counts,
-        smem,
-        desired,
-        desired_mask,
-        digit_pos,
-        size,
-        stride,
-        data);
+    CountRadixUsingMask<T, R_T, S, RADIX_SIZE, RADIX_BITS>(counts, smem, desired, desired_mask, digit_pos, size, stride,
+                                                           data);
 
     auto found_unique = [&](int i, int count) -> bool {
       /* All threads have the same value in counts here, so all */
@@ -422,7 +385,7 @@ __device__ void RadixSelect(const T* data, S kth, bool largest, S size, S stride
         /* However, we do not yet know what the actual element is. We */
         /* need to perform a search through the data to find the */
         /* element that matches this pattern. */
-        *top_k = FindPattern<T, R_T, S>((T*)smem, data, size, stride, desired, desired_mask);
+        *top_k = FindPattern<T, R_T, S>((T *)smem, data, size, stride, desired, desired_mask);
         return true;
       }
       return false;
@@ -439,7 +402,7 @@ __device__ void RadixSelect(const T* data, S kth, bool largest, S size, S stride
         return true;
       }
       k -= count;
-      return false; // continue the loop
+      return false;  // continue the loop
     };
 
     // All threads participate in the comparisons below to know the
@@ -476,12 +439,11 @@ __device__ void RadixSelect(const T* data, S kth, bool largest, S size, S stride
   *top_k = MedianTypeConfig<T>::Deconvert(desired);
 }
 
-
 template <typename T, typename S>
 __global__ void MedianKernel(const T *input, T *output, S *indices, S size, S num, S stride, bool global_median) {
   // Shared memory for the subroutine RadixSelect. Note that RadixSelect Converts the
   // floating point type to int with the same relative ordering.
-  __shared__ int smem[WARP_SIZE]; // one per each warp, up to warp limit
+  __shared__ int smem[WARP_SIZE];  // one per each warp, up to warp limit
 
   S slice = blockIdx.y * gridDim.x + blockIdx.x;
   if (slice >= num) {
@@ -496,14 +458,8 @@ __global__ void MedianKernel(const T *input, T *output, S *indices, S size, S nu
 
   // Find the median
   T median = static_cast<T>(0);
-  RadixSelect<T, typename MedianTypeConfig<T>::RadixType, S>(
-      input + blockIdx.y * offset_y + blockIdx.x,
-      k + 1,
-      false,
-      size,
-      stride,
-      smem,
-      &median);
+  RadixSelect<T, typename MedianTypeConfig<T>::RadixType, S>(input + blockIdx.y * offset_y + blockIdx.x, k + 1, false,
+                                                             size, stride, smem, &median);
 
   output[slice] = median;
 
@@ -518,7 +474,6 @@ __global__ void MedianKernel(const T *input, T *output, S *indices, S size, S nu
     }
   }
 }
-
 
 template <typename T, typename S>
 void Median(const T *input_value, T *output, S *indices, const std::vector<int64_t> input_shape, const int64_t axis,
@@ -537,8 +492,8 @@ void Median(const T *input_value, T *output, S *indices, const std::vector<int64
   S num = grids.y * grids.x;
   S stride = grids.x;
 
-  MedianKernel<T, S><<<grids, threads, 0, cuda_stream>>>(input_value, output, indices, size,
-                                                         num, stride, global_median);
+  MedianKernel<T, S>
+    <<<grids, threads, 0, cuda_stream>>>(input_value, output, indices, size, num, stride, global_median);
   return;
 }
 

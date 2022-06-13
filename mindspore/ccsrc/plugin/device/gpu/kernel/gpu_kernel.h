@@ -75,7 +75,7 @@ static std::map<int, int> kNHWCToNCHWAxisMap = {
   {3, 1},
 };
 
-static auto Anyone = [](auto &&k, auto &&... args) { return ((args == k) || ...); };
+static auto Anyone = [](auto &&k, auto &&...args) { return ((args == k) || ...); };
 
 inline int CeilDivide(int m, int n) { return (m + n - 1) / n; }
 

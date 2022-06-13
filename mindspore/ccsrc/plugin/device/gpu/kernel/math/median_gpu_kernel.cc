@@ -18,20 +18,22 @@
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_TWO(Median, KernelAttr().AddInputAttr(kNumberTypeInt16)
-                      .AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt64),
-                      MedianGpuKernelMod, int16_t, int64_t)
-MS_REG_GPU_KERNEL_TWO(Median, KernelAttr().AddInputAttr(kNumberTypeInt32)
-                      .AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-                      MedianGpuKernelMod, int32_t, int64_t)
-MS_REG_GPU_KERNEL_TWO(Median, KernelAttr().AddInputAttr(kNumberTypeInt64)
-                      .AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-                      MedianGpuKernelMod, int64_t, int64_t)
-MS_REG_GPU_KERNEL_TWO(Median, KernelAttr().AddInputAttr(kNumberTypeFloat32)
-                      .AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64),
-                      MedianGpuKernelMod, float, int64_t)
-MS_REG_GPU_KERNEL_TWO(Median, KernelAttr().AddInputAttr(kNumberTypeFloat64)
-                      .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt64),
-                      MedianGpuKernelMod, double, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  Median, KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt64),
+  MedianGpuKernelMod, int16_t, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  Median, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+  MedianGpuKernelMod, int32_t, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  Median, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+  MedianGpuKernelMod, int64_t, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  Median,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64),
+  MedianGpuKernelMod, float, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  Median,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt64),
+  MedianGpuKernelMod, double, int64_t)
 }  // namespace kernel
 }  // namespace mindspore
