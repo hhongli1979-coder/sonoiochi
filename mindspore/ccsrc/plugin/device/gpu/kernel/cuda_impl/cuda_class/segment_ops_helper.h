@@ -69,12 +69,11 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     constexpr size_t OUTPUT_NUM = 1;    
     auto input_shape_ = input_shapes[0];
     auto segment_ids_shape_ = input_shapes[1];
-    auto output_shape_ = output_shapes[0];
     int inp_flag = CalShapesSizeInBytes<T>(input_shape_, INPUT_NUM, kernel_name_, "input_shape", &input_size_list_[0]);
     if (inp_flag != 0) {
       return inp_flag;
     }
-    int seg_flag = CalShapesSizeInBytes<T>(segment_ids_shape_, INPUT_NUM, kernel_name_, "segment_ids_shape", &input_size_list_[1]);
+    int seg_flag = CalShapesSizeInBytes<S>(segment_ids_shape_, INPUT_NUM, kernel_name_, "segment_ids_shape", &input_size_list_[1]);
     if (seg_flag != 0) {
       return seg_flag;
     }
@@ -83,6 +82,30 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       return out_flag;
     }    
     is_null_input_ = (inp_flag == 1) || (seg_flag == 1) || (out_flag == 1);
+    if (is_null_input_) {
+      InitSizeLists();
+      return 0;
+    }
+    
+    input_size_ = 1;
+    for (size_t i = 0; i < input_shape_.size(); i++) {
+      input_size_ *= input_shape_[i];
+    }
+    segment_ids_size_ = 1;
+    for (size_t i = 0; i < segment_ids_shape_.size(); i++) {
+      segment_ids_size_ *= segment_ids_shape_[i];
+    }
+    output_size_ = 1;
+    for (size_t i = 0; i < output_shape_.size(); i++) {
+      output_size_ *= output_shape_[i];
+    }
+    outer_size_ = input_shape_[0];
+    inner_size_ = 1;
+    for (size_t i = 1; i < input_shape_.size(); i++) {
+      inner_size_ *= input_shape_[i];
+    }
+
+    InitSizeLists();
     return 0;
   }
 
@@ -97,32 +120,10 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       {SEGMENT_OP_SUM, SegmentSum<T,S>}, {SEGMENT_OP_PROD, SegmentProd<T,S>}};
     auto iter = func_map.find(Segment_ops_op_type_);
     if (iter != func_map.end()) {      
-      if (is_null_input_) {
-        // InitSizeLists();
-        return 0;
-      }
-      if (output_shapes.size() < 1) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of output cannot be less than 1, but got "
-                          << output_shapes.size();
-      }
-      num_segments_ = output_shapes[0];
-      input_size_ = 1;
-      for (size_t i = 0; i < input_shapes.size(); i++) {
-        input_size_ *= input_shapes[i];
-      }
-      segment_ids_size_ = 1;
-      for (size_t i = 0; i < segment_ids_shapes.size(); i++) {
-        segment_ids_size_ *= segment_ids_shapes[i];
-      }
-      output_size_ = 1;
-      for (size_t i = 0; i < output_shapes.size(); i++) {
-        output_size_ *= output_shapes[i];
-      }
-      outer_size_ = input_shapes[0];
-      inner_size_ = 1;
-      for (size_t i = 1; i < input_shapes.size(); i++) {
-        inner_size_ *= input_shapes[i];
-      }
+      // if (is_null_input_) {
+      //   // InitSizeLists();
+      //   return 0;
+      // }
 
       T *input_addr;
       S *seg;
@@ -140,7 +141,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
         return flag;
       }
       iter->second(input_addr, seg, output_addr, 
-                   outer_size_, inner_size_, segment_size_, 
+                   outer_size_, inner_size_, segment_ids_size_, 
                    device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
       MS_LOG(ERROR) << "For 'SegmentOpsOp', only support these types: " << kernel::Map2Str(kSegmentOpsOpTypeMap)
@@ -160,8 +161,8 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     is_null_input_ = false;
     input_size_list_.clear();
     output_size_list_.clear();
-    workspace_size_list_.clear();
-    }
+    work_size_list_.clear();
+  }
 
 protected:
   void InitSizeLists() override {
