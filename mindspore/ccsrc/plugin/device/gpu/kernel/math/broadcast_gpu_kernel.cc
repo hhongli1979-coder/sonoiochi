@@ -79,6 +79,10 @@ MS_REG_GPU_KERNEL_ONE(
   LessEqual,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
   BroadcastOpGpuKernelMod, double)
+MS_REG_GPU_KERNEL_ONE(
+  MulNoNan,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  BroadcastOpGpuKernelMod, double)
 
 // fp32
 MS_REG_GPU_KERNEL_ONE(
@@ -159,6 +163,10 @@ MS_REG_GPU_KERNEL_ONE(
   BroadcastOpGpuKernelMod, float)
 MS_REG_GPU_KERNEL_ONE(
   TruncateMod,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  BroadcastOpGpuKernelMod, float)
+MS_REG_GPU_KERNEL_ONE(
+  MulNoNan,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
   BroadcastOpGpuKernelMod, float)
 
@@ -243,6 +251,10 @@ MS_REG_GPU_KERNEL_ONE(
   TruncateMod,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
   BroadcastOpGpuKernelMod, half)
+MS_REG_GPU_KERNEL_ONE(
+  MulNoNan,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  BroadcastOpGpuKernelMod, half)
 
 // int32
 MS_REG_GPU_KERNEL_ONE(
@@ -311,6 +323,9 @@ MS_REG_GPU_KERNEL_ONE(
   TruncateMod,
   KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
   BroadcastOpGpuKernelMod, int)
+MS_REG_GPU_KERNEL_ONE(
+  MulNoNan, KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+  BroadcastOpGpuKernelMod, int)
 
 // int64
 MS_REG_GPU_KERNEL_ONE(
@@ -364,6 +379,9 @@ MS_REG_GPU_KERNEL_ONE(
   BroadcastOpGpuKernelMod, int64_t)
 MS_REG_GPU_KERNEL_ONE(
   NotEqual, KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+  BroadcastOpGpuKernelMod, int64_t)
+MS_REG_GPU_KERNEL_ONE(
+  MulNoNan, KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
   BroadcastOpGpuKernelMod, int64_t)
 
 // int8
