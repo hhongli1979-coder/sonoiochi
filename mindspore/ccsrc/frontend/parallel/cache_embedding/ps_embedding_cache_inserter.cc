@@ -33,11 +33,19 @@ const ShapeVector kOneDimShape = {1};
 // Two dimensional shape placeholder.
 const ShapeVector kTwoDimsShape = {1, 1};
 
+// One dimensional shape placeholder.
+const ShapeVector kOneDimDynamicShape = {-1};
+// Two dimensional shape placeholder.
+const ShapeVector kTwoDimsDynamicShape = {-1, -1};
+
 // The output tensor number of recv node.
 const size_t kRecvNodeOutputNum = 3;
 
 // The input index of offset of EmbeddingLookup kernel.
 constexpr size_t kEmbeddingLookupOffsetIdx = 2;
+
+// The dims of embedding table.
+constexpr size_t kEmbeddingTableDims = 2;
 
 constexpr char kEmbeddingRemoteCacheNode[] = "EmbeddingRemoteCacheNode";
 constexpr char kEmbeddingLocalCacheNode[] = "EmbeddingLocalCacheNode";
@@ -214,15 +222,22 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructEmbeddingLookupSubGraph(const An
   input_param->set_abstract(param->abstract()->Clone());
   ParameterPtr input_indices = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(input_indices);
-  input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
+  input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(
+    kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
 
   // 2. Create EmbeddingLookup node.
   PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kEmbeddingLookupOpName);
-  std::vector<AnfNodePtr> emb_lookup_inputs{
-    NewValueNode(emb_lookup_primitive), input_param, input_indices,
-    common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), kEmbeddingLookupOffsetIdx)};
+  std::vector<AnfNodePtr> emb_lookup_inputs{NewValueNode(emb_lookup_primitive), input_param, input_indices};
+
+  auto offset_node = common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), kEmbeddingLookupOffsetIdx);
+  MS_EXCEPTION_IF_NULL(offset_node);
+  auto offset_value_node = offset_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(offset_value_node);
+  int64_t offset = GetValue<int64_t>(offset_value_node->value());
+
   auto embedding_cache_lookup_node = graph->NewCNode(emb_lookup_inputs);
   MS_EXCEPTION_IF_NULL(embedding_cache_lookup_node);
+  common::AnfAlgo::SetNodeAttr(kAttrOffset, MakeValue(offset), embedding_cache_lookup_node);
   common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), embedding_cache_lookup_node);
   common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), embedding_cache_lookup_node);
 
@@ -258,35 +273,36 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const Pa
   MS_EXCEPTION_IF_NULL(input_param);
   MS_EXCEPTION_IF_NULL(param->abstract());
   input_param->set_abstract(param->abstract()->Clone());
+
   ParameterPtr input_indices = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(input_indices);
-  input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
+  input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(
+    kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
+
   ParameterPtr update_values = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(update_values);
-  update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimsShape));
+  std::vector<size_t> emb_shape = common::AnfAlgo::GetOutputInferShape(param, 0);
+  if (emb_shape.size() != kEmbeddingTableDims) {
+    MS_LOG(EXCEPTION) << "Embedding table should be 2 dims for embedding cache mode, but got: " << emb_shape.size()
+                      << " dims";
+  }
+  int64_t emb_dim = SizeToLong(emb_shape.back());
+  ShapeVector update_values_shape = {-1, emb_dim};
+  ShapeVector update_values_min_shape = {1, emb_dim};
+  ShapeVector update_values_max_shape = {1, emb_dim};
+  update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(
+    kFloat32,
+    std::make_shared<abstract::Shape>(update_values_shape, update_values_min_shape, update_values_max_shape)));
 
-  // 2. Create Sub node.
-  PrimitivePtr sub_primitive = std::make_shared<Primitive>(kSubOpName);
-  auto sub_value_node = common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), kEmbeddingLookupOffsetIdx);
-  int64_t sub_value = GetValue<int64_t>(GetValueNode(sub_value_node));
-  // The input of Sub must be tensor type.
-  auto sub_value_tensor = std::make_shared<tensor::Tensor>(sub_value, kInt32);
-  std::vector<AnfNodePtr> sub_inputs{NewValueNode(sub_primitive), input_indices, NewValueNode(sub_value_tensor)};
-  auto sub_node = graph->NewCNode(sub_inputs);
-  MS_EXCEPTION_IF_NULL(sub_node);
-  sub_node->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
-  common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), sub_node);
-  common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), sub_node);
-
-  // 3. Create ScatterUpdate node.
+  // 2. Create ScatterUpdate node.
   PrimitivePtr embedding_cache_update_primitive = std::make_shared<Primitive>(kScatterUpdateOpName);
   std::vector<AnfNodePtr> embedding_cache_update_inputs{NewValueNode(embedding_cache_update_primitive), input_param,
-                                                        sub_node, update_values};
+                                                        input_indices, update_values};
   auto embedding_cache_update_node = graph->NewCNode(embedding_cache_update_inputs);
   MS_EXCEPTION_IF_NULL(embedding_cache_update_node);
   common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), embedding_cache_update_node);
 
-  // 4. Create return node.
+  // 3. Create return node.
   CNodePtr return_node = CreateReturnNode(graph, embedding_cache_update_node);
   MS_EXCEPTION_IF_NULL(return_node);
   graph->set_return(return_node);
@@ -304,12 +320,17 @@ CNodePtr PsEmbeddingCacheInserter::CreateRecvNode() const {
   MS_EXCEPTION_IF_NULL(root_graph_);
   ParameterPtr input_indices = root_graph_->add_parameter();
   MS_EXCEPTION_IF_NULL(input_indices);
-  input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
+  // input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
+
+  input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(
+    kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
 
   // The update values input.
   ParameterPtr update_values = root_graph_->add_parameter();
   MS_EXCEPTION_IF_NULL(update_values);
-  update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimsShape));
+  // update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimsShape));
+  update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(
+    kFloat32, std::make_shared<abstract::Shape>(kTwoDimsDynamicShape, kTwoDimsShape, kTwoDimsShape)));
 
   // The service id input, used to choose service to execute.
   ParameterPtr service_id = root_graph_->add_parameter();
@@ -452,6 +473,10 @@ bool PsEmbeddingCacheInserter::Run() {
 
   // Set attr(device target attr and graph split label) for all CNodes.
   SetAttrForAllNodes();
+
+  MS_EXCEPTION_IF_NULL(root_graph_);
+  // Need renormalize to infer shape and set abstract.
+  root_graph_->set_flag(kFlagNeedRenormalize, true);
   return true;
 }
 }  // namespace parallel

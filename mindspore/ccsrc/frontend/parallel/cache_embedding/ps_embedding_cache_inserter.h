@@ -101,7 +101,7 @@ class PsEmbeddingCacheInserter {
   // The worker number of in cluster.
   uint32_t worker_num_;
 
-  // Record parameters enabled embedding cache of origin function graph.
+  // Record parameters enabled embedding cache of origin function graph by increasing order.
   // Key: parameter key, Value: ParameterPtr
   std::map<int32_t, ParameterPtr> keys_to_params_;
 

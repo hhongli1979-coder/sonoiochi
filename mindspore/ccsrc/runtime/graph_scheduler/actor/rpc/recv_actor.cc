@@ -168,7 +168,9 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
   MS_EXCEPTION_IF_NULL(real_input);
   auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, false);
   MS_EXCEPTION_IF_NULL(output_addr);
-  output_addr->set_host_shape(shapes);
+  if (output_addr->GetNodeIndex().first == nullptr) {
+    output_addr->SetNodeIndex(kernel_, input_index);
+  }
   auto out_tensor = std::make_shared<tensor::Tensor>(data_type, shapes);
   MS_EXCEPTION_IF_NULL(out_tensor);
   out_tensor->set_device_address(output_addr, false);
@@ -196,7 +198,9 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
   auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(real_input, real_input_index);
   if (output_addr_size != output_addr->GetSize()) {
     output_addr->SetSize(output_addr_size);
-    device_contexts_[0]->FreeMemory(output_addr.get());
+    MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+    MS_EXCEPTION_IF_NULL(device_contexts_[0]->device_res_manager_);
+    device_contexts_[0]->device_res_manager_->FreeMemory(output_addr.get());
   }
 }
 

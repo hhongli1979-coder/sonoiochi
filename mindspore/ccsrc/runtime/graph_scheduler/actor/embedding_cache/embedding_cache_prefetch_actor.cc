@@ -19,6 +19,7 @@
 #include "kernel/common_utils.h"
 #include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
 #include "proto/topology.pb.h"
+#include "distributed/constants.h"
 
 namespace mindspore {
 namespace runtime {
@@ -44,11 +45,37 @@ ParameterPtr NewParameter(const KernelGraphPtr &graph, TypePtr type, const Shape
   auto abstract = std::make_shared<abstract::AbstractTensor>(type, shape);
   param->set_abstract(abstract);
 
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  std::vector<std::string> formats = {kOpFormat_DEFAULT};
+  std::vector<TypeId> types = {type->type_id()};
+  kernel_build_info_builder->SetOutputsFormat(formats);
+  kernel_build_info_builder->SetOutputsDeviceType(types);
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), param.get());
+
   auto mutable_inputs = graph->MutableInputs();
   MS_EXCEPTION_IF_NULL(mutable_inputs);
   mutable_inputs->push_back(param);
 
   return param;
+}
+
+ValueNodePtr NewValueNode(int64_t value) {
+  auto tensor = std::make_shared<tensor::Tensor>(static_cast<int64_t>(0), kInt32);
+  auto value_node = NewValueNode(tensor);
+  value_node->set_abstract(tensor->ToAbstract());
+
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  std::vector<std::string> formats = {kOpFormat_DEFAULT};
+  std::vector<TypeId> types = {kInt32->type_id()};
+  kernel_build_info_builder->SetOutputsFormat(formats);
+  kernel_build_info_builder->SetOutputsDeviceType(types);
+
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  value_node->set_kernel_info(kernel_info);
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), value_node.get());
+
+  return value_node;
 }
 
 bool InferOpShape(const CNodePtr &kernel) {
@@ -171,6 +198,10 @@ bool MemcpyDeviceToHostAsync(void *dst, const void *src, size_t size, const Devi
 }  // namespace
 
 void EmbeddingCachePrefetchActor::Initialize() {
+  if (initialized_) {
+    return;
+  }
+
   MS_EXCEPTION_IF_NULL(device_context_);
   if (!device_context_->device_res_manager_->CreateStream(&stream_id_)) {
     MS_LOG(EXCEPTION) << "Create stream failed.";
@@ -196,9 +227,19 @@ void EmbeddingCachePrefetchActor::Initialize() {
   // Build and link rpc operators.
   BuildRpcOperators();
   LinkRpcOperators();
+
+  initialized_ = true;
 }
 
 void EmbeddingCachePrefetchActor::Finalize() {
+  SyncEmbeddingTable();
+
+  running_ = false;
+
+  FinalizeRemote();
+  PsDataPrefetch::GetInstance().NotifyFinalize();
+  data_parser_.notify_all();
+
   embedding_cache_lookup_node_ = nullptr;
   embedding_cache_update_node_ = nullptr;
 
@@ -211,15 +252,16 @@ void EmbeddingCachePrefetchActor::BuildEmbeddingCacheLookupKernel() {
   // 1. Create parameter nodes which are inputs of embedding cache look up kernel(operator name: 'Gather').
   ParameterPtr input_param = NewParameter(graph, kFloat32, kTwoDimensionalShape);
   ParameterPtr input_indices = NewParameter(graph, kInt32, kOneDimensionalShape);
+  ValueNodePtr axis_value_node = NewValueNode(0);
 
   // 2. Create a CNode for operator Gather.
   PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kGatherV2OpName);
-  emb_lookup_primitive->set_attr(kAttrAxis, MakeValue<int64_t>(0));
   emb_lookup_primitive->set_attr(kAttrInputIsDynamicShape, MakeValue(true));
   emb_lookup_primitive->set_attr(kAttrOutputIsDynamicShape, MakeValue(true));
   emb_lookup_primitive->set_attr(kAttrStream, MakeValue(stream_id_));
 
-  std::vector<AnfNodePtr> emb_lookup_input_nodes{NewValueNode(emb_lookup_primitive), input_param, input_indices};
+  std::vector<AnfNodePtr> emb_lookup_input_nodes{NewValueNode(emb_lookup_primitive), input_param, input_indices,
+                                                 axis_value_node};
   embedding_cache_lookup_node_ = graph->NewCNode(emb_lookup_input_nodes);
   MS_EXCEPTION_IF_NULL(embedding_cache_lookup_node_);
   auto abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimensionalShape);
@@ -809,6 +851,7 @@ bool EmbeddingCachePrefetchActor::PushCacheFromDeviceToLocalHost(const HashTable
     "Memcpy device to host asynchronously failed.");
 
   MS_ERROR_IF_NULL(device_context_);
+  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
   RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
   RETURN_IF_FALSE_WITH_LOG(
     InsertLocalHostCache(embedding_size, IntToSize(swap_indices_size), host_cache_device_to_host_index,
@@ -882,6 +925,7 @@ bool EmbeddingCachePrefetchActor::PullCacheFromLocalHostToDevice(const HashTable
                       swap_indices_size, cache_vocab_size, embedding_size, hash_table_addr),
     "Update device embedding cache failed.");
   MS_ERROR_IF_NULL(device_context_);
+  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
   RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_), "Synchronize stream failed.");
   return true;
 }
@@ -1162,9 +1206,11 @@ bool EmbeddingCachePrefetchActor::PartitionIdsAndEmbeddings(const int *ids, size
 
     std::vector<int> &slice_ids = slice_ids_list->at(i);
     std::vector<float> &slice_embeddings = slice_embeddings_list->at(i);
+    // Ids range offset for multi server.
+    int offset = SizeToInt(remote_embedding_slice_bounds_.at(i).first);
     for (size_t j = 0; j < ids_num; j++) {
       if (ids[j] >= begin && ids[j] <= end) {
-        slice_ids.push_back(ids[j]);
+        slice_ids.push_back(ids[j] - offset);
         slice_embeddings.insert(slice_embeddings.end(), embeddings + (j * embedding_dim),
                                 embeddings + (j * embedding_dim) + embedding_dim);
       }
@@ -1175,7 +1221,8 @@ bool EmbeddingCachePrefetchActor::PartitionIdsAndEmbeddings(const int *ids, size
 
 bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operation, int32_t param_key,
                                                size_t server_rank_id, size_t embedding_dim, const void *keys,
-                                               size_t keys_len, const void *values, size_t values_len) {
+                                               size_t keys_len, const void *values, size_t values_len,
+                                               bool finalize_remote) {
   MS_ERROR_IF_NULL(keys);
   // Find sender corresponding to cache operation and parameter key.
   auto iter = rpc_operators_.find(cache_operation);
@@ -1215,7 +1262,7 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
                               std::make_shared<Address>(&service_id, sizeof(int32_t))};
 
   // Send data.
-  return sender->Send(shapes, data_types, data_list);
+  return sender->Send(shapes, data_types, data_list, finalize_remote);
 }
 
 std::unique_ptr<std::vector<char>> EmbeddingCachePrefetchActor::ReceiveFromRemote(const std::string &cache_operation,
@@ -1284,6 +1331,125 @@ bool EmbeddingCachePrefetchActor::RetrieveEmbeddings(
       return false;
     }
     offset += embedding_dim;
+  }
+  return true;
+}
+
+bool EmbeddingCachePrefetchActor::FinalizeRemote() {
+  for (size_t i = 0; i < server_num_; i++) {
+    size_t embedding_dim = 1;
+    int id = 0;
+    float value = 0.0;
+    RETURN_IF_FALSE_WITH_LOG(SendToRemote(distributed::kLookupEmbeddingCache, 0, i, embedding_dim, &id, sizeof(int),
+                                          &value, sizeof(float), true),
+                             "Send finalize request to remote failed.");
+  }
+
+  return true;
+}
+
+void EmbeddingCachePrefetchActor::SyncEmbeddingTable() {
+  std::lock_guard<std::mutex> locker(sync_embedding_table_mutex_);
+  // Do not synchronize in case of abnormally finalizing.
+  if (!running_) {
+    return;
+  }
+
+  if (finish_sync_embedding_table_) {
+    return;
+  }
+  if (!initialized_) {
+    return;
+  }
+  if (!SyncHostEmbeddingTable()) {
+    MS_LOG(ERROR) << "SyncHostEmbeddingTable failed.";
+  }
+  if (!SyncDeviceEmbeddingTable()) {
+    MS_LOG(ERROR) << "SyncDeviceEmbeddingTable failed.";
+  }
+  finish_sync_embedding_table_ = true;
+}
+
+bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
+  MS_ERROR_IF_NULL(embedding_host_cache_);
+  MS_ERROR_IF_NULL(embedding_host_cache_->host_hash_map_);
+  const auto &hash_id_to_index = embedding_host_cache_->host_hash_map_->hash_id_to_index();
+  size_t swap_indices_lens = hash_id_to_index.size();
+  if (swap_indices_lens == 0) {
+    return true;
+  }
+
+  std::unique_ptr<int[]> host_to_server_ids_ptr = std::make_unique<int[]>(swap_indices_lens);
+  MS_ERROR_IF_NULL(host_to_server_ids_ptr);
+  std::unique_ptr<int[]> host_to_server_indices_ptr = std::make_unique<int[]>(swap_indices_lens);
+  MS_ERROR_IF_NULL(host_to_server_indices_ptr);
+  size_t idx = 0;
+  for (const auto &item : hash_id_to_index) {
+    host_to_server_ids_ptr[idx] = item.first;
+    host_to_server_indices_ptr[idx++] = item.second;
+  }
+  for (const auto &item : hash_tables_) {
+    const auto &hash_info = item.second;
+    std::vector<float> swap_out_data;
+    auto embedding_size = hash_info.embedding_size;
+    swap_out_data.resize(swap_indices_lens * embedding_size);
+    auto host_hash_table_addr = hash_info.host_address.get();
+    MS_ERROR_IF_NULL(host_hash_table_addr);
+    RETURN_IF_FALSE(LookupLocalHostCache(embedding_size, swap_indices_lens, host_hash_table_addr,
+                                         host_to_server_indices_ptr.get(), swap_out_data.data()));
+
+    RETURN_IF_FALSE_WITH_LOG(
+      PushEmbeddingsToRemote(hash_info.param_key_, host_to_server_ids_ptr.get(), swap_indices_lens,
+                             swap_out_data.data(), swap_out_data.size() * sizeof(float)),
+      "Push embeddings to remote failed.");
+  }
+  return true;
+}
+
+bool EmbeddingCachePrefetchActor::SyncDeviceEmbeddingTable() {
+  MS_ERROR_IF_NULL(embedding_device_cache_);
+  const auto &device_hash_map = embedding_device_cache_->device_hash_map_;
+  MS_ERROR_IF_NULL(device_hash_map);
+  const auto &hash_id_to_index = device_hash_map->hash_id_to_index();
+  size_t swap_indices_lens = hash_id_to_index.size();
+  if (swap_indices_lens == 0) {
+    return true;
+  }
+  MS_ERROR_IF_NULL(device_context_);
+  MS_ERROR_IF_NULL(device_context_->device_res_manager_);
+  std::unique_ptr<int[]> device_to_server_ids_ptr = std::make_unique<int[]>(swap_indices_lens);
+  MS_ERROR_IF_NULL(device_to_server_ids_ptr);
+  std::unique_ptr<int[]> device_to_server_indices_ptr = std::make_unique<int[]>(swap_indices_lens);
+  MS_ERROR_IF_NULL(device_to_server_indices_ptr);
+  size_t idx = 0;
+  for (const auto &item : hash_id_to_index) {
+    device_to_server_ids_ptr[idx] = item.first;
+    device_to_server_indices_ptr[idx++] = item.second;
+  }
+  for (const auto &item : hash_tables_) {
+    const auto &hash_info = item.second;
+    std::vector<float> swap_out_data;
+    auto embedding_size = hash_info.embedding_size;
+    swap_out_data.resize(swap_indices_lens * embedding_size);
+    std::unique_ptr<float[]> device_hash_table_addr_tmp =
+      std::make_unique<float[]>(device_hash_map->hash_capacity() * embedding_size);
+    MS_ERROR_IF_NULL(device_hash_table_addr_tmp);
+
+    auto hash_table_addr = reinterpret_cast<float *>(hash_info.device_address.addr);
+    MS_ERROR_IF_NULL(hash_table_addr);
+    auto hash_table_size = hash_info.device_address.size;
+    RETURN_IF_FALSE_WITH_LOG(MemcpyDeviceToHostAsync(device_hash_table_addr_tmp.get(), hash_table_addr, hash_table_size,
+                                                     device_context_, stream_id_),
+                             "Memcpy device to host asynchronously failed.");
+    RETURN_IF_FALSE_WITH_LOG(device_context_->device_res_manager_->SyncStream(stream_id_),
+                             "Synchronize stream failed.");
+    RETURN_IF_FALSE(LookupLocalHostCache(embedding_size, swap_indices_lens, device_hash_table_addr_tmp.get(),
+                                         device_to_server_indices_ptr.get(), swap_out_data.data()));
+
+    RETURN_IF_FALSE_WITH_LOG(
+      PushEmbeddingsToRemote(hash_info.param_key_, device_to_server_ids_ptr.get(), swap_indices_lens,
+                             swap_out_data.data(), swap_out_data.size() * sizeof(float)),
+      "Push embeddings to remote failed.");
   }
   return true;
 }
@@ -1384,9 +1550,9 @@ void EmbeddingCachePrefetchActor::LinkRpcOperators() {
 }
 
 bool Sender::Send(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
-                  const AddressPtrList &data_list) const {
+                  const AddressPtrList &data_list, bool finalize_remote) const {
   MS_ERROR_IF_NULL(receiver_);
-  auto message = BuildRpcMessage(shapes, data_types, data_list, receiver_->get_url(), server_url_);
+  auto message = BuildRpcMessage(shapes, data_types, data_list, receiver_->get_url(), server_url_, finalize_remote);
   MS_ERROR_IF_NULL(message);
   MS_ERROR_IF_NULL(client_);
   client_->SendAsync(std::move(message));
@@ -1427,7 +1593,7 @@ bool Sender::ConnectServer() {
 std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVector> &shapes,
                                                      const std::vector<TypeId> data_types,
                                                      const AddressPtrList &data_list, const std::string &from_url,
-                                                     const std::string &to_url) const {
+                                                     const std::string &to_url, bool finalize_remote) const {
   std::unique_ptr<MessageBase> message = std::make_unique<MessageBase>();
   MS_ERROR_IF_NULL_W_RET_VAL(message, nullptr);
   message->from = AID("", from_url);
@@ -1465,6 +1631,12 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
     // 4. The real data buffer need to be sent.
     message->body.append(static_cast<char *>(data->addr), data->size);
   }
+
+  // 5. Finalize remote command.
+  if (finalize_remote) {
+    message->body.append(reinterpret_cast<char *>(&finalize_remote), sizeof(finalize_remote));
+  }
+
   return message;
 }
 
