@@ -218,6 +218,7 @@ from .nn_func import (
     intopk,
     hardswish,
     softsign,
+    softmax,
     pdist,
     pad,
     nll_loss,
