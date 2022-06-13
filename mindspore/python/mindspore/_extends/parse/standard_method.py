@@ -2359,3 +2359,10 @@ def pdist(x, p=2.0):
     Refer to :func:`mindspore.ops.pdist` for more detail.
     """
     return F.pdist(x, p=p)
+
+def softmax(x, axis=-1):
+    r"""
+    Applies the Softmax operation to the input tensor on the specified axis.
+    Refer to :func:`mindspore.ops.softmax` for more detail.
+    """
+    return F.softmax(x,axis=axis)
