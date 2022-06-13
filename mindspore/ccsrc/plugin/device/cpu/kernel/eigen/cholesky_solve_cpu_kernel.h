@@ -58,7 +58,9 @@ class CholeskySolveCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   size_t output_row_{1};
   size_t output_col_{1};
   TypeId dtype_{kNumberTypeFloat32};
+  bool flag_{true};
   bool lower_{false};
+  bool upper_{true};
 };
 }  // namespace kernel
 }  // namespace mindspore

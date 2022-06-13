@@ -77,12 +77,18 @@ void CholeskySolveCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   InitLeftMatrixInfo(input_b_shape, is_right_equal_left, &input_b_row_, &input_b_col_);
   auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, kOutputIndex);
   InitLeftMatrixInfo(output_shape, is_right_equal_left, &output_row_, &output_col_);
+  if (common::AnfAlgo::HasNodeAttr("upper", kernel_node)) {
+    flag_ = false;
+    upper_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "upper");
+  }
   if (common::AnfAlgo::HasNodeAttr(LOWER, kernel_node)) {
     lower_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
   }
-  if (input_a_row_ != input_a_col_ || input_a_row_ != input_b_row_) {
-    MS_LOG_EXCEPTION << kernel_name_ << " llt solve input a row is not match to b row: " << input_a_row_ << " vs "
-                     << input_b_row_;
+  if (flag_) {
+    if (input_a_row_ != input_a_col_ || input_a_row_ != input_b_row_) {
+      MS_LOG_EXCEPTION << kernel_name_ << " llt solve input a row is not match to b row: " << input_a_row_ << " vs "
+                      << input_b_row_;
+    }
   }
 
   auto kernel_attr = GetKernelAttrFromNode(kernel_node);
@@ -99,19 +105,37 @@ bool CholeskySolveCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   T *batch_input_value = reinterpret_cast<T *>(inputs[kInputAIndex]->addr);
   T *batch_input_b_value = reinterpret_cast<T *>(inputs[kInputBIndex]->addr);
   T *batch_output_value = reinterpret_cast<T *>(outputs[kOutputIndex]->addr);
-  for (size_t batch = 0; batch < outer_batch_; ++batch) {
-    T *input_value = batch_input_value + batch * input_a_row_ * input_a_col_;
-    Map<Matrix<T, RowMajor>> input(input_value, input_a_row_, input_a_col_);
-    T *input_b_value = batch_input_b_value + batch * input_b_row_ * input_b_row_;
-    Map<Matrix<T, RowMajor>> input_b(input_b_value, input_b_row_, input_b_col_);
-    T *output_value = batch_output_value + batch * output_row_ * output_col_;
-    Map<Matrix<T, RowMajor>> output(output_value, output_row_, output_col_);
-    if (lower_) {
-      output.noalias() = input.template triangularView<Lower>().solve(input_b);
-      input.adjoint().template triangularView<Upper>().solveInPlace(output);
-    } else {
-      output.noalias() = input.adjoint().template triangularView<Lower>().solve(input_b);
-      input.template triangularView<Upper>().solveInPlace(output);
+  if (flag_) {
+    for (size_t batch = 0; batch < outer_batch_; ++batch) {
+      T *input_value = batch_input_value + batch * input_a_row_ * input_a_col_;
+      Map<Matrix<T, RowMajor>> input(input_value, input_a_row_, input_a_col_);
+      T *input_b_value = batch_input_b_value + batch * input_b_row_ * input_b_row_;
+      Map<Matrix<T, RowMajor>> input_b(input_b_value, input_b_row_, input_b_col_);
+      T *output_value = batch_output_value + batch * output_row_ * output_col_;
+      Map<Matrix<T, RowMajor>> output(output_value, output_row_, output_col_);
+      if (lower_) {
+        output.noalias() = input.template triangularView<Lower>().solve(input_b);
+        input.adjoint().template triangularView<Upper>().solveInPlace(output);
+      } else {
+        output.noalias() = input.adjoint().template triangularView<Lower>().solve(input_b);
+        input.template triangularView<Upper>().solveInPlace(output);
+      }
+    }
+  } else {
+    for (size_t batch = 0; batch < outer_batch_; ++batch) {
+      T *input_value = batch_input_value + batch * input_a_row_ * input_a_col_;
+      Map<Matrix<T, RowMajor>> input(input_value, input_a_row_, input_a_col_);
+      T *input_b_value = batch_input_b_value + batch * input_b_row_ * input_b_row_;
+      Map<Matrix<T, RowMajor>> input_b(input_b_value, input_b_row_, input_b_col_);
+      T *output_value = batch_output_value + batch * output_row_ * output_col_;
+      Map<Matrix<T, RowMajor>> output(output_value, output_row_, output_col_);
+      if (!upper_) {
+        output.noalias() = input_b.template triangularView<Lower>().solve(input);
+        input_b.adjoint().template triangularView<Upper>().solveInPlace(output);
+      } else {
+        output.noalias() = input_b.adjoint().template triangularView<Lower>().solve(input);
+        input_b.template triangularView<Upper>().solveInPlace(output);
+      }
     }
   }
   return true;
