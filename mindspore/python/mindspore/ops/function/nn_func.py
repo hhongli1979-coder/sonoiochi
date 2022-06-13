@@ -335,7 +335,6 @@ def softmax(x,axis =-1):
     softmax_ = P.Softmax(axis=axis)
     return softmax_(x)
 
-
 def soft_shrink(x, lambd=0.5):
     r"""
     Soft shrink activation function. Calculates the output according to the input elements.
@@ -350,7 +349,6 @@ def soft_shrink(x, lambd=0.5):
     """
     soft_shrink_op = P.SoftShrink(lambd)
     return soft_shrink_op(x)
-
 
 def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=None, dilations=(1, 1, 1, 1), groups=1,
                       deformable_groups=1, modulated=True):
