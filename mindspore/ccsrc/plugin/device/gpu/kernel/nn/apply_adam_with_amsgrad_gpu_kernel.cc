@@ -112,9 +112,9 @@ int ApplyAdamWithAmsgradGpuKernelMod::Resize(const BaseOperatorPtr &base_operato
     return KRET_RESIZE_FAILED;
   }
 
-  if (batch_rank_ < 0 || lr_shape.size() != static_cast<size_t>(batch_rank_)) {
+  if (batch_rank_ < 0 || lr_shape.size() < static_cast<size_t>(batch_rank_)) {
     MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the shape size of 'lr' must be equal to 'batch_rank', "
+                  << "', the shape size of 'lr' must be larger than or equal to 'batch_rank', "
                      "but got the shape of 'lr': "
                   << Vector2Str(lr_shape) << " and 'batch_rank': " << batch_rank_;
     return KRET_RESIZE_FAILED;

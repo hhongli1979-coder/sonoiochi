@@ -53,11 +53,11 @@ abstract::TupleShapePtr ApplyAdamWithAmsgradInferShape(const PrimitivePtr &primi
   }
 
   (void)CheckAndConvertUtils::CheckInteger("beta1_power_shape size",
-                                            beta1_power_shape.size(), kEqual, batch_rank, prim_name);
+                                            beta1_power_shape.size(), kGreaterEqual, batch_rank, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("beta2_power_shape size",
-                                            beta2_power_shape.size(), kEqual, batch_rank, prim_name);
+                                            beta2_power_shape.size(), kGreaterEqual, batch_rank, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("lr_shape size",
-                                            lr_shape.size(), kEqual, batch_rank, prim_name);
+                                            lr_shape.size(), kGreaterEqual, batch_rank, prim_name);
 
   if (var_shape->IsDynamic() || m_shape->IsDynamic() || v_shape->IsDynamic() ||
       vhat_shape->IsDynamic() || grad_shape->IsDynamic()) {
