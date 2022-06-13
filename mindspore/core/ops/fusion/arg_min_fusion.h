@@ -25,11 +25,11 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameArgMinFusion = "ArgMinFusion";
 /// \brief ArgMinFusion defined ArgMin operator prototype of lite.
-class MIND_API ArgMinFusion : public ArgMin {
+class MIND_API ArgMinFusion : public Argmin {
  public:
   MIND_API_BASE_MEMBER(ArgMinFusion);
   /// \brief Constructor.
-  ArgMinFusion() : ArgMin(kNameArgMinFusion) { InitIOName({"x"}, {"output"}); }
+  ArgMinFusion() : Argmin(kNameArgMinFusion) { InitIOName({"x"}, {"output"}); }
 
   /// \brief Method to init the op's attributes.
   ///
