@@ -48,12 +48,18 @@ bool OpSliceUtil::SetOpSliceInfo(const CNodePtr &node, const bool &support_strid
     MS_LOG(DEBUG) << "Output of node: " << node_name << " is empty, no need to generate slice info";
     return true;
   }
-  // 2. not support dynaminc shape
+  // 2. not support empty shape
+  auto dim_size = GetOutputDeviceShapeForTbeBuild(node, 0).size();
+  if (dim_size == 0) {
+    MS_LOG(DEBUG) << "Dim size of output of node: " << node_name << " is 0, cannot set split info";
+    return true;
+  }
+  // 3. not support dynaminc shape
   if (AnfUtils::IsDimUnknown(node)) {
     MS_LOG(DEBUG) << "The dim num of output of node: " << node_name << " is unknown, no need to generate slice info";
     return true;
   }
-  // 3. not support invalid slice pattern
+  // 4. not support invalid slice pattern
   auto op_info = OpLib::FindOp(common::AnfAlgo::GetCNodeName(node), kernel::OpImplyType::kTBE);
   MS_EXCEPTION_IF_NULL(op_info);
   auto slice_info_filler = QuerySliceInfoFiller(op_info->slice_pattern());
@@ -311,16 +317,8 @@ bool OpSliceUtil::CheckElemwiseInputAndOutput(const CNodePtr &node, const bool &
     MS_LOG(WARNING) << "Node: " << node_name << " does not have any input";
     return false;
   }
-  if (AnfUtils::GetOutputTensorNum(node) == 0) {
-    MS_LOG(WARNING) << "Output of node: " << node_name << " is empty";
-    return false;
-  }
-  auto dim_size = GetOutputDeviceShapeForTbeBuild(node, 0).size();
-  if (dim_size == 0) {
-    MS_LOG(WARNING) << "Dim size of output of node: " << node_name << " is 0, cannot set split info";
-    return false;
-  }
   // dim size of shape and format of all inputs and outputs should be the same
+  auto dim_size = GetOutputDeviceShapeForTbeBuild(node, 0).size();
   auto output0_format = GetOutputFormat(node, 0);
   for (size_t i = 0; i < input_size; ++i) {
     auto format = GetInputFormat(node, i);
@@ -334,7 +332,7 @@ bool OpSliceUtil::CheckElemwiseInputAndOutput(const CNodePtr &node, const bool &
     }
     auto input_dim_size = GetInputDeviceShapeForTbeBuild(node, i).size();
     if ((input_dim_size != 0 || !has_scalar) && (input_dim_size != dim_size)) {
-      MS_LOG(WARNING) << "Dim size of input " << i << " of node: " << node_name << " is differnet from output 0 , "
+      MS_LOG(WARNING) << "Dim size of input " << i << " of node: " << node_name << " is different from output 0 , "
                       << input_dim_size << " vs " << dim_size;
       return false;
     }
@@ -365,7 +363,7 @@ bool OpSliceUtil::SetElemWiseBroadcastSliceInfo(const CNodePtr &node, std::vecto
   const size_t dim_delta = more_dim_size - less_dim_size;
   std::vector<int64_t> broadcast_shape(dim_delta, 1);
   (void)broadcast_shape.insert(broadcast_shape.end(), less_dim_shape.begin(), less_dim_shape.end());
-  // simulate boradcast dims and set split info when the axes are matched
+  // simulate broadcast dims and set split info when the axes are matched
   for (int64_t i = more_dim_size - 1; i >= 0; --i) {
     auto index = static_cast<size_t>(i);
     const auto &less_dim = broadcast_shape[index];
@@ -556,7 +554,7 @@ bool OpSliceUtil::SetReduceSliceInfo(const CNodePtr &node, std::vector<AxisSplit
   const bool keep_dim = (input0_dim_size == output0_dim_size);
   size_t axes_count = 0;
   for (size_t axis = 0; axis < input0_dim_size; ++axis) {
-    // do not split reduced axes, empty axes means recude all
+    // do not split reduced axes, empty axes means reduce all
     if (clac_reduced_axes.empty() || clac_reduced_axes.find(axis) != clac_reduced_axes.end()) {
       continue;
     }
@@ -599,7 +597,7 @@ bool OpSliceUtil::CheckReduceInputAndOutput(const CNodePtr &node) {
   for (size_t i = 0; i < input_size; ++i) {
     const auto format = GetInputFormat(node, i);
     if (format != output0_format) {
-      MS_LOG(WARNING) << "The format of input " << i << " of node: " << node_name << " is differnet from output, "
+      MS_LOG(WARNING) << "The format of input " << i << " of node: " << node_name << " is different from output, "
                       << format << " vs " << output0_format;
       return false;
     }
@@ -763,7 +761,7 @@ bool OpSliceUtil::IsInputDynamicDim(const CNodePtr &node, size_t axis) {
       continue;
     }
     const auto shape = GetInputDeviceShapeForTbeBuild(node, i);
-    if (shape[axis] < 0) {
+    if (shape.empty() || shape[axis] < 0) {
       continue;
     }
     is_dynamic_dim = false;
