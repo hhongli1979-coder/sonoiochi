@@ -17,25 +17,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/apply_adam_with_amsgrad_impl.cuh"
 #include "include/cuda_fp16.h"
 
-// template <typename T>
-// __device__ __forceinline__ T Max(T x, T y) {
-//   return static_cast<T>(x > y ? x : y);
-// }
-
-// template <>
-// __device__ __forceinline__ half Max(half x, half y) {
-//   return __float2half(__half2float(x) > __half2float(y) ? __half2float(x) : __half2float(y));
-// }
-
-// template <typename T>
-// __device__ __forceinline__ T SqrtFunc(T x) {
-//   return sqrt(x);
-// }
-
-// template <>
-// __device__ __forceinline__ half SqrtFunc(half x) {
-//   return __float2half(sqrt(__half2float(x)));
-// }
 
 template <typename T>
 __global__ void ApplyAdamWithAmsgradKernel(const size_t size,
