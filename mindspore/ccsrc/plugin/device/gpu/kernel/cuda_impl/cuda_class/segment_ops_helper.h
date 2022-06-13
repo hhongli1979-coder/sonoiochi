@@ -95,10 +95,10 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     for (size_t i = 0; i < segment_ids_shape_.size(); i++) {
       segment_ids_size_ *= segment_ids_shape_[i];
     }
-    output_size_ = 1;
-    for (size_t i = 0; i < output_shape_.size(); i++) {
-      output_size_ *= output_shape_[i];
-    }
+    // output_size_ = 1;
+    // for (size_t i = 0; i < output_shape_.size(); i++) {
+    //   output_size_ *= output_shape_[i];
+    // }
     outer_size_ = input_shape_[0];
     inner_size_ = 1;
     for (size_t i = 1; i < input_shape_.size(); i++) {
@@ -157,19 +157,19 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     outer_size_ = 1;
     input_size_ = 1;
     segment_ids_size_ = 1;
-    output_size_ = 1;
+    // output_size_ = 1;
     is_null_input_ = false;
     input_size_list_.clear();
     output_size_list_.clear();
     work_size_list_.clear();
   }
 
-protected:
-  void InitSizeLists() override {
-    input_size_list_.push_back(input_size_ * sizeof(T));
-    input_size_list_.push_back(segment_ids_size_ * sizeof(S));
-    output_size_list_.push_back(output_size_ * sizeof(T));
-  }
+// protected:
+//   void InitSizeLists() override {
+//     input_size_list_.push_back(input_size_ * sizeof(T));
+//     input_size_list_.push_back(segment_ids_size_ * sizeof(S));
+//     output_size_list_.push_back(output_size_ * sizeof(T));
+//   }
 
 private:
   SegmentOpsOptype Segment_ops_op_type_;
