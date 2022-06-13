@@ -30,16 +30,16 @@ class  Segment_max_net(Cell):
         super().__init__()
         self.segmentmax = SegmentMax()
 
-    def construct(self, x):
-        return self.segmentmax(x)
+    def construct(self, x, segment_ids):
+        return self.segmentmax(x, segment_ids)
 
 class  Segment_min_net(Cell):
     def __init__(self):
         super().__init__()
         self.segmentmin = SegmentMin()
 
-    def construct(self, x):
-        return self.segmentmin(x)
+    def construct(self, x, segment_ids):
+        return self.segmentmin(x, segment_ids)
 
 
 class  Segment_mean_net(Cell):
@@ -47,24 +47,24 @@ class  Segment_mean_net(Cell):
         super().__init__()
         self.segmentmean = SegmentMean()
 
-    def construct(self, x):
-        return self.segmentmean(x)
+    def construct(self, x, segment_ids):
+        return self.segmentmean(x, segment_ids)
 
 class  Segment_sum_net(Cell):
     def __init__(self):
         super().__init__()
         self.segmentsum = SegmentSum()
 
-    def construct(self, x):
-        return self.segmentsum(x)
+    def construct(self, x, segment_ids):
+        return self.segmentsum(x, segment_ids)
 
 class  Segment_prod_net(Cell):
     def __init__(self):
         super().__init__()
         self.segmentprod = SegmentProd()
 
-    def construct(self, x):
-        return self.segmentprod(x)
+    def construct(self, x, segment_ids):
+        return self.segmentprod(x, segment_ids)
 
 
 @pytest.mark.level0
