@@ -16,10 +16,10 @@
 """train and evaluate resnet50 network on imagenet dataset"""
 
 import os
-import pytest
 import time
-import numpy as np
 from multiprocessing import Process, Queue
+import pytest
+import numpy as np
 import mindspore.dataset as ds
 from mindspore import context
 from mindspore.common.tensor import Tensor
