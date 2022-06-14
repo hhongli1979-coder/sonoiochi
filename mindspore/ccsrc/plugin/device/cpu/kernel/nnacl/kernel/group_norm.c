@@ -46,7 +46,8 @@ static int groupnorm_resize(struct KernelBase *self) {
   param->unit_ = GetHeight(in0) * GetWidth(in0);
   param->batch_ = GetBatch(in0);
   param->channel_ = GetChannel(in0);
-  return groupnorm_prepare(self);
+  //return groupnorm_prepare(self);
+  return NNACL_OK;
 }
 
 static int groupnorm_prepare(struct KernelBase *self) {

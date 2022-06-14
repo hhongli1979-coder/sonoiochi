@@ -19,6 +19,7 @@
 
 #include <vector>
 #include "coder/opcoders/op_coder.h"
+#include "nnacl/kernel.h"
 
 namespace mindspore::lite::micro::nnacl {
 class GroupNormFP32Coder final : public OperatorCoder {
@@ -39,6 +40,12 @@ class GroupNormFP32Coder final : public OperatorCoder {
   float *mean_{nullptr};
 
   float *variance_{nullptr};
+
+  KernelBase *op_{nullptr};
+
+  TensorC in_[DIMENSION_3D];
+
+  TensorC out_[DIMENSION_1D];
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_GROUPNORM_FP32_CODER_H_
