@@ -280,7 +280,8 @@ class Dense(Cell):
             same as `x`. The values of str refer to the function `initializer`. Default: 'zeros'.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
         activation (Union[str, Cell, Primitive, None]): activate function applied to the output of the fully connected
-            layer, eg. 'ReLU'.Default: None.
+            layer. Value can be the name of the activation function, e.g 'relu', or a function instance,
+            e.g mindspore.nn.ReLU(). Default: None.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
