@@ -3400,6 +3400,57 @@ class Tensor(Tensor_):
         x_var = self.var(axis, ddof, keepdims)
         return tensor_operator_registry.get('__pow__')(x_var, 0.5)
 
+    def kl_div(self, labels, reduction='mean'):
+        r"""
+        Computes the Kullback-Leibler divergence between the logits and the labels.
+
+        The updating formulas of KLDivLoss algorithm are as follows,
+
+        .. math::
+            L = \{l_1,\dots,l_N\}^\top, \quad
+            l_n = target_n \cdot (\log target_n - x_n)
+
+        Then,
+
+        .. math::
+            \ell(x, target) = \begin{cases}
+            L, & \text{if reduction} = \text{'none';}\\
+            \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
+            \operatorname{batchmean}(L), & \text{if reduction} = \text{'batchmean';}\\
+            \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+            \end{cases}
+
+        where :math:`x` represents self.
+        :math:`target` represents `labels`.
+        :math:`\ell(x, target)` represents `output`.
+
+        Args:
+            labels (Tensor): The label Tensor which has the same shape and data type as self.
+            reduction (str): Specifies the reduction to be applied to the output.
+                Its value must be one of 'none', 'mean', 'batchmean' or 'sum'. Default: 'mean'.
+
+        Returns:
+            Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as self.
+            Otherwise it is a scalar.
+
+        Raises:
+            TypeError: If `reduction` is not a str.
+            TypeError: If `labels` is not a Tensor.
+            TypeError: If dtype of `labels` is not float16, float32 or float64.
+
+        Supported Platforms:
+            ``CPU`` ``GPU``
+
+        Examples:
+            >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
+            >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
+            >>> output = logits.kl_div(labels, reduction='mean')
+            >>> print(output)
+            -0.23333333
+        """
+        self._init_check()
+        return tensor_operator_registry.get('kl_div_loss')(reduction)(self, labels)
+
     def sum(self, axis=None, dtype=None, keepdims=False, initial=None):
         """
         Return sum of tensor elements over a given axis.

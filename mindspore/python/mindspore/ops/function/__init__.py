@@ -210,6 +210,7 @@ from .math_func import (
     baddbmm,
 )
 from .nn_func import (
+    kl_div,
     adaptive_avgpool2d,
     celu,
     deformable_conv2d,
