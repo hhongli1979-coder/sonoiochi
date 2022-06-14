@@ -210,7 +210,8 @@ def test_resnet_thor_imagenet_8p_1():
     Expectation: accuracy > 0.28, time cost < 25.
     """
     context.set_context(enable_graph_kernel=False, enable_sparse=False)
-    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL,
+                                             gradients_mean=True, all_reduce_fusion_config=[80, 160])
     context.reset_ps_context()
 
     q = Queue()
