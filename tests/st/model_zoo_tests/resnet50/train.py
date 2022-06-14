@@ -246,4 +246,5 @@ def train_net():
         print("train one step cost time: {} ms".format((time.time() - begin_time) * 1000))
 
 if __name__ == '__main__':
+    print("begining to train")
     train_net()
