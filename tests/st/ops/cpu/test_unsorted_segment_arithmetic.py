@@ -20,6 +20,8 @@ import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore.common import dtype as mstype
 from mindspore.common import Tensor
+from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
@@ -146,3 +148,95 @@ def test_unsorted_segment_arithmetic_mul_d(func, data_type, index_type):
     graph_output = net(x, segment_ids)
     expected = unsorted_segment_arith_expected(func, x, segment_ids, num_segments)
     np.testing.assert_array_almost_equal(graph_output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('func', ['min', 'max'])
+def test_tensor_check(func):
+    """
+    Feature: test_tensor_check.
+    Description: test cases for tensor func
+    Expectation: raise TypeError.
+    """
+    x = Tensor(np.array([1, 2, 3, 4]), mstype.float32)
+    segment_ids = Tensor(np.array([0, 0, 1, 2]), mstype.int32)
+    num_segments = 5
+
+    if func == 'min':
+        output_ms = x.unsorted_segment_min(segment_ids, num_segments)
+    if func == 'max':
+        output_ms = x.unsorted_segment_max(segment_ids, num_segments)
+
+    expected = unsorted_segment_arith_expected(func, x, segment_ids, num_segments)
+
+    np.testing.assert_array_almost_equal(output_ms.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('func', ['min', 'max'])
+def test_functional_check(func):
+    """
+    Feature: test_functional_check.
+    Description: test cases for functional func.
+    Expectation: raise TypeError.
+    """
+    x = Tensor(np.array([1, 2, 3, 4]), mstype.float32)
+    segment_ids = Tensor(np.array([0, 0, 1, 2]), mstype.int32)
+    num_segments = 5
+
+    if func == 'min':
+        output_ms = F.unsorted_segment_min(x, segment_ids, num_segments)
+    if func == 'max':
+        output_ms = F.unsorted_segment_max(x, segment_ids, num_segments)
+
+    expected = unsorted_segment_arith_expected(func, x, segment_ids, num_segments)
+
+    np.testing.assert_array_almost_equal(output_ms.asnumpy(), expected)
+
+
+def unsorted_segment_graph(func):
+    if func == 'min':
+        return P.UnsortedSegmentMin()
+    if func == 'max':
+        return P.UnsortedSegmentMax()
+    return P.UnsortedSegmentProd()
+
+
+class UnsortedSegmentNet(nn.Cell):
+    def __init__(self, func):
+        super(UnsortedSegmentNet, self).__init__()
+        if func == 'min':
+            self.func = P.UnsortedSegmentMin()
+        if func == 'max':
+            self.func = P.UnsortedSegmentMax()
+
+    def construct(self, x, segment_ids, num_segments):
+        out = self.func(x, segment_ids, num_segments)
+        return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('func', ['min', 'max'])
+def test_vmap(func):
+    """
+    Feature: test_vmap.
+    Description: in_axes : 0, 0, None
+    Expectation: the result match with numpy result
+    """
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+
+    x = Tensor(np.array([1, 2, 3, 4]), mstype.float32)
+    segment_ids = Tensor(np.array([0, 0, 1, 2]), mstype.int32)
+    num_segments = 5
+
+    vmap_round_net = ops.vmap(ops.vmap(UnsortedSegmentNet(func), 0, 0, None), 0, 0, None)
+    output = vmap_round_net(x, segment_ids, num_segments)
+    expected = unsorted_segment_arith_expected(func, x, segment_ids, num_segments)
+
+    np.testing.assert_allclose(output.asnumpy(), expected, rtol=1e-3)

@@ -2603,7 +2603,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
         ValueError: If length of shape of `segment_ids` is not equal to 1.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
@@ -2672,7 +2672,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
         ValueError: If length of shape of `segment_ids` is not equal to 1.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1: Only have two num_segments, where is 0 and 1, and segment_ids=[0, 1, 1]
@@ -2793,7 +2793,7 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
         ValueError: If length of shape of `segment_ids` is not equal to 1.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))

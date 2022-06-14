@@ -22,6 +22,8 @@ from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
+import mindspore.ops as ops
 
 
 def init_result(func, shape, dtype):
@@ -296,3 +298,71 @@ def test_dyn_b(func, data_type, index_type):
     output = net(input_x, segment_ids)
     expected = unsorted_segment_arith_expected('prod', input_x, segment_ids, num_segments)
     assert (output.asnumpy() == expected).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_tensor_check():
+    """
+    Feature: test_tensor_check.
+    Description: test cases for tensor func
+    Expectation: raise TypeError.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+
+    x = Tensor(np.random.randint(0, 100, size=[4]), data_type)
+    segment_ids = Tensor(np.random.randint(0, 5, size=[4]), index_type)
+    num_segments = 5
+
+    output_ms = x.unsorted_segment_prod(segment_ids, num_segments)
+    expected = unsorted_segment_arith_expected('prod', x, segment_ids, num_segments)
+
+    np.testing.assert_allclose(output_ms.asnumpy(), expected, rtol=1e-3)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_functional_check():
+    """
+    Feature: test_functional_check.
+    Description: test cases for functional func.
+    Expectation: raise TypeError.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+
+    x = Tensor(np.random.randint(0, 100, size=[4]), data_type)
+    segment_ids = Tensor(np.random.randint(0, 5, size=[4]), index_type)
+    num_segments = 5
+
+    output_ms = F.unsorted_segment_prod(x, segment_ids, num_segments)
+    expected = unsorted_segment_arith_expected('prod', x, segment_ids, num_segments)
+
+    np.testing.assert_allclose(output_ms.asnumpy(), expected, rtol=1e-3)
+
+
+def unsorted_segment_graph(x):
+    return P.UnsortedSegmentProd()(x)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_vmap():
+    """
+    Feature: test_vmap.
+    Description: in_axes : 0, 0, None
+    Expectation: the result match with numpy result
+    """
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+
+    x = Tensor(np.random.randint(0, 100, size=[4]), data_type)
+    segment_ids = Tensor(np.random.randint(0, 5, size=[4]), index_type)
+    num_segments = 5
+
+    vmap_round_net = ops.vmap(ops.vmap(unsorted_segment_graph, 0, 0, None), 0, 0, None)
+    output = vmap_round_net(x, segment_ids, num_segments)
+    expected = unsorted_segment_arith_expected('prod', x, segment_ids, num_segments)
+
+    np.testing.assert_allclose(output.asnumpy(), expected, rtol=1e-3)

@@ -83,8 +83,21 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
     }
   }
 
+  int64_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    auto batch_rank_ptr = primitive->GetAttr(kBatchRank);
+    batch_rank = GetValue<int64_t>(batch_rank_ptr);
+  }
+
   std::vector<int64_t> out_shape;
+  if (batch_rank != 0) {
+    for (int64_t i = 0; i < batch_rank; i++) {
+      out_shape.push_back(x_shape.at(i));
+    }
+  }
+
   out_shape.push_back(num_segments_value);
+
   for (size_t i = ids_shape.size(); i < x_shape.size(); i++) {
     out_shape.push_back(x_shape.at(i));
   }

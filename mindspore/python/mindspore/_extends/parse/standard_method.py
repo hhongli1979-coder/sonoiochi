@@ -1546,6 +1546,21 @@ def soft_shrink(x, lambd=0.5):
     return F.SoftShrink(lambd)(x)
 
 
+def unsorted_segment_min(x, lambd=0.5):
+    """Apply the unsorted segment min function for a tensor. Calculates the output according to the input elements."""
+    return F.UnsortedSegmentMin(lambd)(x)
+
+
+def unsorted_segment_max(x, lambd=0.5):
+    """Apply the unsorted segment max function for a tensor. Calculates the output according to the input elements."""
+    return F.UnsortedSegmentMax(lambd)(x)
+
+
+def unsorted_segment_prod(x, lambd=0.5):
+    """Apply the unsorted segment prod function for a tensor. Calculates the output according to the input elements."""
+    return F.UnsortedSegmentProd(lambd)(x)
+
+
 def adaptive_avgpool2d(x, output_size):
     """
     2D adaptive average pooling for temporal data.

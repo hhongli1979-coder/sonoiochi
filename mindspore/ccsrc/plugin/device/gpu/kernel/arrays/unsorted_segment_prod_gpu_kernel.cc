@@ -36,9 +36,9 @@ void UnsortedSegmentProdGpuKernelMod::ResetResource() {
 }
 
 void UnsortedSegmentProdGpuKernelMod::InitSizeLists() {
-  input_size_list_.push_back(input_dim0_ * input_dim1_ * data_unit_size_);
-  input_size_list_.push_back(input_dim0_ * ids_unit_size_);
-  output_size_list_.push_back(output_dim0_ * output_dim1_ * data_unit_size_);
+  input_size_list_.push_back(batch_size_ * input_dim0_ * input_dim1_ * data_unit_size_);
+  input_size_list_.push_back(batch_size_ * input_dim0_ * ids_unit_size_);
+  output_size_list_.push_back(batch_size_ * output_dim0_ * output_dim1_ * data_unit_size_);
 }
 
 bool UnsortedSegmentProdGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
@@ -50,6 +50,7 @@ bool UnsortedSegmentProdGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   }
 
   kernel_name_ = base_operator->name();
+  batch_rank_ = base_operator->get_batch_rank();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -79,8 +80,25 @@ int UnsortedSegmentProdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   auto ids_shapes = inputs[kIndex1]->GetDeviceShapeAdaptively();
   auto output_shapes = outputs[kIndex0]->GetDeviceShapeAdaptively();
 
+  batch_size_ = 1;
+  for (int64_t i = 0; i < batch_rank_; i++) {
+    batch_size_ *= input_shapes[i];
+  }
+  in_stride_ = 1;
+  for (size_t i = batch_rank_; i < input_shapes.size(); i++) {
+    in_stride_ *= input_shapes[i];
+  }
+  ids_stride_ = 1;
+  for (size_t i = batch_rank_; i < ids_shapes.size(); i++) {
+    ids_stride_ *= ids_shapes[i];
+  }
+  out_stride_ = 1;
+  for (size_t i = batch_rank_; i < output_shapes.size(); i++) {
+    out_stride_ *= output_shapes[i];
+  }
+
   auto axis = ids_shapes.size();
-  for (size_t i = 0; i < input_shapes.size(); i++) {
+  for (size_t i = batch_rank_; i < input_shapes.size(); i++) {
     if (i < axis) {
       input_dim0_ *= input_shapes[i];
     } else {
@@ -89,7 +107,7 @@ int UnsortedSegmentProdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   }
 
   output_dim0_ = output_shapes[0];
-  for (size_t j = 1; j < output_shapes.size(); j++) {
+  for (size_t j = batch_rank_ + 1; j < output_shapes.size(); j++) {
     output_dim1_ *= output_shapes[j];
   }
 
@@ -105,8 +123,14 @@ bool UnsortedSegmentProdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
   S *indices_addr = GetDeviceAddress<S>(inputs, kIndex1);
   T *output_addr = GetDeviceAddress<T>(outputs, kIndex0);
 
-  UnsortedSegmentProd(input_dim0_, input_dim1_, output_dim0_, output_dim1_, input_addr, indices_addr, output_addr,
-                      reinterpret_cast<cudaStream_t>(stream_ptr), device_id_);
+  for (int64_t i = 0; i < batch_rank_; i++) {
+    T *input_batch_addr = input_addr + i * in_stride_ * sizeof(T);
+    S *indices_batch_addr = indices_addr + i * ids_stride_ * sizeof(S);
+    T *output_batch_addr = output_addr + i * out_stride_ * sizeof(T);
+    UnsortedSegmentProd(input_dim0_, input_dim1_, output_dim0_, output_dim1_, input_batch_addr, indices_batch_addr,
+                        output_batch_addr, reinterpret_cast<cudaStream_t>(stream_ptr), device_id_);
+  }
+
   return true;
 }
 
