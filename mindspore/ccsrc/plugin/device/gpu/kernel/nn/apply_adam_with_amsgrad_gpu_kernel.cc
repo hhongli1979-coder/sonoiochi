@@ -35,7 +35,7 @@ constexpr size_t kIndexBeta1Power = 4;
 constexpr size_t kIndexBeta2Power = 5;
 constexpr size_t kIndexLr = 6;
 constexpr size_t kIndexGrad = 7;
-} // namespace
+}  // namespace
 
 bool ApplyAdamWithAmsgradGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                             const std::vector<KernelTensorPtr> &inputs,
@@ -91,8 +91,6 @@ int ApplyAdamWithAmsgradGpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   std::vector<int64_t> m_shape = inputs[kIndexM]->GetShapeVector();
   std::vector<int64_t> v_shape = inputs[kIndexV]->GetShapeVector();
   std::vector<int64_t> vhat_shape = inputs[kIndexVhat]->GetShapeVector();
-  std::vector<int64_t> beta1_power_shape = inputs[kIndexBeta1Power]->GetShapeVector();
-  std::vector<int64_t> beta2_power_shape = inputs[kIndexBeta2Power]->GetShapeVector();
   std::vector<int64_t> lr_shape = inputs[kIndexLr]->GetShapeVector();
   std::vector<int64_t> grad_shape = inputs[kIndexGrad]->GetShapeVector();
 
@@ -173,7 +171,7 @@ bool ApplyAdamWithAmsgradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr
   T *beta2_power = GetDeviceAddress<T>(inputs, 5);
   T *lr = GetDeviceAddress<T>(inputs, 6);
   T *grad = GetDeviceAddress<T>(inputs, 7);
-  
+
   ApplyAdamWithAmsgrad(t_elements_*batch_size_,
                        var, m, v, vhat, beta1_power, beta2_power, lr, grad,
                        beta1_, beta2_, epsilon_,

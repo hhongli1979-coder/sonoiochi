@@ -57,7 +57,9 @@ __global__ void ApplyAdamWithAmsgradKernel(const size_t size,
                                    const float beta2,
                                    const float epsilon) {
   const float one = static_cast<float>(1.0);
-  const float new_learning_rate = __half2float(lr[0]) * sqrt(one - __half2float(beta2_power[0])) / (one - __half2float(beta1_power[0]));
+  const float new_learning_rate = __half2float(lr[0]) *
+                                  sqrt(one - __half2float(beta2_power[0])) /
+                                  (one - __half2float(beta1_power[0]));
 
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     m[i] += (__half2float(grad[i]) - __half2float(m[i])) * (one - beta1);

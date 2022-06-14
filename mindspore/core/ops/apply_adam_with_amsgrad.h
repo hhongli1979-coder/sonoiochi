@@ -47,7 +47,6 @@ class MIND_API ApplyAdamWithAmsgrad : public BaseOperator {
   float get_epsilon() const;
 
   bool get_use_locking() const;
-
 };
 
 abstract::AbstractBasePtr ApplyAdamWithAmsgradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

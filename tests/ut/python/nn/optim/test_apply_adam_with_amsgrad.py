@@ -40,7 +40,11 @@ class Net(nn.Cell):
 
 
 def test_apply_adam_with_amsgrad_compile():
-    """ test apply_adam_with_amsgrad compile """
+    """
+    Feature: test apply_adam_with_amsgrad compile
+    Description: test with graph and pynative mode on gpu and cpu platforms
+    Expectation: success
+    """
     inputs = Tensor(np.ones([1, 64]).astype(np.float32))
     label = Tensor(np.zeros([1, 10]).astype(np.float32))
     net = Net()
@@ -62,7 +66,11 @@ def test_apply_adam_with_amsgrad_compile():
 
 
 def test_apply_adam_with_amsgrad_group1():
-    """ test_apply_adam_with_amsgrad_group_lr_and_weight_decay """
+    """
+    Feature: test_apply_adam_with_amsgrad_group_lr_and_weight_decay
+    Description: test with graph and pynative mode on gpu and cpu platforms
+    Expectation: success
+    """
     inputs = Tensor(np.ones([1, 64]).astype(np.float32))
     label = Tensor(np.zeros([1, 10]).astype(np.float32))
     net = Net()
@@ -90,7 +98,11 @@ def test_apply_adam_with_amsgrad_group1():
 
 
 def test_apply_adam_with_amsgrad_group2():
-    """ test_apply_adam_with_amsgrad_group_lr_and_weight_decay """
+    """
+    Feature: test_apply_adam_with_amsgrad_group_lr_and_weight_decay
+    Description: test with graph and pynative mode on gpu and cpu platforms
+    Expectation: success
+    """
     inputs = Tensor(np.ones([1, 64]).astype(np.float32))
     label = Tensor(np.zeros([1, 10]).astype(np.float32))
     net = Net()
@@ -115,7 +127,8 @@ def test_apply_adam_with_amsgrad_group2():
     _cell_graph_executor.compile(train_network, inputs, label)
 
 class NetWithSparseGatherV2(nn.Cell):
-    """ NetWithSparseGatherV2 definition """
+    """ Feature: NetWithSparseGatherV2 definition """
+    
     def __init__(self):
         super(NetWithSparseGatherV2, self).__init__()
         self.weight1 = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="weight1")
@@ -127,7 +140,11 @@ class NetWithSparseGatherV2(nn.Cell):
         return self.gather(self.weight1, indices, self.axis) + self.weight2
 
 def test_sparse_apply_adam_with_amsgrad():
-    """ test_sparse_apply_adam_with_amsgrad """
+    """
+    Feature: test_sparse_apply_adam_with_amsgrad
+    Description: test with graph and pynative mode on gpu and cpu platforms
+    Expectation: raise exceptions
+    """
     indices = Tensor(np.array([0, 1]).astype(np.int32))
     label = Tensor(np.zeros([2, 1, 2]).astype(np.float32))
     net = NetWithSparseGatherV2()

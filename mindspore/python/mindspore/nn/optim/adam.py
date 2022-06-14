@@ -178,15 +178,19 @@ def _run_opt_with_one_number_dist(opt, sparse_opt, push, pull, use_locking, use_
     return success
 
 
-@_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Bool", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Tensor", "RowTensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
-def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov, use_amsgrad, target, beta1_power,
-                         beta2_power, beta1, beta2, eps, lr, gradient, param, m, v, vhat, ps_parameter, cache_enable):
+@_adam_opt.register("Function", "Function", "Function", "Function",
+                    "Bool", "Bool", "Bool", "Bool",
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                    "RowTensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+def _run_opt_with_sparse(opt, sparse_opt, push, pull,
+                         use_locking, use_nesterov, use_amsgrad, target,
+                         beta1_power, beta2_power, beta1, beta2, eps, lr,
+                         gradient, param, m, v, vhat, ps_parameter, cache_enable):
     """Apply sparse adam optimizer to the weight parameter when the gradient is sparse."""
     if use_amsgrad:
         raise Exception("""Adam with amsgrad is currently not supported when the gradients are sparse!
                         Please set use_amsgrad=False for sparse gradients.""")
-                        
+
     success = True
     indices = gradient.indices
     values = gradient.values
@@ -243,11 +247,14 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
     return success
 
 
-@_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Bool", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
-def _run_opt_with_one_number(opt, sparse_opt, push, pull, use_locking, use_nesterov, use_amsgrad, target,
-                             beta1_power, beta2_power, beta1, beta2, eps, lr, gradient, param,
-                             moment1, moment2, vhat, ps_parameter, cache_enable):
+@_adam_opt.register("Function", "Function", "Function", "Function",
+                    "Bool", "Bool", "Bool", "Bool",
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+def _run_opt_with_one_number(opt, sparse_opt, push, pull,
+                             use_locking, use_nesterov, use_amsgrad, target,
+                             beta1_power, beta2_power, beta1, beta2, eps, lr,
+                             gradient, param, moment1, moment2, vhat, ps_parameter, cache_enable):
     """Apply adam optimizer to the weight parameter using Tensor."""
     success = True
     if ps_parameter and not cache_enable:
@@ -255,7 +262,7 @@ def _run_opt_with_one_number(opt, sparse_opt, push, pull, use_locking, use_neste
         if use_amsgrad:
             success = F.depend(success, pull(push((beta1_power, beta2_power, lr, gradient),
                                                 (op_shape(param), op_shape(moment1),
-                                                op_shape(moment2), op_shape(vhat))), param))        
+                                                op_shape(moment2), op_shape(vhat))), param))
         else:
             success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2, eps, gradient),
                                                 (op_shape(param), op_shape(moment1), op_shape(moment2))), param))
@@ -539,7 +546,8 @@ class Adam(Optimizer):
                 success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
                                               self.use_locking, self.use_nesterov, self.use_amsgrad, self._is_device,
                                               beta1_power, beta2_power, self.beta1, self.beta2, self.eps),
-                                    lr, gradients, params, moment1, moment2, vhat, self.ps_parameters, self.cache_enable)
+                                              lr, gradients, params, moment1, moment2, vhat,
+                                              self.ps_parameters, self.cache_enable)
             else:
                 success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
                                             self.use_locking, self.use_nesterov, self.use_amsgrad, self._is_device,

@@ -67,7 +67,7 @@ def test_apply_adam_with_amsgrad_op(data_type):
     grad = Tensor(grad_np)
 
     _ = amsgrad(Tensor(0.9), Tensor(0.999), Tensor(0.01), grad)
-    ms_var, ms_m = amsgrad.var.asnumpy(), amsgrad.m.asnumpy(),
+    ms_var, ms_m = amsgrad.var.asnumpy(), amsgrad.m.asnumpy()
     ms_v, ms_vhat = amsgrad.v.asnumpy(), amsgrad.vhat.asnumpy()
     np_var, np_m, np_v, np_vhat = numpy_apply_adam_with_amsgrad(amsgrad.var_np, amsgrad.m_np,
                                                                 amsgrad.v_np, amsgrad.vhat_np, grad_np)
@@ -114,7 +114,7 @@ def test_apply_proximal_adagrad_op_vmap():
 
     vmap_amsgrad = AmsgradNetVmap(cal_amsgrad)
     _ = vmap_amsgrad(Tensor(0.9), Tensor(0.999), Tensor(0.01), grad)
-    ms_var, ms_m = vmap_amsgrad.var.asnumpy(), vmap_amsgrad.m.asnumpy(),
+    ms_var, ms_m = vmap_amsgrad.var.asnumpy(), vmap_amsgrad.m.asnumpy()
     ms_v, ms_vhat = vmap_amsgrad.v.asnumpy(), vmap_amsgrad.vhat.asnumpy()
     np_var, np_m, np_v, np_vhat = numpy_apply_adam_with_amsgrad(vmap_amsgrad.var_np, vmap_amsgrad.m_np,
                                                                 vmap_amsgrad.v_np, vmap_amsgrad.vhat_np, grad_np)
@@ -132,11 +132,11 @@ class AmsgradNetVmap2(nn.Cell):
         self.var_np = np.array([[[[0.6, 0.4], [0.1, 0.5]], [[1.6, 0.4], [0.1, 1.5]]],
                                 [[[0.6, 1.4], [1.1, 0.5]], [[2.6, 0.4], [0.1, 3.5]]]]).astype(np.float32)
         self.m_np = np.array([[[[0.6, 0.5], [0.2, 0.6]], [[1.6, 0.5], [0.2, 0.6]]],
-                             [[[0.6, 0.5], [0.2, 1.6]], [[0.6, 0.5], [1.2, 0.6]]]]).astype(np.float32)
+                            [[[0.6, 0.5], [0.2, 1.6]], [[0.6, 0.5], [1.2, 0.6]]]]).astype(np.float32)
         self.v_np = np.array([[[[0.6, 0.5], [0.2, 0.6]], [[1.6, 0.5], [0.2, 0.6]]],
-                             [[[0.6, 0.5], [0.2, 1.6]], [[0.6, 1.5], [0.2, 0.6]]]]).astype(np.float32)
+                            [[[0.6, 0.5], [0.2, 1.6]], [[0.6, 1.5], [0.2, 0.6]]]]).astype(np.float32)
         self.vhat_np = np.array([[[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]],
-                                [[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]]]).astype(np.float32)
+                            [[[0.6, 0.4], [0.1, 0.5]], [[0.6, 0.4], [0.1, 0.5]]]]).astype(np.float32)
         self.var = Parameter(Tensor(self.var_np), name="var")
         self.m = Parameter(Tensor(self.m_np), name="m")
         self.v = Parameter(Tensor(self.v_np), name="v")
@@ -162,13 +162,13 @@ def test_apply_adam_with_amsgrad_grad_op_vmap2():
 
     error = 1e-4
     grad_np = np.array([[[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]],
-                            [[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]]]).astype(np.float32)
+                        [[[0.3, 0.7], [0.1, 0.8]], [[0.3, 0.7], [0.1, 0.8]]]]).astype(np.float32)
     grad = Tensor(grad_np)
 
 
     vmap_amsgrad = AmsgradNetVmap2(cal_amsgrad)
     _ = vmap_amsgrad(Tensor(0.9), Tensor(0.999), Tensor(0.01), grad)
-    ms_var, ms_m = vmap_amsgrad.var.asnumpy(), vmap_amsgrad.m.asnumpy(),
+    ms_var, ms_m = vmap_amsgrad.var.asnumpy(), vmap_amsgrad.m.asnumpy()
     ms_v, ms_vhat = vmap_amsgrad.v.asnumpy(), vmap_amsgrad.vhat.asnumpy()
     np_var, np_m, np_v, np_vhat = numpy_apply_adam_with_amsgrad(vmap_amsgrad.var_np, vmap_amsgrad.m_np,
                                                                 vmap_amsgrad.v_np, vmap_amsgrad.vhat_np, grad_np)

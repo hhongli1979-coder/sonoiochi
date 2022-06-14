@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <map>
+#include<functional>
 #include <algorithm>
 
 #include "kernel/common_utils.h"
@@ -38,7 +40,7 @@ constexpr size_t kIndexBeta1Power = 4;
 constexpr size_t kIndexBeta2Power = 5;
 constexpr size_t kIndexLr = 6;
 constexpr size_t kIndexGrad = 7;
-} // namespace
+}  // namespace
 
 bool ApplyAdamWithAmsgradCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                             const std::vector<KernelTensorPtr> &inputs,
@@ -85,8 +87,6 @@ int ApplyAdamWithAmsgradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   std::vector<int64_t> m_shape = inputs[kIndexM]->GetShapeVector();
   std::vector<int64_t> v_shape = inputs[kIndexV]->GetShapeVector();
   std::vector<int64_t> vhat_shape = inputs[kIndexVhat]->GetShapeVector();
-  std::vector<int64_t> beta1_power_shape = inputs[kIndexBeta1Power]->GetShapeVector();
-  std::vector<int64_t> beta2_power_shape = inputs[kIndexBeta2Power]->GetShapeVector();
   std::vector<int64_t> lr_shape = inputs[kIndexLr]->GetShapeVector();
   std::vector<int64_t> grad_shape = inputs[kIndexGrad]->GetShapeVector();
 
@@ -198,11 +198,9 @@ bool ApplyAdamWithAmsgradCpuKernelMod::Launch(const std::vector<AddressPtr> &inp
 
   if (dtype_ == kNumberTypeFloat32) {
     LaunchApplyAdamWithAmsgrad<float>(inputs, outputs);
-  }
-  else if (dtype_ == kNumberTypeFloat16) {
+  } else if (dtype_ == kNumberTypeFloat16) {
     LaunchApplyAdamWithAmsgrad<float16>(inputs, outputs);
-  }
-  else {
+  } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of 'var' should be float16 or float32, but get "
                       << TypeIdToType(dtype_)->ToString();
   }
@@ -250,5 +248,5 @@ std::vector<KernelAttr> ApplyAdamWithAmsgradCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ApplyAdamWithAmsgrad, ApplyAdamWithAmsgradCpuKernelMod);
-} // namespace kernel
-} // namespace mindspore
+}  // namespace kernel
+}  // namespace mindspore
