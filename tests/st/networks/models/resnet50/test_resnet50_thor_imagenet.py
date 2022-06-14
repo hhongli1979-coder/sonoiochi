@@ -15,11 +15,12 @@
 
 """train and evaluate resnet50 network on imagenet dataset"""
 
-import mindspore.dataset as ds
-import numpy as np
 import os
 import pytest
 import time
+import numpy as np
+from multiprocessing import Process, Queue
+import mindspore.dataset as ds
 from mindspore import context
 from mindspore.common.tensor import Tensor
 from mindspore.communication.management import init
@@ -29,7 +30,6 @@ from mindspore.train.callback import Callback
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.model import Model
 from mindspore.train.train_thor import ConvertModelUtils
-from multiprocessing import Process, Queue
 from tests.st.networks.models.resnet50.src.CrossEntropySmooth import CrossEntropySmooth
 from tests.st.networks.models.resnet50.src.metric import DistAccuracy, ClassifyCorrectCell
 from tests.st.networks.models.resnet50.src.resnet import resnet50
