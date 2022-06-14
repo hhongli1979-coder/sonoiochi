@@ -3221,3 +3221,22 @@ class UpsampleNearest3DGrad(Primitive):
         self.add_prim_attr('output_size', output_size)
         self.add_prim_attr('scales', scales)
         self.add_prim_attr('input_size', input_size)
+
+
+class SparseMatrixSoftmaxGrad(Primitive):
+    """
+    Performs grad of SparseMatrixSoftmaxGrad operation.
+
+    Args:
+        dtype (dtype): Start indexing the slice. Default: 0.
+      
+    Returns:
+        CSRTensor.
+    """
+
+    @prim_attr_register
+    def __init__(self, dtype):
+        """Initialize SparseMatrixSoftmaxGrad"""
+        validator.check_value_type('dtype', dtype, 
+                                   [mstype.float32, mstype.float64, mstype.single, mstype.double], self.name)
+        self.init_prim_io_names(inputs=['dy', 'logits_shape', 'begin', 'end', 'strides'], outputs=['output'])
