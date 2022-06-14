@@ -17,6 +17,7 @@ import numpy as np
 
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
+from mindspore.common.api import ms_function
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -476,6 +477,7 @@ class Adam(Optimizer):
 
         self._init_distributed_opts(use_locking, use_nesterov)
 
+    @ms_function
     def construct(self, gradients):
         params = self._parameters
         moment1 = self.moment1
@@ -693,6 +695,7 @@ class AdamWeightDecay(Optimizer):
         self.moments1 = self._parameters.clone(prefix="adam_m", init='zeros')
         self.moments2 = self._parameters.clone(prefix="adam_v", init='zeros')
 
+    @ms_function
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         weight_decay = self.get_weight_decay()
@@ -873,6 +876,7 @@ class AdamOffload(Optimizer):
         self.opt = P.AdamNoUpdateParam(use_locking, use_nesterov)
         self.opt.add_prim_attr("primitive_target", "CPU")
 
+    @ms_function
     def construct(self, gradients):
         params = self._parameters
         moment1 = self.moment1
