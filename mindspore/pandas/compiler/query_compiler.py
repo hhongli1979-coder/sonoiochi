@@ -403,11 +403,14 @@ class QueryCompiler:
             return mpd.DataFrame(data=frame)
 
         map_func = ff.rename(mapper=mapper, index=index, columns=columns, axis=axis,
-                             copy=copy, inplace=inplace, level=level, errors=errors)
+                             copy=copy, level=level, errors=errors)
 
         frame = input_dataframe.backend_frame.map(map_func)
 
-        return mpd.DataFrame(data=frame)
+        if inplace:
+            input_dataframe.backend_frame = frame
+        else:
+            return mpd.DataFrame(data=frame)
 
     @classmethod
     def isna(cls, **kwargs):
