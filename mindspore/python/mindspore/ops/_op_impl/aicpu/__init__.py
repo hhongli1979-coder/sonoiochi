@@ -140,6 +140,7 @@ from .matrix_set_diag_v3 import _matrix_set_diag_v3_aicpu
 from .ragged_range import _raggedrange_aicpu
 from .tan import _tan_aicpu
 from .ctc_greedy_decoder import _ctc_greedy_decoder_aicpu
+from .reduce_sum import _reduce_sum_aicpu
 from .resize_bilinear import _resize_bilinear_aicpu
 from .resize_bilinear_grad import _resize_bilinear_grad_aicpu
 from .scatter_elements import _scatter_elements_aicpu
@@ -167,6 +168,7 @@ from .cummax import _cummax_aicpu
 from .lcm import _lcm_aicpu
 from .round import _round_aicpu
 from .gcd import _gcd_aicpu
+from .tile import _tile_aicpu
 from .truncated_normal import _truncated_normal_aicpu
 from .floor_div import _floor_div_aicpu
 from .non_deterministic_ints import _non_deterministic_ints_aicpu

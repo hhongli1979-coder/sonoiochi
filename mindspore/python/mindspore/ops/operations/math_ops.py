@@ -686,6 +686,7 @@ class ReduceSum(_Reduce):
     @prim_attr_register
     def __init__(self, keep_dims=False):
         """Initialize ReduceSum"""
+        self.add_prim_attr("cust_aicpu", self.name)
         super(ReduceSum, self).__init__(keep_dims)
         self.__setattr_flag__ = True
 

@@ -2362,6 +2362,7 @@ class Tile(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Tile"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x', 'multiples'], outputs=['output'])
 
     def check_elim(self, base_tensor, multiplier):
