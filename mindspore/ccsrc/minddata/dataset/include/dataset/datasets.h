@@ -5615,6 +5615,134 @@ inline std::shared_ptr<UDPOSDataset> MS_API UDPOS(const std::string &dataset_dir
                                         num_shards, shard_id, cache);
 }
 
+/// \class UCF101Dataset
+/// \brief A source dataset for reading and parsing UCF101 dataset.
+class MS_API UCF101Dataset : public Dataset {
+ public:
+  /// \brief Constructor of UCF101Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] annotation_dir Path to the root directory that contains the dataset annotation.
+  /// \param[in] frames_per_clip Number of frames in a clip.
+  /// \param[in] step_between_clips Number of frames between each clip.
+  /// \param[in] frame_rate Video frame rate.
+  /// \param[in] fold Fold index.
+  /// \param[in] usage The type of data list txt file to be read, can be "train", "test" or "all".
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  UCF101Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir, int32_t frames_per_clip,
+                int32_t step_between_clips, int32_t frame_rate, int32_t fold, const std::vector<char> &usage,
+                const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of UCF101Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] annotation_dir Path to the root directory that contains the dataset annotation.
+  /// \param[in] frames_per_clip Number of frames in a clip.
+  /// \param[in] step_between_clips Number of frames between each clip.
+  /// \param[in] frame_rate Video frame rate.
+  /// \param[in] fold Fold index.
+  /// \param[in] usage The type of data list txt file to be read, can be "train", "test" or "all".
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  UCF101Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir, int32_t frames_per_clip,
+                int32_t step_between_clips, int32_t frame_rate, int32_t fold, const std::vector<char> &usage,
+                const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of UCF101Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] annotation_dir Path to the root directory that contains the dataset annotation.
+  /// \param[in] frames_per_clip Number of frames in a clip.
+  /// \param[in] step_between_clips Number of frames between each clip.
+  /// \param[in] frame_rate Video frame rate.
+  /// \param[in] fold Fold index.
+  /// \param[in] usage The type of data list txt file to be read, can be "train", "test" or "all".
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  UCF101Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir, int32_t frames_per_clip,
+                int32_t step_between_clips, int32_t frame_rate, int32_t fold, const std::vector<char> &usage,
+                const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Destructor of UCF101Dataset.
+  ~UCF101Dataset() = default;
+};
+
+/// \brief Function to create a UCF101Dataset.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] annotation_dir Path to the root directory that contains the dataset annotation.
+/// \param[in] frames_per_clip Number of frames in a clip.
+/// \param[in] step_between_clips Number of frames between each clip (Default = 1).
+/// \param[in] frame_rate Video frame rate (Default = 0).
+/// \param[in] fold Fold index (Default = 1).
+/// \param[in] usage The type of data list txt file to be read, can be "train", "test" or "all" (Default = "all").
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the UCF101Dataset.
+/// \par Example
+/// \code
+///      /* Define dataset path and MindData object */
+///      std::string folder_path = "/path/to/UCF101_dataset_directory";
+///      std::string annotation_dir = "/path/to/UCF101_dataset_annotation_directory";
+///      std::shared_ptr<Dataset> ds = UCF101(folder_path, annotation_dir, 7, 0, 3, 1, "train", {".avi"},
+///                                           std::make_shared<SequentialSampler>(0, 6));
+///
+///      /* Create iterator to read dataset */
+///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
+///      std::unordered_map<std::string, mindspore::MSTensor> row;
+///      iter->GetNextRow(&row);
+///
+///      auto video = row["video"];
+///      auto audio = row["audio"];
+///      auto label = row["label"];
+/// \endcode
+inline std::shared_ptr<UCF101Dataset> MS_API
+UCF101(const std::string &dataset_file, const std::string &annotation_dir, int32_t frames_per_clip,
+       int32_t step_betwee_clips = 1, int32_t frame_rate = 0, int32_t fold = 1, const std::string &usage = "all",
+       const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+       const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<UCF101Dataset>(StringToChar(dataset_file), StringToChar(annotation_dir), frames_per_clip,
+                                         step_betwee_clips, frame_rate, fold, StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a UCF101Dataset.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] annotation_dir Path to the root directory that contains the dataset annotation.
+/// \param[in] frames_per_clip Number of frames in a clip.
+/// \param[in] step_between_clips Number of frames between each clip.
+/// \param[in] frame_rate Video frame rate.
+/// \param[in] fold Fold index.
+/// \param[in] usage The type of data list txt file to be read, can be "train", "test" or "all".
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the UCF101Dataset.
+inline std::shared_ptr<UCF101Dataset> MS_API UCF101(const std::string &dataset_file, const std::string &annotation_dir,
+                                                    int32_t frames_per_clip, int32_t step_betwee_clips,
+                                                    int32_t frame_rate, int32_t fold, const std::string &usage,
+                                                    const Sampler *sampler,
+                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<UCF101Dataset>(StringToChar(dataset_file), StringToChar(annotation_dir), frames_per_clip,
+                                         step_betwee_clips, frame_rate, fold, StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a UCF101Dataset.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] annotation_dir Path to the root directory that contains the dataset annotation.
+/// \param[in] frames_per_clip Number of frames in a clip.
+/// \param[in] step_between_clips Number of frames between each clip.
+/// \param[in] frame_rate Video frame rate.
+/// \param[in] fold Fold index.
+/// \param[in] usage The type of data list txt file to be read, can be "train", "test" or "all".
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the UCF101Dataset.
+inline std::shared_ptr<UCF101Dataset> MS_API UCF101(const std::string &dataset_file, const std::string &annotation_dir,
+                                                    int32_t frames_per_clip, int32_t step_betwee_clips,
+                                                    int32_t frame_rate, int32_t fold, const std::string &usage,
+                                                    const std::reference_wrapper<Sampler> &sampler,
+                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<UCF101Dataset>(StringToChar(dataset_file), StringToChar(annotation_dir), frames_per_clip,
+                                         step_betwee_clips, frame_rate, fold, StringToChar(usage), sampler, cache);
+}
+
 /// \class USPSDataset
 /// \brief A source dataset that reads and parses USPS datasets.
 class MS_API USPSDataset : public Dataset {

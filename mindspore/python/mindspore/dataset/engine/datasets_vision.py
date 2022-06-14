@@ -35,7 +35,7 @@ from .datasets_user_defined import GeneratorDataset
 from .validators import check_imagefolderdataset, check_kittidataset,\
     check_mnist_cifar_dataset, check_manifestdataset, check_vocdataset, check_cocodataset, \
     check_celebadataset, check_flickr_dataset, check_sb_dataset, check_flowers102dataset, check_cityscapes_dataset, \
-    check_usps_dataset, check_div2k_dataset, check_random_dataset, \
+    check_ucf101_dataset, check_usps_dataset, check_div2k_dataset, check_random_dataset, \
     check_sbu_dataset, check_qmnist_dataset, check_emnist_dataset, check_fake_image_dataset, check_places365_dataset, \
     check_photo_tour_dataset, check_svhn_dataset, check_stl10_dataset, check_semeion_dataset, \
     check_caltech101_dataset, check_caltech256_dataset, check_wider_face_dataset, check_lfw_dataset, \
@@ -4407,6 +4407,143 @@ class SVHNDataset(GeneratorDataset):
         super().__init__(dataset, column_names=dataset.column_names, num_samples=num_samples,
                          num_parallel_workers=num_parallel_workers, shuffle=shuffle, sampler=sampler,
                          num_shards=num_shards, shard_id=shard_id)
+
+
+class UCF101Dataset(MappableDataset, VisionBaseDataset):
+    """
+    A source dataset that reads and parses the UCF101 datasets.
+
+    The generated dataset has three columns: :py:obj:`[video, audio, label]`.
+    The tensor of column :py:obj:`video` is of the uint8 type.
+    The tensor of column :py:obj:`audio` is of the float32 type.
+    The tensor of column :py:obj:`label` is of the uint32 type.
+
+    Args:
+        dataset_dir (string): Path to the root directory that contains the dataset.
+        annotation_dir (str): Path to the folder that contains the split annotation files.
+        frames_per_clip (int): Number of frames in a clip.
+        step_between_clips (int, optional): Number of frames between each clip (default=1).
+        frame_rate (int, optional): Video frame rate (default=None, which means the video frame is not resampled).
+        fold (int, optional): Which fold to use. Should be between 1 and 3 (default=1).
+        usage (str, optional): Specify the 'train', 'test' or 'all' parts of dataset
+            (default='all', will read all samples).
+        num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
+        num_parallel_workers (int, optional): Number of workers to read the data (default = None, set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If `dataset_dir` does not contain data files.
+        RuntimeError: If `frame_rate` is less than 0.
+        RuntimeError: If `num_parallel_workers` is less than or equal to 0 or exceeds the max thread number.
+        RuntimeError: If `num_shards` is specified but shard_id is None.
+        RuntimeError: If `shard_id` is specified but num_shards is None.
+        ValueError: If `frames_per_clip` is invalid (< 0).
+        ValueError: If `step_between_clips` is invalid (< 0).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> ucf101_dataset_dir = "/path/to/ucf101_dataset_dir"
+        >>> ucf101_annotation_dir = "/path/to/ucf101_annotation_dir"
+        >>> dataset = ds.UCF101Dataset(dataset_dir=ucf101_dataset_dir,
+        ...                            annotation_dir=ucf101_annotation_dir, frames_per_clip=10)
+
+    About UCF101 dataset:
+
+    `UCF101 <https://www.crcv.ucf.edu/data/UCF101.php>`_ is an action recognition data set of realistic action videos,
+    collected from YouTube. UCF101 has 101 action categories. This data set is an extension of UCF50 data set which
+    has 50 action categories. With 13320 videos from 101 action categories, UCF101 gives the largest diversity in
+    terms of actions and with the presence of large variations in camera motion, object appearance and pose, object
+    scale, viewpoint, cluttered background, illumination conditions, etc, it is the most challenging data set to date.
+    As most of the available action recognition data sets are not realistic and are staged by actors, UCF101 aims to
+    encourage further research into action recognition by learning and exploring new realistic action categories.
+
+    The videos in 101 action categories are grouped into 25 groups, where each group can consist of 4-7 videos of an
+    action. The videos from the same group may share some common features, such as similar background, similar
+    viewpoint, etc.
+
+    Here is the original UCF101 dataset structure.
+    You can download and unzip the dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+
+        .
+        ├── ucf101_dataset_dir
+        │    └── ApplyEyeMakeup
+        │        ├── v_ApplyEyeMakeup_g01_c01.avi
+        │        ├── v_ApplyEyeMakeup_g01_c02.avi
+        │        ├── ...
+        └── ucf101_annotation_dir
+            ├── trainlist01.txt
+            ├── testlist01.txt
+            ├── ...
+
+    Citation:
+
+    .. code-block::
+
+        @article{soomro2012ucf101,
+            title = {UCF101: A dataset of 101 human actions classes from videos in the wild},
+            author = {Soomro, Khurram and Zamir, Amir Roshan and Shah, Mubarak},
+            journal = {arXiv preprint arXiv:1212.0402},
+            year = {2012}
+        }
+    """
+
+    @check_ucf101_dataset
+    def __init__(self, dataset_dir, annotation_dir, frames_per_clip, step_between_clips=1, frame_rate=None,
+                 fold=1, usage="all", num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
+                 num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+        self.annotation_dir = annotation_dir
+        self.frames_per_clip = frames_per_clip
+        self.step_between_clips = step_between_clips
+        self.frame_rate = replace_none(frame_rate, 0)
+        self.fold = fold
+        self.usage = replace_none(usage, "all")
+
+    def parse(self, children=None):
+        return cde.UCF101Node(self.dataset_dir, self.annotation_dir, self.frames_per_clip, self.step_between_clips,
+                              self.frame_rate, self.fold, self.usage, self.sampler)
 
 
 class USPSDataset(SourceDataset, VisionBaseDataset):
