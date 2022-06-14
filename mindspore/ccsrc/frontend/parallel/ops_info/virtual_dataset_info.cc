@@ -91,8 +91,6 @@ Status VirtualDatasetInfo::InferDevMatrixShape() {
 
 Status VirtualDatasetInfo::InferMirrorOps() { return SUCCESS; }
 
-Status VirtualDatasetInfo::InferForwardCommunication() { return SUCCESS; }
-
 Status VirtualDatasetInfo::InferTensorMap() {
   auto dev_mat_origin = strategy_->GetInputDim()[max_size_strategy_dim_];
   auto slice_dim_iter = std::find(dev_mat_origin.begin(), dev_mat_origin.end(), shard_num_);
@@ -121,6 +119,13 @@ Status VirtualDatasetInfo::InferTensorMap() {
     inputs_tensor_map_.push_back(tensor_map_index);
     outputs_tensor_map_.push_back(tensor_map_index);
   }
+  return SUCCESS;
+}
+
+Status VirtualDatasetInfo::InferForwardCommunication() {
+  forward_op_.clear();
+  Operator op = CreateReduceScatterOp(REDUCE_OP_SUM, g_device_manager->world_group());
+  forward_op_.push_back(op);
   return SUCCESS;
 }
 

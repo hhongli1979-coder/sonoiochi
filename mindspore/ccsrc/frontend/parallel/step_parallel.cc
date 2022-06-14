@@ -275,7 +275,8 @@ void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node) {
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto uses_set = manager->node_users()[node];
-  CNodePtr node_to_insert = node;
+  // CNodePtr node_to_insert = node;
+  std::vector<CNodePtr> node_to_insert_vector;
   for (auto &uses_pair : uses_set) {
     auto uses_cnode = uses_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(uses_cnode);
@@ -288,27 +289,34 @@ void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node) {
       if (uses_set.size() > 1) {
         MS_LOG(EXCEPTION) << "Now only support one output, but got " << uses_set.size();
       }
-      node_to_insert = uses_cnode;
+      //node_to_insert = uses_cnode;
+      node_to_insert_vector.push_back(uses_cnode);
     }
   }
-  MS_EXCEPTION_IF_NULL(node_to_insert);
-  std::reverse(forward_op.begin(), forward_op.end());
-
-  // step2:traverse op_list and insert node
-  for (size_t index = 0; index < forward_op.size(); ++index) {
-    std::string instance_name_base = FORWARD_OP;
-    std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
-    std::vector<AnfNodePtr> forward_input = CreateInput(forward_op[index], node_to_insert, instance_name);
-    SetAllReduceRecomputeFlag(forward_input, node_to_insert);
-    CNodePtr forward_node = func_graph->NewCNode(forward_input);  // using NewCNode to create anfnode
-    MS_EXCEPTION_IF_NULL(forward_node);
-    ScopePtr scope = node->scope();
-    MS_EXCEPTION_IF_NULL(scope);
-    forward_node->set_scope(scope);
-    forward_node->set_in_forward_flag(true);
-    forward_input[0]->set_scope(scope);
-    (void)manager->Replace(node_to_insert, forward_node);  // using Replace function to insert node
+  if (node_to_insert_vector.empty()) {
+    node_to_insert_vector.push_back(node);
   }
+  for (auto& node_to_insert : node_to_insert_vector) {
+    MS_EXCEPTION_IF_NULL(node_to_insert);
+    std::reverse(forward_op.begin(), forward_op.end());
+
+    // step2:traverse op_list and insert node
+    for (size_t index = 0; index < forward_op.size(); ++index) {
+      std::string instance_name_base = FORWARD_OP;
+      std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
+      std::vector<AnfNodePtr> forward_input = CreateInput(forward_op[index], node_to_insert, instance_name);
+      SetAllReduceRecomputeFlag(forward_input, node_to_insert);
+      CNodePtr forward_node = func_graph->NewCNode(forward_input);  // using NewCNode to create anfnode
+      MS_EXCEPTION_IF_NULL(forward_node);
+      ScopePtr scope = node->scope();
+      MS_EXCEPTION_IF_NULL(scope);
+      forward_node->set_scope(scope);
+      forward_node->set_in_forward_flag(true);
+      forward_input[0]->set_scope(scope);
+      (void)manager->Replace(node_to_insert, forward_node);  // using Replace function to insert node
+    }
+  }
+
 }
 
 CNodePtr InsertMakeTuple(const AnfNodePtr &prev, uint64_t num, const FuncGraphPtr &func_graph) {
