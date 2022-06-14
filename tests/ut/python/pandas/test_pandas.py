@@ -1943,6 +1943,8 @@ if __name__ == "__main__":
     parser.add_argument("--partitions", default=-1, type=int)
     parser.add_argument("--by_keys", type=str)
     parser.add_argument("--materialize", default=False, type=bool)
+    parser.add_argument("--partition_row_size", default=16, type=int)
+    parser.add_argument("--partition_column_size", default=16, type=int)
 
     args = parser.parse_args()
 
@@ -1951,7 +1953,7 @@ if __name__ == "__main__":
         TESTUTIL.set_use_csv()
     if args.performance == True:
         print("Running in performance mode with larger table and from csv")
-        TESTUTIL.set_perf_mode(args.materialize)
+        TESTUTIL.set_perf_mode(args.materialize, args.partition_row_size, args.partition_column_size)
         #TESTUTIL.set_use_csv()
         if args.rows == -1:
             TESTUTIL.set_size(rows=10000000, cols=50, unique=5000)

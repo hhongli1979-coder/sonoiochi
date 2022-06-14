@@ -31,6 +31,8 @@ class TestUtil:
         self.unique = 5
         self.use_csv = False
         self.perf_materialize = False
+        self.partition_row_size = 16
+        self.partition_column_size = 16
         self.ray_init = False
 
     ## This is main function the user should call to test their function
@@ -38,8 +40,10 @@ class TestUtil:
         self.default_compare_fn(function, create_fn, prep_fn, ignore_index, compare_pd_ms)
 
     ##high level options to set
-    def set_perf_mode(self, materialize=False):
+    def set_perf_mode(self, materialize=False, partition_row_size=16, partition_column_size=16):
         self.perf_materialize = materialize
+        self.partition_row_size = partition_row_size
+        self.partition_column_size = partition_column_size
         self.default_compare_fn = self.run_all_compare_time
 
     def set_use_csv(self):
@@ -460,39 +464,43 @@ class TestUtil:
             
 
 
-    def run_all_compare_time(self, function, create_fn=None, prep_fn=None):
+    def run_all_compare_time(self, function, create_fn=None, prep_fn=None, ignore_index=False, compare_pd_ms=True):
         import time
         if create_fn == None:
             create_fn = self.default_create_fn
         ray_engine = "python"
         ray_engine = "ray"
         os.environ["MODIN_ENGINE"] = ray_engine
+        os.environ["MODIN_BENCHMARK_MODE"] = "True"
+        import modin
         import modin.pandas as modin_pd
         if ray_engine == "ray" and self.ray_init == False:
             import ray
+            ray.shutdown()
             ray.init()
             self.ray_init = True
         modules = [
                       (pd, "original_pandas", "", ""),
-                      (ms_pd, "mindspore.pandas","multithread", (16,16) ),
-                      (ms_pd, "mindspore.pandas","multithread", (4,4) ),
-                      (ms_pd, "mindspore.pandas","multithread", (16,1) ),
-                      (ms_pd, "mindspore.pandas","singlethread",(1,1) ),
-                      #(ms_pd, "mindspore.pandas", "ray", (8, 4)),
+                      #(ms_pd, "mindspore.pandas","multithread", (16,16) ),
+                      #(ms_pd, "mindspore.pandas","multithread", (4,4) ),
+                      #(ms_pd, "mindspore.pandas","multithread", (16,1) ),
+                      #(ms_pd, "mindspore.pandas","singlethread",(1,1) ),
+                      (ms_pd, "mindspore.pandas", "ray", (self.partition_row_size, self.partition_column_size)),
                       #(ms_pd, "mindspore.pandas", "plasma", (8, 4)),
                       #(ms_pd, "mindspore.pandas", "multiprocess", (8, 4)),
                       (modin_pd, "modin pandas", ray_engine, "")
                   ]
         print("TESTING FN: ", function.__name__)
         print("create function is", create_fn.__name__)
+        #modin only supports shape partition_row_size==partition_column_size
+        modin.config.NPartitions.put(self.partition_row_size)
         if self.perf_materialize:
-            print("function_name, module, create_time, function_time, prep_time, materialize_time, total_time")
+            print('{:>22} {:>22} {:>22} {:>22} {:>25} {:>25} {:>22}'.format("module", "create_time", "function_time", "prep_time", "materialize_time", "function_execution_time", "total_time"))
         else:
-            print("function_name, module, create_time, function_time, prep_time, total_time")
+            print('{:>22} {:>22} {:>22} {:>22} {:>22}'.format( "module", "create_time", "function_time", "prep_time", "total_time"))
         have_orig_df = False
         for module, name, extra, part_size in modules:
             if name == "mindspore.pandas":
-                print("setting mindspore config, old val", module.config.concurrency, "new val", extra)
                 module.config.concurrency = extra
                 module.config.partition_shape = part_size
                 part_size = str(part_size[0]) + " " + str(part_size[1])
@@ -505,23 +513,27 @@ class TestUtil:
             df = function(df)
             t4 = time.time()
             if self.perf_materialize:
-                a = df.to_numpy()
-                t5 = time.time()
+                if module == ms_pd and hasattr(df, 'backend_frame'):
+                    a = df.backend_frame.flush()
+                    t5 = time.time()
+                    materialize_time = t5 - t4
+                    function_execution_time = t5 - t3
+                    total_time = t5 - t1
+                else:
+                    materialize_time = 0
+                    function_execution_time = t4 - t3
+                    total_time = t4 - t1
             create_time = t2 - t1
             prep_time = t3 - t2
             function_time = t4 - t3
             if self.perf_materialize:
-                materialize_time = t5 - t4
-                total_time = t5 - t1
-                print("##", function.__name__, ",", name, extra, part_size, ",", create_time, ",", function_time, ",",
-                      prep_time, ",", materialize_time, ",", total_time)
+                print('{:>22} {:>22} {:>22} {:>22} {:>25} {:>25} {:>22}'.format(name, create_time, function_time, prep_time, materialize_time, function_execution_time, total_time))
             else:
                 total_time = t4 - t1
-                print("##", function.__name__, ",", name, extra, part_size, ",", create_time, ",", function_time, ",",
-                      prep_time, ",", total_time)
+                print('{:>22} {:>22} {:>22} {:>22} {:>22}'.format(name, create_time, function_time, prep_time, total_time))
             if have_orig_df:
                 if name != "modin pandas":
-                    if hasattr(df_orig, 'equals'):
+                    if hasattr(df_orig, 'equals') and hasattr(df, 'to_pandas'):
                         assert df_orig.equals(df.to_pandas())
                     elif isinstance(df_orig, np.ndarray):
                         assert np.array_equal(df_orig, df)
