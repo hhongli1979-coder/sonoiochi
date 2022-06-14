@@ -184,6 +184,22 @@ class TestUtil:
                                [6, 12, 18, 24]], columns=['A', 'B', 'C', 'D'])
         return df
 
+    def create_hierarchical_df(self, module):
+        index_names = pd.MultiIndex.from_tuples([('Level1', 'Lev1', 'L1'),
+                                                 ('Level2', 'Lev2', 'L2'),
+                                                 ('Level3', 'Lev3', 'L3'),
+                                                 ('Level4', 'Lev4', 'L4'),
+                                                 ('Level5', 'Lev5', 'L5'),
+                                                 ('Level6', 'Lev6', 'L6'),
+                                                 ('Level7', 'Lev7', 'L7'),
+                                                 ('Level8', 'Lev8', 'L8'),
+                                                 ('Level9', 'Lev9', 'L9')], names=['Full', 'Partial', 'ID'])
+        data = {'Store': ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'],
+                'Sales': [12, 44, 29, 35, 18, 27, 36, np.nan, 48],
+                'Num': [1, 2, 3, 4, 5, 6, 7, 8, 9]}
+        df = module.DataFrame(data, columns=['Store', 'Sales', 'Num'], index=index_names)
+        return df
+
     def create_single_column_df(self, module, create_cache=False):
         name = "single_column_df.csv"
         if self.use_csv and not create_cache:

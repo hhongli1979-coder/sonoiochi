@@ -185,7 +185,8 @@ class Series(PlanOpMixin):
         axis = self._get_axis_number(axis)
 
         if level is not None:
-            raise NotImplementedError("mindspore.Series.mean() does not support multiindex yet")
+            return self._qc.default_to_pandas(df=self, df_method=self.std, axis=axis, skipna=skipna, level=level,
+                                              numeric_only=numeric_only, **kwargs)
 
         if numeric_only is not None:
             raise NotImplementedError("numeric_only is not implemented for mindspore.Series")
