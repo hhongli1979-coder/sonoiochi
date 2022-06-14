@@ -1359,8 +1359,7 @@ class Tensor(Tensor_):
 
         Args:
             paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of current tensor. All elements
-                of paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to
-                be extended ahead of the current tensor in the `D` th dimension, and paddings[D, 1] indicates how many
+                of paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many
                 sizes to be extended (if this value > 0) or clipped(if this value < 0) ahead of the current tensor in
                 the `D` th dimension, and paddings[D, 1] indicates how many sizes to be extended(if this value > 0) or
                 clipped(if this value < 0) behind the current tensor in the `D` th dimension.
