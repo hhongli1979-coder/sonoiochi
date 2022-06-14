@@ -295,20 +295,37 @@ class Max:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        if isinstance(df, pandas.Series):
-            return pandas.Series.max(df,
-                                     axis=self.axis,
-                                     skipna=self.skipna,
-                                     level=self.level,
-                                     numeric_only=self.numeric_only,
-                                     **self.kwargs)
-        else:
-            return pandas.DataFrame.max(df,
-                                        axis=self.axis,
-                                        skipna=self.skipna,
-                                        level=self.level,
-                                        numeric_only=self.numeric_only,
-                                        **self.kwargs)
+        result = df.max(axis=self.axis,
+                        skipna=self.skipna,
+                        level=self.level,
+                        numeric_only=self.numeric_only,
+                        **self.kwargs)
+
+        if isinstance(result, pandas.DataFrame):
+            return result
+
+        if isinstance(result, pandas.Series):
+            result = result.to_frame()
+            return result if self.axis else result.T
+
+        return pandas.DataFrame([result])
+
+
+class ReduceMax:
+    def __init__(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.level = level
+        self.numeric_only = numeric_only
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return df.max(axis=self.axis,
+                      skipna=self.skipna,
+                      level=self.level,
+                      numeric_only=self.numeric_only,
+                      **self.kwargs).squeeze()
+
 
 class Min:
     def __init__(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
@@ -319,20 +336,36 @@ class Min:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        if isinstance(df, pandas.Series):
-            return pandas.Series.min(df,
-                                     axis=self.axis,
-                                     skipna=self.skipna,
-                                     level=self.level,
-                                     numeric_only=self.numeric_only,
-                                     **self.kwargs)
-        else:
-            return pandas.DataFrame.min(df,
-                                        axis=self.axis,
-                                        skipna=self.skipna,
-                                        level=self.level,
-                                        numeric_only=self.numeric_only,
-                                        **self.kwargs)
+        result = df.min(axis=self.axis,
+                        skipna=self.skipna,
+                        level=self.level,
+                        numeric_only=self.numeric_only,
+                        **self.kwargs)
+
+        if isinstance(result, pandas.DataFrame):
+            return result
+
+        if isinstance(result, pandas.Series):
+            result = result.to_frame()
+            return result if self.axis else result.T
+
+        return pandas.DataFrame([result])
+
+
+class ReduceMin:
+    def __init__(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.level = level
+        self.numeric_only = numeric_only
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return df.min(axis=self.axis,
+                      skipna=self.skipna,
+                      level=self.level,
+                      numeric_only=self.numeric_only,
+                      **self.kwargs).squeeze()
 
 
 class MathOp:

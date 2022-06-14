@@ -278,6 +278,10 @@ class EagerFrame(BaseFrame):
         mapped_partitions = self.ops.map(self.partitions, map_func)
         reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis=axis)
 
+        # if reduced_partitions only contain one scalar, return the scalar directly
+        if reduced_partitions.size == 1 and np.isscalar(reduced_partitions[0][0].get()):
+            return reduced_partitions[0][0].get()
+
         #TODO: need better way to check for series type and do transpose. Get is inefficient.
         if axis == 0 and isinstance(reduced_partitions[0,0].get(), pandas.Series):
             reduced_partitions = reduced_partitions.T
