@@ -45,7 +45,7 @@ class TileTensorRT : public TensorRTOp {
 
 class TilePlugin : public TensorRTPlugin {
  public:
-  explicit TilePlugin(const std::string name, const std::vector<float> &repeats, uint32_t device_id)
+  TilePlugin(const std::string name, const std::vector<float> &repeats, uint32_t device_id)
       : TensorRTPlugin(name, std::string(TILE_PLUGIN_NAME), device_id), repeats_(repeats) {}
 
   TilePlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)

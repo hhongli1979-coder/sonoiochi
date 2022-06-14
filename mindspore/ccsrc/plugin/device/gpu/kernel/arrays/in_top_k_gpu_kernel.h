@@ -25,6 +25,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/in_top_k_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -71,7 +72,8 @@ class InTopKGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       float *casted_float32_input = GetDeviceAddress<float>(workspace, 2);
       float *top_k_output_device_float32 = GetDeviceAddress<float>(workspace, 3);
 
-      Cast(input_size_, predictions_device, casted_float32_input, reinterpret_cast<cudaStream_t>(stream_ptr));
+      Cast(input_size_, predictions_device, casted_float32_input, reinterpret_cast<cudaStream_t>(stream_ptr),
+           GET_CTX_DEVICE_ID);
 
       FastTopK(outer_size_, inner_size_, casted_float32_input, static_cast<int32_t>(k_), top_k_output_device_float32,
                top_k_indices_device, top_k_init, reinterpret_cast<cudaStream_t>(stream_ptr));

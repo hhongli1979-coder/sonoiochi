@@ -116,9 +116,9 @@ std::experimental::optional<nvinfer1::ReduceOperation> TryConvertTRTReduceMode(s
 int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITensorHelper &input_tensor_helper,
                              ITensorHelper *out_tensor_helper);
 
-int GetDimsVolume(const nvinfer1::Dims &dims);
+size_t GetDimsVolume(const nvinfer1::Dims &dims);
 
-int GetDimsVolume(const std::vector<int64_t> &shape);
+size_t GetDimsVolume(const std::vector<int64_t> &shape);
 
 std::experimental::optional<nvinfer1::Dims> SqueezeDims(const nvinfer1::Dims &in_dims, int pos);
 

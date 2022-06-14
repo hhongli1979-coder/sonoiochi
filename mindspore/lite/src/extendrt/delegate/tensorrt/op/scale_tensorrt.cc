@@ -221,7 +221,7 @@ nvinfer1::ITensor *ScaleTensorRT::RunAsMutiDimsScale(nvinfer1::INetworkDefinitio
     out_tensor = shift_layer->getOutput(0);
   }
   if (in_tensors_.size() == INPUT_SIZE4) {
-    MS_LOG(WARNING) << op_name_ << " has power";
+    MS_LOG(ERROR) << op_name_ << " need to deal with power input";
     return nullptr;
   }
   return out_tensor;

@@ -591,18 +591,18 @@ int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITenso
   return RET_OK;
 }
 
-int GetDimsVolume(const nvinfer1::Dims &dims) {
+size_t GetDimsVolume(const nvinfer1::Dims &dims) {
   if (dims.nbDims == 0) {
     return 0;
   }
-  return std::accumulate(dims.d, dims.d + dims.nbDims, 1, std::multiplies<int64_t>());
+  return static_cast<size_t>(std::accumulate(dims.d, dims.d + dims.nbDims, 1, std::multiplies<int64_t>()));
 }
 
-int GetDimsVolume(const std::vector<int64_t> &shape) {
+size_t GetDimsVolume(const std::vector<int64_t> &shape) {
   if (shape.size() == 0) {
     return 0;
   }
-  return std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
+  return static_cast<size_t>(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()));
 }
 
 std::experimental::optional<nvinfer1::Dims> SqueezeDims(const nvinfer1::Dims &in_dims, int pos) {

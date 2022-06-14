@@ -26,6 +26,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -104,7 +105,7 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       "ConvolutionBackwardFilter failed");
 
     if (cudnn_data_type_ == CUDNN_DATA_HALF) {
-      Cast(num_output_elements_, dw, dw_float32, reinterpret_cast<cudaStream_t>(stream_ptr));
+      Cast(num_output_elements_, dw, dw_float32, reinterpret_cast<cudaStream_t>(stream_ptr), GET_CTX_DEVICE_ID);
     }
     return true;
   }

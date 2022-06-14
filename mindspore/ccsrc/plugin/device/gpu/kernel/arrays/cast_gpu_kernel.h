@@ -22,6 +22,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -42,7 +43,7 @@ class CastGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     if (input_addr == nullptr && output_addr == nullptr) {
       return true;
     } else if (input_addr != nullptr && output_addr != nullptr) {
-      Cast(input_size_, input_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+      Cast(input_size_, input_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr), GET_CTX_DEVICE_ID);
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
                         << "', the input and output device addresses must be both null or both not null";
