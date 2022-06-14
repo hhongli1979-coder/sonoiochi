@@ -59,18 +59,62 @@ from mindspore._c_expression import typing
 from . import py_transforms_util as util
 from .py_transforms_util import is_pil
 from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, parse_padding
-from .validators import check_adjust_gamma, check_alpha, check_auto_augment, check_auto_contrast, \
-    check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, check_cut_mix_batch_c, \
-    check_cutout_new, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, check_linear_transform, check_mix_up, \
-    check_mix_up_batch_c, check_normalize, check_normalizepad, check_num_channels, check_pad, check_pad_to_size, \
-    check_positive_degrees, check_posterize, check_prob, check_random_adjust_sharpness, check_random_affine, \
-    check_random_auto_contrast, check_random_color_adjust, check_random_crop, check_random_erasing, \
-    check_random_perspective, check_random_resize_crop, check_random_rotation, check_random_select_subpolicy_op, \
-    check_random_solarize, check_range, check_rescale, check_resize, check_resize_interpolation, check_rgb_to_hsv, \
-    check_rotate, check_slice_patches, check_ten_crop, check_uniform_augment_cpp, FLOAT_MAX_INTEGER
+from .validators import check_adjust_contrast, check_adjust_gamma, check_alpha, check_auto_augment, \
+    check_auto_contrast, check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, \
+    check_cut_mix_batch_c, check_cutout_new, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, \
+    check_linear_transform, check_mix_up, check_mix_up_batch_c, check_normalize, check_normalizepad, \
+    check_num_channels, check_pad, check_pad_to_size, check_positive_degrees, check_posterize, check_prob, \
+    check_random_adjust_sharpness, check_random_affine, check_random_auto_contrast, check_random_color_adjust, \
+    check_random_crop, check_random_erasing, check_random_perspective, check_random_resize_crop, \
+    check_random_rotation, check_random_select_subpolicy_op, check_random_solarize, check_range, check_rescale, \
+    check_resize, check_resize_interpolation, check_rgb_to_hsv, check_rotate, check_slice_patches, \
+    check_ten_crop, check_uniform_augment_cpp, check_to_tensor, FLOAT_MAX_INTEGER
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import CompoundOperation, PyTensorOperation, TensorOperation, TypeCast
+
+
+class AdjustContrast(TensorOperation):
+    r"""
+    Apply adjust contrast on input image. Input image is expected to be in [..., H, W, C] format.
+
+    Args:
+        contrast_factor (float): How much to adjust the contrast. Can be any non negative number.
+            Non negative real number.0 gives a solid gray image, 1 gives the original image,
+            while 2 increases the contrast by a factor of 2.
+
+    Raises:
+        TypeError: If `contrast_factor` is not of type float.
+        ValueError: If `contrast_factor` is less than 0.
+        RuntimeError: If given tensor shape is not <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.AdjustContrast(contrast_factor=2.0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_adjust_contrast
+    def __init__(self, contrast_factor):
+        super().__init__()
+        self.contrast_factor = contrast_factor
+
+    def parse(self):
+        return cde.AdjustContrastOperation(self.contrast_factor)
+
+    def execute_py(self, img):
+        """
+        Execute method.
+
+        Args:
+            img (PIL Image): Image to be contrast adjusted.
+
+        Returns:
+            PIL Image, contrast adjusted image.
+        """
+        return util.adjust_contrast(img, self.contrast_factor)
 
 
 class AdjustGamma(TensorOperation, PyTensorOperation):
@@ -856,7 +900,7 @@ class HsvToRgb(PyTensorOperation):
         return util.hsv_to_rgbs(hsv_imgs, self.is_hwc)
 
 
-class HWC2CHW(TensorOperation, PyTensorOperation):
+class HWC2CHW(TensorOperation):
     """
     Transpose the input image from shape (H, W, C) to shape (C, H, W). The input image should be 3 channels image.
 
@@ -877,22 +921,11 @@ class HWC2CHW(TensorOperation, PyTensorOperation):
 
     def __init__(self):
         super().__init__()
+        self.implementation = Implementation.C
         self.random = False
 
     def parse(self):
         return cde.HwcToChwOperation()
-
-    def execute_py(self, img):
-        """
-        Execute method.
-
-        Args:
-            img (numpy.ndarray): numpy.ndarray of shape (H, W, C) to be transposed.
-
-        Returns:
-            numpy.ndarray, transposed numpy.ndarray of shape (C, H, W).
-        """
-        return util.hwc_to_chw(img)
 
 
 class Invert(TensorOperation, PyTensorOperation):
@@ -3391,7 +3424,7 @@ class ToPIL(PyTensorOperation):
         return util.to_pil(img)
 
 
-class ToTensor(TensorOperation, PyTensorOperation):
+class ToTensor(TensorOperation):
     """
     Convert the input PIL Image or numpy.ndarray to numpy.ndarray of the desired dtype, rescale the pixel value
     range from [0, 255] to [0.0, 1.0] and change the shape from (H, W, C) to (C, H, W).
@@ -3419,6 +3452,7 @@ class ToTensor(TensorOperation, PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @check_to_tensor
     def __init__(self, output_type=np.float32):
         super().__init__()
         if isinstance(output_type, typing.Type):

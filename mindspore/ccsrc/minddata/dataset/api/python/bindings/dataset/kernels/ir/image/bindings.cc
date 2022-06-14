@@ -20,6 +20,7 @@
 #include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 
+#include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
@@ -76,6 +77,16 @@
 
 namespace mindspore {
 namespace dataset {
+PYBIND_REGISTER(AdjustContrastOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::AdjustContrastOperation, TensorOperation,
+                                   std::shared_ptr<vision::AdjustContrastOperation>>(*m, "AdjustContrastOperation")
+                    .def(py::init([](float contrast_factor) {
+                      auto adjust_contrast = std::make_shared<vision::AdjustContrastOperation>(contrast_factor);
+                      THROW_IF_ERROR(adjust_contrast->ValidateParams());
+                      return adjust_contrast;
+                    }));
+                }));
+
 PYBIND_REGISTER(
   AdjustGammaOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::AdjustGammaOperation, TensorOperation, std::shared_ptr<vision::AdjustGammaOperation>>(
