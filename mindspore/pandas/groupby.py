@@ -14,6 +14,7 @@
 # ============================================================================
 import time
 import numpy as np
+import pandas
 # from pandas._libs import lib
 
 import mindspore.pandas as mpd
@@ -137,10 +138,26 @@ class DataFrameGroupBy(PlanOpMixin):
             self = mpd.run(self)
 
         # NOTE: currently support single or multi column in the DataFrameGroupBy results
-        if isinstance(key, list) and isinstance(self._by, list):
-            cols_needed = sorted(key+self._by)
-            key = [col for col in self._columns if col in cols_needed]
+        if any([isinstance(key, list), isinstance(key, tuple), isinstance(key, pandas.Series), isinstance(key, mpd.Series)]):
+            if isinstance(key, tuple):
+                key = list(key)
+
+            # NOTE: kwargs["by_names"] set the indexes for dataframe,
+            if isinstance(self._by, list) and all(hashable(b) for b in self._by):   # list of labels
+                if isinstance(key, pandas.Series):
+                    key = key.tolist()
+                elif isinstance(key, mpd.Series):
+                    key = key.to_pandas().to_list()
+
+                cols_needed = sorted(key+self._by, key=lambda x: str(x))    # Sorted by the same type
+                key = [col for col in self._columns if col in cols_needed]
+            elif hashable(self._by):    # a single labels
+                cols_needed = sorted(key+[self._by])
+                key = [col for col in self._columns if col in cols_needed]
+            else:   # _by is mapping
+                pass
             new_dataframe = DataFrame(self._backend_frame.get_columns(key))
+
             return DataFrameGroupBy(
                 new_dataframe,
                 drop=self._drop,
@@ -153,6 +170,9 @@ class DataFrameGroupBy(PlanOpMixin):
                 drop=False,
                 **kwargs,
             )
+        elif any([isinstance(key, pandas.DataFrame), isinstance(key, mpd.DataFrame), isinstance(key, dict)]):
+            # key is in type[dict, pandas.DataFrame, mindspore.pandas.DataFrame]
+            raise TypeError(f"unhashable type: '{key.__class__.__name__}'")
         else:
             raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(key)} type keys.")
 

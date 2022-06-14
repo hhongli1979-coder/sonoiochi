@@ -71,10 +71,10 @@ class QueryCompiler:
                     by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=True)
                 by_names = by
             else:
-                raise NotImplementedError("Current groupby doesn't support the single key not in the columns.")
+                raise TypeError(f"'{by.__class__.__name__}' object is not callable")
         elif isinstance(by, list):
-            if not isinstance(input_dataframe, mpd.DataFrame):
-                raise NotImplementedError(f"Current Groupby doesn't support input type {type(input_dataframe)}.")
+            if len(by) == 0:
+                raise ValueError("No group keys passed!")
             # Implementing all by in  the dataframe columns
             if axis == 0 and all((hashable(b) and b in input_dataframe.columns) for b in by):   # if by is a List of labels
                 if isinstance(by, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
@@ -82,17 +82,50 @@ class QueryCompiler:
                 else:
                     by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=True)
                 by_names = by
+            elif all((isinstance(b, dict) or isinstance(b, mpd.Series) or isinstance(b, pandas.Series)) for b in by):   # if by is a List of mapping (map colmnms by orders), we need to transpose the mapping list
+                def transpose_list(by):
+                    """ Transpose a 2d list without changing elements' type
+                        lst = np.array([[y for y in x.values()] for x in by]).T cannot be used since it will auto convert elements' type
+                    """
+                    lst = [[] for x in range(len(by[0]))]
+                    for i in range(len(by)):
+                        for j in range(len(by[i])):
+                            lst[j].append(by[i][j])
+                    return lst
+                if isinstance(by[0], dict): # Case: List of Dict
+                    """ Dict mapping does not have label name, so dict only pick columns by order
+                    """
+                    lst = transpose_list(by) # convert dict to lst and Transpose
+                    col = input_dataframe.backend_frame.columns[:len(by)]
+                if isinstance(by[0], mpd.Series) or isinstance(by[0], pandas.Series):   # Case: List of Series
+                    lst = transpose_list(by)
+                    by = [x.backend_frame.to_pandas().name for x in by] # by should be a list of labels (will be dropped to speed up)
+                    col = by  # same as by
+
+                by_dataframe = cls.create_backend_frame(lst, index=None, columns=col, dtype=None, copy=None)
+                by_names = col
+            elif all(isinstance(b, int) for b in by):   # numbers mapping
+                if len(by) == len(input_dataframe.backend_frame.index):
+                    by_dataframe = cls.create_backend_frame(by, index=None, columns=None, dtype=None, copy=None)
+                else:
+                    raise KeyError(by[0])
+            else:
+                raise TypeError(f"'{by[0].__class__.__name__}' object is not callable")
+
         elif isinstance(by, mpd.Series) or isinstance(by, Dict) or isinstance(by, np.ndarray):
             if not isinstance(input_dataframe, mpd.DataFrame):
-                raise NotImplementedError(f"Current Groupby doesn't support input type {type(input_dataframe)}.")
+                raise AttributeError(f"'{input_dataframe.__class__.__name__}' object has no attribute 'columns'")
             # Series, nparray and Dict are only support mapping
-            pass
+            by_dataframe = cls.create_backend_frame(by, index=None, columns=None, dtype=None, copy=None, container_type=pandas.Series)
+            if isinstance(by, mpd.Series):
+                # NOTE: by is a list of label which used to drop the key column to speed up
+                by = [by.backend_frame.to_pandas().name]    # set by to series name
+            by_names = by
         elif isinstance(by, pandas.Grouper):
             drop = True
             pass
         else:
-            raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(by)} type keys.")
-
+            raise TypeError(f"'{by.__class__.__name__}' object is not callable")
         from ..groupby import DataFrameGroupBy, SeriesGroupBy
 
         if isinstance(input_dataframe, mpd.DataFrame):
@@ -141,7 +174,7 @@ class QueryCompiler:
             closed=None,
             method="single",
     ):
-        
+
         from ..rolling import DataFrameRolling, SeriesRolling
 
         if isinstance(input_dataframe, mpd.DataFrame):
@@ -257,7 +290,7 @@ class QueryCompiler:
         frame = input_dataframe._backend_frame.mask(rows_index=index_numeric_indices,
                                                     columns_index=columns_numeric_indices)
         return frame
-    
+
     @classmethod
     def rolling_map(cls, rolling_method_name,input_dataframe, inner_kwargs, **kwargs):
         """
@@ -486,7 +519,7 @@ class QueryCompiler:
             ###delete the empty dataframe if any exists in the output_partitions
             frame = frame.remove_empty_rows()
             return type(input_dataframe)(frame)
-            
+
         index = input_dataframe.backend_frame.index
         columns = input_dataframe.backend_frame.columns
         if is_bool_indexer(key) or is_boolean_array(key):
@@ -599,13 +632,13 @@ class QueryCompiler:
                 for j in range(len(list_other)):
                     if list_input[i] == list_other[j]:
                         raise ValueError(f"creating index with duplicates.")
-                        
+
         if ignore_index:
             output_df = cls.reset_index(output_df, drop=True)
 
         if sort:
             output_df = output_df.sort_index(axis=1)
-        
+
         return output_df
 
     @classmethod
@@ -1361,12 +1394,12 @@ class QueryCompiler:
             else:
                 other_ = other.backend_frame
 
-            # Special case: if both are dataframes, the backend partitions may also contain column misalignment 
+            # Special case: if both are dataframes, the backend partitions may also contain column misalignment
             if isinstance(input, mpd.DataFrame) and isinstance(other, mpd.DataFrame):
                 df_col_split_points = input.backend_frame.get_axis_split_points(axis=1)
                 other_col_split_points = other.backend_frame.get_axis_split_points(axis=1)
                 if not np.array_equal(df_col_split_points, other_col_split_points):
-                    other_ = other_.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)                
+                    other_ = other_.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
             frame = input.backend_frame.injective_map(None, other_, map_func, scalar_other)
 
         return mpd.DataFrame(data=frame)
@@ -1479,7 +1512,7 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame
         if not inplace:
             frame = frame.copy()
-        
+
         new_index = pandas.RangeIndex(len(frame.index))
         if level is not None:
             if not isinstance(level, (tuple, list)):
