@@ -16,12 +16,12 @@
 """Defines sparse operators with functional form."""
 
 from ..primitive import constexpr, Primitive
-from ..operations.sparse_ops import DenseToCSRSparseMatrix, CSRSparseMatrixToSparseTensor, SparseConcat
+from ..operations.sparse_ops import DenseToCSRSparseMatrix, CSRSparseMatrixToSparseTensor, SparseConcat, SparseMatrixMul
 from ..operations.array_ops import GatherNd, Coalesce
 from ..operations import _csr_ops
 from ...common import CSRTensor, COOTensor, Tensor
 from ...common import dtype as mstype
-from ..composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error
+from ..composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor
 
 # utility functions and values
 gather_nd = GatherNd()
@@ -495,6 +495,55 @@ def sparse_add(x, y, threshold):
     return COOTensor(indices, values, x.shape)
 
 
+def sparse_matrix_mul(a, b):
+    """
+    Element-wise multiplication of a sparse matrix with a dense tensor.
+
+    Args:
+        a (CSRTensor): Sparse CSR Tensor.
+        b (Tensor): Dense Tensor. May be either a scalar; otherwise a must be a rank-3 SparseMatrix,
+          and b must be shaped [batch_size, 1, 1] and the multiply operation boradcasts.
+
+    Returns:
+        CSRTensor. a csr_tensor containing:
+        indptr: indicates the start and end point for `values` in each row.
+        indices: the column positions of all non-zero values of the input.
+        values: the non-zero values of the dense tensor.
+        shape: the shape of the csr_tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore import Tensor, CSRTensor
+        >>> from mindspore.ops.functional import sparse_matrix_mul
+        >>> a_indptr = Tensor([0, 1, 2], dtype=mstype.int32)
+        >>> a_indices = Tensor([0, 1], dtype=mstype.int32)
+        >>> a_values = Tensor([1, 2], dtype=mstype.float32)
+        >>> shape = (2, 6)
+        >>> b_values = Tensor([1, 2], dtype=mstype.float32)
+        >>> csra = CSRTensor(a_indptr, a_indices, a_values, shape)
+        >>> b = Tensor([1, 2], dtype=mstype.float32)
+        >>> out = sparse_matrix_mul(csra, csrb, alpha, beta)
+        >>> print(out)
+        CSRTensor(shape=[2,6], dtype=Float32,
+                  indptr=Tensor(shape=[3], dtype=Int64, value = [0, 1, 2]),
+                  indices=Tensor(shape=[2], dtype=Int64, value = [0, 1]),
+                  values=Tensor(shape=[2], dtype=Float32, value = [2.0, 4.0]))
+    """
+    if not isinstance(a, CSRTensor):
+        raise_type_error("For functional operator sparse_matrix_mul, both input a must be type of CSRTensor.")
+    if not isinstance(b, Tensor):
+        raise_type_error("For functional operator sparse_matrix_mul, both input b must be type of Tensor.")
+    sparse_matrix_mul_op = SparseMatrixMul()
+    a_batch_pointers = make_tensor([0, a.values.shape[0]], dtype=mstype.int32)
+    a_shape = make_tensor(a.shape, dtype=mstype.int32)
+    shape, _, indptr, indices, values = sparse_matrix_mul_op(a_shape, a_batch_pointers, a.indptr, a.indices,
+                                                             a.values, b)
+    return CSRTensor(indptr=indptr, indices=indices, values=values, shape=a.shape)
+
+
 __all__ = [
     'coalesce',
     'coo2csr',
@@ -524,6 +573,7 @@ __all__ = [
     'row_tensor_add',
     'sparse_add',
     'sparse_concat',
+    'sparse_matrix_mul'
 ]
 
 __all__.sort()

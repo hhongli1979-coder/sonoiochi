@@ -313,6 +313,7 @@ from .sparse_func import (
     row_tensor_add,
     sparse_add,
     sparse_concat,
+    sparse_matrix_mul,
 )
 from .random_func import (
     standard_laplace,

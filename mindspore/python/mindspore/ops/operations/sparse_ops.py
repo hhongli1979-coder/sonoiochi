@@ -644,3 +644,65 @@ class SparseAdd(Primitive):
         self.init_prim_io_names(
             inputs=["x1_indices", "x1_values", "x1_shape", "x2_indices", "x2_values", "x2_shape", "thresh"],
             outputs=["sum_indices", "sum_values", "sum_shape"])
+        validator.check_value_type("expand_nonconcat_dim", expand_nonconcat_dim, [bool], self.name)
+
+
+class SparseMatrixMul(Primitive):
+    """
+    Element-wise multiplication of a sparse matrix with a dense tensor.
+
+    Inputs:
+        - **x1_dense_shape** (Tensor) - A 1-D Tensor represents the dense form shape of the input CSR sparse matrix.
+        - **x1_batch_pointers** (Tensor) - A 1-D Tensor. Supposing the input CSR sparse matrix is of
+          batch size `n`, it should have shape :math:`(n+1,)`, while the `i`-th element of which stores
+          acummulated counts of non-zero values of the first `i - 1` batches.
+        - **x1_row_pointers** (Tensor) - A 1-D Tensor. Supposing the input CSR sparse matrix is of
+          batch size `n` and row number `m`, it can be divided into `n` parts, each part of length
+          `m + 1`. The `i`-th element of each :math:`(m+1,)` vector stores acummulated counts of
+          non-zero values of the first `i - 1` rows in the corresponding batch.
+        - **x1_col_indices** (Tensor) - A 1-D Tensor. It represents column indices of the non-zero values
+          in the input CSR sparse matrix.
+        - **x1_values** (Tensor) - A 1-D Tensor. It represents all the non-zero values in the input CSR sparse matrix.
+        - **x2_dense** (Tensor) - A Dense Tensor.
+ 
+    Outputs:
+        - **y_dense_shape** (Tensor) - A Tensor.
+        - **y_batch_pointers** (Tensor) - A Tensor.
+        - **y_row_pointers** (Tensor) - A Tensor.
+        - **y_col_indices** (Tensor) - A Tensor.
+        - **y_values** (Tensor) - A Tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.sparse_ops import SparseMatrixMul
+        >>> from mindspore.common import dtype as mstype
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.op = SparseMatrixMul()
+        ...
+        ...     def construct(self, a_shape, a_pointers, a_indptr, a_indices, a_values, b):
+        ...         return self.op(a_shape, a_pointers, a_indptr, a_indices, a_values, b)
+        >>> a_indptr = Tensor([0, 1, 2], dtype=mstype.int32)
+        >>> a_indices = Tensor([0, 1], dtype=mstype.int32)
+        >>> a_values = Tensor([1, 2], dtype=mstype.float32)
+        >>> a_pointers = Tensor([0, a_values.shape[0]], dtype=mstype.int32)
+        >>> shape = Tensor((2, 6), dtype=mstype.int32)
+        >>> b = Tensor([1, 2], dtype=mstype.float32)
+        >>> out = Net()(shape, a_pointers, a_indptr, a_indices, a_values, b)
+        >>> print(out)
+        (Tensor(shape=[3], dtype=Int64, values = [0, 1, 2]),
+         Tensor(shape=[2], dtype=Int64, values = [0, 1]),
+         Tensor(shape=[2], dtype=Float32, values = [2.0, 4.0]))
+    """
+    @prim_attr_register
+    def __init__(self):
+        '''Initialize for SparseMatrixMul'''
+        self.init_prim_io_names(inputs=['x1_dense_shape', 'x1_batch_pointers', 'x1_row_pointers', 'x1_col_indices',
+                                        'x1_values', 'x2_dense'],
+                                outputs=['y_dense_shape', 'y_batch_pointers', 'y_row_pointers', 'y_col_indices',
+                                         'y_values'])
