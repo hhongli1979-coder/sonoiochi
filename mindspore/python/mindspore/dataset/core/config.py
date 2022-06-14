@@ -448,7 +448,7 @@ def set_enable_autotune(enable, filepath_prefix=None):
     according to the workload of environmental resources during the training process to
     improve the speed of data processing.
 
-    The optimized global configuration can be saved as a JSON file by setting `json_filepath`
+    The optimized global configuration can be saved as a JSON file by setting `filepath_prefix`
     for subsequent reuse.
 
     Args:
@@ -456,21 +456,21 @@ def set_enable_autotune(enable, filepath_prefix=None):
         filepath_prefix (str, optional): The prefix filepath to save the optimized global configuration.
             The rank id and the json extension will be appended to the filepath_prefix string in multi-device training,
             rank id will be set to 0 in standalone training.
-            For example, if filepath_prefix="/path/to/some/dir/prefixname" and rank_id is 1, then the path
+            For example, if filepath_prefix="/path/to/some/dir/prefixname" and RANK_ID is 1, then the path
             of the generated file will be "/path/to/some/dir/prefixname_1.json"
             If the file already exists, it will be automatically overwritten. Default: None,
             means not to save the configuration file, but the tuned result still can be checked through INFO log.
 
     Raises:
         TypeError: If `enable` is not of type boolean.
-        TypeError: If `json_filepath` is not of type str.
-        RuntimeError: If `json_filepath` is an empty string.
-        RuntimeError: If `json_filepath` is a directory.
-        RuntimeError: If `json_filepath` does not exist.
-        RuntimeError: If `json_filepath` does not have write permission.
+        TypeError: If `filepath_prefix` is not of type str.
+        RuntimeError: If `filepath_prefix` is an empty string.
+        RuntimeError: If `filepath_prefix` is a directory.
+        RuntimeError: If `filepath_prefix` does not exist.
+        RuntimeError: If `filepath_prefix` does not have write permission.
 
     Note:
-        - When `enable` is False, `json_filepath` will be ignored.
+        - When `enable` is False, `filepath_prefix` will be ignored.
         - The JSON file can be loaded by API `mindspore.dataset.deserialize` to build a tuned pipeline.
         - In distributed training scenario, set_enable_autotune() must be called after cluster communication has been
           initialized (mindspore.communication.management.init()), otherwise the AutoTune file will always suffix with
@@ -497,7 +497,7 @@ def set_enable_autotune(enable, filepath_prefix=None):
 
     Examples:
         >>> # enable AutoTune and save optimized data pipeline configuration
-        >>> ds.config.set_enable_autotune(True, "/path/to/autotune_out.json")
+        >>> ds.config.set_enable_autotune(True, "/path/to/autotune_out")
         >>>
         >>> # enable AutoTune
         >>> ds.config.set_enable_autotune(True)
@@ -508,16 +508,17 @@ def set_enable_autotune(enable, filepath_prefix=None):
     save_autoconfig = bool(enable and filepath_prefix is not None)
 
     if filepath_prefix and not isinstance(filepath_prefix, str):
-        raise TypeError("json_filepath must be a str value but was: {}.".format(filepath_prefix))
+        raise TypeError("filepath_prefix must be a str value but was: {}.".format(filepath_prefix))
 
     if enable and filepath_prefix == "":
-        raise RuntimeError("The value of json_filepath cannot be the empty string.")
+        raise RuntimeError("The value of filepath_prefix cannot be the empty string.")
 
     if not enable and filepath_prefix is not None:
-        logger.warning("The value of json_filepath is ignored when enable is False.")
+        logger.warning("The value of filepath_prefix is ignored when enable is False.")
 
     if enable and filepath_prefix is None:
-        logger.warning("Dataset AutoTune is enabled but no json path is specified, check INFO log for tuned result.")
+        logger.warning("Dataset AutoTune is enabled but no json path prefix is specified, check INFO log for tuned "
+                       "result.")
 
     json_filepath = replace_none(filepath_prefix, "")
 
@@ -542,7 +543,7 @@ def _get_rank_id():
     """
     _init_device_info()
     rank_id = _config.get_rank_id()
-    # default rank_id is -1 in ConfigManager
+    # default RANK_ID is -1 in ConfigManager
     if rank_id < 0:
         rank_id = os.getenv("RANK_ID")
         if not rank_id or not rank_id.isdigit():
