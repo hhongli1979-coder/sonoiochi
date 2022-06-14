@@ -68,6 +68,7 @@ from .array_func import (
     tensor_scatter_add,
     tensor_scatter_sub,
     tensor_scatter_mul,
+    tensor_scatter_elements,
     unique_consecutive,
     tensor_scatter_div,
     tensor_scatter_min,

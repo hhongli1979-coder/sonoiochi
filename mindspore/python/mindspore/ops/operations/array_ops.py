@@ -7100,9 +7100,9 @@ class SplitV(Primitive):
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
-class ScatterElements(Primitive):
+class TensorScatterElements(Primitive):
     """
-    ScatterElements takes three inputs data, updates, and indices of the same rank r >= 1
+    TensorScatterElements takes three inputs data, updates, and indices of the same rank r >= 1
     and an optional attribute axis that identifies an axis of data (default is 0).
     The output of the operation is produced by creating a copy of the input data, and then updating its value to
     values specified by updates at specific index positions specified by indices.
