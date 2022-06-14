@@ -99,7 +99,9 @@ Status AutoTune::ATMainLoop(bool output_intermediate_config) {
         rc = RunIterationStep();
       }
       if (rc.IsError()) {
-        MS_LOG(ERROR) << "Dataset AutoTune failed and will exit with the following error: " << rc;
+        if (rc.StatusCode() != StatusCode::kMDInterrupted) {
+          MS_LOG(ERROR) << "Dataset AutoTune failed and will exit with the following error: " << rc;
+        }
         RETURN_IF_NOT_OK(profiling_manager_->Stop());
         break;
       }
@@ -207,7 +209,9 @@ Status AutoTune::LaunchThread() {
   MS_LOG(INFO) << "Launching Dataset AutoTune thread";
   Status rc = CollectOpsInfo();
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Dataset AutoTune failed and will exit with the following error: " << rc;
+    if (rc.StatusCode() != StatusCode::kMDInterrupted) {
+      MS_LOG(ERROR) << "Dataset AutoTune failed and will exit with the following error: " << rc;
+    }
     RETURN_IF_NOT_OK(profiling_manager_->Stop());
     return Status::OK();
   }
