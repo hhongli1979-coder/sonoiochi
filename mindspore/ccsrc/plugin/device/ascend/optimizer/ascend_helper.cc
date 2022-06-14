@@ -244,7 +244,7 @@ AnfNodePtr InsertTransOpForMultipleOutput(const FuncGraphPtr &func_graph, const 
   }
   std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-  auto need_insert_flags = GetNeedInsertTransdataFlags(func_graph, node);
+  auto need_insert_flags = GetNeedInsertTransdataFlags(func_graph, orig_node);
   size_t out_num = common::AnfAlgo::GetOutputTensorNum(node);
   if (need_insert_flags.size() != out_num) {
     MS_LOG(EXCEPTION) << "need_insert_flags size " << need_insert_flags.size() << " not equal to out_num " << out_num;
@@ -518,7 +518,7 @@ AnfNodePtr InsertTransOpForOutput(const FuncGraphPtr &func_graph, const AnfNodeP
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   // Single output
   if (outputs_num == 1 && (!common::AnfAlgo::IsTupleOutput(node))) {
-    auto need_insert_flags = GetNeedInsertTransdataFlags(func_graph, node);
+    auto need_insert_flags = GetNeedInsertTransdataFlags(func_graph, orig_node);
     if (!need_insert_flags.empty() && !need_insert_flags.front()) {
       return node;
     }
