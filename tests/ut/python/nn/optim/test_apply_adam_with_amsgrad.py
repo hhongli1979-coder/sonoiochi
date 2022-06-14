@@ -126,9 +126,10 @@ def test_apply_adam_with_amsgrad_group2():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     _cell_graph_executor.compile(train_network, inputs, label)
 
+
 class NetWithSparseGatherV2(nn.Cell):
     """ Feature: NetWithSparseGatherV2 definition """
-    
+
     def __init__(self):
         super(NetWithSparseGatherV2, self).__init__()
         self.weight1 = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="weight1")
@@ -138,6 +139,7 @@ class NetWithSparseGatherV2(nn.Cell):
 
     def construct(self, indices, label):
         return self.gather(self.weight1, indices, self.axis) + self.weight2
+
 
 def test_sparse_apply_adam_with_amsgrad():
     """
