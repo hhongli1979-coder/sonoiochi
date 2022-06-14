@@ -336,12 +336,51 @@ def test_dropna():
     TESTUTIL.compare(test_dropna_how_fn, TESTUTIL.create_df_range_float)
 
 def test_mean():
-    def test_mean_fn(df):
+    def test_mean_default(df):
         df = df.mean()
         return df
 
-    TESTUTIL.compare(test_mean_fn, create_fn=TESTUTIL.create_df_range)
-    TESTUTIL.compare(test_mean_fn, create_fn=TESTUTIL.create_series_range)
+    def test_mean_level_full(df):
+        df = df.mean(axis=0, level='Full')
+        return df
+
+    def test_mean_level_partial(df):
+        df = df.mean(axis=0, level='Partial')
+        return df
+
+    def test_mean_level_id(df):
+        df = df.mean(axis=0, level='ID')
+        return df
+
+    TESTUTIL.compare(test_mean_default, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_mean_default, create_fn=TESTUTIL.create_series_range)
+
+    TESTUTIL.compare(test_mean_level_full, create_fn=TESTUTIL.create_hierarchical_df)
+    TESTUTIL.compare(test_mean_level_partial, create_fn=TESTUTIL.create_hierarchical_df)
+    TESTUTIL.compare(test_mean_level_id, create_fn=TESTUTIL.create_hierarchical_df)
+
+def test_sum():
+    def test_sum_default(df):
+        df = df.sum()
+        return df
+
+    def test_sum_level_full(df):
+        df = df.sum(axis=0, level='Full')
+        return df
+
+    def test_sum_level_partial(df):
+        df = df.sum(axis=0, level='Partial')
+        return df
+
+    def test_sum_level_id(df):
+        df = df.sum(axis=0, level='ID')
+        return df
+
+    TESTUTIL.compare(test_sum_default, create_fn=TESTUTIL.create_df_range)
+
+    TESTUTIL.compare(test_sum_level_full, create_fn=TESTUTIL.create_hierarchical_df)
+    TESTUTIL.compare(test_sum_level_partial, create_fn=TESTUTIL.create_hierarchical_df)
+    TESTUTIL.compare(test_sum_level_id, create_fn=TESTUTIL.create_hierarchical_df)
 
 def test_max():
     """
@@ -1938,6 +1977,7 @@ if __name__ == "__main__":
     test_all()
     test_min()
     test_max()
+    test_sum()
     if args.performance == True:
        test_apply(run_long=False)
     else:

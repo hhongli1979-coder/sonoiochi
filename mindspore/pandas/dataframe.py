@@ -92,7 +92,8 @@ class DataFrame(PlanOpMixin):
         axis = self._get_axis_number(axis)
 
         if level is not None:
-            raise NotImplementedError("mindspore.DataFrame.mean() does not support multiindex yet")
+            return self._qc.default_to_pandas(df=self, df_method=self.mean, axis=axis, skipna=skipna, level=level,
+                                              numeric_only=numeric_only, **kwargs)
 
         if numeric_only is None:
             numeric_only = True
@@ -409,7 +410,8 @@ class DataFrame(PlanOpMixin):
         axis = self._get_axis_number(axis)
 
         if level is not None:
-            raise NotImplementedError("mindspore.DataFrame.sum() does not support multiindex yet")
+            return self._qc.default_to_pandas(df=self, df_method=self.sum, axis=axis, skipna=skipna, level=level,
+                                              numeric_only=numeric_only, **kwargs)
 
         if numeric_only is None:
             numeric_only = True
