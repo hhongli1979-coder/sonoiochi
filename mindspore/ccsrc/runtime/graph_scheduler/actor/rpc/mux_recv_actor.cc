@@ -75,6 +75,7 @@ void MuxRecvActor::ParseFinalizeReqData(size_t data_len, const MessageBase *cons
   *need_finalize = *(reinterpret_cast<const bool *>(need_finalize_actor_data));
   if (*need_finalize) {
     // Finalize loop of runtime.
+    MS_LOG(WARNING) << "lzylog success recv finalize cmd";
     SET_OPCONTEXT_SUCCESS_RET((*op_context_));
   }
 }
@@ -86,12 +87,16 @@ void MuxRecvActor::UpdateStatus() {
 }
 
 void MuxRecvActor::Finalize() {
+  MS_LOG(WARNING) << "lzylog begin actor mgr call finalize mux recv";
   std::unique_lock<std::mutex> lock(context_mtx_);
   finalized_ = true;
+  is_ready_ = true;
+  is_context_valid_ = true;
 
   op_context_ = nullptr;
   context_cv_.notify_all();
   is_ready_cv_.notify_all();
+  MS_LOG(WARNING) << "lzylog end actor mgr call finalize mux recv";
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -648,12 +648,15 @@ class Model:
                 cb_params.net_outputs = outputs
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
                 need_exec_callback_step_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+                logger.warning("lzylog begin do callback:on_train_step_end ")
                 if need_exec_callback_step_end:
                     list_callback.on_train_step_end(run_context)
+                logger.warning("lzylog end do callback:on_train_step_end ")
 
                 if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
                     os._exit(0)
                 if _is_role_pserver() and _cache_enable():
+                    logger.warning("lzylog break for loop ")
                     break
 
             dataset_helper.continue_send()
@@ -684,8 +687,10 @@ class Model:
                 cb_params.dataset_sink_mode = train_dataset_sink_mode
                 cb_params.net_outputs = train_net_outputs
 
+            is_embedding_cache_server = _is_role_pserver() and _cache_enable()
             # In disaster recovery scenarios, need not to execute callbacks if this epoch executes failed.
-            need_exec_callback_epoch_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+            need_exec_callback_epoch_end = not ((self.enable_recovery and _get_recovery_context("need_reset"))
+                                           or is_embedding_cache_server)
             if need_exec_callback_epoch_end:
                 list_callback.on_train_epoch_end(run_context)
             if "metrics" in cb_params or "eval_results" in cb_params:

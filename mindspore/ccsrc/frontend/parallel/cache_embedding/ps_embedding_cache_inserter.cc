@@ -50,6 +50,79 @@ constexpr size_t kEmbeddingTableDims = 2;
 constexpr char kEmbeddingRemoteCacheNode[] = "EmbeddingRemoteCacheNode";
 constexpr char kEmbeddingLocalCacheNode[] = "EmbeddingLocalCacheNode";
 
+namespace {
+
+ValueNodePtr CreateFakeValueNode(const AnfNodePtr &origin_node) {
+  MS_EXCEPTION_IF_NULL(origin_node);
+  abstract::AbstractTensorPtr origin_abstract = origin_node->abstract()->cast<abstract::AbstractTensorPtr>();
+
+  MS_EXCEPTION_IF_NULL(origin_abstract);
+  tensor::TensorPtr fake_tensor = std::make_shared<tensor::Tensor>(origin_abstract->element()->BuildType()->type_id(),
+                                                                   origin_abstract->shape()->shape());
+  MS_EXCEPTION_IF_NULL(fake_tensor);
+  fake_tensor->set_base_shape(origin_abstract->shape()->Clone());
+
+  auto fake_value = NewValueNode(fake_tensor);
+  MS_EXCEPTION_IF_NULL(fake_value);
+  fake_value->set_abstract(fake_tensor->ToAbstract());
+  return fake_value;
+}
+
+// CNodePtr CreateMakeTupleNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &tuple_inputs) {
+//   MS_EXCEPTION_IF_NULL(func_graph);
+//   AnfNodePtrList new_make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+//   new_make_tuple_inputs.insert(new_make_tuple_inputs.end(), tuple_inputs.begin(), tuple_inputs.end());
+//   auto make_tuple_node = func_graph->NewCNode(new_make_tuple_inputs);
+//   MS_EXCEPTION_IF_NULL(make_tuple_node);
+
+//   // MakeTuple's abstract must consist of all inputs' abstract in case unexpected graph compiling error.
+//   AbstractBasePtrList abstract_list;
+//   (void)std::for_each(tuple_inputs.begin(), tuple_inputs.end(),
+//                       [&](const auto &input) { abstract_list.emplace_back(input->abstract()); });
+//   make_tuple_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
+//   MS_LOG(WARNING) << "lzylog make new maketuple ptr: " << make_tuple_node.get();
+
+//   return make_tuple_node;
+// }
+
+AnfNodePtr CreateOutputNode(const FuncGraphPtr &func_graph, const AnfNodePtr &origin_output) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(origin_output);
+  MS_EXCEPTION_IF_NULL(origin_output->abstract());
+  if (origin_output->abstract()->isa<abstract::AbstractTuple>()) {
+    MS_LOG(WARNING) << "lzylog begin construct output tuple";
+    abstract::AbstractBasePtrList new_elements_abs;
+    std::vector<ValuePtr> new_elements_values;
+
+    auto tuple_elements = origin_output->abstract()->cast<abstract::AbstractTuplePtr>()->elements();
+    for (const auto &element : tuple_elements) {
+      MS_EXCEPTION_IF_NULL(element);
+      auto tensor_abstract = element->cast<abstract::AbstractTensorPtr>();
+      if (!tensor_abstract) {
+        MS_LOG(EXCEPTION) << "Only support to replace tuple with all tensor elements.";
+      }
+      MS_LOG(WARNING) << "lzylog begin construct output tuple, type: "
+                      << tensor_abstract->element()->BuildType()->ToString();
+      auto fake_tensor = std::make_shared<tensor::Tensor>(tensor_abstract->element()->BuildType()->type_id(),
+                                                          tensor_abstract->shape()->shape());
+      MS_EXCEPTION_IF_NULL(fake_tensor);
+      new_elements_abs.push_back(fake_tensor->ToAbstract());
+      new_elements_values.push_back(fake_tensor);
+    }
+    ValueTuplePtr value_tuple = std::make_shared<ValueTuple>(new_elements_values);
+    auto value_tuple_abs = std::make_shared<abstract::AbstractTuple>(new_elements_abs);
+    auto value_tuple_node = NewValueNode(value_tuple);
+    MS_EXCEPTION_IF_NULL(value_tuple_node);
+    value_tuple_node->set_abstract(value_tuple_abs);
+    return value_tuple_node;
+  } else {
+    MS_LOG(WARNING) << "lzylog begin construct CreateFakeValueNode";
+    return CreateFakeValueNode(origin_output);
+  }
+}
+
+}  // namespace
+
 void PsEmbeddingCacheInserter::GetEmbeddingLookupNodes() {
   MS_EXCEPTION_IF_NULL(root_graph_);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(root_graph_->get_return());
@@ -321,9 +394,10 @@ CNodePtr PsEmbeddingCacheInserter::CreateRecvNode() const {
   ParameterPtr input_indices = root_graph_->add_parameter();
   MS_EXCEPTION_IF_NULL(input_indices);
   // input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
-
   input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(
     kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
+  auto fake_input_indices_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, kOneDimShape);
+  input_indices->set_default_param(fake_input_indices_tensor);
 
   // The update values input.
   ParameterPtr update_values = root_graph_->add_parameter();
@@ -331,11 +405,15 @@ CNodePtr PsEmbeddingCacheInserter::CreateRecvNode() const {
   // update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, kTwoDimsShape));
   update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(
     kFloat32, std::make_shared<abstract::Shape>(kTwoDimsDynamicShape, kTwoDimsShape, kTwoDimsShape)));
+  auto fake_update_values_tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, kTwoDimsShape);
+  update_values->set_default_param(fake_update_values_tensor);
 
   // The service id input, used to choose service to execute.
   ParameterPtr service_id = root_graph_->add_parameter();
   MS_EXCEPTION_IF_NULL(service_id);
   service_id->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt32, kOneDimShape));
+  auto fake_id_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, kOneDimDynamicShape);
+  service_id->set_default_param(fake_id_tensor);
 
   // 2. Create a RpcRecv node.
   std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
@@ -452,12 +530,16 @@ bool PsEmbeddingCacheInserter::ConstructEmbeddingCacheGraph() const {
   CNodePtr call_node = root_graph_->NewCNode({switch_layer_node});
   MS_EXCEPTION_IF_NULL(call_node);
 
-  // 4. Replace useless nodes of origin function graph.
+  // 4. Replace origin output and useless nodes of origin function graph.
+  AnfNodePtr old_output = root_graph_->output();
+  MS_LOG(WARNING) << "lzylog origin output: " << old_output->DebugString() << ", ptr: " << old_output.get();
+  AnfNodePtr new_output = CreateOutputNode(root_graph_, old_output);
+  auto final_output_node = root_graph_->NewCNode({NewValueNode(prim::kPrimDepend), new_output, call_node});
+  MS_EXCEPTION_IF_NULL(final_output_node);
+
   auto graph_manager = root_graph_->manager();
   MS_EXCEPTION_IF_NULL(graph_manager);
-  graph_manager->Replace(root_graph_->output(), call_node);
-  auto return_node = root_graph_->get_return();
-  MS_EXCEPTION_IF_NULL(return_node);
+  graph_manager->Replace(root_graph_->output(), final_output_node);
   return true;
 }
 

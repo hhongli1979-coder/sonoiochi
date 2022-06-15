@@ -73,7 +73,7 @@ class MuxRecvActor : public RecvActor {
   std::condition_variable is_ready_cv_;
 
   // Whether the actor is finalized_
-  bool finalized_{false};
+  std::atomic_bool finalized_{false};
 };
 
 using MuxRecvActorPtr = std::shared_ptr<MuxRecvActor>;

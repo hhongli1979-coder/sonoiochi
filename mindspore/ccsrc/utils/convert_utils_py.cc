@@ -310,6 +310,7 @@ py::object BaseRefToPyData(const BaseRef &value, const AbstractBasePtr &output) 
   if (utils::isa<VectorRef>(value)) {
     MS_LOG(DEBUG) << "BaseRefToPyData, value is tuple: " << value.ToString();
     auto vec_ref = utils::cast<VectorRef>(value);
+    MS_LOG(WARNING) << "lzylog BaseRefToPyData, value is tuple: " << value.ToString();
     if (output != nullptr) {
       ret = VectorRefToPyData(vec_ref, output);
     } else {

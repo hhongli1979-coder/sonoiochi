@@ -1654,8 +1654,9 @@ void ClearResAtexit() {
   RecordExitStatus();
 #ifdef WITH_BACKEND
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    MS_LOG(WARNING) << "lzylog begin normal finalize embeding cache scheduler";
     runtime::EmbeddingCacheScheduler::GetInstance().Finalize();
-    // (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX); // lzylog
+    (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);  // lzylog
   } else if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();

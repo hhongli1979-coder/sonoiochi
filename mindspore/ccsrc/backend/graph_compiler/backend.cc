@@ -931,12 +931,21 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
 }  // namespace
 
 void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph) {
-  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
-                                distributed::recovery::RecoveryContext::GetInstance()->need_reset());
-  if (need_contruct_output) {
+  bool is_embedding_cache_server = false;
+#ifdef WITH_BACKEND
+  is_embedding_cache_server = ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server();
+#endif
+  bool need_not_contruct_output = (distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+                                   distributed::recovery::RecoveryContext::GetInstance()->need_reset());
+  MS_LOG(WARNING) << "lzylog begin construct output 1";
+  if (!need_not_contruct_output) {
+    MS_LOG(WARNING) << "lzylog begin construct output 2";
     // Update device address for output node of graph.
     // Summary processing will use the output device address, so must be after the summary processing.
-    actor_set->output_actor_->UpdateOutputDeviceAddress();
+    if (!is_embedding_cache_server) {
+      MS_LOG(WARNING) << "lzylog begin construct output 3";
+      actor_set->output_actor_->UpdateOutputDeviceAddress();
+    }
 
     // Fetch outputs.
     MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
@@ -1204,6 +1213,7 @@ BaseRef MindRTBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr
   return outputs;
 }
 
+// void MindRTBackend::ConstructFakeOutputs(const AnfNodePtr& output_node, VectorRef*)
 void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
                                      const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position,
                                      VectorRef *outputs) {
@@ -1232,6 +1242,7 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
   if (common::AnfAlgo::CheckPrimitiveType(output_node, prim::kPrimDepend)) {
     auto depend_node = output_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(depend_node);
+    MS_LOG(WARNING) << "lzylog begin parse output of depend";
     ConstructOutputs(depend_node->input(kRealInputIndexInDepend), output_tensors, output_position, outputs);
     return;
   }
@@ -1242,6 +1253,7 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
     auto value = output_node->cast<ValueNodePtr>()->value();
     MS_EXCEPTION_IF_NULL(value);
     if (value->isa<ValueTuple>()) {
+      MS_LOG(WARNING) << "lzylog begin parse value tuple";
       outputs->emplace_back(value);
       (*output_position) += CountValueNum(value->cast<ValueTuplePtr>());
     } else if (outputs_num != 0) {

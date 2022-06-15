@@ -29,6 +29,7 @@
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 const AbstractBasePtr &AnfNode::abstract() const {
@@ -764,11 +765,19 @@ void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag) {
       MS_LOG(DEBUG) << "The node in sequence_nodes is free.";
       continue;
     }
+    MS_LOG(WARNING) << "lzylog sequence node: " << sequence_node->DebugString()
+                    << ", node ptr: " << sequence_node.get();
     auto flags = GetSequenceNodeElementsUseFlags(sequence_node);
+    MS_LOG(WARNING) << "lzylog flags is null: " << (flags == nullptr);
+    if (flags) {
+      MS_LOG(WARNING) << "lzylog sequence node flags before transform: " << *flags;
+    }
+
     if (flags != nullptr) {
       auto &all_flags = (*flags);
       (void)std::transform(all_flags.begin(), all_flags.end(), all_flags.begin(),
                            [&new_flag](bool) -> bool { return new_flag; });
+      MS_LOG(WARNING) << "lzylog sequence node flags after transform: " << *flags;
     }
   }
 }
@@ -780,7 +789,9 @@ void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new
     return;
   }
 
+  MS_LOG(WARNING) << "lzylog begin SetSequenceElementsUseFlags 1";
   SetSequenceElementsUseFlags(abs, new_flag);
+  MS_LOG(WARNING) << "lzylog end SetSequenceElementsUseFlags 1";
 
   // Check its elements if it's a sequence node.
   auto sequence_abs = dyn_cast<abstract::AbstractSequence>(abs);

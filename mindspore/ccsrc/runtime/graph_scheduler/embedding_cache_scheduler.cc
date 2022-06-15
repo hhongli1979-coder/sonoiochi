@@ -46,6 +46,7 @@ bool NodeDeviceAddressExist(const DeviceContext *device_context, const AnfNodePt
 
 // Finalize ps cache module before throw an exception.
 void FinalizeEmbeddingCachePrefetch(const std::string &exception) {
+  MS_LOG(WARNING) << "lzylog begin exception finalize scheduler";
   EmbeddingCacheScheduler::GetInstance().Finalize();
   MS_LOG(EXCEPTION) << exception;
 }

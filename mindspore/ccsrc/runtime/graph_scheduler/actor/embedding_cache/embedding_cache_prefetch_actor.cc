@@ -232,18 +232,30 @@ void EmbeddingCachePrefetchActor::Initialize() {
 }
 
 void EmbeddingCachePrefetchActor::Finalize() {
+  if (!initialized_ || finalized_) {
+    return;
+  }
+
+  MS_LOG(WARNING) << "lzylog begin finalize embedding cache actor";
   SyncEmbeddingTable();
+  MS_LOG(WARNING) << "lzylog finish SyncEmbeddingTable";
 
   running_ = false;
 
+  MS_LOG(WARNING) << "lzylog begin FinalizeRemote";
   FinalizeRemote();
+  MS_LOG(WARNING) << "lzylog end FinalizeRemote";
   PsDataPrefetch::GetInstance().NotifyFinalize();
   data_parser_.notify_all();
 
   embedding_cache_lookup_node_ = nullptr;
   embedding_cache_update_node_ = nullptr;
 
+  MS_LOG(WARNING) << "clear rpc operaotrs_";
   rpc_operators_.clear();
+
+  finalized_ = true;
+  initialized_ = false;
 }
 
 void EmbeddingCachePrefetchActor::BuildEmbeddingCacheLookupKernel() {
@@ -1634,6 +1646,7 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
 
   // 5. Finalize remote command.
   if (finalize_remote) {
+    message->body.append(distributed::kFinalizeMuxRecvActor);
     message->body.append(reinterpret_cast<char *>(&finalize_remote), sizeof(finalize_remote));
   }
 

@@ -928,6 +928,7 @@ void GraphSplitter::Run() {
   // Step 1: Dye all the nodes of the whole func_graph_.
   DyeGraph();
   // If all nodes are all on this process, no need to split the graph. So return.
+  MS_LOG(WARNING) << "lzylog call NeedSplitGraph 1";
   if (!NeedSplitGraph()) {
     MS_LOG(INFO) << "No need to build and split distributed graph.";
     return;
@@ -939,6 +940,7 @@ void GraphSplitter::Run() {
   // Step 3: Prebuild the distributed graph before it gets split.
   exec_mode_->PreBuildDistributedGraph();
 
+  MS_LOG(WARNING) << "lzylog call NeedSplitGraph 2";
   if (!NeedSplitGraph()) {
     MS_LOG(INFO) << "No need to build and split distributed graph.";
     return;
@@ -1434,6 +1436,11 @@ bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodeP
 
 bool GraphSplitter::NeedSplitGraph() const {
   return std::find_if(node_labels_.begin(), node_labels_.end(), [&](const auto &node_to_label) {
+           if (node_to_label.second != this_process_label_) {
+             MS_LOG(WARNING) << "lzylog find diff label for node: " << node_to_label.first->fullname_with_scope()
+                             << ", label is : " << node_to_label.second.to_string()
+                             << ", this process label: " << this_process_label_.to_string();
+           }
            return node_to_label.second != this_process_label_;
          }) != node_labels_.end();
 }

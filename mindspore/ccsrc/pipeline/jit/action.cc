@@ -1226,7 +1226,9 @@ bool DistributedSplitAction(const ResourcePtr &resource) {
     auto parameters = func_graph->parameters();
     (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
                          [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+    MS_LOG(WARNING) << "lzylog begin lzy renormalize ";
     FuncGraphPtr new_fg = Renormalize(resource, func_graph, args_abs);
+    MS_LOG(WARNING) << "lzylog end lzy renormalize ";
     resource->set_func_graph(new_fg);
     resource->set_args_abs(args_abs);
   }

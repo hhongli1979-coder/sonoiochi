@@ -287,6 +287,7 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   std::atomic_bool running_{false};
 
   bool initialized_{false};
+  bool finalized_{false};
 
   std::mutex sync_embedding_table_mutex_;
   bool finish_sync_embedding_table_{false};
