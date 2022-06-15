@@ -16,6 +16,9 @@ import multiprocessing
 import ray
 import mindspore.pandas as mpd
 
+def ray_worker_init_func(*args):
+    import pandas
+
 
 class RayScheduler():
     num_cpus = multiprocessing.cpu_count()
@@ -26,6 +29,9 @@ class RayScheduler():
         if not ray.is_initialized():
             # ray.init(num_cpus=1, log_to_driver=True, local_mode=True) # for debug
             ray.init(num_cpus=cls.num_cpus)
+
+            #get workers ready to measure performance more accurately
+            ray.worker.global_worker.run_function_on_all_workers(ray_worker_init_func)
 
 
     @classmethod
