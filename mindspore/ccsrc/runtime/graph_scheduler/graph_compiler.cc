@@ -24,7 +24,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op_cache.h"
 #include "include/common/utils/convert_utils.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "utils/ms_context.h"
@@ -874,6 +874,7 @@ GraphId GraphCompiler::CompileGraph(const session::BackendOpRunInfoPtr &op_run_i
   }
 
   AnfAlgo::UpdateGraphValidRefPair(graph);
+  runtime::OpInferCache::CacheGraphOpInferCache(graph);
   return graph->graph_id();
 }
 
@@ -905,7 +906,7 @@ void GraphCompiler::BuildSingleOpGraphs(const std::vector<KernelGraphPtr> &graph
     device_context->kernel_executor_->PreprocessBeforeRun(graph);
     CreateKernelWorkspaceDeviceAddress(device_context, graph);
     // Need to execute after PreprocessBeforeRunSingleOpGraph
-    runtime::OpRuntimeInfo::CacheGraphOpRuntimeInfo(graph);
+    runtime::OpDeviceCache::CacheGraphOpDeviceCache(graph);
   }
 }
 

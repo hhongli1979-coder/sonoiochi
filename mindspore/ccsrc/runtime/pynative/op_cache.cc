@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op_cache.h"
 
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -52,8 +52,8 @@ void CacheForExecutionOrder(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(node);
     auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
 
-    node->set_user_data<runtime::OpRuntimeInfo>(
-      std::make_shared<runtime::OpRuntimeInfo>(formats, types, tensor_sizes, kernel_info, input_kernel_infos));
+    node->set_user_data<runtime::OpDeviceCache>(
+      std::make_shared<runtime::OpDeviceCache>(formats, types, tensor_sizes, kernel_info, input_kernel_infos));
   }
 }
 
@@ -80,44 +80,44 @@ void CacheForGraphInputs(const KernelGraphPtr &graph) {
       types.emplace_back(type_id);
       tensor_sizes.emplace_back(tensor_size);
     }
-    input->set_user_data<runtime::OpRuntimeInfo>(std::make_shared<runtime::OpRuntimeInfo>(
+    input->set_user_data<runtime::OpDeviceCache>(std::make_shared<runtime::OpDeviceCache>(
       formats, types, tensor_sizes, nullptr, std::vector<std::pair<device::KernelInfo *, size_t>>()));
   }
 }
 }  // namespace
 
-std::string OpRuntimeInfo::output_format(size_t index) const {
+std::string OpDeviceCache::output_format(size_t index) const {
   if (index >= output_format_.size()) {
     MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_format:" << output_format_.size();
   }
   return output_format_[index];
 }
 
-TypeId OpRuntimeInfo::output_type(size_t index) const {
+TypeId OpDeviceCache::output_type(size_t index) const {
   if (index >= output_type_.size()) {
     MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_type:" << output_type_.size();
   }
   return output_type_[index];
 }
 
-size_t OpRuntimeInfo::output_tensor_size(size_t index) const {
+size_t OpDeviceCache::output_tensor_size(size_t index) const {
   if (index >= output_tensor_size_.size()) {
     MS_LOG(EXCEPTION) << "Invalid index::" << index << " total output_tensor_size:" << output_tensor_size_.size();
   }
   return output_tensor_size_[index];
 }
 
-device::DeviceAddressPtr OpRuntimeInfo::GetOutputDeviceAddress(size_t index) const {
+device::DeviceAddressPtr OpDeviceCache::GetOutputDeviceAddress(size_t index) const {
   MS_EXCEPTION_IF_NULL(kernel_info_);
   return kernel_info_->GetMutableOutputAddr(index);
 }
 
-device::DeviceAddressPtr OpRuntimeInfo::GetWorkspaceDeviceAddress(size_t index) const {
+device::DeviceAddressPtr OpDeviceCache::GetWorkspaceDeviceAddress(size_t index) const {
   MS_EXCEPTION_IF_NULL(kernel_info_);
   return kernel_info_->GetMutableWorkspaceAddr(index);
 }
 
-device::DeviceAddressPtr OpRuntimeInfo::GetInputDeviceAddress(size_t index) const {
+device::DeviceAddressPtr OpDeviceCache::GetInputDeviceAddress(size_t index) const {
   if (index >= input_kernel_infos_.size()) {
     MS_LOG(ERROR) << "Output range! index:" << index << " input size:" << input_kernel_infos_.size();
     return nullptr;
@@ -128,20 +128,84 @@ device::DeviceAddressPtr OpRuntimeInfo::GetInputDeviceAddress(size_t index) cons
   return kernel_info_pair.first->GetMutableOutputAddr(kernel_info_pair.second);
 }
 
-size_t OpRuntimeInfo::GetInputSize() const { return input_kernel_infos_.size(); }
+size_t OpDeviceCache::GetInputSize() const { return input_kernel_infos_.size(); }
 
-size_t OpRuntimeInfo::GetOutputSize() const {
+size_t OpDeviceCache::GetOutputSize() const {
   MS_EXCEPTION_IF_NULL(kernel_info_);
   return kernel_info_->output_address_list().size();
 }
 
-size_t OpRuntimeInfo::GetWorkspaceSize() const {
+size_t OpDeviceCache::GetWorkspaceSize() const {
   MS_EXCEPTION_IF_NULL(kernel_info_);
   return kernel_info_->workspace_address_list().size();
 }
 
-void OpRuntimeInfo::CacheGraphOpRuntimeInfo(const KernelGraphPtr &graph) {
+void OpDeviceCache::CacheGraphOpDeviceCache(const KernelGraphPtr &graph) {
   CacheForExecutionOrder(graph);
   CacheForGraphInputs(graph);
+}
+
+void OpInferCache::CacheGraphOpInferCache(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto set_node_op_infer_info = [](const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto output_num = AnfAlgo::GetOutputAddressNum(node);
+    std::vector<TypeId> type_ids;
+    std::vector<ShapeVector> output_shapes;
+    std::vector<std::string> reshape_types;
+    for (size_t i = 0; i < output_num; ++i) {
+      type_ids.emplace_back(common::AnfAlgo::GetOutputInferDataType(node, i));
+      std::vector<int64_t> temp_shape;
+      const auto &shape = common::AnfAlgo::GetOutputInferShape(node, i);
+      (void)std::copy(shape.begin(), shape.end(), std::back_inserter(temp_shape));
+      output_shapes.emplace_back(temp_shape);
+      reshape_types.emplace_back(AnfAlgo::GetOutputReshapeType(node, i));
+    }
+
+    auto output_tensor_num = common::AnfAlgo::GetOutputTensorNum(node);
+    auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+    node->set_user_data<runtime::OpInferCache>(
+      std::make_shared<OpInferCache>(output_tensor_num, kernel_info, type_ids, output_shapes, reshape_types));
+  };
+
+  auto inputs = graph->inputs();
+  for (auto &input : inputs) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (!input->isa<Parameter>()) {
+      continue;
+    }
+    set_node_op_infer_info(input);
+  }
+
+  auto nodes = graph->execution_order();
+  for (auto &node : nodes) {
+    set_node_op_infer_info(node);
+  }
+}
+
+TypeId OpInferCache::GetOutputInferDtype(size_t i) const {
+  if (i >= output_infer_dtypes_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index " << i << " total output " << output_infer_dtypes_.size();
+  }
+  return output_infer_dtypes_[i];
+}
+
+ShapeVector OpInferCache::GetOutputInferShape(size_t i) const {
+  if (i >= output_infer_shapes_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index " << i << " total output " << output_infer_shapes_.size();
+  }
+  return output_infer_shapes_[i];
+}
+
+std::string OpInferCache::GetOutputReshapeType(size_t i) const {
+  if (i >= output_reshape_types_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index " << i << " total output " << output_reshape_types_.size();
+  }
+  return output_reshape_types_[i];
+}
+
+device::DeviceAddressPtr OpInferCache::GetOutputDeviceAddress(size_t i) const {
+  MS_EXCEPTION_IF_NULL(kernel_info_);
+  return kernel_info_->GetMutableOutputAddr(i);
 }
 }  // namespace mindspore::runtime
