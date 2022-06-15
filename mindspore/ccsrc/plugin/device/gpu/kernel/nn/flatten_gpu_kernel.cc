@@ -16,10 +16,11 @@
 
 #include "plugin/device/gpu/kernel/nn/flatten_gpu_kernel.h"
 
-namespace mindspore {
-namespace kernel {
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
+
+namespace mindspore {
+namespace kernel {
 namespace {
 // complex64
 MS_REG_GPU_KERNEL_ONE(Reshape, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
