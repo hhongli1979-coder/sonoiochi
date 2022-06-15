@@ -84,7 +84,7 @@ def test_segment_max_fp():
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
 
-
+test_segment_max_fp()
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -103,7 +103,7 @@ def test_segment_min_fp():
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
     
-
+#test_segment_min_fp()
 
 
 @pytest.mark.level0
@@ -122,7 +122,7 @@ def test_segment_sum_fp():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
-
+#test_segment_sum_fp()
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training

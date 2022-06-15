@@ -39,11 +39,11 @@ enum SegmentOpsOptype {
 };
 
 static const std::map<std::string, SegmentOpsOptype> kSegmentOpsOpTypeMap = {
-  {"Segment_max", SEGMENT_OP_MAX}, 
-  {"Segment_min", SEGMENT_OP_MIN}, 
-  {"Segment_mean", SEGMENT_OP_MEAN}, 
-  {"Segment_sum", SEGMENT_OP_SUM},
-  {"Segment_prod", SEGMENT_OP_PROD}};
+  {"SegmentMax", SEGMENT_OP_MAX}, 
+  {"SegmentMin", SEGMENT_OP_MIN}, 
+  {"SegmentMean", SEGMENT_OP_MEAN}, 
+  {"SegmentSum", SEGMENT_OP_SUM},
+  {"SegmentProd", SEGMENT_OP_PROD}};
 
 template <typename T, typename S>
 class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
@@ -65,25 +65,50 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       return -1;
     }
     Segment_ops_op_type_ = iter->second;
-    constexpr size_t INPUT_NUM = 1;  // inputs 1 or 2
+    // constexpr size_t INPUT_NUM = 1;  // inputs 1 or 2
     constexpr size_t OUTPUT_NUM = 1;    
     input_shape_ = input_shapes[0];
     segment_ids_shape_ = input_shapes[1];
     std::vector<std::vector<int64_t>> input_data_shapes{input_shapes[0]};
-    int inp_flag = CalShapesSizeInBytes<T>(input_data_shapes, INPUT_NUM, kernel_name_, "input_shape", &input_size_list_);
-    if (inp_flag != 0) {
-      return inp_flag;
+
+
+    int inp_flag = 0;
+    size_t cur_size_T = sizeof(T);
+    for (const auto &val : input_shape_) {
+      cur_size_T *= val;
     }
-    std::vector<std::vector<int64_t>> input_id_shapes{input_shapes[1]};
-    int seg_flag = CalShapesSizeInBytes<S>(input_id_shapes, INPUT_NUM, kernel_name_, "segment_ids_shape", &input_size_list_);
-    if (seg_flag != 0) {
-      return seg_flag;
+    if (cur_size_T == 0 && inp_flag == 0) {
+      inp_flag = 1;
     }
+    input_size_list_.emplace_back(cur_size_T);
+
+    size_t cur_size_S = sizeof(S);
+    for (const auto &val : segment_ids_shape_) {
+      cur_size_S *= val;
+    }
+    if (cur_size_S == 0 && inp_flag == 0) {
+      inp_flag = 1;
+    }
+    input_size_list_.emplace_back(cur_size_S);
+
+    // int inp_flag = CalShapesSizeInBytes<T>(input_data_shapes, INPUT_NUM, kernel_name_, "input_shape", &input_size_list_);
+    // if (inp_flag != 0) {
+    //   return inp_flag;
+    // }
+    // std::vector<std::vector<int64_t>> input_id_shapes{input_shapes[1]};
+    // int seg_flag = CalShapesSizeInBytes<S>(input_id_shapes, INPUT_NUM, kernel_name_, "segment_ids_shape", &input_size_list_);
+    // if (seg_flag != 0) {
+    //   return seg_flag;
+    // }
+
+
+
     int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
     if (out_flag != 0) {
       return out_flag;
     }    
-    is_null_input_ = (inp_flag == 1 || seg_flag == 1 || out_flag == 1);
+    // is_null_input_ = (inp_flag == 1 || seg_flag == 1 || out_flag == 1);
+    is_null_input_ = (inp_flag == 1 || out_flag == 1);
     // InitSizeLists();
     return CheckKernelParam();
   }
@@ -129,7 +154,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
       if (flag != 0) {
         return flag;
       }
-      flag = GetDeviceAddress<S>(work_ptrs, 0, kernel_name_, &seg);
+      flag = GetDeviceAddress<S>(input_ptrs, 1, kernel_name_, &seg);
       if (flag != 0) {
         return flag;
       }

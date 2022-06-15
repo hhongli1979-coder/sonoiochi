@@ -18,7 +18,10 @@
 #include <algorithm>
 
 #define MAX(a,b) (a>b)?(a): (b)
+//template <typename DataType>
+//__device__  __forceinline__ DataType  M(DataType first ,DataType second){   return (first>second)?(fisrt):(second);
 
+//}
 
 template <typename DataType>
 __device__ DataType ReduceBlock(const DataType &value) {
@@ -137,7 +140,7 @@ template CUDA_LIB_EXPORT void SegmentMax<double, int32_t>(const double *input, c
                                                            const uint32_t &device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void SegmentMax<half, int32_t>(const half *input, const int32_t *segment_ids, 
                                                          half *output, size_t outer_size, size_t inner_size, 
-                                                         size_t segment_size, 
+                                                          size_t segment_size, 
                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void SegmentMax<int8_t, int32_t>(const int8_t *input, const int32_t *segment_ids, 
                                                            int8_t *output, size_t outer_size, size_t inner_size, 

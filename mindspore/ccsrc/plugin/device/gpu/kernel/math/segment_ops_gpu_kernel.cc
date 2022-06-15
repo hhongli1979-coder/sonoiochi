@@ -21,11 +21,11 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr auto Segment_max = "Segment_max";
-constexpr auto Segment_min = "Segment_min";
-constexpr auto Segment_mean = "Segment_mean";
-constexpr auto Segment_sum = "Segment_sum";
-constexpr auto Segment_prod = "Segment_prod";
+constexpr auto Segment_max = "SegmentMax";
+constexpr auto Segment_min = "SegmentMin";
+constexpr auto Segment_mean = "SegmentMean";
+constexpr auto Segment_sum = "SegmentSum";
+constexpr auto Segment_prod = "SegmentProd";
 
 template <typename T,typename S>
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreateSegmentOpsKernelPtr(const std::string &kernel_name,
@@ -195,8 +195,10 @@ int SegmentOpsGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
   std::vector<int64_t> inp_shape = inputs[0]->GetShapeVector();
+  std::vector<int64_t> segment_ids_shape = inputs[1]->GetShapeVector();
   std::vector<int64_t> out_shape = outputs[0]->GetShapeVector();
   input_shapes.emplace_back(inp_shape);
+  input_shapes.emplace_back(segment_ids_shape);
   output_shapes.emplace_back(out_shape);
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
     return KRET_RESIZE_FAILED;
@@ -219,15 +221,15 @@ std::vector<KernelAttr> SegmentOpsGpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Segment_max,
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, SegmentMax,
                                  []() { return std::make_shared<SegmentOpsGpuKernelMod>(Segment_max); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Segment_min,
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, SegmentMin,
                                  []() { return std::make_shared<SegmentOpsGpuKernelMod>(Segment_min); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Segment_mean,
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, SegmentMean,
                                  []() { return std::make_shared<SegmentOpsGpuKernelMod>(Segment_mean); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod,Segment_sum,
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod,SegmentSum,
                                  []() { return std::make_shared<SegmentOpsGpuKernelMod>(Segment_sum); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Segment_prod,
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, SegmentProd,
                                  []() { return std::make_shared<SegmentOpsGpuKernelMod>(Segment_prod); });
 
 }  //kernel
