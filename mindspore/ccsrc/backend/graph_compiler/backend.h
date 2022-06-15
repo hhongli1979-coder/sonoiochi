@@ -120,7 +120,8 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   void RunMsGradGraph(const CNodePtr &kernel, const VectorRef &args, VectorRef *outputs);
 
-  void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) const;
+  void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, bool is_dynamic,
+                    VectorRef *const outputs) const;
 
   void ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors);
 

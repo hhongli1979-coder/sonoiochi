@@ -25,6 +25,7 @@
 #include "backend/common/session/session_factory.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
+#include "runtime/pynative/op_cache.h"
 #include "backend/common/optimizer/helper.h"
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -34,7 +35,6 @@
 #include "include/common/utils/callbacks.h"
 #include "include/common/utils/convert_utils.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_utils.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/run_op_helper.h"
@@ -573,14 +573,25 @@ TensorPtr CreateOutputMapTensor(const AnfNodePtr &output_node, size_t output_ind
   return nullptr;
 }
 
-TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index) {
+TensorPtr CreateOutputTensorByCache(const AnfNodePtr &output_node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(output_node);
-  const auto &abstract = common::AnfAlgo::GetNodeAbstractByIndex(output_node, output_index);
-  if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
-    return CreateOutputMapTensor(output_node, output_index);
-  }
-  // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
-  // when infer type is not equal to device type.
+  auto op_cache = output_node->user_data<runtime::OpInferCache>();
+  MS_EXCEPTION_IF_NULL(op_cache);
+  auto type_id = op_cache->GetOutputInferDtype(output_index);
+  auto shape = op_cache->GetOutputInferShape(output_index);
+  auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
+  tensor->set_padding_type(op_cache->GetOutputReshapeType(output_index));
+
+  auto device_address = op_cache->GetOutputDeviceAddress(output_index);
+  MS_EXCEPTION_IF_NULL(device_address);
+  device_address->SetNodeIndex(output_node, output_index);
+  tensor->set_device_address(device_address);
+  tensor->set_sync_status(kNeedSyncDeviceToHost);
+  return tensor;
+}
+
+TensorPtr CreateOutputTensorByAnf(const AnfNodePtr &output_node, size_t output_index) {
+  MS_EXCEPTION_IF_NULL(output_node);
   auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
   const auto &shape = common::AnfAlgo::GetOutputInferShape(output_node, output_index);
   auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
@@ -592,6 +603,24 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   device_tensor->SetNodeIndex(output_node, output_index);
   tensor->set_device_address(device_tensor);
   tensor->set_sync_status(kNeedSyncDeviceToHost);
+  return tensor;
+}
+
+TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, bool is_dynamic) {
+  MS_EXCEPTION_IF_NULL(output_node);
+  const auto &abstract = common::AnfAlgo::GetNodeAbstractByIndex(output_node, output_index);
+  if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
+    return CreateOutputMapTensor(output_node, output_index);
+  }
+  // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
+  // when infer type is not equal to device type.
+
+  TensorPtr tensor = nullptr;
+  if (is_dynamic) {
+    tensor = CreateOutputTensorByAnf(output_node, output_index);
+  } else {
+    tensor = CreateOutputTensorByCache(output_node, output_index);
+  }
 
   // MindRT is disabled in the multi graphs scenario
   // Delete tensor->data_sync() when MindRT is enabled in all scenes.
@@ -949,7 +978,7 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
 
   runtime::UpdateDeviceAddress(graph, GetTensorWithoutValueMask(op_run_info), op_compiler_info->device_context_);
   // Create output tensor
-  UpdateOutput(output_nodes, outputs);
+  UpdateOutput(output_nodes, false, outputs);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1015,7 +1044,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
   if (!op_run_info->is_infer) {
     ReleaseForwardOutput(op_run_info->base_op_run_info.input_tensor);
   }
-  UpdateOutput(output_nodes, outputs);
+  UpdateOutput(output_nodes, false, outputs);
 
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
@@ -1056,7 +1085,7 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   if (!op_run_info->is_infer) {
     ReleaseForwardOutput(op_run_info->base_op_run_info.input_tensor);
   }
-  UpdateOutput(output_nodes, outputs);
+  UpdateOutput(output_nodes, true, outputs);
   ClearGraphDeviceAddressDynamic(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddressDynamic(graph, device_context);
   if (is_dynamic_shape) {
@@ -1134,15 +1163,17 @@ void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const Devi
   pynative::OpCompiler::BatchBuild({graph}, device_context);
 }
 
-void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes,
+void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, bool is_dynamic,
                                  VectorRef *const outputs) const {
   MS_EXCEPTION_IF_NULL(outputs);
   for (auto &item_with_index : output_nodes) {
     MS_EXCEPTION_IF_NULL(item_with_index.first);
-    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
+    auto op_cache = item_with_index.first->user_data<runtime::OpInferCache>();
+    MS_EXCEPTION_IF_NULL(op_cache);
+    if (op_cache->output_tensor_num() == 0) {
       continue;
     }
-    auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
+    auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second, is_dynamic);
     MS_EXCEPTION_IF_NULL(output_tensor);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
     outputs->emplace_back(output_tensor);

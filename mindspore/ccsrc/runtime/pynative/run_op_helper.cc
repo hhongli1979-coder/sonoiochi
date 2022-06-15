@@ -26,9 +26,8 @@
 #include "include/common/utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op_cache.h"
 #include "runtime/pynative/op_executor.h"
-#include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common_utils.h"
 #ifndef ENABLE_SECURITY
 #include "profiler/device/profiling.h"
@@ -296,11 +295,11 @@ void CopyParameterDataToDevice(const std::vector<AnfNodePtr> &input_nodes,
   MS_LOG(DEBUG) << "End";
 }
 
-void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntimeInfo> &runtime_info) {
-  MS_EXCEPTION_IF_NULL(runtime_info);
-  auto output_size = runtime_info->GetOutputSize();
+void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpDeviceCache> &op_device_cache) {
+  MS_EXCEPTION_IF_NULL(op_device_cache);
+  auto output_size = op_device_cache->GetOutputSize();
   for (size_t i = 0; i < output_size; ++i) {
-    auto output_address = runtime_info->GetOutputDeviceAddress(i);
+    auto output_address = op_device_cache->GetOutputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(output_address);
     auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(node, i);
     if (output_addr_size != output_address->GetSize()) {
@@ -310,15 +309,16 @@ void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntim
   }
 }
 
-bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
+bool MallocForKernelInput(const std::shared_ptr<OpDeviceCache> &op_device_cache,
                           const device::DeviceContext *device_context, const CNodePtr &node) {
-  auto kernel_mod = AnfAlgo::GetKernelMod(node);
-  MS_EXCEPTION_IF_NULL(runtime_info);
+  MS_EXCEPTION_IF_NULL(op_device_cache);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  auto input_size = runtime_info->GetInputSize();
+  auto kernel_mod = AnfAlgo::GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto input_size = op_device_cache->GetInputSize();
   for (size_t i = 0; i < input_size; ++i) {
-    auto input_address = runtime_info->GetInputDeviceAddress(i);
+    auto input_address = op_device_cache->GetInputDeviceAddress(i);
     kernel_mod->set_input_user_data(input_address->user_data().get(), i);
     MS_EXCEPTION_IF_NULL(input_address);
     if (input_address->GetPtr() == nullptr &&
@@ -329,16 +329,16 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
   return true;
 }
 
-bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, const AnfNodePtr &node,
+bool MallocForKernelOutput(const std::shared_ptr<OpDeviceCache> &op_device_cache, const AnfNodePtr &node,
                            const device::DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(runtime_info);
+  MS_EXCEPTION_IF_NULL(op_device_cache);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto output_size = runtime_info->GetOutputSize();
+  auto output_size = op_device_cache->GetOutputSize();
   auto kernel_out_size_list = kernel_mod->GetOutputSizeList();
   if (kernel_out_size_list.size() != output_size) {
     MS_LOG(ERROR) << "Node " << node->fullname_with_scope() << " output num is:" << output_size
@@ -346,7 +346,7 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
     return false;
   }
   for (size_t i = 0; i < output_size; ++i) {
-    auto device_address = runtime_info->GetOutputDeviceAddress(i);
+    auto device_address = op_device_cache->GetOutputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
     kernel_mod->set_output_user_data(device_address->user_data().get(), i);
     // For example, we need to call cudnnGetRNNTrainingReserveSize to get real output size in LstmGpuKernelMod!
@@ -372,12 +372,12 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
   return true;
 }
 
-kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info) {
-  MS_EXCEPTION_IF_NULL(runtime_info);
-  auto input_size = runtime_info->GetInputSize();
+kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpDeviceCache> &op_device_cache) {
+  MS_EXCEPTION_IF_NULL(op_device_cache);
+  auto input_size = op_device_cache->GetInputSize();
   kernel::AddressPtrList inputs;
   for (size_t i = 0; i < input_size; ++i) {
-    auto device_address = runtime_info->GetInputDeviceAddress(i);
+    auto device_address = op_device_cache->GetInputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
     (void)inputs.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
@@ -386,13 +386,13 @@ kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeI
   return inputs;
 }
 
-kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
+kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpDeviceCache> &op_device_cache,
                                                     const device::DeviceContext *device_context, const CNodePtr &kernel,
                                                     bool is_dynamic_shape) {
-  MS_EXCEPTION_IF_NULL(runtime_info);
+  MS_EXCEPTION_IF_NULL(op_device_cache);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  auto workspace_size = runtime_info->GetWorkspaceSize();
+  auto workspace_size = op_device_cache->GetWorkspaceSize();
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
@@ -415,14 +415,14 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
 
   // Set workspace address new size
   for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
-    auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
+    auto device_address = op_device_cache->GetWorkspaceDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
     device_address->SetSize(workspace_sizes[i]);
   }
 
   kernel::AddressPtrList workspaces;
   for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
-    auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
+    auto device_address = op_device_cache->GetWorkspaceDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
@@ -447,23 +447,23 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
   return workspaces;
 }
 
-kernel::AddressPtrList CreateKernelWorkspaceAddressDynamic(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
+kernel::AddressPtrList CreateKernelWorkspaceAddressDynamic(const std::shared_ptr<OpDeviceCache> &op_device_cache,
                                                            const device::DeviceContext *device_context,
                                                            const CNodePtr &kernel) {
-  MS_EXCEPTION_IF_NULL(runtime_info);
+  MS_EXCEPTION_IF_NULL(op_device_cache);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-  if (workspace_sizes.size() != runtime_info->GetWorkspaceSize()) {
+  if (workspace_sizes.size() != op_device_cache->GetWorkspaceSize()) {
     MS_LOG(EXCEPTION) << "Check workspace size failed, kernel_mode workspace num " << workspace_sizes.size()
-                      << " kernel_info workspace num " << runtime_info->GetWorkspaceSize();
+                      << " kernel_info workspace num " << op_device_cache->GetWorkspaceSize();
   }
 
   kernel::AddressPtrList workspaces;
   for (size_t i = 0; i < workspace_sizes.size(); ++i) {
-    auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
+    auto device_address = op_device_cache->GetWorkspaceDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
@@ -476,12 +476,12 @@ kernel::AddressPtrList CreateKernelWorkspaceAddressDynamic(const std::shared_ptr
   return workspaces;
 }
 
-kernel::AddressPtrList CreateKernelOutputAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info) {
-  MS_EXCEPTION_IF_NULL(runtime_info);
-  auto output_size = runtime_info->GetOutputSize();
+kernel::AddressPtrList CreateKernelOutputAddress(const std::shared_ptr<OpDeviceCache> &op_device_cache) {
+  MS_EXCEPTION_IF_NULL(op_device_cache);
+  auto output_size = op_device_cache->GetOutputSize();
   kernel::AddressPtrList outputs;
   for (size_t i = 0; i < output_size; ++i) {
-    auto device_address = runtime_info->GetOutputDeviceAddress(i);
+    auto device_address = op_device_cache->GetOutputDeviceAddress(i);
     (void)outputs.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     MS_LOG(DEBUG) << "output[" << i << "]:" << outputs.back()->addr << " size:" << outputs.back()->size;
@@ -533,20 +533,20 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
 
-  // Get device address from OpRuntimeInfo
+  // Get device address from OpDeviceCache
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(INFO) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
                  << AnfAlgo::GetKernelType(node);
     auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
-    auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
-    MS_EXCEPTION_IF_NULL(runtime_info);
+    auto op_device_cache = node->user_data<runtime::OpDeviceCache>();
+    MS_EXCEPTION_IF_NULL(op_device_cache);
 
-    if (!MallocForKernelInput(runtime_info, device_context, node)) {
+    if (!MallocForKernelInput(op_device_cache, device_context, node)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
-    auto inputs = CreateKernelInputAddress(runtime_info);
+    auto inputs = CreateKernelInputAddress(op_device_cache);
 
     InferNodeRealShape(node);
 
@@ -558,12 +558,12 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     UpdateKernelWorkspace(node);
 
     runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
-    auto workspaces = CreateKernelWorkspaceAddressDynamic(runtime_info, device_context, node);
+    auto workspaces = CreateKernelWorkspaceAddressDynamic(op_device_cache, device_context, node);
 
-    if (!MallocForKernelOutput(runtime_info, node, device_context)) {
+    if (!MallocForKernelOutput(op_device_cache, node, device_context)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, node:" << node->fullname_with_scope();
     }
-    auto outputs = CreateKernelOutputAddress(runtime_info);
+    auto outputs = CreateKernelOutputAddress(op_device_cache);
     const size_t stream_id = AnfAlgo::GetStreamId(node);
     if (!device_context->kernel_executor_->LaunchKernel(node, inputs, workspaces, outputs, stream_id)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
@@ -571,7 +571,7 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
 
     if (is_dynamic_shape) {
       kernel::UpdateNodeShape(node);
-      UpdateOutputAddrSize(node, runtime_info);
+      UpdateOutputAddrSize(node, op_device_cache);
     }
   }
   MS_LOG(DEBUG) << "End";
@@ -589,13 +589,13 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     MS_LOG(INFO) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
                  << AnfAlgo::GetKernelType(node);
     auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
-    auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
-    MS_EXCEPTION_IF_NULL(runtime_info);
+    auto op_device_cache = node->user_data<runtime::OpDeviceCache>();
+    MS_EXCEPTION_IF_NULL(op_device_cache);
 
-    if (!MallocForKernelInput(runtime_info, device_context, node)) {
+    if (!MallocForKernelInput(op_device_cache, device_context, node)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
-    auto inputs = CreateKernelInputAddress(runtime_info);
+    auto inputs = CreateKernelInputAddress(op_device_cache);
     if (is_dynamic_shape) {
       InferNodeRealShape(node);
       ResizeNodeInput(node);
@@ -606,12 +606,12 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
 #endif
     }
 
-    auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
+    auto workspaces = CreateKernelWorkspaceAddress(op_device_cache, device_context, node, is_dynamic_shape);
 
-    if (!MallocForKernelOutput(runtime_info, node, device_context)) {
+    if (!MallocForKernelOutput(op_device_cache, node, device_context)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
-    auto outputs = CreateKernelOutputAddress(runtime_info);
+    auto outputs = CreateKernelOutputAddress(op_device_cache);
     const size_t stream_id = AnfAlgo::GetStreamId(node);
     if (!device_context->kernel_executor_->LaunchKernel(node, inputs, workspaces, outputs, stream_id)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
@@ -619,7 +619,7 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
 
     if (is_dynamic_shape) {
       kernel::UpdateNodeShape(node);
-      UpdateOutputAddrSize(node, runtime_info);
+      UpdateOutputAddrSize(node, op_device_cache);
     }
   }
   MS_LOG(DEBUG) << "End";
