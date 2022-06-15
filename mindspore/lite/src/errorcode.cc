@@ -20,7 +20,7 @@
 
 namespace mindspore {
 namespace lite {
-std::string GetErrorInfo(STATUS status) {
+std::string GetErrorInfo(STATUS error_code) {
   std::map<int, std::string> info_map = {{RET_OK, "No error occurs."},
                                          {RET_ERROR, "Common error code."},
                                          {RET_NULL_PTR, "NULL pointer returned."},
@@ -42,7 +42,7 @@ std::string GetErrorInfo(STATUS status) {
                                          {RET_INFER_ERR, "Failed to infer shape."},
                                          {RET_INFER_INVALID, "Invalid infer shape before runtime."},
                                          {RET_INPUT_PARAM_INVALID, "Invalid input param by user."}};
-  return info_map.find(status) == info_map.end() ? "Unknown error" : info_map[status];
+  return info_map.find(error_code) == info_map.end() ? "Unknown error" : info_map[error_code];
 }
 }  // namespace lite
 }  // namespace mindspore

@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_TENSOR_H_
 #define MINDSPORE_LITE_SRC_TENSOR_H_
 
-#include <math.h>
+#include <cmath>
 #include <memory>
 #include <vector>
 #include <string>
@@ -33,7 +33,7 @@
 
 namespace mindspore {
 namespace lite {
-#define STATIC_ALLOCATION -271964
+#define STATIC_ALLOCATION (-271964)
 #define RUNTIME_REFCOUNT 0x9999
 #define IS_STATIC_ALLOCATOR(allocator) ((allocator != nullptr) && (allocator->RefCount(nullptr) == STATIC_ALLOCATION))
 #define IS_RUNTIME_ALLOCATOR(allocator) ((allocator != nullptr) && (allocator->RefCount(nullptr) == RUNTIME_REFCOUNT))
@@ -133,8 +133,8 @@ class Tensor {
       return;
     }
     if (allocator_ != nullptr) {
-      allocator_->IncRefCount(data, 1);
-      allocator_->DecRefCount(this->data_, 1);
+      (void)allocator_->IncRefCount(data, 1);
+      (void)allocator_->DecRefCount(this->data_, 1);
     }
     this->data_ = data;
     this->own_data_ = true;
@@ -206,8 +206,8 @@ class Tensor {
     if (data == nullptr) {
       return RET_ERROR;
     }
-    int length = ElementsNum();
-    for (int i = 0; i < length; i++) {
+    size_t length = static_cast<size_t>(ElementsNum());
+    for (size_t i = 0; i < length; i++) {
       data[i] *= cast_scale;
     }
     scale_ *= scale;

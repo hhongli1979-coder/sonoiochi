@@ -257,8 +257,8 @@ STATUS TensorList::Decode(const int *data) {
 
 bool TensorList::IsConst() const { return this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR; }
 
-TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, AllocatorPtr allocator) {
-  auto *result = new TensorList;
+TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, const AllocatorPtr allocator) {
+  auto *result = new (std::nothrow) TensorList;
   if (result == nullptr) {
     MS_LOG(ERROR) << "New tensor failed";
     return nullptr;
@@ -273,8 +273,8 @@ TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, Al
   result->set_tensor_name(src.tensor_name() + "_duplicate");
   auto src_tensor_dtype = src.tensors_data_type_;
   std::vector<std::vector<int> > tensor_shape{};
-  std::transform(src.tensors_.begin(), src.tensors_.end(), std::back_inserter(tensor_shape),
-                 [](const Tensor *tensor_item) { return tensor_item->shape(); });
+  (void)std::transform(src.tensors_.begin(), src.tensors_.end(), std::back_inserter(tensor_shape),
+                       [](const Tensor *tensor_item) { return tensor_item->shape(); });
 
   for (LiteQuantParam quant : src.quant_params()) {
     result->AddQuantParam(quant);
@@ -283,11 +283,15 @@ TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, Al
   if (result->shape().empty()) {
     return result;
   }
-  result->MallocTensorListData(src_tensor_dtype, tensor_shape);
+  auto ret = result->MallocTensorListData(src_tensor_dtype, tensor_shape);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Malloc data for tensor list failed.";
+    return nullptr;
+  }
   if (copy_data) {
     for (size_t i = 1; i < src.tensors_.size(); ++i) {
       auto src_tensor = src.tensors_;
-      auto ret = Tensor::CopyTensorData(*(src.tensors_[i]), result->tensors_[i]);
+      ret = Tensor::CopyTensorData(*(src.tensors_[i]), result->tensors_[i]);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "CopyTensorData error";
         delete result;
