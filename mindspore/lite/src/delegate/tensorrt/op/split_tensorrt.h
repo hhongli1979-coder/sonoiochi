@@ -26,17 +26,7 @@ class SplitTensorRT : public TensorRTOp {
   SplitTensorRT(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors, const std::string &name,
                 const schema::QuantType &quant_type)
-      : TensorRTOp(primitive, in_tensors, out_tensors, name, quant_type) {
-    auto split_op = primitive->value_as_Split();
-    axis_ = split_op->axis();
-    axis_ = axis_ < 0 ? axis_ + in_tensors_[0].Shape().size() : axis_;
-
-    output_num_ = split_op->output_num();
-
-    auto size_splits_ptr = split_op->size_splits();
-    size_splits_.resize(size_splits_ptr->size());
-    std::copy(size_splits_ptr->begin(), size_splits_ptr->end(), size_splits_.begin());
-  }
+      : TensorRTOp(primitive, in_tensors, out_tensors, name, quant_type) {}
 
   ~SplitTensorRT() override = default;
 
@@ -46,6 +36,7 @@ class SplitTensorRT : public TensorRTOp {
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
 
  private:
+  int ParseParams();
   int64_t axis_;
   int64_t output_num_;
   std::vector<int64_t> size_splits_;

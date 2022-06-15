@@ -23,4 +23,7 @@ void Sigmoid(const T *input1, T *output, int element_cnt, cudaStream_t stream);
 template <typename T>
 void Gelu(const T *input1, T *output, int element_cnt, cudaStream_t stream);
 
+template <typename T>
+void CalSwish(size_t size, const T *input, T *output, cudaStream_t cuda_stream);
+
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_CDUA_IMPL_ACTIVATION_H_

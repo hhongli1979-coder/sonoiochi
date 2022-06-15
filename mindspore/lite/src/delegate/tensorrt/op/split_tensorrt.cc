@@ -15,6 +15,7 @@
  */
 
 #include <numeric>
+#include <algorithm>
 #include "src/delegate/tensorrt/op/split_tensorrt.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
 
@@ -26,20 +27,26 @@ int SplitTensorRT::IsSupport(const mindspore::schema::Primitive *primitive,
     MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
     return RET_ERROR;
   }
-  if (in_tensors.size() != 1) {
+  if (in_tensors.size() != 1 && in_tensors.size() != INPUT_SIZE2) {
     MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
     return RET_ERROR;
   }
+  int ret = ParseParams();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << op_name_ << " parse params failed.";
+    return ret;
+  }
+
+  axis_ = axis_ < 0 ? axis_ + in_tensors_[0].Shape().size() : axis_;
 
   if (out_tensors.size() < 1 || out_tensors.size() != output_num_) {
     MS_LOG(ERROR) << "Unsupported output tensor size, size is " << out_tensors.size();
     return RET_ERROR;
   }
   if (axis_ < 0 || axis_ >= in_tensors_[0].Shape().size()) {
-    MS_LOG(ERROR) << "invalid axis: " << op_name_;
+    MS_LOG(ERROR) << "invalid axis : " << axis_;
     return RET_ERROR;
   }
-
   int split_sum = std::accumulate(size_splits_.begin(), size_splits_.end(), 0);
   int split_sum_expect = in_tensors_[0].Shape()[axis_];
 
@@ -59,12 +66,6 @@ int SplitTensorRT::IsSupport(const mindspore::schema::Primitive *primitive,
 }
 
 int SplitTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
-  auto split_op = this->GetPrimitive()->value_as_Split();
-  if (split_op == nullptr) {
-    MS_LOG(ERROR) << "convert StridedSlice failed: " << op_name_;
-    return RET_ERROR;
-  }
-
   ITensorHelper split_input;
   int ret = PreprocessInputs2SameDim(network, tensorrt_in_tensors_[0], &split_input);
   if (ret != RET_OK || split_input.trt_tensor_ == nullptr) {
@@ -91,11 +92,69 @@ int SplitTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     }
 
     nvinfer1::ITensor *out_tensor = slice_layer->getOutput(0);
+    if (type_ == schema::PrimitiveType_Unstack) {
+      auto shuffer_layer = network->addShuffle(*out_tensor);
+      auto shuffer_dims_opt = SqueezeDims(out_tensor->getDimensions(), axis_);
+      if (!shuffer_dims_opt) {
+        MS_LOG(ERROR) << "SqueezeDims failed.";
+        return RET_ERROR;
+      }
+      shuffer_layer->setReshapeDimensions(shuffer_dims_opt.value());
+      out_tensor = shuffer_layer->getOutput(0);
+    }
     out_tensor->setName((op_name_ + "_" + std::to_string(i)).c_str());
     this->AddInnerOutTensors(ITensorHelper{out_tensor, split_input.format_, split_input.same_format_});
   }
   this->layer_ = slice_layer;
   return RET_OK;
 }
+int SplitTensorRT::ParseParams() {
+  switch (type_) {
+    case schema::PrimitiveType_Split: {
+      auto split_op = op_primitive_->value_as_Split();
+      CHECK_NULL_RETURN(split_op);
+      axis_ = split_op->axis();
+      output_num_ = split_op->output_num();
+      auto size_splits_ptr = split_op->size_splits();
+      if (size_splits_ptr != nullptr) {
+        size_splits_.resize(size_splits_ptr->size());
+        std::copy(size_splits_ptr->begin(), size_splits_ptr->end(), size_splits_.begin());
+      } else if (in_tensors_.size() == INPUT_SIZE2 && in_tensors_[1].Data() != nullptr &&
+                 in_tensors_[1].DataType() == DataType::kNumberTypeInt32) {
+        size_splits_.resize(in_tensors_[1].ElementNum());
+        auto split_out_ptr = static_cast<const int *>(in_tensors_[1].Data().get());
+        for (int i = 0; i < in_tensors_[1].ElementNum(); i++) {
+          size_splits_[i] = split_out_ptr[i];
+        }
+      } else {
+        MS_LOG(ERROR) << op_name_ << " has invalid input size and size_splits: " << in_tensors_.size();
+        return RET_ERROR;
+      }
+      break;
+    }
+    case schema::PrimitiveType_Unstack: {
+      auto unstack_op = op_primitive_->value_as_Unstack();
+      CHECK_NULL_RETURN(unstack_op);
+      axis_ = unstack_op->axis();
+      output_num_ = out_tensors_.size();
+      break;
+    }
+    default: {
+      MS_LOG(ERROR) << op_name_ << " has invalid type for split";
+      return RET_ERROR;
+    }
+  }
+  if (size_splits_.empty()) {
+    if (output_num_ == 0 || in_tensors_[0].Shape().at(axis_) % output_num_ != 0) {
+      MS_LOG(ERROR) << "axis dim can not be split into same subdim";
+      return RET_ERROR;
+    }
+    int split_width = in_tensors_[0].Shape().at(axis_) / output_num_;
+    size_splits_.resize(output_num_);
+    std::fill(size_splits_.begin(), size_splits_.end(), split_width);
+  }
+  return RET_OK;
+}
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Split, SplitTensorRT)
+REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Unstack, SplitTensorRT)
 }  // namespace mindspore::lite
