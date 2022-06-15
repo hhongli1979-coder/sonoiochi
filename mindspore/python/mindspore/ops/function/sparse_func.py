@@ -104,19 +104,22 @@ def dense_to_sparse_csr(tensor):
     return CSRTensor(indptr, indices, values, tensor.shape)
 
 
-def sparse_concat(axis, sp_input, expand_nonconcat_dim=True):
+def sparse_concat(axis, sp_input, expand_nonconcat_dim=False):
   """
   concatenates the input SparseTensor(COO format) along the specified dimension. demo API now
 
   Args:
         expand_nonconcat_dim (bool): If true, allow the expansion in the non-concat dimensions.
-        this args paramter reserved, temporarily unavailable now. Default: True.
+        this args paramter reserved, temporarily unavailable now. If you set True, not work now.
+        Default: False.
 
   Inputs:
       - **axis** (Tensor/Scalar) - A 1-D Tensor or Scalar, decide the dimension to concatenation along.
       The value must be in rang [-rank, rank), where rank is the number of dimensions in each input
       SparseTensor. Support int32, int64.
       - **sp_input** (COO Sparse Tensor) - the list of SparseTensor which need to concatenates.
+      for COO Sparse Tensor input. indices dtype only support int32, values dtype support float32, 
+      int8, int16, int32, int64, uint8, uint16, uint16, uint32, uint64
 
   Outputs:
     - **output** (COO sparse tensor) - the result of concatenates the input SparseTensor along the
