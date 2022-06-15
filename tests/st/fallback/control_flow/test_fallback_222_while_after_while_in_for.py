@@ -49,7 +49,11 @@ def test_while_after_while_in_for_numpy():
     assert res == -6
 
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_while_after_while_in_for_numpy_2():
     """
     Feature: JIT Fallback
@@ -61,7 +65,7 @@ def test_while_after_while_in_for_numpy_2():
         x = np.array([-1])
         y = np.array([-2]) + x
         z = [Tensor([2]), Tensor([4]), Tensor([6])]
-        output = 0
+        output = Tensor([0])
         for index in range(2):
             while Tensor(x * y) < z[index]:
                 x = y - x
