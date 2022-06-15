@@ -70,9 +70,7 @@ void RuntimeModel::InitStream(const std::shared_ptr<DavinciModel> &davinci_model
   MS_LOG(INFO) << "Total stream num " << davinci_model->GetStreamNum();
   for (uint32_t i = 0; i < davinci_model->GetStreamNum(); ++i) {
     rtStream_t stream = nullptr;
-    uint32_t flag = (force_copy_streams.find(i) != force_copy_streams.end())
-                      ? (RT_STREAM_PERSISTENT | RT_STREAM_FORCE_COPY)
-                      : (RT_STREAM_PERSISTENT);
+    uint32_t flag = RT_STREAM_PERSISTENT | RT_STREAM_FORCE_COPY;
 
     rtError_t rt_ret = rtStreamCreateWithFlags(&stream, davinci_model->GetPriority(), flag);
     if (rt_ret != RT_ERROR_NONE) {

@@ -31,6 +31,8 @@ rtError_t rtEventElapsedTime(float *time, rtEvent_t start, rtEvent_t end) { retu
 
 rtError_t rtMalloc(void **devPtr, uint64_t size, rtMemType_t type) { return RT_ERROR_NONE; }
 
+rtError_t rtMallocHost(void **devPtr, uint64_t size) { return RT_ERROR_NONE; }
+
 rtError_t rtMemcpy(void *dst, uint64_t destMax, const void *src, uint64_t count, rtMemcpyKind_t kind) {
   return RT_ERROR_NONE;
 }
@@ -188,8 +190,8 @@ RTS_API rtError_t rtLabelCreateEx(rtLabel_t *label, rtStream_t stream) { return 
 RTS_API rtError_t rtLabelCreateExV2(rtLabel_t *lbl, rtModel_t mdl, rtStream_t stm) { return RT_ERROR_NONE; }
 
 RTS_API rtError_t rtCpuKernelLaunchWithFlag(const void *soName, const void *kernelName, uint32_t blockDim,
-                                              const rtArgsEx_t *argsInfo, rtSmDesc_t *smDesc, rtStream_t stm,
-                                              uint32_t flags) {
+                                            const rtArgsEx_t *argsInfo, rtSmDesc_t *smDesc, rtStream_t stm,
+                                            uint32_t flags) {
   return RT_ERROR_NONE;
 }
 
@@ -204,7 +206,7 @@ RTS_API rtError_t rtProfilerTraceEx(uint64_t id, uint64_t modelId, uint16_t tagI
 }
 
 RTS_API rtError_t rtKernelLaunchWithFlag(const void *stubFunc, uint32_t blockDim, rtArgsEx_t *argsInfo,
-                                           rtSmDesc_t *smDesc, rtStream_t stm, uint32_t flags) {
+                                         rtSmDesc_t *smDesc, rtStream_t stm, uint32_t flags) {
   return RT_ERROR_NONE;
 }
 
@@ -214,8 +216,7 @@ RTS_API rtError_t rtProfRegisterCtrlCallback(uint32_t moduleId, rtProfCtrlHandle
 
 RTS_API rtError_t rtGetRtCapability(rtFeatureType_t, int32_t, int64_t *) { return RT_ERROR_NONE; }
 
-RTS_API rtError_t rtKernelLaunchWithHandle(void *hdl, const uint64_t tilingKey, uint32_t blockDim,
-                                           rtArgsEx_t *argsInfo, rtSmDesc_t *smDesc, rtStream_t stm,
-                                           const void *kernelInfo) {
+RTS_API rtError_t rtKernelLaunchWithHandle(void *hdl, const uint64_t tilingKey, uint32_t blockDim, rtArgsEx_t *argsInfo,
+                                           rtSmDesc_t *smDesc, rtStream_t stm, const void *kernelInfo) {
   return RT_ERROR_NONE;
 }
