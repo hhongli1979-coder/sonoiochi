@@ -59,6 +59,7 @@ static const std::map<std::string, BroadcastOpType> kBroadcastArithmetricTypeMap
   {"AbsGrad", BROADCAST_TYPE_ABSGRAD},
   {"Div", BROADCAST_TYPE_DIV},
   {"DivNoNan", BROADCAST_TYPE_DIVNONAN},
+  {"MulNoNan", BROADCAST_TYPE_MULNONAN},
   {"Mod", BROADCAST_TYPE_MOD},
   {"FloorMod", BROADCAST_TYPE_FLOORMOD},
   {"Atan2", BROADCAST_TYPE_ATAN2},

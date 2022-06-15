@@ -120,8 +120,9 @@ class BroadcastComplexOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   void GetOpType(const CNodePtr &kernel_node) {
     std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     static std::map<std::string, BroadcastOpType> kBroadcastArithmetricTypeMap = {
-      {"RealDiv", BROADCAST_TYPE_REALDIV}, {"Mul", BROADCAST_TYPE_MUL}, {"Sub", BROADCAST_TYPE_SUB},
-      {"Add", BROADCAST_TYPE_ADD},         {"Div", BROADCAST_TYPE_DIV}, {"Complex", BROADCAST_TYPE_COMPLEX}};
+      {"RealDiv", BROADCAST_TYPE_REALDIV},  {"Mul", BROADCAST_TYPE_MUL}, {"Sub", BROADCAST_TYPE_SUB},
+      {"Add", BROADCAST_TYPE_ADD},          {"Div", BROADCAST_TYPE_DIV}, {"Complex", BROADCAST_TYPE_COMPLEX},
+      {"MulNoNan", BROADCAST_TYPE_MULNONAN}};
 
     auto iter = kBroadcastArithmetricTypeMap.find(kernel_name);
     if (iter != kBroadcastArithmetricTypeMap.end()) {
@@ -129,9 +130,8 @@ class BroadcastComplexOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       return;
     }
 
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", only support these types: RealDiv, Mul, Sub, Add, Div or Complex currently, but got "
-                      << kernel_name;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", only support these types: "
+                      << "RealDiv, Mul, Sub, Add, Div, MulNoNan or Complex currently, but got " << kernel_name;
   }
 
   BroadcastOpType op_type_;
