@@ -20,8 +20,9 @@ from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.dtype import tensor, dtype_to_pytype
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
 from .. import signature as sig
+
 
 
 class ScalarCast(PrimitiveWithInfer):
@@ -668,3 +669,63 @@ class ScaleGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize ScaleGrad"""
+
+
+class BatchToSpace(Primitive):
+    r"""
+    Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
+
+    This operation will divide batch dimension N into blocks with block_size, the output tensor's N dimension
+    is the corresponding number of blocks after division. The output tensor's H, W dimension is product of
+    original H, W dimension and block_size with given amount to crop from dimension, respectively.
+
+    Args:
+        block_size (int): The block size of division, has the value not less than 2.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor. It must be a 4-D tensor, dimension 0 must be divisible by
+          product of `block_shape`. The data type is float16 or float32.
+        - **crops** (Union[list(int), tuple(int)]): The crop value for H and W dimension, containing 2 subtraction lists.
+          Each list contains 2 integers.
+          All values must be not less than 0. crops[i] specifies the crop values for the spatial dimension i, which
+          corresponds to the input dimension i+2. It is required that
+
+          :math:`input\_shape[i+2]*block\_size >= crops[i][0]+crops[i][1]`
+
+    Outputs:
+        Tensor, the output tensor with the same type as input. Assume input shape is (n, c, h, w) with block_size
+        and crops. The output shape will be (n', c', h', w'), where
+
+        :math:`n' = n//(block\_size*block\_size)`
+
+        :math:`c' = c`
+
+        :math:`h' = h*block\_size-crops[0][0]-crops[0][1]`
+
+        :math:`w' = w*block\_size-crops[1][0]-crops[1][1]`
+
+    Raises:
+        TypeError: If `block_size` or element of `crops` is not an int.
+        TypeError: If `crops` is neither list nor tuple.
+        ValueError: If `block_size` is less than 2.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> block_size = 2
+        >>> crops = [[0, 0], [0, 0]]
+        >>> dynamic_batch_to_space = ops.DynamicBatchToSpace(block_size)
+        >>> input_x = Tensor(np.array([[[[1]]], [[[2]]], [[[3]]], [[[4]]]]), mindspore.float32)
+        >>> output = dynamic_batch_to_space(input_x, crops)
+        >>> print(output)
+        [[[[1.  2.]
+           [3.  4.]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, block_size):
+        """Initialize BatchToSpace"""
+        validator.check_value_type('block_size', block_size, [int], self.name)
+        validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
+        self.block_size = block_size
