@@ -1211,6 +1211,9 @@ class OnnxExporter {
                             std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeConv2DTranspose(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                   std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportMergeSigmoidCrossEntropyWithLogits(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                               std::map<AnfNodePtr, std::string> *node_map_ptr, 
+                                               onnx::GraphProto *graph_proto);
 
   void ExportOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &return_arg,
                     std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
@@ -1525,6 +1528,9 @@ void OnnxExporter::ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodeP
       case OP_MERGE_CONV2D_TRANSPOSE:
         ExportMergeConv2DTranspose(func_graph, cnode, node_map_ptr, graph_proto);
         break;
+      case OP_MERGE_SIGMOID_CROSSENTROPYWITHLOGITS:
+         ExportMergeSigmoidCrossEntropyWithLogits(func_graph, cnode, node_map_ptr, graph_proto);
+         break;
       default:
         ExportCNode(func_graph, cnode, node_map_ptr, graph_proto);
         break;
@@ -2031,6 +2037,27 @@ void OnnxExporter::ExportPrimCast(const FuncGraphPtr &, const CNodePtr &node,
   } else {
     MS_LOG(EXCEPTION) << "Need to convert MindSpore Cast input(1) to ONNX Cast to attribute.";
   }
+}
+
+
+void OnnxExporter::ExportMergeSigmoidCrossEntropyWithLogits(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto) {
+  auto SigmoidCrossEntropyWithLogitsNode = dyn_cast<CNode>(node->input(kOneNum));
+  auto input_logits = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto input_labels = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
+
+  auto input_logits_softmax = node->input(kTwoNum)
+  auto node_name = GenerateUniqueName();
+  onnx::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_op_type("Sigmoid");
+  node_proto->add_input(input_logits);
+  node_proto->add_input(input_labels);
+  
+  auto onnx_type = GetOutputType(SigmoidCrossEntropyWithLogitsNode->input(kOneNum));
+  auto input_shape = dyn_cast<abstract::Shape>(SigmoidCrossEntropyWithLogitsNode->input(kOneNum)->Shape())->shape();
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  AddMeanVarianceNormalizationOp(input_logits, input_logits, onnx_type, graph_proto);
 }
 
 void OnnxExporter::ExportPrimPReLU(const FuncGraphPtr &, const CNodePtr &node,
