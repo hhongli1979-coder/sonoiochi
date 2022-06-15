@@ -264,6 +264,7 @@ from .nn_func import (
     smooth_l1_loss,
     cross_entropy,
     grid_sample,
+    max_pool2d,
 )
 from .linalg_func import (
     svd,

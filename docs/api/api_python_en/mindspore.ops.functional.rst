@@ -50,6 +50,7 @@ Neural Network
     mindspore.ops.deformable_conv2d
     mindspore.ops.interpolate
     mindspore.ops.kl_div
+    mindspore.ops.max_pool2d
     mindspore.ops.pad
     mindspore.ops.pdist
 

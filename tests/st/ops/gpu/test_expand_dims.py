@@ -19,6 +19,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore.ops.functional import vmap
 from mindspore.ops.operations import _inner_ops as inner
 
 
@@ -139,3 +140,29 @@ def test_net_float64():
     net = Net()
     output = net(Tensor(x))
     assert np.all(output.asnumpy() == np.expand_dims(x, -1))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_expand_dims_vmap():
+    """
+    Feature: test expanddims op.
+    Description: vmap test.
+    Expectation: consistent with the assertion.
+    """
+    context.set_context(device_target="CPU")
+    def expand_dims(x, axis):
+        return P.ExpandDims()(x, axis)
+
+    # once vmap
+    x1 = Tensor(np.array([[2, 2], [2, 2]]))
+    vmap_expand_dims = vmap(expand_dims, in_axes=(-1, None))
+    outputs = vmap_expand_dims(x1, 0)
+    assert outputs.asnumpy().shape == (2, 1, 2)
+
+    # twice vmap
+    x2 = Tensor(np.arange(1 * 2 * 3 * 4).reshape(1, 2, 3, 4))
+    vmap_expand_dims = vmap(vmap(expand_dims, in_axes=(-1, None)), in_axes=(-1, None))
+    outputs = vmap_expand_dims(x2, 0)
+    assert outputs.asnumpy().shape == (4, 3, 1, 1, 2)

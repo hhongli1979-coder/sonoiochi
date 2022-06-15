@@ -17,10 +17,13 @@ from functools import reduce
 import numpy as np
 import pytest
 
+import mindspore
 import mindspore.context as context
 import mindspore.nn as nn
+import mindspore.ops as ops
 import mindspore.ops.operations as P
 from mindspore import Tensor
+from mindspore.ops.functional import vmap
 
 
 class Net_Pool(nn.Cell):
@@ -256,3 +259,52 @@ def test_max_pool3d_5():
                                   [141, 142, 143, 143],
                                   [141, 142, 143, 143]]]]]))
     assert (output_ms.asnumpy() == expert_result).all()
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_max_pool2d_vmap():
+    """
+    Feature: test maxpool op.
+    Description: vmap test -- P.MaxPoolWithArgmax.
+    Expectation: consistent with the assertion.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    def max_pool(x):
+        return P.MaxPoolWithArgmax(kernel_size=2, strides=1, pad_mode="valid", data_format="NCHW")(x)
+
+    # once vmap
+    x1 = Tensor(np.arange(1 * 2 * 3 * 4).reshape(1, 1, 2, 3, 4), mindspore.float32)
+    vmap_max_pool = vmap(max_pool, in_axes=-1)
+    outputs, indices1 = vmap_max_pool(x1)
+    assert outputs.asnumpy().shape == (4, 1, 1, 1, 2)
+    assert indices1.asnumpy().shape == (4, 1, 1, 1, 2)
+
+    # twice vmap
+    x2 = Tensor(np.arange(1 * 2 * 3 * 4).reshape(1, 1, 1, 2, 3, 4), mindspore.float32)
+    vmap_max_pool = vmap(vmap(max_pool, in_axes=0), in_axes=0)
+    outputs, indices2 = vmap_max_pool(x2)
+    assert outputs.asnumpy().shape == (1, 1, 1, 2, 2, 3)
+    assert indices2.asnumpy().shape == (1, 1, 1, 2, 2, 3)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_max_pool2d_func():
+    """
+    Feature: test maxpool op.
+    Description: functional test.
+    Expectation: consistent with the assertion.
+    """
+    context.set_context(device_target="GPU")
+    x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
+    outputs, indices = ops.max_pool2d(x, pad_mode="VALID", kernel_size=2, stride=1, return_indices=True)
+    assert outputs.asnumpy().shape == (1, 3, 2, 3)
+    assert indices.asnumpy().shape == (1, 3, 2, 3)
+
+    context.set_context(device_target="CPU")
+    x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
+    outputs = ops.max_pool2d(x, pad_mode="VALID", kernel_size=2, stride=1, return_indices=False)
+    assert outputs.asnumpy().shape == (1, 3, 2, 3)
