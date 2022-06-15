@@ -24,6 +24,10 @@ int HashtableLoopupInferShape(const TensorC *const *inputs, size_t inputs_size, 
     return check_ret;
   }
 
+  if (inputs_size <= 2 || outputs_size <= 1) {
+    return NNACL_BUFFER_OVERFLOW;
+  }
+
   const TensorC *input = inputs[0];
   const TensorC *values = inputs[2];
   TensorC *output = outputs[0];

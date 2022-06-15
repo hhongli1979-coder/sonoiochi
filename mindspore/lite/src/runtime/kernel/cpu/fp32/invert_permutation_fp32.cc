@@ -44,6 +44,13 @@ int InvertPermutationCPUKernel::ReSize() {
     MS_LOG(ERROR) << "InvertPermutation input must be one-dimensional.";
     return RET_ERROR;
   }
+  auto input_ptr = reinterpret_cast<int32_t *>(in_tensors_.front()->data());
+  for (int i = 0; i < in_tensors_[kInputIndex]->ElementsNum(); i++) {
+    if (input_ptr[i] >= in_tensors_[0]->ElementsNum()) {
+      MS_LOG(ERROR) << "The value out of range: " << in_tensors_[kInputIndex]->ElementsNum();
+      return RET_ERROR;
+    }
+  }
   return RET_OK;
 }
 
