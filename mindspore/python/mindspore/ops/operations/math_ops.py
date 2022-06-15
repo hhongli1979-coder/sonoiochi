@@ -6087,3 +6087,43 @@ class Cholesky(Primitive):
         """Initialize Cholesky"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
         validator.check_value_type('upper', upper, [bool], self.name)
+
+class MatrixSolveLs(Primitive):
+    r"""
+    Solves one or more linear least-squares problems
+
+    Args:
+        fast (bool): If true, the solution is computed by solving the mormal equations using Cholesky decomposition. 
+                     Default: True.
+
+    Inputs:
+        - **matrix** (Tensor) - matrix is a tensor. 
+        - **rhs** (Tensor) - rhs is a Tensor. 
+        - **l2_regularizer** (Tensor) - l2_regularizer is a tensor of type float64. It is a scalar tensor.
+
+    Outputs:
+        Tensor, the same data type as the matrix.
+
+    Raises:
+        TypeError: If `matrix`, `rhs` or `l2_regularizer` is not tensor.
+        TypeError: If either of `matrix` and `rhs` is not float32, float64, complex64 or complex128.
+        TypeError: If `l2_regularizer` is not float64.
+        TypeError: If `fast` is not bool.
+        ValueError: If dimensions of `matrix` or `rhs` is less than 2.
+        ValueError: If shape of `matrix` dose not match the shape of `rhs`.
+
+    Supported Platforms:
+        ``Ascend``, ``CPU``
+
+    Examples:
+        >>> matrix_solve_ls = ops.MatrixSolveLs(fast=True)
+        >>> a = np.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]])
+        >>> b = np.array([4, 2, 4, 2])
+        >>> output = matrix_solve_ls(Tensor(a, mindspore.float32), Tensor(b, mindspore.float32), Tensor(0.0, mindspore.float64))
+        >>> print(output)
+        [1.33333333, -0.66666667,  2.66666667, -1.33333333]
+    """
+    @prim_attr_register
+    def __init__(self, fast = True):
+        """Initialize MatrixSolveLs"""
+        self.add_prim_attr("cust_aicpu", self.name)
