@@ -128,6 +128,7 @@ int ReverseCPUKernel::DoReverse(int task_id) {
     return RET_OK;
   }
   int offset = task_id * thread_sz_stride_;
+  // pointer access out of bounds
   if ((offset + thread_sz_stride_) > data_size_) {
     MS_LOG(ERROR) << "buffer overflow error.";
     return NNACL_BUFFER_OVERFLOW;

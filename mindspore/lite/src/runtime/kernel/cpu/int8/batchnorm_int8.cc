@@ -87,7 +87,7 @@ int BatchnormInt8CPUKernel::InitConstTensor() {
   auto s_out = output->quant_params().front().scale;
 
   if (batchnorm_param_->channel_ > variance->ElementsNum()) {
-    MS_LOG(ERROR) << "buffer overflow error.";
+    MS_LOG(ERROR) << "Buffer overflow error.";
     return RET_ERROR;
   }
   for (int i = 0; i < batchnorm_param_->channel_; ++i) {

@@ -110,6 +110,15 @@ int ReduceInt8CPUKernel::Prepare() {
   Match4DReducePattern();
   if (!this->in_tensors_[0]->shape().empty()) {
     this->valid_shape_ = true;
+    // check axis [-rank(x), rank(x))
+    auto shape_size = in_tensors_.at(kInputIndex)->shape().size();
+    for (auto i = 0; i < num_axes_; i++) {
+      if (axes_[i] >= static_cast<int>(shape_size) || axes_[i] < -(static_cast<int>(shape_size))) {
+        MS_LOG(ERROR) << "Reduce axis should be in [" << -(static_cast<int>(shape_size)) << ", " << shape_size
+                      << ") but got" << axes_[i];
+        return RET_ERROR;
+      }
+    }
     ret = CalculateQuantArgs();
     if (ret != RET_OK) {
       return ret;

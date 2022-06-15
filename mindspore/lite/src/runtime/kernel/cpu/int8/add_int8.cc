@@ -250,7 +250,10 @@ int QuantizedAddCPUKernel::Run() {
   input0_data_ = static_cast<int8_t *>(in_tensors_.at(0)->data());
   input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->data());
   output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->data());
-
+  if (input0_data_ == nullptr || input1_data_ == nullptr) {
+    MS_LOG(ERROR) << "Input data nullptr.";
+    return RET_ERROR;
+  }
   auto ret = ParallelLaunch(this->ms_context_, AddInt8Run, this, thread_count_);
 
   return ret;
