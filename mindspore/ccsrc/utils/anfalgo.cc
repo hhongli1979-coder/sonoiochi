@@ -246,6 +246,54 @@ KernelWithIndex AnfAlgo::VisitKernel(const AnfNodePtr &anf_node, size_t index) {
   return AnfUtils::VisitKernel(anf_node, index);
 }
 
+void AnfAlgo::VisitKernelWithConsiderDepend(const AnfNodePtr &anf_node, std::vector<KernelWithIndex> *real_inputs,
+                                            int64_t index) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  if (!anf_node->isa<CNode>() || AnfUtils::IsCustomActorNode(anf_node)) {
+    return;
+  } else {
+    auto cnode = anf_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto input0 = cnode->input(0);
+    MS_EXCEPTION_IF_NULL(input0);
+    if (IsPrimitive(input0, prim::kPrimMakeTuple)) {
+      if (GetInputTensorNum(cnode) == 0) {
+        return;
+      }
+      if (index == -1) {
+        for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+          VisitKernelWithConsiderDepend(cnode->input(i), real_inputs, -1);
+        }
+      } else {
+        auto node = cnode->input(LongToSize(index) + IntToSize(1));
+        MS_EXCEPTION_IF_NULL(node);
+        VisitKernelWithConsiderDepend(node, real_inputs, -1);
+      }
+    } else if (IsPrimitive(input0, prim::kPrimTupleGetItem)) {
+      if (cnode->inputs().size() != kTupleGetItemInputSize) {
+        MS_LOG(EXCEPTION) << "The node tuple_get_item must have 2 inputs!";
+      }
+      auto input2 = cnode->input(kInputNodeOutputIndexInTupleGetItem);
+      MS_EXCEPTION_IF_NULL(input2);
+      auto value_node = input2->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_node);
+      auto item_idx = GetValue<int64_t>(value_node->value());
+      VisitKernelWithConsiderDepend(cnode->input(kRealInputNodeIndexInTupleGetItem), real_inputs, item_idx);
+    } else if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
+      VisitKernelWithConsiderDepend(cnode->input(kUpdateStateRealInput), real_inputs, -1);
+    } else if (IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
+      VisitKernelWithConsiderDepend(cnode->input(kRealInputIndexInDepend), real_inputs, -1);
+    } else if (IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
+      for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+        VisitKernelWithConsiderDepend(cnode->input(i), real_inputs, -1);
+      }
+    } else {
+      real_inputs->emplace_back(std::make_pair(anf_node, index));
+      return;
+    }
+  }
+}
+
 KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, size_t index, bool skip_nop_node,
                                                    const std::vector<PrimitivePtr> &return_types,
                                                    abstract::AbstractBasePtr *abstract) {
