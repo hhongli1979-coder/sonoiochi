@@ -18,7 +18,17 @@
 
 namespace mindspore {
 namespace kernel {
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
 namespace {
+// complex64
+MS_REG_GPU_KERNEL_ONE(Reshape, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+                      FlattenFwdGpuKernelMod, Complex<double>)
+
+// complex128
+MS_REG_GPU_KERNEL_ONE(Reshape, KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+                      FlattenFwdGpuKernelMod, Complex<float>)
+
 // float64
 MS_REG_GPU_KERNEL_ONE(Flatten, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
                       FlattenFwdGpuKernelMod, double)
@@ -117,6 +127,18 @@ MS_REG_GPU_KERNEL_ONE(ExpandDims, KernelAttr().AddInputAttr(kNumberTypeBool).Add
 
 // dynamic kernel:
 namespace {
+// complex64
+MS_REG_GPU_KERNEL_TWO(
+  Reshape,
+  KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex64),
+  FlattenFwdGpuKernelMod, Complex<double>, int64_t)
+
+// complex128
+MS_REG_GPU_KERNEL_TWO(
+  Reshape,
+  KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex128),
+  FlattenFwdGpuKernelMod, Complex<float>, int64_t)
+
 // float64
 MS_REG_GPU_KERNEL_TWO(
   Reshape,
