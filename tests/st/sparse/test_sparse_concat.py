@@ -1,9 +1,11 @@
+import os
+import pytest
 import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import tensor, COOTensor
 from mindspore.ops import functional as F
-import mindspore\.common.dtype as mstype
+import mindspore.common.dtype as mstype
 
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
@@ -24,11 +26,11 @@ def judge_result_correct(result, expect):
     indices_result = result.indices.asnumpy()
     assert indices_result.dtype == expect[0].asnumpy().dtype
     assert indices_result.shape == expect[0].asnumpy().shape
-    assert np.allclose(indices_result.dtype, expect[0].asnumpy())
-    values_result = result.indices.asnumpy()
+    assert np.allclose(indices_result, expect[0].asnumpy())
+    values_result = result.values.asnumpy()
     assert values_result.dtype == expect[1].asnumpy().dtype
     assert values_result.shape == expect[1].asnumpy().shape
-    assert np.allclose(values_result.dtype, expect[1].asnumpy())
+    assert np.allclose(values_result, expect[1].asnumpy())
     assert np.allclose(result.shape, expect[2])
 
 
@@ -36,11 +38,11 @@ def sparse_concat_int(i_type, v_type):
     indices0 = Tensor([[0, 1], [1, 2]], dtype=i_type)
     values0 = Tensor([1, 2], dtype=v_type)
     shape0 = (3, 4)
-    input0 = COOTensor(indics0, values0, shape0)
+    input0 = COOTensor(indices0, values0, shape0)
     indices1 = Tensor([[0, 0], [1, 1]], dtype=i_type)
     values1 = Tensor([3, 4], dtype=v_type)
     shape1 = (3, 4)
-    input1 = COOTensor(indics0, values0, shape0)
+    input1 = COOTensor(indices1, values1, shape1)
     forward_net = SparseConcatNet()
     axis = 1
     #net run
@@ -58,7 +60,7 @@ def sparse_concat_int(i_type, v_type):
     indices0 = Tensor([[0, 1], [0, 2]], dtype=i_type)
     values0 = Tensor([1, 2], dtype=v_type)
     shape0 = (3, 4)
-    input0 = COOTensor(indics0, values0, shape0)
+    input0 = COOTensor(indices0, values0, shape0)
     indices1 = Tensor([[0, 1], [0, 2]], dtype=i_type)
     values1 = Tensor([3, 4], dtype=v_type)
     shape1 = (3, 4)
@@ -67,7 +69,7 @@ def sparse_concat_int(i_type, v_type):
     axis = 1
     #net run
     forward_output = forward_net(axis, (indices0, values0, shape0, indices1, values1, shape1), 2)
-    expect_forward_output_indices = Tensor([[0, 1], [0, 4], [0, 5] [0, 6]], dtype=i_type)
+    expect_forward_output_indices = Tensor([[0, 1], [0, 2], [0, 5] [0, 6]], dtype=i_type)
     expect_forward_output_values = Tensor([1, 2, 3, 4], dtype=v_type)
     expect_forward_output_shape = (3, 8)
     expect_forward_output = (expect_forward_output_indices, expect_forward_output_values, expect_forward_output_shape)
@@ -77,20 +79,20 @@ def sparse_concat_int(i_type, v_type):
     indices0 = Tensor([[0, 1], [0, 2]], dtype=i_type)
     values0 = Tensor([1, 2], dtype=v_type)
     shape0 = (3, 4)
-    input0 = COOTensor(indics0, values0, shape0)
+    input0 = COOTensor(indices0, values0, shape0)
     indices1 = Tensor([[0, 1], [0, 2]], dtype=i_type)
     values1 = Tensor([3, 4], dtype=v_type)
     shape1 = (3, 4)
-    input1 = COOTensor(indics1, values1, shape1)
+    input1 = COOTensor(indices1, values1, shape1)
     indices2 = Tensor([[1, 1], [1, 2], [1, 3]], dtype=i_type)
     values2 = Tensor([5, 6, 7], dtype=v_type)
     shape2 = (3, 4)
-    input2 = COOTensor(indics2, values2, shape2)
+    input2 = COOTensor(indices2, values2, shape2)
     forward_net = SparseConcatNet()
     axis = 1
     #net run
     forward_output = forward_net(axis, (indices0, values0, shape0, indices1, values1, shape1, indices2, values2, shape2), 3)
-    expect_forward_output_indices = Tensor([[0, 1], [0, 4], [0, 5] [0, 6], [1, 9], [1, 10], [1, 11]], dtype=i_type)
+    expect_forward_output_indices = Tensor([[0, 1], [0, 2], [0, 5] [0, 6], [1, 9], [1, 10], [1, 11]], dtype=i_type)
     expect_forward_output_values = Tensor([1, 2, 3, 4, 5, 6, 7], dtype=v_type)
     expect_forward_output_shape = (3, 12)
     expect_forward_output = (expect_forward_output_indices, expect_forward_output_values, expect_forward_output_shape)
@@ -100,19 +102,19 @@ def sparse_concat_int(i_type, v_type):
     indices0 = Tensor([[0, 1], [0, 2]], dtype=i_type)
     values0 = Tensor([1, 2], dtype=v_type)
     shape0 = (3, 4)
-    input0 = COOTensor(indics0, values0, shape0)
+    input0 = COOTensor(indices0, values0, shape0)
     indices1 = Tensor([[0, 1], [0, 2]], dtype=i_type)
     values1 = Tensor([3, 4], dtype=v_type)
     shape1 = (3, 4)
-    input1 = COOTensor(indics1, values1, shape1)
+    input1 = COOTensor(indices1, values1, shape1)
     indices2 = Tensor([[1, 1], [1, 2], [1, 3]], dtype=i_type)
     values2 = Tensor([5, 6, 7], dtype=v_type)
     shape2 = (3, 4)
-    input2 = COOTensor(indics2, values2, shape2)
+    input2 = COOTensor(indices2, values2, shape2)
     forward_net = SparseConcatNet()
     axis = 1
     #net run
-    forward_output = forward_net(axis, (indices0, values0, shape0, indices1, values1, shape1, indices2, values2, shape2), 3)
+    forward_output = forward_net(axis, (indices2, values2, shape2, indices1, values1, shape1, indices0, values0, shape0), 3)
     expect_forward_output_indices = Tensor([[0, 5], [0, 6], [0, 9] [0, 10], [1, 1], [1, 2], [1, 3]], dtype=i_type)
     expect_forward_output_values = Tensor([3, 4, 1, 2, 5, 6, 7], dtype=v_type)
     expect_forward_output_shape = (3, 12)
