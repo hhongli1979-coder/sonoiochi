@@ -175,6 +175,20 @@ class Tensor(Tensor_):
 
     @staticmethod
     def _set_default_dtype(input_data, dtype):
+        """Set default dtype for tensor."""
+        if isinstance(input_data, np.ndarray):
+            if input_data.dtype == np.float64:
+                logger.warning("When initializing a Tensor with numpy.ndarray, if the incoming numpy.ndarray is of "
+                               "type numpy.float64, the Tensor type will be specified as mindspore.float32 instead "
+                               "of mindspore.float64. If you want to specify the type of Tensor, please use the "
+                               "input parameter dtype of Tensor to specify.")
+                return mstype.float32
+            if input_data.dtype == np.int64:
+                logger.warning("When initializing a Tensor with numpy.ndarray, if the incoming numpy.ndarray is of "
+                               "type numpy.int64, the Tensor type will be specified as mindspore.int32 instead "
+                               "of mindspore.int64. If you want to specify the type of Tensor, please use the "
+                               "input parameter dtype of Tensor to specify.")
+                return mstype.int32
         if isinstance(input_data, (float, list, tuple)):
             if np.array(input_data).dtype == np.float64:
                 return mstype.float32

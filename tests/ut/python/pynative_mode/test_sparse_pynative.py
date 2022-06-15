@@ -74,7 +74,7 @@ def test_sparse_tensor_attr():
             x = COOTensor(indices, values, self.dense_shape)
             return x.values, x.indices, x.shape
 
-    indices = Tensor([[0, 1], [1, 2]])
-    values = Tensor([1, 2], dtype=ms.float32)
+    indices = Tensor([[0, 1], [1, 2]], dtype=ms.int32)
+    values = Tensor([1, 2], dtype=ms.int32)
     SparseTensorGetAttr()(indices, values)
     GradWrap(SparseTensorGetAttr())(indices, values)
