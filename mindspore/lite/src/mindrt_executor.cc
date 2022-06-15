@@ -19,7 +19,6 @@
 #include "src/lite_mindrt.h"
 #include "include/errorcode.h"
 #include "src/common/tensor_util.h"
-#include "nnacl/base/cast_base.h"
 
 namespace mindspore::lite {
 int MindrtExecutor::PrepareInputData(const std::vector<kernel::LiteKernel *> &kernels,
@@ -128,44 +127,6 @@ int MindrtExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, co
   }
 
   return RET_OK;
-}
-
-void MindrtExecutor::TransferGraphOutput() {
-  for (auto tensor_map : *output_tensor_map_) {
-    auto dst_tensor = tensor_map.second;
-    auto src_tensor = tensor_map.first;
-    dst_tensor->set_shape(src_tensor->shape());
-    /* dst tensor free in FreeOutputTensor */
-
-    if (src_tensor->data_type() == kNumberTypeFloat16) {
-      dst_tensor->MallocData();
-      Fp16ToFloat32(reinterpret_cast<uint16_t *>(src_tensor->MutableData()),
-                    reinterpret_cast<float *>(dst_tensor->data()), dst_tensor->ElementsNum());
-    } else {
-      dst_tensor->set_data(src_tensor->data());
-      src_tensor->set_data(nullptr);
-    }
-    src_tensor->DecRefCount();
-  }
-  return;
-}
-
-void MindrtExecutor::FreeOutputTensor() {
-  for (auto tensor_map : *output_tensor_map_) {
-    auto src_tensor = tensor_map.first;
-    auto dst_tensor = tensor_map.second;
-    if (dst_tensor->allocator() != nullptr) {
-      dst_tensor->FreeData();
-    } else {
-      if (dst_tensor->data_type() == src_tensor->data_type()) {
-        /* user set graph-output-tensor from outside */
-        src_tensor->set_data(dst_tensor->data());
-        src_tensor->set_own_data(false);
-        src_tensor->set_allocator(nullptr);
-      }
-    }
-  }
-  return;
 }
 
 int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,

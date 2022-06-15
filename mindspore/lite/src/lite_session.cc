@@ -606,16 +606,16 @@ int LiteSession::CompileGraph(Model *model) {
     return RET_OK;
   }
 
-#ifdef ENABLE_MINDRT
   ret = IsolateOutputTensor();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Isolate output tensor failed.";
     is_running_.store(false);
     return ret;
   }
+#ifdef ENABLE_MINDRT
   executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
 #else
-  executor_ = new (std::nothrow) Executor();
+  executor_ = new (std::nothrow) Executor(&graph_output_map_);
 #endif
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "New Executor failed";

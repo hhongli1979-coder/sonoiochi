@@ -41,6 +41,7 @@ fi
 
 if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" || $backend == "arm32_fp16" ]]; then
     sh $cur_path/scripts/run_benchmark_arm32.sh -r $release_path -m $models_path -d $device_id -e $backend -p $fail_not_return
+    sh $cur_path/scripts/run_benchmark_arm32.sh -r $release_path -m $models_path -d $device_id -e $backend -p $fail_not_return
     arm32_status=$?
     if [[ $arm32_status -ne 0 ]]; then
       echo "Run arm32 failed"
@@ -102,14 +103,14 @@ if [[ $backend == "all" || $backend == "x86_asan" ]]; then
     fi
 fi
 
-if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
-    sh $cur_path/scripts/nnie/run_converter_nnie.sh -r $release_path -m $models_path -d $device_id -e $backend
-    hi3516_status=$?
-    if [[ $hi3516_status -ne 0 ]]; then
-      echo "Run nnie hi3516 failed"
-      exit 1
-    fi
-fi
+#if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
+#    sh $cur_path/scripts/nnie/run_converter_nnie.sh -r $release_path -m $models_path -d $device_id -e $backend
+#    hi3516_status=$?
+#    if [[ $hi3516_status -ne 0 ]]; then
+#      echo "Run nnie hi3516 failed"
+#      exit 1
+#    fi
+#fi
 
 if [[ $backend == "all" || $backend == "arm64_cpu_cropping" ]]; then
     sh $cur_path/scripts/run_benchmark_cropping_size.sh -r $release_path -m $models_path -d $device_id -e $backend
