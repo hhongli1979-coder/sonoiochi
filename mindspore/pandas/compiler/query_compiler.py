@@ -1065,7 +1065,7 @@ class QueryCompiler:
     def all(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
         fold_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
-        frame = input_dataframe.backend_frame.fold(fold_func)
+        frame = input_dataframe.backend_frame.fold(fold_func, axis=axis)
         if level == None or isinstance(input_dataframe, mpd.Series):
             return mpd.Series(data=frame)
         return mpd.DataFrame(data=frame)
@@ -1079,7 +1079,7 @@ class QueryCompiler:
             return result
         else:
             fold_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            frame = input_dataframe.backend_frame.fold(fold_func)
+            frame = input_dataframe.backend_frame.fold(func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame) and level is not None:
                 return mpd.DataFrame(data=frame)
             return mpd.Series(data=frame)
@@ -1310,13 +1310,17 @@ class QueryCompiler:
     @classmethod
     def astype(cls, df, dtype, copy, errors):
         func = ff.astype(dtype=dtype, copy=copy, errors=errors)
-        if dtype == 'category':
-            shape = df.shape
+        if isinstance(df, mpd.Series):
             frame = df.backend_frame.fold(func, axis=0)
-            frame = frame.repartition(shape)
+            return mpd.Series(frame)
         else:
-            frame = df.backend_frame.map(func)
-        return mpd.DataFrame(frame)
+            if dtype == 'category':
+                shape = df.shape
+                frame = df.backend_frame.fold(func, axis=0)
+                frame = frame.repartition(shape)
+            else:
+                frame = df.backend_frame.map(func)
+            return mpd.DataFrame(frame)
 
     @classmethod
     def setitem(cls, input_dataframe, axis, key, value):
