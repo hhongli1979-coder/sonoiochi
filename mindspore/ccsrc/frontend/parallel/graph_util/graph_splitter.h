@@ -261,6 +261,12 @@ class ParameterServerMode : public DistributedExecutionMode {
   void PostBuildDistributedGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) override;
 
  private:
+  // Check the parameters set by user is valid for Parameter Server training mode.
+  bool CheckPSModeConsistence();
+
+  // Check init_in_server flag is valid.
+  bool CheckInitInServerValid();
+
   // Process optimizers split to the parameter server.
   void ProcessForSplitOptimizer();
 

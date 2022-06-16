@@ -312,6 +312,11 @@ std::map<size_t, size_t> GetRealIndexToSeg(const std::vector<size_t> &split_segm
 
 void ParameterServerMode::PreBuildDistributedGraph() {
   MS_LOG(INFO) << "Start pre-building distribtued graph in Parameter Server mode.";
+
+  if (!CheckPSModeConsistence()) {
+    MS_LOG(EXCEPTION) << "Checking Parameter Server mode consistence failed.";
+  }
+
   MS_EXCEPTION_IF_NULL(node_labels_);
   ProcessForSplitOptimizer();
   MS_LOG(INFO) << "End pre-building distribtued graph in Parameter Server mode.";
@@ -438,6 +443,40 @@ void ParameterServerMode::PostBuildDistributedGraph(const FusedInterProcessOpPai
     (void)func_graph_->manager()->Replace(fused_send_node, new_make_tuple_node);
   }
   MS_LOG(INFO) << "End post-building distribtued graph in Parameter Server mode.";
+}
+
+bool ParameterServerMode::CheckPSModeConsistence() { return CheckInitInServerValid(); }
+
+bool ParameterServerMode::CheckInitInServerValid() {
+  // Only worker node needs to check init_in_server flag validation.
+  if (role_ != distributed::kEnvRoleOfWorker) {
+    return true;
+  }
+
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  auto parameters = func_graph_->parameters();
+  for (const auto &parameter : parameters) {
+    if (!parameter->isa<Parameter>()) {
+      continue;
+    }
+    auto parameter_node = parameter->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter_node);
+    auto param_info_ptr = parameter_node->param_info();
+
+    // Only embedding_table supports to be initialized in server for now.
+    std::string server_param_name = "embedding_table";
+    const std::string &param_name = parameter_node->fullname_with_scope();
+    if (param_info_ptr != nullptr && param_info_ptr->init_in_server()) {
+      auto users = func_graph_->manager()->node_users()[parameter_node];
+      bool worker_has_user =
+        std::any_of(users.begin(), users.end(), [](const auto &node) { return AnfUtils::IsRealKernel(node.first); });
+      if (worker_has_user && param_name.find(server_param_name) == std::string::npos) {
+        MS_LOG(ERROR) << "Parameter " << param_name << " should not be set init_in_server.";
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 void ParameterServerMode::ProcessForSplitOptimizer() {
