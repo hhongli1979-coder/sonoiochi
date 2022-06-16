@@ -23,30 +23,38 @@ namespace mindspore {
 namespace device {
 namespace gpu {
 void GPUDeviceManager::InitDevice() {
+  MS_LOG(ERROR) << "Start SetDevice ====== ";
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SetDevice(SizeToInt(cur_dev_id_)), "Failed to set current device id");
   if (dev_alive_) {
     return;
   }
+  MS_LOG(ERROR) << "End SetDevice ====== ";
   CHECK_OP_RET_WITH_EXCEPT(CreateStream(&default_stream_), "Failed to create CUDA stream.");
+  MS_LOG(ERROR) << "End CreateStream ====== ";
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreate(&cudnn_handle_), "Failed to create cuDNN handle");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetStream(cudnn_handle_, reinterpret_cast<cudaStream_t>(default_stream())),
                                       "Failed to set stream for cuDNN handle.");
+  MS_LOG(ERROR) << "End cudnn_handle_ ====== ";
   CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(cublasCreate(&cublas_handle_), "Failed to create cuBLAS handle.");
   CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(
     cublasSetStream(cublas_handle_, reinterpret_cast<cudaStream_t>(default_stream())),
     "Failed to set stream for cuBLAS handle.");
+  MS_LOG(ERROR) << "End cublas_handle_ ====== ";
   CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(cusolverDnCreate(&cusolver_dn_handle_),
                                          "Failed to create cusolver dn handle.");
   CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
     cusolverDnSetStream(cusolver_dn_handle_, reinterpret_cast<cudaStream_t>(default_stream())),
     "Failed to set stream for cusolver dn handle");
+  MS_LOG(ERROR) << "End cusolver_dn_handle_ ====== ";
   // Create cusparse handle.
   CHECK_CUSPARSE_RET_WITH_EXCEPT(cusparseCreate(&cusparse_handle_), "Failed to create sparse handle.");
   CHECK_CUSPARSE_RET_WITH_EXCEPT(cusparseSetStream(cusparse_handle_, reinterpret_cast<cudaStream_t>(default_stream())),
                                  "Failed to set stream for cusparse handle");
+  MS_LOG(ERROR) << "End cusparse_handle_ ====== ";
 
   CHECK_OP_RET_WITH_EXCEPT(GPUMemoryAllocator::GetInstance().Init(), "Failed to Init gpu memory allocator")
   dev_alive_ = true;
+  MS_LOG(ERROR) << "End Init ====== ";
 }
 
 void GPUDeviceManager::ReleaseDevice() {
