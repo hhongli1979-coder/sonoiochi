@@ -2771,6 +2771,12 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32)),
                         Tensor(np.arange(-0.9, 0.9, 0.05).reshape((2, 3, 3, 2)).astype(np.float32))],
         'desc_bprop': [Tensor(np.arange(-0.9, 0.9, 0.05).reshape((2, 2, 3, 3)).astype(np.float32))]}),
+    ('AdaptiveMaxPool3d', {
+        'block': P.AdaptiveMaxPool3d(),
+        'desc_inputs': [Tensor(np.random.rand(2, 4, 5, 6), mstype.float32),
+                        Tensor(np.array([2, 2, 2]), mstype.int32)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [
