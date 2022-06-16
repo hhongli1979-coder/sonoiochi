@@ -2350,6 +2350,8 @@ def batch_to_space_nd(input_x, block_shape, crops):
         [[[[1.  2.]
            [3.  4.]]]]
     """
+    if isinstance(block_shape, Tensor):
+        return P.BatchToSpaceNDV2()(input_x, block_shape, crops)
     return P.BatchToSpaceND(block_shape, crops)(input_x)
 
 

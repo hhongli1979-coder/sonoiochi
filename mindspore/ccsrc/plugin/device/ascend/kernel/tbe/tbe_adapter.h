@@ -60,6 +60,7 @@ const std::map<std::string, std::string> opTypeAdapter = {{"ReLUV2", "ReluV2"},
                                                           {"HSwishGrad", "HardSwishGrad"},
                                                           {"CeLU", "CeluV2"},
                                                           {"ArgminV2", "ArgMin"},
+                                                          {"BatchToSpaceNDV2", "BatchToSpaceND"},
                                                           {"IndexAdd", "InplaceIndexAdd"}};
 
 enum FusionDataType { kFusionNormal = 0, kFusionAddN, kFusionReLUGradV2, kFusionAdd };
