@@ -1079,7 +1079,7 @@ class QueryCompiler:
             return result
         else:
             fold_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            frame = input_dataframe.backend_frame.fold(func=fold_func, axis=axis)
+            frame = input_dataframe.backend_frame.fold(fold_func=fold_func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame) and level is not None:
                 return mpd.DataFrame(data=frame)
             return mpd.Series(data=frame)
