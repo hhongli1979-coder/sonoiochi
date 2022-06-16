@@ -17,10 +17,6 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_SET_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_SET_H_
 
-#ifdef WITH_BACKEND
-#define ENABLE_RPC_ACTOR
-#endif
-
 #include <vector>
 #include <string>
 #include <memory>
