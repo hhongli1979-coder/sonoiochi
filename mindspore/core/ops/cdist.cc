@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr CdistInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  std::cout << "CdistInferShape" << std::endl;
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -43,17 +44,20 @@ abstract::ShapePtr CdistInferShape(const PrimitivePtr &primitive, const std::vec
   auto out_shape = x_shape;
   out_shape.pop_back();
   out_shape.push_back(dim_R);
+  std::cout << "CdistInferShapeOver" << std::endl;
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr CdistInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  std::cout << "CdistInferType" << std::endl;
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypePtr> valid_types = {kFloat32, kFloat16};
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat16, kFloat64};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("input_x", input_args[0]->BuildType());
   (void)types.emplace("input_y", input_args[1]->BuildType());
+  std::cout << "CdistInferTypeOver" << std::endl;
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
 }
 }  // namespace
@@ -67,11 +71,13 @@ void Cdist::set_p(const float p) { (void)this->AddAttr(kP, api::MakeValue(p)); }
 MIND_API_OPERATOR_IMPL(Cdist, BaseOperator);
 AbstractBasePtr CdistInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
+  std::cout << "CdistInfer" << std::endl;
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   auto infer_type = CdistInferType(primitive, input_args);
   auto infer_shape = CdistInferShape(primitive, input_args);
+  std::cout << "CdistInferOver" << std::endl;
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Cdist, prim::kPrimCdist, CdistInfer, nullptr, true);

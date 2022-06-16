@@ -15,6 +15,7 @@
 
 import numpy as np
 import pytest
+import torch
 import mindspore.nn as nn
 import mindspore.context as context
 from mindspore import Tensor
@@ -29,13 +30,29 @@ class CdistNet(nn.Cell):
     def construct(self, x1, x2):
         return self.Cdist(x1, x2)
 
+class CdistGradNet(nn.Cell):
+    def __init__(self, p=2.0):
+        super(CdistGradNet, self).__init__()
+        self.CdistGrad = P.CdistGrad(p=p)
+
+    def construct(self, grad, x1, x2, y):
+        return self.CdistGrad(grad, x1, x2, y)
+
 
 def cdist_graph(x1, x2, p):
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    print("cdist_graph")
     net = CdistNet(p)
     output_ms = net(x1, x2)
     return output_ms
 
+
+def cdist_grad_graph(x1, x2, p):
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    print("cdist_graph")
+    net = CdistNet(p)
+    output_ms = net(x1, x2)
+    return output_ms
 
 def cdist_pynative(x1, x2, p):
     context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
@@ -44,73 +61,125 @@ def cdist_pynative(x1, x2, p):
     return output_ms
 
 
+
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+# # @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
+# @pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
+# def test_cdist_zero(dtype, eps):
+#     """
+#     Feature: Cdist gpu kernel
+#     Description: test the Cdist p = 0.0.
+#     Expectation: the output matches numpy
+#     """
+#     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(dtype))
+#     x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(dtype))
+#     p = 0.0
+#     output = cdist_graph(x1, x2, p = p)
+#     if dtype == np.float16 : 
+#       x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+#       x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(np.float32))
+#     expect = torch.cdist(torch.tensor(x1.asnumpy()), torch.tensor(x2.asnumpy()), p = p)
+#     print(output)
+#     print(expect)
+#     assert (np.abs(output.asnumpy() - expect.numpy()) < eps).all()
+
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
-def test_Cdist_normal(dtype, eps):
+@pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3)])
+# @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
+# @pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
+def test_cdist_one(dtype, eps):
     """
     Feature: Cdist gpu kernel
-    Description: test the Cdist p = 2.0.
+    Description: test the Cdist p = 1.0.
     Expectation: the output matches numpy
     """
-    x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
-    x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist_graph(x1, x2, 8)
-    expect = np.array([[[2.1810155, 2.1810155], [1.0905077, 1.0905077]]]).astype(np.float32)
+    x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(dtype))
+    x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(dtype))
+    p = 1.0
+    output = cdist_graph(x1, x2, p = p)
+    if dtype == np.float16 : 
+      x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+      x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(np.float32))
+    expect = torch.cdist(torch.tensor(x1.asnumpy()), torch.tensor(x2.asnumpy()), p = p)
     print(output)
-    assert (output.asnumpy() == expect).all()
+    print(expect)
+    assert (np.abs(output.asnumpy() - expect.numpy()) < eps).all()
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
-def test_pdist_zero(dtype, eps):
-    """
-    Feature: Pdist gpu kernel
-    Description: test the Pdist p = 0.0.
-    Expectation: the output matches numpy
-    """
-    x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
-    x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist_graph(x1, x2, 0.)
-    expect = np.array([[[2.0, 2.0], [2.0, 2.0]]]).astype(np.float32)
-    print(output)
-    assert (output.asnumpy() == expect).all()
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+# # @pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3)])
+# @pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
+# def test_cdist_two(dtype, eps):
+#     """
+#     Feature: Cdist gpu kernel
+#     Description: test the Cdist p = 2.0.
+#     Expectation: the output matches numpy
+#     """
+#     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(dtype))
+#     x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(dtype))
+#     p = 2.0
+#     output = cdist_graph(x1, x2, p = p)
+#     if dtype == np.float16 : 
+#       x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+#       x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(np.float32))
+#     expect = torch.cdist(torch.tensor(x1.asnumpy()), torch.tensor(x2.asnumpy()), p = p)
+#     print(output)
+#     print(expect)
+#     assert (np.abs(output.asnumpy() - expect.numpy()) < eps).all()
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
-def test_pdist_one(dtype, eps):
-    """
-    Feature: Pdist gpu kernel
-    Description: test the Pdist p = inf.
-    Expectation: the output matches numpy
-    """
-    x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
-    x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist_graph(x1, x2, 1.)
-    expect = np.array([[[4.0, 4.0], [2.0, 2.0]]]).astype(np.float32)
-    print(output)
-    assert (output.asnumpy() == expect).all()
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+# # @pytest.mark.parametrize('dtype, eps', [(np.float32, 1.0e-6)])
+# # @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
+# @pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
+# def test_cdist_p(dtype, eps):
+#     """
+#     Feature: Cdist gpu kernel
+#     Description: test the Cdist p = 9.0.
+#     Expectation: the output matches numpy
+#     """
+#     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(dtype))
+#     x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(dtype))
+#     p = 9.0
+#     output = cdist_graph(x1, x2, p = p)
+#     if dtype == np.float16 : 
+#       x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+#       x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(np.float32))
+#     expect = torch.cdist(torch.tensor(x1.asnumpy()), torch.tensor(x2.asnumpy()), p = p)
+#     print(output)
+#     print(expect)
+#     assert (np.abs(output.asnumpy() - expect.numpy()) < eps).all()
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
-def test_pdist_inf(dtype, eps):
-    """
-    Feature: Pdist gpu kernel
-    Description: test the Pdist p = inf.
-    Expectation: the output matches numpy
-    """
-    x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
-    x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist_graph(x1, x2, float('inf'))
-    expect = np.array([[[2., 2.], [1., 1.]]]).astype(np.float32)
-    print(output)
-    assert (output.asnumpy() == expect).all()
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+# @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
+# # @pytest.mark.parametrize('dtype, eps', [(np.float16, 1.0e-3), (np.float32, 1.0e-6), (np.float64, 1.0e-6)])
+# def test_cdist_inf(dtype):
+#     """
+#     Feature: Cdist gpu kernel
+#     Description: test the Cdist p = inf.
+#     Expectation: the output matches numpy
+#     """
+#     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(dtype))
+#     x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(dtype))
+#     p = float('inf')
+#     output = cdist_graph(x1, x2, p = p)
+#     if dtype == np.float16 : 
+#       x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+#       x2 = Tensor(np.array([[[3.0, 3.0], [4.0, 4.0]]]).astype(np.float32))
+#     expect = torch.cdist(torch.tensor(x1.asnumpy()), torch.tensor(x2.asnumpy()), p = p)
+#     print(output)
+#     print(expect)
+#     assert (output.asnumpy() == expect.numpy()).all()
+

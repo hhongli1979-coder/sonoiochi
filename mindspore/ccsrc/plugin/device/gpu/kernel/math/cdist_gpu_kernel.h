@@ -39,10 +39,12 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *cuda_stream) override {
+    std::cout << "Launch" << std::endl;
     if (is_null_input_) {
       return true;
     }
     cuda_stream_ = cuda_stream;
+    std::cout << "LaunchOver" << std::endl;
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
@@ -54,25 +56,15 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
 
  protected:
   void ResetResource() noexcept {
+    std::cout << "ResetResource" << std::endl;
     is_null_input_ = false;
-    batch_ = 0;
-    r0_ = 0;
-    r1_ = 0;
-    m_ = 0;
-    p_ = 0;
-    x_size_ = 0;
-    y_size_ = 0;
+    batch_ = 1;
+    x_row_ = 0;
+    y_row_ = 0;
+    x_col_ = 0;
     input_size_list_.clear();
     output_size_list_.clear();
-  }
-
-  void InitSizeLists() {
-    size_t x_size = x_size_ * unit_size_;
-    size_t y_size = y_size_ * unit_size_;
-    size_t out_size = out_size_ * unit_size_;
-    input_size_list_.push_back(x_size);
-    input_size_list_.push_back(y_size);
-    output_size_list_.push_back(out_size);
+    std::cout << "ResetResourceOver" << std::endl;
   }
 
   std::vector<KernelAttr> GetOpSupport() override;
@@ -87,24 +79,15 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   int64_t batch_;
-  int64_t r0_;
-  int64_t m_;
-  int64_t r1_;
+  int64_t x_row_;
+  int64_t x_col_;
+  int64_t y_row_;
   double p_ = 2;
-  size_t x_size_;
-  size_t y_size_;
-  size_t out_size_;
-  size_t thread_num_;
-  void *in_data0_;
-  void *in_data1_;
-  void *out_data_;
-
   size_t unit_size_{1};
-  size_t input_elements_;
+  size_t out_elements_;
   CdistFunc kernel_func_{};
   bool is_null_input_{false};
   void *cuda_stream_{nullptr};
-  std::optional<bool> is_input_dynamic_shape_ = {};
   static std::vector<std::pair<KernelAttr, CdistFunc>> func_list_;
 };
 }  // namespace kernel

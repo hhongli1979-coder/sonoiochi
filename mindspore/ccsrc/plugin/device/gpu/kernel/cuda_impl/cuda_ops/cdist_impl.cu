@@ -21,200 +21,195 @@
 
 //ZERO
 template <typename T>
-__device__ void CdistZeroNormalcompute(const void *in_data0, const void *in_data1, void *out_data, int64_t m, float p) {
-  const T *a = reinterpret_cast<const T *>(in_data0);
-  const T *b = reinterpret_cast<const T *>(in_data1);
-  T *c = reinterpret_cast<T *>(out_data);
+__device__ void CdistZeroNormalcompute(const T *input_x, const T *input_y, T *output, int64_t col, float p) {
   T result = 0;
-  for (int64_t i = 0; i < m; i++) {
-    double num_1 = static_cast<double>(a[i]);
-    double num_2 = static_cast<double>(b[i]);
+  for (int64_t i = 0; i < col; i++) {
+    double num_1 = static_cast<double>(input_x[i]);
+    double num_2 = static_cast<double>(input_y[i]);
     auto x = std::abs(num_1-num_2);
     auto tmp = std::ceil(x);
     float result_d = static_cast<float>(tmp);
     result += std::min(std::ceil(result_d), 1.0f);
   }
-  *c = result;
+  *output = result;
 }
 
 template <typename T>
-__global__ void CdistZero(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t,  int64_t r0, int64_t r1,
-                          int64_t m, double p, int64_t batch) {
+__global__ void CdistZero(size_t out_size, T *input_x, T *input_y, T *output, T *out_temp,  int64_t x_row, int64_t y_row,
+                          int64_t col, double p, int64_t batch) {
+  int j=0;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
-    for (int64_t p_i = 0; p_i < r0; p_i++) {
-      auto in_data_tmp1 = in_data1;
-      for (int64_t r_i = 0; r_i < r1; r_i++) {
-        CdistZeroNormalcompute<T>(in_data0, in_data_tmp1, &(out_data_t[r_i]), m, p);
-        in_data_tmp1 = in_data_tmp1 + m;
+    for (int64_t p_i = 0; p_i < x_row; p_i++) {
+      auto in_data_tmp1 = input_y;
+      for (int64_t r_i = 0; r_i < y_row; r_i++) {
+        //printf("CdistZeroNormalcompute");
+        CdistZeroNormalcompute<T>(input_x, in_data_tmp1, &(out_temp[r_i+p_i*y_row]), col, p);
+        printf("--------j=%d-------out_temp[%d]:%lf",j,j,out_temp[j]);
+        j++;
+        in_data_tmp1 = in_data_tmp1 + col;
       }
-      in_data0 = in_data0 + m;
-      out_data_t = out_data_t + r1;
+      input_x = input_x + col;
     }
-    in_data1 = in_data1 + r1 * m;
+    input_y = input_y + y_row * col;
   }
-  int i=0;
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < out_size; pos += blockDim.x * gridDim.x) {
-    out_data[pos] = out_data_t[i];
-    i++;
+    printf("!!!!!!out_temp_pos[%d]:%lf\n",pos,out_temp[pos]);
+    output[pos] = out_temp[pos];
   }
 }
 
 
 //ONE
 template <typename T>
-__device__ void CdistOneNormalcompute(const void *in_data0, const void *in_data1, void *out_data, int64_t m, float p) {
-  const T *a = reinterpret_cast<const T *>(in_data0);
-  const T *b = reinterpret_cast<const T *>(in_data1);
-  T *c = reinterpret_cast<T *>(out_data);
+__device__ void CdistOneNormalcompute(const T *input_x, const T *input_y, T *output, int64_t col, float p) {
   T result = 0;
-  for (int64_t i = 0; i < m; i++) {
-    double num_1 = static_cast<double>(a[i]);
-    double num_2 = static_cast<double>(b[i]);
+  for (int64_t i = 0; i < col; i++) {
+    double num_1 = static_cast<double>(input_x[i]);
+    //printf("num1:%lf",num_1);
+    double num_2 = static_cast<double>(input_y[i]);
+    //printf("num2:%lf",num_2);
     T x = std::abs(num_1-num_2);
     result += x;
+    //printf("---num_1=%lf---num_2=%lf---x=%lf---result:%lf\n", num_1, num_2, x, result);
   }
-  *c = result;
+  //printf("\n");
+  *output = result;
 }
 
 template <typename T>
-__global__ void CdistOne(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t,  int64_t r0, int64_t r1,
-                          int64_t m, double p, int64_t batch) {
+__global__ void CdistOne(size_t out_size, T *input_x, T *input_y, T *output, T *out_temp,  int64_t x_row, int64_t y_row,
+                          int64_t col, double p, int64_t batch) {
+  int j=0;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
-    for (int64_t p_i = 0; p_i < r0; p_i++) {
-      auto in_data_tmp1 = in_data1;
-      for (int64_t r_i = 0; r_i < r1; r_i++) {
-        CdistOneNormalcompute<T>(in_data0, in_data_tmp1, &(out_data_t[r_i]), m, p);
-        in_data_tmp1 = in_data_tmp1 + m;
+    for (int64_t p_i = 0; p_i < x_row; p_i++) {
+      auto in_data_tmp1 = input_y;
+      for (int64_t r_i = 0; r_i < y_row; r_i++) {
+        CdistOneNormalcompute<T>(input_x, in_data_tmp1, &(out_temp[r_i+p_i*y_row]), col, p);
+        printf("--------j=%d-------out_temp[%d]:%lf",j,j,out_temp[j]);
+        j++;
+        in_data_tmp1 = in_data_tmp1 + col;
       }
-      in_data0 = in_data0 + m;
-      out_data_t = out_data_t + r1;
+      input_x = input_x + col;
     }
-    in_data1 = in_data1 + r1 * m;
+    input_y = input_y + y_row * col;
   }
-  int i=0;
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < out_size; pos += blockDim.x * gridDim.x) {
-    out_data[pos] = out_data_t[i];
-    i++;
+    printf("!!!!!!out_temp_pos[%d]:%lf\n",pos,out_temp[pos]);
+    output[pos] = out_temp[pos];
   }
 }
 
 
 //TWO
 template <typename T>
-__device__ void CdistTwoNormalcompute(const void *in_data0, const void *in_data1, void *out_data, int64_t m, float p) {
-  const T *a = reinterpret_cast<const T *>(in_data0);
-  const T *b = reinterpret_cast<const T *>(in_data1);
-  auto *c = reinterpret_cast<T *>(out_data);
+__device__ void CdistTwoNormalcompute(const T *input_x, const T *input_y, T *output, int64_t col, float p) {
   T result = 0;
-  for (int64_t i = 0; i < m; i++) {
-    double num_1 = static_cast<double>(a[i]);
-    double num_2 = static_cast<double>(b[i]);
+  for (int64_t i = 0; i < col; i++) {
+    double num_1 = static_cast<double>(input_x[i]);
+    double num_2 = static_cast<double>(input_y[i]);
     T x = std::abs(num_1-num_2);
     result += x * x;
   }
   double result_d = static_cast<double>(result);
   auto res = std::sqrt(result_d);
-  *c = res;
+  *output = res;
 }
 
 template <typename T>
-__global__ void CdistTwo(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t,  int64_t r0, int64_t r1,
-                          int64_t m, double p, int64_t batch) {
+__global__ void CdistTwo(size_t out_size, T *input_x, T *input_y, T *output, T *out_temp,  int64_t x_row, int64_t y_row,
+                          int64_t col, double p, int64_t batch) {
+  int j=0;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
-    for (int64_t p_i = 0; p_i < r0; p_i++) {
-      auto in_data_tmp1 = in_data1;
-      for (int64_t r_i = 0; r_i < r1; r_i++) {
-        CdistTwoNormalcompute<T>(in_data0, in_data_tmp1, &(out_data_t[r_i]), m, p);
-        in_data_tmp1 = in_data_tmp1 + m;
+    for (int64_t p_i = 0; p_i < x_row; p_i++) {
+      auto in_data_tmp1 = input_y;
+      for (int64_t r_i = 0; r_i < y_row; r_i++) {
+        CdistTwoNormalcompute<T>(input_x, in_data_tmp1, &(out_temp[r_i+p_i*y_row]), col, p);
+        printf("--------j=%d-------out_temp[%d]:%lf",j,j,out_temp[j]);
+        j++;
+        in_data_tmp1 = in_data_tmp1 + col;
       }
-      in_data0 = in_data0 + m;
-      out_data_t = out_data_t + r1;
+      input_x = input_x + col;
     }
-    in_data1 = in_data1 + r1 * m;
+    input_y = input_y + y_row * col;
   }
-  int i=0;
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < out_size; pos += blockDim.x * gridDim.x) {
-    out_data[pos] = out_data_t[i];
-    i++;
+    printf("!!!!!!out_temp_pos[%d]:%lf\n",pos,out_temp[pos]);
+    output[pos] = out_temp[pos];
   }
 }
 
 
 //NORMAL
 template <typename T>
-__device__ void CdistPNormalcompute(const void *in_data0, const void *in_data1, void *out_data, int64_t m, float p) {
-  const T *a = reinterpret_cast<const T *>(in_data0);
-  const T *b = reinterpret_cast<const T *>(in_data1);
-  T *c = reinterpret_cast<T *>(out_data);
+__device__ void CdistPNormalcompute(const T *input_x, const T *input_y, T *output, int64_t col, float p) {
   T result = 0;
-  for (int64_t i = 0; i < m; i++) {
-    double num_1 = static_cast<double>(a[i]);
-    double num_2 = static_cast<double>(b[i]);
+  for (int64_t i = 0; i < col; i++) {
+    double num_1 = static_cast<double>(input_x[i]);
+    double num_2 = static_cast<double>(input_y[i]);
     T x = std::abs(num_1-num_2);
     result += std::pow(x, p);
   }
   double result_d = static_cast<double>(result);
-  *c = std::pow(result_d, 1.0 / p);
+  *output = std::pow(result_d, 1.0 / p);
 }
 
 template <typename T>
-__global__ void CdistP(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t,  int64_t r0, int64_t r1,
-                          int64_t m, double p, int64_t batch) {
+__global__ void CdistP(size_t out_size, T *input_x, T *input_y, T *output, T *out_temp,  int64_t x_row, int64_t y_row,
+                          int64_t col, double p, int64_t batch) {
+  int j=0;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
-    for (int64_t p_i = 0; p_i < r0; p_i++) {
-      auto in_data_tmp1 = in_data1;
-      for (int64_t r_i = 0; r_i < r1; r_i++) {
-        CdistPNormalcompute<T>(in_data0, in_data_tmp1, &(out_data_t[r_i]), m, p);
-        in_data_tmp1 = in_data_tmp1 + m;
+    for (int64_t p_i = 0; p_i < x_row; p_i++) {
+      auto in_data_tmp1 = input_y;
+      for (int64_t r_i = 0; r_i < y_row; r_i++) {
+        CdistPNormalcompute<T>(input_x, in_data_tmp1, &(out_temp[r_i+p_i*y_row]), col, p);
+        printf("--------j=%d-------out_temp[%d]:%lf",j,j,out_temp[j]);
+        j++;
+        in_data_tmp1 = in_data_tmp1 + col;
       }
-      in_data0 = in_data0 + m;
-      out_data_t = out_data_t + r1;
+      input_x = input_x + col;
     }
-    in_data1 = in_data1 + r1 * m;
+    input_y = input_y + y_row * col;
   }
-  int i=0;
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < out_size; pos += blockDim.x * gridDim.x) {
-    out_data[pos] = out_data_t[i];
-    i++;
+    printf("!!!!!!out_temp_pos[%d]:%lf\n",pos,out_temp[pos]);
+    output[pos] = out_temp[pos];
   }
 }
 
 
 //INF
 template <typename T>
-__device__ void CdistInfNormalcompute(const void *in_data0, const void *in_data1, void *out_data, int64_t m, float p) {
-  const T *a = reinterpret_cast<const T *>(in_data0);
-  const T *b = reinterpret_cast<const T *>(in_data1);
-  T *c = reinterpret_cast<T *>(out_data);
+__device__ void CdistInfNormalcompute(const T *input_x, const T *input_y, T *output, int64_t col, float p) {
   T result = 0;
-  for (int64_t i = 0; i < m; i++) {
-    double num_1 = static_cast<double>(a[i]);
-    double num_2 = static_cast<double>(b[i]);
+  for (int64_t i = 0; i < col; i++) {
+    double num_1 = static_cast<double>(input_x[i]);
+    double num_2 = static_cast<double>(input_y[i]);
     T x = std::abs(num_1-num_2);
     result = std::max(result, x);
   }
-  *c = result;
+  *output = result;
 }
 
 template <typename T>
-__global__ void CdistInf(size_t out_size, T *in_data0, T *in_data1, T *out_data, T *out_data_t, int64_t r0, int64_t r1,
-                          int64_t m, double p, int64_t batch) {
+__global__ void CdistInf(size_t out_size, T *input_x, T *input_y, T *output, T *out_temp, int64_t x_row, int64_t y_row,
+                         int64_t col, double p, int64_t batch) {
+  int j=0;
   for (int64_t b_i = 0; b_i < batch; b_i++) {
-    for (int64_t p_i = 0; p_i < r0; p_i++) {
-      auto in_data_tmp1 = in_data1;
-      for (int64_t r_i = 0; r_i < r1; r_i++) {
-        CdistInfNormalcompute<T>(in_data0, in_data_tmp1, &(out_data_t[r_i]), m, p);
-        in_data_tmp1 = in_data_tmp1 + m;
+    for (int64_t p_i = 0; p_i < x_row; p_i++) {
+      auto in_data_tmp1 = input_y;
+      for (int64_t r_i = 0; r_i < y_row; r_i++) {
+        CdistInfNormalcompute<T>(input_x, in_data_tmp1, &(out_temp[r_i+p_i*y_row]), col, p);
+        printf("--------j=%d-------out_temp[%d]:%lf",j,j,out_temp[j]);
+        j++;
+        in_data_tmp1 = in_data_tmp1 + col;
       }
-      in_data0 = in_data0 + m;
-      out_data_t = out_data_t + r1;
+      input_x = input_x + col;
     }
-    in_data1 = in_data1 + r1 * m;
+    input_y = input_y + y_row * col;
   }
-  int i=0;
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < out_size; pos += blockDim.x * gridDim.x) {
-    out_data[pos] = out_data_t[i];
-    i++;
+    printf("!!!!!!out_temp_pos[%d]:%lf\n",pos,out_temp[pos]);
+    output[pos] = out_temp[pos];
   }
 }
 
@@ -225,42 +220,60 @@ bool checkinf(const double p)  {
 
 //CAL
 template <typename T>
-void CalCdist(size_t out_size, T *in_data0, T *in_data1, T *out_data, int64_t r0, int64_t r1, int64_t m, double p,
+void CalCdist(size_t out_size, T *input_x, T *input_y, T *output, int64_t x_row, int64_t y_row, int64_t col, double p,
               int64_t batch, const uint32_t &device_id, cudaStream_t cuda_stream) {
-  T *out_data_t;
-  cudaMalloc((void**) &out_data_t, sizeof(T) * out_size);
-  memset(out_data_t, 0, out_size * sizeof(T));
+  printf("T *out_temp;\n");
+  T *out_temp;
+  printf("cudaMalloc\n");
+  cudaMalloc((void**) &out_temp, sizeof(T) * out_size);
+  printf("memset\n");
+  cudaMemset(out_temp, 0, out_size * sizeof(T));
   if (p == 0.0) {
-    CdistZero<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
+    printf("CdistZero\n");
+    CdistZero<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, input_x,
+                                                                 input_y, output, out_temp, x_row, y_row, col, p, batch);
+    printf("CdistZeroOver\n");
   }  else if (checkinf(p)) {
-    CdistInf<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
+    printf("CdistInf\n");
+    CdistInf<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, input_x,
+                                                                 input_y, output, out_temp, x_row, y_row, col, p, batch);
+    printf("CdistInfOver\n");                                                  
   } else if (p == 1.0) {
-    CdistOne<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
+    printf("CdistOne\n");
+    CdistOne<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, input_x,
+                                                                 input_y, output, out_temp, x_row, y_row, col, p, batch);
+    printf("CdistOneOver\n");                                                             
   } else if (p == 2.0) {
-    CdistTwo<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
+    printf("CdistTwo\n");
+    CdistTwo<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, input_x,
+                                                                 input_y, output, out_temp, x_row, y_row, col, p, batch);
+    printf("CdistTwoOver\n");
   } else {
-    CdistP<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, in_data0,
-                                                                 in_data1, out_data, out_data_t, r0, r1, m, p, batch);
+    printf("CdistP\n");
+    CdistP<T><<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(out_size, input_x,
+                                                                 input_y, output, out_temp, x_row, y_row, col, p, batch);
+    printf("CdistPOver\n");
   }
-  cudaFree(out_data_t);
+  cudaError_t err = cudaGetLastError();
+  if (err != cudaSuccess) {
+    printf("CUDA Error: %s\n", cudaGetErrorString(err));
+    // Possibly: exit(-1) if program cannot continue....
+  }
+  cudaFree(out_temp);
   return;
 }
 
 
 template
-CUDA_LIB_EXPORT void CalCdist<half>(size_t out_size, half *in_data0, half *in_data1, half *out_data, int64_t r0,
-                                    int64_t r1, int64_t m, double p, int64_t batch,
+CUDA_LIB_EXPORT void CalCdist<half>(size_t out_size, half *input_x, half *input_y, half *output, int64_t x_row,
+                                    int64_t y_row, int64_t col, double p, int64_t batch,
                                     const uint32_t &device_id, cudaStream_t cuda_stream);
 template
-CUDA_LIB_EXPORT void CalCdist<float>(size_t out_size, float *in_data0, float *in_data1, float *out_data, int64_t r0,
-                                     int64_t r1, int64_t m, double p, int64_t batch,
+CUDA_LIB_EXPORT void CalCdist<float>(size_t out_size, float *input_x, float *input_y, float *output, int64_t x_row,
+                                     int64_t y_row, int64_t col, double p, int64_t batch,
                                      const uint32_t &device_id, cudaStream_t cuda_stream);
 template
-CUDA_LIB_EXPORT void CalCdist<double>(size_t out_size, double *in_data0, double *in_data1, double *out_data, int64_t r0,
-                                      int64_t r1, int64_t m, double p, int64_t batch,
+CUDA_LIB_EXPORT void CalCdist<double>(size_t out_size, double *input_x, double *input_y, double *output, int64_t x_row,
+                                      int64_t y_row, int64_t col, double p, int64_t batch,
                                       const uint32_t &device_id, cudaStream_t cuda_stream);
 

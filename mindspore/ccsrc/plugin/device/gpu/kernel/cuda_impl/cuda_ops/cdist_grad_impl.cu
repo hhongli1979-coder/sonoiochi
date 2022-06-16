@@ -304,7 +304,7 @@ CUDA_LIB_EXPORT void CalCdistGrad<half>(size_t out_size, int64_t l1_size, int64_
                                         const uint32_t &device_id, cudaStream_t cuda_stream);
 template
 CUDA_LIB_EXPORT void CalCdistGrad<float>(size_t out_size, int64_t l1_size, int64_t l2_size, float *grad_start,
-                                          float *dist_start, float *t1_start, float *t2_start, float *res_start,
+                                         float *dist_start, float *t1_start, float *t2_start, float *res_start,
                                          int64_t m, double p, int64_t batch,
                                          const uint32_t &device_id, cudaStream_t cuda_stream);
 template
