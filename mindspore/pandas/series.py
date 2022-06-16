@@ -449,7 +449,18 @@ class Series(PlanOpMixin):
                                         ddof=ddof, numeric_only=numeric_only, **kwargs)
         return output_dataframe
 
+    def all(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        if axis is not None:
+            axis = self._get_axis_number(axis)
+        if bool_only is True:
+            raise NotImplementedError("Series.any does not implement numeric_only.")
+        return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+
     def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        if axis is not None:
+            axis = self._get_axis_number(axis)
+        if bool_only is True:
+            raise NotImplementedError("Series.any does not implement numeric_only.")
         return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def astype(self, dtype, copy=True, errors='raise'):

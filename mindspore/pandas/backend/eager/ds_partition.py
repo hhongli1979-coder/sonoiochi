@@ -70,7 +70,7 @@ class DSPartition(object):
         return data
 
     @classmethod
-    def put(cls, data, coord=None, num_rows=None, num_cols=None, container_type=None, series_name=None):
+    def put(cls, data, coord=None, num_rows=None, num_cols=None, container_type=None):
         if isinstance(data, pandas.DataFrame):
             if '__unsqueeze_series__' in data.index:
                 data = data.T
@@ -144,18 +144,22 @@ class DSPartition(object):
             self._num_rows = meta_data.num_rows
             self._num_cols = meta_data.num_cols
             self._container_type = meta_data.container_type
-            self._series_name = meta_data.series_name
         except:
             if mpd.config.concurrency == "yr":
                 data = Scheduler.get(self.data_id, meta=True)[0]
             else:
                 data = Scheduler.get(self.data_id)[0]
-            self._num_rows = len(data.index) if not isinstance(data, list) else len(data)
-            self._num_cols = len(data.columns) if not isinstance(data, pandas.Series) else 1
-            self._container_type = type(data)
-            self._series_name = None
-            if self._container_type is pandas.Series:
-                self._series_name = data.name
+            if isinstance(data, pandas.DataFrame):
+                self._num_rows, self._num_cols = data.shape
+                self._container_type = pandas.DataFrame
+            elif isinstance(data, pandas.Series):
+                self._num_rows, self._num_cols = len(data.index), 1
+                self._container_type = pandas.Series
+            elif numpy.isscalar(data):
+                self._num_rows, self._num_cols = 1, 1
+                self._container_type = numpy.ScalarType
+            else:
+                raise TypeError(f"Unsupported type: {type(data)}")
 
     @property
     def num_rows(self):
@@ -200,22 +204,19 @@ class DSPartition(object):
 
 
 class RemoteMetaData(object):
-    def __init__(self, num_rows, num_cols, container_type, series_name=None):
+    def __init__(self, num_rows, num_cols, container_type):
         self.num_rows = num_rows
         self.num_cols = num_cols
         self.container_type = container_type
-        self.series_name = series_name
 
     @classmethod
     def create_meta_data(cls, data):
-        if isinstance(data, numpy.ndarray):
-            meta_data = RemoteMetaData(data.shape[0], data.shape[1] if data.ndim > 1 else 1, type(data))
+        if isinstance(data, pandas.DataFrame):
+            meta_data = RemoteMetaData(len(data.index), len(data.columns), pandas.DataFrame)
         elif isinstance(data, pandas.Series):
-            meta_data = RemoteMetaData(len(data.index), 1, type(data), data.name)
-        elif isinstance(data, list):
-            meta_data = RemoteMetaData(len(data), 1, type(data))
+            meta_data = RemoteMetaData(len(data.index), 1, pandas.Series)
         elif numpy.isscalar(data):
-            meta_data = RemoteMetaData(1, 1, type(data))
+            meta_data = RemoteMetaData(1, 1, numpy.ScalarType)
         else:
-            meta_data = RemoteMetaData(len(data.index), len(data.columns), type(data))
+            raise TypeError(f"Unsupported type: {type(data)}")
         return meta_data

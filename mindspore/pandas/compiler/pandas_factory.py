@@ -286,11 +286,11 @@ class All:
 
     def __call__(self, df):
         return pandas.DataFrame.all(df,
-                                      axis=self.axis,
-                                      bool_only=self.bool_only,
-                                      skipna=self.skipna,
-                                      level=self.level,
-                                      **self.kwargs)
+                                    axis=self.axis,
+                                    bool_only=self.bool_only,
+                                    skipna=self.skipna,
+                                    level=self.level,
+                                    **self.kwargs)
 
 
 class Any:
@@ -303,11 +303,11 @@ class Any:
 
     def __call__(self, df):
         return pandas.DataFrame.any(df,
-                                      axis=self.axis,
-                                      bool_only=self.bool_only,
-                                      skipna=self.skipna,
-                                      level=self.level,
-                                      **self.kwargs)
+                                    axis=self.axis,
+                                    bool_only=self.bool_only,
+                                    skipna=self.skipna,
+                                    level=self.level,
+                                    **self.kwargs)
 
 
 class Max:
@@ -319,36 +319,11 @@ class Max:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        result = df.max(axis=self.axis,
-                        skipna=self.skipna,
-                        level=self.level,
-                        numeric_only=self.numeric_only,
-                        **self.kwargs)
-
-        if isinstance(result, pandas.DataFrame):
-            return result
-
-        if isinstance(result, pandas.Series):
-            result = result.to_frame()
-            return result if self.axis else result.T
-
-        return pandas.DataFrame([result])
-
-
-class ReduceMax:
-    def __init__(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
-        self.axis = axis
-        self.skipna = skipna
-        self.level = level
-        self.numeric_only = numeric_only
-        self.kwargs = kwargs
-
-    def __call__(self, df):
-        return df.max(axis=self.axis,
-                      skipna=self.skipna,
-                      level=self.level,
-                      numeric_only=self.numeric_only,
-                      **self.kwargs).squeeze()
+        return pandas.DataFrame.max(df, axis=self.axis,
+                                    skipna=self.skipna,
+                                    level=self.level,
+                                    numeric_only=self.numeric_only,
+                                    **self.kwargs)
 
 
 class Min:
@@ -360,31 +335,11 @@ class Min:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        result = df.min(axis=self.axis,
-                        skipna=self.skipna,
-                        level=self.level,
-                        numeric_only=self.numeric_only,
-                        **self.kwargs)
-
-        if isinstance(result, pandas.Series):
-            result = result.to_frame('__unsqueeze_series__')
-        return result
-
-
-class ReduceMin:
-    def __init__(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
-        self.axis = axis
-        self.skipna = skipna
-        self.level = level
-        self.numeric_only = numeric_only
-        self.kwargs = kwargs
-
-    def __call__(self, df):
-        return df.min(axis=self.axis,
-                      skipna=self.skipna,
-                      level=self.level,
-                      numeric_only=self.numeric_only,
-                      **self.kwargs).squeeze()
+        return pandas.DataFrame.min(df, axis=self.axis,
+                                    skipna=self.skipna,
+                                    level=self.level,
+                                    numeric_only=self.numeric_only,
+                                    **self.kwargs)
 
 
 class MathOp:
