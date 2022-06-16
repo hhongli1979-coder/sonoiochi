@@ -196,7 +196,7 @@ def create_backend_frame(data, index, columns, dtype, copy, container_type=panda
 
             # TODO: add code to figure out repartition shape
             output_frame = output_frame.repartition((mpd.config.partition_shape[0], 1))
-            return output_frame 
+            return output_frame
         else:
             raise ("Error container type not known", container_type, type(data))
     else:
@@ -335,3 +335,18 @@ def fast_read_csv(file_path, header, **kwargs):
         frame = frame.repartition((len(df_meta),1))
 
     return frame
+
+
+def build_series_backend_frame(data, index, dtype, name, copy):
+    if isinstance(data, pandas.Series):
+        # TODO: If index/dtype/name is given, we need to create a new series
+        if index or dtype or name:
+            data = pandas.Series(data, index, dtype, name, copy)
+        pandas_df = pandas.DataFrame(data)
+        return from_pandas(pandas_df, container_type=pandas.Series)
+    elif isinstance(data, mpd.Series):
+        # TODO: If index/dtype/name specified, need to do the selection
+        return data.copy(deep=True)
+    else:
+        pandas_df = pandas.DataFrame(pandas.Series(data, index=index, dtype=dtype, name=name, copy=copy))
+        return from_pandas(pandas_df, container_type=pandas.Series)

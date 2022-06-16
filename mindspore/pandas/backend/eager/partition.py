@@ -10,7 +10,7 @@ class Partition(object):
         self.num_rows = num_rows
         self.num_cols = num_cols
         self.container_type = container_type
-        if type(data) != pandas.Series or type(data) != pandas.DataFrame:
+        if not isinstance(data, pandas.DataFrame):
             self.container_type = type(data)
         if data is None:
             self.valid =False
@@ -19,17 +19,11 @@ class Partition(object):
 
     def apply(self, apply_func, *args, **kwargs):
         output_data = apply_func(self.data, *args, **kwargs)
-        if hasattr(apply_func, 'kwargs') and apply_func.kwargs.get('inplace', False):
-            new_num_rows, new_num_columns = 1, 1
+        # inplace operator returns None
+        if output_data is None:
+            output_partition = Partition.put(self.data, coord=self.coord)
         else:
-            if type(output_data) == pandas.DataFrame:
-                new_num_rows, new_num_columns = output_data.shape
-            elif isscalar(output_data):
-                new_num_rows, new_num_columns = 1, 1
-            else:
-                new_num_rows = len(output_data)
-                new_num_columns = 1
-        output_partition = Partition.put(output_data, coord=self.coord, num_rows=new_num_rows, num_cols=new_num_columns)
+            output_partition = Partition.put(output_data, coord=self.coord)
         return output_partition
 
     def group_apply(self, apply_func, keys):
@@ -43,6 +37,19 @@ class Partition(object):
 
     @classmethod
     def put(cls, data, coord=None, num_rows=None, num_cols=None, container_type=pandas.DataFrame):
+        if isinstance(data, pandas.Series):
+            container_type = pandas.Series
+            if data.name is None:
+                data = data.to_frame('__unsqueeze_series__')
+            else:
+                data = data.to_frame()
+
+        if isinstance(data, pandas.DataFrame):
+            if '__unsqueeze_series__' in data.index:
+                data = data.T
+            if '__unsqueeze_series__' in data.columns:
+                container_type = pandas.Series
+
         if num_rows is None and not isscalar(data):
             num_rows = len(data)
 

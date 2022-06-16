@@ -1,7 +1,8 @@
 import mindspore.pandas as mpd
 
+
 class FunctionFactory:
-    ff_ : None
+    ff_: None
     if mpd.config.functions == "pandas":
         import mindspore.pandas.compiler.pandas_factory as pf
         ff_ = pf
@@ -19,7 +20,7 @@ class FunctionFactory:
     @classmethod
     def groupby_map(cls, method_name, **kwargs):
         return cls.ff_.GroupbyMap(method_name, **kwargs)
-    
+
     @classmethod
     def rolling_map(cls, method_name, **kwargs):
         return cls.ff_.RollingMap(method_name, **kwargs)
@@ -65,9 +66,10 @@ class FunctionFactory:
         return cls.ff_.Std(axis=axis, skipna=skipna, level=level, ddof=ddof, numeric_only=numeric_only, **kwargs)
 
     @classmethod
-    def rename(cls, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None, errors='ignore'):
+    def rename(cls, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None,
+               errors='ignore'):
         return cls.ff_.Rename(mapper=mapper, index=index, columns=columns, axis=axis, copy=copy, inplace=inplace,
-                            level=level, errors=errors)
+                              level=level, errors=errors)
 
     @classmethod
     def merge(cls, other, **kwargs):
@@ -82,11 +84,11 @@ class FunctionFactory:
 
     @classmethod
     def series_comparison(cls, func, level, fill_value, axis, *args, **kwargs):
-        return cls.ff_.Series_Comparison(func=func, level=level, fill_value=fill_value, axis=axis, *args, **kwargs)
+        return cls.ff_.SeriesComparison(func=func, level=level, fill_value=fill_value, axis=axis, *args, **kwargs)
 
     @classmethod
     def df_comparison(cls, func, level, axis, *args, **kwargs):
-        return cls.ff_.DataFrame_Comparison(func=func, level=level, axis=axis, *args, **kwargs)
+        return cls.ff_.DataFrameComparison(func=func, level=level, axis=axis, *args, **kwargs)
 
     @classmethod
     def cumsum(cls, axis=0, skipna=True, *args, **kwargs):
