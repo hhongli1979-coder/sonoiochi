@@ -79,5 +79,5 @@ int ArgMinMaxInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   return NNACL_OK;
 }
 
-REG_INFER(ArgMin, PrimType_ArgMinFusion, ArgMinMaxInferShape)
+REG_INFER(Argmin, PrimType_ArgMinFusion, ArgMinMaxInferShape)
 REG_INFER(ArgMax, PrimType_ArgMaxFusion, ArgMinMaxInferShape)

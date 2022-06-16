@@ -29,12 +29,12 @@ namespace ops {
 constexpr auto kNameArgMin = "Argmin";
 /// \brief Returns the indices of the minimum value of a tensor across the axis.
 /// Refer to Python API @ref mindspore.ops.Argmin for more details.
-class MIND_API ArgMin : public BaseOperator {
+class MIND_API Argmin : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(ArgMin);
+  MIND_API_BASE_MEMBER(Argmin);
   /// \brief Constructor.
-  ArgMin() : BaseOperator(kNameArgMin) { InitIOName({"x"}, {"output"}); }
-  explicit ArgMin(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x"}, {"output"}); }
+  Argmin() : BaseOperator(kNameArgMin) { InitIOName({"x"}, {"output"}); }
+  explicit Argmin(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x"}, {"output"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Argmin for the inputs.
   void Init(const int64_t axis = -1, const TypeId output_type = kNumberTypeInt32);
   /// \brief Set axis.
@@ -53,7 +53,7 @@ class MIND_API ArgMin : public BaseOperator {
 };
 abstract::AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<abstract::AbstractBasePtr> &input_args);
-using PrimArgMin = std::shared_ptr<ArgMin>;
+using PrimArgMin = std::shared_ptr<Argmin>;
 }  // namespace ops
 }  // namespace mindspore
 

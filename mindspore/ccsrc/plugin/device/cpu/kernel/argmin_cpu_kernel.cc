@@ -91,9 +91,9 @@ bool ArgminCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
 }
 bool ArgminCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::ArgMin>(base_operator);
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Argmin>(base_operator);
   if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast ArgMin ops failed!";
+    MS_LOG(ERROR) << "cast Argmin ops failed!";
     return false;
   }
   if (inputs.size() < 1) {

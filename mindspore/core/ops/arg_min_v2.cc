@@ -27,8 +27,8 @@ namespace ops {
 int64_t InferImplReduceFuncCheckAxis(const PrimitivePtr &prim, const int64_t &axis, const size_t &dim) {
   int64_t dim_ = static_cast<int64_t>(dim);
   if (axis < -dim_ || axis >= dim_) {
-    MS_LOG(EXCEPTION) << "For '" << prim->name() << "', 'axis' must be in [" << -dim_ << ", " << dim_
-                      << "). But got 'axis' = " << axis << ".";
+    MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', 'axis' must be in [" << -dim_ << ", " << dim_
+                             << "). But got 'axis' = " << axis << ".";
   }
   int64_t ret_axis = axis;
   if (axis >= -dim_ && axis < 0) {
@@ -55,7 +55,7 @@ void InferImplReduceFuncCalShape(const PrimitivePtr &primitive, ShapeVector *sha
     }
     if (!axis_ptr_value_list.size()) {
       MS_LOG(EXCEPTION) << "For '" << primitive->name()
-                        << "', element of 'axis' must not be noe if it is one of these types: [tuple/list].";
+                        << "', element of 'axis' must not be none if it is one of these types: [tuple/list].";
     } else {
       (void)shape->insert(shape->end(), x_shape.begin(), x_shape.end());
       ValuePtrList axis_items = axis_ptr_value_list;
