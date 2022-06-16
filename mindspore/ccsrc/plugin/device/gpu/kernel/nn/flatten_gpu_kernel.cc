@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/nn/flatten_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
 
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
