@@ -91,6 +91,7 @@ Status IteratorConsumer::RegisterProfilingManager() {
   return Status::OK();
 }
 
+#ifndef BUILD_LITE
 Status ToDevice::RegisterProfilingManager() {
   auto profiler_state = profiling_manager_->GetProfilerTreeState(tree_adapter_->tree_.get());
   // This should never happen
@@ -116,6 +117,13 @@ Status ToDevice::RegisterProfilingManager() {
   }
   return Status::OK();
 }
+#else
+Status ToDevice::RegisterProfilingManager() {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
+}
+#endif
 
 Status TreeConsumer::RegisterProfilingManager() {
   if (profiling_manager_->IsProfiling()) {
@@ -124,6 +132,7 @@ Status TreeConsumer::RegisterProfilingManager() {
   return Status::OK();
 }
 
+#ifndef BUILD_LITE
 Status TreeConsumer::InitAutoTune() {
   auto profiler_state = profiling_manager_->GetProfilerTreeState(tree_adapter_->tree_.get());
   if (profiler_state == ProfilingRegistrationState::kNotEnabled) {
@@ -152,6 +161,13 @@ Status TreeConsumer::InitAutoTune() {
   }
   return Status::OK();
 }
+#else
+Status TreeConsumer::InitAutoTune() {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
+}
+#endif
 #endif
 
 std::string TreeConsumer::GetOffload() { return (tree_adapter_->GetOffloadJson()).dump(); }
@@ -295,6 +311,7 @@ Status ToDevice::Send() {
   return Status::OK();
 }
 
+#ifndef BUILD_LITE
 Status ToDevice::Continue() {
   // tree_.root() must be DeviceQueueOp
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
@@ -304,7 +321,15 @@ Status ToDevice::Continue() {
   op->ContinueSend();
   return Status::OK();
 }
+#else
+Status ToDevice::Continue() {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
+}
+#endif
 
+#ifndef BUILD_LITE
 Status ToDevice::Stop() {
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
@@ -314,7 +339,15 @@ Status ToDevice::Stop() {
 
   return Status::OK();
 }
+#else
+Status ToDevice::Stop() {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
+}
+#endif
 
+#ifndef BUILD_LITE
 Status ToDevice::GetDataInfo(std::vector<DataType> *const types, std::vector<TensorShape> *const shapes) {
   RETURN_UNEXPECTED_IF_NULL(types);
   RETURN_UNEXPECTED_IF_NULL(shapes);
@@ -331,6 +364,13 @@ Status ToDevice::GetDataInfo(std::vector<DataType> *const types, std::vector<Ten
   }
   return Status::OK();
 }
+#else
+Status ToDevice::GetDataInfo(std::vector<DataType> *const types, std::vector<TensorShape> *const shapes) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
+}
+#endif
 
 Status ToDevice::Terminate() {
 #ifdef ENABLE_TDTQUE

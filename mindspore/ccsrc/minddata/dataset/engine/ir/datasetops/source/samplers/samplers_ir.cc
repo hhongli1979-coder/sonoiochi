@@ -76,7 +76,7 @@ Status SamplerObj::to_json(nlohmann::json *const out_json) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 Status SamplerObj::from_json(nlohmann::json json_obj, std::shared_ptr<SamplerObj> *parent_sampler) {
   for (nlohmann::json child : json_obj["child_sampler"]) {
     std::shared_ptr<SamplerObj> child_sampler;
@@ -84,6 +84,12 @@ Status SamplerObj::from_json(nlohmann::json json_obj, std::shared_ptr<SamplerObj
     (*parent_sampler)->AddChildSampler(child_sampler);
   }
   return Status::OK();
+}
+#else
+Status SamplerObj::from_json(nlohmann::json json_obj, std::shared_ptr<SamplerObj> *parent_sampler) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
 }
 #endif
 }  // namespace dataset

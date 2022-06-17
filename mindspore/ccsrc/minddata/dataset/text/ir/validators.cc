@@ -16,6 +16,8 @@
 
 #include "minddata/dataset/text/ir/validators.h"
 
+#include <unistd.h>
+
 namespace mindspore {
 namespace dataset {
 /* ####################################### Validator Functions ############################################ */

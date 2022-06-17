@@ -34,7 +34,9 @@ namespace dataset {
 class Monitor;
 class ExecutionTree;
 class TreeConsumer;
+#ifndef BUILD_LITE
 class CpuSampler;
+#endif
 class TreeAdapter;
 
 const char kDeviceQueueTracingName[] = "Device_Queue_Tracing";

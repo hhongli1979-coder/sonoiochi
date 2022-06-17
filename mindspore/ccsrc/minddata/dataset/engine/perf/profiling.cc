@@ -247,7 +247,7 @@ Status ProfilingManager::RegisterTree(TreeAdapter *tree_adapter) {
   std::shared_ptr<Sampling> connector_size_sampling = std::make_shared<ConnectorSize>(tree_);
   RETURN_IF_NOT_OK(RegisterSamplingNode(connector_size_sampling));
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
   std::shared_ptr<Sampling> cpu_sampler = std::make_shared<CpuSampler>(tree_);
   RETURN_IF_NOT_OK(RegisterSamplingNode(cpu_sampler));
 #endif
@@ -348,7 +348,7 @@ Status ProfilingManager::ChangeFileMode(const std::string &dir_path, const std::
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 Status ProfilingManager::GetUserCpuUtilByEpoch(int32_t epoch_num, std::vector<uint8_t> *result) {
   uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));

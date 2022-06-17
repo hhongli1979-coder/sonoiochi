@@ -19,7 +19,9 @@
 
 #include "./securec.h"
 #include "minddata/mindrecord/include/common/shard_utils.h"
+#ifndef BUILD_LITE
 #include "pybind11/pybind11.h"
+#endif
 
 namespace mindspore {
 namespace mindrecord {

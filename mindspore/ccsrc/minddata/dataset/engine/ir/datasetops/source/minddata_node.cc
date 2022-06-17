@@ -185,6 +185,7 @@ Status MindDataNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
   // node, and we should find the shard reader from cache lookup node's sampler_.
   // 2. If this node is not cached, just acquire the shard reader from this node's sampler_.
   std::unique_ptr<ShardReader> shard_reader;
+#ifndef BUILD_LITE
   if (IsDescendantOfCache()) {
     auto cache_lookup_sampler = std::dynamic_pointer_cast<CacheLookupNode>(sampler_);
     CHECK_FAIL_RETURN_UNEXPECTED(cache_lookup_sampler != nullptr,
@@ -194,11 +195,14 @@ Status MindDataNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
                                  "Internal error. CacheLookupNode's sampler should be a MindRecordSamplerObj object");
     RETURN_IF_NOT_OK(mr_sampler->GetShardReader(&shard_reader));
   } else {
+#endif
     auto mr_sampler = std::dynamic_pointer_cast<MindRecordSamplerObj>(sampler_);
     CHECK_FAIL_RETURN_UNEXPECTED(mr_sampler != nullptr,
                                  "Internal error. MindDataNode's sampler should be a MindRecordSamplerObj object");
     RETURN_IF_NOT_OK(mr_sampler->GetShardReader(&shard_reader));
+#ifndef BUILD_LITE
   }
+#endif
 
   std::shared_ptr<MindRecordOp> mindrecord_op;
   // If pass a string to MindData(), it will be treated as a pattern to search for matched files,

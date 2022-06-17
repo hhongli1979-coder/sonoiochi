@@ -159,7 +159,7 @@ Status ConcatNode::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 Status ConcatNode::from_json(nlohmann::json json_obj, std::vector<std::shared_ptr<DatasetNode>> datasets,
                              std::shared_ptr<DatasetNode> *result) {
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "sampler", kConcatNode));
@@ -171,6 +171,13 @@ Status ConcatNode::from_json(nlohmann::json json_obj, std::vector<std::shared_pt
   std::vector<std::pair<int, int>> children_start_end_index = json_obj["children_start_end_index"];
   *result = std::make_shared<ConcatNode>(datasets, sampler, children_flag_and_nums, children_start_end_index);
   return Status::OK();
+}
+#else
+Status ConcatNode::from_json(nlohmann::json json_obj, std::vector<std::shared_ptr<DatasetNode>> datasets,
+                             std::shared_ptr<DatasetNode> *result) {
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+  RETURN_STATUS_ERROR(kMDNotImplementedYet, err_info);
 }
 #endif
 }  // namespace dataset

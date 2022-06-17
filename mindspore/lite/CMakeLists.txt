@@ -765,22 +765,13 @@ if(NOT PLATFORM_ARM)
     endif()
 endif()
 
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite" OR MSLITE_MINDDATA_IMPLEMENT STREQUAL "full"
-        OR MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
-    add_compile_definitions(ENABLE_ANDROID)
-    if(NOT PLATFORM_ARM32 AND NOT PLATFORM_ARM64)
-        add_compile_definitions(ENABLE_MD_LITE_X86_64)
-    endif()
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/minddata)
-endif()
-
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite_cv")
-    add_compile_definitions(ENABLE_ANDROID)
+if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite_cv" OR MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/minddata)
 endif()
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/common/ops)
 if(ANDROID_NDK_TOOLCHAIN_INCLUDED OR TARGET_OHOS_LITE)
+    add_compile_definitions(ENABLE_ANDROID)  # minddata compile flag
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/micro/coder)
 endif()
 

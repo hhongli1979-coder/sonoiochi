@@ -15,6 +15,8 @@
  */
 #include "minddata/dataset/kernels/image/resize_cubic_op.h"
 
+#include "./securec.h"
+
 namespace mindspore {
 namespace dataset {
 // using 8 bits for result

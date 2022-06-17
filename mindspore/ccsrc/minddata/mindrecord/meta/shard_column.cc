@@ -16,6 +16,7 @@
 
 #include "minddata/mindrecord/include/shard_column.h"
 
+#include "./securec.h"
 #include "utils/ms_utils.h"
 #include "minddata/mindrecord/include/common/shard_utils.h"
 #include "minddata/mindrecord/include/shard_error.h"

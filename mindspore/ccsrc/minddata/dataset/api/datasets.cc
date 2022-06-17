@@ -36,7 +36,7 @@
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/status.h"
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/ir/cache/dataset_cache_impl.h"
 #include "minddata/dataset/include/dataset/text.h"
 #endif
@@ -49,7 +49,7 @@
 
 // IR non-leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/batch_node.h"
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/ir/datasetops/bucket_batch_by_length_node.h"
 #include "minddata/dataset/engine/ir/datasetops/build_sentence_piece_vocab_node.h"
 #include "minddata/dataset/engine/ir/datasetops/build_vocab_node.h"
@@ -58,12 +58,12 @@
 #endif
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
 #include "minddata/dataset/engine/ir/datasetops/project_node.h"
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/ir/datasetops/rename_node.h"
 #endif
 #include "minddata/dataset/engine/ir/datasetops/repeat_node.h"
 #include "minddata/dataset/engine/ir/datasetops/shuffle_node.h"
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/ir/datasetops/skip_node.h"
 #include "minddata/dataset/engine/ir/datasetops/take_node.h"
 #include "minddata/dataset/engine/ir/datasetops/transfer_node.h"
@@ -73,7 +73,7 @@
 // IR leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/source/ag_news_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/album_node.h"
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/ir/datasetops/source/amazon_review_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/caltech256_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
@@ -107,7 +107,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
 #endif
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "minddata/dataset/engine/ir/datasetops/source/multi30k_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/omniglot_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
@@ -213,7 +213,7 @@ std::shared_ptr<PullIterator> Dataset::CreatePullBasedIterator(const std::vector
   return iter;
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 // Function to return a transferred Node that transfers data through a device.
 bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::vector<char> &device_type,
                                 int32_t device_id, int32_t num_epochs, bool send_epoch_end, int32_t total_batches,
@@ -431,7 +431,7 @@ BatchDataset::BatchDataset(const std::shared_ptr<Dataset> &input, int32_t batch_
   }
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 // Function to create a BucketBatchByLength dataset
 BucketBatchByLengthDataset::BucketBatchByLengthDataset(
   const std::shared_ptr<Dataset> &input, const std::vector<std::vector<char>> &column_names,
@@ -523,7 +523,7 @@ ProjectDataset::ProjectDataset(const std::shared_ptr<Dataset> &input, const std:
   }
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 RenameDataset::RenameDataset(const std::shared_ptr<Dataset> &input, const std::vector<std::vector<char>> &input_columns,
                              const std::vector<std::vector<char>> &output_columns) {
   if (input == nullptr) {
@@ -558,7 +558,7 @@ ShuffleDataset::ShuffleDataset(const std::shared_ptr<Dataset> &input, int32_t bu
   }
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 SkipDataset::SkipDataset(const std::shared_ptr<Dataset> &input, int32_t count) {
   if (input == nullptr) {
     ir_node_ = nullptr;
@@ -616,7 +616,7 @@ std::shared_ptr<Dataset> Dataset::SetNumWorkers(int32_t num_workers) {
   return shared_from_this();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocabCharIF(
   const std::vector<std::vector<char>> &col_names, int32_t vocab_size, float character_coverage,
   SentencePieceModel model_type, const std::map<std::vector<char>, std::vector<char>> &params) {
@@ -904,7 +904,7 @@ Status SchemaObj::ParseColumnStringCharIF(const std::vector<char> &json_string) 
 
 // OTHER FUNCTIONS
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 
 std::shared_ptr<DatasetCache> CreateDatasetCacheCharIF(session_id_type id, uint64_t mem_sz, bool spill,
                                                        const std::optional<std::vector<char>> &hostname,
@@ -951,7 +951,7 @@ AlbumDataset::AlbumDataset(const std::vector<char> &dataset_dir, const std::vect
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 AmazonReviewDataset::AmazonReviewDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
                                          int64_t num_samples, ShuffleMode shuffle, int32_t num_shards, int32_t shard_id,
                                          const std::shared_ptr<DatasetCache> &cache) {
@@ -1701,7 +1701,7 @@ MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vect
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 Multi30kDataset::Multi30kDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
                                  const std::vector<std::vector<char>> &language_pair, int64_t num_samples,
                                  ShuffleMode shuffle, int32_t num_shards, int32_t shard_id,

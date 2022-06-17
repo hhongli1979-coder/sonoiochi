@@ -28,7 +28,7 @@
 
 #include "minddata/dataset/engine/operator_connector.h"
 #include "minddata/dataset/util/log_adapter.h"
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 #include "utils/system/crc32c.h"
 #endif
 
@@ -54,11 +54,16 @@ DatasetOp::DatasetOp(int32_t op_connector_size, std::shared_ptr<SamplerRT> sampl
 
 // Adds a operator to become our child.
 Status DatasetOp::AddChild(std::shared_ptr<DatasetOp> child) {
+#ifndef BUILD_LITE
   if (std::dynamic_pointer_cast<DeviceQueueOp>(child) != nullptr) {
     std::string err_msg(
       "Unsupported scenario, \'send\' operator can only be after \'device_queue\' operation, but got " + Name());
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
+#else
+  std::string err_info = "Not implemented in the current environment.";
+  MS_LOG(ERROR) << err_info;
+#endif
   if (operator_id_ == kInvalidOperatorId) {
     std::string err_msg(
       "[Internal ERROR] Cannot add child node. Tree node connections can only "
@@ -371,7 +376,7 @@ Status DatasetOp::FetchRemoveSampler(std::shared_ptr<SamplerRT> *sampler) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef BUILD_LITE
 uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   std::stringstream ss;
   op->tree_->Print(ss, op);
