@@ -37,27 +37,31 @@ TypePtr IndexFillInferType(const PrimitivePtr &primitive, const std::vector<Abst
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIndexFillInputsNum, prim_name);
 
   const std::set<TypePtr> valid_data_types = common_valid_types;
-  const std::set<TypePtr> valid_dim_types = {kInt32, kInt64};
+  const std::set<TypePtr> valid_index_types = {kInt32, kInt64};
 
-  // Input 'dim' can be scalar or tensor.
+  // Input 'dim' must be a tensor with int32 type.
   auto dim_type = input_args[kInputIndex1]->BuildType();
-  (void)CheckAndConvertUtils::CheckTypeValid("dim", dim_type, valid_dim_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("dim", dim_type, valid_dim_types, prim_name);
 
-  // Input 'index' must be a tensor with int32 type.
+  // Input 'index' must be a tensor with int32 type or int64 type.
   auto index_type = input_args[kInputIndex2]->BuildType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("index", index_type, {kInt32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("index", index_type, valid_index_types, prim_name);
 
   // Input 'x' and 'value' must have the same types.
-  auto x_type = input_args[kInputIndex0]->BuildType();
-  auto value_type = input_args[kInputIndex3]->BuildType();
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame({{"x", x_type}, {"value", value_type}}, valid_data_types,
-                                                           prim_name, true);
+  auto x_type = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
+  auto value_type = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex3);
+  (void)abstract::CheckDtypeSame(prim_name, x_type, value_type);
   return x_type;
 }
 
 abstract::ShapePtr IndexFillInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+
+  // Input 'x' must be a tensor with rank > 0.
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  auto x_rank = SizeToLong(x.size());
+  (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", x_rank, kGreater, 0, prim_name);
 
   // Input 'dim' must be a tensor with a value or a scalar.
   if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
