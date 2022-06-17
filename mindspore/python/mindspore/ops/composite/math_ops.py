@@ -20,7 +20,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
-from mindspore.ops.operations._inner_ops import DynamicResizeNearestNeighbor
+from mindspore.ops.operations._inner_ops import DynamicResizeNearestNeighbor,DynamicBroadcastTo
 from .. import operations as P
 
 
@@ -842,3 +842,62 @@ def resize_nearest_neighbor(input_x, size, align_corners=False):
 
     resize = DynamicResizeNearestNeighbor(align_corners)
     return resize(input_x, size)
+
+
+def broadcast_to(input_x, shape):
+    """
+    Broadcasts input tensor to a given shape.
+
+    Input shape can be broadcast to target shape if for each dimension pair they are either equal or input is one or
+    the target dimension is -1. In case of -1 in target shape, it will be replaced by the input shape's value
+    in that dimension.
+
+    When input shape is broadcast to target shape, it starts with the trailing
+    dimensions. If there is a -1 in the target shape, the -1 cannot be in a leading,
+    non-existing dimension.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor. The data type should be one of the following types:
+          float16, float32, int32, int8, uint8.
+          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        - **shape** (Union[Tensor, tuple]): The target shape to broadcast.
+    Outputs:
+        Tensor, with the given `shape` and the same data type as `input_x`.
+
+    Raises:
+        TypeError: If `shape` is not a tuple.
+        ValueError: if the target and input shapes are incompatible, or if a - 1 in the target shape is in an invalid
+                    location.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> shape = (2, 3)
+        >>> input_x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> broadcast_to = ops.BroadcastTo(shape)
+        >>> output = broadcast_to(input_x)
+        >>> print(output)
+        [[1. 2. 3.]
+         [1. 2. 3.]]
+
+        >>> shape = (-1, 2)
+        >>> input_x = Tensor(np.array([[1], [2]]).astype(np.float32))
+        >>> broadcast_to = ops.BroadcastTo(shape)
+        >>> output = broadcast_to(input_x)
+        >>> print(output)
+        [[1. 1.]
+         [2. 2.]]
+    """
+    if input_x is None or shape is None:
+        raise ValueError(f'For BroadcastTo, input_x and shape could not be None.')
+    if isinstance(shape, tuple):
+        broadcast = P.BroadcastTo(shape)
+        return broadcast(input_x)
+    if is_const(shape):
+        shape = shape.asnumpy()
+        broadcast = P.BroadcastTo(shape)
+        return broadcast(input_x)
+
+    broadcast = DynamicBroadcastTo()
+    return broadcast(input_x, shape)

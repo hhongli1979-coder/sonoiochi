@@ -34,10 +34,50 @@ abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
   abstract::ShapePtr y_shape;
   auto y_value = input_y->BuildValue();
   MS_EXCEPTION_IF_NULL(y_value);
+  auto x_value = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  std::cout<<"x_value= "<<x_value<<std::endl;
+  bool isDynamic=true;
+  if(find(x_value.begin(),x_value.end(),-1)!=x_value.end())
+    isDynamic=false;
   if (input_y->isa<abstract::AbstractTensor>()) {
-    if (y_value->isa<tensor::Tensor>()) {
-      auto shape_value = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
-      return std::make_shared<abstract::Shape>(shape_value);
+    if (isDynamic&&y_value->isa<tensor::Tensor>()) {
+      auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+      std::cout<<"x_shape= "<<x_shape<<std::endl;
+      auto input_x = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
+      std::cout<<"input_x= "<<input_x<<std::endl;
+      CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, SizeToLong(input_x.size()), prim_name);
+      auto outer_dim_offset = input_x.size() - x_shape.size();
+      bool flag = true;
+      if (input_x.end() == find(input_x.begin(), input_x.end(), -1)) {
+        flag = false;
+      } else {
+        flag = true;
+      }
+
+      if (flag) {
+        for (size_t i = 0; i < input_x.size(); i++) {
+          if (input_x[i] == -1) {
+            if (i < outer_dim_offset) {
+              MS_EXCEPTION(ValueError) << "For '" << prim_name
+                                       << "', -1 in init shape is in an incompatible "
+                                          "location with given input tensor, -1 index in init shape: "
+                                       << i << " but -1 can only be in index" << x_shape.size()
+                                       << "onwards for this input.";
+            }
+            input_x[i] = x_shape[i - outer_dim_offset];
+          }
+        }
+      }
+      auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
+      (void)primitive->AddAttr("shape", MakeValue(input_x));
+      for (size_t i = 0; i < x_shape.size(); i++) {
+        if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
+          MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
+                                   << input_args[0]->BuildShape()->ToString()
+                                   << ", target shape: " << x_shape_ptr->ToString();
+        }
+      }
+      return x_shape_ptr;
     }
     y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
     auto shape_value = y_shape->shape();
