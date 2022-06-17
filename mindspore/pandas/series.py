@@ -20,27 +20,28 @@ from pandas._libs.lib import no_default, is_scalar
 
 import mindspore.pandas as mpd
 from mindspore.pandas.backend.base_frame import BaseFrame
-from mindspore.pandas.backend.eager.eager_frame import EagerFrame
 from . import config
 from .resampling import Resampler
 from .compiler.query_plan import PlanOpMixin
+from .backend.base_io import BaseIO
 
 
 class Series(PlanOpMixin):
     def __init__(self, data=None, index=None, dtype=None, name=None, copy=False):
         super(Series, self).__init__()
+
         self.name = name
         if data is not None:
-            if type(data) in [BaseFrame, EagerFrame]:
+            if isinstance(data, BaseFrame):
                 self.backend_frame = data
             else:
-                from .compiler.query_compiler import QueryCompiler as qc
-                self.backend_frame = qc.create_backend_frame(data, index=index, columns=None, dtype=dtype, copy=copy, container_type=pandas.Series)
+                if name is None:
+                    name = '__unsqueeze_series__'
+                self.backend_frame = BaseIO.build_series_backend_frame(data, index, dtype, name, copy)
 
         if config.mode == 'lazy':
             from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
             self._qc = qc
-
             if data is not None:
                 # Build a leaf node for this DataFrame object
                 self = self._qc.leaf_series(self, self._index)
@@ -49,6 +50,7 @@ class Series(PlanOpMixin):
             self._qc = qc
             if data is None:
                 self.backend_frame = BaseFrame.create()
+
         ### flag to determine if series is from a dataframe
         self._parent = None
         ### if _parent_axis==0: series comes from the row via df.loc[row]
@@ -57,7 +59,7 @@ class Series(PlanOpMixin):
         self._parent_key = None
 
     def __repr__(self):
-        #print partitions for debugging
+        # print partitions for debugging
         '''
         for row_parts in self.backend_frame.partitions:
             for part in row_parts:
@@ -158,7 +160,7 @@ class Series(PlanOpMixin):
             axis=0,
             closed=None,
             method="single"
-            
+
     ):
         return self._qc.rolling(
             input_dataframe=self,
@@ -202,10 +204,10 @@ class Series(PlanOpMixin):
 
     def __setitem__(self, key, value):
         if self._parent is not None:
-            #optimization: pick up the specific parition and update that partiton only for Dataframe
+            # optimization: pick up the specific parition and update that partiton only for Dataframe
             self._qc.setitem_element(self._parent, 'loc', self._parent_key, key, value, is_series=False)
         else:
-            #optimization: pick up the specific parition and update that partiton only for Series
+            # optimization: pick up the specific parition and update that partiton only for Series
             self._qc.setitem_element(self, pandas.Series.__setitem__, key=key, value=value, is_series=True)
         return
 
@@ -255,17 +257,17 @@ class Series(PlanOpMixin):
             raise NotImplementedError(f"argument axis {axis} is not supported yet.")
 
         if (
-            func == 'eq' or
-            func == 'le' or
-            func == 'lt' or
-            func == 'ge' or
-            func == 'gt' or
-            func == 'ne'
+                func == 'eq' or
+                func == 'le' or
+                func == 'lt' or
+                func == 'ge' or
+                func == 'gt' or
+                func == 'ne'
         ):
             if (
-                isinstance(other, list) or
-                isinstance(other, np.ndarray) or
-                isinstance(other, pandas.Series)
+                    isinstance(other, list) or
+                    isinstance(other, np.ndarray) or
+                    isinstance(other, pandas.Series)
             ):
                 other_series = Series(other)
                 return self._qc.series_comp_op(self, func, other_series, False, level, fill_value, axis)
@@ -316,19 +318,19 @@ class Series(PlanOpMixin):
         return self._comp_op('ne', other, None, None, 0)
 
     def resample(
-        self,
-        rule,
-        axis=0,
-        closed=None,
-        label=None,
-        convention="start",
-        kind=None,
-        loffset=None,
-        base=None,
-        on=None,
-        level=None,
-        origin="start_day",
-        offset=None
+            self,
+            rule,
+            axis=0,
+            closed=None,
+            label=None,
+            convention="start",
+            kind=None,
+            loffset=None,
+            base=None,
+            on=None,
+            level=None,
+            origin="start_day",
+            offset=None
     ):
         return Resampler(
             self,
@@ -344,7 +346,7 @@ class Series(PlanOpMixin):
             level=level,
             origin=origin,
             offset=offset,
-            )
+        )
 
     def value_counts(self, normalize=False, sort=True, ascending=False, bins=None, dropna=True):
         counted_values = self._qc.series_value_counts(
@@ -434,9 +436,9 @@ class Series(PlanOpMixin):
         axis = self._get_axis_number(axis)
 
         if level is not None:
-            return self._qc.default_to_pandas(df=self, df_method=self.std, axis=axis, skipna=skipna, level=level, 
-                                                ddof=ddof, numeric_only=numeric_only, **kwargs)
-                                                
+            return self._qc.default_to_pandas(df=self, df_method=self.std, axis=axis, skipna=skipna, level=level,
+                                              ddof=ddof, numeric_only=numeric_only, **kwargs)
+
         if numeric_only is not None:
             raise NotImplementedError(
                 "Series.std does not implement numeric_only.")
@@ -478,4 +480,3 @@ class Series(PlanOpMixin):
                     )
 
         return self._qc.astype(self, dtype=dtype, copy=copy, errors=errors)
-

@@ -41,3 +41,7 @@ class BaseIO:
     @classmethod
     def create_backend_frame(cls, data, index, columns, dtype, copy, container_type):
         return cls.io_module_.create_backend_frame(data, index, columns, dtype, copy, container_type)
+
+    @classmethod
+    def build_series_backend_frame(cls, data, index, dtype, name, copy):
+        return cls.io_module_.build_series_backend_frame(data, index, dtype, name, copy)

@@ -1,10 +1,11 @@
 import pandas
-from pandas.core.dtypes.missing import isna as missing_type_isna
 import numpy as np
+from pandas.core.dtypes.missing import isna as missing_type_isna
 from pandas.core.dtypes.cast import (
     find_common_type,
     maybe_downcast_to_dtype,
 )
+
 
 class SumCount:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
@@ -13,20 +14,12 @@ class SumCount:
         self.numeric_only = numeric_only
 
     def __call__(self, df):
-        if isinstance(df, pandas.Series):
-            result = pandas.DataFrame(
-                {
-                    "sum": [df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only)],
-                    "count": [df.count()]
-                }
-            )
-        else:
-            result = pandas.DataFrame(
-                {
-                    "sum": df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only),
-                    "count": df.count(axis=self.axis, numeric_only=self.numeric_only),
-                }
-            )
+        result = pandas.DataFrame(
+            {
+                "sum": df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only),
+                "count": df.count(axis=self.axis, numeric_only=self.numeric_only),
+            }
+        )
         result = result if self.axis else result.T
         return result
 
@@ -42,28 +35,47 @@ class isna:
 def dtypes():
     return (lambda df: df.dtypes)
 
-import numpy as np
+
 def dtypes_post():
     def out_fn(df):
-        cols = []
         out_df = pandas.DataFrame()
-        ls_len = len(df.loc[[df.index[0]]])
-        for i in df.index:
-            if i in cols:
-                break
-            else:
-                cols.append(i)
-                ser = df.loc[[i]].value_counts() # ser.index gives dtypes of df.loc[[i]]
-                ls = []
-                for t in ser.index:
-                    temp_ser = pandas.Series(0).astype(t)
-                    ls.append(temp_ser)
-                if (ls_len is not len(ls)):
-                    ls += [ls[0]] * (ls_len - len(ls))
-                temp_df = pandas.DataFrame(np.array(ls), columns=[i])
-                out_df = pandas.concat([out_df, temp_df], axis=1)
+        ls_len = None
+
+        for col in df:
+            ser = df[col].value_counts()
+            ls = []
+            for t in ser.index:
+                temp_ser = pandas.Series(0).astype(t)
+                ls.append(temp_ser)
+            ls_len = max(ls_len, len(ls)) if ls_len else len(ls)
+            if len(ls) != ls_len:
+                ls += [ls[0]] * (ls_len - len(ls))
+            out_df[col] = pandas.Series(pandas.concat(ls))
+
         return out_df.dtypes
-    return (lambda df: out_fn(df))
+    return lambda df: out_fn(df)
+
+    # def out_fn(df):
+    #     cols = []
+    #     out_df = pandas.DataFrame()
+    #     ls_len = len(df.loc[[df.index[0]]])
+    #     for i in df.index:
+    #         if i in cols:
+    #             break
+    #         else:
+    #             cols.append(i)
+    #             ser = df.loc[[i]].value_counts()    # ser.index gives dtypes of df.loc[[i]]
+    #             ls = []
+    #             for t in ser.index:
+    #                 temp_ser = pandas.Series(0).astype(t)
+    #                 ls.append(temp_ser)
+    #             if (ls_len is not len(ls)):
+    #                 ls += [ls[0]] * (ls_len - len(ls))
+    #             temp_df = pandas.DataFrame(np.array(ls), columns=[i])
+    #             out_df = pandas.concat([out_df, temp_df], axis=1)
+    #     return out_df.dtypes
+    # return (lambda df: out_fn(df))
+
 
 class isin:
     def __init__(self, **kwargs):
@@ -106,16 +118,18 @@ class ReduceMean:
             count_val = count_val.sum(axis=self.axis)
         return sum_val / count_val
 
+
 class RollingMap:
     def __init__(self, method_name, **kwargs):
         self.method_name = method_name
         self.kwargs = kwargs
 
-    def __call__(self, df, window=None, min_periods=None, center=False, 
+    def __call__(self, df, window=None, min_periods=None, center=False,
                  win_type=None, on=None, axis=0, closed=None, method="single"):
-        result = getattr(df.rolling(window=window, min_periods=min_periods, 
+        result = getattr(df.rolling(window=window, min_periods=min_periods,
                          center=center, win_type=win_type, axis=axis), self.method_name)(**self.kwargs)
         return pandas.DataFrame(result)
+
 
 class GroupbyMap:
     def __init__(self, method_name, **kwargs):
@@ -207,7 +221,7 @@ class Std:
 
     def __call__(self, df):
         return pandas.DataFrame.std(df, axis=self.axis, skipna=self.skipna, level=self.level,
-                                    ddof=self.ddof, numeric_only=self.numeric_only, **self.kwargs)
+                                      ddof=self.ddof, numeric_only=self.numeric_only, **self.kwargs)
 
 
 class Rename:
@@ -224,8 +238,8 @@ class Rename:
 
     def __call__(self, df):
         return pandas.DataFrame.rename(df, mapper=self.mapper, index=self.index, columns=self.columns, axis=self.axis,
-                                       copy=self.copy,
-                                       inplace=self.inplace, level=self.level, errors=self.errors)
+                                         copy=self.copy,
+                                         inplace=self.inplace, level=self.level, errors=self.errors)
 
 
 class Merge:
@@ -262,11 +276,11 @@ class All:
 
     def __call__(self, df):
         return pandas.DataFrame.all(df,
-                                    axis=self.axis,
-                                    bool_only=self.bool_only,
-                                    skipna=self.skipna,
-                                    level=self.level,
-                                    **self.kwargs)
+                                      axis=self.axis,
+                                      bool_only=self.bool_only,
+                                      skipna=self.skipna,
+                                      level=self.level,
+                                      **self.kwargs)
 
 
 class Any:
@@ -279,11 +293,11 @@ class Any:
 
     def __call__(self, df):
         return pandas.DataFrame.any(df,
-                                    axis=self.axis,
-                                    bool_only=self.bool_only,
-                                    skipna=self.skipna,
-                                    level=self.level,
-                                    **self.kwargs)
+                                      axis=self.axis,
+                                      bool_only=self.bool_only,
+                                      skipna=self.skipna,
+                                      level=self.level,
+                                      **self.kwargs)
 
 
 class Max:
@@ -342,14 +356,9 @@ class Min:
                         numeric_only=self.numeric_only,
                         **self.kwargs)
 
-        if isinstance(result, pandas.DataFrame):
-            return result
-
         if isinstance(result, pandas.Series):
-            result = result.to_frame()
-            return result if self.axis else result.T
-
-        return pandas.DataFrame([result])
+            result = result.to_frame('__unsqueeze_series__')
+        return result
 
 
 class ReduceMin:
@@ -394,7 +403,7 @@ class MathOp:
         return self.func(df, other, axis=self.axis, level=self.level, fill_value=self.fill_value)
 
 
-class Series_Comparison:
+class SeriesComparison:
     def __init__(self, func, level, fill_value, axis, *args, **kwargs):
         if func == 'eq':
             self.func = np.equal
@@ -419,7 +428,7 @@ class Series_Comparison:
         return self.func(series, other)
 
 
-class DataFrame_Comparison:
+class DataFrameComparison:
     def __init__(self, func, level, axis, *args, **kwargs):
         if func == 'eq':
             self.func = np.equal
@@ -687,6 +696,7 @@ class Replace:
 def to_list():
     return (lambda df: df.values.tolist())
 
+
 class SetItem:
     def __init__(self, columns, val=None):
         self.val = val
@@ -702,6 +712,7 @@ class SetItem:
         if self.columns in df.columns:
             df[self.columns] = other
         return df
+
 
 class SetItemElement:
     def __init__(self, method_name, *args, **kwargs):
@@ -719,6 +730,7 @@ class SetItemElement:
             df[key] = value
         return df
 
+
 class GetItem:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
@@ -735,6 +747,7 @@ class Invert:
     def __call__(self, df):
         return df.__invert__()
 
+
 class Concat:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
@@ -742,9 +755,11 @@ class Concat:
     def __call__(self, data, axis=0):
         return pandas.concat(data, axis)
 
+
 class ResetIndex:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
+
     def __call__(self, df, **kwargs):
         df = df.reset_index(**kwargs)
         return df

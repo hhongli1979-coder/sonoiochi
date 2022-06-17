@@ -7,9 +7,9 @@ import math
 import mindspore.pandas as mpd
 from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
-import mindspore.pandas.backend.eager.multithread_operators as mt_ops
-import mindspore.pandas.backend.eager.partition_operators as st_ops
-import mindspore.pandas.backend.eager.multiprocess_operators as mp_ops
+from mindspore.pandas.backend.eager.multithread_operators import MultithreadOperator as mt_ops
+from mindspore.pandas.backend.eager.partition_operators import SinglethreadOperator as st_ops
+from mindspore.pandas.backend.eager.multiprocess_operators import MultiprocessOperator as mp_ops
 
 if mpd.config.concurrency in ["multiprocess", "plasma", "ray", "yr"]:
     from .ds_partition import DSPartition as Partition
@@ -31,7 +31,7 @@ class EagerFrame(BaseFrame):
         else:
             self.ops = st_ops
 
-        #create an empty frame
+        # create an empty frame
         if partitions is None:
             part = Partition.put(pandas.DataFrame())
             self.partitions = np.array([part])
@@ -87,23 +87,23 @@ class EagerFrame(BaseFrame):
         picking up the specific partion and updating that partition only to improve performance
         """
         is_series = kwargs['is_series']
-        #Dataframe
+        # Dataframe
         if not is_series:
             assert len(args) == 3
             index_col = self.columns.tolist().index(args[0])
             index_row = self.index.tolist().index(args[1])
-            part_loc_col, _ = self.get_internal_loc(index_col,1)
-            part_loc_row, _ = self.get_internal_loc(index_row,0)
+            part_loc_col, _ = self.get_internal_loc(index_col, 1)
+            part_loc_row, _ = self.get_internal_loc(index_row, 0)
             original_part = self.partitions[part_loc_row][part_loc_col]
             part_value = set_item_fn(original_part.get(), is_series)
             new_part = original_part.put(part_value)
             original_part.update(new_part)
             self.ops.reset_coord(self.partitions)
-        #Series
+        # Series
         else:
             key = kwargs['key']
             index_row = self.index.tolist().index(key)
-            part_loc_row, _ = self.get_internal_loc(index_row,0)
+            part_loc_row, _ = self.get_internal_loc(index_row, 0)
             original_part = self.partitions[part_loc_row][0]
             part_value = set_item_fn(original_part.get(), is_series)
             new_part = original_part.put(part_value)
@@ -118,18 +118,17 @@ class EagerFrame(BaseFrame):
         new_part = np.append(df_in.partitions, df_other.partitions, axis=0)
         # update the coord of the appended new partitions
         self.ops.reset_coord(new_part)
-        return EagerFrame(new_part) 
+        return EagerFrame(new_part)
 
     def columns_from_partitions(self):
         column0 = self.partitions[0, 0].columns
-        if column0 is None: #Series has no column
+        if column0 is None:  # Series has no column
             return None
         else:
             columns = column0
             for i, part in enumerate(self.partitions[0, 1:]):
                 columns = columns.append(part.columns)
             return columns
-
 
     def __getitem__(self, key):
         self.ops.flush(self.partitions)
@@ -239,7 +238,7 @@ class EagerFrame(BaseFrame):
             print(f'type {type(indices)} is not a supported index type')
 
     def map(self, map_func, fuse=False, pass_coord=False, **kwargs):
-        if self.partitions.shape == (1,1):
+        if self.partitions.shape == (1, 1):
             frame = self.repartition(mpd.config.partition_shape)
         else:
             frame = self
@@ -262,12 +261,24 @@ class EagerFrame(BaseFrame):
         if is_scalar:
             output_partitions = self.ops.injective_map(self.partitions, cond_partitions, other, func, is_scalar)
         else:
-            output_partitions = self.ops.injective_map(self.partitions, cond_partitions, other.partitions, func, is_scalar)
+            output_partitions = self.ops.injective_map(self.partitions, cond_partitions, other.partitions, func,
+                                                       is_scalar)
         return EagerFrame(output_partitions)
 
-    def reduce(self, reduce_func, axis=0):
-        output_partitions = self.ops.reduce(self.partitions, reduce_func, axis=axis)
-        if axis == 0 and isinstance(output_partitions[0,0].get(), pandas.Series):
+    def reduce(self, func, axis=0):
+        """Apply the given function along axis
+
+        Args:
+            func: callable, the function to apply on the dataframe.
+            axis: int {0, 1}, the axis to apply the func along.
+
+        Return:
+            An EagerFrame.
+        """
+        output_partitions = self.ops.reduce(self.partitions, func, axis=axis)
+        if output_partitions.size == 1 and np.isscalar(output_partitions[0][0].get()):
+            return output_partitions[0][0].get()
+        if axis == 0 and output_partitions[0, 0].container_type is pandas.Series:
             output_partitions = output_partitions.T
             for row_part in output_partitions:
                 for part in row_part:
@@ -278,12 +289,7 @@ class EagerFrame(BaseFrame):
         mapped_partitions = self.ops.map(self.partitions, map_func)
         reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis=axis)
 
-        # if reduced_partitions only contain one scalar, return the scalar directly
-        if reduced_partitions.size == 1 and np.isscalar(reduced_partitions[0][0].get()):
-            return reduced_partitions[0][0].get()
-
-        #TODO: need better way to check for series type and do transpose. Get is inefficient.
-        if axis == 0 and isinstance(reduced_partitions[0,0].get(), pandas.Series):
+        if axis == 0 and reduced_partitions[0, 0].container_type is pandas.Series:
             reduced_partitions = reduced_partitions.T
             for row_part in reduced_partitions:
                 for part in row_part:
@@ -314,26 +320,6 @@ class EagerFrame(BaseFrame):
 
     def flush(self):
         self.partitions = self.ops.flush(self.partitions)
-
-    def apply_on_axis(self, func, axis):
-        """Apply the given function along axis
-
-        Args:
-            func: callable, the function to apply on the dataframe
-            axis: int {0, 1}, the axis to apply the func along
-
-        Return:
-            An EagerFrame or a pandas.Series, depend on whether func is a reduce dimension operation
-        """
-
-        output_partitions = self.ops.reduce(self.partitions, func, axis)
-        #if isinstance(output_partitions[0][0].data, pandas.Series) and output_partitions.shape[0] == 1:
-        #     output_partitions = output_partitions.transpose()
-        # can't return real pandas.Series here....
-        # return pandas.concat([part.data for part in output_partitions.flatten()])
-
-        result = EagerFrame(output_partitions)
-        return result
 
     def to_numpy(self, dtype, copy, na_value):
         '''
@@ -370,7 +356,7 @@ class EagerFrame(BaseFrame):
         """
         # TODO: Support handling of slices with specified 'step'. For now, converting them into a range
         if isinstance(indices, slice) and (
-            indices.step is not None and indices.step != 1
+                indices.step is not None and indices.step != 1
         ):
             indices = range(*indices.indices(len(self.axes[axis])))
         # Fasttrack slices
@@ -545,9 +531,10 @@ class EagerFrame(BaseFrame):
         else:
             columns_partition_index_dict = {i: slice(None) for i in range(num_cols)}
 
-        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict, is_series)
+        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict,
+                                          columns_partition_index_dict, is_series)
         return EagerFrame(output_partitions)
-    
+
     def rolling_map(self, map_func, **kwargs):
         axis = kwargs.get('axis')
         output_partitions = self.axis_partition(axis)
@@ -590,18 +577,12 @@ class EagerFrame(BaseFrame):
             output_cols = math.ceil(df_shapes[1][1] / this_part_col_size)
 
             output_shape = (other_dataframe.partitions.shape[0], output_cols)
-            other_dataframe.partitions = self.ops.repartition(other_dataframe.partitions, output_shape, mpd.config.mblock_size)
+            other_dataframe.partitions = self.ops.repartition(other_dataframe.partitions, output_shape,
+                                                              mpd.config.mblock_size)
 
-        output_partitions = self.ops.combine_reduce(self.partitions, other_dataframe.partitions, orig_df_cols, orig_other_cols, fold_func)
+        output_partitions = self.ops.combine_reduce(self.partitions, other_dataframe.partitions, orig_df_cols,
+                                                    orig_other_cols, fold_func)
         return EagerFrame(output_partitions)
-
-    def fold(self, fold_func, axis=0):
-        output_partitions = self.ops.reduce(self.partitions, fold_func, axis)
-        #if output_partitions only contain one scalar, return the scalar directly
-        if output_partitions.size==1 and np.isscalar(output_partitions[0][0].get()):
-            return output_partitions[0][0].get()
-        else:
-            return EagerFrame(output_partitions)   
 
     def get_internal_loc(self, loc, axis, allow_append=False):
         """Get the partition location and location inside the partition given a global location.
@@ -675,7 +656,7 @@ class EagerFrame(BaseFrame):
                 raise ValueError(f"Index length mismatch, should be {len_rows}, got {len(output_df.index)}")
             pos = 0
             for i in range(partition_shape[0]):
-                data = output_df.iloc[pos:pos+column_df_lens[i], :]
+                data = output_df.iloc[pos:pos + column_df_lens[i], :]
                 data_r, data_c = data.shape
                 self.partitions[i, indice] = Partition.put(data, coord=(i, indice), num_rows=data_r, num_cols=data_c)
                 pos += column_df_lens[i]
@@ -719,9 +700,10 @@ class EagerFrame(BaseFrame):
         old_index = self.index if axis else self.columns
         if labels is not None:
             indices = old_index.get_indexer_for(labels)
-        dict_indices = self.get_dict_of_partition_index(axis^1, indices)
-        output_partitions = self.ops.axis_partition_to_selected_indices(self.partitions, axis, func, dict_indices, keep_reminding=keep_reminding)
-        #overwrite self.partitions
+        dict_indices = self.get_dict_of_partition_index(axis ^ 1, indices)
+        output_partitions = self.ops.axis_partition_to_selected_indices(self.partitions, axis, func, dict_indices,
+                                                                        keep_reminding=keep_reminding)
+        # overwrite self.partitions
         self.partitions = output_partitions
         ## need to be added when we can initialize eager_frame with index and column
         # if new_index is None:
@@ -773,10 +755,12 @@ class EagerFrame(BaseFrame):
         else:
             rows_partition_index_dict = {i: slice(None) for i in range(num_rows)}
         if columns_index_sorted is not None:
-            columns_partition_index_dict = self.get_dict_of_internal_index(partition_column_lengths, columns_index_sorted)
+            columns_partition_index_dict = self.get_dict_of_internal_index(partition_column_lengths,
+                                                                           columns_index_sorted)
         else:
             columns_partition_index_dict = {i: slice(None) for i in range(num_cols)}
-        view_parts = self.ops.mask(self.partitions, rows_index_sorted, columns_index_sorted, rows_partition_index_dict, columns_partition_index_dict)
+        view_parts = self.ops.mask(self.partitions, rows_index_sorted, columns_index_sorted, rows_partition_index_dict,
+                                   columns_partition_index_dict)
 
         if not row_ascending:
             view_parts = self.ops.reduce(view_parts,
@@ -817,27 +801,14 @@ class EagerFrame(BaseFrame):
 
     @property
     def series_like(self):
-        if len(self.shape) > 1 and self.shape[1] <= 1:
-            return True
-        if self.partition_shape[1] != 1:
-            return False
-        rows_one = True
-        for i in range(self.partition_shape[0]):
-            p = self.partitions[i,0]
-            # in future more the container_type check to the pandas factory to suppport different types in future
-            if p.num_rows >= 1:
-                rows_one = False
-        if rows_one:
-            return True
-        else:
-            return False
+        return self.num_rows == 1 or self.num_cols == 1
 
     def axis_frame(self, axis):
         output_partitions = self.ops.axis_partition(self.partitions, axis)
         return EagerFrame(output_partitions)
 
     def reduceByKey(self, keyby_fn, reduce_fn):
-        output_partitions= self.ops.reduceByKey(self.partitions, keyby_fn, reduce_fn)
+        output_partitions = self.ops.reduceByKey(self.partitions, keyby_fn, reduce_fn)
         return EagerFrame(output_partitions)
 
     def remove_empty_rows(self):
@@ -852,6 +823,7 @@ class EagerFrame(BaseFrame):
         self.partitions = np.concatenate([self.partitions, appending_frame.partitions], axis=1)
         # update the coord of the appended new partitions
         self.ops.reset_coord(self.partitions)
+
 
 class PredEval:
     def __init__(self, lhs, op, rhs):
