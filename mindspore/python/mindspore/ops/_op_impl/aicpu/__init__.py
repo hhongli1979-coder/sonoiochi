@@ -213,3 +213,4 @@ from .scatter_nd_min import _scatter_nd_min_aicpu
 from .cholesky import _cholesky_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
+from .matrix_triangular_solve import _matrix_triangular_solve_aicpu
