@@ -25,7 +25,7 @@ from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 
-context.set_context(mode=context.GRAPH_MODE, device_target="GPU", save_graphs=True)
+context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
 
 class Net(nn.Cell):
@@ -65,10 +65,10 @@ class Net(nn.Cell):
         return next_v
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test():
+def test_adam_fusion():
     beta1 = Tensor(np.array([0.9]).astype(np.float32))
     beta2 = Tensor(np.array([0.999]).astype(np.float32))
     lr = Tensor(np.array([0.001]).astype(np.float32))

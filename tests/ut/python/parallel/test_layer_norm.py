@@ -17,7 +17,7 @@ import pytest
 
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.common.initializer import initializer
 from mindspore.nn import Cell, TrainOneStepCell, Momentum
 from mindspore.ops import operations as P
@@ -28,9 +28,9 @@ class Net(Cell):
         super().__init__()
         self.begin_norm_axis = 2
         self.begin_params_axis = 1
-        self.mul = P.Mul().set_strategy(strategy1)
-        self.layer_norm = P.LayerNorm(self.begin_norm_axis, self.begin_params_axis).set_strategy(strategy2)
-        self.mul2 = P.Mul().set_strategy(strategy3)
+        self.mul = P.Mul().shard(strategy1)
+        self.layer_norm = P.LayerNorm(self.begin_norm_axis, self.begin_params_axis).shard(strategy2)
+        self.mul2 = P.Mul().shard(strategy3)
         self.mul_weight = Parameter(mul_weight, "w1")
         self.normalized_shape = [64, 32, 16]
         self.gamma = Parameter(initializer('ones', self.normalized_shape), name="gamma")
@@ -43,16 +43,17 @@ class Net(Cell):
         return out
 
 
-_x = Tensor(np.ones([128, 64, 32, 16]), dtype=ms.float32)
-_w = Tensor(np.ones([128, 64, 32, 16]), dtype=ms.float32)
-_b = Tensor(np.ones([128, 64, 32, 16]), dtype=ms.float32)
+_x = Tensor(np.ones([16, 64, 32, 16]), dtype=ms.float32)
+_w = Tensor(np.ones([16, 64, 32, 16]), dtype=ms.float32)
+_b = Tensor(np.ones([16, 64, 32, 16]), dtype=ms.float32)
 
 
 def compile_net(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
     train_net.set_auto_parallel()
-    _executor.compile(train_net, _x, _b)
+    train_net.set_train()
+    _cell_graph_executor.compile(train_net, _x, _b)
     context.reset_auto_parallel_context()
 
 

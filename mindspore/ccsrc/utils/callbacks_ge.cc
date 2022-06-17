@@ -13,15 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "utils/callbacks_ge.h"
+#ifdef ENABLE_D
+#include "include/common/utils/callbacks_ge.h"
 #include "pybind11/pybind11.h"
-#include "ir/param_value_py.h"
-#include "transform/df_graph_manager.h"
-#include "transform/util.h"
-#include "pipeline/parse/data_converter.h"
-#include "pipeline/parse/python_adapter.h"
-#include "utils/visible.h"
+#include "ir/param_info.h"
+#include "include/transform/graph_ir/utils.h"
+#include "pipeline/jit/parse/data_converter.h"
+#include "include/common/utils/python_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace callbacks {
@@ -33,10 +32,9 @@ const char kCheckPoint[] = "Save";
 const int ONE_SHAPE = 1;
 
 using mindspore::transform::Status;
-using mindspore::transform::TransformUtil;
 
 bool GetParameterShape(const FuncGraphPtr &graph, const std::string &param_name,
-                       const std::shared_ptr<std::vector<int>> &shape) {
+                       const std::shared_ptr<ShapeVector> &shape) {
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Graph is null, can not get graph parameter";
     return false;
@@ -50,13 +48,10 @@ bool GetParameterShape(const FuncGraphPtr &graph, const std::string &param_name,
       return false;
     }
     if (param_node->name() == param_name) {
-      py::object parameter;
+      TensorPtr tensor;
       if (param_node->has_default()) {
-        auto param_value = std::dynamic_pointer_cast<ParamValuePy>(param_node->default_param());
-        parameter = param_value->value();
+        tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_node->default_param());
       }
-      ValuePtr value = parse::data_converter::PyDataToValue(parameter);
-      TensorPtr tensor = std::dynamic_pointer_cast<tensor::Tensor>(value);
       if (tensor == nullptr) {
         shape->push_back(ONE_SHAPE);
       } else {
@@ -71,19 +66,19 @@ bool GetParameterShape(const FuncGraphPtr &graph, const std::string &param_name,
 
 static TensorPtr GetMeTensorTransformed(uint32_t graph_id, const std::string &parameter_name,
                                         const std::shared_ptr<ge::Tensor> &ge_tensor_ptr) {
-  FuncGraphPtr anf_graph = transform::DfGraphManager::GetInstance().GetAnfGraph(graph_id);
+  FuncGraphPtr anf_graph = transform::GetAnfGraph(graph_id);
   if (anf_graph == nullptr) {
     MS_LOG(ERROR) << "Get anf graph failed during callback";
     return nullptr;
   }
 
-  std::shared_ptr<std::vector<int>> parameter_shape_ptr = std::make_shared<std::vector<int>>();
+  std::shared_ptr<ShapeVector> parameter_shape_ptr = std::make_shared<ShapeVector>();
   if (!GetParameterShape(anf_graph, parameter_name, parameter_shape_ptr)) {
     MS_LOG(ERROR) << "Can not get parameter shape during callback";
     return nullptr;
   }
 
-  return TransformUtil::ConvertGeTensor(ge_tensor_ptr, *parameter_shape_ptr);
+  return transform::ConvertGeTensor(ge_tensor_ptr, *parameter_shape_ptr);
 }
 
 uint32_t CheckpointSaveCallback(uint32_t graph_id, const std::map<std::string, ge::Tensor> &params_list) {
@@ -108,13 +103,12 @@ uint32_t CheckpointSaveCallback(uint32_t graph_id, const std::map<std::string, g
       parameter_list.append(param_dict);
     }
   }
-  py::bool_ ret =
-    parse::python_adapter::CallPyFn(PYTHON_MOD_CALLBACK_MODULE, PYTHON_FUN_PROCESS_CHECKPOINT, parameter_list);
+  py::bool_ ret = python_adapter::CallPyFn(PYTHON_MOD_CALLBACK_MODULE, PYTHON_FUN_PROCESS_CHECKPOINT, parameter_list);
   auto bool_ret = py::cast<bool>(ret);
 
-  uint32_t status = Status::SUCCESS;
+  uint32_t status = IntToUint(Status::SUCCESS);
   if (!bool_ret) {
-    status = Status::FAILED;
+    status = IntToUint(Status::FAILED);
     MS_LOG(ERROR) << "Python checkpoint return false during callback";
   }
   return status;
@@ -136,20 +130,20 @@ static TensorPtr GetMeTensorForSummary(const std::string &name, const std::share
     // process the scalar type summary
     // Because the ge tensor is dim = 4, so set the (1,1,1,1)-->(1,)
     // We do the (1,) shape is scalar
-    auto shape = std::vector<int>({ONE_SHAPE});
-    return TransformUtil::ConvertGeTensor(ge_tensor_ptr, shape);
+    auto shape = ShapeVector({ONE_SHAPE});
+    return transform::ConvertGeTensor(ge_tensor_ptr, shape);
   }
   if (tname == "[:Tensor]" || tname == "[:Histogram]") {
     MS_LOG(DEBUG) << "The summary(" << name << ") is Tensor";
     // process the tensor summary
     // Now we can't get the real shape, so we keep same shape with GE
-    return TransformUtil::ConvertGeTensor(ge_tensor_ptr);
+    return transform::ConvertGeTensor(ge_tensor_ptr);
   }
   if (tname == "[:Image]") {
     MS_LOG(DEBUG) << "The summary(" << name << ") is Image";
     // process the Image summary
     // Image dim = 4, is same with ge, so we keep same shape with GE
-    return TransformUtil::ConvertGeTensor(ge_tensor_ptr);
+    return transform::ConvertGeTensor(ge_tensor_ptr);
   }
 
   MS_LOG(EXCEPTION) << "The summary name(" << name << ") is invalid.";
@@ -157,7 +151,7 @@ static TensorPtr GetMeTensorForSummary(const std::string &name, const std::share
 
 // Cache the summary callback data
 // Output Format: [{"name": tag_name, "data": tensor}, {"name": tag_name, "data": tensor},...]
-uint32_t MS_EXPORT SummarySaveCallback(uint32_t graph_id, const std::map<std::string, ge::Tensor> &params_list) {
+uint32_t SummarySaveCallback(uint32_t graph_id, const std::map<std::string, ge::Tensor> &params_list) {
   // Acquire GIL before calling Python code
   py::gil_scoped_acquire acquire;
 
@@ -177,14 +171,15 @@ uint32_t MS_EXPORT SummarySaveCallback(uint32_t graph_id, const std::map<std::st
     summary_list.append(summary_value_dict);
   }
 
-  py::bool_ ret = parse::python_adapter::CallPyFn(PYTHON_MOD_CALLBACK_MODULE, PYTHON_FUN_PROCESS_SUMMARY, summary_list);
+  py::bool_ ret = python_adapter::CallPyFn(PYTHON_MOD_CALLBACK_MODULE, PYTHON_FUN_PROCESS_SUMMARY, summary_list);
   auto bool_ret = py::cast<bool>(ret);
   if (!bool_ret) {
     MS_LOG(ERROR) << "Python checkpoint return false during callback";
-    return Status::FAILED;
+    return IntToUint(Status::FAILED);
   }
   MS_LOG(DEBUG) << "End the summary save callback function.";
-  return Status::SUCCESS;
+  return IntToUint(Status::SUCCESS);
 }
 }  // namespace callbacks
 }  // namespace mindspore
+#endif

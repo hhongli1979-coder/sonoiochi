@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,8 +16,8 @@
 Testing ToPIL op in DE
 """
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import save_and_check_md5
 
@@ -29,22 +29,23 @@ SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 def test_to_pil_01():
     """
-    Test ToPIL Op with md5 comparison: input is already PIL image
-    Expected to pass
+    Feature: ToPIL op
+    Description: Test ToPIL op with md5 comparison where input is already PIL image
+    Expectation: Passes the md5 check test
     """
     logger.info("test_to_pil_01")
 
     # Generate dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     transforms = [
-        py_vision.Decode(),
+        vision.Decode(True),
         # If input is already PIL image.
-        py_vision.ToPIL(),
-        py_vision.CenterCrop(375),
-        py_vision.ToTensor()
+        vision.ToPIL(),
+        vision.CenterCrop(375),
+        vision.ToTensor()
     ]
-    transform = py_vision.ComposeOp(transforms)
-    data1 = data1.map(input_columns=["image"], operations=transform())
+    transform = mindspore.dataset.transforms.Compose(transforms)
+    data1 = data1.map(operations=transform, input_columns=["image"])
 
     # Compare with expected md5 from images
     filename = "to_pil_01_result.npz"
@@ -52,23 +53,24 @@ def test_to_pil_01():
 
 def test_to_pil_02():
     """
-    Test ToPIL Op with md5 comparison: input is not PIL image
-    Expected to pass
+    Feature: ToPIL op
+    Description: Test ToPIL op with md5 comparison where input is not a PIL image
+    Expectation: Passes the md5 check test
     """
     logger.info("test_to_pil_02")
 
     # Generate dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    decode_op = c_vision.Decode()
+    decode_op = vision.Decode()
     transforms = [
         # If input type is not PIL.
-        py_vision.ToPIL(),
-        py_vision.CenterCrop(375),
-        py_vision.ToTensor()
+        vision.ToPIL(),
+        vision.CenterCrop(375),
+        vision.ToTensor()
     ]
-    transform = py_vision.ComposeOp(transforms)
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=transform())
+    transform = mindspore.dataset.transforms.Compose(transforms)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=transform, input_columns=["image"])
 
     # Compare with expected md5 from images
     filename = "to_pil_02_result.npz"

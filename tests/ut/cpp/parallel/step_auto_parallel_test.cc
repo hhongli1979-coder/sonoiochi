@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 #include "common/common_test.h"
-#include "parallel/step_parallel.h"
-#include "parallel/step_auto_parallel.h"
-#include "parallel/auto_parallel/edge_costmodel.h"
-#include "parallel/ops_info/operator_info.h"
-#include "operator/ops.h"
-#include "pipeline/static_analysis/static_analysis.h"
+#include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/step_auto_parallel.h"
+#include "frontend/parallel/auto_parallel/edge_costmodel.h"
+#include "frontend/parallel/ops_info/operator_info.h"
+#include "frontend/operator/ops.h"
+#include "pipeline/jit/static_analysis/static_analysis.h"
 
 namespace mindspore {
 namespace parallel {
@@ -32,13 +32,13 @@ class TestStepAutoParallel : public UT::Common {
 };
 
 void TestStepAutoParallel::SetUp() {
-  std::vector<int32_t> dev_list;
+  RankList dev_list;
 
   for (int32_t i = 0; i < 20; i++) {
     dev_list.push_back(i);
   }
 
-  std::vector<int32_t> stage_map;
+  RankList stage_map;
   stage_map.push_back(16);
   stage_map.push_back(4);
 
@@ -58,9 +58,9 @@ CNodePtr Create_Node(Shape x, Shape y, Shape out) {
   BaseShapePtr shape1 = std::make_shared<abstract::Shape>(x);
   BaseShapePtr shape2 = std::make_shared<abstract::Shape>(y);
   BaseShapePtr shape3 = std::make_shared<abstract::Shape>(out);
-  AbstractBasePtr abstract1 = abstract::FromValue(1, false);
-  AbstractBasePtr abstract2 = abstract::FromValue(1, false);
-  AbstractBasePtr abstract3 = abstract::FromValue(1, false);
+  AbstractBasePtr abstract1 = abstract::FromValue(static_cast<int64_t>(1), false);
+  AbstractBasePtr abstract2 = abstract::FromValue(static_cast<int64_t>(1), false);
+  AbstractBasePtr abstract3 = abstract::FromValue(static_cast<int64_t>(1), false);
   abstract1->set_shape(shape1);
   abstract2->set_shape(shape2);
   abstract3->set_shape(shape3);
@@ -94,11 +94,11 @@ CNodePtr Create_two_nodes(Shape x, Shape y, Shape z, Shape w, Shape out) {
   BaseShapePtr shapeZ = std::make_shared<abstract::Shape>(z);
   BaseShapePtr shapeW = std::make_shared<abstract::Shape>(w);
   BaseShapePtr shapeOut = std::make_shared<abstract::Shape>(out);
-  AbstractBasePtr abstractX = abstract::FromValue(1, false);
-  AbstractBasePtr abstractY = abstract::FromValue(1, false);
-  AbstractBasePtr abstractZ = abstract::FromValue(1, false);
-  AbstractBasePtr abstractW = abstract::FromValue(1, false);
-  AbstractBasePtr abstractOut = abstract::FromValue(1, false);
+  AbstractBasePtr abstractX = abstract::FromValue(static_cast<int64_t>(1), false);
+  AbstractBasePtr abstractY = abstract::FromValue(static_cast<int64_t>(1), false);
+  AbstractBasePtr abstractZ = abstract::FromValue(static_cast<int64_t>(1), false);
+  AbstractBasePtr abstractW = abstract::FromValue(static_cast<int64_t>(1), false);
+  AbstractBasePtr abstractOut = abstract::FromValue(static_cast<int64_t>(1), false);
   abstractX->set_shape(shapeX);
   abstractY->set_shape(shapeY);
   abstractZ->set_shape(shapeZ);
@@ -153,7 +153,7 @@ TEST_F(TestStepAutoParallel, test_create_op_instance) {
   StrategyPtr strategyPtr;
 
   std::shared_ptr<OperatorInfo> matmul_info = NewOperatorInstance(prim, attrs, shape);
-  node->set_operator_info(matmul_info);
+  node->set_user_data<OperatorInfo>(matmul_info);
   std::string name_expect = "MatMulInfo00";
   std::string name_test = matmul_info->name();
   ASSERT_EQ(name_expect, name_test);

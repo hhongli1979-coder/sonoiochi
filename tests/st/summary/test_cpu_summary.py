@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,8 +24,9 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
-from tests.summary_utils import SummaryReader
 from mindspore.train.summary.summary_record import SummaryRecord
+from tests.summary_utils import SummaryReader
+from tests.security_utils import security_off_wrap
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
@@ -62,6 +63,7 @@ def train_summary_record(test_writer, steps):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+@security_off_wrap
 def test_summary_step2_summary_record1():
     """Test record 10 step summary."""
     if platform.system() == "Windows":
@@ -73,9 +75,31 @@ def test_summary_step2_summary_record1():
         with SummaryRecord(tmp_dir) as test_writer:
             train_summary_record(test_writer, steps=steps)
 
-            file_name = os.path.realpath(test_writer.full_file_name)
+            file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as summary_writer:
             for _ in range(steps):
                 event = summary_writer.read_event()
                 tags = set(value.tag for value in event.summary.value)
                 assert tags == {'tensor', 'histogram', 'scalar', 'image'}
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_summary_record_for_multi_instances():
+    """
+    Feature: Test the multi instances of SummaryRecord in a script.
+    Description: Multi instances of SummaryRecord in a script.
+    Expectation: Throw RuntimeError.
+    """
+    if platform.system() == "Windows":
+        # Summary does not support windows currently.
+        return
+    with pytest.raises(RuntimeError) as errinfo:
+        summary_dir1 = tempfile.mkdtemp(suffix="summary_dir1")
+        summary_record1 = SummaryRecord(log_dir=summary_dir1)
+        summary_dir2 = tempfile.mkdtemp(suffix="summary_dir2")
+        _ = SummaryRecord(log_dir=summary_dir2)
+    assert "only one instance is supported in a training process" in str(errinfo.value)
+    summary_record1.close()

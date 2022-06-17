@@ -15,10 +15,10 @@
  */
 #include "common/common.h"
 #include "utils/log_adapter.h"
-#include "dataset/util/services.h"
-#include "dataset/util/intrp_service.h"
-#include "dataset/util/task_manager.h"
-#include "dataset/util/queue.h"
+#include "minddata/dataset/util/services.h"
+#include "minddata/dataset/util/intrp_service.h"
+#include "minddata/dataset/util/task_manager.h"
+#include "minddata/dataset/util/queue.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::INFO;
@@ -43,7 +43,7 @@ TEST_F(MindDataTestIntrpService, Test1) {
       int v;
       Status rc;
       rc = q.PopFront(&v);
-      EXPECT_TRUE(rc.IsInterrupted());
+      EXPECT_TRUE(rc == StatusCode::kMDInterrupted);
       return rc;
   });
   vg_.GetIntrpService()->InterruptAll();
@@ -59,7 +59,7 @@ TEST_F(MindDataTestIntrpService, Test2) {
   vg_.CreateAsyncTask("Test1", [&]() -> Status {
     TaskManager::FindMe()->Post();
       Status rc = wp.Wait();
-      EXPECT_TRUE(rc.IsInterrupted());
+      EXPECT_TRUE(rc == StatusCode::kMDInterrupted);
       return rc;
   });
   vg_.GetIntrpService()->InterruptAll();

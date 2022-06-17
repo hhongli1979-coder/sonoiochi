@@ -23,6 +23,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.train.summary._summary_adapter import _calc_histogram_bins
 from mindspore.train.summary.summary_record import SummaryRecord, _cache_summary_tensor_data
 from tests.summary_utils import SummaryReader
+from tests.security_utils import security_off_wrap
 
 CUR_DIR = os.getcwd()
 SUMMARY_DIR = os.path.join(CUR_DIR, "/test_temp_summary_event_file/")
@@ -48,6 +49,7 @@ def _wrap_test_data(input_data: Tensor):
     }]
 
 
+@security_off_wrap
 def test_histogram_summary():
     """Test histogram summary."""
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -55,13 +57,13 @@ def test_histogram_summary():
             test_data = _wrap_test_data(Tensor([[1, 2, 3], [4, 5, 6]]))
             _cache_summary_tensor_data(test_data)
             test_writer.record(step=1)
-
-        file_name = os.path.join(tmp_dir, test_writer.event_file_name)
+        file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as reader:
             event = reader.read_event()
             assert event.summary.value[0].histogram.count == 6
 
 
+@security_off_wrap
 def test_histogram_multi_summary():
     """Test histogram multiple step."""
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -78,12 +80,14 @@ def test_histogram_multi_summary():
                 _cache_summary_tensor_data(test_data)
                 test_writer.record(step=i)
 
-        file_name = os.path.join(tmp_dir, test_writer.event_file_name)
+        file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as reader:
             for _ in range(num_step):
                 event = reader.read_event()
                 assert event.summary.value[0].histogram.count == size
 
+
+@security_off_wrap
 def test_histogram_summary_empty_tensor():
     """Test histogram summary, input is an empty tensor."""
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -92,12 +96,13 @@ def test_histogram_summary_empty_tensor():
             _cache_summary_tensor_data(test_data)
             test_writer.record(step=1)
 
-        file_name = os.path.join(tmp_dir, test_writer.event_file_name)
+        file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as reader:
             event = reader.read_event()
             assert event.summary.value[0].histogram.count == 0
 
 
+@security_off_wrap
 def test_histogram_summary_same_value():
     """Test histogram summary, input is an ones tensor."""
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -109,7 +114,7 @@ def test_histogram_summary_same_value():
             _cache_summary_tensor_data(test_data)
             test_writer.record(step=1)
 
-        file_name = os.path.join(tmp_dir, test_writer.event_file_name)
+        file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as reader:
             event = reader.read_event()
             LOG.debug(event)
@@ -117,6 +122,7 @@ def test_histogram_summary_same_value():
             assert len(event.summary.value[0].histogram.buckets) == _calc_histogram_bins(dim1 * dim2)
 
 
+@security_off_wrap
 def test_histogram_summary_high_dims():
     """Test histogram summary, input is a 4-dimension tensor."""
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -129,7 +135,7 @@ def test_histogram_summary_high_dims():
             _cache_summary_tensor_data(test_data)
             test_writer.record(step=1)
 
-        file_name = os.path.join(tmp_dir, test_writer.event_file_name)
+        file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as reader:
             event = reader.read_event()
             LOG.debug(event)
@@ -137,6 +143,7 @@ def test_histogram_summary_high_dims():
             assert event.summary.value[0].histogram.count == tensor_data.size
 
 
+@security_off_wrap
 def test_histogram_summary_nan_inf():
     """Test histogram summary, input tensor has nan."""
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -153,7 +160,7 @@ def test_histogram_summary_nan_inf():
             _cache_summary_tensor_data(test_data)
             test_writer.record(step=1)
 
-        file_name = os.path.join(tmp_dir, test_writer.event_file_name)
+        file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as reader:
             event = reader.read_event()
             LOG.debug(event)
@@ -161,6 +168,7 @@ def test_histogram_summary_nan_inf():
             assert event.summary.value[0].histogram.nan_count == 1
 
 
+@security_off_wrap
 def test_histogram_summary_all_nan_inf():
     """Test histogram summary, input tensor has no valid number."""
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -169,7 +177,7 @@ def test_histogram_summary_all_nan_inf():
             _cache_summary_tensor_data(test_data)
             test_writer.record(step=1)
 
-        file_name = os.path.join(tmp_dir, test_writer.event_file_name)
+        file_name = os.path.realpath(test_writer.log_dir)
         with SummaryReader(file_name) as reader:
             event = reader.read_event()
             LOG.debug(event)

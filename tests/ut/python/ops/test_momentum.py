@@ -34,6 +34,9 @@ from ....mindspore_test_framework.pipeline.forward.compile_forward \
 run_opt = C.MultitypeFuncGraph("run_opt")
 
 
+grad_by_list = C.GradOperation(get_by_list=True)
+
+
 @run_opt.register("Function", "Tensor", "Tensor", "Tensor",
                   "Tensor", "Tensor",
                   "Tensor")
@@ -41,7 +44,7 @@ def tensor_run_opt(opt, iters, learning_rate, momentum,
                    gradient, variable, moment):
     """ tensor_run_opt """
     success = True
-    new_weight = opt(variable, moment, learning_rate, gradient, momentum)[0]
+    new_weight = opt(variable, moment, learning_rate, gradient, momentum)
     success = F.depend(success, F.assign(variable, new_weight))
     return success
 
@@ -83,7 +86,7 @@ class TrainStepWrap(nn.Cell):
 
     def construct(self, x, label):
         weights = self.weights
-        grads = C.grad_by_list(self.network, weights)(x, label)
+        grads = grad_by_list(self.network, weights)(x, label)
         return self.optimizer(grads)
 
 

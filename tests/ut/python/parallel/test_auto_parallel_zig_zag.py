@@ -18,10 +18,13 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
+
+
+grad_all = C.GradOperation(get_all=True)
 
 
 class NetWithLoss(nn.Cell):
@@ -41,7 +44,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y, z, w, a):
-        return C.grad_all(self.network)(x, y, z, w, a)
+        return grad_all(self.network)(x, y, z, w, a)
 
     # model_parallel test
 
@@ -74,4 +77,5 @@ def test_zig_zag_graph():
     net = GradWrap(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
-    _executor.compile(net, x, y, z, w, a)
+    net.set_train()
+    _cell_graph_executor.compile(net, x, y, z, w, a)

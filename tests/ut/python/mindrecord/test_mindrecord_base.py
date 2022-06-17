@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
 """test mindrecord base"""
 import os
 import uuid
+import pytest
 import numpy as np
 from utils import get_data, get_nlp_data
 
@@ -22,15 +23,25 @@ from mindspore import log as logger
 from mindspore.mindrecord import FileWriter, FileReader, MindPage, SUCCESS
 
 FILES_NUM = 4
-CV_FILE_NAME = "./imagenet.mindrecord"
-CV2_FILE_NAME = "./imagenet_loop.mindrecord"
-CV3_FILE_NAME = "./imagenet_append.mindrecord"
-CV4_FILE_NAME = "/tmp/imagenet_append.mindrecord"
-NLP_FILE_NAME = "./aclImdb.mindrecord"
+
+def remove_one_file(file):
+    if os.path.exists(file):
+        os.remove(file)
+
+
+def remove_multi_files(file_name, file_num):
+    paths = ["{}{}".format(file_name, str(x).rjust(1, '0'))
+             for x in range(file_num)]
+    for x in paths:
+        remove_one_file("{}".format(x))
+        remove_one_file("{}.db".format(x))
 
 
 def test_write_read_process():
-    mindrecord_file_name = "test.mindrecord"
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
     data = [{"file_name": "001.jpg", "label": 43, "score": 0.8, "mask": np.array([3, 6, 9], dtype=np.int64),
              "segments": np.array([[5.0, 1.6], [65.2, 8.3]], dtype=np.float32),
              "data": bytes("image bytes abc", encoding='UTF-8')},
@@ -75,12 +86,15 @@ def test_write_read_process():
     assert count == 6
     reader.close()
 
-    os.remove("{}".format(mindrecord_file_name))
-    os.remove("{}.db".format(mindrecord_file_name))
+    remove_one_file("{}".format(mindrecord_file_name))
+    remove_one_file("{}.db".format(mindrecord_file_name))
 
 
 def test_write_read_process_with_define_index_field():
-    mindrecord_file_name = "test.mindrecord"
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
     data = [{"file_name": "001.jpg", "label": 43, "score": 0.8, "mask": np.array([3, 6, 9], dtype=np.int64),
              "segments": np.array([[5.0, 1.6], [65.2, 8.3]], dtype=np.float32),
              "data": bytes("image bytes abc", encoding='UTF-8')},
@@ -126,13 +140,20 @@ def test_write_read_process_with_define_index_field():
     assert count == 6
     reader.close()
 
-    os.remove("{}".format(mindrecord_file_name))
-    os.remove("{}.db".format(mindrecord_file_name))
+    remove_one_file("{}".format(mindrecord_file_name))
+    remove_one_file("{}.db".format(mindrecord_file_name))
 
 
-def test_cv_file_writer_tutorial():
-    """tutorial for cv dataset writer."""
-    writer = FileWriter(CV_FILE_NAME, FILES_NUM)
+def test_cv_file_writer_tutorial(file_name=None, remove_file=True):
+    """
+    Feature: FileWriter
+    Description: tutorial for cv dataset writer
+    Expectation: generated mindrecord file
+    """
+    if not file_name:
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(file_name, FILES_NUM)
+    writer = FileWriter(file_name, FILES_NUM)
     data = get_data("../data/mindrecord/testImageNetData/")
     cv_schema_json = {"file_name": {"type": "string"},
                       "label": {"type": "int64"}, "data": {"type": "bytes"}}
@@ -140,11 +161,15 @@ def test_cv_file_writer_tutorial():
     writer.add_index(["file_name", "label"])
     writer.write_raw_data(data)
     writer.commit()
+    if remove_file:
+        remove_multi_files(file_name, FILES_NUM)
 
 
 def test_cv_file_append_writer():
     """tutorial for cv dataset append writer."""
-    writer = FileWriter(CV3_FILE_NAME, 4)
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, 4)
+    writer = FileWriter(mindrecord_file_name, 4)
     data = get_data("../data/mindrecord/testImageNetData/")
     cv_schema_json = {"file_name": {"type": "string"},
                       "label": {"type": "int64"}, "data": {"type": "bytes"}}
@@ -152,10 +177,10 @@ def test_cv_file_append_writer():
     writer.add_index(["file_name", "label"])
     writer.write_raw_data(data[0:5])
     writer.commit()
-    write_append = FileWriter.open_for_append(CV3_FILE_NAME + "0")
+    write_append = FileWriter.open_for_append(mindrecord_file_name + "0")
     write_append.write_raw_data(data[5:10])
     write_append.commit()
-    reader = FileReader(CV3_FILE_NAME + "0")
+    reader = FileReader(mindrecord_file_name + "0")
     count = 0
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 3
@@ -164,16 +189,14 @@ def test_cv_file_append_writer():
     assert count == 10
     reader.close()
 
-    paths = ["{}{}".format(CV3_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(4)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
+    remove_multi_files(mindrecord_file_name, 4)
 
 
 def test_cv_file_append_writer_absolute_path():
     """tutorial for cv dataset append writer."""
-    writer = FileWriter(CV4_FILE_NAME, 4)
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, 4)
+    writer = FileWriter(mindrecord_file_name, 4)
     data = get_data("../data/mindrecord/testImageNetData/")
     cv_schema_json = {"file_name": {"type": "string"},
                       "label": {"type": "int64"}, "data": {"type": "bytes"}}
@@ -181,10 +204,10 @@ def test_cv_file_append_writer_absolute_path():
     writer.add_index(["file_name", "label"])
     writer.write_raw_data(data[0:5])
     writer.commit()
-    write_append = FileWriter.open_for_append(CV4_FILE_NAME + "0")
+    write_append = FileWriter.open_for_append(mindrecord_file_name + "0")
     write_append.write_raw_data(data[5:10])
     write_append.commit()
-    reader = FileReader(CV4_FILE_NAME + "0")
+    reader = FileReader(mindrecord_file_name + "0")
     count = 0
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 3
@@ -193,16 +216,14 @@ def test_cv_file_append_writer_absolute_path():
     assert count == 10
     reader.close()
 
-    paths = ["{}{}".format(CV4_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(4)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
+    remove_multi_files(mindrecord_file_name, 4)
 
 
 def test_cv_file_writer_loop_and_read():
     """tutorial for cv dataset loop writer."""
-    writer = FileWriter(CV2_FILE_NAME, FILES_NUM)
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    writer = FileWriter(mindrecord_file_name, FILES_NUM)
     data = get_data("../data/mindrecord/testImageNetData/")
     cv_schema_json = {"file_name": {"type": "string"},
                       "label": {"type": "int64"}, "data": {"type": "bytes"}}
@@ -212,7 +233,7 @@ def test_cv_file_writer_loop_and_read():
         writer.write_raw_data([row])
     writer.commit()
 
-    reader = FileReader(CV2_FILE_NAME + "0")
+    reader = FileReader(mindrecord_file_name + "0")
     count = 0
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 3
@@ -221,16 +242,16 @@ def test_cv_file_writer_loop_and_read():
     assert count == 10
     reader.close()
 
-    paths = ["{}{}".format(CV2_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(FILES_NUM)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
 
 
 def test_cv_file_reader_tutorial():
     """tutorial for cv file reader."""
-    reader = FileReader(CV_FILE_NAME + "0")
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    reader = FileReader(mindrecord_file_name + "0")
     count = 0
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 3
@@ -239,10 +260,16 @@ def test_cv_file_reader_tutorial():
     assert count == 10
     reader.close()
 
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
 
 def test_cv_file_reader_file_list():
     """tutorial for cv file partial reader."""
-    reader = FileReader([CV_FILE_NAME + str(x) for x in range(FILES_NUM)])
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    reader = FileReader([mindrecord_file_name + str(x) for x in range(FILES_NUM)])
     count = 0
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 3
@@ -250,23 +277,35 @@ def test_cv_file_reader_file_list():
         logger.info("#item{}: {}".format(index, x))
     assert count == 10
 
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
 
 def test_cv_file_reader_partial_tutorial():
     """tutorial for cv file partial reader."""
-    reader = FileReader(CV_FILE_NAME + "0")
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    reader = FileReader(mindrecord_file_name + "0")
     count = 0
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 3
         count = count + 1
         logger.info("#item{}: {}".format(index, x))
         if count == 5:
-            reader.finish()
+            reader.close()
     assert count == 5
+
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
 
 
 def test_cv_page_reader_tutorial():
     """tutorial for cv page reader."""
-    reader = MindPage(CV_FILE_NAME + "0")
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    reader = MindPage(mindrecord_file_name + "0")
     fields = reader.get_category_fields()
     assert fields == ['file_name', 'label'], \
         'failed on getting candidate category fields.'
@@ -287,10 +326,16 @@ def test_cv_page_reader_tutorial():
     assert len(row1[0]) == 3
     assert row1[0]['label'] == 822
 
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
 
 def test_cv_page_reader_tutorial_by_file_name():
     """tutorial for cv page reader."""
-    reader = MindPage(CV_FILE_NAME + "0")
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    reader = MindPage(mindrecord_file_name + "0")
     fields = reader.get_category_fields()
     assert fields == ['file_name', 'label'], \
         'failed on getting candidate category fields.'
@@ -311,10 +356,16 @@ def test_cv_page_reader_tutorial_by_file_name():
     assert len(row1[0]) == 3
     assert row1[0]['label'] == 13
 
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
 
 def test_cv_page_reader_tutorial_new_api():
     """tutorial for cv page reader."""
-    reader = MindPage(CV_FILE_NAME + "0")
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    reader = MindPage(mindrecord_file_name + "0")
     fields = reader.candidate_fields
     assert fields == ['file_name', 'label'], \
         'failed on getting candidate category fields.'
@@ -334,16 +385,19 @@ def test_cv_page_reader_tutorial_new_api():
     assert len(row1[0]) == 3
     assert row1[0]['label'] == 13
 
-    paths = ["{}{}".format(CV_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(FILES_NUM)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
 
 
-def test_nlp_file_writer_tutorial():
-    """tutorial for nlp file writer."""
-    writer = FileWriter(NLP_FILE_NAME, FILES_NUM)
+def test_nlp_file_writer_tutorial(file_name=None, remove_file=True):
+    """
+    Feature: FileWriter
+    Description: tutorial for nlp file writer
+    Expectation: generated mindrecord file
+    """
+    if not file_name:
+        file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(file_name, FILES_NUM)
+    writer = FileWriter(file_name, FILES_NUM)
     data = list(get_nlp_data("../data/mindrecord/testAclImdbData/pos",
                              "../data/mindrecord/testAclImdbData/vocab.txt",
                              10))
@@ -360,11 +414,16 @@ def test_nlp_file_writer_tutorial():
     writer.add_index(["id", "rating"])
     writer.write_raw_data(data)
     writer.commit()
+    if remove_file:
+        remove_multi_files(file_name, FILES_NUM)
 
 
 def test_nlp_file_reader_tutorial():
     """tutorial for nlp file reader."""
-    reader = FileReader(NLP_FILE_NAME + "0")
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_nlp_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+    reader = FileReader(mindrecord_file_name + "0")
     count = 0
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 6
@@ -372,11 +431,16 @@ def test_nlp_file_reader_tutorial():
         logger.info("#item{}: {}".format(index, x))
     assert count == 10
     reader.close()
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
 
 
 def test_nlp_page_reader_tutorial():
     """tutorial for nlp page reader."""
-    reader = MindPage(NLP_FILE_NAME + "0")
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_nlp_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    reader = MindPage(mindrecord_file_name + "0")
     fields = reader.get_category_fields()
     assert fields == ['id', 'rating'], \
         'failed on getting candidate category fields.'
@@ -397,16 +461,14 @@ def test_nlp_page_reader_tutorial():
     assert len(row1[0]) == 6
     logger.info("row1[0]: {}".format(row1[0]))
 
-    paths = ["{}{}".format(NLP_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(FILES_NUM)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
 
 
 def test_cv_file_writer_shard_num_10():
     """test file writer when shard num equals 10."""
-    writer = FileWriter(CV_FILE_NAME, 10)
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, 10)
+    writer = FileWriter(mindrecord_file_name, 10)
     data = get_data("../data/mindrecord/testImageNetData/")
     cv_schema_json = {"file_name": {"type": "string"},
                       "label": {"type": "int64"}, "data": {"type": "bytes"}}
@@ -415,16 +477,13 @@ def test_cv_file_writer_shard_num_10():
     writer.write_raw_data(data)
     writer.commit()
 
-    paths = ["{}{}".format(CV_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(10)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
+    remove_multi_files(mindrecord_file_name, 10)
 
 
 def test_cv_file_writer_absolute_path():
     """test cv file writer when file name is absolute path."""
     file_name = "/tmp/" + str(uuid.uuid4())
+    remove_multi_files(file_name, FILES_NUM)
     writer = FileWriter(file_name, FILES_NUM)
     data = get_data("../data/mindrecord/testImageNetData/")
     cv_schema_json = {"file_name": {"type": "string"},
@@ -434,35 +493,39 @@ def test_cv_file_writer_absolute_path():
     writer.write_raw_data(data)
     writer.commit()
 
-    paths = ["{}{}".format(file_name, str(x).rjust(1, '0'))
-             for x in range(FILES_NUM)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
+    remove_multi_files(file_name, FILES_NUM)
 
 
 def test_cv_file_writer_without_data():
     """test cv file writer without data."""
-    writer = FileWriter(CV_FILE_NAME, 1)
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
+    writer = FileWriter(mindrecord_file_name, 1)
     cv_schema_json = {"file_name": {"type": "string"},
                       "label": {"type": "int64"}, "data": {"type": "bytes"}}
     writer.add_schema(cv_schema_json, "img_schema")
     writer.add_index(["file_name", "label"])
     writer.commit()
-    reader = FileReader(CV_FILE_NAME)
+    reader = FileReader(mindrecord_file_name)
     count = 0
     for index, x in enumerate(reader.get_next()):
         count = count + 1
         logger.info("#item{}: {}".format(index, x))
     assert count == 0
     reader.close()
-    os.remove(CV_FILE_NAME)
-    os.remove("{}.db".format(CV_FILE_NAME))
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
 
 
 def test_cv_file_writer_no_blob():
     """test cv file writer without blob data."""
-    writer = FileWriter(CV_FILE_NAME, 1)
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
+    writer = FileWriter(mindrecord_file_name, 1)
     data = get_data("../data/mindrecord/testImageNetData/")
     cv_schema_json = {"file_name": {"type": "string"},
                       "label": {"type": "int64"}}
@@ -470,7 +533,7 @@ def test_cv_file_writer_no_blob():
     writer.add_index(["file_name", "label"])
     writer.write_raw_data(data)
     writer.commit()
-    reader = FileReader(CV_FILE_NAME)
+    reader = FileReader(mindrecord_file_name)
     count = 0
     for index, x in enumerate(reader.get_next()):
         count += 1
@@ -478,13 +541,17 @@ def test_cv_file_writer_no_blob():
         logger.info("#item{}: {}".format(index, x))
     assert count == 10
     reader.close()
-    os.remove(CV_FILE_NAME)
-    os.remove("{}.db".format(CV_FILE_NAME))
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
 
 
 def test_cv_file_writer_no_raw():
     """test cv file writer without raw data."""
-    writer = FileWriter(NLP_FILE_NAME)
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
+    writer = FileWriter(mindrecord_file_name)
     data = list(get_nlp_data("../data/mindrecord/testAclImdbData/pos",
                              "../data/mindrecord/testAclImdbData/vocab.txt",
                              10))
@@ -498,7 +565,7 @@ def test_cv_file_writer_no_raw():
     writer.add_schema(nlp_schema_json, "no_raw_schema")
     writer.write_raw_data(data)
     writer.commit()
-    reader = FileReader(NLP_FILE_NAME)
+    reader = FileReader(mindrecord_file_name)
     count = 0
     for index, x in enumerate(reader.get_next()):
         count += 1
@@ -506,12 +573,15 @@ def test_cv_file_writer_no_raw():
         logger.info("#item{}: {}".format(index, x))
     assert count == 10
     reader.close()
-    os.remove(NLP_FILE_NAME)
-    os.remove("{}.db".format(NLP_FILE_NAME))
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
 
 
 def test_write_read_process_with_multi_bytes():
-    mindrecord_file_name = "test.mindrecord"
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
     data = [{"file_name": "001.jpg", "label": 43,
              "image1": bytes("image1 bytes abc", encoding='UTF-8'),
              "image2": bytes("image1 bytes def", encoding='UTF-8'),
@@ -631,12 +701,15 @@ def test_write_read_process_with_multi_bytes():
     assert count == 6
     reader5.close()
 
-    os.remove("{}".format(mindrecord_file_name))
-    os.remove("{}.db".format(mindrecord_file_name))
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
 
 
 def test_write_read_process_with_multi_array():
-    mindrecord_file_name = "test.mindrecord"
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
     data = [{"source_sos_ids": np.array([1, 2, 3, 4, 5], dtype=np.int64),
              "source_sos_mask": np.array([6, 7, 8, 9, 10, 11, 12], dtype=np.int64),
              "source_eos_ids": np.array([13, 14, 15, 16, 17, 18], dtype=np.int64),
@@ -775,12 +848,15 @@ def test_write_read_process_with_multi_array():
     assert count == 6
     reader.close()
 
-    os.remove("{}".format(mindrecord_file_name))
-    os.remove("{}.db".format(mindrecord_file_name))
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
 
 
 def test_write_read_process_with_multi_bytes_and_array():
-    mindrecord_file_name = "test.mindrecord"
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
     data = [{"file_name": "001.jpg", "label": 4,
              "image1": bytes("image1 bytes abc", encoding='UTF-8'),
              "image2": bytes("image1 bytes def", encoding='UTF-8'),
@@ -962,5 +1038,235 @@ def test_write_read_process_with_multi_bytes_and_array():
     assert count == 6
     reader.close()
 
-    os.remove("{}".format(mindrecord_file_name))
-    os.remove("{}.db".format(mindrecord_file_name))
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
+
+def test_write_read_process_without_ndarray_type():
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
+    # field: mask derivation type is int64, but schema type is int32
+    data = [{"file_name": "001.jpg", "label": 43, "score": 0.8, "mask": np.array([3, 6, 9]),
+             "segments": np.array([[5.0, 1.6], [65.2, 8.3]], dtype=np.float32),
+             "data": bytes("image bytes abc", encoding='UTF-8')}
+            ]
+    writer = FileWriter(mindrecord_file_name)
+    schema = {"file_name": {"type": "string"},
+              "label": {"type": "int32"},
+              "score": {"type": "float64"},
+              "mask": {"type": "int32", "shape": [-1]},
+              "segments": {"type": "float32", "shape": [2, 2]},
+              "data": {"type": "bytes"}}
+    writer.add_schema(schema, "data is so cool")
+    writer.write_raw_data(data)
+    writer.commit()
+
+    reader = FileReader(mindrecord_file_name)
+    count = 0
+    for index, x in enumerate(reader.get_next()):
+        assert len(x) == 6
+        for field in x:
+            if isinstance(x[field], np.ndarray):
+                print("output: {}, input: {}".format(x[field], data[count][field]))
+                assert (x[field] == data[count][field]).all()
+            else:
+                assert x[field] == data[count][field]
+        count = count + 1
+        logger.info("#item{}: {}".format(index, x))
+    assert count == 1
+    reader.close()
+
+    remove_one_file(mindrecord_file_name)
+    remove_one_file(mindrecord_file_name + ".db")
+
+def test_cv_file_overwrite_01():
+    """
+    Feature: Overwriting in FileWriter
+    Description: full mindrecord files exist
+    Expectation: generated new mindrecord files
+    """
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    writer = FileWriter(mindrecord_file_name, FILES_NUM, True)
+    data = get_data("../data/mindrecord/testImageNetData/")
+    cv_schema_json = {"file_name": {"type": "string"},
+                      "label": {"type": "int64"}, "data": {"type": "bytes"}}
+    writer.add_schema(cv_schema_json, "img_schema")
+    writer.add_index(["file_name", "label"])
+    writer.write_raw_data(data)
+    writer.commit()
+
+    reader = FileReader(mindrecord_file_name + "0")
+    count = 0
+    for index, x in enumerate(reader.get_next()):
+        assert len(x) == 3
+        count = count + 1
+        logger.info("#item{}: {}".format(index, x))
+    assert count == 10
+    reader.close()
+
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
+def test_cv_file_overwrite_02():
+    """
+    Feature: Overwriting in FileWriter
+    Description: lack 1 mindrecord file
+    Expectation: generated new mindrecord files
+    """
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+    # remove 1 mindrecord file
+    os.remove(mindrecord_file_name + "0")
+
+    writer = FileWriter(mindrecord_file_name, FILES_NUM, True)
+    data = get_data("../data/mindrecord/testImageNetData/")
+    cv_schema_json = {"file_name": {"type": "string"},
+                      "label": {"type": "int64"}, "data": {"type": "bytes"}}
+    writer.add_schema(cv_schema_json, "img_schema")
+    writer.add_index(["file_name", "label"])
+    writer.write_raw_data(data)
+    writer.commit()
+
+    reader = FileReader(mindrecord_file_name + "0")
+    count = 0
+    for index, x in enumerate(reader.get_next()):
+        assert len(x) == 3
+        count = count + 1
+        logger.info("#item{}: {}".format(index, x))
+    assert count == 10
+    reader.close()
+
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
+def test_cv_file_overwrite_03():
+    """
+    Feature: Overwriting in FileWriter
+    Description: lack 1 db file
+    Expectation: generated new mindrecord files
+    """
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+    # remove 1 db file
+    os.remove(mindrecord_file_name + "0" + ".db")
+
+    writer = FileWriter(mindrecord_file_name, FILES_NUM, True)
+    data = get_data("../data/mindrecord/testImageNetData/")
+    cv_schema_json = {"file_name": {"type": "string"},
+                      "label": {"type": "int64"}, "data": {"type": "bytes"}}
+    writer.add_schema(cv_schema_json, "img_schema")
+    writer.add_index(["file_name", "label"])
+    writer.write_raw_data(data)
+    writer.commit()
+
+    reader = FileReader(mindrecord_file_name + "0")
+    count = 0
+    for index, x in enumerate(reader.get_next()):
+        assert len(x) == 3
+        count = count + 1
+        logger.info("#item{}: {}".format(index, x))
+    assert count == 10
+    reader.close()
+
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
+def test_cv_file_overwrite_04():
+    """
+    Feature: Overwriting in FileWriter
+    Description: lack 1 db file and mindrecord file
+    Expectation: generated new mindrecord files
+    """
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+    test_cv_file_writer_tutorial(mindrecord_file_name, remove_file=False)
+
+    os.remove(mindrecord_file_name + "0")
+    os.remove(mindrecord_file_name + "0" + ".db")
+
+    writer = FileWriter(mindrecord_file_name, FILES_NUM, True)
+    data = get_data("../data/mindrecord/testImageNetData/")
+    cv_schema_json = {"file_name": {"type": "string"},
+                      "label": {"type": "int64"}, "data": {"type": "bytes"}}
+    writer.add_schema(cv_schema_json, "img_schema")
+    writer.add_index(["file_name", "label"])
+    writer.write_raw_data(data)
+    writer.commit()
+
+    reader = FileReader(mindrecord_file_name + "0")
+    count = 0
+    for index, x in enumerate(reader.get_next()):
+        assert len(x) == 3
+        count = count + 1
+        logger.info("#item{}: {}".format(index, x))
+    assert count == 10
+    reader.close()
+
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
+
+def test_mindrecord_commit_exception_01():
+    """
+    Feature: commit excepiton
+    Description: write_raw_data after commit
+    Expectation: exception occur
+    """
+
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    remove_multi_files(mindrecord_file_name, 4)
+
+    with pytest.raises(RuntimeError) as err:
+        writer = FileWriter(mindrecord_file_name, 4)
+        data = get_data("../data/mindrecord/testImageNetData/")
+        cv_schema_json = {"file_name": {"type": "string"},
+                          "label": {"type": "int64"}, "data": {"type": "bytes"}}
+        writer.add_schema(cv_schema_json, "img_schema")
+        writer.write_raw_data(data[0:5])
+        writer.commit()
+        writer.write_raw_data(data[5:10])
+
+    assert 'Unexpected error. Not allow to call `write_raw_data` on flushed MindRecord files.' in str(err.value)
+    remove_multi_files(mindrecord_file_name, 4)
+
+
+def test_cv_file_overwrite_exception_01():
+    """
+    Feature: Overwriting in FileWriter
+    Description: default write mode, detect mindrecord file
+    Expectation: exception occur
+    """
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    with open(mindrecord_file_name + "0", 'w'):
+        pass
+    with pytest.raises(RuntimeError) as err:
+        writer = FileWriter(mindrecord_file_name, FILES_NUM)
+        data = get_data("../data/mindrecord/testImageNetData/")
+        cv_schema_json = {"file_name": {"type": "string"},
+                          "label": {"type": "int64"}, "data": {"type": "bytes"}}
+        writer.add_schema(cv_schema_json, "img_schema")
+        writer.write_raw_data(data)
+    assert 'Unexpected error. Invalid file, mindrecord files already exist. Please check file path:' in str(err.value)
+    remove_multi_files(mindrecord_file_name, FILES_NUM)
+
+def test_cv_file_overwrite_exception_02():
+    """
+    Feature: Overwriting in FileWriter
+    Description: default write mode, detect db file
+    Expectation: exception occur
+    """
+    mindrecord_file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
+    with open(mindrecord_file_name + "0" + ".db", 'w'):
+        pass
+    with pytest.raises(RuntimeError) as err:
+        writer = FileWriter(mindrecord_file_name, FILES_NUM)
+        data = get_data("../data/mindrecord/testImageNetData/")
+        cv_schema_json = {"file_name": {"type": "string"},
+                          "label": {"type": "int64"}, "data": {"type": "bytes"}}
+        writer.add_schema(cv_schema_json, "img_schema")
+        writer.write_raw_data(data)
+    assert 'Unexpected error. Invalid file, mindrecord files already exist. Please check file path:' in str(err.value)
+    remove_multi_files(mindrecord_file_name, FILES_NUM)

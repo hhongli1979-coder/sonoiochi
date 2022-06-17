@@ -16,9 +16,9 @@
 
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "debug/anf_ir_dump.h"
-#include "session/anf_runtime_algorithm.h"
-#include "pre_activate/ascend/ir_fusion/reshape_transpose_fusion.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/utils/anfalgo.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/reshape_transpose_fusion.h"
 
 namespace mindspore {
 namespace opt {
@@ -39,7 +39,7 @@ TEST_F(TestHWReshapeTransposeFusion, test_reshape_transpose_fusion) {
    * return transpose
    */
   FuncGraphPtr g = get_py_fun_.CallAndParseRet("test_reshape_transpose_fusion", "before");
-  std::vector<int> shp{2, 2, 16, 16};
+  std::vector<int64_t> shp{2, 2, 16, 16};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto kg = GetKernelGraph(g, args_spec_list);
@@ -48,7 +48,7 @@ TEST_F(TestHWReshapeTransposeFusion, test_reshape_transpose_fusion) {
   auto ret = kg->get_return();
   EXPECT_NE(ret->input(1), nullptr);
   auto transpose = ret->input(1)->cast<CNodePtr>();
-  AnfAlgo::SetNodeAttr(kAttrPerm, MakeValue("perm"), transpose);
+  common::AnfAlgo::SetNodeAttr(kAttrPerm, MakeValue("perm"), transpose);
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
@@ -68,7 +68,7 @@ TEST_F(TestHWReshapeTransposeFusion, test_reshape_transpose_no_fusion) {
    * return transpose
    */
   FuncGraphPtr g = get_py_fun_.CallAndParseRet("test_reshape_transpose_fusion", "before");
-  std::vector<int> shp{2, 4, 8, 16};
+  std::vector<int64_t> shp{2, 4, 8, 16};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto kg = GetKernelGraph(g, args_spec_list);

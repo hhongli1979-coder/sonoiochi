@@ -13,18 +13,30 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/kernel_fusion.h"
-#include "kernel/tbe/tbe_kernel_mod.h"
-#include "common/utils.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 
 namespace mindspore {
 namespace kernel {
-std::map<int32_t, KernelModPtr> KernelFusion(const std::vector<FusionScopeInfo> &fusion_scopes) {
-  std::map<int32_t, KernelModPtr> kernel_mod_ret;
+namespace ascend {
+std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) { return std::string(); }
+bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) { return true; }
+TbeKernelCompileManager::~TbeKernelCompileManager() {}
+bool TbeKernelCompileManager::tbe_init_flag_ = true;
+
+void TbeKernelCompileManager::TbeInitialize() {}
+// pre build
+void TbeKernelCompileManager::TbePreBuild(const std::shared_ptr<session::KernelGraph> &kernel_graph) {}
+// single op compile
+void TbeKernelCompileManager::TbeSingleOpCompile(const std::vector<CNodePtr> &anf_nodes) {}
+// fusion op compile
+JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<FusionScopeInfo> &fusion_scopes) {
+  JsonNameMap json_name_map;
   for (const auto &fusion_scope_iter : fusion_scopes) {
-    kernel_mod_ret[fusion_scope_iter.scope_id] = std::make_shared<TbeKernelMod>(nullptr);
+    json_name_map[fusion_scope_iter.scope_id] = "NA";
   }
-  return kernel_mod_ret;
+  return json_name_map;
 }
+}  // namespace ascend
 }  // namespace kernel
 }  // namespace mindspore

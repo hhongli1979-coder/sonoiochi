@@ -25,11 +25,11 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 class Net(nn.Cell):
     def __init__(self, x, axis):
         super(Net, self).__init__()
-        self.pack = P.Pack(axis)
+        self.stack = P.Stack(axis)
         self.x = x
 
     def construct(self):
-        return self.pack(self.x)
+        return self.stack(self.x)
 
 
 def test_net_bool():
@@ -126,7 +126,6 @@ def test_net_int64():
     print(y)
     print(output.asnumpy())
     assert np.array_equal(output.asnumpy(), np.stack([x, y], axis))
-
 
 def test_net_uint64():
     x = np.random.randn(3, 5, 4).astype(np.uint64)

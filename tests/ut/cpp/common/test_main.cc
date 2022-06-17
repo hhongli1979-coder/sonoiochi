@@ -16,15 +16,15 @@
 #include <iostream>
 #include "gtest/gtest.h"
 #include "utils/log_adapter.h"
-#include "pipeline/pipeline.h"
-#include "pipeline/resource.h"
+#include "pipeline/jit/pipeline.h"
+#include "pipeline/jit/resource.h"
 
-namespace mindspore {
-  extern void InitSubModulesLogLevel();
+extern "C" {
+void common_log_init(void);
 }
 
 GTEST_API_ int main(int argc, char** argv) {
-  mindspore::InitSubModulesLogLevel();
+  common_log_init();
   testing::InitGoogleTest(&argc, argv);
   int ret = RUN_ALL_TESTS();
   mindspore::pipeline::ClearResAtexit();

@@ -28,9 +28,6 @@ from mindspore.train import Model
 from mindspore.train.loss_scale_manager import FixedLossScaleManager, DynamicLossScaleManager
 from ....dataset_mock import MindData
 
-context.set_context(mode=context.GRAPH_MODE)
-
-
 class MindDataSet(MindData):
     def __init__(self, dataset_types, dataset_shapes):
         super(MindDataSet, self).__init__(size=2, batch_size=32,
@@ -54,7 +51,7 @@ class Net(nn.Cell):
         self.weight = Parameter(Tensor(np.ones([out_features, in_features]).astype(np.float32)), name="weight")
         self.bias = Parameter(Tensor(np.ones([out_features]).astype(np.float32)), name="bias")
         self.matmul = P.MatMul()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
 
     def construct(self, input_):
         output = self.add(self.matmul(input_, self.weight), self.bias)
@@ -67,7 +64,7 @@ class NetFP16(nn.Cell):
         self.weight = Parameter(Tensor(np.ones([out_features, in_features]).astype(np.float32)), name="weight")
         self.bias = Parameter(Tensor(np.ones([out_features]).astype(np.float32)), name="bias")
         self.matmul = P.MatMul()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.cast = P.Cast()
 
     def construct(self, input_):
@@ -98,72 +95,78 @@ class MSELoss(nn.Cell):
 
 
 def test_momentum_compile():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([15, 1]).astype(np.float32))
     label = Tensor(np.zeros([15, 1]).astype(np.float32))
-    scaling_sens = Tensor(np.full((1), 1.0), dtype=mstype.float32)
     net = Net(1, 1)
 
     loss = MSELoss()
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
 
     net_with_loss = WithLossCell(net, loss)
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer,
+                                                  scale_sense=Tensor(np.full((1), 1.0), dtype=mstype.float32))
     train_network.set_train()
-    output = train_network(inputs, label, scaling_sens)
+    output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_compile_fp16_not_overflow():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
-    scaling_sens = Tensor(np.full((1), 1.0), dtype=mstype.float32)
     net = NetFP16(16, 16)
 
     loss = MSELoss()
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
 
     net_with_loss = WithLossCell(net, loss)
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer,
+                                                  scale_sense=Tensor(np.full((1), 1.0), dtype=mstype.float32))
     train_network.set_train()
-    output = train_network(inputs, label, scaling_sens)
+    output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_compile_fp16_lr_overflow():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
-    scaling_sens = Tensor(np.full((1), np.finfo(np.float32).max), dtype=mstype.float32)
     lr = Tensor(np.ones([1], np.float32) * 0.1)
     net = NetFP16(16, 16)
     loss = MSELoss()
     optimizer = Momentum(net.trainable_params(), learning_rate=lr, momentum=0.9)
 
     net_with_loss = WithLossCell(net, loss)
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer,
+                                                  scale_sense=Tensor(np.full((1), np.finfo(np.float32).max),
+                                                                     dtype=mstype.float32))
     train_network.set_train()
-    output = train_network(inputs, label, scaling_sens)
+    output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_compile_fp16_overflow():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
-    scaling_sens = Tensor(np.full((1), np.finfo(np.float32).max), dtype=mstype.float32)
     net = NetFP16(16, 16)
 
     loss = MSELoss()
-    optimizer = Lamb(net.trainable_params(), decay_steps=10, warmup_steps=5)
+    optimizer = Lamb(net.trainable_params(), learning_rate=0.01)
     net_with_loss = WithLossCell(net, loss)
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer,
+                                                  scale_sense=Tensor(np.full((1), np.finfo(np.float32).max),
+                                                                     dtype=mstype.float32))
     train_network.set_train()
-    output = train_network(inputs, label, scaling_sens)
+    output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_compile_fp16_lr_overflow_with_lossscale_update():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
-    scaling_sens = Tensor(np.full((1), np.finfo(np.float32).max), dtype=mstype.float32)
     lr = Tensor(np.ones([1], np.float32) * 0.1)
     net = NetFP16(16, 16)
     loss = MSELoss()
@@ -172,13 +175,14 @@ def test_compile_fp16_lr_overflow_with_lossscale_update():
     net_with_loss = WithLossCell(net, loss)
     scale_manager = DynamicLossScaleManager()
     manager = scale_manager.get_update_cell()
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_update_cell=manager)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=manager)
     train_network.set_train()
-    output = train_network(inputs, label, scaling_sens)
+    output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_compile_f16_model_train():
+    context.set_context(mode=context.GRAPH_MODE)
     dataset_types = (np.float32, np.float32)
     dataset_shapes = ((16, 16), (16, 16))
 
@@ -193,6 +197,8 @@ def test_compile_f16_model_train():
 
 
 def test_compile_f16_model_train_fixed():
+    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(device_target='Ascend')
     dataset_types = (np.float32, np.float32)
     dataset_shapes = ((16, 16), (16, 16))
 
@@ -207,9 +213,9 @@ def test_compile_f16_model_train_fixed():
 
 
 def test_compile_fp16_lr_overflow_fixed_feed():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
-    scaling_sens = Tensor(np.full((1), np.finfo(np.float32).max), dtype=mstype.float32)
     lr = Tensor(np.ones([1], np.float32) * 0.1)
     net = NetFP16(16, 16)
     loss = MSELoss()
@@ -218,16 +224,16 @@ def test_compile_fp16_lr_overflow_fixed_feed():
     net_with_loss = WithLossCell(net, loss)
     scale_manager = FixedLossScaleManager()
     update_cell = scale_manager.get_update_cell()
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_update_cell=update_cell)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=update_cell)
     train_network.set_train()
-    output = train_network(inputs, label, scaling_sens)
+    output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_compile_fp16_lr_overflow_dynamic_feed():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
-    scaling_sens = Tensor(np.full((1), np.finfo(np.float32).max), dtype=mstype.float32)
     lr = Tensor(np.ones([1], np.float32) * 0.1)
     net = NetFP16(16, 16)
     loss = MSELoss()
@@ -236,13 +242,14 @@ def test_compile_fp16_lr_overflow_dynamic_feed():
     net_with_loss = WithLossCell(net, loss)
     scale_manager = DynamicLossScaleManager()
     update_cell = scale_manager.get_update_cell()
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_update_cell=update_cell)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=update_cell)
     train_network.set_train()
-    output = train_network(inputs, label, scaling_sens)
+    output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_compile_fp16_lr_overflow_fixed_graph():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
     lr = Tensor(np.ones([1], np.float32) * 0.1)
@@ -253,13 +260,14 @@ def test_compile_fp16_lr_overflow_fixed_graph():
     net_with_loss = WithLossCell(net, loss)
     scale_manager = FixedLossScaleManager(drop_overflow_update=True)
     update_cell = scale_manager.get_update_cell()
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_update_cell=update_cell)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=update_cell)
     train_network.set_train()
     output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_compile_fp16_lr_overflow_dynamic_graph():
+    context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
     lr = Tensor(np.ones([1], np.float32) * 0.1)
@@ -270,24 +278,36 @@ def test_compile_fp16_lr_overflow_dynamic_graph():
     net_with_loss = WithLossCell(net, loss)
     scale_manager = DynamicLossScaleManager()
     update_cell = scale_manager.get_update_cell()
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_update_cell=update_cell)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=update_cell)
+    train_network.set_train()
+    output = train_network(inputs, label)
+    print("the result is ", output)
+
+
+def adam_compile(loss_scale=1.0):
+    context.set_context(mode=context.GRAPH_MODE)
+    inputs = Tensor(np.ones([15, 1]).astype(np.float32))
+    label = Tensor(np.zeros([15, 1]).astype(np.float32))
+    net = Net(1, 1)
+
+    loss = MSELoss()
+    optimizer = Adam(net.trainable_params(), learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
+                     use_nesterov=False, weight_decay=0.0, loss_scale=loss_scale)
+
+    net_with_loss = WithLossCell(net, loss)
+    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer,
+                                                  scale_sense=Tensor(np.full((1), 1.0), dtype=mstype.float32))
     train_network.set_train()
     output = train_network(inputs, label)
     print("the result is ", output)
 
 
 def test_adam_compile():
-    inputs = Tensor(np.ones([15, 1]).astype(np.float32))
-    label = Tensor(np.zeros([15, 1]).astype(np.float32))
-    scaling_sens = Tensor(np.full((1), 1.0), dtype=mstype.float32)
-    net = Net(1, 1)
+    context.set_context(mode=context.GRAPH_MODE)
+    adam_compile()
 
-    loss = MSELoss()
-    optimizer = Adam(net.trainable_params(), learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
-                     use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
 
-    net_with_loss = WithLossCell(net, loss)
-    train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer)
-    train_network.set_train()
-    output = train_network(inputs, label, scaling_sens)
-    print("the result is ", output)
+def test_adam_loss_scale_compile():
+    """ test setting loss_scale to 1e-40 """
+    context.set_context(mode=context.GRAPH_MODE)
+    adam_compile(loss_scale=1e-40)

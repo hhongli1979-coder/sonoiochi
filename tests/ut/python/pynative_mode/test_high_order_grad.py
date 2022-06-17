@@ -15,11 +15,15 @@
 """ test_high_order_grad """
 from mindspore import context
 from mindspore.common.api import ms_function
-from mindspore.ops.composite import grad, grad_all, grad_all_with_sens
+import mindspore.ops.composite as C
 
+
+grad = C.GradOperation()
+grad_all = C.GradOperation(get_all=True)
+grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 
 def setup_module(module):
-    context.set_context(mode=context.PYNATIVE_MODE)
+    context.set_context(mode=context.PYNATIVE_MODE, check_bprop=False)
 
 
 def single(x):
@@ -105,25 +109,3 @@ def first_derivative_if(x):
 def second_derivative_if(x):
     """ second_derivative_if """
     return grad(first_derivative_if)(x)
-
-
-def test_high_order_grad_1():
-    """ test_high_order_grad_1 """
-    # 18
-    assert third_derivative(2) == 18
-    # 18 * y * y * y, 18 * x * x * x
-    assert third_derivative_dual(4, 5) == (2250, 1152)
-    # 18 * x
-    assert second_derivative_all(3) == 54
-
-
-def test_high_order_grad_2():
-    """ test_high_order_grad_2 """
-    # 2
-    assert second_derivative_if(12) == 2
-
-
-def test_high_order_grad_3():
-    """ test_high_order_grad_2 """
-    # 6 * x
-    assert second_derivative_if(4) == 24

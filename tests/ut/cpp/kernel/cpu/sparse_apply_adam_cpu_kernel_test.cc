@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@
 #include "common/common_test.h"
 #define private public
 #define protected public
-#include "kernel/cpu/sparse_apply_adam_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/sparse_apply_adam_cpu_kernel.h"
 #undef private
 #undef protected
 
@@ -26,7 +26,7 @@ namespace mindspore {
 namespace kernel {
 class SparseApplyAdamCpuKernelTest : public UT::Common {
  public:
-  SparseApplyAdamCpuKernelTest() : sparse_adam_(std::make_shared<SparseApplyAdamCPUKernel>()) {}
+  SparseApplyAdamCpuKernelTest() : sparse_adam_(std::make_shared<SparseApplyAdamCpuKernelMod>()) {}
 
   void SetUp() override {
     var_.clear();
@@ -44,7 +44,7 @@ class SparseApplyAdamCpuKernelTest : public UT::Common {
     return kernel_addr;
   }
 
-  void CreateInputAddress(std::vector<int> &indices) {
+  void CreateInputAddress(std::vector<int64_t> &indices) {
     inputs_.push_back(CreateKernelAddress(var_.data()));
     inputs_.push_back(CreateKernelAddress(m_.data()));
     inputs_.push_back(CreateKernelAddress(v_.data()));
@@ -58,9 +58,13 @@ class SparseApplyAdamCpuKernelTest : public UT::Common {
     inputs_.push_back(CreateKernelAddress(indices.data()));
   }
 
-  void CreateWorkspaceAddress(std::vector<float> &new_grad, std::vector<int> &new_indices, std::vector<float> &m_t) {
+  void CreateWorkspaceAddress(std::vector<float> &new_grad, std::vector<int64_t> &new_indices,
+                              std::vector<float> &tmp_grad, std::vector<int64_t> &tmp_indices,
+                              std::vector<float> &m_t) {
     workspace_.push_back(CreateKernelAddress(new_grad.data()));
     workspace_.push_back(CreateKernelAddress(new_indices.data()));
+    workspace_.push_back(CreateKernelAddress(tmp_grad.data()));
+    workspace_.push_back(CreateKernelAddress(tmp_indices.data()));
     workspace_.push_back(CreateKernelAddress(m_t.data()));
   }
 
@@ -71,7 +75,7 @@ class SparseApplyAdamCpuKernelTest : public UT::Common {
   std::vector<AddressPtr> inputs_;
   std::vector<AddressPtr> workspace_;
   std::vector<AddressPtr> outputs_;
-  std::shared_ptr<SparseApplyAdamCPUKernel> sparse_adam_;
+  std::shared_ptr<SparseApplyAdamCpuKernelMod> sparse_adam_;
   float beta1_power_ = 0.9;
   float beta2_power_ = 0.999;
   float lr_ = 0.001;
@@ -90,13 +94,16 @@ TEST_F(SparseApplyAdamCpuKernelTest, dense_test) {
   sparse_adam_->indices_size_ = 3;
   sparse_adam_->var_first_dim_size_ = 3;
   sparse_adam_->var_outer_dim_size_ = 9;
+  sparse_adam_->indices_data_type_ = kNumberTypeInt64;
 
-  std::vector<int> indices{0, 1, 2};
+  std::vector<int64_t> indices{0, 1, 2};
   CreateInputAddress(indices);
   std::vector<float> new_grad(3 * 3 * 3);
-  std::vector<int> new_indices(3);
+  std::vector<int64_t> new_indices(3);
+  std::vector<float> tmp_grad(3 * 3 * 3);
+  std::vector<int64_t> tmp_indices(3);
   std::vector<float> m_t(3 * 3 * 3);
-  CreateWorkspaceAddress(new_grad, new_indices, m_t);
+  CreateWorkspaceAddress(new_grad, new_indices, tmp_grad, tmp_indices, m_t);
   sparse_adam_->Launch(inputs_, workspace_, outputs_);
   for (size_t i = 0; i < 3 * 3 * 3; ++i) {
     EXPECT_TRUE(std::fabs(var_[i] - 0.999684) < 1e-6);
@@ -115,13 +122,16 @@ TEST_F(SparseApplyAdamCpuKernelTest, sparse_test1) {
   sparse_adam_->indices_size_ = 2;
   sparse_adam_->var_first_dim_size_ = 3;
   sparse_adam_->var_outer_dim_size_ = 9;
+  sparse_adam_->indices_data_type_ = kNumberTypeInt64;
 
-  std::vector<int> indices{0, 2};
+  std::vector<int64_t> indices{0, 2};
   CreateInputAddress(indices);
   std::vector<float> new_grad(3 * 3 * 3);
-  std::vector<int> new_indices(3);
+  std::vector<int64_t> new_indices(3);
+  std::vector<float> tmp_grad(3 * 3 * 3);
+  std::vector<int64_t> tmp_indices(3);
   std::vector<float> m_t(3 * 3 * 3);
-  CreateWorkspaceAddress(new_grad, new_indices, m_t);
+  CreateWorkspaceAddress(new_grad, new_indices, tmp_grad, tmp_indices, m_t);
   sparse_adam_->Launch(inputs_, workspace_, outputs_);
   for (size_t i = 0; i < 3 * 3; ++i) {
     EXPECT_TRUE(std::fabs(var_[i] - 0.999684) < 1e-6);
@@ -144,13 +154,16 @@ TEST_F(SparseApplyAdamCpuKernelTest, sparse_test2) {
   sparse_adam_->indices_size_ = 3;
   sparse_adam_->var_first_dim_size_ = 3;
   sparse_adam_->var_outer_dim_size_ = 9;
+  sparse_adam_->indices_data_type_ = kNumberTypeInt64;
 
-  std::vector<int> indices{2, 2, 1};
+  std::vector<int64_t> indices{2, 2, 1};
   CreateInputAddress(indices);
   std::vector<float> new_grad(3 * 3 * 3);
-  std::vector<int> new_indices(3);
+  std::vector<int64_t> new_indices(3);
+  std::vector<float> tmp_grad(3 * 3 * 3);
+  std::vector<int64_t> tmp_indices(3);
   std::vector<float> m_t(3 * 3 * 3);
-  CreateWorkspaceAddress(new_grad, new_indices, m_t);
+  CreateWorkspaceAddress(new_grad, new_indices, tmp_grad, tmp_indices, m_t);
   sparse_adam_->Launch(inputs_, workspace_, outputs_);
   for (size_t i = 0; i < 3 * 3; ++i) {
     EXPECT_TRUE(std::fabs(var_[i] - 0.999715) < 1e-6);

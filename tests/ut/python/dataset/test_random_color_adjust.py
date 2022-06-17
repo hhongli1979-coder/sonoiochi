@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,8 +19,8 @@ import pytest
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import diff_mse, visualize_image, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -30,33 +30,34 @@ SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 GENERATE_GOLDEN = False
 
+
 def util_test_random_color_adjust_error(brightness=(1, 1), contrast=(1, 1), saturation=(1, 1), hue=(0, 0)):
     """
     Util function that tests the error message in case of grayscale images
     """
 
     transforms = [
-        py_vision.Decode(),
-        py_vision.Grayscale(1),
-        py_vision.ToTensor(),
+        vision.Decode(True),
+        vision.Grayscale(1),
+        vision.ToTensor(),
         (lambda image: (image.transpose(1, 2, 0) * 255).astype(np.uint8))
     ]
 
-    transform = py_vision.ComposeOp(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data1 = data1.map(input_columns=["image"], operations=transform())
+    data1 = data1.map(operations=transform, input_columns=["image"])
 
     # if input is grayscale, the output dimensions should be single channel, the following should fail
-    random_adjust_op = c_vision.RandomColorAdjust(brightness=brightness, contrast=contrast, saturation=saturation,
-                                                  hue=hue)
+    random_adjust_op = vision.RandomColorAdjust(brightness=brightness, contrast=contrast, saturation=saturation,
+                                                hue=hue)
     with pytest.raises(RuntimeError) as info:
-        data1 = data1.map(input_columns=["image"], operations=random_adjust_op)
+        data1 = data1.map(operations=random_adjust_op, input_columns=["image"])
         dataset_shape_1 = []
-        for item1 in data1.create_dict_iterator():
+        for item1 in data1.create_dict_iterator(num_epochs=1):
             c_image = item1["image"]
             dataset_shape_1.append(c_image.shape)
 
-    error_msg = "The shape is incorrect: number of channels does not equal 3"
+    error_msg = "image shape is not <H,W,C>"
 
     assert error_msg in str(info.value)
 
@@ -68,30 +69,31 @@ def util_test_random_color_adjust_op(brightness=(1, 1), contrast=(1, 1), saturat
 
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    decode_op = c_vision.Decode()
+    decode_op = vision.Decode()
 
-    random_adjust_op = c_vision.RandomColorAdjust(brightness=brightness, contrast=contrast, saturation=saturation,
-                                                  hue=hue)
+    random_adjust_op = vision.RandomColorAdjust(brightness=brightness, contrast=contrast, saturation=saturation,
+                                                hue=hue)
 
     ctrans = [decode_op,
               random_adjust_op,
               ]
 
-    data1 = data1.map(input_columns=["image"], operations=ctrans)
+    data1 = data1.map(operations=ctrans, input_columns=["image"])
 
     # Second dataset
     transforms = [
-        py_vision.Decode(),
-        py_vision.RandomColorAdjust(brightness=brightness, contrast=contrast, saturation=saturation,
-                                    hue=hue),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        vision.RandomColorAdjust(brightness=brightness, contrast=contrast, saturation=saturation,
+                                 hue=hue),
+        vision.ToTensor()
     ]
-    transform = py_vision.ComposeOp(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform())
+    data2 = data2.map(operations=transform, input_columns=["image"])
 
     num_iter = 0
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         num_iter += 1
         c_image = item1["image"]
         py_image = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
@@ -114,7 +116,9 @@ def util_test_random_color_adjust_op(brightness=(1, 1), contrast=(1, 1), saturat
 
 def test_random_color_adjust_op_brightness(plot=False):
     """
-    Test RandomColorAdjust op for brightness
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for brightness
+    Expectation: The dataset is processed as expected
     """
 
     logger.info("test_random_color_adjust_op_brightness")
@@ -124,7 +128,9 @@ def test_random_color_adjust_op_brightness(plot=False):
 
 def test_random_color_adjust_op_brightness_error():
     """
-    Test RandomColorAdjust error message with brightness input in case of grayscale image
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for brightness input in case of grayscale image
+    Expectation: Correct error is thrown and error message is printed as expected
     """
 
     logger.info("test_random_color_adjust_op_brightness_error")
@@ -134,7 +140,9 @@ def test_random_color_adjust_op_brightness_error():
 
 def test_random_color_adjust_op_contrast(plot=False):
     """
-    Test RandomColorAdjust op for contrast
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for contrast
+    Expectation: The dataset is processed as expected
     """
 
     logger.info("test_random_color_adjust_op_contrast")
@@ -144,7 +152,9 @@ def test_random_color_adjust_op_contrast(plot=False):
 
 def test_random_color_adjust_op_contrast_error():
     """
-    Test RandomColorAdjust error message with contrast input in case of grayscale image
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for contrast input in case of grayscale image
+    Expectation: Correct error is thrown and error message is printed as expected
     """
 
     logger.info("test_random_color_adjust_op_contrast_error")
@@ -154,7 +164,9 @@ def test_random_color_adjust_op_contrast_error():
 
 def test_random_color_adjust_op_saturation(plot=False):
     """
-    Test RandomColorAdjust op for saturation
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for saturation
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_color_adjust_op_saturation")
 
@@ -163,7 +175,9 @@ def test_random_color_adjust_op_saturation(plot=False):
 
 def test_random_color_adjust_op_saturation_error():
     """
-    Test RandomColorAdjust error message with saturation input in case of grayscale image
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for saturation input in case of grayscale image
+    Expectation: Correct error is thrown and error message is printed as expected
     """
 
     logger.info("test_random_color_adjust_op_saturation_error")
@@ -173,7 +187,9 @@ def test_random_color_adjust_op_saturation_error():
 
 def test_random_color_adjust_op_hue(plot=False):
     """
-    Test RandomColorAdjust op for hue
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for hue
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_color_adjust_op_hue")
 
@@ -182,7 +198,9 @@ def test_random_color_adjust_op_hue(plot=False):
 
 def test_random_color_adjust_op_hue_error():
     """
-    Test RandomColorAdjust error message with hue input in case of grayscale image
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op for hue input in case of grayscale image
+    Expectation: Correct error is thrown and error message is printed as expected
     """
 
     logger.info("test_random_color_adjust_op_hue_error")
@@ -192,7 +210,9 @@ def test_random_color_adjust_op_hue_error():
 
 def test_random_color_adjust_md5():
     """
-    Test RandomColorAdjust with md5 check
+    Feature: RandomColorAdjust op
+    Description: Test RandomColorAdjust op with md5 check
+    Expectation: Passes the md5 check test
     """
     logger.info("Test RandomColorAdjust with md5 check")
     original_seed = config_get_set_seed(10)
@@ -200,20 +220,20 @@ def test_random_color_adjust_md5():
 
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    decode_op = c_vision.Decode()
-    random_adjust_op = c_vision.RandomColorAdjust(0.4, 0.4, 0.4, 0.1)
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=random_adjust_op)
+    decode_op = vision.Decode()
+    random_adjust_op = vision.RandomColorAdjust(0.4, 0.4, 0.4, 0.1)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=random_adjust_op, input_columns=["image"])
 
     # Second dataset
     transforms = [
-        py_vision.Decode(),
-        py_vision.RandomColorAdjust(0.4, 0.4, 0.4, 0.1),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        vision.RandomColorAdjust(0.4, 0.4, 0.4, 0.1),
+        vision.ToTensor()
     ]
-    transform = py_vision.ComposeOp(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform())
+    data2 = data2.map(operations=transform, input_columns=["image"])
     # Compare with expected md5 from images
     filename = "random_color_adjust_01_c_result.npz"
     save_and_check_md5(data1, filename, generate_golden=GENERATE_GOLDEN)

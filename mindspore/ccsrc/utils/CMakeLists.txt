@@ -1,15 +1,17 @@
 file(GLOB_RECURSE _UTILS_SRC_LIST ./*.cc)
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    file(GLOB_RECURSE _UTILS_SIGNAL_SRC_FILES ./signal_util.cc)
+    list(REMOVE_ITEM _UTILS_SRC_LIST ${_UTILS_SIGNAL_SRC_FILES})
+endif()
 
-if (NOT ENABLE_GE)
-    file(GLOB_RECURSE _UTILS_GE_SRC_FILES ./callbacks_ge.cc)
-    list(REMOVE_ITEM _UTILS_SRC_LIST ${_UTILS_GE_SRC_FILES})
-endif ()
-
-file(GLOB_RECURSE _UTILS_LITE_SRC_FILES
-        ./load_onnx/anf_converter.cc
-        ./load_onnx/anf_model_parser.cc
-        )
-list(REMOVE_ITEM _UTILS_SRC_LIST ${_UTILS_LITE_SRC_FILES})
+if(NOT ENABLE_D AND NOT ENABLE_TESTCASES)
+    file(GLOB_RECURSE _UTILS_D_SRC_FILES ./runtime_error_codes.cc)
+    list(REMOVE_ITEM _UTILS_SRC_LIST ${_UTILS_D_SRC_FILES})
+endif()
+if(ENABLE_SECURITY)
+    file(GLOB_RECURSE _UTILS_SUMMARY_FILES ./summary/event_writer.cc)
+    list(REMOVE_ITEM _UTILS_SRC_LIST ${_UTILS_SUMMARY_FILES})
+endif()
 
 set_property(SOURCE ${_UTILS_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_UTILS)
 add_library(_mindspore_utils_obj OBJECT ${_UTILS_SRC_LIST})

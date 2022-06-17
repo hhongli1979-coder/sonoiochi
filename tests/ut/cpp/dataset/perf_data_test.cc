@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 #include "common/common.h"
-#include "common/cvop_common.h"
 #include "gtest/gtest.h"
 #include "securec.h"
-#include "dataset/engine/perf/cyclic_array.h"
-#include "dataset/engine/perf/perf_data.h"
+#include "minddata/dataset/engine/perf/cyclic_array.h"
+#include "minddata/dataset/engine/perf/perf_data.h"
 
 using namespace mindspore::dataset;
 
@@ -28,18 +27,21 @@ class MindDataTestPerfData : public UT::Common {
 };
 
 TEST_F(MindDataTestPerfData, Test1) {
-  PerfData<std::vector<int>> p1(2, 3);
+  PerfData<std::vector<int64_t>> p1(2, 3);
   PerfData<CyclicArray<int>> p2(2, 3);
   EXPECT_EQ(p1.capacity(), p2.capacity());
-  std::vector<int> row = {1, 2, 3};
+  std::vector<int64_t> row = {1, 2, 3};
   p1.AddSample(row);
   p2.AddSample(row);
+  EXPECT_EQ(p1.size(), 1);
   EXPECT_EQ(p1.size(), p2.size());
   p1.AddSample(row);
   p2.AddSample(row);
+  EXPECT_EQ(p1.size(), 2);
   EXPECT_EQ(p1.size(), p2.size());
-  row = {4, 5, 6};
-  p2.AddSample(row);
+  std::vector<int64_t> row1 = {4, 5, 6};
+  p2.AddSample(row1);
+  EXPECT_EQ(p2.size(), 2);
   auto r1 = p2.Row<int>(static_cast<int64_t>(0));
   for (auto i = 0; i < 3; i++) {
     EXPECT_EQ(r1[i], i + 1);
@@ -62,9 +64,12 @@ TEST_F(MindDataTestPerfData, Test2) {
   EXPECT_EQ(pd[0][0], 1);
   EXPECT_EQ(pd[1][0], 2);
   EXPECT_EQ(pd[2][0], 3);
-  row = {4, 5, 6};
-  pd.AddSample(row);
+  auto row1 = {4, 5, 6};
+  pd.AddSample(row1);
   EXPECT_EQ(pd[0][0], 1);
   EXPECT_EQ(pd[1][0], 2);
   EXPECT_EQ(pd[2][0], 3);
+  EXPECT_EQ(pd[0][1], 4);
+  EXPECT_EQ(pd[1][1], 5);
+  EXPECT_EQ(pd[2][1], 6);
 }

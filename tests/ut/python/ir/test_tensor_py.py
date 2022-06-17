@@ -16,7 +16,8 @@
 import numpy as np
 
 import mindspore as ms
-from mindspore.common.api import _executor
+import mindspore.common.initializer as init
+from mindspore.common.api import _cell_graph_executor
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
 from ..ut_filter import non_graph_engine
@@ -24,7 +25,7 @@ from ..ut_filter import non_graph_engine
 
 def _attribute(tensor, shape_, size_, dtype_):
     result = (tensor.shape == shape_) and \
-             (tensor.size() == size_) and \
+             (tensor.size == size_) and \
              (tensor.dtype == dtype_)
     return result
 
@@ -60,13 +61,31 @@ def test_tensor_mul():
 def test_tensor_dim():
     arr = np.ones((1, 6))
     b = ms.Tensor(arr)
-    assert b.dim() == 2
+    assert b.ndim == 2
 
 
 def test_tensor_size():
     arr = np.ones((1, 6))
     b = ms.Tensor(arr)
-    assert arr.size == b.size()
+    assert arr.size == b.size
+
+
+def test_tensor_itemsize():
+    arr = np.ones((1, 2, 3))
+    b = ms.Tensor(arr)
+    assert arr.itemsize == b.itemsize
+
+
+def test_tensor_strides():
+    arr = np.ones((3, 4, 5, 6))
+    b = ms.Tensor(arr)
+    assert arr.strides == b.strides
+
+
+def test_tensor_nbytes():
+    arr = np.ones((3, 4, 5, 6))
+    b = ms.Tensor(arr)
+    assert arr.nbytes == b.nbytes
 
 
 def test_dtype():
@@ -78,6 +97,12 @@ def test_asnumpy():
     npd = np.ones((2, 3))
     a = ms.Tensor(npd)
     a.set_dtype(ms.int32)
+    assert a.asnumpy().all() == npd.all()
+
+
+def test_initializer_asnumpy():
+    npd = np.ones((2, 3))
+    a = init.initializer('one', [2, 3], ms.int32)
     assert a.asnumpy().all() == npd.all()
 
 
@@ -108,7 +133,7 @@ def test_tensor_method_sub():
 
     x = ms.Tensor(np.ones([5, 3], np.float32))
     y = ms.Tensor(np.ones([8, 5, 3], np.float32))
-    _executor.compile(net, x, y)
+    _cell_graph_executor.compile(net, x, y)
 
 
 def test_tensor_method_mul():
@@ -127,7 +152,7 @@ def test_tensor_method_mul():
 
     x = ms.Tensor(np.ones([5, 3], np.float32))
     y = ms.Tensor(np.ones([8, 5, 3], np.float32))
-    _executor.compile(net, x, y)
+    _cell_graph_executor.compile(net, x, y)
 
 
 def test_tensor_method_div():
@@ -146,4 +171,4 @@ def test_tensor_method_div():
 
     x = ms.Tensor(np.ones([5, 3], np.float32))
     y = ms.Tensor(np.ones([8, 5, 3], np.float32))
-    _executor.compile(net, x, y)
+    _cell_graph_executor.compile(net, x, y)

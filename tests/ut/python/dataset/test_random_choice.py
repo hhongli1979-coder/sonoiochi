@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,48 +13,88 @@
 # limitations under the License.
 # ==============================================================================
 """
-Testing RandomChoice op in DE
+Test RandomChoice op in Dataset
 """
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
+import mindspore.dataset.transforms as data_trans
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
-from util import visualize_list, diff_mse
+from util import visualize_list, diff_mse, config_get_set_seed
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 
+def test_random_choice_c():
+    """
+    Feature: RandomChoice Op
+    Description: Test C++ implementation, both valid and invalid input
+    Expectation: Dataset pipeline runs successfully and results are verified for valid input.
+        Invalid input is detected.
+    """
+    original_seed = config_get_set_seed(0)
+
+    def test_config(arr, op_list):
+        try:
+            data = ds.NumpySlicesDataset(arr, column_names="col", shuffle=False)
+            data = data.map(operations=data_trans.RandomChoice(op_list), input_columns=["col"])
+            res = []
+            for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+                res.append(i["col"].tolist())
+            return res
+        except (TypeError, ValueError) as e:
+            return str(e)
+
+    # Test whether an operation would be randomly chosen.
+    # In order to prevent random failure, both results need to be checked.
+    res1 = test_config([[0, 1, 2]], [data_trans.PadEnd([4], 0), data_trans.Slice([0, 2])])
+    assert res1 in [[[0, 1, 2, 0]], [[0, 2]]]
+
+    # Test nested structure
+    res2 = test_config([[0, 1, 2]], [data_trans.Compose([data_trans.Duplicate(), data_trans.Concatenate()]),
+                                     data_trans.Compose([data_trans.Slice([0, 1]), data_trans.OneHot(2)])])
+    assert res2 in [[[[1, 0], [0, 1]]], [[0, 1, 2, 0, 1, 2]]]
+    # Test RandomChoice when there is only 1 operation
+    assert test_config([[4, 3], [2, 1]], [data_trans.Slice([0])]) == [[4], [2]]
+
+    # Restore configuration
+    ds.config.set_seed(original_seed)
+
+
 def test_random_choice_op(plot=False):
     """
-    Test RandomChoice in python transformations
+    Feature: RandomChoice op
+    Description: Test RandomChoice op in Python implementation
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_choice_op")
     # define map operations
-    transforms_list = [py_vision.CenterCrop(64), py_vision.RandomRotation(30)]
+    transforms_list = [vision.CenterCrop(64), vision.RandomRotation(30)]
     transforms1 = [
-        py_vision.Decode(),
-        py_vision.RandomChoice(transforms_list),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomChoice(transforms_list),
+        vision.ToTensor()
     ]
-    transform1 = py_vision.ComposeOp(transforms1)
+    transform1 = data_trans.Compose(transforms1)
 
     transforms2 = [
-        py_vision.Decode(),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        vision.ToTensor()
     ]
-    transform2 = py_vision.ComposeOp(transforms2)
+    transform2 = data_trans.Compose(transforms2)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data1 = data1.map(input_columns=["image"], operations=transform1())
+    data1 = data1.map(operations=transform1, input_columns=["image"])
     #  Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform2())
+    data2 = data2.map(operations=transform2, input_columns=["image"])
 
     image_choice = []
     image_original = []
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image2 = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image_choice.append(image1)
@@ -65,35 +105,38 @@ def test_random_choice_op(plot=False):
 
 def test_random_choice_comp(plot=False):
     """
-    Test RandomChoice and compare with single CenterCrop results
+    Feature: RandomChoice op
+    Description: Test RandomChoice op and compare with single CenterCrop results
+    Expectation: Resulting datasets are expected to be equal
     """
     logger.info("test_random_choice_comp")
     # define map operations
-    transforms_list = [py_vision.CenterCrop(64)]
+    transforms_list = [vision.CenterCrop(64)]
     transforms1 = [
-        py_vision.Decode(),
-        py_vision.RandomChoice(transforms_list),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomChoice(transforms_list),
+        vision.ToTensor()
     ]
-    transform1 = py_vision.ComposeOp(transforms1)
+    transform1 = data_trans.Compose(transforms1)
 
     transforms2 = [
-        py_vision.Decode(),
-        py_vision.CenterCrop(64),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        vision.CenterCrop(64),
+        vision.ToTensor()
     ]
-    transform2 = py_vision.ComposeOp(transforms2)
+    transform2 = data_trans.Compose(transforms2)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data1 = data1.map(input_columns=["image"], operations=transform1())
+    data1 = data1.map(operations=transform1, input_columns=["image"])
     #  Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform2())
+    data2 = data2.map(operations=transform2, input_columns=["image"])
 
     image_choice = []
     image_original = []
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image2 = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image_choice.append(image1)
@@ -107,30 +150,32 @@ def test_random_choice_comp(plot=False):
 
 def test_random_choice_exception_random_crop_badinput():
     """
-    Test RandomChoice: hit error in RandomCrop with greater crop size,
-    expected to raise error
+    Feature: RandomChoice op
+    Description: Test RandomChoice op where error in RandomCrop occurs due to greater crop size
+    Expectation: Error is raised as expected
     """
     logger.info("test_random_choice_exception_random_crop_badinput")
     # define map operations
     # note: crop size[5000, 5000] > image size[4032, 2268]
-    transforms_list = [py_vision.RandomCrop(5000)]
+    transforms_list = [vision.RandomCrop(5000)]
     transforms = [
-        py_vision.Decode(),
-        py_vision.RandomChoice(transforms_list),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomChoice(transforms_list),
+        vision.ToTensor()
     ]
-    transform = py_vision.ComposeOp(transforms)
+    transform = data_trans.Compose(transforms)
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data = data.map(input_columns=["image"], operations=transform())
+    data = data.map(operations=transform, input_columns=["image"])
     try:
-        _ = data.create_dict_iterator().get_next()
+        _ = data.create_dict_iterator(num_epochs=1).__next__()
     except RuntimeError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "Crop size" in str(e)
 
 
 if __name__ == '__main__':
+    test_random_choice_c()
     test_random_choice_op(plot=True)
     test_random_choice_comp(plot=True)
     test_random_choice_exception_random_crop_badinput()

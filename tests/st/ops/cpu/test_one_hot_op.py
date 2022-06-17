@@ -21,7 +21,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common.api import ms_function
 
-context.set_context(device_target='CPU')
+context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
 
 
 class NetOneHot(nn.Cell):
@@ -45,7 +45,7 @@ class NetOneHot(nn.Cell):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_one_hot():
     one_hot = NetOneHot()

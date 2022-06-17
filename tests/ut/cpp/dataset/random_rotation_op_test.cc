@@ -13,17 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <opencv2/imgcodecs.hpp>
 #include "common/common.h"
 #include "common/cvop_common.h"
-#include "dataset/kernels/image/random_rotation_op.h"
-#include "dataset/core/cv_tensor.h"
+#include "minddata/dataset/kernels/image/random_rotation_op.h"
+#include "minddata/dataset/core/cv_tensor.h"
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestRandomRotationOp : public UT::CVOP::CVOpCommon {
  public:
@@ -36,11 +35,10 @@ TEST_F(MindDataTestRandomRotationOp, TestOp) {
   float sDegree = -180;
   float eDegree = 180;
   // use compute center to use for rotation
-  float xCenter = -1;
-  float yCenter = -1;
+  std::vector<float> center = {};
   bool expand = false;
-  std::unique_ptr<RandomRotationOp> op(new RandomRotationOp(
-    sDegree, eDegree, xCenter, yCenter, InterpolationMode::kLinear, expand));
+  std::unique_ptr<RandomRotationOp> op(
+    new RandomRotationOp(sDegree, eDegree, InterpolationMode::kLinear, expand, center));
   EXPECT_TRUE(op->OneToOne());
   Status s = op->Compute(input_tensor_, &output_tensor);
   EXPECT_TRUE(s.IsOk());

@@ -14,7 +14,6 @@
 # ============================================================================
 """Generate vm_impl function for array ops"""
 import numpy as np
-
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
@@ -22,8 +21,23 @@ from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.vm_impl_registry import vm_impl_registry as vm_impl_getters
 from .vm_interface import vm
 
-
 # pylint: disable=unused-argument
+@vm_impl_getters.register(P.Assign)
+def vm_impl_assign(self):
+    """Generate vm_impl function for Assign"""
+    def vm_impl(x, value, u=None):
+        x.assign_value(value)
+        return x
+    return vm_impl
+
+
+@vm_impl_getters.register(P.AssignAdd)
+def vm_impl_assignadd(self):
+    """Generate vm_impl function for Assign"""
+    def vm_impl(x, value, u=None):
+        x.assign_value(value)
+        return x
+    return vm_impl
 
 
 @vm_impl_getters.register(P.ExpandDims)
@@ -181,8 +195,7 @@ def vm_impl_tile(self):
 
     def vm_impl(x, multiples):
         x = x.asnumpy()
-        multiples = multiples.asnumpy()
-        out = vm.Tile(x, multiples)
+        out = np.tile(x, multiples)
         return Tensor(out)
 
     return vm_impl
@@ -194,7 +207,19 @@ def vm_impl_all(self):
 
     def vm_impl(x, axis):
         x = x.asnumpy()
-        out = vm.all(x, axis)
+        out = vm.all(x, axis, self.keep_dims)
+        return Tensor(out)
+
+    return vm_impl
+
+
+@vm_impl_getters.register(P.ReduceAny)
+def vm_impl_any(self):
+    """Generate vm_impl function for Any"""
+
+    def vm_impl(x, axis):
+        x = x.asnumpy()
+        out = vm.any(x, axis, self.keep_dims)
         return Tensor(out)
 
     return vm_impl
@@ -243,13 +268,17 @@ def vm_impl_sum(self):
 
     def vm_impl(x, axis):
         x = x.asnumpy()
-        out = vm.sum(x, axis)
+        if axis == ():
+            out = np.sum(x)
+        else:
+            out = np.sum(x, axis=axis)
         return Tensor(np.array(out))
 
     return vm_impl
 
 
 @vm_impl_getters.register(P.Select)
+@vm_impl_getters.register(P.Select.__name__)
 def vm_impl_select(self):
     """Generate vm_impl function for Select"""
 
@@ -279,11 +308,13 @@ def vm_impl_square(self):
 
     return vm_impl
 
+
 @vm_impl_getters.register(P.ZerosLike)
 def vm_impl_zeros_like(self):
     """Generate vm_impl function for ZerosLike"""
     def vm_impl(x):
         return Tensor(np.zeros_like(x.asnumpy()))
+
 
 @vm_impl_getters.register(P.Partial)
 def vm_impl_partial(self):
@@ -295,10 +326,29 @@ def vm_impl_partial(self):
 
     return vm_impl
 
+
 @vm_impl_getters.register(P.Depend)
 def vm_impl_depend(self):
     """Generate vm_impl function for Depend"""
     def vm_impl(value, expr):
+        return value
+
+    return vm_impl
+
+
+@vm_impl_getters.register(P.UpdateState)
+def vm_impl_updatestate(self):
+    """Generate vm_impl function for UpdateState"""
+    def vm_impl(monad, expr):
+        return monad
+
+    return vm_impl
+
+
+@vm_impl_getters.register(P.Load)
+def vm_impl_load(self):
+    """Generate vm_impl function for Load"""
+    def vm_impl(value, u=None):
         return value
 
     return vm_impl

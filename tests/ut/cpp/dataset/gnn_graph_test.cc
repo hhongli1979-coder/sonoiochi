@@ -15,14 +15,16 @@
  */
 #include <algorithm>
 #include <string>
+#include <map>
 #include <memory>
 #include <unordered_set>
 
 #include "common/common.h"
 #include "gtest/gtest.h"
-#include "dataset/util/status.h"
-#include "dataset/engine/gnn/node.h"
-#include "dataset/engine/gnn/graph_loader.h"
+#include "minddata/dataset/util/status.h"
+#include "minddata/dataset/engine/gnn/node.h"
+#include "minddata/dataset/engine/gnn/graph_data_impl.h"
+#include "minddata/dataset/engine/gnn/graph_loader.h"
 
 using namespace mindspore::dataset;
 using namespace mindspore::dataset::gnn;
@@ -37,31 +39,80 @@ using namespace mindspore::dataset::gnn;
 class MindDataTestGNNGraph : public UT::Common {
  protected:
   MindDataTestGNNGraph() = default;
+
+  using NumNeighborsMap = std::map<NodeIdType, uint32_t>;
+  using NodeNeighborsMap = std::map<NodeIdType, NumNeighborsMap>;
+  void ParsingNeighbors(const std::shared_ptr<Tensor> &neighbors, NodeNeighborsMap &node_neighbors) {
+    auto shape_vec = neighbors->shape().AsVector();
+    uint32_t num_members = 1;
+    for (size_t i = 1; i < shape_vec.size(); ++i) {
+      num_members *= shape_vec[i];
+    }
+    uint32_t index = 0;
+    NodeIdType src_node = 0;
+    for (auto node_itr = neighbors->begin<NodeIdType>(); node_itr != neighbors->end<NodeIdType>();
+         ++node_itr, ++index) {
+      if (index % num_members == 0) {
+        src_node = *node_itr;
+        continue;
+      }
+      auto src_node_itr = node_neighbors.find(src_node);
+      if (src_node_itr == node_neighbors.end()) {
+        node_neighbors[src_node] = {{*node_itr, 1}};
+      } else {
+        auto nei_itr = src_node_itr->second.find(*node_itr);
+        if (nei_itr == src_node_itr->second.end()) {
+          src_node_itr->second[*node_itr] = 1;
+        } else {
+          src_node_itr->second[*node_itr] += 1;
+        }
+      }
+    }
+  }
+
+  void CheckNeighborsRatio(const NumNeighborsMap &number_neighbors, const std::vector<WeightType> &weights,
+                           float deviation_ratio = 0.2) {
+    EXPECT_EQ(number_neighbors.size(), weights.size());
+    int index = 0;
+    uint32_t pre_num = 0;
+    WeightType pre_weight = 1;
+    for (auto neighbor : number_neighbors) {
+      if (pre_num != 0) {
+        float target_ratio = static_cast<float>(pre_weight) / static_cast<float>(weights[index]);
+        float current_ratio = static_cast<float>(pre_num) / static_cast<float>(neighbor.second);
+        float target_upper = target_ratio * (1 + deviation_ratio);
+        float target_lower = target_ratio * (1 - deviation_ratio);
+        MS_LOG(INFO) << "current_ratio:" << std::to_string(current_ratio)
+                     << " target_upper:" << std::to_string(target_upper)
+                     << " target_lower:" << std::to_string(target_lower);
+        EXPECT_LE(current_ratio, target_upper);
+        EXPECT_GE(current_ratio, target_lower);
+      }
+      pre_num = neighbor.second;
+      pre_weight = weights[index];
+      ++index;
+    }
+  }
 };
 
-TEST_F(MindDataTestGNNGraph, TestGraphLoader) {
+TEST_F(MindDataTestGNNGraph, TestGetEdgesFromNodes) {
   std::string path = "data/mindrecord/testGraphData/testdata";
-  GraphLoader gl(path, 4);
-  EXPECT_TRUE(gl.InitAndLoad().IsOk());
-  NodeIdMap n_id_map;
-  EdgeIdMap e_id_map;
-  NodeTypeMap n_type_map;
-  EdgeTypeMap e_type_map;
-  NodeFeatureMap n_feature_map;
-  EdgeFeatureMap e_feature_map;
-  DefaultFeatureMap default_feature_map;
-  EXPECT_TRUE(gl.GetNodesAndEdges(&n_id_map, &e_id_map, &n_type_map, &e_type_map, &n_feature_map, &e_feature_map,
-                                  &default_feature_map)
-                .IsOk());
-  EXPECT_EQ(n_id_map.size(), 20);
-  EXPECT_EQ(e_id_map.size(), 40);
-  EXPECT_EQ(n_type_map[2].size(), 10);
-  EXPECT_EQ(n_type_map[1].size(), 10);
+  GraphDataImpl graph(path, 1);
+  Status s = graph.Init();
+  EXPECT_TRUE(s.IsOk());
+
+  std::vector<std::pair<NodeIdType, NodeIdType>> src_dst_list = {{101, 201}, {103, 207}, {108, 208},
+                                                                 {110, 201}, {204, 105}, {208, 108}};
+  std::shared_ptr<Tensor> edges;
+  s = graph.GetEdgesFromNodes(src_dst_list, &edges);
+
+  EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(edges->ToString() == "Tensor (shape: <6>, Type: int32)\n[1,9,17,19,31,37]");
 }
 
 TEST_F(MindDataTestGNNGraph, TestGetAllNeighbors) {
   std::string path = "data/mindrecord/testGraphData/testdata";
-  Graph graph(path, 1);
+  GraphDataImpl graph(path, 1);
   Status s = graph.Init();
   EXPECT_TRUE(s.IsOk());
 
@@ -81,7 +132,7 @@ TEST_F(MindDataTestGNNGraph, TestGetAllNeighbors) {
     }
   }
   std::shared_ptr<Tensor> neighbors;
-  s = graph.GetAllNeighbors(node_list, meta_info.node_type[1], &neighbors);
+  s = graph.GetAllNeighbors(node_list, meta_info.node_type[1], OutputFormat::kNormal, &neighbors);
   EXPECT_TRUE(s.IsOk());
   EXPECT_TRUE(neighbors->shape().ToString() == "<10,6>");
   TensorRow features;
@@ -100,9 +151,50 @@ TEST_F(MindDataTestGNNGraph, TestGetAllNeighbors) {
   EXPECT_TRUE(features[2]->ToString() == "Tensor (shape: <10>, Type: int32)\n[1,2,3,1,4,3,5,3,5,4]");
 }
 
+TEST_F(MindDataTestGNNGraph, TestGetAllNeighborsSpecialFormat) {
+  std::string path = "data/mindrecord/testGraphData/testdata";
+  GraphDataImpl graph(path, 1);
+  Status s = graph.Init();
+  EXPECT_TRUE(s.IsOk());
+
+  MetaInfo meta_info;
+  s = graph.GetMetaInfo(&meta_info);
+  EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(meta_info.node_type.size() == 2);
+
+  std::shared_ptr<Tensor> nodes;
+  s = graph.GetAllNodes(meta_info.node_type[0], &nodes);
+  EXPECT_TRUE(s.IsOk());
+  std::vector<NodeIdType> node_list;
+  for (auto itr = nodes->begin<NodeIdType>(); itr != nodes->end<NodeIdType>(); ++itr) {
+    node_list.push_back(*itr);
+    if (node_list.size() >= 10) {
+      break;
+    }
+  }
+  // Check COO format
+  std::shared_ptr<Tensor> neighbors_coo;
+  s = graph.GetAllNeighbors(node_list, meta_info.node_type[1], OutputFormat::kCoo, &neighbors_coo);
+  EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(neighbors_coo->shape().ToString() == "<20,2>");
+  EXPECT_TRUE(neighbors_coo->ToString() ==
+              "Tensor (shape: <20,2>, Type: int32)\n"
+              "[[101,201],[101,205],[101,206],[102,201],[102,202],[103,203],[103,205],[103,206],[103,207],[103,208],"
+              "[105,204],[106,202],[106,203],[107,201],[107,203],[107,207],[108,208],[109,210],[110,201],[110,210]]");
+  // Check CSR format
+  std::shared_ptr<Tensor> neighbors_csr;
+  s = graph.GetAllNeighbors(node_list, meta_info.node_type[1], OutputFormat::kCsr, &neighbors_csr);
+  EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(neighbors_csr->shape().ToString() == "<30>");
+  EXPECT_TRUE(
+    neighbors_csr->ToString() ==
+    "Tensor (shape: <30>, Type: int32)\n"
+    "[0,3,5,10,10,11,13,16,17,18,201,205,206,201,202,203,205,206,207,208,204,202,203,201,203,207,208,210,201,210]");
+}
+
 TEST_F(MindDataTestGNNGraph, TestGetSampledNeighbors) {
   std::string path = "data/mindrecord/testGraphData/testdata";
-  Graph graph(path, 1);
+  GraphDataImpl graph(path, 1);
   Status s = graph.Init();
   EXPECT_TRUE(s.IsOk());
 
@@ -118,6 +210,17 @@ TEST_F(MindDataTestGNNGraph, TestGetSampledNeighbors) {
   edge_list.resize(edges->Size());
   std::transform(edges->begin<EdgeIdType>(), edges->end<EdgeIdType>(), edge_list.begin(),
                  [](const EdgeIdType edge) { return edge; });
+
+  TensorRow edge_features;
+  s = graph.GetEdgeFeature(edges, meta_info.edge_feature_type, &edge_features);
+  EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(edge_features[0]->ToString() ==
+              "Tensor (shape: <40>, Type: int32)\n"
+              "[0,1,0,0,1,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0]");
+  EXPECT_TRUE(edge_features[1]->ToString() ==
+              "Tensor (shape: <40>, Type: float32)\n"
+              "[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.1,2.2,2.3,2.4,2.5,2.6,2."
+              "7,2.8,2.9,3,3.1,3.2,3.3,3.4,3.5,3.6,3.7,3.8,3.9,4]");
 
   std::shared_ptr<Tensor> nodes;
   s = graph.GetNodesFromEdges(edge_list, &nodes);
@@ -139,50 +242,81 @@ TEST_F(MindDataTestGNNGraph, TestGetSampledNeighbors) {
   std::transform(node_set.begin(), node_set.end(), node_list.begin(), [](const NodeIdType node) { return node; });
 
   std::shared_ptr<Tensor> neighbors;
-  s = graph.GetSampledNeighbors(node_list, {10}, {meta_info.node_type[1]}, &neighbors);
-  EXPECT_TRUE(s.IsOk());
-  EXPECT_TRUE(neighbors->shape().ToString() == "<5,11>");
+  {
+    MS_LOG(INFO) << "Test random sampling.";
+    NodeNeighborsMap number_neighbors;
+    int count = 0;
+    while (count < 1000) {
+      neighbors.reset();
+      s = graph.GetSampledNeighbors(node_list, {10}, {meta_info.node_type[1]}, SamplingStrategy::kRandom, &neighbors);
+      EXPECT_TRUE(s.IsOk());
+      EXPECT_TRUE(neighbors->shape().ToString() == "<5,11>");
+      ParsingNeighbors(neighbors, number_neighbors);
+      ++count;
+    }
+    CheckNeighborsRatio(number_neighbors[103], {1, 1, 1, 1, 1});
+  }
+
+  {
+    MS_LOG(INFO) << "Test edge weight sampling.";
+    NodeNeighborsMap number_neighbors;
+    int count = 0;
+    while (count < 1000) {
+      neighbors.reset();
+      s =
+        graph.GetSampledNeighbors(node_list, {10}, {meta_info.node_type[1]}, SamplingStrategy::kEdgeWeight, &neighbors);
+      EXPECT_TRUE(s.IsOk());
+      EXPECT_TRUE(neighbors->shape().ToString() == "<5,11>");
+      ParsingNeighbors(neighbors, number_neighbors);
+      ++count;
+    }
+    CheckNeighborsRatio(number_neighbors[103], {3, 5, 6, 7, 8});
+  }
 
   neighbors.reset();
-  s = graph.GetSampledNeighbors(node_list, {2, 3}, {meta_info.node_type[1], meta_info.node_type[0]}, &neighbors);
+  s = graph.GetSampledNeighbors(node_list, {2, 3}, {meta_info.node_type[1], meta_info.node_type[0]},
+                                SamplingStrategy::kRandom, &neighbors);
   EXPECT_TRUE(s.IsOk());
   EXPECT_TRUE(neighbors->shape().ToString() == "<5,9>");
 
   neighbors.reset();
   s = graph.GetSampledNeighbors(node_list, {2, 3, 4},
-                                {meta_info.node_type[1], meta_info.node_type[0], meta_info.node_type[1]}, &neighbors);
+                                {meta_info.node_type[1], meta_info.node_type[0], meta_info.node_type[1]},
+                                SamplingStrategy::kRandom, &neighbors);
   EXPECT_TRUE(s.IsOk());
   EXPECT_TRUE(neighbors->shape().ToString() == "<5,33>");
 
   neighbors.reset();
-  s = graph.GetSampledNeighbors({}, {10}, {meta_info.node_type[1]}, &neighbors);
+  s = graph.GetSampledNeighbors({}, {10}, {meta_info.node_type[1]}, SamplingStrategy::kRandom, &neighbors);
   EXPECT_TRUE(s.ToString().find("Input node_list is empty.") != std::string::npos);
 
   neighbors.reset();
-  s = graph.GetSampledNeighbors({-1, 1}, {10}, {meta_info.node_type[1]}, &neighbors);
+  s = graph.GetSampledNeighbors({-1, 1}, {10}, {meta_info.node_type[1]}, SamplingStrategy::kRandom, &neighbors);
   EXPECT_TRUE(s.ToString().find("Invalid node id") != std::string::npos);
 
   neighbors.reset();
-  s = graph.GetSampledNeighbors(node_list, {2, 50}, {meta_info.node_type[0], meta_info.node_type[1]}, &neighbors);
+  s = graph.GetSampledNeighbors(node_list, {2, 50}, {meta_info.node_type[0], meta_info.node_type[1]},
+                                SamplingStrategy::kRandom, &neighbors);
   EXPECT_TRUE(s.ToString().find("Wrong samples number") != std::string::npos);
 
   neighbors.reset();
-  s = graph.GetSampledNeighbors(node_list, {2}, {5}, &neighbors);
+  s = graph.GetSampledNeighbors(node_list, {2}, {5}, SamplingStrategy::kRandom, &neighbors);
   EXPECT_TRUE(s.ToString().find("Invalid neighbor type") != std::string::npos);
 
   neighbors.reset();
-  s = graph.GetSampledNeighbors(node_list, {2, 3, 4}, {meta_info.node_type[1], meta_info.node_type[0]}, &neighbors);
+  s = graph.GetSampledNeighbors(node_list, {2, 3, 4}, {meta_info.node_type[1], meta_info.node_type[0]},
+                                SamplingStrategy::kRandom, &neighbors);
   EXPECT_TRUE(s.ToString().find("The sizes of neighbor_nums and neighbor_types are inconsistent.") !=
               std::string::npos);
 
   neighbors.reset();
-  s = graph.GetSampledNeighbors({301}, {10}, {meta_info.node_type[1]}, &neighbors);
+  s = graph.GetSampledNeighbors({301}, {10}, {meta_info.node_type[1]}, SamplingStrategy::kRandom, &neighbors);
   EXPECT_TRUE(s.ToString().find("Invalid node id:301") != std::string::npos);
 }
 
 TEST_F(MindDataTestGNNGraph, TestGetNegSampledNeighbors) {
   std::string path = "data/mindrecord/testGraphData/testdata";
-  Graph graph(path, 1);
+  GraphDataImpl graph(path, 1);
   Status s = graph.Init();
   EXPECT_TRUE(s.IsOk());
 
@@ -225,7 +359,7 @@ TEST_F(MindDataTestGNNGraph, TestGetNegSampledNeighbors) {
 
 TEST_F(MindDataTestGNNGraph, TestRandomWalk) {
   std::string path = "data/mindrecord/testGraphData/sns";
-  Graph graph(path, 1);
+  GraphDataImpl graph(path, 1);
   Status s = graph.Init();
   EXPECT_TRUE(s.IsOk());
 
@@ -245,6 +379,32 @@ TEST_F(MindDataTestGNNGraph, TestRandomWalk) {
   std::vector<NodeType> meta_path(59, 1);
   std::shared_ptr<Tensor> walk_path;
   s = graph.RandomWalk(node_list, meta_path, 2.0, 0.5, -1, &walk_path);
+  EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(walk_path->shape().ToString() == "<33,60>");
+}
+
+TEST_F(MindDataTestGNNGraph, TestRandomWalkDefaults) {
+  std::string path = "data/mindrecord/testGraphData/sns";
+  GraphDataImpl graph(path, 1);
+  Status s = graph.Init();
+  EXPECT_TRUE(s.IsOk());
+
+  MetaInfo meta_info;
+  s = graph.GetMetaInfo(&meta_info);
+  EXPECT_TRUE(s.IsOk());
+
+  std::shared_ptr<Tensor> nodes;
+  s = graph.GetAllNodes(meta_info.node_type[0], &nodes);
+  EXPECT_TRUE(s.IsOk());
+  std::vector<NodeIdType> node_list;
+  for (auto itr = nodes->begin<NodeIdType>(); itr != nodes->end<NodeIdType>(); ++itr) {
+    node_list.push_back(*itr);
+  }
+
+  print_int_vec(node_list, "node list ");
+  std::vector<NodeType> meta_path(59, 1);
+  std::shared_ptr<Tensor> walk_path;
+  s = graph.RandomWalk(node_list, meta_path, 1.0, 1.0, -1, &walk_path);
   EXPECT_TRUE(s.IsOk());
   EXPECT_TRUE(walk_path->shape().ToString() == "<33,60>");
 }

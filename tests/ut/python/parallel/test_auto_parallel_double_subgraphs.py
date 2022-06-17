@@ -12,18 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import re
 import numpy as np
 
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, Parameter, ParameterTuple
-from mindspore import context
-from mindspore.common.api import _executor
+from mindspore import context, Model
+from mindspore.common.api import _cell_graph_executor
 from mindspore.nn.optim import Adam, FTRL
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-from mindspore.parallel import _cost_model_context as cost_model_context
+from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.parallel._utils import _reset_op_id as reset_op_id
 
 
@@ -85,8 +86,8 @@ class TrainStepWarp(nn.Cell):
         self.optimizer_d = Adam(self.weights_d, learning_rate=3.5e-4, eps=1e-8,
                                 loss_scale=sens)
         self.hyper_map = C.HyperMap()
-        self.grad_w = C.GradOperation('grad_w', get_by_list=True, sens_param=True)
-        self.grad_d = C.GradOperation('grad_d', get_by_list=True, sens_param=True)
+        self.grad_w = C.GradOperation(get_by_list=True, sens_param=True)
+        self.grad_d = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
         self.loss_net_w = IthOutputCell(network, output_index=0)
         self.loss_net_d = IthOutputCell(network, output_index=1)
@@ -103,20 +104,74 @@ class TrainStepWarp(nn.Cell):
 
 
 def test_double_subgraphs():
-    cost_model_context.set_cost_model_context(multi_subgraphs=True)
-    context.set_context(save_graphs=True)
+    _set_multi_subgraphs()
     context.set_auto_parallel_context(device_num=8, global_rank=0)
-    net = TrainStepWarp(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
+    net = TrainStepWarp(NetWithLoss(Net()))
     net.set_auto_parallel()
 
     x = Tensor(np.ones([8, 8, 8, 8]), dtype=ms.float32)
     reset_op_id()
-    _executor.compile(net, x, phase='train')
-    strategies = _executor._get_strategy(net)
-    expected_strategies = {'Default/network-NetWithLoss/ReduceMean-op0': [[8, 1, 1, 1]],
-                           'Default/network-NetWithLoss/net-Net/ReLU-op1': [[8, 1, 1, 1]],
-                           'Default/network-NetWithLoss/net-Net/Mul-op2': [[8, 1, 1, 1], [8, 1, 1, 1]],
-                           'Default/network-NetWithLoss/net-Net/Mul-op3': [[8, 1, 1, 1], [8, 1, 1, 1]],
-                           'Default/network-NetWithLoss/ReduceSum-op4': [[8, 1, 1, 1]]}
-    assert strategies == expected_strategies
+    net.set_train()
+    _cell_graph_executor.compile(net, x, phase='train')
+    strategies = _cell_graph_executor._get_shard_strategy(net)
+    for (k, v) in strategies.items():
+        if re.search('ReduceMean-op', k) is not None:
+            assert v == [[8, 1, 1, 1]]
+        elif re.search('ReLU-op', k) is not None:
+            assert v == [[8, 1, 1, 1]]
+        elif re.search('Mul-op', k) is not None:
+            assert v == [[8, 1, 1, 1], [8, 1, 1, 1]]
+        elif re.search('ReduceSum-op', k) is not None:
+            assert v == [[8, 1, 1, 1]]
+
+
+class DatasetLenet():
+    def __init__(self, predict, label, length=3):
+        self.predict = predict
+        self.label = label
+        self.index = 0
+        self.length = length
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.index >= self.length:
+            raise StopIteration
+        self.index += 1
+        return self.predict
+
+    def reset(self):
+        self.index = 0
+
+    def get_dataset_size(self):
+        return 32
+
+    def get_repeat_count(self):
+        return 1
+
+    def create_tuple_iterator(self, num_epochs=-1, do_copy=True):
+        return self
+
+def test_double_subgraphs_train():
+    context.set_auto_parallel_context(device_num=1, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="auto_parallel")
+    net = TrainStepWarp(NetWithLoss(Net()))
+
+    batch_ids = np.ones([8, 8, 8, 8]).astype(np.int32)
+    ds_train = DatasetLenet(Tensor(batch_ids), None)
+    model = Model(net)
+    model.train(1, ds_train, dataset_sink_mode=False)
+    strategies = _cell_graph_executor._get_shard_strategy(net)
+    for (k, v) in strategies.items():
+        if re.search('ReduceMean-op', k) is not None:
+            assert v == [[1, 1, 1, 1]]
+        elif re.search('ReLU-op', k) is not None:
+            assert v == [[1, 1, 1, 1]]
+        elif re.search('Mul-op', k) is not None:
+            assert v == [[1, 1, 1, 1], [1, 1, 1, 1]]
+        elif re.search('Cast-op', k) is not None:
+            assert v == [[1, 1, 1, 1]]
+        elif re.search('ReduceSum-op', k) is not None:
+            assert v == [[1, 1, 1, 1]]

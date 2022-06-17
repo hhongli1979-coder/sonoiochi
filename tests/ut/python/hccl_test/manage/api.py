@@ -14,6 +14,7 @@
 # ============================================================================
 """api definition"""
 import threading
+from mindspore.parallel._auto_parallel_context import auto_parallel_context
 
 
 class Hccl():
@@ -56,13 +57,20 @@ class Hccl():
 # pylint: disable=unused-argument
 def get_rank_id(group=None):
     hccl = Hccl()
+    if group is not None:
+        group_size = get_rank_size(group)
+        rank = hccl.rank_id
+        if rank >= group_size:
+            return rank % group_size
     return hccl.rank_id
 
 
 def get_rank_size(group=None):
     hccl = Hccl()
-    if group is None:
-        return hccl.rank_size
+    if group is None or "nccl_world_group" in group:
+        if auto_parallel_context().get_device_num_is_set() is False:
+            return 1
+        return auto_parallel_context().get_device_num()
     if isinstance(group, str):
         return int(group.split("-")[0])
     raise ValueError
@@ -85,4 +93,14 @@ def create_group(group, rank_size, rank_ids):
 
 # pylint: disable=unused-argument
 def destroy_group(group):
+    pass
+
+
+# pylint: disable=unused-argument
+def set_fusion_strategy_by_idx():
+    pass
+
+
+# pylint: disable=unused-argument
+def set_fusion_strategy_by_size():
     pass

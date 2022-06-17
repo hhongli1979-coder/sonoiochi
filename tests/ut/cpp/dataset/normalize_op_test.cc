@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,8 +15,8 @@
  */
 #include "common/common.h"
 #include "common/cvop_common.h"
-#include "dataset/kernels/image/normalize_op.h"
-#include "dataset/core/cv_tensor.h"
+#include "minddata/dataset/kernels/image/normalize_op.h"
+#include "minddata/dataset/core/cv_tensor.h"
 #include "utils/log_adapter.h"
 #include <opencv2/opencv.hpp>
 
@@ -30,16 +30,19 @@ class MindDataTestNormalizeOP : public UT::CVOP::CVOpCommon {
   MindDataTestNormalizeOP() : CVOpCommon() {}
 };
 
+/// Feature: Normalize op
+/// Description: Test input parameters at Runtime level
+/// Expectation: Results are successfully outputted.
 TEST_F(MindDataTestNormalizeOP, TestOp) {
   MS_LOG(INFO) << "Doing TestNormalizeOp::TestOp2.";
   std::shared_ptr<Tensor> output_tensor;
 
   // Numbers are from the resnet50 model implementation
-  float mean[3] = {121.0, 115.0, 100.0};
-  float std[3] = {70.0, 68.0, 71.0};
+  std::vector<float> mean = {121.0, 115.0, 100.0};
+  std::vector<float> std = {70.0, 68.0, 71.0};
 
   // Normalize Op
-  std::unique_ptr<NormalizeOp> op(new NormalizeOp(mean[0], mean[1], mean[2], std[0], std[1], std[2]));
+  std::unique_ptr<NormalizeOp> op = std::make_unique<NormalizeOp>(mean, std, true);
   EXPECT_TRUE(op->OneToOne());
   Status s = op->Compute(input_tensor_, &output_tensor);
   EXPECT_TRUE(s.IsOk());

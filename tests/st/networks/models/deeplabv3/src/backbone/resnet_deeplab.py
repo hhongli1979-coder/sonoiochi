@@ -227,12 +227,12 @@ class _DepthwiseConv2dNative(nn.Cell):
         self.group = group
         if not (isinstance(in_channels, int) and in_channels > 0):
             raise ValueError('Attr \'in_channels\' of \'DepthwiseConv2D\' Op passed '
-                             + str(in_channels) + ', should be a int and greater than 0.')
+                             + str(in_channels) + ', should be an int and greater than 0.')
         if (not isinstance(kernel_size, tuple)) or len(kernel_size) != 2 or \
             (not isinstance(kernel_size[0], int)) or (not isinstance(kernel_size[1], int)) or \
                 kernel_size[0] < 1 or kernel_size[1] < 1:
             raise ValueError('Attr \'kernel_size\' of \'DepthwiseConv2D\' Op passed '
-                             + str(self.kernel_size) + ', should be a int or tuple and equal to or greater than 1.')
+                             + str(self.kernel_size) + ', should be an int or tuple and equal to or greater than 1.')
         self.weight = Parameter(initializer(weight_init, [1, in_channels // group, *kernel_size]),
                                 name='weight')
 
@@ -273,8 +273,8 @@ class DepthwiseConv2dNative(_DepthwiseConv2dNative):
                                                                dilation=self.dilation,
                                                                group=self.group)
 
-    def set_strategy(self, strategy):
-        self.depthwise_conv2d_native.set_strategy(strategy)
+    def shard(self, strategy):
+        self.depthwise_conv2d_native.shard(strategy)
         return self
 
     def construct(self, x):
@@ -344,7 +344,7 @@ class BottleneckV1(nn.Cell):
             self.downsample = nn.SequentialCell([conv, bn])
         else:
             self.downsample = Subsample(stride)
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.relu = nn.ReLU()
         self.Reshape = P.Reshape()
 
@@ -418,7 +418,7 @@ class BottleneckV2(nn.Cell):
             self.downsample = nn.SequentialCell([conv, bn])
         else:
             self.downsample = Subsample(stride)
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.relu = nn.ReLU()
 
     def construct(self, x):
@@ -478,7 +478,7 @@ class BottleneckV3(nn.Cell):
         else:
             self.downsample = Subsample(stride)
         self.downsample = Subsample(stride)
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.relu = nn.ReLU()
 
     def construct(self, x):

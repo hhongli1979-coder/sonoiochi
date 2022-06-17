@@ -15,15 +15,15 @@
  */
 #include "common/common.h"
 #include "common/cvop_common.h"
-#include "dataset/kernels/image/random_rotation_op.h"
-#include "dataset/core/cv_tensor.h"
-#include "dataset/kernels/data/to_float16_op.h"
+#include "minddata/dataset/kernels/image/random_rotation_op.h"
+#include "minddata/dataset/core/cv_tensor.h"
+#include "minddata/dataset/kernels/data/to_float16_op.h"
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestToFloat16Op : public UT::CVOP::CVOpCommon {
  public:
@@ -36,11 +36,10 @@ TEST_F(MindDataTestToFloat16Op, TestOp) {
   float s_degree = -180;
   float e_degree = 180;
   // use compute center to use for rotation
-  float x_center = -1;
-  float y_center = -1;
+  std::vector<float> center = {};
   bool expand = false;
-  std::unique_ptr<RandomRotationOp> op(new RandomRotationOp(
-    s_degree, e_degree, x_center, y_center, InterpolationMode::kLinear, expand));
+  std::unique_ptr<RandomRotationOp> op(
+    new RandomRotationOp(s_degree, e_degree, InterpolationMode::kLinear, expand, center));
   EXPECT_TRUE(op->OneToOne());
   Status s = op->Compute(input_tensor_, &output_tensor);
   EXPECT_TRUE(s.IsOk());

@@ -16,11 +16,10 @@
 import functools
 import logging
 import numpy as np
-
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore import nn
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import operations as P
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
@@ -62,38 +61,7 @@ def test_net_without_construct():
     """ test_net_without_construct """
     net = NetMissConstruct()
     inp = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
-    try:
-        _executor.compile(net, inp)
-    except RuntimeError as err:
-        if str(err).find("Unsupported syntax 'Raise' at ") >= 0:
-            print(str(err))
-        else:
-            raise err
-
-
-class NetWithRaise(nn.Cell):
-    """ NetWithRaise definition """
-
-    def __init__(self):
-        super(NetWithRaise, self).__init__()
-        self.conv1 = nn.Conv2d(1, 6, 5, pad_mode='valid')
-
-    # raise exception in method 'construct'
-    def construct(self, x):
-        raise 'exception in construct'
-
-
-def test_net_with_raise():
-    """ test_net_with_raise """
-    net = NetWithRaise()
-    inp = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
-    try:
-        _executor.compile(net, inp)
-    except RuntimeError as err:
-        if str(err).find("Unsupported syntax 'Raise' at ") >= 0:
-            print(str(err))
-        else:
-            raise err
+    _cell_graph_executor.compile(net, inp)
 
 
 class NetAddN(nn.Cell):

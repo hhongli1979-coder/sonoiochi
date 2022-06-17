@@ -61,7 +61,7 @@ def test_tensor():
 
     t3 = ms.Tensor(0.1)
     assert isinstance(t3, ms.Tensor)
-    assert t3.dtype == ms.float64
+    assert t3.dtype == ms.float32
 
     t4 = ms.Tensor(1)
     assert isinstance(t4, ms.Tensor)
@@ -74,6 +74,62 @@ def test_tensor_type_float16():
     assert t_float16.shape == (2, 3)
     assert t_float16.dtype == ms.float16
 
+def test_tensor_type_complex64():
+    np_input = np.array(
+        [[1+0.1j, 2j, 3+0.3j], [4-0.4j, 5, 6]], dtype=np.complex64)
+    t_complex64 = ms.Tensor(np_input)
+    assert isinstance(t_complex64, ms.Tensor)
+    assert t_complex64.shape == (2, 3)
+    assert t_complex64.dtype == ms.complex64
+    assert np.all(t_complex64.asnumpy() == np_input)
+
+
+def test_tensor_type_complex64_user_define():
+    np_input = np.zeros([1, 2, 3])
+    t_complex64 = ms.Tensor(np_input, ms.complex64)
+    assert isinstance(t_complex64, ms.Tensor)
+    assert t_complex64.shape == (1, 2, 3)
+    assert t_complex64.dtype == ms.complex64
+    assert np.all(t_complex64.asnumpy() == np_input)
+
+
+def test_tensor_type_complex128():
+    #complex python object
+    py_input = 1 + 2.22222222j
+    t_complex128 = ms.Tensor(py_input)
+    assert t_complex128.shape == ()
+    assert t_complex128.dtype == ms.complex128
+    assert np.all(t_complex128.asnumpy() == py_input)
+
+    #complex in numpy array
+    np_input = np.array(
+        [[1+0.1j, 2j, 3+0.3j], [4-0.4j, 5, 6]], dtype=np.complex128)
+    t_complex128 = ms.Tensor(np_input)
+    assert isinstance(t_complex128, ms.Tensor)
+    assert t_complex128.shape == (2, 3)
+    assert t_complex128.dtype == ms.complex128
+    assert np.all(t_complex128.asnumpy() == np_input)
+
+    #complex in tuple
+    py_input = (1, 2.22222222j, 3)
+    t_complex128 = ms.Tensor(py_input)
+    assert np.all(t_complex128.asnumpy() == py_input)
+
+    #complex in list
+    py_input = [[1+0.1j, 2j, 3+0.3j], [4-0.4j, 5, 6]]
+    t_complex128 = ms.Tensor(py_input)
+    assert isinstance(t_complex128, ms.Tensor)
+    assert t_complex128.shape == (2, 3)
+    assert t_complex128.dtype == ms.complex128
+    assert np.all(t_complex128.asnumpy() == py_input)
+
+def test_tensor_type_complex128_user_define():
+    np_input = np.zeros([1, 2, 3])
+    t_complex128 = ms.Tensor(np_input, ms.complex128)
+    assert isinstance(t_complex128, ms.Tensor)
+    assert t_complex128.shape == (1, 2, 3)
+    assert t_complex128.dtype == ms.complex128
+    assert np.all(t_complex128.asnumpy() == np_input)
 
 def test_tensor_type_float32():
     t_float32 = ms.Tensor(np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32))
@@ -93,7 +149,7 @@ def test_tensor_type_float64():
     t = ms.Tensor([[1.0, 2, 3], [4, 5, 6]])
     assert isinstance(t, ms.Tensor)
     assert t.shape == (2, 3)
-    assert t.dtype == ms.float64
+    assert t.dtype == ms.float32
 
     t_zero = ms.Tensor(np.zeros([1, 2, 3]))
     assert isinstance(t_zero, ms.Tensor)
@@ -225,7 +281,7 @@ def test_div():
 @non_graph_engine
 def test_parameter():
     x = Parameter(initializer(1, [1], ms.float32), name="beta1_power")
-    x.init_data()
+    x = x.init_data()
     z = x / 2
     print(z)
 
@@ -247,7 +303,7 @@ def test_return_tensor():
     net = Net(0)
     input_data = ms.Tensor(np.array([[1.2, 2.1], [2.2, 3.2]]).astype('float32'))
     input_data.set_dtype(ms.float32)
-    exe = me._executor
+    exe = me._cell_graph_executor
     exe.compile(net, input_data)
     tensor_ = exe(net, input_data)
 
@@ -320,9 +376,9 @@ def test_tensor_input_empty():
 
 
 def test_tensor_input_ndarray_str():
-    with pytest.raises(TypeError):
-        inp = np.array(["88", 2, 4])
-        ms.Tensor(inp)
+    inp = np.array(["88", 0, 9])
+    tensor = ms.Tensor(inp)
+    assert str(tensor) == "['88' '0' '9']"
 
 
 def test_tensor_input_ndarray_bool():
@@ -331,13 +387,6 @@ def test_tensor_input_ndarray_bool():
 
     inp = np.array([False, 2, 4])
     ms.Tensor(inp)
-
-
-def test_tensor_input_ndarray_complex():
-    with pytest.raises(TypeError):
-        inp = np.array([20j, 2, 4])
-        ms.Tensor(inp)
-
 
 def test_tensor_input_ndarray_none():
     with pytest.raises(TypeError):
@@ -430,11 +479,34 @@ def test_tensor_dtype_np_int64():
 
 
 def test_tensor_dtype_fp32_to_bool():
-    with pytest.raises(RuntimeError):
-        input_ = np.random.randn(2, 3, 4, 5).astype(np.float32)
-        input_ = ms.Tensor(input_)
-        _ = ms.Tensor(input_, dtype=ms.bool_)
+    input_ = np.random.randn(2, 3, 4, 5).astype(np.float32)
+    input_ = ms.Tensor(input_)
+    t = ms.Tensor(input_, dtype=ms.bool_)
+    assert isinstance(t, ms.Tensor)
+    assert t.shape == (2, 3, 4, 5)
+    assert t.dtype == ms.bool_
 
+
+def test_tensor_dtype_fp64_to_uint8():
+    array = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float64)
+    t = ms.Tensor(array, ms.uint8)
+    assert isinstance(t, ms.Tensor)
+    assert t.shape == (2, 3)
+    assert t.dtype == ms.uint8
+
+def test_tensor_dtype_complex64_to_float32():
+    array = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.complex64)
+    t = ms.Tensor(array, ms.float32)
+    assert isinstance(t, ms.Tensor)
+    assert t.shape == (2, 3)
+    assert t.dtype == ms.float32
+
+def test_tensor_dtype_float32_to_complex64():
+    array = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32)
+    t = ms.Tensor(array, ms.complex64)
+    assert isinstance(t, ms.Tensor)
+    assert t.shape == (2, 3)
+    assert t.dtype == ms.complex64
 
 def test_tensor_operation():
     x = Tensor(np.ones((3, 3)) * 4)
@@ -460,5 +532,26 @@ def test_tensor_operation():
     assert np.all(res.asnumpy() == np.ones((3, 3)))
     x %= 3
     assert np.all(x.asnumpy() == np.ones((3, 3)))
-    with pytest.raises(ValueError):
-        res = x * (2, 3)
+    res = x * (2, 3, 4)
+    assert np.all(res.asnumpy() == np.ones((3, 3)) * (2, 3, 4))
+    res = 5 % x
+    assert np.all(x.asnumpy() == np.ones((3, 3)))
+    res = 5 // x
+    assert np.all(x.asnumpy() == np.ones((3, 3)))
+
+def test_tensor_from_numpy():
+    a = np.ones((2, 3))
+    t = ms.Tensor.from_numpy(a)
+    assert isinstance(t, ms.Tensor)
+    assert np.all(t.asnumpy() == 1)
+    # 't' and 'a' share same data.
+    a[1] = 2
+    assert np.all(t.asnumpy()[0] == 1)
+    assert np.all(t.asnumpy()[1] == 2)
+    # 't' is still valid after 'a' deleted.
+    del a
+    assert np.all(t.asnumpy()[0] == 1)
+    assert np.all(t.asnumpy()[1] == 2)
+    with pytest.raises(TypeError):
+        # incorrect input.
+        t = ms.Tensor.from_numpy([1, 2, 3])

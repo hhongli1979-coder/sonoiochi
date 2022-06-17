@@ -35,7 +35,7 @@ class Net(Cell):
 class Grad(Cell):
     def __init__(self, network):
         super(Grad, self).__init__()
-        self.grad = C.GradOperation(name="get_all", get_all=True, sens_param=True)
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
         self.network = network
 
     def construct(self, x1, x2, sens):
@@ -43,7 +43,7 @@ class Grad(Cell):
         return gout
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_maximum():
@@ -67,11 +67,11 @@ def test_maximum():
     assert np.all(-diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_broadcast():
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, device_target='GPU')
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
     x1_np = np.array([[[[0.659578],
                         [0.49113268],
@@ -191,11 +191,11 @@ def test_broadcast():
     assert np.allclose(output_ms[1].asnumpy(), expect_dx2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_broadcast_diff_dims():
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, device_target='GPU')
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
     x1_np = np.array([[[0.275478, 0.48933202, 0.71846116],
                        [0.9803821, 0.57205725, 0.28511533]],

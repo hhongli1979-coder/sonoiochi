@@ -56,10 +56,15 @@ def _check_uniform(tensor, boundary_a, boundary_b):
     return p > 0.0001
 
 
-def test_init_Initializer():
+def test_init_initializer():
+    """
+    Feature: Test initializer.
+    Description: Test initializer.
+    Expectation: Shape and value is initialized successfully..
+    """
     tensor = init.initializer(InitTwo(), [2, 2], ms.int32)
     assert tensor.shape == (2, 2)
-    _check_value(tensor.to_tensor(), 2, 2)
+    _check_value(tensor.init_data(), 2, 2)
 
 
 def test_init_tensor():
@@ -71,97 +76,91 @@ def test_init_tensor():
 def test_init_zero_default_dtype():
     tensor = init.initializer(init.Zero(), [2, 2])
     assert tensor.dtype == ms.float32
-    _check_value(tensor.to_tensor(), 0, 0)
+    _check_value(tensor.init_data(), 0, 0)
 
 
 def test_init_zero():
     tensor = init.initializer(init.Zero(), [2, 2], ms.float32)
-    _check_value(tensor.to_tensor(), 0, 0)
+    _check_value(tensor.init_data(), 0, 0)
 
 
 def test_init_zero_alias_default_dtype():
     tensor = init.initializer('zeros', [1, 2])
     assert tensor.dtype == ms.float32
-    _check_value(tensor.to_tensor(), 0, 0)
+    _check_value(tensor.init_data(), 0, 0)
 
 
 def test_init_zero_alias():
     tensor = init.initializer('zeros', [1, 2], ms.float32)
-    _check_value(tensor.to_tensor(), 0, 0)
+    _check_value(tensor.init_data(), 0, 0)
 
 
 def test_init_one():
     tensor = init.initializer(init.One(), [2, 2], ms.float32)
-    _check_value(tensor.to_tensor(), 1, 1)
+    _check_value(tensor.init_data(), 1, 1)
 
 
 def test_init_one_alias():
     tensor = init.initializer('ones', [1, 2], ms.float32)
-    _check_value(tensor.to_tensor(), 1, 1)
+    _check_value(tensor.init_data(), 1, 1)
 
 
 def test_init_constant():
     tensor = init.initializer(init.Constant(1), [2, 2], ms.float32)
-    _check_value(tensor.to_tensor(), 1, 1)
+    _check_value(tensor.init_data(), 1, 1)
 
 
 def test_init_uniform():
     scale = 10
     tensor = init.initializer(init.Uniform(scale=scale), [5, 4], ms.float32)
-    _check_value(tensor.to_tensor(), -scale, scale)
+    _check_value(tensor.init_data(), -scale, scale)
 
 
 def test_init_uniform_alias():
     scale = 100
     tensor = init.initializer('uniform', [5, 4], ms.float32)
-    _check_value(tensor.to_tensor(), -scale, scale)
+    _check_value(tensor.init_data(), -scale, scale)
 
 
 def test_init_normal():
     tensor = init.initializer(init.Normal(), [5, 4], ms.float32)
-    assert isinstance(tensor, init.Normal), 'Normal init failed!'
+    assert isinstance(tensor, Tensor), 'Normal init failed!'
 
 
 def test_init_truncated_normal():
     tensor = init.initializer(init.TruncatedNormal(), [5, 4], ms.float32)
-    assert isinstance(tensor, init.TruncatedNormal), 'TruncatedNormal init failed!'
+    assert isinstance(tensor, Tensor), 'TruncatedNormal init failed!'
 
 
 def test_init_normal_alias():
     tensor = init.initializer('normal', [5, 4], ms.float32)
-    assert isinstance(tensor, init.Normal), 'Normal init failed!'
+    assert isinstance(tensor, Tensor), 'Normal init failed!'
 
 
 def test_init_truncatednormal_alias():
     tensor = init.initializer('truncatednormal', [5, 4], ms.float32)
-    assert isinstance(tensor, init.TruncatedNormal), 'TruncatedNormal init failed!'
+    assert isinstance(tensor, Tensor), 'TruncatedNormal init failed!'
 
 
 def test_init_abnormal():
     with py.raises(TypeError):
         init.initializer([''], [5, 4], ms.float32)
 
+
 def test_initializer_reinit():
     weights = init.initializer("XavierUniform", shape=(10, 1, 10, 10), dtype=ms.float16)
-    assert weights.dtype == ms.float16
-    assert weights.shape == (10, 1, 10, 10)
-    weights = init.initializer(weights)
-    assert weights.dtype == ms.float16
-    assert weights.shape == (10, 1, 10, 10)
-    weights.shape = None
-    weights = init.initializer(weights, (10, 1))
-    assert weights.dtype == ms.float16
-    assert weights.shape == (10, 1)
-    
+    assert isinstance(weights, Tensor), 'XavierUniform init failed!'
+
+
 def test_init_xavier_uniform():
     """ test_init_xavier_uniform """
     gain = 1.2
-    tensor1 = init.initializer(init.XavierUniform(gain=gain), [20, 22], ms.float32).to_tensor()
-    tensor2 = init.initializer(init.XavierUniform(), [20, 22], ms.float32).to_tensor()
-    tensor3 = init.initializer(init.XavierUniform(gain=gain), [20, 22, 5, 5], ms.float32).to_tensor()
-    tensor4 = init.initializer(init.XavierUniform(), [20, 22, 5, 5], ms.float32).to_tensor()
-    tensor5 = init.initializer('xavier_uniform', [20, 22, 5, 5], ms.float32).to_tensor()
-    tensor6 = init.initializer('xavier_uniform', [20, 22], ms.float32).to_tensor()
+    tensor1 = init.initializer(init.XavierUniform(gain=gain), [20, 22], ms.float32).init_data()
+    tensor2 = init.initializer(init.XavierUniform(), [20, 22], ms.float32).init_data()
+    tensor3 = init.initializer(init.XavierUniform(gain=gain), [20, 22, 5, 5], ms.float32).init_data()
+    tensor4 = init.initializer(init.XavierUniform(), [20, 22, 5, 5], ms.float32).init_data()
+    tensor5 = init.initializer('xavier_uniform', [20, 22, 5, 5], ms.float32).init_data()
+    tensor6 = init.initializer('xavier_uniform', [20, 22], ms.float32).init_data()
     tensor_dict = {tensor1: gain, tensor2: None, tensor3: gain, tensor4: None, tensor5: None, tensor6: None}
 
     for tensor, gain_value in tensor_dict.items():
@@ -181,7 +180,7 @@ def test_init_xavier_uniform():
 
 def test_init_xavier_uniform_error():
     with py.raises(ValueError):
-        init.initializer(init.XavierUniform(), [6], ms.float32).to_tensor()
+        init.initializer(init.XavierUniform(), [6], ms.float32).init_data()
 
 
 def test_init_he_uniform():
@@ -190,7 +189,7 @@ def test_init_he_uniform():
     tensor2 = init.initializer(init.HeUniform(), [20, 22, 5, 5], ms.float32)
     tensor3 = init.initializer('he_uniform', [20, 22, 5, 5], ms.float32)
     tensor4 = init.initializer('he_uniform', [20, 22], ms.float32)
-    tensors = [tensor1.to_tensor(), tensor2.to_tensor(), tensor3.to_tensor(), tensor4.to_tensor()]
+    tensors = [tensor1.init_data(), tensor2.init_data(), tensor3.init_data(), tensor4.init_data()]
 
     for tensor in tensors:
         shape = tensor.asnumpy().shape
@@ -206,7 +205,77 @@ def test_init_he_uniform():
 
 def test_init_he_uniform_error():
     with py.raises(ValueError):
-        init.initializer(init.HeUniform(), [6], ms.float32).to_tensor()
+        init.initializer(init.HeUniform(), [6], ms.float32).init_data()
+
+
+def test_init_identity():
+    """
+    Feature: Test identity initializer.
+    Description: Test if error is raised when the shape of the initialized tensor is not correct.
+    Expectation: ValueError is raised.
+    """
+    with py.raises(ValueError):
+        tensor = init.initializer(init.Identity(), [5, 4, 6], ms.float32)
+        tensor.init_data()
+
+
+def test_init_sparse():
+    """
+    Feature: Test sparse initializer.
+    Description: Test if error is raised when the shape of the initialized tensor is not correct.
+    Expectation: ValueError is raised.
+    """
+    with py.raises(ValueError):
+        tensor = init.initializer(init.Sparse(sparsity=0.1), [5, 4, 6], ms.float32)
+        tensor.init_data()
+
+
+def test_init_dirac():
+    """
+    Feature: Test dirac initializer.
+    Description: Test if error is raised when the shape of the initialized tensor is not correct.
+    or shape[0] is not divisible by group.
+    Expectation: ValueError is raised.
+    """
+    with py.raises(ValueError):
+        tensor1 = init.initializer(init.Dirac(groups=2), [5, 4, 6], ms.float32)
+        tensor1.init_data()
+
+    with py.raises(ValueError):
+        tensor2 = init.initializer(init.Dirac(groups=1), [5, 4], ms.float32)
+        tensor2.init_data()
+
+    with py.raises(ValueError):
+        tensor3 = init.initializer(init.Dirac(groups=1), [5, 4, 6, 7, 8, 9], ms.float32)
+        tensor3.init_data()
+
+
+def test_init_orthogonal():
+    """
+    Feature: Test orthogonal initializer.
+    Description: Test if error is raised when the shape of the initialized tensor is not correct.
+    Expectation: ValueError is raised.
+    """
+    with py.raises(ValueError):
+        tensor = init.initializer(init.Orthogonal(), [5,], ms.float32)
+        tensor.init_data()
+
+
+def test_init_variancescaling():
+    """
+    Feature: Test orthogonal initializer.
+    Description: Test if error is raised when scale is less than 0 or mode and distribution are not correct.
+    Expectation: ValueError is raised.
+    """
+    with py.raises(ValueError):
+        init.initializer(init.VarianceScaling(scale=-0.1), [5, 4, 6], ms.float32)
+
+    with py.raises(ValueError):
+        init.initializer(init.VarianceScaling(scale=0.1, mode='fans'), [5, 4, 6], ms.float32)
+
+    with py.raises(ValueError):
+        init.initializer(init.VarianceScaling(scale=0.1, mode='fan_in',
+                                              distribution='uniformal'), [5, 4, 6], ms.float32)
 
 
 def test_conv2d_abnormal_kernel_negative():
@@ -230,7 +299,7 @@ def test_conv2d_abnormal_kernel_normal():
 
 @non_graph_engine
 def test_conv2d_abnormal_kernel_truncated_normal():
-    input_data = init.initializer(init.TruncatedNormal(), [64, 3, 7, 7], ms.float32).to_tensor()
+    input_data = init.initializer(init.TruncatedNormal(), [64, 3, 7, 7], ms.float32).init_data()
     context.set_context(mode=context.GRAPH_MODE)
     model = ms.Model(
         Conv2d(in_channels=3, out_channels=64, kernel_size=7, stride=3,
@@ -241,7 +310,7 @@ def test_conv2d_abnormal_kernel_truncated_normal():
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.t1 = Parameter(init.initializer('uniform', [5, 4], ms.float32), name="w1")
         self.t2 = Parameter(init.initializer(init.TruncatedNormal(), [5, 4], ms.float32), name="w2")
 
@@ -252,7 +321,7 @@ class Net(nn.Cell):
 
 
 def test_weight_shape():
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE)
     a = np.arange(20).reshape(5, 4)
     t = Tensor(a, dtype=ms.float32)
     net = Net()

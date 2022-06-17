@@ -90,9 +90,8 @@ def test_dict_set_or_get_item():
             return ret
 
     net = DictNet()
-    with pytest.raises(TypeError) as ex:
+    with pytest.raises(TypeError):
         net()
-    assert "'self.dict_' should be a Parameter" in str(ex.value)
 
 
 def test_dict_set_or_get_item_2():
@@ -138,9 +137,8 @@ def test_dict_set_or_get_item_3():
             return self.dict_["x"]
 
     net = DictNet()
-    with pytest.raises(TypeError) as ex:
+    with pytest.raises(TypeError):
         net()
-    assert "'self.dict_' should be a Parameter" in str(ex.value)
 
 
 def test_dict_set_item():
@@ -173,4 +171,21 @@ def test_dict_set_item_create_new():
             return my_dict
     x = Tensor(np.ones([2, 2, 3], np.float32))
     net = DictSetNet()
+    _ = net(x)
+
+
+def test_dict_items():
+    """
+    Description: test_dict_items
+    Expectation: the results are as expected
+    """
+
+    class DictItemsNet(Cell):
+        def __init__(self):
+            super(DictItemsNet, self).__init__()
+
+        def construct(self, x):
+            return x.items()
+    x = {"1": Tensor(1), "2": {"test": (1, 2)}}
+    net = DictItemsNet()
     _ = net(x)

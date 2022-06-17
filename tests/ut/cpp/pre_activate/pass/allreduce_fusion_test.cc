@@ -15,18 +15,19 @@
  */
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "operator/ops.h"
+#include "frontend/operator/ops.h"
 #include "ir/tensor.h"
 #include "ir/manager.h"
-#include "debug/anf_ir_dump.h"
-#include "session/anf_runtime_algorithm.h"
-#include "pre_activate/pass/communication_op_fusion.h"
-#include "pre_activate/common/optimizer.h"
-#include "device/kernel_info.h"
-#include "pre_activate/common/pass_manager.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/pass/communication_op_fusion.h"
+#include "backend/common/optimizer/optimizer.h"
+#include "runtime/device/kernel_info.h"
+#include "backend/common/optimizer/pass_manager.h"
 #include "kernel/kernel_build_info.h"
-#include "utils/utils.h"
-#include "utils/context/ms_context.h"
+#include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -43,7 +44,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_all) {
   getPyFun_.SetDoResolve(true);
   FuncGraphPtr g = getPyFun_.CallAndParseRet("test_all_reduce_fusion_all", "before");
   EXPECT_NE(g, nullptr);
-  std::vector<int> shp_x{1, 64, 112, 112};
+  std::vector<int64_t> shp_x{1, 64, 112, 112};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_x);
   AbstractBasePtrList args_spec_list{x_abstract, x_abstract, x_abstract, x_abstract, x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -62,7 +63,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_all) {
     if (node == nullptr) {
       continue;
     }
-    if ((node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == kAllReduceOpName) || node->isa<Parameter>()) {
+    if ((node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == kAllReduceOpName) || node->isa<Parameter>()) {
       node->set_kernel_info(std::make_shared<device::KernelInfo>());
       AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), node.get());
     }
@@ -84,7 +85,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_group) {
   getPyFun_.SetDoResolve(true);
   FuncGraphPtr g = getPyFun_.CallAndParseRet("test_all_reduce_fusion_group", "before");
   EXPECT_NE(g, nullptr);
-  std::vector<int> shp_x{1, 64, 112, 112};
+  std::vector<int64_t> shp_x{1, 64, 112, 112};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_x);
   AbstractBasePtrList args_spec_list{x_abstract, x_abstract, x_abstract, x_abstract, x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -103,7 +104,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_group) {
     if (node == nullptr) {
       continue;
     }
-    if ((node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == kAllReduceOpName) || node->isa<Parameter>()) {
+    if ((node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == kAllReduceOpName) || node->isa<Parameter>()) {
       node->set_kernel_info(std::make_shared<device::KernelInfo>());
       AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), node.get());
     }
@@ -125,7 +126,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_op) {
   getPyFun_.SetDoResolve(true);
   FuncGraphPtr g = getPyFun_.CallAndParseRet("test_all_reduce_fusion_group", "before");
   EXPECT_NE(g, nullptr);
-  std::vector<int> shp_x{1, 64, 112, 112};
+  std::vector<int64_t> shp_x{1, 64, 112, 112};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_x);
   AbstractBasePtrList args_spec_list{x_abstract, x_abstract, x_abstract, x_abstract, x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -145,16 +146,16 @@ TEST_F(TestHWAllReduceFusion, test_fusion_op) {
     if (node == nullptr) {
       continue;
     }
-    if ((node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == kAllReduceOpName) || node->isa<Parameter>()) {
+    if ((node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == kAllReduceOpName) || node->isa<Parameter>()) {
       node->set_kernel_info(std::make_shared<device::KernelInfo>());
       AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), node.get());
     }
-    if (node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == kAllReduceOpName) {
+    if (node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == kAllReduceOpName) {
       if (count == 0) {
-        AnfAlgo::SetNodeAttr("op", MakeValue("max"), node);
+        common::AnfAlgo::SetNodeAttr("op", MakeValue("max"), node);
         count = 1;
       } else {
-        AnfAlgo::SetNodeAttr("op", MakeValue("sum"), node);
+        common::AnfAlgo::SetNodeAttr("op", MakeValue("sum"), node);
         count = 0;
       }
     }
@@ -176,7 +177,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_sorted) {
   getPyFun_.SetDoResolve(true);
   FuncGraphPtr g = getPyFun_.CallAndParseRet("test_all_reduce_fusion_all", "before");
   EXPECT_NE(g, nullptr);
-  std::vector<int> shp_x{1, 64, 112, 112};
+  std::vector<int64_t> shp_x{1, 64, 112, 112};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_x);
   AbstractBasePtrList args_spec_list{x_abstract, x_abstract, x_abstract, x_abstract, x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -185,7 +186,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_sorted) {
   auto make_tuple = ret->input(1);
   auto make_tuple1 = make_tuple->cast<CNodePtr>()->input(1)->cast<CNodePtr>();
   for (size_t i = 1; i < make_tuple1->inputs().size(); ++i) {
-    AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue(SizeToInt(i)), make_tuple1->input(i));
+    common::AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue(SizeToLong(i)), make_tuple1->input(i));
   }
   // set kernel build info
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
@@ -201,7 +202,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_sorted) {
     if (node == nullptr) {
       continue;
     }
-    if ((node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == kAllReduceOpName) || node->isa<Parameter>()) {
+    if ((node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == kAllReduceOpName) || node->isa<Parameter>()) {
       node->set_kernel_info(std::make_shared<device::KernelInfo>());
       AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), node.get());
     }
@@ -214,7 +215,7 @@ TEST_F(TestHWAllReduceFusion, test_fusion_sorted) {
   FuncGraphPtr new_graph = optimizer->Optimize(func_graph);
   EXPECT_NE(new_graph, nullptr);
   // check result
-  FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_all_reduce_fusion_all", "after1");
+  FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_all_reduce_fusion_all", "after");
   EXPECT_NE(g_after, nullptr);
   EXPECT_TRUE(CheckEqualGraph(new_graph, g_after));
 }

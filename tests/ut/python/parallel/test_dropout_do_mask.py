@@ -16,7 +16,7 @@ import numpy as np
 
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.nn import Cell, TrainOneStepCell, Momentum
 from mindspore.ops import operations as P
 
@@ -24,14 +24,12 @@ from mindspore.ops import operations as P
 class Net(Cell):
     def __init__(self, mul_weight, strategy1=None, strategy2=None):
         super().__init__()
-        self.mul = P.Mul().set_strategy(strategy1)
-        self.mul2 = P.Mul().set_strategy(strategy1)
-        self.dropout_do_mask = P.DropoutDoMask().set_strategy(strategy2)
+        self.mul = P.Mul().shard(strategy1)
+        self.dropout_do_mask = P.DropoutDoMask().shard(strategy2)
         self.dropout_gen_mask = P.DropoutGenMask()
         self.get_shape = P.Shape()
         self.cast = P.Cast()
         self.mul_weight = Parameter(mul_weight, "w1")
-        self.mul_weight2 = Parameter(mul_weight, "w2")
         self.keep_prob = Tensor(0.9)
 
     def construct(self, x, b):
@@ -41,7 +39,6 @@ class Net(Cell):
         keep_prob = self.cast(self.keep_prob, dtype)
         mask = self.dropout_gen_mask(shape, keep_prob)
         out = self.dropout_do_mask(out, mask, keep_prob)
-        out = self.mul2(out, self.mul_weight2)
         return out
 
 
@@ -54,7 +51,8 @@ def compile_net(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
     train_net.set_auto_parallel()
-    _executor.compile(train_net, _x, _b)
+    train_net.set_train()
+    _cell_graph_executor.compile(train_net, _x, _b)
     context.reset_auto_parallel_context()
 
 

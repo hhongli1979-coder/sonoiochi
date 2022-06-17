@@ -15,42 +15,70 @@
 @echo off
 @title mindspore_build
 
-SET BASEPATH=%CD%
-IF NOT EXIST %BASEPATH%/build (
-         md "build"
-         )
+SET BASE_PATH=%CD%
+SET BUILD_PATH=%BASE_PATH%/build
 
-cd %BASEPATH%/build
-SET BUILD_PATH=%CD%
+SET threads=8
+SET ENABLE_GITEE=OFF
 
-IF NOT EXIST %BUILD_PATH%/mindspore (
-         md "mindspore"
-         )
+set VERSION_STR=''
+for /f "tokens=1" %%a in (version.txt) do (set VERSION_STR=%%a)
 
-cd %CD%/mindspore
+ECHO %2%|FINDSTR "^[0-9][0-9]*$"
+IF %errorlevel% == 0 (
+    SET threads=%2%
+)
 
-cmake -DCMAKE_BUILD_TYPE=Release -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -G "CodeBlocks - MinGW Makefiles" ../..
+IF "%FROM_GITEE%" == "1" (
+    echo "DownLoad from gitee"
+    SET ENABLE_GITEE=ON
+)
+
+IF NOT EXIST "%BUILD_PATH%" (
+    md "build"
+)
+cd %BUILD_PATH%
+IF NOT EXIST "%BUILD_PATH%/mindspore" (
+    md "mindspore"
+)
+
+cd %BUILD_PATH%/mindspore
+IF "%1%" == "lite" (
+    echo "======Start building MindSpore Lite %VERSION_STR%======"
+    rd /s /q "%BASE_PATH%\output"
+    (git log -1 | findstr "^commit") > %BUILD_PATH%\.commit_id
+    IF defined VisualStudioVersion (
+        cmake -DMSLITE_MINDDATA_IMPLEMENT=off -DMSLITE_ENABLE_TRAIN=off -DVERSION_STR=%VERSION_STR% ^
+            -DCMAKE_BUILD_TYPE=Release -G "Ninja" "%BASE_PATH%/mindspore/lite"
+    ) ELSE (
+        cmake -DMSLITE_MINDDATA_IMPLEMENT=off -DMSLITE_ENABLE_TRAIN=off -DVERSION_STR=%VERSION_STR% ^
+            -DCMAKE_BUILD_TYPE=Release -G "CodeBlocks - MinGW Makefiles" "%BASE_PATH%/mindspore/lite"
+    )
+) ELSE (
+    cmake -DCMAKE_BUILD_TYPE=Release -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -DENABLE_GITEE=%ENABLE_GITEE% ^
+          -G "CodeBlocks - MinGW Makefiles" ../..
+)
 IF NOT %errorlevel% == 0 (
     echo "cmake fail."
-    goto run_fail
-    )
+    call :clean
+    EXIT /b 1
+)
 
-IF "%1%" == "" (
-    cmake --build . --target package -- -j6
-    ) ELSE (
-        cmake --build . --target package -- -j%1%
-    )
+cmake --build . --target package -- -j%threads%
 IF NOT %errorlevel% == 0 (
     echo "build fail."
-    goto run_fail
+    call :clean
+    EXIT /b 1
+)
+
+call :clean
+EXIT /b 0
+
+:clean
+    IF EXIST "%BASE_PATH%/output" (
+        cd %BASE_PATH%/output
+        if EXIST "%BASE_PATH%/output/_CPack_Packages" (
+             rd /s /q _CPack_Packages
+        )
     )
-
-cd %BASEPATH%
-
-goto run_eof
-
-:run_fail
-    cd %BASEPATH%
-    set errorlevel=1
-
-:run_eof
+    cd %BASE_PATH%

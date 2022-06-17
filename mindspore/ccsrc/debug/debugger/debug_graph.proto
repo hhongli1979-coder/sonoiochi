@@ -88,6 +88,10 @@ enum DataType {
   DT_ANYTHING = 40;     // type anything
   DT_REFKEY = 41;     // type refkey
   DT_REF = 42;     // type ref
+
+  // auto_monad type
+  DT_UMONAD = 43;
+  DT_IOMONAD = 44;
 }
 
 // Value definition for attribute value or parameter default value
@@ -132,6 +136,7 @@ message AttributeProto {
 message NamedValueProto {
   optional string key = 1;                  // attribute name
   optional ValueProto value = 2;            // attribute value
+  optional string full_name = 3;             // attribute full name
 }
 
 // Defines a tensor shape.
@@ -228,7 +233,8 @@ message NodeProto {
   optional uint64 output_i = 7;
 
   // for debugger, full name with scope
-  optional string debug_name = 8;
+  optional string full_name = 8;
+  optional string source_address = 9;
 }
 
 // Models
@@ -255,7 +261,7 @@ message ModelProto {
   // The parameterized graph that is evaluated to execute the model.
   optional GraphProto graph = 4;
 
-  // metadata info of opeartors
+  // metadata info of operators
   optional OperatorSetProto metadata_operators = 5;
 };
 
@@ -289,6 +295,10 @@ message GraphProto {
 
   // Constants used in this graph
   repeated NamedValueProto const_vals = 5;
+
+  // The name of the root_graph.
+  optional string root_name = 6;
+
 }
 
 // Tensors
@@ -313,4 +323,10 @@ message TensorProto {
 
   // If the tensor content transferring is finished.
   optional bool finished = 6;
+
+  // The iteration of the tensor. Supported: "prev" or leave empty.
+  optional string iter = 7;
+
+  // If the tensor name should be truncated.
+  optional bool truncate = 8;
 }

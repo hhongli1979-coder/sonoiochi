@@ -14,15 +14,16 @@
  * limitations under the License.
  */
 #include "common/backend_common_test.h"
-#include "operator/ops.h"
-#include "debug/anf_ir_dump.h"
+#include "frontend/operator/ops.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "common/py_func_graph_fetcher.h"
-#include "session/anf_runtime_algorithm.h"
-#include "pre_activate/common/optimizer.h"
-#include "pre_activate/common/pass_manager.h"
-#include "pre_activate/pass/convert_const_input_to_attr.h"
-#include "utils/utils.h"
-#include "common/utils.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass_manager.h"
+#include "backend/common/pass/convert_const_input_to_attr.h"
+#include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -40,7 +41,7 @@ TEST_F(TestHWConstInputToAttr, test_reshape) {
   ASSERT_TRUE(g != nullptr);
   FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_convert_reshape_input_to_attr", "after");
   ASSERT_TRUE(g_after != nullptr);
-  std::vector<int> shp_x{2, 3};
+  std::vector<int64_t> shp_x{2, 3};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_x);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -54,7 +55,7 @@ TEST_F(TestHWConstInputToAttr, test_cast) {
   ASSERT_TRUE(g != nullptr);
   FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_convert_cast_input_to_attr", "after");
   ASSERT_TRUE(g_after != nullptr);
-  std::vector<int> shp_x{2, 3};
+  std::vector<int64_t> shp_x{2, 3};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_x);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -68,7 +69,7 @@ TEST_F(TestHWConstInputToAttr, test_transpose) {
   ASSERT_TRUE(g != nullptr);
   FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_convert_transpose_input_to_attr", "after");
   ASSERT_TRUE(g_after != nullptr);
-  std::vector<int> shp_x{2, 2, 3};
+  std::vector<int64_t> shp_x{2, 2, 3};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_x);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -88,10 +89,10 @@ TEST_F(TestHWConstInputToAttr, test_onehot) {
   EXPECT_NE(ret->input(1), nullptr);
   EXPECT_NE(ret->input(1)->cast<CNodePtr>(), nullptr);
   auto cnode = ret->input(1)->cast<CNodePtr>();
-  EXPECT_FALSE(AnfAlgo::HasNodeAttr("depth", cnode));
+  EXPECT_FALSE(common::AnfAlgo::HasNodeAttr("depth", cnode));
   EXPECT_FALSE(CheckEqualGraph(g, g_after));
 
-  std::vector<int> shp_x{16};
+  std::vector<int64_t> shp_x{16};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, shp_x);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -106,7 +107,7 @@ TEST_F(TestHWConstInputToAttr, test_onehot) {
   EXPECT_NE(make_tuple->input(1), nullptr);
   EXPECT_NE(make_tuple->input(1)->cast<CNodePtr>(), nullptr);
   cnode = make_tuple->input(1)->cast<CNodePtr>();
-  EXPECT_TRUE(AnfAlgo::HasNodeAttr("depth", cnode));
+  EXPECT_TRUE(common::AnfAlgo::HasNodeAttr("depth", cnode));
   EXPECT_TRUE(CheckEqualGraph(func_graph, g_after));
 }
 }  // namespace opt

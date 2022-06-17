@@ -18,10 +18,13 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
+
+
+grad_all = C.GradOperation(get_all=True)
 
 
 class NetWithLoss(nn.Cell):
@@ -41,7 +44,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, w1, w2):
-        return C.grad_all(self.network)(x, w1, w2)
+        return grad_all(self.network)(x, w1, w2)
 
 
 class NetConv(nn.Cell):
@@ -70,7 +73,7 @@ class NetConv(nn.Cell):
                               has_bias,
                               weight_init,
                               bias_init)
-        self.conv.conv2d.set_strategy(strategy)
+        self.conv.conv2d.shard(strategy)
 
     def construct(self, input_x):
         return self.conv(input_x)
@@ -81,9 +84,9 @@ def test_batch():
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
             self.conv1 = NetConv(16, 8, (3, 3), bias_init='zeros', strategy=strategy1)
-            self.mul1 = P.Mul().set_strategy(strategy2)
+            self.mul1 = P.Mul().shard(strategy2)
             self.conv2 = NetConv(8, 64, (9, 9), bias_init='zeros', strategy=strategy1)
-            self.mul2 = P.Mul().set_strategy(strategy3)
+            self.mul2 = P.Mul().shard(strategy3)
 
         def construct(self, x, w1, w2):
             out1 = self.conv1(x)
@@ -94,18 +97,19 @@ def test_batch():
             return out4
 
     context.set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     strategy1 = ((8, 1, 1, 1), (1, 1, 1, 1))
     strategy2 = ((1, 1, 1, 8), (1, 1, 1, 8))
     strategy3 = ((4, 1, 1, 2), (4, 1, 1, 2))
 
     net = GradWrap(NetWithLoss(Net(strategy1, strategy2, strategy3)))
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net.set_auto_parallel()
 
     x = Tensor(np.ones([128, 16, 34, 34]), dtype=ms.float32)
     w1 = Tensor(np.ones([128, 8, 32, 32]), dtype=ms.float32)
     w2 = Tensor(np.ones([128, 64, 24, 24]), dtype=ms.float32)
-    _executor.compile(net, x, w1, w2)
+    net.set_train()
+    _cell_graph_executor.compile(net, x, w1, w2)
 
 
 if __name__ == '__main__':

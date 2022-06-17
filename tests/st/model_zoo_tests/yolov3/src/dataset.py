@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,13 +22,13 @@ from matplotlib.colors import rgb_to_hsv, hsv_to_rgb
 from PIL import Image
 import mindspore.dataset as de
 from mindspore.mindrecord import FileWriter
-import mindspore.dataset.transforms.vision.c_transforms as C
+import mindspore.dataset.vision as C
 from src.config import ConfigYOLOV3ResNet18
 
-iter_cnt = 0
 _NUM_BOXES = 50
 np.random.seed(1)
 de.config.set_seed(1)
+
 
 def preprocess_fn(image, box, is_training):
     """Preprocess function for dataset."""
@@ -46,7 +46,6 @@ def preprocess_fn(image, box, is_training):
         num_layers = anchors.shape[0] // 3
         anchor_mask = [[6, 7, 8], [3, 4, 5], [0, 1, 2]]
         true_boxes = np.array(true_boxes, dtype='float32')
-        # input_shape = np.array([in_shape, in_shape], dtype='int32')
         input_shape = np.array(in_shape, dtype='int32')
         boxes_xy = (true_boxes[..., 0:2] + true_boxes[..., 2:4]) // 2.
         boxes_wh = true_boxes[..., 2:4] - true_boxes[..., 0:2]
@@ -294,25 +293,25 @@ def data_to_mindrecord_byte_image(image_dir, anno_path, mindrecord_dir, prefix="
 
 def create_yolo_dataset(mindrecord_dir, batch_size=32, repeat_num=10, device_num=1, rank=0,
                         is_training=True, num_parallel_workers=8):
-    """Creatr YOLOv3 dataset with MindDataset."""
+    """Create YOLOv3 dataset with MindDataset."""
     ds = de.MindDataset(mindrecord_dir, columns_list=["image", "annotation"], num_shards=device_num, shard_id=rank,
                         num_parallel_workers=num_parallel_workers, shuffle=False)
     decode = C.Decode()
-    ds = ds.map(input_columns=["image"], operations=decode)
+    ds = ds.map(operations=decode, input_columns=["image"])
     compose_map_func = (lambda image, annotation: preprocess_fn(image, annotation, is_training))
 
     if is_training:
         hwc_to_chw = C.HWC2CHW()
-        ds = ds.map(input_columns=["image", "annotation"],
+        ds = ds.map(operations=compose_map_func, input_columns=["image", "annotation"],
                     output_columns=["image", "bbox_1", "bbox_2", "bbox_3", "gt_box1", "gt_box2", "gt_box3"],
-                    columns_order=["image", "bbox_1", "bbox_2", "bbox_3", "gt_box1", "gt_box2", "gt_box3"],
-                    operations=compose_map_func, num_parallel_workers=num_parallel_workers)
-        ds = ds.map(input_columns=["image"], operations=hwc_to_chw, num_parallel_workers=num_parallel_workers)
+                    column_order=["image", "bbox_1", "bbox_2", "bbox_3", "gt_box1", "gt_box2", "gt_box3"],
+                    num_parallel_workers=num_parallel_workers)
+        ds = ds.map(operations=hwc_to_chw, input_columns=["image"], num_parallel_workers=num_parallel_workers)
         ds = ds.batch(batch_size, drop_remainder=True)
         ds = ds.repeat(repeat_num)
     else:
-        ds = ds.map(input_columns=["image", "annotation"],
+        ds = ds.map(operations=compose_map_func, input_columns=["image", "annotation"],
                     output_columns=["image", "image_shape", "annotation"],
-                    columns_order=["image", "image_shape", "annotation"],
-                    operations=compose_map_func, num_parallel_workers=num_parallel_workers)
+                    column_order=["image", "image_shape", "annotation"],
+                    num_parallel_workers=num_parallel_workers)
     return ds

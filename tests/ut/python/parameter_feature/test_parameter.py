@@ -17,17 +17,18 @@ import numpy as np
 import mindspore.context as context
 import mindspore.ops.composite as C
 from mindspore import Tensor, Parameter
+from mindspore import nn
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
 
-context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+context.set_context(mode=context.GRAPH_MODE)
+
+grad_all = C.GradOperation(get_all=True)
+grad_all_with_sens = C.GradOperation(sens_param=True)
 
 
 def test_parser_three_default_mixed_args_subnet():
     class SubNetDefaultMixedArgs(Cell):
-        def __init__(self):
-            super().__init__()
-
         def construct(self, y, x=3, x1=None, x2=(1, 2)):
             if x == 3:
                 if x1 == None:
@@ -47,7 +48,7 @@ def test_parser_three_default_mixed_args_subnet():
     tensor1 = Tensor(np.full((2, 3), 2).astype(np.float32))
     tensor2 = Tensor(np.full((3, 2), 4).astype(np.float32))
     net = NetOut()
-    assert net(tensor1, tensor2) == tensor1
+    assert np.all(net(tensor1, tensor2).asnumpy() == tensor1.asnumpy())
 
 
 # pylint: disable=keyword-arg-before-vararg
@@ -62,9 +63,6 @@ def test_net_vararg_kwonlyarg_kwarg():
             return c
 
     class SecondNet(Cell):
-        def __init__(self):
-            super(SecondNet, self).__init__()
-
         def construct(self, x, y=2, p=5, q=40, *var, key1=1, key2=3, **kwargs):
             a = x - y
             b = p * q
@@ -89,9 +87,6 @@ def test_net_vararg_normal_input():
             return c
 
     class SecondNet(Cell):
-        def __init__(self):
-            super(SecondNet, self).__init__()
-
         def construct(self, x, y=2, p=5, q=40, *var, key1=1, key2=3, **kwargs):
             a = x - y
             b = p * q
@@ -127,7 +122,7 @@ def test_prim_vararg_kwonlyarg():
             super(SecondNet, self).__init__()
             self.addN = P.AddN()
             self.max = P.Maximum()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
 
         def construct(self, x, y, *args, z=0, r=1):
             c = self.max(args[0], args[1])
@@ -158,9 +153,6 @@ def test_no_vararg():
             return c
 
     class SecondNet(Cell):
-        def __init__(self):
-            super(SecondNet, self).__init__()
-
         def construct(self, x, y, *, z=0, r=1):
             ret = x + y + z + r
             return ret
@@ -192,7 +184,7 @@ def test_net_variable_and_weights():
             super(SecondNet, self).__init__()
             self.addN = P.AddN()
             self.max = P.Maximum()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.weight = Parameter(Tensor(np.ones((2, 3, 4), np.float32)), "w2", requires_grad=True)
 
         def construct(self, a, b, *args):
@@ -216,7 +208,7 @@ def test_net_vargs_expand():
             super(InputBackward, self).__init__()
             self.network = network
             self.network.set_train()
-            self.grad = C.grad_all_with_sens
+            self.grad = grad_all_with_sens
             self.c1 = c1
             self.c2 = c2
 
@@ -224,9 +216,6 @@ def test_net_vargs_expand():
             return self.grad(self.network)(*inputs)
 
     class AddNet(Cell):
-        def __init__(self):
-            super(AddNet, self).__init__()
-
         def construct(self, x, y):
             return x + y
 
@@ -281,3 +270,395 @@ def test_mixed_precision_const_parameter():
     y = Tensor(np.ones((1, 3, 14, 14), np.float32))
     z = Tensor(np.ones((1, 3, 28, 28), np.float32))
     _ = net(x, y, z)
+
+
+def test_pass_args_by_key_ward_way():
+    class KeyWardNet(Cell):
+        def construct(self, x, y, z):
+            return x + y - z
+
+    class GradNet(Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.grad = C.GradOperation(get_all=True, sens_param=True)
+            self.net = net
+            self.sens = Tensor(np.ones((3, 3, 4), np.float32))
+
+        def construct(self, x, y, z, sens):
+            return self.grad(self.net)(x, y, z, sens)
+
+    x = Tensor(np.ones((1, 3, 4), np.float32))
+    y = Tensor(np.ones((1, 3, 4), np.float32))
+    z = Tensor(np.ones((3, 3, 4), np.float32))
+    net = KeyWardNet()
+    net(x, z=z, y=y)
+    grad_net = GradNet(net)
+    sens = Tensor(np.ones((3, 3, 4), np.float32))
+    grad_net(x, y=y, z=z, sens=sens)
+
+
+def test_none_input():
+    """
+    Feature: Net's inputs
+    Description: Support none input for the outermost net
+    Expectation: no error
+    """
+
+    class Net(Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.op = nn.ResizeBilinear()
+
+        def construct(self, a, b, c, d):
+            return self.op(a, b, c, d)
+
+    x = Tensor(np.array([1, 2, 3, 4]).astype(np.float32).reshape((1, 1, 2, 2,)))
+    net = Net()
+    net(x, (4, 4), None, True)
+
+
+def test_args_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are varargs and kwargs properly.
+    Description: Function with unused parameters which are varargs and kwargs.
+    Expectation: compile success and result == 0
+    """
+    class Net(Cell):
+        def trivial(self, *args, **kwargs):
+            return 0
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == 0
+
+
+def test_args_kwonlyargs_1_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are varargs, kwonlyargs and
+    kwargs properly.
+    Description: Function with unused parameters which are varargs, 1 kwonlyargs and kwargs.
+    Expectation: compile success and result == 0
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, **kwargs):
+            return 0
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == 0
+
+
+def test_args_kwonlyargs_2_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are varargs, kwonlyargs and
+    kwargs properly.
+    Description: Function with unused parameters which are varargs, 2 kwonlyargs and kwargs.
+    Expectation: compile success and result == 0
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return 0
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == 0
+
+
+def test_args_1_used_kwonlyargs_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are kwonlyargs and
+    kwargs properly.
+    Description: Function with unused parameters which are 1 kwonlyargs and kwargs.
+    Expectation: compile success and result == x
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, **kwargs):
+            return args[0]
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == x
+
+
+def test_args_2_used_kwonlyargs_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are kwonlyargs and
+    kwargs properly.
+    Description: Function with unused parameters which are 1 kwonlyargs and kwargs.
+    Expectation: compile success and result == y
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, **kwargs):
+            return args[1]
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == y
+
+
+def test_kwonlyargs_1_used_args_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are varargs and
+    kwargs properly.
+    Description: Function with unused parameters which are varargs and kwargs.
+    Expectation: compile success and result == only1
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, **kwargs):
+            return only1
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == 3
+
+
+def test_kwonlyargs_2_used_args_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are varargs and
+    kwargs properly.
+    Description: Function with unused parameters which are varargs and kwargs.
+    Expectation: compile success and result == only2
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return only2
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == 4
+
+
+def test_kwarg_used_args_kwonlyargs_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are varargs and
+    kwonlyargs properly.
+    Description: Function with unused parameters which are varargs and kwonlyargs.
+    Expectation: compile success and result == kw1
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return kwargs["kw1"]
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y, kw1=5)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == 5
+
+
+def test_args_1_kwonlyargs_1_used_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are kwargs properly.
+    Description: Function with unused parameters which are kwargs.
+    Expectation: compile success and result == (x, 3)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (args[0], only1)
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (x, 3)
+
+
+def test_args_2_kwonlyargs_1_used_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are kwargs properly.
+    Description: Function with unused parameters which are kwargs.
+    Expectation: compile success and result == (x, y, 3)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (args[0], args[1], only1)
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (x, y, 3)
+
+
+def test_args_2_kwonlyargs_2_used_kwarg_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are kwargs properly.
+    Description: Function with unused parameters which are kwargs.
+    Expectation: compile success and result == (x, y, only1, only2)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (args[0], args[1], only1, only2)
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (x, y, 3, 4)
+
+
+def test_kwonlyargs_1_kwarg_used_args_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are varargs properly.
+    Description: Function with unused parameters which are varargs.
+    Expectation: compile success and result == (y, kw1)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (only1, kwargs["kw1"])
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y, kw1=5)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (3, 5)
+
+
+def test_kwonlyargs_2_kwarg_used_args_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are varargs properly.
+    Description: Function with unused parameters which are varargs.
+    Expectation: compile success and result == (only1, only2, kw1)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (only1, only2, kwargs["kw1"])
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y, kw1=5)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (3, 4, 5)
+
+
+def test_args_1_kwarg_used_kwonlyargs_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are kwonlyargs properly.
+    Description: Function with unused parameters which are kwonlyargs.
+    Expectation: compile success and result == (x, kw1)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (args[0], kwargs["kw1"])
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y, kw1=5)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (x, 5)
+
+
+def test_args_2_kwarg_used_kwonlyargs_not_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which are kwonlyargs properly.
+    Description: Function with unused parameters which are kwonlyargs.
+    Expectation: compile success and result == (x, y, kw1)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (args[0], args[1], kwargs["kw1"])
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y, kw1=5)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (x, y, 5)
+
+
+def test_args_1_kwonlyargs_1_kwarg_used():
+    """
+    Feature: Eliminate Parameter pass can remove unused parameters and arguments which is kwonlyarg properly.
+    Description: Function with unused parameters which is kwonlyarg.
+    Expectation: compile success and result == (x, only1, kw1)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (args[0], only1, kwargs["kw1"])
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y, kw1=5)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (x, 3, 5)
+
+
+def test_args_2_kwonlyargs_2_kwarg_used():
+    """
+    Feature: Eliminate Parameter pass should not remove parameters and arguments all used.
+    Description: Function without unused parameters.
+    Expectation: compile success and result == (x, y, only1, only2, kw1)
+    """
+    class Net(Cell):
+        def trivial(self, *args, only1=3, only2=4, **kwargs):
+            return (args[0], args[1], only1, only2, kwargs["kw1"])
+
+        def construct(self, x, y):
+            ret = self.trivial(x, y, kw1=5)
+            return ret
+
+    net = Net()
+    x = 1
+    y = 2
+    assert net(x, y) == (x, y, 3, 4, 5)

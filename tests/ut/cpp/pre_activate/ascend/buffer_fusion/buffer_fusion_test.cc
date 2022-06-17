@@ -16,24 +16,24 @@
 
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "kernel/kernel.h"
-#include "device/kernel_info.h"
-#include "pre_activate/common/optimizer.h"
-#include "session/anf_runtime_algorithm.h"
-#include "pre_activate/ascend/buffer_fusion/ub_pattern_fusion.h"
-#include "pre_activate/ascend/buffer_fusion/eltwise_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/conv2dbackprop_eltwise_eltwise_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/conv2dbackprop_eltwise_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/conv_single_in_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/conv_double_in_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/matmul_eltwise_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/depthwiseconv_eltwise_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/bnupdate_eltwise_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/bnupdate_eltwise_eltwise_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/conv_bnreduce_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/reduce_eltwise_fusion_pass.h"
-#include "pre_activate/ascend/buffer_fusion/segment_eltwise_fusion_pass.h"
+#include "runtime/device/kernel_info.h"
+#include "backend/common/optimizer/optimizer.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/ub_pattern_fusion.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/eltwise_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/conv2dbackprop_eltwise_eltwise_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/conv2dbackprop_eltwise_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/conv_single_in_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/conv_double_in_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/matmul_eltwise_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/depthwiseconv_eltwise_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/bnupdate_eltwise_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/bnupdate_eltwise_eltwise_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/conv_bnreduce_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/reduce_eltwise_fusion_pass.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/segment_eltwise_fusion_pass.h"
 
 namespace mindspore {
 namespace opt {
@@ -48,7 +48,7 @@ class TestHWBufferFusion : public BackendCommon {
 
 TEST_F(TestHWBufferFusion, test_tbe_eltwise_fusion_1) {
   FuncGraphPtr g = get_py_fun_.CallAndParseRet("test_tbe_eltwise_fusion_1", "before");
-  std::vector<int> shp{2, 32, 224, 224};
+  std::vector<int64_t> shp{2, 32, 224, 224};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto kg = GetKernelGraph(g, args_spec_list);
@@ -107,8 +107,8 @@ TEST_F(TestHWBufferFusion, test_tbe_eltwise_fusion_1) {
 
 TEST_F(TestHWBufferFusion, test_tbe_eltwise_fusion_2) {
   FuncGraphPtr g = get_py_fun_.CallAndParseRet("test_tbe_eltwise_fusion_2", "before");
-  std::vector<int> shp{32, 10};
-  std::vector<int> shp_bias{10};
+  std::vector<int64_t> shp{32, 10};
+  std::vector<int64_t> shp_bias{10};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
   auto y_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_bias);
   AbstractBasePtrList args_spec_list{x_abstract, y_abstract};
@@ -199,7 +199,7 @@ TEST_F(TestHWBufferFusion, test_tbe_eltwise_fusion_2) {
 
 TEST_F(TestHWBufferFusion, test_tbe_reduce_eltwise_fusion) {
   FuncGraphPtr g = get_py_fun_.CallAndParseRet("test_tbe_reduce_eltwise_fusion", "before");
-  std::vector<int> shp{32, 10};
+  std::vector<int64_t> shp{32, 10};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto kg = GetKernelGraph(g, args_spec_list);
@@ -289,8 +289,8 @@ TEST_F(TestHWBufferFusion, test_tbe_reduce_eltwise_fusion) {
 
 TEST_F(TestHWBufferFusion, test_tbe_matmul_eltwise_fusion) {
   FuncGraphPtr g = get_py_fun_.CallAndParseRet("test_tbe_matmul_eltwise_fusion", "before");
-  std::vector<int> x_shp{2048, 768};
-  std::vector<int> y_shp{768, 768};
+  std::vector<int64_t> x_shp{2048, 768};
+  std::vector<int64_t> y_shp{768, 768};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, x_shp);
   auto y_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, y_shp);
   AbstractBasePtrList args_spec_list{x_abstract, y_abstract};

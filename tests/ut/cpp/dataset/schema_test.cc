@@ -13,17 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <fstream>
-#include <iostream>
 #include <memory>
 #include <string>
 #include "common/common.h"
-#include "common/utils.h"
-#include "dataset/core/client.h"
-#include "dataset/core/global_context.h"
-#include "dataset/engine/data_schema.h"
-#include "dataset/util/path.h"
-#include "dataset/util/status.h"
+#include "utils/ms_utils.h"
+#include "minddata/dataset/engine/data_schema.h"
+#include "minddata/dataset/util/status.h"
 #include "gtest/gtest.h"
 #include "utils/log_adapter.h"
 #include "securec.h"
@@ -62,7 +57,7 @@ TEST_F(MindDataTestSchema, TestAlbumSchema) {
   } else {
     int32_t num_cols = schema->NumColumns();
     MS_LOG(INFO) << "num_cols: " << num_cols << ".";
-    EXPECT_TRUE(num_cols == 7);
+    EXPECT_TRUE(num_cols == 8);
   }
 }
 

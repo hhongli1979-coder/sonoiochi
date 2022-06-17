@@ -23,11 +23,12 @@
 """
 import logging
 import numpy as np
+import pytest
 
 import mindspore.nn as nn
-from mindspore import context
+from mindspore import context, ops, dtype
 from mindspore.common.api import ms_function
-from mindspore.common.tensor import Tensor
+from mindspore.common import Tensor, Parameter
 from mindspore.ops import operations as P
 from ...ut_filter import non_graph_engine
 
@@ -48,7 +49,7 @@ class Net(nn.Cell):
         return x
 
 
-# Test: creat CELL OR Primitive instance on construct
+# Test: Create Cell OR Primitive instance on construct
 @non_graph_engine
 def test_create_cell_object_on_construct():
     """ test_create_cell_object_on_construct """
@@ -65,17 +66,17 @@ def test_create_cell_object_on_construct():
     log.debug("finished test_create_object_on_construct")
 
 
-# Test: creat CELL OR Primitive instance on construct
+# Test: Create Cell OR Primitive instance on construct
 class Net1(nn.Cell):
     """ Net1 definition """
 
     def __init__(self):
         super(Net1, self).__init__()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
 
     @ms_function
     def construct(self, x, y):
-        add = P.TensorAdd()
+        add = P.Add()
         result = add(x, y)
         return result
 
@@ -92,7 +93,7 @@ def test_create_primitive_object_on_construct():
     log.debug("finished test_create_object_on_construct")
 
 
-# Test: creat CELL OR Primitive instance on construct use many parameter
+# Test: Create Cell OR Primitive instance on construct use many parameter
 class NetM(nn.Cell):
     """ NetM definition """
 
@@ -120,7 +121,7 @@ class NetC(nn.Cell):
         return x
 
 
-# Test: creat CELL OR Primitive instance on construct
+# Test: Create Cell OR Primitive instance on construct
 @non_graph_engine
 def test_create_cell_object_on_construct_use_many_parameter():
     """ test_create_cell_object_on_construct_use_many_parameter """
@@ -135,3 +136,85 @@ def test_create_cell_object_on_construct_use_many_parameter():
     print(np1)
     print(out_me1)
     log.debug("finished test_create_object_on_construct")
+
+
+class NetD(nn.Cell):
+    """ NetD definition """
+
+    def construct(self, x, y):
+        concat = P.Concat(axis=1)
+        return concat((x, y))
+
+
+# Test: Create Cell OR Primitive instance on construct
+@non_graph_engine
+def test_create_primitive_object_on_construct_use_kwargs():
+    """ test_create_primitive_object_on_construct_use_kwargs """
+    log.debug("begin test_create_primitive_object_on_construct_use_kwargs")
+    context.set_context(mode=context.GRAPH_MODE)
+    x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
+    y = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
+    net = NetD()
+    net(x, y)
+    log.debug("finished test_create_primitive_object_on_construct_use_kwargs")
+
+
+class NetE(nn.Cell):
+    """ NetE definition """
+
+    def __init__(self):
+        super(NetE, self).__init__()
+        self.w = Parameter(Tensor(np.ones([16, 16, 3, 3]).astype(np.float32)), name='w')
+
+    def construct(self, x):
+        out_channel = 16
+        kernel_size = 3
+        conv2d = P.Conv2D(out_channel,
+                          kernel_size,
+                          1,
+                          pad_mode='valid',
+                          pad=0,
+                          stride=1,
+                          dilation=1,
+                          group=1)
+        return conv2d(x, self.w)
+
+
+# Test: Create Cell OR Primitive instance on construct
+@non_graph_engine
+def test_create_primitive_object_on_construct_use_args_and_kwargs():
+    """ test_create_primitive_object_on_construct_use_args_and_kwargs """
+    log.debug("begin test_create_primitive_object_on_construct_use_args_and_kwargs")
+    context.set_context(mode=context.GRAPH_MODE)
+    inputs = Tensor(np.ones([1, 16, 16, 16]).astype(np.float32))
+    net = NetE()
+    net(inputs)
+    log.debug("finished test_create_primitive_object_on_construct_use_args_and_kwargs")
+
+
+# Test: Create Cell instance in construct
+class SubCell(nn.Cell):
+    def __init__(self, t):
+        super(SubCell, self).__init__()
+        self.t = t
+
+    def construct(self):
+        return ops.typeof(self.t)
+
+
+class WrapCell(nn.Cell):
+    def construct(self, t):
+        type_0 = ops.typeof(t)
+        type_1 = SubCell(t)()
+        return type_0, type_1
+
+
+def test_create_cell_with_tensor():
+    """
+    Feature: Raise exception while create Cell(that init use tensor input) in construct.
+    Description: None
+    Expectation: TypeError.
+    """
+    t = Tensor(np.zeros((2, 2), np.float), dtype.float32)
+    with pytest.raises(TypeError):
+        print(WrapCell()(t))

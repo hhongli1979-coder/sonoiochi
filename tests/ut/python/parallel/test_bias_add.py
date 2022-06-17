@@ -61,13 +61,17 @@ class DatasetLenet():
     def get_repeat_count(self):
         return 1
 
+    def create_tuple_iterator(self, num_epochs=-1, do_copy=True):
+        return self
+
 
 class Net(nn.Cell):
     def __init__(self):
         super().__init__()
         self.conv = nn.Conv2d(in_channels=3, out_channels=64, kernel_size=1, stride=1, pad_mode='valid',
                               has_bias=True, weight_init='ones', bias_init='ones')
-        self.reduce_mean = P.ReduceMean(keep_dims=False).set_strategy(((1, 1, 1, 8),))
+        self.conv.conv2d.shard(((8, 1, 1, 1), (1, 1, 1, 1)))
+        self.reduce_mean = P.ReduceMean(keep_dims=False).shard(((1, 1, 1, 8),))
         self.flat = nn.Flatten()
 
     def construct(self, inputs):

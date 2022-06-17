@@ -18,10 +18,13 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
+
+
+grad_all = C.GradOperation(get_all=True)
 
 
 class NetWithLoss(nn.Cell):
@@ -41,7 +44,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y, z, w, b):
-        return C.grad_all(self.network)(x, y, z, w, b)
+        return grad_all(self.network)(x, y, z, w, b)
 
     # model_parallel test
 
@@ -50,7 +53,7 @@ def test_four_matmul_linear():
     class Net(nn.Cell):
         def __init__(self, strategy1):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
+            self.matmul1 = P.MatMul().shard(strategy1)
             self.matmul2 = P.MatMul()
             self.matmul3 = P.MatMul()
             self.matmul4 = P.MatMul()
@@ -63,7 +66,7 @@ def test_four_matmul_linear():
             return out
 
     size = 64
-    context.set_auto_parallel_context(device_num=size, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch", device_num=size, global_rank=0)
     strategy1 = ((2, 4), (4, 8))
     x = Tensor(np.ones([128, 32]), dtype=ms.float32)
     y = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -74,4 +77,5 @@ def test_four_matmul_linear():
     net = GradWrap(NetWithLoss(Net(strategy1)))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
-    _executor.compile(net, x, y, z, w, b)
+    net.set_train()
+    _cell_graph_executor.compile(net, x, y, z, w, b)

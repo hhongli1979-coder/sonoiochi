@@ -20,7 +20,7 @@ import mindspore.nn as nn
 import mindspore.context as context
 from mindspore.ops.operations import _quant_ops as Q
 
-context.set_context(device_target='GPU', device_id=0)
+context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
 
 
 class Net(nn.Cell):
@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return self.op(dout, x, minq, maxq)
 
 
-@pytest.mark.level0
+@pytest.mark.level
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad1():
@@ -55,7 +55,7 @@ def test_fake_quant_grad1():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad2():
@@ -77,7 +77,7 @@ def test_fake_quant_grad2():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad3():
@@ -99,7 +99,7 @@ def test_fake_quant_grad3():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad4():
@@ -121,7 +121,7 @@ def test_fake_quant_grad4():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad5():
@@ -143,7 +143,7 @@ def test_fake_quant_grad5():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad6():
@@ -169,7 +169,7 @@ def test_fake_quant_grad6():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad7():
@@ -195,7 +195,7 @@ def test_fake_quant_grad7():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad8():
@@ -221,7 +221,7 @@ def test_fake_quant_grad8():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad9():
@@ -247,7 +247,7 @@ def test_fake_quant_grad9():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad10():
@@ -256,7 +256,7 @@ def test_fake_quant_grad10():
     x = np.array([-0.1, 0.0, 63.75, 63.8, -0.1, 0.0,
                   63.75, 63.8, -0.1, 0.0, 63.75, 63.8,
                   -0.1, 0.0, 63.75, 63.8, -0.1, 0.0,
-                  63.75, 63.8, -0.1, 0.0, 63.75, 63.8]).reshape(4, 3, 2, 1).astype(np.float32)
+                  63.75, 63.8, -0.1, 0.0, 63.75, 63.8]).reshape((4, 3, 2, 1)).astype(np.float32)
     min_val = np.array([-0.1, -0.1, -0.1, -0.1]).astype(np.float32)
     max_val = np.array([63.65, 63.65, 63.65, 63.65]).astype(np.float32)
     dout = read_dout.flatten()
@@ -279,14 +279,14 @@ def test_fake_quant_grad10():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad11():
     # WithVarsPerChannelDim4GradientNudgedDown_NarrowRange
     read_dout = np.random.uniform(-1, 1, size=[4, 3, 2, 1]).astype('float32')
     x = np.array([-0.1, 0.0, 63.5, 63.6, -0.1, 0.0, 63.5, 63.6, -0.1, 0.0, 63.5, 63.6, -0.1, 0.0, 63.5,
-                  63.6, -0.1, 0.0, 63.5, 63.6, -0.1, 0.0, 63.5, 63.6]).reshape(4, 3, 2, 1).astype(np.float32)
+                  63.6, -0.1, 0.0, 63.5, 63.6, -0.1, 0.0, 63.5, 63.6]).reshape((4, 3, 2, 1)).astype(np.float32)
     min_val = np.array([-0.1, -0.1, -0.1, -0.1]).astype(np.float32)
     max_val = np.array([63.4, 63.4, 63.4, 63.4]).astype(np.float32)
     dout = read_dout.flatten()
@@ -309,7 +309,7 @@ def test_fake_quant_grad11():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad12():
@@ -318,7 +318,7 @@ def test_fake_quant_grad12():
     x = np.array([-0.3, -0.25, 63.5, 63.6, -0.3, -0.25,
                   63.5, 63.6, -0.3, -0.25, 63.5, 63.6,
                   -0.3, -0.25, 63.5, 63.6, -0.3, -0.25,
-                  63.5, 63.6, -0.3, -0.25, 63.5, 63.6]).reshape(4, 3, 2, 1).astype(np.float32)
+                  63.5, 63.6, -0.3, -0.25, 63.5, 63.6]).reshape((4, 3, 2, 1)).astype(np.float32)
     min_val = np.array([-0.125, -0.125, -0.125, -0.125]).astype(np.float32)
     max_val = np.array([63.625, 63.625, 63.625, 63.625]).astype(np.float32)
     dout = read_dout.flatten()
@@ -341,7 +341,7 @@ def test_fake_quant_grad12():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_grad13():
@@ -350,7 +350,7 @@ def test_fake_quant_grad13():
     x = np.array([-0.3, -0.25, 63.25, 63.3, -0.3, -0.25,
                   63.25, 63.3, -0.3, -0.25, 63.25, 63.3,
                   -0.3, -0.25, 63.25, 63.3, -0.3, -0.25,
-                  63.25, 63.3, -0.3, -0.25, 63.25, 63.3]).reshape(4, 3, 2, 1).astype(np.float32)
+                  63.25, 63.3, -0.3, -0.25, 63.25, 63.3]).reshape((4, 3, 2, 1)).astype(np.float32)
     min_val = np.array([-0.125, -0.125, -0.125, -0.125]).astype(np.float32)
     max_val = np.array([63.375, 63.375, 63.375, 63.375]).astype(np.float32)
     dout = read_dout.flatten()

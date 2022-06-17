@@ -23,7 +23,7 @@ from mindspore.common.api import ms_function
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _quant_ops as Q
 
-context.set_context(device_target='GPU')
+context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
 
 
 class Net(nn.Cell):
@@ -52,7 +52,7 @@ class Net_gnd(nn.Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_batchnrom_fold2():

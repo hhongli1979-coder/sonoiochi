@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,113 +15,91 @@
 """
 Testing RandomVerticalFlipWithBBox op in DE
 """
-import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
+import mindspore.dataset.vision as vision
 
 from mindspore import log as logger
-from util import visualize_with_bounding_boxes, InvalidBBoxType, check_bad_bbox, \
-    config_get_set_seed, config_get_set_num_parallel_workers, save_and_check_md5
+from util import config_get_set_seed, config_get_set_num_parallel_workers, save_and_check_md5, \
+    helper_perform_ops_bbox, helper_test_visual_bbox, helper_invalid_bounding_box_test
 
 GENERATE_GOLDEN = False
 
-# updated VOC dataset with correct annotations
-DATA_DIR = "../data/dataset/testVOC2012_2"
-
-
-def fix_annotate(bboxes):
-    """
-    Fix annotations to format followed by mindspore.
-    :param bboxes: in [label, x_min, y_min, w, h, truncate, difficult] format
-    :return: annotation in [x_min, y_min, w, h, label, truncate, difficult] format
-    """
-    for bbox in bboxes:
-        tmp = bbox[0]
-        bbox[0] = bbox[1]
-        bbox[1] = bbox[2]
-        bbox[2] = bbox[3]
-        bbox[3] = bbox[4]
-        bbox[4] = tmp
-    return bboxes
+# Updated VOC dataset with correct annotations - DATA_DIR
+DATA_DIR_VOC = "../data/dataset/testVOC2012_2"
+# COCO dataset - DATA_DIR, ANNOTATION_DIR
+DATA_DIR_COCO = ["../data/dataset/testCOCO/train/",
+                 "../data/dataset/testCOCO/annotations/train.json"]
 
 
 def test_random_vertical_flip_with_bbox_op_c(plot_vis=False):
     """
-     Prints images and bboxes side by side with and without RandomVerticalFlipWithBBox Op applied
+    Feature: RandomVerticalFlipWithBBox op
+    Description: Prints images and bboxes side by side with and without RandomVerticalFlipWithBBox Op applied
+    Expectation: Prints images and bboxes side by side
     """
     logger.info("test_random_vertical_flip_with_bbox_op_c")
     # Load dataset
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train",
-                             decode=True, shuffle=False)
+    data_voc1 = ds.VOCDataset(
+        DATA_DIR_VOC, task="Detection", usage="train", shuffle=False, decode=True)
 
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train",
-                             decode=True, shuffle=False)
+    data_voc2 = ds.VOCDataset(
+        DATA_DIR_VOC, task="Detection", usage="train", shuffle=False, decode=True)
 
-    test_op = c_vision.RandomVerticalFlipWithBBox(1)
+    test_op = vision.RandomVerticalFlipWithBBox(1)
 
-    dataVoc1 = dataVoc1.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
-    dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
     # map to apply ops
-    dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
-                            output_columns=["image", "annotation"],
-                            columns_order=["image", "annotation"],
-                            operations=[test_op])
+    data_voc2 = helper_perform_ops_bbox(data_voc2, test_op)
 
-    unaugSamp, augSamp = [], []
+    helper_test_visual_bbox(plot_vis, data_voc1, data_voc2)
 
-    for unAug, Aug in zip(dataVoc1.create_dict_iterator(), dataVoc2.create_dict_iterator()):
-        unaugSamp.append(unAug)
-        augSamp.append(Aug)
 
-    if plot_vis:
-        visualize_with_bounding_boxes(unaugSamp, augSamp)
+def test_random_vertical_flip_with_bbox_op_coco_c(plot_vis=False):
+    """
+    Feature: RandomVerticalFlipWithBBox op
+    Description: Prints images and bboxes side by side with and without the Op applied with CocoDataset
+    Expectation: Prints images and bboxes side by side
+    """
+    logger.info("test_random_vertical_flip_with_bbox_op_coco_c")
+    # load dataset
+    data_coco1 = ds.CocoDataset(DATA_DIR_COCO[0], annotation_file=DATA_DIR_COCO[1], task="Detection",
+                                decode=True, shuffle=False)
+
+    data_coco2 = ds.CocoDataset(DATA_DIR_COCO[0], annotation_file=DATA_DIR_COCO[1], task="Detection",
+                                decode=True, shuffle=False)
+
+    test_op = vision.RandomVerticalFlipWithBBox(1)
+
+    data_coco2 = helper_perform_ops_bbox(data_coco2, test_op)
+
+    helper_test_visual_bbox(plot_vis, data_coco1, data_coco2)
 
 
 def test_random_vertical_flip_with_bbox_op_rand_c(plot_vis=False):
     """
-     Prints images and bboxes side by side with and without RandomVerticalFlipWithBBox Op applied,
-     tests with MD5 check, expected to pass
+    Feature: RandomVerticalFlipWithBBox op
+    Description: Prints images and bboxes side by side with and without the Op applied based on MD5 check
+    Expectation: Passes the MD5 check test
     """
     logger.info("test_random_vertical_flip_with_bbox_op_rand_c")
     original_seed = config_get_set_seed(29847)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
 
     # Load dataset
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train",
-                             decode=True, shuffle=False)
+    data_voc1 = ds.VOCDataset(
+        DATA_DIR_VOC, task="Detection", usage="train", shuffle=False, decode=True)
 
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train",
-                             decode=True, shuffle=False)
+    data_voc2 = ds.VOCDataset(
+        DATA_DIR_VOC, task="Detection", usage="train", shuffle=False, decode=True)
 
-    test_op = c_vision.RandomVerticalFlipWithBBox(0.8)
+    test_op = vision.RandomVerticalFlipWithBBox(0.8)
 
-    dataVoc1 = dataVoc1.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
-    dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
     # map to apply ops
-    dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
-                            output_columns=["image", "annotation"],
-                            columns_order=["image", "annotation"],
-                            operations=[test_op])
+    data_voc2 = helper_perform_ops_bbox(data_voc2, test_op)
 
     filename = "random_vertical_flip_with_bbox_01_c_result.npz"
-    save_and_check_md5(dataVoc2, filename, generate_golden=GENERATE_GOLDEN)
+    save_and_check_md5(data_voc2, filename, generate_golden=GENERATE_GOLDEN)
 
-    unaugSamp, augSamp = [], []
-
-    for unAug, Aug in zip(dataVoc1.create_dict_iterator(), dataVoc2.create_dict_iterator()):
-        unaugSamp.append(unAug)
-        augSamp.append(Aug)
-
-    if plot_vis:
-        visualize_with_bounding_boxes(unaugSamp, augSamp)
+    helper_test_visual_bbox(plot_vis, data_voc1, data_voc2)
 
     # Restore config setting
     ds.config.set_seed(original_seed)
@@ -130,93 +108,68 @@ def test_random_vertical_flip_with_bbox_op_rand_c(plot_vis=False):
 
 def test_random_vertical_flip_with_bbox_op_edge_c(plot_vis=False):
     """
-     Prints images and bboxes side by side with and without RandomVerticalFlipWithBBox Op applied,
-    applied on dynamically generated edge case, expected to pass
+    Feature: RandomVerticalFlipWithBBox op
+    Description: Prints images and bboxes side by side with and without the Op applied on edge case
+    Expectation: Passes the dynamically generated edge cases
     """
     logger.info("test_random_vertical_flip_with_bbox_op_edge_c")
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train",
-                             decode=True, shuffle=False)
+    data_voc1 = ds.VOCDataset(
+        DATA_DIR_VOC, task="Detection", usage="train", shuffle=False, decode=True)
 
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train",
-                             decode=True, shuffle=False)
+    data_voc2 = ds.VOCDataset(
+        DATA_DIR_VOC, task="Detection", usage="train", shuffle=False, decode=True)
 
-    test_op = c_vision.RandomVerticalFlipWithBBox(1)
-
-    dataVoc1 = dataVoc1.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
-    dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
+    test_op = vision.RandomVerticalFlipWithBBox(1)
 
     # maps to convert data into valid edge case data
-    dataVoc1 = dataVoc1.map(input_columns=["image", "annotation"],
-                            output_columns=["image", "annotation"],
-                            columns_order=["image", "annotation"],
-                            operations=[lambda img, bboxes: (img, np.array([[0, 0, img.shape[1], img.shape[0]]]).astype(bboxes.dtype))])
+    data_voc1 = helper_perform_ops_bbox(data_voc1, None, True)
 
     # Test Op added to list of Operations here
-    dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
-                            output_columns=["image", "annotation"],
-                            columns_order=["image", "annotation"],
-                            operations=[lambda img, bboxes: (img, np.array([[0, 0, img.shape[1], img.shape[0]]]).astype(bboxes.dtype)), test_op])
+    data_voc2 = helper_perform_ops_bbox(data_voc2, test_op, True)
 
-    unaugSamp, augSamp = [], []
-
-    for unAug, Aug in zip(dataVoc1.create_dict_iterator(), dataVoc2.create_dict_iterator()):
-        unaugSamp.append(unAug)
-        augSamp.append(Aug)
-
-    if plot_vis:
-        visualize_with_bounding_boxes(unaugSamp, augSamp)
+    helper_test_visual_bbox(plot_vis, data_voc1, data_voc2)
 
 
 def test_random_vertical_flip_with_bbox_op_invalid_c():
     """
-     Test RandomVerticalFlipWithBBox Op on invalid constructor parameters, expected to raise ValueError
+    Feature: RandomVerticalFlipWithBBox op
+    Description: Tests RandomVerticalFlipWithBBox Op on invalid constructor parameters
+    Expectation: Error is raised as expected
     """
     logger.info("test_random_vertical_flip_with_bbox_op_invalid_c")
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train",
-                             decode=True, shuffle=False)
+    data_voc2 = ds.VOCDataset(
+        DATA_DIR_VOC, task="Detection", usage="train", shuffle=False, decode=True)
 
     try:
-        test_op = c_vision.RandomVerticalFlipWithBBox(2)
-        dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                                output_columns=["annotation"],
-                                operations=fix_annotate)
-        # map to apply ops
-        dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
-                                output_columns=["image", "annotation"],
-                                columns_order=["image", "annotation"],
-                                operations=[test_op])
+        test_op = vision.RandomVerticalFlipWithBBox(2)
 
-        for _ in dataVoc2.create_dict_iterator():
+        # map to apply ops
+        data_voc2 = helper_perform_ops_bbox(data_voc2, test_op)
+
+        for _ in data_voc2.create_dict_iterator(num_epochs=1):
             break
 
     except ValueError as err:
         logger.info("Got an exception in DE: {}".format(str(err)))
-        assert "Input is not" in str(err)
+        assert "Input prob is not within the required interval of [0.0, 1.0]." in str(
+            err)
 
 
 def test_random_vertical_flip_with_bbox_op_bad_c():
     """
-    Tests RandomVerticalFlipWithBBox Op with invalid bounding boxes, expected to catch multiple errors
+    Feature: RandomVerticalFlipWithBBox op
+    Description: Tests RandomVerticalFlipWithBBox Op with invalid bounding boxes
+    Expectation: Multiple correct errors are caught as expected
     """
     logger.info("test_random_vertical_flip_with_bbox_op_bad_c")
-    test_op = c_vision.RandomVerticalFlipWithBBox(1)
+    test_op = vision.RandomVerticalFlipWithBBox(1)
 
-    data_voc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    check_bad_bbox(data_voc2, test_op, InvalidBBoxType.WidthOverflow, "bounding boxes is out of bounds of the image")
-    data_voc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    check_bad_bbox(data_voc2, test_op, InvalidBBoxType.HeightOverflow, "bounding boxes is out of bounds of the image")
-    data_voc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    check_bad_bbox(data_voc2, test_op, InvalidBBoxType.NegativeXY, "min_x")
-    data_voc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    check_bad_bbox(data_voc2, test_op, InvalidBBoxType.WrongShape, "4 features")
+    helper_invalid_bounding_box_test(DATA_DIR_VOC, test_op)
 
 
 if __name__ == "__main__":
     test_random_vertical_flip_with_bbox_op_c(plot_vis=True)
+    test_random_vertical_flip_with_bbox_op_coco_c(plot_vis=True)
     test_random_vertical_flip_with_bbox_op_rand_c(plot_vis=True)
     test_random_vertical_flip_with_bbox_op_edge_c(plot_vis=True)
     test_random_vertical_flip_with_bbox_op_invalid_c()

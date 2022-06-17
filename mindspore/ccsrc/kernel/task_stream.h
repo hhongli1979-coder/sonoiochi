@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_TASK_STREAM_H_
-#define MINDSPORE_CCSRC_KERNEL_TASK_STREAM_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TASK_STREAM_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TASK_STREAM_H_
 
 #include <new>
 #include <unordered_map>
@@ -42,7 +42,7 @@ class TaskStream {
   uint32_t GetGenStreamIndex(uint32_t stream_id) {
     auto iter = gen_stream_index_map_.find(stream_id);
     if (iter == gen_stream_index_map_.end()) {
-      MS_LOG(EXCEPTION) << "stream_id not in gen_stream_index_map_";
+      MS_LOG(EXCEPTION) << "Parameter stream_id not in gen_stream_index_map_, id: " << stream_id;
     }
     return iter->second;
   }
@@ -56,4 +56,4 @@ class TaskStream {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_KERNEL_TASK_STREAM_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TASK_STREAM_H_

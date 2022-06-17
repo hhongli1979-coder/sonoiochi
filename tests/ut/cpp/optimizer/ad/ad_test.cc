@@ -16,18 +16,19 @@
 #include <iostream>
 #include <unordered_map>
 
-#include "optimizer/ad/grad.h"
+#include "frontend/optimizer/ad/grad.h"
 #include "common/common_test.h"
 #include "common/py_func_graph_fetcher.h"
 #include "ir/manager.h"
 #include "ir/value.h"
 #include "ir/func_graph_cloner.h"
 #include "utils/log_adapter.h"
-#include "utils/graph_utils.h"
-#include "pipeline/resource.h"
-#include "pipeline/parse/parse.h"
-#include "debug/draw.h"
-#include "operator/ops.h"
+#include "ir/graph_utils.h"
+#include "pipeline/jit/resource.h"
+#include "pipeline/jit/parse/parse.h"
+#include "include/common/debug/draw.h"
+#include "frontend/operator/ops.h"
+#include "frontend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace ad {
@@ -37,12 +38,14 @@ class TestAD : public UT::Common {
 
  public:
   UT::PyFuncGraphFetcher getPyFun;
-  pipeline::ResourceBasePtr resourcePtr = std::make_shared<pipeline::ResourceBase>();
+  pipeline::ResourcePtr resourcePtr = std::make_shared<pipeline::Resource>();
 
  protected:
   void AssertExpect(const std::string& testCase) {
     FuncGraphPtr g = getPyFun(testCase);
-    FuncGraphPtr dg = Grad(g, resourcePtr);
+    resourcePtr->manager()->RemoveRoots();
+    resourcePtr->manager()->AddFuncGraph(g, true);
+    FuncGraphPtr dg = Grad(g, opt::Optimizer::MakeEmptyOptimizer(resourcePtr));
     AssertExpect(testCase, dg);
   }
 
@@ -169,11 +172,6 @@ TEST_F(TestAD, test_prim_array_to_scalar) {
   AssertExpect("test_prim_array_to_scalar", dg);
 }
 
-TEST_F(TestAD, test_prim_dot) {
-  FuncGraphPtr dg = Kprim(NewValueNode(prim::kPrimDot), resourcePtr);
-  AssertExpect("test_prim_dot", dg);
-}
-
 TEST_F(TestAD, test_prim_distribute) {
   FuncGraphPtr dg = Kprim(NewValueNode(prim::kPrimDistribute), resourcePtr);
   AssertExpect("test_prim_distribute", dg);
@@ -184,11 +182,6 @@ TEST_F(TestAD, test_prim_broadcast_shape) {
   AssertExpect("test_prim_broadcast_shape", dg);
 }
 
-TEST_F(TestAD, test_prim_J) {
-  FuncGraphPtr dg = Kprim(NewValueNode(prim::kPrimJ), resourcePtr);
-  AssertExpect("test_prim_J", dg);
-}
-
 TEST_F(TestAD, test_prim_switch) {
   FuncGraphPtr dg = Kprim(NewValueNode(prim::kPrimSwitch), resourcePtr);
   AssertExpect("test_prim_switch", dg);
@@ -196,8 +189,8 @@ TEST_F(TestAD, test_prim_switch) {
 
 TEST_F(TestAD, test_grad_cache) {
   FuncGraphPtr g = getPyFun("test_null");
-  FuncGraphPtr dg1 = Grad(g, resourcePtr);
-  FuncGraphPtr dg2 = Grad(g, resourcePtr);
+  FuncGraphPtr dg1 = Grad(g, opt::Optimizer::MakeEmptyOptimizer(resourcePtr));
+  FuncGraphPtr dg2 = Grad(g, opt::Optimizer::MakeEmptyOptimizer(resourcePtr));
   ASSERT_TRUE(dg1 == dg2);
 }
 

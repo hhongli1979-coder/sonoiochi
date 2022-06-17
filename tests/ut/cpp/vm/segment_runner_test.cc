@@ -20,16 +20,18 @@
 #include "ir/manager.h"
 #include "utils/log_adapter.h"
 #include "ir/func_graph_cloner.h"
-#include "pipeline/parse/parse.h"
-#include "utils/graph_utils.h"
-#include "pipeline/resource.h"
-#include "debug/draw.h"
-#include "operator/ops.h"
-#include "vm/segment_runner.h"
-#include "vm/transform.h"
+#include "pipeline/jit/parse/parse.h"
+#include "ir/graph_utils.h"
+#include "pipeline/jit/resource.h"
+#include "include/common/debug/draw.h"
+#include "frontend/operator/ops.h"
+#include "backend/graph_compiler/segment_runner.h"
+#include "backend/graph_compiler/transform.h"
 #include "ir/tensor.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/common/utils/convert_utils_py.h"
 #include "utils/log_adapter.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace compile {
@@ -45,51 +47,31 @@ class TestCompileSegmentRunner : public UT::Common {
 };
 
 TEST_F(TestCompileSegmentRunner, test_MsVmConvert1) {
-  FuncGraphPtr g = get_py_fun_("scalar_add");
+  FuncGraphPtr g = get_py_fun_(prim::kScalarAdd);
   // g was managed by local variable manager in get_py_fun_ and that manager will be freed as no reference.
   // so a new manager should be declared to make get_outputs() in segment_runner.cc happy.
   std::shared_ptr<mindspore::FuncGraphManager> manager = mindspore::Manage(g);
 
   BackendPtr b = std::make_shared<Backend>("vm");
-  CompileGraph transform_(b);
-  auto splits = transform_.SplitNodes(g);
+  auto graph_partition = std::make_shared<GraphPartition>(nonlinear_ops, b->name());
+  auto segments = graph_partition->Partition(g);
   VectorRef args({1.0, 2.0});
 
-  std::vector<BaseRef> todos(splits.size());
-  auto it = std::copy_if(std::begin(splits), std::end(splits), std::begin(todos),
-                         [](const BaseRef& seg) -> bool { return utils::isa<VectorRef>(seg); });
-  todos.resize(std::distance(todos.begin(), it));
-  ASSERT_EQ(todos.size(), 1);
-
-  AnfNodePtrList anf_list; 
-  for (auto &item : utils::cast<VectorRef>(todos[0])) {
-    anf_list.push_back(utils::cast<AnfNodePtr>(item));
-  }
-  auto convertResult = MsVmConvert(anf_list, "");
+  auto convertResult = MsVmConvert(segments[0], "");
   auto runResult = (*(convertResult.run))(args);
   ASSERT_TRUE(runResult.size() == 1 && py::cast<double>(BaseRefToPyData(runResult[0])) == 3.0);
 }
 
 TEST_F(TestCompileSegmentRunner, test_MsVmConvert2) {
-  FuncGraphPtr g = get_py_fun_("scalar_mul");
+  FuncGraphPtr g = get_py_fun_(prim::kScalarMul);
   std::shared_ptr<mindspore::FuncGraphManager> manager = mindspore::Manage(g);
 
   BackendPtr b = std::make_shared<Backend>("vm");
-  CompileGraph transform_(b);
-  auto splits = transform_.SplitNodes(g);
+  auto graph_partition = std::make_shared<GraphPartition>(nonlinear_ops, b->name());
+  auto segments = graph_partition->Partition(g);
   VectorRef args({1.0, 2.0});
 
-  std::vector<BaseRef> todos(splits.size());
-  auto it = std::copy_if(std::begin(splits), std::end(splits), std::begin(todos),
-                         [](const BaseRef& seg) -> bool { return utils::isa<VectorRef>(seg); });
-  todos.resize(std::distance(todos.begin(), it));
-  ASSERT_EQ(todos.size(), 1);
-
-  AnfNodePtrList anf_list; 
-  for (auto &item : utils::cast<VectorRef>(todos[0])) {
-    anf_list.push_back(utils::cast<AnfNodePtr>(item));
-  }
-  auto convertResult = MsVmConvert(anf_list, "");
+  auto convertResult = MsVmConvert(segments[0], "");
   auto runResult = (*(convertResult.run))(args);
   ASSERT_TRUE(runResult.size() == 1 && py::cast<double>(BaseRefToPyData(runResult[0])) == 2.0);
 }
@@ -99,21 +81,11 @@ TEST_F(TestCompileSegmentRunner, test_if) {
   std::shared_ptr<mindspore::FuncGraphManager> manager = mindspore::Manage(g);
 
   BackendPtr b = std::make_shared<Backend>("vm");
-  CompileGraph transform_(b);
-  auto splits = transform_.SplitNodes(g);
+  auto graph_partition = std::make_shared<GraphPartition>(nonlinear_ops, b->name());
+  auto segments = graph_partition->Partition(g);
   VectorRef args({1.0, 2.0});
 
-  std::vector<BaseRef> todos(splits.size());
-  auto it = std::copy_if(std::begin(splits), std::end(splits), std::begin(todos),
-                         [](const BaseRef& seg) -> bool { return utils::isa<VectorRef>(seg); });
-  todos.resize(std::distance(todos.begin(), it));
-  ASSERT_EQ(todos.size(), 1);
-
-  AnfNodePtrList anf_list; 
-  for (auto &item : utils::cast<VectorRef>(todos[0])) {
-    anf_list.push_back(utils::cast<AnfNodePtr>(item));
-  }
-  auto convertResult = MsVmConvert(anf_list, "");
+  auto convertResult = MsVmConvert(segments[0], "");
   auto runResult = (*(convertResult.run))(args);
 
   auto result = py::cast<bool>(BaseRefToPyData(runResult[0]));
@@ -122,13 +94,13 @@ TEST_F(TestCompileSegmentRunner, test_if) {
 
 TEST_F(TestCompileSegmentRunner, test_RunOperation1) {
   VectorRef args({1});
-  auto res = RunOperation(prim::kPrimIdentity, args);
+  auto res = RunOperation(std::make_shared<PrimitivePy>(py::str(prim::kPrimIdentity->name())), args);
   ASSERT_EQ(py::cast<int>(BaseRefToPyData(res)), 1);
 }
 
 TEST_F(TestCompileSegmentRunner, test_RunOperation2) {
   VectorRef args({1, 2});
-  auto res = RunOperation(prim::kPrimScalarGt, args);
+  auto res = RunOperation(std::make_shared<PrimitivePy>(py::str(prim::kPrimScalarGt->name())), args);
   ASSERT_EQ(py::cast<bool>(BaseRefToPyData(res)), false);
 }
 }  // namespace compile

@@ -20,9 +20,10 @@
 #include "ir/value.h"
 #include "ir/manager.h"
 #include "common/common_test.h"
-#include "optimizer/ad/dfunctor.h"
-#include "debug/draw.h"
+#include "frontend/optimizer/ad/dfunctor.h"
+#include "include/common/debug/draw.h"
 #include "common/py_func_graph_fetcher.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace prim {
@@ -33,11 +34,10 @@ class TestGradImplementations : public UT::Common {
 };
 
 TEST_F(TestGradImplementations, TestGetAugmentedGraph) {
-  FuncGraphPtr fg = ad::g_k_prims.KPrimitive(NewValueNode(kPrimScalarMul), nullptr);
+  FuncGraphPtr fg = ad::g_k_prims.KPrimitive(nullptr, NewValueNode(kPrimScalarMul), nullptr);
   ASSERT_TRUE(fg != nullptr);
-  draw::Draw("gradImpl_TestGetAugmentedFuncGraph.dot", fg);
 
-  auto fg1 = ad::g_k_prims.KPrimitive(NewValueNode(kPrimScalarMul), nullptr);
+  auto fg1 = ad::g_k_prims.KPrimitive(nullptr, NewValueNode(kPrimScalarMul), nullptr);
 
   FuncGraphPairMapEquiv equiv_graph;
   NodeMapEquiv equiv_node;

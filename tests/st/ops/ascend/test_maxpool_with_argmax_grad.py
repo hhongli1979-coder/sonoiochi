@@ -27,7 +27,7 @@ context.set_context(device_target="Ascend")
 class Grad(nn.Cell):
     def __init__(self, network):
         super(Grad, self).__init__()
-        self.grad = GradOperation(name="get_all", get_all=True, sens_param=True)
+        self.grad = GradOperation(get_all=True, sens_param=True)
         self.network = network
 
     @ms_function
@@ -39,8 +39,8 @@ class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
 
-        self.maxpool = P.MaxPoolWithArgmax(padding="same",
-                                           ksize=3,
+        self.maxpool = P.MaxPoolWithArgmax(pad_mode="same",
+                                           kernel_size=3,
                                            strides=2)
 
     @ms_function

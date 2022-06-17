@@ -16,7 +16,7 @@ import numpy as np
 
 import mindspore as ms
 from mindspore import context, Tensor
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
 
@@ -24,8 +24,8 @@ from mindspore.ops import operations as P
 class Net(Cell):
     def __init__(self, strategy1=None, strategy2=None, axis=()):
         super().__init__()
-        self.squeeze = P.Squeeze(axis=axis).set_strategy(strategy1)
-        self.mul = P.Mul().set_strategy(strategy2)
+        self.squeeze = P.Squeeze(axis=axis).shard(strategy1)
+        self.mul = P.Mul().shard(strategy2)
 
     def construct(self, x, b):
         out = self.squeeze(x)
@@ -39,7 +39,8 @@ _b = Tensor(np.ones([64, 32]), dtype=ms.float32)
 
 def compile_net(net):
     net.set_auto_parallel()
-    _executor.compile(net, _x, _b)
+    net.set_train()
+    _cell_graph_executor.compile(net, _x, _b)
     context.reset_auto_parallel_context()
 
 

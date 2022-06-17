@@ -18,8 +18,7 @@
 
 #include "common/common_test.h"
 
-#include "device/kernel_runtime.h"
-#include "./common.h"
+#include "runtime/device/kernel_runtime.h"
 
 namespace mindspore {
 class TestAscendKernelRuntime : public UT::Common {

@@ -21,7 +21,7 @@ from mindspore.common.tensor import Tensor
 from mindspore import nn
 from mindspore.ops.operations import _quant_ops as Q
 
-context.set_context(device_target='GPU', device_id=0)
+context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
 
 
 class Net(nn.Cell):
@@ -36,7 +36,7 @@ class Net(nn.Cell):
         return self.op(x, minq, maxq)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel1():
@@ -56,7 +56,7 @@ def test_fake_quant_perchannel1():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel2():
@@ -77,7 +77,7 @@ def test_fake_quant_perchannel2():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel3():
@@ -98,7 +98,7 @@ def test_fake_quant_perchannel3():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel4():
@@ -120,7 +120,7 @@ def test_fake_quant_perchannel4():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel5():
@@ -141,7 +141,7 @@ def test_fake_quant_perchannel5():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel6():
@@ -163,7 +163,7 @@ def test_fake_quant_perchannel6():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel7():
@@ -185,7 +185,7 @@ def test_fake_quant_perchannel7():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel8():
@@ -208,7 +208,7 @@ def test_fake_quant_perchannel8():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel9():
@@ -231,7 +231,7 @@ def test_fake_quant_perchannel9():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel10():
@@ -240,7 +240,7 @@ def test_fake_quant_perchannel10():
     x = np.array([-0.1, 0.0, 0.1, 0.25, 0.5, 0.75,
                   1.0, 1.25, 1.5, 1.75, 2.0, 2.25,
                   63.0, 63.25, 63.5, 63.7, 63.75, 63.8,
-                  63.9, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape(1, 4, 2, 3).astype(np.float32)
+                  63.9, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape((1, 4, 2, 3)).astype(np.float32)
     expect = np.array([0.0, 0.0, 0.0, 0.25, 0.5, 0.75,
                        1.0, 1.25, 1.5, 1.75, 2.0, 2.25,
                        63.0, 63.25, 63.5, 63.75, 63.75, 63.75,
@@ -260,7 +260,7 @@ def test_fake_quant_perchannel10():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel11():
@@ -269,7 +269,7 @@ def test_fake_quant_perchannel11():
     x = np.array([-0.1, 0.0, 0.1, 0.25, 0.5, 0.75,
                   1.0, 1.25, 1.5, 1.75, 2.0, 2.25,
                   63.0, 63.25, 63.3, 63.4, 63.5, 63.6,
-                  63.7, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape(1, 4, 2, 3).astype(np.float32)
+                  63.7, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape((1, 4, 2, 3)).astype(np.float32)
     expect = np.array([0.0, 0.0, 0.0, 0.25, 0.5, 0.75,
                        1.0, 1.25, 1.5, 1.75, 2.0, 2.25,
                        63.0, 63.25, 63.25, 63.5, 63.5, 63.5,
@@ -287,7 +287,7 @@ def test_fake_quant_perchannel11():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel12():
@@ -296,7 +296,7 @@ def test_fake_quant_perchannel12():
     x = np.array([-0.3, -0.25, -0.2, 0.0, 0.25, 0.5,
                   0.75, 1.0, 1.25, 1.5, 1.75, 2.0,
                   63.0, 63.25, 63.4, 63.5, 63.6, 63.7,
-                  100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape(1, 4, 2, 3).astype(np.float32)
+                  100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape((1, 4, 2, 3)).astype(np.float32)
     expect = np.array([-0.25, -0.25, -0.25, 0.0, 0.25, 0.5,
                        0.75, 1.0, 1.25, 1.5, 1.75, 2.0,
                        63.0, 63.25, 63.5, 63.5, 63.5, 63.5,
@@ -316,7 +316,7 @@ def test_fake_quant_perchannel12():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel13():
@@ -325,7 +325,7 @@ def test_fake_quant_perchannel13():
     x = np.array([-0.3, -0.25, -0.2, 0.0, 0.25, 0.5,
                   0.75, 1.0, 1.25, 1.5, 1.75, 2.0,
                   63.0, 63.2, 63.25, 63.3, 63.4, 63.5,
-                  100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape(1, 4, 2, 3).astype(np.float32)
+                  100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape((1, 4, 2, 3)).astype(np.float32)
     expect = np.array([-0.25, -0.25, -0.25, 0.0, 0.25, 0.5,
                        0.75, 1.0, 1.25, 1.5, 1.75, 2.0,
                        63.0, 63.25, 63.25, 63.25, 63.25, 63.25,
@@ -345,7 +345,7 @@ def test_fake_quant_perchannel13():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel14():
@@ -366,7 +366,7 @@ def test_fake_quant_perchannel14():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel15():
@@ -387,7 +387,7 @@ def test_fake_quant_perchannel15():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel16():
@@ -408,7 +408,7 @@ def test_fake_quant_perchannel16():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel17():
@@ -429,7 +429,7 @@ def test_fake_quant_perchannel17():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel18():
@@ -451,7 +451,7 @@ def test_fake_quant_perchannel18():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel19():
@@ -473,7 +473,7 @@ def test_fake_quant_perchannel19():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel20():
@@ -495,7 +495,7 @@ def test_fake_quant_perchannel20():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel21():
@@ -517,7 +517,7 @@ def test_fake_quant_perchannel21():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel22():
@@ -526,7 +526,7 @@ def test_fake_quant_perchannel22():
     x = np.array([-0.1, 0.0, 0.1, 0.5, 1.0, 1.5,
                   1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
                   6.0, 6.5, 7.0, 7.4, 7.5, 7.7,
-                  7.8, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape(1, 4, 2, 3).astype(np.float32)
+                  7.8, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape((1, 4, 2, 3)).astype(np.float32)
     expect = np.array([0.0, 0.0, 0.0, 0.5, 1.0, 1.5,
                        1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
                        6.0, 6.5, 7.0, 7.5, 7.5, 7.5,
@@ -544,7 +544,7 @@ def test_fake_quant_perchannel22():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel23():
@@ -553,7 +553,7 @@ def test_fake_quant_perchannel23():
     x = np.array([-0.1, 0.0, 0.1, 0.5, 1.0, 1.5,
                   1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
                   6.0, 6.5, 6.8, 6.9, 7.0, 7.1,
-                  7.2, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape(1, 4, 2, 3).astype(np.float32)
+                  7.2, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape((1, 4, 2, 3)).astype(np.float32)
     expect = np.array([0.0, 0.0, 0.0, 0.5, 1.0, 1.5,
                        1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
                        6.0, 6.5, 7.0, 7.0, 7.0, 7.0,
@@ -571,7 +571,7 @@ def test_fake_quant_perchannel23():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel24():
@@ -580,7 +580,7 @@ def test_fake_quant_perchannel24():
     x = np.array([-0.6, -0.5, -0.4, 0.0, 0.5, 1.0,
                   1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
                   6.0, 6.5, 6.9, 7.0, 7.1, 7.7,
-                  100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape(1, 4, 2, 3).astype(np.float32)
+                  100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape((1, 4, 2, 3)).astype(np.float32)
     expect = np.array([-0.5, -0.5, -0.5, 0.0, 0.5, 1.0,
                        1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
                        6.0, 6.5, 7.0, 7.0, 7.0, 7.0,
@@ -598,7 +598,7 @@ def test_fake_quant_perchannel24():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fake_quant_perchannel25():
@@ -607,7 +607,7 @@ def test_fake_quant_perchannel25():
     x = np.array([-0.6, -0.5, -0.4, 0.0, 0.5, 1.0,
                   1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
                   5.5, 6.0, 6.4, 6.5, 6.6, 6.7,
-                  100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape(1, 4, 2, 3).astype(np.float32)
+                  100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]).reshape((1, 4, 2, 3)).astype(np.float32)
     expect = np.array([-0.5, -0.5, -0.5, 0.0, 0.5, 1.0,
                        1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
                        5.5, 6.0, 6.5, 6.5, 6.5, 6.5,

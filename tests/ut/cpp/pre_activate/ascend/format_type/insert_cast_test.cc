@@ -14,19 +14,19 @@
  * limitations under the License.
  */
 #include "common/backend_common_test.h"
-#include "operator/ops.h"
+#include "frontend/operator/ops.h"
 #include "ir/tensor.h"
 #include "ir/manager.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "common/py_func_graph_fetcher.h"
-#include "session/anf_runtime_algorithm.h"
-#include "pre_activate/common/optimizer.h"
-#include "pre_activate/common/pass_manager.h"
-#include "device/kernel_info.h"
-#include "pre_activate/ascend/format_type/insert_cast.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass_manager.h"
+#include "runtime/device/kernel_info.h"
+#include "plugin/device/ascend/optimizer/format_type/insert_cast.h"
 #include "kernel/kernel_build_info.h"
-#include "utils/utils.h"
-#include "utils/context/ms_context.h"
+#include "include/common/utils/utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -46,7 +46,7 @@ TEST_F(TestHWInsertCast, test_insert_cast_op_for_single_output) {
    *     return res
    */
   FuncGraphPtr g = getPyFun_.CallAndParseRet("test_insert_cast_op_for_single_output", "before");
-  std::vector<int> shp{2, 32, 224, 224};
+  std::vector<int64_t> shp{2, 32, 224, 224};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
   AbstractBasePtrList args_spec_list{x_abstract, x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -70,14 +70,14 @@ TEST_F(TestHWInsertCast, test_insert_cast_op_for_single_output) {
   builder1.SetProcessor(kernel::Processor::AICORE);
   builder1.SetKernelType(KernelType::AKG_KERNEL);
   auto node_list = TopoSort(func_graph->get_return());
-  for (auto& node : node_list) {
+  for (auto &node : node_list) {
     if (node == nullptr) {
       continue;
     }
     if (node->isa<Parameter>()) {
       node->set_kernel_info(std::make_shared<device::KernelInfo>());
       AnfAlgo::SetSelectKernelBuildInfo(builder1.Build(), node.get());
-    } else if (node != func_graph->get_return() && AnfAlgo::IsRealKernel(node)) {
+    } else if (node != func_graph->get_return() && AnfUtils::IsRealKernel(node)) {
       node->set_kernel_info(std::make_shared<device::KernelInfo>());
       AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), node.get());
     }
@@ -103,7 +103,7 @@ TEST_F(TestHWInsertCast, test_insert_cast_op_for_multiple_output) {
    *     return res
    */
   FuncGraphPtr g = getPyFun_.CallAndParseRet("test_insert_cast_op_for_multiple_output", "before");
-  std::vector<int> shp{2, 32, 224, 224};
+  std::vector<int64_t> shp{2, 32, 224, 224};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
   AbstractBasePtrList args_spec_list{x_abstract};
   auto func_graph = GetKernelGraph(g, args_spec_list);
@@ -124,14 +124,14 @@ TEST_F(TestHWInsertCast, test_insert_cast_op_for_multiple_output) {
   builder1.SetProcessor(kernel::Processor::AICORE);
   builder1.SetKernelType(KernelType::AKG_KERNEL);
   auto node_list = TopoSort(func_graph->get_return());
-  for (auto& node : node_list) {
+  for (auto &node : node_list) {
     if (node == nullptr) {
       continue;
     }
     if (node->isa<Parameter>()) {
       node->set_kernel_info(std::make_shared<device::KernelInfo>());
       AnfAlgo::SetSelectKernelBuildInfo(builder1.Build(), node.get());
-    } else if (node != func_graph->get_return() && AnfAlgo::IsRealKernel(node)) {
+    } else if (node != func_graph->get_return() && AnfUtils::IsRealKernel(node)) {
       node->set_kernel_info(std::make_shared<device::KernelInfo>());
       AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), node.get());
     }

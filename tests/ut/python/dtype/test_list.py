@@ -18,8 +18,10 @@ import numpy as np
 import pytest
 import mindspore.nn as nn
 import mindspore.context as context
+import mindspore as ms
 from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
 from tests.ut.python.ut_filter import non_graph_engine
 from tests.mindspore_test_framework.mindspore_test import mindspore_test
@@ -27,6 +29,9 @@ from tests.mindspore_test_framework.pipeline.forward.compile_forward \
     import pipeline_for_compile_forward_ge_graph_for_case_by_case_config
 
 context.set_context(mode=context.GRAPH_MODE)
+
+grad_all = C.GradOperation(get_all=True)
+
 
 def test_list_equal():
     class Net(nn.Cell):
@@ -48,7 +53,7 @@ def test_list_equal():
     ret = net(x, y)
 
     print(ret.asnumpy())
-    assert ret == x
+    assert np.all(ret.asnumpy() == x.asnumpy())
     assert ret.dtype == mstype.int32
     assert ret.shape == (6, 8, 10)
 
@@ -70,7 +75,7 @@ def test_list_not_equal():
     y = Tensor(np.zeros([3, 4, 5], np.int32))
     z = [1, 2, 3]
     net = Net(z)
-    assert net(x, y) == y
+    assert np.all(net(x, y).asnumpy() == y.asnumpy())
 
 
 def test_list_expansion():
@@ -91,7 +96,7 @@ def test_list_expansion():
     y = Tensor(np.zeros([3, 4, 5], np.int32))
     z = [1, 2, 3]
     net = Net(z)
-    assert net(x, y) == x
+    assert np.all(net(x, y).asnumpy() == x.asnumpy())
 
 
 def test_list_append():
@@ -114,7 +119,7 @@ def test_list_append():
     y = Tensor(np.zeros([3, 4, 5], np.int32))
     z = [1, 2, 3]
     net = Net(z)
-    assert net(x, y) == y
+    assert np.all(net(x, y).asnumpy() == y.asnumpy())
 
 
 def test_class_member_list_append():
@@ -137,9 +142,8 @@ def test_class_member_list_append():
     y = Tensor(np.zeros([3, 4, 5], np.int32))
     z = [[1, 2], 3]
     net = Net(z)
-    with pytest.raises(TypeError) as ex:
+    with pytest.raises(TypeError):
         net(x, y)
-    assert "'self.z' should be a Parameter, but got '[[1, 2], 3]' with type 'list'." in str(ex.value)
 
 
 def test_class_member_not_defined():
@@ -154,9 +158,11 @@ def test_class_member_not_defined():
 
     z = [[1, 2], 3]
     net = Net(z)
+    x = Tensor(np.ones([6, 8, 10], np.int32))
+    y = Tensor(np.zeros([3, 4, 5], np.int32))
     with pytest.raises(TypeError) as ex:
-        net()
-    assert "'self.x' was not defined in the class '__init__' function." in str(ex.value)
+        net(x, y)
+    assert "'self.x' should be initialized as a 'Parameter' in the '__init__' function" in str(ex.value)
 
 
 def test_change_list_element():
@@ -173,13 +179,12 @@ def test_change_list_element():
     y = Tensor(np.zeros([3, 4, 5], np.int32))
     z = [[1, 2], 3]
     net = Net(z)
-    with pytest.raises(TypeError) as ex:
+    with pytest.raises(TypeError):
         net(x, y)
-    assert "'self.z' should be a Parameter, but got '[[1, 2], 3]' with type 'list'." in str(ex.value)
 
 
 class ListOperate(nn.Cell):
-    def __init__(self,):
+    def __init__(self):
         super(ListOperate, self).__init__()
 
     def construct(self, t, l):
@@ -199,7 +204,7 @@ class ListOperate(nn.Cell):
 
 
 class InListNet(nn.Cell):
-    def __init__(self,):
+    def __init__(self):
         super(InListNet, self).__init__()
         self.list_ = [1, 2, 3, 4, 5, "ok"]
 
@@ -250,6 +255,34 @@ class AxisListDefaultNet(nn.Cell):
         return self.reduce_sum(x)
 
 
+class TensorInList(nn.Cell):
+    def __init__(self):
+        super(TensorInList, self).__init__()
+        self.t1 = Tensor(1, mstype.float32)
+        self.t2 = Tensor(2, mstype.float32)
+
+    def construct(self, x):
+        ret = x
+        list_ = [1, [2, 3], "str", self.t1, self.t2, x]
+        if x in list_:
+            ret = x + x
+        return ret
+
+
+class TensorNotInList(nn.Cell):
+    def __init__(self):
+        super(TensorNotInList, self).__init__()
+        self.t1 = Tensor(1, mstype.float32)
+        self.t2 = Tensor(2, mstype.float32)
+
+    def construct(self, x):
+        ret = x
+        list_ = [self.t2, x]
+        if self.t1 not in list_:
+            ret = x + x
+        return ret
+
+
 test_case_ops = [
     ('ListOperate', {
         'block': ListOperate(),
@@ -267,6 +300,12 @@ test_case_ops = [
     ('InList', {
         'block': InListNet(),
         'desc_inputs': [Tensor(np.ones([6, 8, 10], np.int32))]}),
+    ('TensorInList', {
+        'block': TensorInList(),
+        'desc_inputs': [Tensor(np.ones([6, 8, 10], np.int32))]}),
+    ('TensorNotInList', {
+        'block': TensorNotInList(),
+        'desc_inputs': [Tensor(np.ones([6, 8, 10], np.int32))]}),
 ]
 
 test_case_lists = [test_case_ops]
@@ -282,3 +321,26 @@ test_exec_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 def test_exec():
     context.set_context(mode=context.GRAPH_MODE)
     return test_exec_case
+
+
+def test_grad_make_list():
+    class MyWhileNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+
+        def construct(self, idx, x):
+            return x[idx, :, :]
+
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+
+        def construct(self, *inputs):
+            return grad_all(self.net)(*inputs)
+
+    while_net = MyWhileNet()
+    net = GradNet(while_net)
+    idx = Tensor(np.array(0), dtype=ms.int32)
+    x = Tensor(np.random.randn(2, 2, 2).astype(np.float32), dtype=ms.float32)
+    net(idx, x)

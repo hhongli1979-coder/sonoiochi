@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 import pytest
 import numpy as np
 import mindspore.dataset as ds
+
 
 # generates 1 column [0], [0, 1], ..., [0, ..., n-1]
 def generate_sequential(n):
@@ -35,7 +36,17 @@ def generate_2_columns(n):
         yield (np.array([i]), np.array([j for j in range(i + 1)]))
 
 
+def generate_3_columns(n):
+    for i in range(n):
+        yield (np.array([i]), np.array([i + 1]), np.array([j for j in range(i + 1)]))
+
+
 def test_bucket_batch_invalid_input():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with invalid inputs
+    Expectation: Correct error is raised as expected
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential_same_shape(10)), ["col1"])
 
     column_names = ["col1"]
@@ -44,6 +55,7 @@ def test_bucket_batch_invalid_input():
     bucket_boundaries = [1, 2, 3]
     empty_bucket_boundaries = []
     invalid_bucket_boundaries = ["1", "2", "3"]
+    zero_start_bucket_boundaries = [0, 2, 3]
     negative_bucket_boundaries = [1, 2, -3]
     decreasing_bucket_boundaries = [3, 2, 1]
     non_increasing_bucket_boundaries = [1, 2, 2]
@@ -53,9 +65,12 @@ def test_bucket_batch_invalid_input():
     negative_bucket_batch_sizes = [1, 2, 3, -4]
     zero_bucket_batch_sizes = [0, 1, 2, 3]
 
+    invalid_type_pad_to_bucket_boundary = ""
+    invalid_type_drop_remainder = ""
+
     with pytest.raises(TypeError) as info:
         _ = dataset.bucket_batch_by_length(invalid_column_names, bucket_boundaries, bucket_batch_sizes)
-    assert "column_names should be a list of str" in str(info.value)
+    assert "Argument column_names[0] with value 1 is not of type [<class 'str'>]" in str(info.value)
 
     with pytest.raises(ValueError) as info:
         _ = dataset.bucket_batch_by_length(column_names, empty_bucket_boundaries, bucket_batch_sizes)
@@ -66,8 +81,12 @@ def test_bucket_batch_invalid_input():
     assert "bucket_boundaries should be a list of int" in str(info.value)
 
     with pytest.raises(ValueError) as info:
+        _ = dataset.bucket_batch_by_length(column_names, zero_start_bucket_boundaries, bucket_batch_sizes)
+    assert "bucket_boundaries must only contain positive numbers." in str(info.value)
+
+    with pytest.raises(ValueError) as info:
         _ = dataset.bucket_batch_by_length(column_names, negative_bucket_boundaries, bucket_batch_sizes)
-    assert "bucket_boundaries cannot contain any negative numbers" in str(info.value)
+    assert "bucket_boundaries must only contain positive numbers." in str(info.value)
 
     with pytest.raises(ValueError) as info:
         _ = dataset.bucket_batch_by_length(column_names, decreasing_bucket_boundaries, bucket_batch_sizes)
@@ -93,8 +112,23 @@ def test_bucket_batch_invalid_input():
         _ = dataset.bucket_batch_by_length(column_names, bucket_boundaries, bucket_boundaries)
     assert "bucket_batch_sizes must contain one element more than bucket_boundaries" in str(info.value)
 
+    with pytest.raises(TypeError) as info:
+        _ = dataset.bucket_batch_by_length(column_names, bucket_boundaries, bucket_batch_sizes,
+                                           None, None, invalid_type_pad_to_bucket_boundary)
+    assert "Argument pad_to_bucket_boundary with value \"\" is not of type [<class \'bool\'>]" in str(info.value)
+
+    with pytest.raises(TypeError) as info:
+        _ = dataset.bucket_batch_by_length(column_names, bucket_boundaries, bucket_batch_sizes,
+                                           None, None, False, invalid_type_drop_remainder)
+    assert "Argument drop_remainder with value \"\" is not of type [<class 'bool'>]" in str(info.value)
+
 
 def test_bucket_batch_multi_bucket_no_padding():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with multi buckets but without padding
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential_same_shape(10)), ["col1"])
 
     column_names = ["col1"]
@@ -111,13 +145,51 @@ def test_bucket_batch_multi_bucket_no_padding():
                        [[1], [5], [9]]]
 
     output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
+        output.append(data["col1"].tolist())
+
+    assert output == expected_output
+
+
+def test_bucket_batch_multi_bucket_no_padding_repeat():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with multi buckets but without padding, followed by repeat op
+    Expectation: Output is equal to the expected output
+    """
+    dataset = ds.GeneratorDataset((lambda: generate_sequential_same_shape(10)), ["col1"])
+
+    column_names = ["col1"]
+    bucket_boundaries = [1, 2, 3]
+    bucket_batch_sizes = [3, 3, 2, 2]
+    element_length_function = (lambda x: x[0] % 4)
+
+    dataset = dataset.bucket_batch_by_length(column_names, bucket_boundaries,
+                                             bucket_batch_sizes, element_length_function)
+    dataset = dataset.repeat(2)
+
+    expected_output = [[[2], [6]],
+                       [[3], [7]],
+                       [[0], [4], [8]],
+                       [[1], [5], [9]],
+                       [[2], [6]],
+                       [[3], [7]],
+                       [[0], [4], [8]],
+                       [[1], [5], [9]]]
+
+    output = []
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         output.append(data["col1"].tolist())
 
     assert output == expected_output
 
 
 def test_bucket_batch_multi_bucket_with_padding():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with multi buckets and padding
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential(10)), ["col1"])
 
     column_names = ["col1"]
@@ -142,13 +214,18 @@ def test_bucket_batch_multi_bucket_with_padding():
                         [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]]]
 
     output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         output.append(data["col1"].tolist())
 
     assert output == expected_output
 
 
 def test_bucket_batch_single_bucket_no_padding():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with single bucket but without padding
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential_same_shape(10)), ["col1"])
 
     column_names = ["col1"]
@@ -163,13 +240,18 @@ def test_bucket_batch_single_bucket_no_padding():
                        [[5], [6], [7], [8], [9]]]
 
     output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         output.append(data["col1"].tolist())
 
     assert output == expected_output
 
 
 def test_bucket_batch_single_bucket_with_padding():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with single bucket and padding
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential(9)), ["col1"])
 
     column_names = ["col1"]
@@ -193,13 +275,18 @@ def test_bucket_batch_single_bucket_with_padding():
                         [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0]]]
 
     output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         output.append(data["col1"].tolist())
 
     assert output == expected_output
 
 
 def test_bucket_batch_pad_to_bucket_boundary():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with pad_to_bucket_boundary
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential(9)), ["col1"])
 
     column_names = ["col1"]
@@ -224,13 +311,18 @@ def test_bucket_batch_pad_to_bucket_boundary():
                         [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0]]]
 
     output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         output.append(data["col1"].tolist())
 
     assert output == expected_output
 
 
 def test_bucket_batch_default_pad():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with default pad
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential(15)), ["col1"])
 
     column_names = ["col1"]
@@ -259,15 +351,19 @@ def test_bucket_batch_default_pad():
                         [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0],
                         [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]]]
 
-
     output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         output.append(data["col1"].tolist())
 
     assert output == expected_output
 
 
 def test_bucket_batch_drop_remainder():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with drop_remainder
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential_same_shape(27)), ["col1"])
 
     column_names = ["col1"]
@@ -292,13 +388,18 @@ def test_bucket_batch_drop_remainder():
                        [[19], [22], [25]]]
 
     output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         output.append(data["col1"].tolist())
 
     assert output == expected_output
 
 
 def test_bucket_batch_default_length_function():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with default element_length_function
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_sequential(9)), ["col1"])
 
     column_names = ["col1"]
@@ -322,13 +423,18 @@ def test_bucket_batch_default_length_function():
                         [0, 1, 2, 3, 4, 5, 6, 7, 8]]]
 
     output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         output.append(data["col1"].tolist())
 
     assert output == expected_output
 
 
 def test_bucket_batch_multi_column():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with multi columns
+    Expectation: Output is equal to the expected output
+    """
     dataset = ds.GeneratorDataset((lambda: generate_2_columns(10)), ["same_shape", "variable_shape"])
 
     column_names = ["same_shape"]
@@ -357,7 +463,7 @@ def test_bucket_batch_multi_column():
 
     same_shape_output = []
     variable_shape_output = []
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         same_shape_output.append(data["same_shape"].tolist())
         variable_shape_output.append(data["variable_shape"].tolist())
 
@@ -365,9 +471,105 @@ def test_bucket_batch_multi_column():
     assert variable_shape_output == variable_shape_expected_output
 
 
+def test_bucket_batch_three_columns():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with three columns
+    Expectation: Output is equal to the expected output
+    """
+    dataset = ds.GeneratorDataset((lambda: generate_3_columns(10)), ["same_shape", "same_shape2", "variable_shape"])
+
+    column_names = ["same_shape2"]
+    bucket_boundaries = [6, 12]
+    bucket_batch_sizes = [5, 5, 1]
+    element_length_function = (lambda x: x[0] % 3)
+    pad_info = {}
+
+    dataset = dataset.bucket_batch_by_length(column_names, bucket_boundaries,
+                                             bucket_batch_sizes, element_length_function,
+                                             pad_info)
+
+    same_shape_expected_output = [[[0], [1], [2], [3], [4]],
+                                  [[5], [6], [7], [8], [9]]]
+    same_shape2_expected_output = [[[1], [2], [3], [4], [5]],
+                                   [[6], [7], [8], [9], [10]]]
+    variable_shape_expected_output = [[[0, 0, 0, 0, 0],
+                                       [0, 1, 0, 0, 0],
+                                       [0, 1, 2, 0, 0],
+                                       [0, 1, 2, 3, 0],
+                                       [0, 1, 2, 3, 4]],
+                                      [[0, 1, 2, 3, 4, 5, 0, 0, 0, 0],
+                                       [0, 1, 2, 3, 4, 5, 6, 0, 0, 0],
+                                       [0, 1, 2, 3, 4, 5, 6, 7, 0, 0],
+                                       [0, 1, 2, 3, 4, 5, 6, 7, 8, 0],
+                                       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]]]
+
+    same_shape_output = []
+    same_shape2_output = []
+    variable_shape_output = []
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
+        same_shape_output.append(data["same_shape"].tolist())
+        same_shape2_output.append(data["same_shape2"].tolist())
+        variable_shape_output.append(data["variable_shape"].tolist())
+
+    assert same_shape_output == same_shape_expected_output
+    assert same_shape2_output == same_shape2_expected_output
+    assert variable_shape_output == variable_shape_expected_output
+
+
+def test_bucket_batch_get_dataset_size():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op followed by get_dataset_size op
+    Expectation: Output is equal to the expected output
+    """
+    dataset = ds.GeneratorDataset((lambda: generate_sequential_same_shape(10)), ["col1"])
+
+    column_names = ["col1"]
+    bucket_boundaries = [1, 2, 3]
+    bucket_batch_sizes = [3, 3, 2, 2]
+    element_length_function = (lambda x: x[0] % 4)
+
+    dataset = dataset.bucket_batch_by_length(column_names, bucket_boundaries,
+                                             bucket_batch_sizes, element_length_function)
+
+    data_size = dataset.get_dataset_size()
+
+    num_rows = 0
+    for _ in dataset.create_dict_iterator(num_epochs=1):
+        num_rows += 1
+
+    assert data_size == num_rows
+
+
+def test_bucket_batch_invalid_column():
+    """
+    Feature: bucket_batch_by_length op
+    Description: Test bucket_batch_by_length op with invalid column
+    Expectation: Error is raised as expected
+    """
+    dataset = ds.GeneratorDataset((lambda: generate_sequential_same_shape(10)), ["col1"])
+
+    column_names = ["invalid_column"]
+    bucket_boundaries = [1, 2, 3]
+    bucket_batch_sizes = [3, 3, 2, 2]
+    element_length_function = (lambda x: x[0] % 4)
+
+    dataset = dataset.bucket_batch_by_length(column_names, bucket_boundaries,
+                                             bucket_batch_sizes, element_length_function)
+
+    with pytest.raises(RuntimeError) as info:
+        num_rows = 0
+        for _ in dataset.create_dict_iterator(num_epochs=1):
+            num_rows += 1
+
+        assert "BucketBatchByLength: Couldn't find the specified column in the dataset" in str(info.value)
+
+
 if __name__ == '__main__':
     test_bucket_batch_invalid_input()
     test_bucket_batch_multi_bucket_no_padding()
+    test_bucket_batch_multi_bucket_no_padding_repeat()
     test_bucket_batch_multi_bucket_with_padding()
     test_bucket_batch_single_bucket_no_padding()
     test_bucket_batch_single_bucket_with_padding()
@@ -376,3 +578,6 @@ if __name__ == '__main__':
     test_bucket_batch_drop_remainder()
     test_bucket_batch_default_length_function()
     test_bucket_batch_multi_column()
+    test_bucket_batch_three_columns()
+    test_bucket_batch_get_dataset_size()
+    test_bucket_batch_invalid_column()

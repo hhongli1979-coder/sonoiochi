@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,108 +13,104 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "debug/debugger/proto_exporter.h"
 
 #include <fstream>
 #include <map>
 #include <memory>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <algorithm>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
+#include "include/common/debug/anf_dump_utils.h"
+#include "debug/data_dump/dump_utils.h"
+#include "include/common/debug/common.h"
 #include "debug/debugger/debugger.h"
+#include "debug/data_dump/dump_json_parser.h"
 #include "proto/debug_graph.pb.h"
-#include "utils/graph_utils.h"
+#include "ir/graph_utils.h"
 #include "utils/symbolic.h"
+#include "utils/trace_base.h"
+#include "debug/data_dump/e2e_dump.h"
+#include "mindspore/core/utils/file_utils.h"
 
 namespace mindspore {
-class DebuggerProtoExporter {
- public:
-  DebuggerProtoExporter() {}
-  ~DebuggerProtoExporter() {}
 
-  std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph);
-  debugger::ModelProto GetFuncGraphProto(const FuncGraphPtr &func_graph);
+using TypeInfoToProtoTypeMap = std::vector<std::pair<uint32_t, debugger::DataType>>;
 
- private:
-  void InitModelInfo();
-  void GetOpNodeTypeAndAttrs(const FuncGraphPtr &func_graph, const AnfNodePtr &node, debugger::NodeProto *node_proto);
-  std::string GetOpNodeInputId(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                               const std::map<AnfNodePtr, size_t> &apply_map,
-                               std::map<AnfNodePtr, size_t> *const_map_ptr);
-  void SetValueToProto(const ValuePtr &attr_value, debugger::ValueProto *value_proto);
-  void SetScalarToProto(const ScalarPtr &val, debugger::ValueProto *value_proto);
-  void SetSequenceToProto(const ValueSequeuePtr &val, debugger::ValueProto *value_proto);
-  void SetDictionaryToProto(const ValueDictionaryPtr &val, debugger::ValueProto *value_proto);
-  void SetNodeOutputType(const AnfNodePtr &node, debugger::TypeProto *type_proto);
-  void SetNodeOutputType(const TypePtr &node, const BaseShapePtr &shape, debugger::TypeProto *type_proto);
+void SetOutputType(const TypePtr &node, const BaseShapePtr &shape, debugger::TypeProto *type_proto);
 
-  void ExportFuncGraph(const FuncGraphPtr &func_graph, debugger::GraphProto *graph_proto);
-  void ExportParameters(const FuncGraphPtr &func_graph, debugger::GraphProto *graph_proto);
-  void ExportCNodes(const FuncGraphPtr &func_graph, debugger::GraphProto *graph_proto,
-                    std::map<AnfNodePtr, size_t> *const_map_ptr);
-  void ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *apply_map_ptr,
-                   std::map<AnfNodePtr, size_t> *const_map_ptr, debugger::GraphProto *graph_proto);
-  void ExportFuncGraphOutput(const FuncGraphPtr &func_graph, const CNodePtr &ret_node,
-                             const std::map<AnfNodePtr, size_t> &apply_map, std::map<AnfNodePtr, size_t> *const_map_ptr,
-                             debugger::GraphProto *graph_proto);
-  void ExportValueNodes(const std::map<AnfNodePtr, size_t> &const_map, debugger::GraphProto *graph_proto);
+void CheckIfValidType(const TypePtr &type, debugger::TypeProto *const type_proto) {
+  if (!(type->isa<Number>() || type->isa<TensorType>() || type->isa<Tuple>() || type->isa<TypeType>() ||
+        type->isa<List>() || type->isa<TypeAnything>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
+        type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<SymbolicKeyType>() ||
+        type->isa<UMonadType>() || type->isa<IOMonadType>())) {
+    MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
+  }
+  if (type->isa<Number>()) {
+    type_proto->set_data_type(GetDebuggerNumberDataType(type));
+  }
+}
 
-  static std::string GetConstNodeId(size_t idx) { return std::string("cst") + std::to_string(idx); }
+void SetTensorTypeProto(const TypePtr &type, const BaseShapePtr &shape, debugger::TypeProto *type_proto) {
+  TypePtr elem_type = dyn_cast<TensorType>(type)->element();
+  type_proto->mutable_tensor_type()->set_elem_type(GetDebuggerNumberDataType(elem_type));
+  if (shape != nullptr && shape->isa<abstract::Shape>()) {
+    abstract::ShapePtr shape_info = dyn_cast<abstract::Shape>(shape);
+    for (const auto &elem : shape_info->shape()) {
+      type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
+    }
+  }
+}
 
-  debugger::ModelProto model_;
-};
+void SetTupleTypeProto(const TypePtr &type, debugger::TypeProto *type_proto) {
+  TuplePtr tuple_type = dyn_cast<Tuple>(type);
+  for (const auto &elem_type : tuple_type->elements()) {
+    SetOutputType(elem_type, nullptr, type_proto->mutable_sequence_type()->add_elem_types());
+  }
+}
 
-void DebuggerProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &shape,
-                                              debugger::TypeProto *type_proto) {
+void SetListTypeProto(const TypePtr &type, debugger::TypeProto *type_proto) {
+  ListPtr list_type = dyn_cast<List>(type);
+  for (const auto &elem_type : list_type->elements()) {
+    SetOutputType(elem_type, nullptr, type_proto->mutable_sequence_type()->add_elem_types());
+  }
+}
+
+static TypeInfoToProtoTypeMap type_info_to_proto_type = {
+  {TensorType::kTypeId, debugger::DT_TENSOR},     {Tuple::kTypeId, debugger::DT_TUPLE},
+  {TypeType::kTypeId, debugger::DT_TYPE},         {List::kTypeId, debugger::DT_LIST},
+  {TypeAnything::kTypeId, debugger::DT_ANYTHING}, {RefKeyType::kTypeId, debugger::DT_REFKEY},
+  {RefType::kTypeId, debugger::DT_REF},           {Function::kTypeId, debugger::DT_GRAPH},
+  {TypeNone::kTypeId, debugger::DT_NONE},         {String::kTypeId, debugger::DT_STRING},
+  {UMonadType::kTypeId, debugger::DT_UMONAD},     {IOMonadType::kTypeId, debugger::DT_IOMONAD}};
+
+void SetOutputType(const TypePtr &type, const BaseShapePtr &shape, debugger::TypeProto *type_proto) {
   if (type_proto == nullptr) {
     return;
   }
-
   if (type == nullptr) {
     type_proto->set_data_type(debugger::DT_UNDEFINED);
-  } else if (type->isa<Number>()) {
-    type_proto->set_data_type(GetDebuggerNumberDataType(type));
-  } else if (type->isa<TensorType>()) {
-    TypePtr elem_type = dyn_cast<TensorType>(type)->element();
-    type_proto->mutable_tensor_type()->set_elem_type(GetDebuggerNumberDataType(elem_type));
-    type_proto->set_data_type(debugger::DT_TENSOR);
-    if (shape != nullptr && shape->isa<abstract::Shape>()) {
-      abstract::ShapePtr shape_info = dyn_cast<abstract::Shape>(shape);
-      for (const auto &elem : shape_info->shape()) {
-        type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
-      }
+    return;
+  }
+  CheckIfValidType(type, type_proto);
+  for (auto &it : type_info_to_proto_type) {
+    if (type->IsFromTypeId(it.first)) {
+      type_proto->set_data_type(it.second);
+      break;
     }
-  } else if (type->isa<Tuple>()) {
-    TuplePtr tuple_type = dyn_cast<Tuple>(type);
-    type_proto->set_data_type(debugger::DT_TUPLE);
-    for (const auto &elem_type : tuple_type->elements()) {
-      SetNodeOutputType(elem_type, nullptr, type_proto->mutable_sequence_type()->add_elem_types());
-    }
-  } else if (type->isa<TypeType>()) {
-    type_proto->set_data_type(debugger::DT_TYPE);
-  } else if (type->isa<List>()) {
-    ListPtr list_type = dyn_cast<List>(type);
-    type_proto->set_data_type(debugger::DT_LIST);
-    for (const auto &elem_type : list_type->elements()) {
-      SetNodeOutputType(elem_type, nullptr, type_proto->mutable_sequence_type()->add_elem_types());
-    }
-  } else if (type->isa<TypeAnything>()) {
-    type_proto->set_data_type(debugger::DT_ANYTHING);
-  } else if (type->isa<RefKeyType>()) {
-    type_proto->set_data_type(debugger::DT_REFKEY);
-  } else if (type->isa<RefType>()) {
-    type_proto->set_data_type(debugger::DT_REF);
-  } else if (type->isa<Function>()) {
-    type_proto->set_data_type(debugger::DT_GRAPH);
-  } else if (type->isa<TypeNone>()) {
-    type_proto->set_data_type(debugger::DT_NONE);
-  } else if (type->isa<String>()) {
-    type_proto->set_data_type(debugger::DT_STRING);
-  } else if (type->isa<SymbolicKeyType>()) {
-    // Do Nothing.
-  } else {
-    MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
+  }
+  if (type->isa<TensorType>()) {
+    SetTensorTypeProto(type, shape, type_proto);
+    return;
+  }
+  if (type->isa<Tuple>()) {
+    SetTupleTypeProto(type, type_proto);
+    return;
+  }
+  if (type->isa<List>()) {
+    SetListTypeProto(type, type_proto);
   }
 }
 
@@ -122,7 +118,7 @@ void DebuggerProtoExporter::SetNodeOutputType(const AnfNodePtr &node, debugger::
   if (node == nullptr || type_proto == nullptr) {
     return;
   }
-  SetNodeOutputType(node->Type(), node->Shape(), type_proto);
+  SetOutputType(node->Type(), node->Shape(), type_proto);
 }
 
 void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::ValueProto *value_proto) {
@@ -145,8 +141,8 @@ void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::Value
   } else if (val->isa<Float>()) {
     value_proto->set_dtype(debugger::DT_TYPE);
     value_proto->mutable_type_val()->set_data_type(debugger::DT_BASE_FLOAT);
-  } else if (val->isa<ValueSequeue>()) {
-    SetSequenceToProto(dyn_cast<ValueSequeue>(val), value_proto);
+  } else if (val->isa<ValueSequence>()) {
+    SetSequenceToProto(dyn_cast<ValueSequence>(val), value_proto);
   } else if (val->isa<None>()) {
     value_proto->set_dtype(debugger::DT_NONE);
     value_proto->set_str_val("None");
@@ -174,7 +170,7 @@ void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::Value
     TypePtr elem_type = dyn_cast<TensorType>(val)->element();
     type_proto->mutable_tensor_type()->set_elem_type(GetDebuggerNumberDataType(elem_type));
   } else {
-    MS_LOG(WARNING) << "Unsupported type " << val->type_name();
+    MS_LOG(INFO) << "Unsupported type " << val->type_name();
   }
 }
 
@@ -232,7 +228,7 @@ void DebuggerProtoExporter::SetScalarToProto(const ScalarPtr &val, debugger::Val
   }
 }
 
-void DebuggerProtoExporter::SetSequenceToProto(const ValueSequeuePtr &val, debugger::ValueProto *value_proto) {
+void DebuggerProtoExporter::SetSequenceToProto(const ValueSequencePtr &val, debugger::ValueProto *value_proto) {
   if (val == nullptr || value_proto == nullptr) {
     return;
   }
@@ -321,14 +317,15 @@ std::string DebuggerProtoExporter::GetOpNodeInputId(const FuncGraphPtr &, const 
   MS_LOG(EXCEPTION) << "Unknown node type. node is '" << node->ToString() << "'";
 }
 
-std::string DebuggerProtoExporter::GetFuncGraphProtoString(const FuncGraphPtr &func_graph) {
+std::string DebuggerProtoExporter::GetFuncGraphProtoString(const FuncGraphPtr &func_graph,
+                                                           LocDebugDumpMode dump_location) {
   if (func_graph == nullptr) {
     return "";
   }
 
   InitModelInfo();
   debugger::GraphProto *graph_proto = model_.mutable_graph();
-  ExportFuncGraph(func_graph, graph_proto);
+  ExportFuncGraph(func_graph, graph_proto, dump_location);
   return model_.SerializeAsString();
 }
 
@@ -343,7 +340,8 @@ debugger::ModelProto DebuggerProtoExporter::GetFuncGraphProto(const FuncGraphPtr
   return model_;
 }
 
-void DebuggerProtoExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, debugger::GraphProto *graph_proto) {
+void DebuggerProtoExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, debugger::GraphProto *const graph_proto,
+                                            LocDebugDumpMode dump_location) {
   if (func_graph == nullptr || graph_proto == nullptr) {
     return;
   }
@@ -354,9 +352,19 @@ void DebuggerProtoExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, debu
   // set graph name
   graph_proto->set_name(func_graph->ToString());
 
+  MS_LOG(INFO) << "graph names: " << func_graph->ToString();
+
+  // cast FuncGraph to KernelGraph to access root_graph_id()
+  uint32_t root_graph_id = static_cast<session::KernelGraph *>(func_graph.get())->root_graph_id();
+
+  MS_LOG(INFO) << "root graph id: " << root_graph_id;
+
+  // set root graph id
+  graph_proto->set_root_name(std::to_string(root_graph_id));
+
   ExportParameters(func_graph, graph_proto);
 
-  ExportCNodes(func_graph, graph_proto, &const_map);
+  ExportCNodes(func_graph, graph_proto, &const_map, dump_location);
 
   ExportValueNodes(const_map, graph_proto);
 }
@@ -377,13 +385,13 @@ void DebuggerProtoExporter::ExportParameters(const FuncGraphPtr &func_graph, deb
 
     const ParameterPtr param_ptr = dyn_cast<Parameter>(param);
     if (param_ptr == nullptr) {
-      MS_LOG(EXCEPTION) << "Parameter '" << param->ToString() << "' could not cast to parameter.";
+      MS_LOG(INFO) << "Parameter '" << param->ToString() << "' could not cast to parameter.";
     }
   }
 }
 
-void DebuggerProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, debugger::GraphProto *graph_proto,
-                                         std::map<AnfNodePtr, size_t> *const_map_ptr) {
+void DebuggerProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, debugger::GraphProto *const graph_proto,
+                                         std::map<AnfNodePtr, size_t> *const_map_ptr, LocDebugDumpMode dump_location) {
   if (func_graph == nullptr || graph_proto == nullptr || const_map_ptr == nullptr) {
     return;
   }
@@ -397,7 +405,7 @@ void DebuggerProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, debugge
     }
     auto cnode = node->cast<CNodePtr>();
     if (cnode != func_graph->get_return()) {
-      ExportCNode(func_graph, cnode, &apply_map, const_map_ptr, graph_proto);
+      ExportCNode(func_graph, cnode, &apply_map, const_map_ptr, graph_proto, dump_location);
     } else {
       ExportFuncGraphOutput(func_graph, cnode, apply_map, const_map_ptr, graph_proto);
     }
@@ -407,7 +415,7 @@ void DebuggerProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, debugge
 void DebuggerProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                         std::map<AnfNodePtr, size_t> *apply_map_ptr,
                                         std::map<AnfNodePtr, size_t> *const_map_ptr,
-                                        debugger::GraphProto *graph_proto) {
+                                        debugger::GraphProto *const graph_proto, LocDebugDumpMode dump_location) {
   if (func_graph == nullptr || node == nullptr || apply_map_ptr == nullptr || const_map_ptr == nullptr ||
       graph_proto == nullptr) {
     return;
@@ -431,9 +439,18 @@ void DebuggerProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CN
     node_proto->set_name(std::to_string(apply_idx));
     node_proto->set_scope(node->scope()->name());
 
-    // add debug_name for debugger
-    node_proto->set_debug_name(node->fullname_with_scope());
-
+    // add full_name for debugger
+    std::string full_name = GetKernelNodeName(node);
+    node_proto->set_full_name(full_name);
+    MS_LOG(INFO) << "full_name: " << full_name;
+    if (dump_location == kDebugWholeStack) {
+      std::ostringstream buffer;
+      auto traces = mindspore::trace::GetSourceLineList(node);
+      for (auto &trace : traces) {
+        buffer << "      # " << trace;
+      }
+      node_proto->set_source_address(buffer.str());
+    }
     // process OP inputs
     for (size_t i = 1; i < inputs.size(); ++i) {
       debugger::InputProto *input_proto = node_proto->add_input();
@@ -486,16 +503,19 @@ void DebuggerProtoExporter::ExportValueNodes(const std::map<AnfNodePtr, size_t> 
     debugger::NamedValueProto *named_value = graph_proto->add_const_vals();
     MS_EXCEPTION_IF_NULL(named_value);
     named_value->set_key(GetConstNodeId(item.second));
+
+    // cst full name: Default--data-x
+    std::string node_name = GetKernelNodeName(item.first);
+    GetFileKernelName(NOT_NULL(&node_name));
+    named_value->set_full_name(node_name);
+    if (GetValueNode(item.first)->isa<tensor::Tensor>()) {
+      continue;
+    }
     SetValueToProto(GetValueNode(item.first), named_value->mutable_value());
   }
 }
 
-void DebuggerProtoExporter::InitModelInfo() { model_.set_ir_version(debugger::IR_VERSION); }
-
-std::string GetDebuggerFuncGraphProtoString(const FuncGraphPtr &func_graph) {
-  DebuggerProtoExporter exporter;
-  return exporter.GetFuncGraphProtoString(func_graph);
-}
+void DebuggerProtoExporter::InitModelInfo() { model_.set_ir_version(static_cast<int64_t>(debugger::IR_VERSION)); }
 
 debugger::ModelProto GetDebuggerFuncGraphProto(const FuncGraphPtr &func_graph) {
   DebuggerProtoExporter exporter;
@@ -539,4 +559,59 @@ debugger::DataType GetDebuggerNumberDataType(const TypePtr &type) {
   }
 }
 
+#ifdef ENABLE_DUMP_IR
+void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &suffix, const std::string &target_dir,
+                            LocDebugDumpMode dump_location) {
+  DebuggerProtoExporter exporter;
+  std::string graph_proto = exporter.GetFuncGraphProtoString(func_graph, dump_location);
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Func graph is nullptr";
+    return;
+  }
+  std::string file_path = target_dir + "/" + "ms_output_" + suffix + ".pb";
+  auto realpath = Common::CreatePrefixPath(file_path);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << file_path;
+    return;
+  }
+  ChangeFileMode(realpath.value(), S_IWUSR);
+
+  // write to pb file
+  std::ofstream ofs(realpath.value());
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+    return;
+  }
+  ofs << graph_proto;
+  ofs.close();
+  // set file mode to read only by user
+  ChangeFileMode(file_path, S_IRUSR);
+}
+
+void DumpConstantInfo(const KernelGraphPtr &graph, const std::string &target_dir) {
+  // Dump constant to npy file
+  MS_LOG(INFO) << "Start e2e dump Const values";
+  E2eDump::DumpConstantData(graph.get(), target_dir);
+}
+#else
+void DumpIRProtoWithSrcInfo(const FuncGraphPtr &, const std::string &, const std::string &, LocDebugDumpMode) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The functionality of dumping function graph IR in protobuf format is disabled,"
+                  << "because ENABLE_DEBUGGER option is off"
+                  << "please recompile source to enable it. See help of building script.";
+}
+void DumpConstantInfo(const KernelGraphPtr &, const std::string &) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The functionality of dumping function graph constant is disabled, "
+                  << "please recompile source to enable it. See help of building script.";
+}
+#endif
 }  // namespace mindspore

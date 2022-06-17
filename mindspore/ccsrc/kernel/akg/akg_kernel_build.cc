@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,611 +13,654 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "kernel/akg/akg_kernel_build.h"
-#include <Python.h>
-#include <sys/types.h>
-#include <signal.h>
+
+#include <sys/shm.h>
+#include <fcntl.h>
 #include <unistd.h>
-#include <dirent.h>
-#include <cctype>
-#include <cstdint>
-#include <memory>
-#include <map>
-#include <utility>
+
+#include <chrono>
 #include <algorithm>
-#include <functional>
-#include <sstream>
-#include <iterator>
-#include <numeric>
+#include <map>
+#include <memory>
+#include <string>
 #include <unordered_set>
-#include "common/utils.h"
-#include "utils/convert_utils.h"
-#include "utils/any.h"
-#include "utils/utils.h"
-#include "session/anf_runtime_algorithm.h"
-#include "kernel/akg/akg_kernel_attrs_process.h"
+#include <utility>
+#include <vector>
+#include <iostream>
+#include "ir/dtype.h"
+#include "ir/func_graph.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
+#include "kernel/common_utils.h"
+#include "kernel/akg/akg_kernel_json_generator.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
-constexpr int ME_MAX_KERNEL_NAME_LENGTH = 200;
-constexpr int32_t ARGS_SIZE = 1;
-constexpr auto kCompileWithJsonFunc = "compilewithjson";
+constexpr int32_t MAX_ERROR_LEN = 1024;
+constexpr int32_t PROCESS_NUM = 16;
+constexpr int32_t TIME_OUT = 300;
+constexpr auto kLogLevel = "log_level";
 
-// json key
-constexpr auto kOpDesc = "op_desc";
-constexpr auto kInputDesc = "input_desc";
-constexpr auto kShape = "shape";
-constexpr auto kDataType = "data_type";
-constexpr auto kOutputDesc = "output_desc";
-constexpr auto kName = "name";
-constexpr auto kTensorName = "tensor_name";
-constexpr auto kValue = "value";
-constexpr auto KDynInputSizes = "dyn_input_sizes";
-constexpr auto KInputNames = "input_names";
-constexpr auto KInput = "input";
-constexpr auto KDtype = "dtype";
-namespace {
-template <typename T>
-std::string Vector2Str(const std::vector<T> &inputs) {
-  if (!inputs.empty()) {
-    std::ostringstream oss;
-    (void)std::copy(inputs.begin(), inputs.end() - 1, std::ostream_iterator<T>(oss, ", "));
-    oss << inputs.back();
-    return oss.str();
-  }
-  return "";
-}
-}  // namespace
+#define ACQUIRE_LOCK LockMng lock(fd_, __func__, __LINE__)
 
-std::string AkgKernelBuild::PyObjectToStr(PyObject *const PyObj) {
-  char *pChar = nullptr;
-  std::string str_res;
-  if (PyObj == nullptr) {
-    MS_LOG(ERROR) << "Input parameter is nullptr.";
-    return str_res;
+inline std::string GetErrorInfo() {
+  char buf[MAX_ERROR_LEN + 1] = {0};
+  auto ret = strerror_r(errno, buf, MAX_ERROR_LEN);
+#if (_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE
+  if (ret != 0 || strlen(buf) == 0) {
+    return "Call strerror_r failed";
   }
-  PyObject *strArgs = PyObject_Str(PyObj);
-  if (strArgs != nullptr) {
-    (void)PyArg_Parse(strArgs, "s", &pChar);
-  }
-  if (pChar == nullptr) {
-    MS_LOG(ERROR) << "pChar is nullptr.";
-    return str_res;
-  }
-  str_res = pChar;
-  return str_res;
+
+  return std::string(buf);
+#else
+  return ret != nullptr ? std::string(ret) : "Failed to get error info";
+#endif
 }
 
-std::string GetTensorName(const nlohmann::json &node_json, const std::string &tag,
-                          const std::pair<size_t, size_t> &position) {
-  if (node_json.count(tag) == 0) {
-    MS_LOG(ERROR) << "Node [" << node_json.dump() << "] has no key [" << tag << "].";
-    return "";
-  }
+bool AkgKernelPool::LockMng::TryLock() const {
+  // Try to lock trial times. Return errno if lock unsuccessfully
+  uint32_t trial = 2000;
+  const uint32_t sleep_time_us = 5000;
 
-  auto const &tag_desc = node_json[tag];
-  nlohmann::json first_index;
-  if (tag == kOutputDesc) {
-    first_index = tag_desc;
-  } else if (!tag_desc.is_array() || tag_desc.size() <= position.first) {
-    MS_LOG(ERROR) << "Node [" << tag_desc.dump() << "] has no enough value [" << position.first << "].";
-    return "";
-  } else {
-    first_index = tag_desc[position.first];
-  }
-
-  if (!first_index.is_array() || first_index.size() <= position.second) {
-    MS_LOG(ERROR) << "Node [" << first_index.dump() << "] has no enough value [" << position.second << "].";
-    return "";
-  }
-  auto const &second_index = first_index[position.second];
-  if (second_index.count(kTensorName) == 0) {
-    MS_LOG(ERROR) << "Node [" << second_index.dump() << "] has no key [" << kTensorName << "].";
-    return "";
-  }
-
-  return second_index[kTensorName];
-}
-
-void SetTensorName(const std::string &tag, const std::string &new_name, const std::pair<size_t, size_t> &position,
-                   nlohmann::json *const node_json) {
-  MS_EXCEPTION_IF_NULL(node_json);
-  if (node_json->count(tag) == 0) {
-    MS_LOG(ERROR) << "Node [" << node_json->dump() << "] has no key [" << tag << "].";
-    return;
-  }
-
-  nlohmann::json *tag_desc = &((*node_json)[tag]);
-  nlohmann::json *first_index;
-  if (tag == kOutputDesc) {
-    first_index = tag_desc;
-  } else if (!tag_desc->is_array() || tag_desc->size() <= position.first) {
-    MS_LOG(ERROR) << "Node [" << tag_desc->dump() << "] has no enough value [" << position.first << "].";
-    return;
-  } else {
-    first_index = &((*tag_desc)[position.first]);
-  }
-
-  if (!first_index->is_array() || first_index->size() <= position.second) {
-    MS_LOG(ERROR) << "Node [" << first_index->dump() << "] has no enough value [" << position.second << "].";
-    return;
-  }
-  nlohmann::json *second_index = &((*first_index)[position.second]);
-  if (second_index->count(kTensorName) == 0) {
-    MS_LOG(ERROR) << "Node [" << second_index->dump() << "] has no key [" << kTensorName << "].";
-    return;
-  }
-  (*second_index)[kTensorName] = new_name;
-  return;
-}
-
-int AkgKernelBuild::op_cnt_ = 0;
-std::mutex AkgKernelBuild::op_cnt_mtx_;
-
-std::string AkgKernelBuild::GetProcessor(const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  std::string device;
-  switch (AnfAlgo::GetProcessor(anf_node)) {
-    case Processor::AICORE:
-      device = kProcessorAiCore;
+  int32_t ret;
+  while (trial > 0) {
+    ret = lockf(fd_, F_TLOCK, 0);
+    if (ret == 0 || (errno != EACCES && errno != EAGAIN)) {
       break;
-
-    case Processor::AICPU:
-      device = kProcessorAiCpu;
-      break;
-
-    case Processor::CUDA:
-      device = kProcessorCuda;
-      break;
-
-    default:
-      MS_LOG(ERROR) << "Unknown processor type.";
-      break;
-  }
-
-  return device;
-}
-
-bool GetIOSize(const nlohmann::json &node_json, std::vector<size_t> *const input_size,
-               std::vector<size_t> *const output_size) {
-  if (input_size == nullptr || output_size == nullptr) {
-    MS_LOG(ERROR) << "input size or output size is nullptr";
-    return false;
-  }
-  input_size->clear();
-  output_size->clear();
-
-  for (size_t i = 0; i < node_json[kInputDesc].size(); i++) {
-    for (size_t m = 0; m < node_json[kInputDesc][i].size(); m++) {
-      std::string dtype = node_json[kInputDesc][i][m][kDataType];
-      size_t nbyte = GetDtypeNbyte(dtype);
-      size_t size_i = std::accumulate(node_json[kInputDesc][i][m][kShape].begin(),
-                                      node_json[kInputDesc][i][m][kShape].end(), nbyte, std::multiplies<size_t>());
-      input_size->push_back(size_i);
     }
+
+    trial--;
+    (void)usleep(sleep_time_us);
   }
 
-  for (size_t i = 0; i < node_json[kOutputDesc].size(); i++) {
-    std::string dtype = node_json[kOutputDesc][i][kDataType];
-    size_t nbyte = GetDtypeNbyte(dtype);
-    size_t size_i = std::accumulate(node_json[kOutputDesc][i][kShape].begin(), node_json[kOutputDesc][i][kShape].end(),
-                                    nbyte, std::multiplies<size_t>());
-    output_size->push_back(size_i);
-  }
-
-  return true;
-}
-
-int AkgKernelBuild::GetOpCntInc() {
-  op_cnt_mtx_.lock();
-  int cnt = op_cnt_++;
-  op_cnt_mtx_.unlock();
-  return cnt;
-}
-
-bool AkgKernelBuild::CreateInputDescJson(const AnfNodePtr &anf_node, nlohmann::json *const inputs_json) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(inputs_json);
-
-  // for dynamic input number, dyn_input_sizes has the info of dynamic input num for each input.
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
-  auto op_info = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kAKG);
-  if (op_info == nullptr) {
-    MS_LOG(ERROR) << "Apply kernel [" << op_name << "] op_info is nullptr";
+  if (ret == -1) {
+    MS_LOG(ERROR) << "Failed to acquire the lock, error msg:" << GetErrorInfo() << ", left trying times: " << trial;
     return false;
   }
 
-  std::vector<std::shared_ptr<OpIOInfo>> inputs_ptr = op_info->inputs_ptr();
-  if (inputs_ptr.empty()) {
-    MS_LOG(INFO) << "Apply kernel [" << op_name << "] regist info has no input info";
-    return true;
-  }
-  auto op_info_input_num = inputs_ptr.size();
-
-  // for dynamic input number, dyn_input_sizes has the info of dynamic input num for each input.
-  std::vector<int> dyn_input_sizes;
-  auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
-  MS_EXCEPTION_IF_NULL(primitive);
-
-  if (primitive->GetAttr(kAttrDynInputSizes) != nullptr) {
-    dyn_input_sizes = GetValue<const std::vector<int>>(primitive->GetAttr(kAttrDynInputSizes));
-  }
-
-  size_t real_input_index = 0;
-  std::vector<nlohmann::json> input_list;
-  for (size_t i = 0; i < op_info_input_num; i++) {
-    size_t input_tensor_num;
-    std::shared_ptr<OpIOInfo> input_ptr = inputs_ptr[i];
-    std::string op_input_name;
-    if (input_ptr == nullptr) {
-      MS_LOG(ERROR) << "Apply kernel [" << op_name << "] regist input[" << i << "] is nullptr";
-      return false;
-    }
-
-    op_input_name = input_ptr->name();
-    if (dyn_input_sizes.empty()) {
-      input_tensor_num = 1;
-    } else {
-      input_tensor_num = IntToSize(dyn_input_sizes[i]);
-    }
-
-    input_list.clear();
-    for (size_t input_i = 0; input_i < input_tensor_num; input_i++) {
-      // dtype : float16
-      auto type_id = AnfAlgo::GetInputDeviceDataType(anf_node, real_input_index);
-      std::string dtype = TypeId2String(type_id);
-      if (dtype.empty()) {
-        MS_LOG(ERROR) << "Op [" << op_name << "] input [" << input_i << "] data type is null. ";
-        return false;
-      }
-      nlohmann::json input_desc_json;
-      input_desc_json[kDataType] = dtype;
-      input_desc_json[kName] = op_input_name;
-      input_desc_json[kTensorName] = "input_" + std::to_string(GetInputTensorIdxInc(anf_node, real_input_index));
-      auto input_shape = AnfAlgo::GetInputDeviceShape(anf_node, real_input_index);
-      if (GetInputTensorValue(anf_node, real_input_index, &input_desc_json)) {
-        MS_LOG(WARNING) << "we take input[" << real_input_index << "] of [" << anf_node->DebugString(2)
-                        << "] as const tensor, shape: [" << Vector2Str(input_shape)
-                        << "], value: " << input_desc_json[kValue];
-
-        input_shape.clear();
-      }
-      if (input_shape.empty()) {
-        input_shape.push_back(1);
-      }
-      input_desc_json[kShape] = input_shape;
-      input_list.emplace_back(input_desc_json);
-      real_input_index++;
-    }
-    inputs_json->emplace_back(input_list);
-  }
+  MS_LOG(INFO) << "AkgKernelBuild successfully acquire lock called at " << calling_position_;
   return true;
 }
 
-bool AkgKernelBuild::CreateOutputDescJson(const AnfNodePtr &anf_node, nlohmann::json *const outputs_json) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(outputs_json);
-  size_t output_tensor_num = AnfAlgo::GetOutputTensorNum(anf_node);
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
-
-  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kAKG);
-  auto outputs = op_info_ptr->outputs_ptr();
-  for (size_t i = 0; i < output_tensor_num; i++) {
-    nlohmann::json output_json;
-    auto type_id = AnfAlgo::GetOutputDeviceDataType(anf_node, i);
-    std::string dtype = TypeId2String(type_id);
-    if (dtype.empty()) {
-      MS_LOG(ERROR) << "Op [" << op_name << "] output [" << i << "] data type is null. ";
-      return false;
-    }
-
-    std::string output_name = outputs[i]->name();
-    output_json[kDataType] = dtype;
-    output_json[kName] = output_name;
-    output_json[kTensorName] = "output_" + std::to_string(i) + "_" + std::to_string(GetOutputTensorIdxInc());
-    output_json[kShape] = AnfAlgo::GetOutputDeviceShape(anf_node, i);
-    outputs_json->push_back(output_json);
+void AkgKernelPool::LockMng::Unlock() const noexcept {
+  auto ret = lockf(fd_, F_ULOCK, 0);
+  if (ret == -1) {
+    MS_LOG(ERROR) << "Failed to release the lock, error msg:" << GetErrorInfo();
   }
-  return true;
+  MS_LOG(INFO) << "AkgKernelBuild successfully release lock called at " << calling_position_;
 }
 
-void GetJson(const AnfNodePtr &anf_node, const std::vector<int> &dyn_input_sizes,
-             const std::shared_ptr<OpAttr> &op_attr, nlohmann::json *const attr_json, const ValuePtr &attr_value) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(op_attr);
-  MS_EXCEPTION_IF_NULL(attr_json);
-  std::string type = op_attr->type();
-  if (type == "int") {
-    (*attr_json)[kValue] = GetValue<int>(attr_value);
-  } else if (type == "str") {
-    (*attr_json)[kValue] = GetValue<std::string>(attr_value);
-  } else if (type == "bool") {
-    (*attr_json)[kValue] = GetValue<bool>(attr_value);
-  } else if (type == "float") {
-    (*attr_json)[kValue] = GetValue<float>(attr_value);
-  } else if (type == "listInt") {
-    (*attr_json)[kValue] = GetValue<std::vector<int>>(attr_value);
-  } else if (type == "listStr") {
-    std::vector<std::string> data_format;
-    if (op_attr->name() == kArgDataformat) {
-      size_t tensor_args_num = !dyn_input_sizes.empty() ? dyn_input_sizes.size() : AnfAlgo::GetInputTensorNum(anf_node);
-      for (size_t format_i = 0; format_i < tensor_args_num; format_i++) {
-        auto input_format = AnfAlgo::GetInputFormat(anf_node, format_i);
-        data_format.push_back(input_format);
+std::string AkgKernelPool::GetCurrentPath() const {
+  char cwd[PATH_MAX];
+  char *ret = getcwd(cwd, sizeof(cwd));
+  if (ret == nullptr) {
+    MS_LOG(ERROR) << "Get current work directory failed, error msg:" << GetErrorInfo();
+    return "";
+  }
+
+  char abspath[PATH_MAX];
+  char *res = realpath(cwd, abspath);
+  if (res == nullptr) {
+    MS_LOG(ERROR) << "Change to realpath failed, error msg:" << GetErrorInfo();
+    return "";
+  }
+
+  return std::string(abspath);
+}
+
+void *AkgKernelPool::CreateSharedMem(const std::string &path) {
+  is_creator_ = false;
+
+  auto hash_id = std::hash<std::string>()(path);
+  auto key_id = static_cast<key_t>(hash_id);
+  const size_t min_mem_size = 512;
+  auto mem_size = sizeof(size_t) * kListNum_ * (kMaxKernelNum_ + 1) + min_mem_size;
+
+  {
+    ACQUIRE_LOCK;
+    if (!lock.locked_) {
+      MS_LOG(ERROR) << "Failed to acquire lock.";
+      return nullptr;
+    }
+
+    // check if the shared memory exists or not.
+    // remove shared memory if exists and the nattach is 0
+    struct shmid_ds buf;
+    auto id = shmget(key_id, mem_size, 0);
+    if (id != -1) {
+      auto ret = shmctl(id, IPC_STAT, &buf);
+      if (ret == -1) {
+        MS_LOG(ERROR) << "Failed to get the info of shared memory, error msg:" << GetErrorInfo();
+        return nullptr;
       }
-    } else {
-      data_format = GetValue<std::vector<std::string>>(attr_value);
-    }
-    (*attr_json)[kValue] = data_format;
-  } else {
-    MS_LOG(WARNING) << "attr type:" << type;
-  }
-}
 
-bool AkgKernelBuild::CreateAttrDescJson(const AnfNodePtr &anf_node, const std::string &op_name,
-                                        const std::shared_ptr<OpInfo> &op_info, nlohmann::json *const attrs_json) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(attrs_json);
-  MS_EXCEPTION_IF_NULL(op_info);
-  std::vector<std::shared_ptr<OpAttr>> attrs = op_info->attrs_ptr();
-  if (attrs.empty()) {
-    MS_LOG(INFO) << "Apply kernel [" << op_name << "] op info attrs is empty";
-    return true;
-  }
-  std::vector<std::shared_ptr<OpIOInfo>> inputs = op_info->inputs_ptr();
-
-  std::vector<int> dyn_input_sizes;
-  auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
-  MS_EXCEPTION_IF_NULL(primitive);
-  if (primitive->GetAttr(kAttrDynInputSizes) != nullptr) {
-    dyn_input_sizes = GetValue<const std::vector<int>>(primitive->GetAttr(kAttrDynInputSizes));
-  }
-
-  if (inputs.empty()) {
-    MS_LOG(ERROR) << "Apply kernel [" << op_name << "] op info inputs is empty";
-    return false;
-  }
-
-  // create input name list for atch "x_shape" in att with "x" in primitive.
-  std::map<size_t, std::string> op_info_shape_name;
-  for (size_t op_info_input_i = 0; op_info_input_i < inputs.size(); op_info_input_i++) {
-    std::string input_name = inputs[op_info_input_i]->name();
-    std::string x_shape_name = input_name + "_shape";
-    (void)op_info_shape_name.insert(make_pair(op_info_input_i, x_shape_name));
-  }
-
-  for (const auto &op_attr : attrs) {
-    nlohmann::json attr_json;
-    ValuePtr attr_value = primitive->GetAttr(op_attr->name());
-    if (attr_value == nullptr && op_attr->name() != kArgDataformat) {
-      if (op_attr->param_type() == "required") {
-        // match "x_shape" in att with "x" in primitive.
-        std::string attr_name = op_attr->name();
-        auto find_item = std::find_if(
-          op_info_shape_name.begin(), op_info_shape_name.end(),
-          [attr_name](const std::map<size_t, std::string>::value_type item) { return item.second == attr_name; });
-        if (find_item != op_info_shape_name.end()) {
-          if (!dyn_input_sizes.empty()) {
-            if (find_item->first >= dyn_input_sizes.size() - 1) {
-              MS_LOG(EXCEPTION) << "dyn_input_sizes list index:" << find_item->first
-                                << " is out of range:" << dyn_input_sizes.size() - 1 << ".";
-              return false;
-            }
-            size_t tensor_idx = IntToSize(std::accumulate(&dyn_input_sizes[0], &dyn_input_sizes[find_item->first], 0));
-            for (int input_i = 0; input_i < dyn_input_sizes[find_item->first]; input_i++) {
-              attr_json[kValue] = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, tensor_idx);
-              attr_json[kName] = op_attr->name();
-              attrs_json->push_back(attr_json);
-              tensor_idx++;
-            }
-          } else {
-            attr_json[kValue] = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, find_item->first);
-            attr_json[kName] = op_attr->name();
-            attrs_json->push_back(attr_json);
-          }
-        } else {
-          MS_LOG(ERROR) << "op [" << op_name << "] should have attr :" << op_attr->name();
-          return false;
+      if (buf.shm_nattch == 0) {
+        ret = shmctl(id, IPC_RMID, nullptr);
+        if (ret < 0) {
+          MS_LOG(EXCEPTION) << "Release shared_mem failed, error msg:" << GetErrorInfo();
         }
       }
+    }
+  }
+
+  ACQUIRE_LOCK;
+  if (!lock.locked_) {
+    MS_LOG(ERROR) << "Failed to acquire lock.";
+    return nullptr;
+  }
+
+  shm_id_ = shmget(key_id, mem_size, IPC_CREAT | IPC_EXCL | 0600);
+  if (shm_id_ == -1) {
+    if (errno == EEXIST) {
+      shm_id_ = shmget(key_id, mem_size, 0);
+    }
+
+    if (shm_id_ == -1) {
+      MS_LOG(ERROR) << "Create shared_mem failed, error msg:" << GetErrorInfo();
+      return nullptr;
+    }
+  } else {
+    is_creator_ = true;
+  }
+
+  auto local_addr = shmat(shm_id_, nullptr, 0);
+  if (local_addr == reinterpret_cast<void *>(-1)) {
+    MS_LOG(ERROR) << "Attach to shared_mem failed, error msg:" << GetErrorInfo();
+    return nullptr;
+  }
+
+  if (is_creator_) {
+    (void)memset_s(local_addr, mem_size, 0, mem_size);
+  }
+
+  return local_addr;
+}
+
+int32_t AkgKernelPool::Init(const std::vector<JsonNodePair> &build_args) {
+  auto cp = GetCurrentPath();
+  if (cp.empty()) {
+    return -1;
+  }
+
+  fd_ = open(kKeyName_, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
+  if (fd_ == -1) {
+    MS_LOG(ERROR) << "open file <" << kKeyName_ << "> failed, error msg:" << GetErrorInfo();
+    return -1;
+  }
+
+  auto addr = CreateSharedMem(cp);
+  if (addr == nullptr) {
+    return -1;
+  }
+
+  InitKernelLists(addr);
+
+  auto ret = AddKernels(build_args);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "AkgKernelPool AddKernels failed.";
+    return -1;
+  }
+
+  return 0;
+}
+
+int32_t AkgKernelPool::Release() const {
+  {
+    ACQUIRE_LOCK;
+    if (!lock.locked_) {
+      MS_LOG(ERROR) << "Failed to acquire lock.";
+      return -1;
+    }
+
+    struct shmid_ds buf;
+    auto ret = shmctl(shm_id_, IPC_STAT, &buf);
+    if (ret == -1) {
+      MS_LOG(ERROR) << "Failed to get the info of shared memory, error msg:" << GetErrorInfo();
+      return -1;
+    }
+
+    bool need_delete_by_last = false;
+
+    // if the creator exits unexpectedly and fails to delete the shm, the last process will try to delete the shm
+    if (((buf.shm_perm.mode & SHM_DEST) == 0) && (buf.shm_nattch == 1)) {
+      need_delete_by_last = true;
+    }
+
+    // Detach shared memory
+    ret = shmdt(static_cast<void *>(kernel_lists_[0]));
+    if (ret < 0) {
+      MS_LOG(ERROR) << "Shared_mem detach failed, error msg:" << GetErrorInfo();
+      return -1;
+    }
+
+    // Release shared memory
+    if (is_creator_ || need_delete_by_last) {
+      ret = shmctl(shm_id_, IPC_RMID, nullptr);
+      if (ret < 0) {
+        MS_LOG(ERROR) << "Release shared_mem failed, error msg:" << GetErrorInfo();
+        return -1;
+      }
+    }
+  }
+
+  return 0;
+}
+
+int32_t AkgKernelPool::AddKernels(const std::vector<JsonNodePair> &build_args) {
+  ACQUIRE_LOCK;
+  if (!lock.locked_) {
+    MS_LOG(ERROR) << "Failed to acquire lock.";
+    return -1;
+  }
+
+  std::set<size_t> todo_list(ListBegin(kToDoIdx_), ListEnd(kToDoIdx_));
+  std::set<size_t> doing_list(ListBegin(kDoingIdx_), ListEnd(kDoingIdx_));
+  std::set<size_t> done_list(ListBegin(kDoneIdx_), ListEnd(kDoneIdx_));
+
+  for (const auto &[json_generator, anf_node] : build_args) {
+    MS_EXCEPTION_IF_NULL(anf_node);
+    auto kernel_name = json_generator.kernel_name();
+
+    auto hash_id = std::hash<std::string>()(kernel_name);
+    if (self_kernel_ids_.count(hash_id) != 0) {
+      MS_LOG(ERROR) << "Duplicated kernel found in the kernel compiling list. kernel_name[" << kernel_name << "]";
+      return -1;
+    }
+
+    (void)self_kernel_ids_.emplace(hash_id);
+  }
+
+  std::set<size_t> diff_from_todo;
+  std::set<size_t> diff_from_doing;
+  std::set<size_t> diff_from_done;
+
+  // add the unique kernel only once, so need to check if it exists in todo_list, doing_list, or done_list
+  (void)std::set_difference(self_kernel_ids_.begin(), self_kernel_ids_.end(), todo_list.begin(), todo_list.end(),
+                            std::inserter(diff_from_todo, diff_from_todo.begin()));
+  (void)std::set_difference(diff_from_todo.begin(), diff_from_todo.end(), doing_list.begin(), doing_list.end(),
+                            std::inserter(diff_from_doing, diff_from_doing.begin()));
+  (void)std::set_difference(diff_from_doing.begin(), diff_from_doing.end(), done_list.begin(), done_list.end(),
+                            std::inserter(diff_from_done, diff_from_done.begin()));
+
+  auto new_kernel_size = diff_from_done.size();
+  if (new_kernel_size + todo_list.size() > static_cast<size_t>(kMaxKernelNum_)) {
+    MS_LOG(ERROR) << "The size of kernels is " << new_kernel_size << ", while the left space of the pool is "
+                  << kMaxKernelNum_ - todo_list.size();
+    return -1;
+  }
+
+  (void)std::copy(diff_from_done.begin(), diff_from_done.end(), ListEnd(kToDoIdx_));
+  IncListSize(kToDoIdx_, new_kernel_size);
+
+  return 0;
+}
+
+int32_t AkgKernelPool::FetchKernels(std::set<size_t> *out) {
+  ACQUIRE_LOCK;
+  if (!lock.locked_) {
+    MS_LOG(ERROR) << "Failed to acquire lock.";
+    return -1;
+  }
+
+  std::set<size_t> left_in_todo_list;
+
+  // filter out kernels which does not belongs to this process
+  auto FilterBySelfList = [&left_in_todo_list, &out, this](size_t id) {
+    if (this->self_kernel_ids_.count(id) != 0) {
+      (void)out->emplace(id);
+    } else {
+      (void)left_in_todo_list.emplace(id);
+    }
+  };
+
+  (void)std::for_each(ListBegin(kToDoIdx_), ListEnd(kToDoIdx_), FilterBySelfList);
+
+  (void)std::copy(out->begin(), out->end(), ListEnd(kDoingIdx_));
+  IncListSize(kDoingIdx_, out->size());
+
+  (void)std::copy(left_in_todo_list.begin(), left_in_todo_list.end(), ListBegin(kToDoIdx_));
+  ResetListSize(kToDoIdx_, left_in_todo_list.size());
+
+  return 0;
+}
+
+int32_t AkgKernelPool::UpdateAndWait(const std::set<size_t> &ids) {
+  if (!ids.empty()) {
+    ACQUIRE_LOCK;
+    if (!lock.locked_) {
+      MS_LOG(ERROR) << "Failed to acquire lock.";
+      return -1;
+    }
+
+    // update the state of finished kernels to `done`
+    (void)std::copy(ids.begin(), ids.end(), ListEnd(kDoneIdx_));
+    IncListSize(kDoneIdx_, ids.size());
+
+    // delete the finished kernels from doing_list
+    std::vector<size_t> left_in_doing_list;
+    std::set<size_t> doing_list(ListBegin(kDoingIdx_), ListEnd(kDoingIdx_));
+    (void)std::set_difference(doing_list.begin(), doing_list.end(), ids.begin(), ids.end(),
+                              std::inserter(left_in_doing_list, left_in_doing_list.begin()));
+
+    (void)std::copy(left_in_doing_list.begin(), left_in_doing_list.end(), ListBegin(kDoingIdx_));
+    ResetListSize(kDoingIdx_, left_in_doing_list.size());
+  }
+
+  auto ret = Wait();
+  if (ret != 0) {
+    MS_LOG(ERROR) << "AkgKernelPool Wait failed.";
+    return -1;
+  }
+
+  return 0;
+}
+
+int32_t AkgKernelPool::Wait() const {
+  // wait until all the kernels which belong to this process finish compiling
+  uint32_t trials = 1000;
+  const uint32_t sleep_time_us = 1000000;
+
+  while (trials > 0) {
+    {
+      ACQUIRE_LOCK;
+      if (!lock.locked_) {
+        MS_LOG(ERROR) << "Failed to acquire lock.";
+        return -1;
+      }
+
+      std::set<size_t> done_list(ListBegin(kDoneIdx_), ListEnd(kDoneIdx_));
+
+      if (std::all_of(self_kernel_ids_.begin(), self_kernel_ids_.end(),
+                      [&done_list](size_t id) { return done_list.count(id) != 0; })) {
+        return 0;
+      }
+    }
+
+    (void)usleep(sleep_time_us);
+    trials--;
+  }
+
+  MS_LOG(ERROR) << "Time out while wait kernel compiling";
+  return -1;
+}
+
+KernelPackPtr AkgKernelBuilder::AkgSearchCache(const std::string &kernel_name) {
+  auto processor = GetStrProcessorFromContext();
+  return SearchCache(kernel_name, processor);
+}
+
+KernelPackPtr AkgKernelBuilder::AkgInsertCache(const std::string &kernel_name) {
+  auto processor = GetStrProcessorFromContext();
+  return InsertCache(kernel_name, processor);
+}
+
+std::vector<JsonNodePair> AkgKernelBuilder::GetNotCachedKernels(const std::vector<JsonNodePair> &build_args) {
+  LoadCache();
+  std::unordered_set<std::string> kernel_name_set;
+  std::vector<JsonNodePair> new_build_args;
+  for (const auto &[json_generator, anf_node] : build_args) {
+    MS_EXCEPTION_IF_NULL(anf_node);
+    auto kernel_name = json_generator.kernel_name();
+
+    auto cached_kernel_pack = AkgSearchCache(kernel_name);
+    if (cached_kernel_pack != nullptr) {
+      MS_LOG(DEBUG) << "Use cached kernel, kernel_name[" << kernel_name << "], fullname_with_scope["
+                    << anf_node->fullname_with_scope() << "].";
+      AkgSetKernelMod(cached_kernel_pack, json_generator, anf_node);
       continue;
     }
 
-    GetJson(anf_node, dyn_input_sizes, op_attr, &attr_json, attr_value);
+    if (kernel_name_set.count(kernel_name) != 0) {
+      (void)repeat_nodes_.emplace_back(json_generator, anf_node);
+      continue;
+    }
+    (void)kernel_name_set.insert(kernel_name);
+    (void)new_build_args.emplace_back(json_generator, anf_node);
+  }
+  return new_build_args;
+}
 
-    attr_json[kName] = op_attr->name();
-    attrs_json->push_back(attr_json);
+bool AkgKernelBuilder::InsertToCache(const std::vector<JsonNodePair> &build_args) {
+  for (const auto &[json_generator, anf_node] : build_args) {
+    auto kernel_name = json_generator.kernel_name();
+    auto new_kernel_pack = AkgInsertCache(kernel_name);
+    if (new_kernel_pack == nullptr) {
+      MS_LOG(ERROR) << "Insert to cache failed, kernel_name[" << kernel_name << "], fullname_with_scope["
+                    << anf_node->fullname_with_scope() << "].";
+      return false;
+    }
+    AkgSetKernelMod(new_kernel_pack, json_generator, anf_node);
+    MS_LOG(DEBUG) << "Akg compile " << kernel_name << " kernel and insert cache successfully!";
   }
   return true;
 }
 
-bool AkgKernelBuild::GenerateSingleKernelJson(const AnfNodePtr &anf_node, const std::string &op_name,
-                                              nlohmann::json *const node_json) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(node_json);
-  int op_cnt = GetOpCntInc();
-  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kAKG);
-  MS_EXCEPTION_IF_NULL(op_info_ptr);
+bool AkgKernelBuilder::HandleRepeatNodes() {
+  for (const auto &[json_generator, anf_node] : repeat_nodes_) {
+    auto kernel_name = json_generator.kernel_name();
+    auto cached_kernel_pack = AkgSearchCache(kernel_name);
+    if (cached_kernel_pack == nullptr) {
+      MS_LOG(ERROR) << "Kernel is not found in cache, kernel_name[" << kernel_name << "], fullname_with_scope["
+                    << anf_node->fullname_with_scope() << "].";
+      return false;
+    }
+    MS_LOG(DEBUG) << "Use the cached kernel found in cache, kernel_name[" << kernel_name << "], fullname_with_scope["
+                  << anf_node->fullname_with_scope() << "].";
+    AkgSetKernelMod(cached_kernel_pack, json_generator, anf_node);
+  }
+  return true;
+}
 
-  // get basic params from currentNodeOpDesc
-  (*node_json)[kName] = op_name;
-  (*node_json)["impl_path"] = op_info_ptr->impl_path();
-  (*node_json)["process"] = AkgKernelBuild::GetProcessor(anf_node);
-  (*node_json)["composite"] = false;
+std::vector<std::string> AkgKernelBuilder::GetKernelJsonsByHashId(const std::vector<JsonNodePair> &build_args,
+                                                                  const std::set<size_t> &fetched_ids) {
+  std::vector<std::string> jsons;
+  for (const auto &[json_generator, anf_node] : build_args) {
+    MS_EXCEPTION_IF_NULL(anf_node);
+    auto kernel_name = json_generator.kernel_name();
+    auto hash_id = std::hash<std::string>()(kernel_name);
+    if (fetched_ids.count(hash_id) == 0) {
+      continue;
+    }
+    auto kernel_json = json_generator.kernel_json_str();
+    AkgSaveJsonInfo(kernel_name, kernel_json);
+    jsons.push_back(kernel_json);
+  }
+  return jsons;
+}
 
-  auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
-  MS_EXCEPTION_IF_NULL(primitive);
-  ValuePtr input_names_v = primitive->GetAttr(KInputNames);
-  if (input_names_v == nullptr) {
-    MS_LOG(ERROR) << "ApplyKernel has no input_names, op[" << op_name << "].";
+bool AkgKernelBuilder::ParallelBuild(const std::vector<JsonNodePair> &build_args) {
+  struct timeval start_time, end_time;
+  (void)gettimeofday(&start_time, nullptr);
+  MS_LOG(INFO) << "Akg start parallel build. kernel count: " << build_args.size();
+
+  AkgKernelPool kp;
+  auto ret = kp.Init(build_args);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "AkgKernelPool init failed.";
     return false;
   }
-  std::vector<std::string> prim_input_names = GetValue<const std::vector<std::string>>(input_names_v);
-  std::string inputs_name;
-  for (const auto &prim_input_name : prim_input_names) {
-    (void)inputs_name.append("_input_").append(prim_input_name).append("_");
-  }
 
-  // input desc
-  nlohmann::json inputs_json;
-  if (!CreateInputDescJson(anf_node, &inputs_json)) {
-    MS_LOG(ERROR) << "Create input desc json failed, op[" << op_name << "].";
+  std::set<size_t> fetched_ids;
+  ret = kp.FetchKernels(&fetched_ids);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "AkgKernelPool FetchKernels failed.";
     return false;
   }
-  (*node_json)[kInputDesc] = inputs_json;
-  MS_LOG(INFO) << "Akg create input desc json success.";
-  std::string inputs_shape = "inputs_shape_";
-  for (auto &i : inputs_json) {
-    for (auto &m : i) {
-      std::string data_type = m[kDataType];
-      (void)inputs_shape.append("_").append(data_type).append("_");
-      for (auto &j : m[kShape]) {
-        size_t n = j;
-        (void)inputs_shape.append(std::to_string(n)).append("_");
+
+  if (!fetched_ids.empty()) {
+    auto jsons = GetKernelJsonsByHashId(build_args, fetched_ids);
+
+    auto client = GetClient();
+    MS_EXCEPTION_IF_NULL(client);
+    if (!client->AkgStart(PROCESS_NUM, TIME_OUT)) {
+      MS_LOG(ERROR) << "Akg start failed.";
+      return false;
+    }
+    auto attrs = CollectBuildAttrs();
+    if (!attrs.empty() && !client->AkgSendAttr(attrs)) {
+      MS_LOG(ERROR) << "Akg send attr failed.";
+      return false;
+    }
+    if (!client->AkgSendData(jsons)) {
+      MS_LOG(ERROR) << "Akg send data failed.";
+      return false;
+    }
+    if (!client->AkgWait()) {
+      MS_LOG(ERROR) << "Akg compile failed.";
+      return false;
+    }
+  }
+
+  ret = kp.UpdateAndWait(fetched_ids);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "AkgKernelPool UpdateAndWait failed.";
+    return false;
+  }
+
+  if (kp.Release() != 0) {
+    MS_LOG(ERROR) << "AkgKernelPool release failed.";
+    return false;
+  }
+
+  (void)gettimeofday(&end_time, nullptr);
+  const uint64_t kUSecondInSecond = 1000000;
+  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(INFO) << "Akg kernel build time: " << cost << " us.";
+
+  return true;
+}
+
+bool AkgKernelBuilder::AkgOpParallelBuild(const std::vector<JsonNodePair> &build_args) {
+  repeat_nodes_.clear();
+  auto new_build_args = GetNotCachedKernels(build_args);
+  if (new_build_args.empty()) {
+    return true;
+  }
+
+  build_attrs_[kLogLevel] = "ERROR";
+  if (!ParallelBuild(new_build_args)) {
+    return false;
+  }
+
+  // All unique done here, cache them and set kernel.
+  if (!InsertToCache(build_args)) {
+    MS_LOG(ERROR) << "Insert cache failed.";
+    return false;
+  }
+
+  if (!HandleRepeatNodes()) {
+    MS_LOG(ERROR) << "Handle repeat nodes failed.";
+    return false;
+  }
+
+  return true;
+}
+
+void AkgKernelBuilder::LoadCache() {
+  static bool has_load = false;
+  if (has_load) {
+    return;
+  }
+  auto bin_map = KernelMeta::GetInstance();
+  auto kernel_dir = bin_map->kernel_meta_path();
+  DIR *dir = opendir(kernel_dir.c_str());
+  if (dir == nullptr) {
+    MS_LOG(DEBUG) << "kernel dir [" << kernel_dir << "] not exist";
+    return;
+  }
+  struct dirent *entry;
+  constexpr size_t SUFFIX_LENS = 5;
+  while ((entry = readdir(dir)) != nullptr) {
+    std::string kernel_json = entry->d_name;
+    if (kernel_json.length() <= SUFFIX_LENS) {
+      continue;
+    }
+    auto suffix = kernel_json.substr(kernel_json.length() - SUFFIX_LENS);
+    if (suffix != kJsonSuffix) {
+      continue;
+    }
+    auto sp = kernel_json.rfind('/');
+    if (sp != std::string::npos) {
+      continue;
+    }
+    auto kernel_name = kernel_json.substr(0, kernel_json.length() - SUFFIX_LENS);
+    (void)bin_map->Insert(kernel_name, kernel_dir + kernel_json);
+  }
+  has_load = true;
+  (void)closedir(dir);
+  return;
+}
+
+bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
+  std::vector<JsonNodePair> json_and_node;
+  for (const auto &anf_node : anf_nodes) {
+    MS_EXCEPTION_IF_NULL(anf_node);
+    // Node already has kernel mod, no need to process it.
+    if (AnfAlgo::GetKernelMod(anf_node) != nullptr) {
+      continue;
+    }
+    graphkernel::DumpOption option;
+    option.get_compute_capability = true;
+    AkgKernelJsonGenerator akg_kernel_json_generator(option);
+    auto cnode = anf_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom) || IsAKGSparseOP(cnode);
+    // Graph kernel node and Custom node need to generate composite json
+    if (common::AnfAlgo::IsGraphKernel(cnode) || is_custom_node) {
+      FuncGraphPtr func_graph = is_custom_node ? cnode->func_graph() : common::AnfAlgo::GetCNodeFuncGraphPtr(cnode);
+      MS_EXCEPTION_IF_NULL(func_graph);
+      auto mng = func_graph->manager();
+      if (mng == nullptr) {
+        mng = Manage(func_graph, true);
+        func_graph->set_manager(mng);
+      }
+      if (is_custom_node) {
+        // in this case, the cnode is a CustomOp (no matter whether graph kernel mode is enabled or not)
+        // generate the fused json for the single kernel cnode
+        if (!akg_kernel_json_generator.CollectFusedJsonWithSingleKernel(cnode)) {
+          MS_EXCEPTION(UnknownError) << "Collect op info failed. op[" << anf_node->fullname_with_scope() << "].";
+        }
+      } else {
+        // in this case, the cnode is a IsGraphKernel when graph kernel mode is enabled
+        // generate the fused json for the graph kernel subgraph
+        std::vector<AnfNodePtr> node_list, input_list, output_list;
+        GetValidKernelNodes(func_graph, &node_list, &input_list, &output_list);
+        if (!akg_kernel_json_generator.CollectFusedJson(node_list, input_list, output_list)) {
+          MS_EXCEPTION(UnknownError) << "Collect op info failed. op[" << anf_node->fullname_with_scope() << "].";
+        }
+      }
+    } else {
+      if (!akg_kernel_json_generator.CollectJson(anf_node)) {
+        MS_EXCEPTION(UnknownError) << "Collect op info failed. op[" << anf_node->fullname_with_scope() << "].";
       }
     }
+    (void)json_and_node.emplace_back(std::move(akg_kernel_json_generator), anf_node);
   }
 
-  // output desc
-  nlohmann::json outputs_json;
-  if (!CreateOutputDescJson(anf_node, &outputs_json)) {
-    MS_LOG(ERROR) << "Create output desc json failed, op[" << op_name << "].";
-    return false;
+  if (json_and_node.empty()) {
+    MS_LOG(INFO) << "There is no akg kernel to be compiled.";
+    return true;
   }
 
-  (*node_json)[kOutputDesc] = outputs_json;
-  MS_LOG(INFO) << "Akg create output desc json success.";
-  std::string outputs_shape = "outputs_shape_";
-  for (auto &i : outputs_json) {
-    std::string data_type = i[kDataType];
-    (void)outputs_shape.append("_").append(data_type).append("_");
-    for (auto &j : i[kShape]) {
-      size_t m = j;
-      (void)outputs_shape.append(std::to_string(m)).append("_");
-    }
+  bool res = AkgOpParallelBuild(json_and_node);
+  if (!res) {
+    MS_LOG(ERROR) << "Akg build kernel failed.";
   }
-
-  // attribute desc
-  nlohmann::json attrs_json;
-  if (!CreateAttrDescJson(anf_node, op_name, op_info_ptr, &attrs_json)) {
-    MS_LOG(ERROR) << "Create attr desc json failed, op[" << op_name << "].";
-    return false;
-  }
-  (*node_json)["attr"] = attrs_json;
-  std::string json_str = node_json->dump();
-  size_t hash_id = std::hash<std::string>()(json_str);
-  json_name_ = op_name + "_";
-  (void)json_name_.append(std::to_string(hash_id));
-  MS_LOG(INFO) << "full scope name is : " << anf_node->fullname_with_scope() << ", json info name is : " << json_name_;
-  json_info_ = json_str;
-  (*node_json)["id"] = op_cnt;
-  (*node_json)["op"] = json_name_;
-  MS_LOG(INFO) << "Akg create node desc json success.";
   return true;
 }
 
-KernelPackPtr AkgKernelBuild::OpBuild(const std::string &node_json, const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  auto processor = AkgKernelBuild::GetProcessor(anf_node);
-  auto cached_kernel_pack = SearchCache(json_name_, processor);
-  if (cached_kernel_pack != nullptr) {
-    MS_LOG(INFO) << "Use cached kernel, json_name_[" << json_name_ << "], fullname_with_scope["
-                 << anf_node->fullname_with_scope() << "].";
-    return cached_kernel_pack;
+std::string AkgKernelBuilder::CollectBuildAttrs() {
+  auto &flags = graphkernel::GraphKernelFlags::GetInstance();
+  if (flags.online_tuning > 0) {
+    build_attrs_["online_tuning"] = flags.online_tuning;
   }
-
-  PyObject *pModule = nullptr;
-  PyObject *pFunc = nullptr;
-  PyObject *pArg = nullptr;
-  PyObject *pRes = nullptr;
-
-  pModule = PyImport_ImportModule(kAkgModule);
-  if (pModule == nullptr) {
-    MS_LOG(ERROR) << "Failed to import [" << kAkgModule << "].";
-    return nullptr;
+  if (!flags.repository_path.empty()) {
+    build_attrs_["repository_path"] = flags.repository_path;
   }
-
-  pFunc = PyObject_GetAttrString(pModule, kCompileWithJsonFunc);
-  pArg = PyTuple_New(ARGS_SIZE);
-  (void)PyTuple_SetItem(pArg, 0, Py_BuildValue("s", node_json.c_str()));
-
-  (void)alarm(AUTODIFF_COMPILE_OVERTIME);
-  pRes = PyEval_CallObject(pFunc, pArg);
-  (void)alarm(0);
-  if (pRes == nullptr) {
-    MS_LOG(ERROR) << "No ret got, failed to call function [" << kCompileWithJsonFunc << "], args:\n("
-                  << AkgKernelBuild::PyObjectToStr(pArg) << ").";
-    return nullptr;
-  }
-  if (PyObject_IsTrue(pRes) != 1) {
-    MS_LOG(ERROR) << "Illegal ret, failed to call function [" << kCompileWithJsonFunc << "], args:\n("
-                  << AkgKernelBuild::PyObjectToStr(pArg) << ").";
-    return nullptr;
-  }
-
-  auto new_kernel_pack = InsertCache(json_name_, processor);
-  kernel::SaveJsonInfo(json_name_, json_info_);
-  if (new_kernel_pack == nullptr) {
-    MS_LOG(ERROR) << "Insert to cache failed, json_name_[" << json_name_ << "], fullname_with_scope["
-                  << anf_node->fullname_with_scope() << "].";
-    return nullptr;
-  }
-  return new_kernel_pack;
+  return build_attrs_.empty() ? "" : build_attrs_.dump();
 }
-
-KernelPackPtr AkgKernelBuild::BuildByJson(const AnfNodePtr &anf_node, std::vector<size_t> *const input_size,
-                                          std::vector<size_t> *const output_size) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
-  auto it = kAkgKernelAttrsProcessMap.find(op_name);
-  if (it != kAkgKernelAttrsProcessMap.end()) {
-    it->second(anf_node);
-  }
-  MS_LOG(INFO) << "Akg start compile, op[" << op_name << "], device[" << AkgKernelBuild::GetProcessor(anf_node) << "]";
-  nlohmann::json node_json;
-  if (!GenerateSingleKernelJson(anf_node, op_name, &node_json)) {
-    MS_LOG(ERROR) << "Op[" << op_name << "] create single kernel json failed.";
-  }
-
-  std::string json_str = node_json.dump();
-  auto kernel_pack = OpBuild(json_str, anf_node);
-  if (kernel_pack == nullptr) {
-    MS_LOG(ERROR) << "Akg build failed op[" << op_name << "], json:" << json_str;
-    return nullptr;
-  }
-
-  if (!GetIOSize(node_json, input_size, output_size)) {
-    MS_LOG(ERROR) << "Cal mem size failed.";
-    return nullptr;
-  }
-  MS_LOG(INFO) << "Akg compile success, op[" << op_name << "], device[" << AkgKernelBuild::GetProcessor(anf_node)
-               << "]";
-  return kernel_pack;
-}
-
-size_t AkgKernelBuild::GetInputTensorIdxInc(const AnfNodePtr &anf_node, size_t input_idx) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (input_idx + 1 >= cnode->inputs().size()) {
-    MS_EXCEPTION(ArgumentError) << "input_idx [" << input_idx << "] is out of index of inputs of ["
-                                << cnode->inputs().size() - 1 << "][" << cnode->DebugString() << "]";
-  }
-
-  auto input_node = cnode->input(input_idx + 1);
-  if (input_tensor_idx_.find(input_node) == input_tensor_idx_.end()) {
-    size_t index = input_tensor_idx_.size();
-    input_tensor_idx_[input_node] = index;
-  }
-
-  return input_tensor_idx_[input_node];
-}
-
-size_t AkgKernelBuild::GetOutputTensorIdxInc() {
-  size_t idx = output_tensor_idx_++;
-  return idx;
-}
-
 }  // namespace kernel
 }  // namespace mindspore

@@ -20,8 +20,8 @@
 
 #include "ir/func_graph_cloner.h"
 #include "utils/log_adapter.h"
-#include "pipeline/parse/parse.h"
-#include "debug/draw.h"
+#include "pipeline/jit/parse/parse.h"
+#include "include/common/debug/draw.h"
 
 namespace mindspore {
 void CheckNoFreeVariables(FuncGraphPtr root) {

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,7 +17,8 @@ Testing RandomOrder op in DE
 """
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
+import mindspore.dataset.transforms as data_trans
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import visualize_list, config_get_set_seed, \
     config_get_set_num_parallel_workers, save_and_check_md5
@@ -30,34 +31,37 @@ SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 def test_random_order_op(plot=False):
     """
-    Test RandomOrder in python transformations
+    Feature: RandomOrder op
+    Description: Test RandomOrder in python transformations
+    Expectation: Pipelines execute successfully
     """
     logger.info("test_random_order_op")
     # define map operations
-    transforms_list = [py_vision.CenterCrop(64), py_vision.RandomRotation(30)]
+    transforms_list = [vision.CenterCrop(64), vision.RandomRotation(30)]
     transforms1 = [
-        py_vision.Decode(),
-        py_vision.RandomOrder(transforms_list),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomOrder(transforms_list),
+        vision.ToTensor()
     ]
-    transform1 = py_vision.ComposeOp(transforms1)
+    transform1 = data_trans.Compose(transforms1)
 
     transforms2 = [
-        py_vision.Decode(),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        vision.ToTensor()
     ]
-    transform2 = py_vision.ComposeOp(transforms2)
+    transform2 = data_trans.Compose(transforms2)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data1 = data1.map(input_columns=["image"], operations=transform1())
+    data1 = data1.map(operations=transform1, input_columns=["image"])
     #  Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform2())
+    data2 = data2.map(operations=transform2, input_columns=["image"])
 
     image_order = []
     image_original = []
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image2 = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image_order.append(image1)
@@ -68,23 +72,25 @@ def test_random_order_op(plot=False):
 
 def test_random_order_md5():
     """
-    Test RandomOrder op with md5 check
+    Feature: RandomOrder op
+    Description: Test RandomOrder op with md5 check
+    Expectation: Pipeline results match in md5 comparison
     """
     logger.info("test_random_order_md5")
     original_seed = config_get_set_seed(8)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
     # define map operations
-    transforms_list = [py_vision.RandomCrop(64), py_vision.RandomRotation(30)]
+    transforms_list = [vision.RandomCrop(64), vision.RandomRotation(30)]
     transforms = [
-        py_vision.Decode(),
-        py_vision.RandomOrder(transforms_list),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomOrder(transforms_list),
+        vision.ToTensor()
     ]
-    transform = py_vision.ComposeOp(transforms)
+    transform = data_trans.Compose(transforms)
 
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data = data.map(input_columns=["image"], operations=transform())
+    data = data.map(operations=transform, input_columns=["image"])
 
     # check results with md5 comparison
     filename = "random_order_01_result.npz"

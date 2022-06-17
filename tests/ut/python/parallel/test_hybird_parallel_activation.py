@@ -18,10 +18,13 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
+
+
+grad_all = C.GradOperation(get_all=True)
 
 
 class NetWithLoss(nn.Cell):
@@ -41,21 +44,22 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y, b):
-        return C.grad_all(self.network)(x, y, b)
+        return grad_all(self.network)(x, y, b)
 
 
 def compile_net(net, x, y, b):
     net.set_auto_parallel()
-    _executor.compile(net, x, y, b)
+    net.set_train()
+    _cell_graph_executor.compile(net, x, y, b)
 
 
 def test_matmul_tanh():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul2 = P.MatMul().set_strategy(strategy2)
-            self.tanh = P.Tanh().set_strategy(strategy3)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+            self.tanh = P.Tanh().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.tanh(self.matmul1(x, y))
@@ -79,9 +83,9 @@ def test_matmul_activation():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul2 = P.MatMul().set_strategy(strategy2)
-            self.activation = P.ReLU().set_strategy(strategy3)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+            self.activation = P.ReLU().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.activation(self.matmul1(x, y))
@@ -105,9 +109,9 @@ def test_matmul_softmax():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul2 = P.MatMul().set_strategy(strategy2)
-            self.softmax = P.Softmax().set_strategy(strategy3)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+            self.softmax = P.Softmax().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.softmax(self.matmul1(x, y))
@@ -131,9 +135,9 @@ def test_matmul_logsoftmax():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul2 = P.MatMul().set_strategy(strategy2)
-            self.logsoftmax = P.LogSoftmax().set_strategy(strategy3)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+            self.logsoftmax = P.LogSoftmax().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.logsoftmax(self.matmul1(x, y))
@@ -157,12 +161,12 @@ def test_activations():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul2 = P.MatMul().set_strategy(strategy2)
-            self.gelu = P.Gelu().set_strategy(strategy3)
-            self.tanh = P.Tanh().set_strategy(strategy3)
-            self.softmax = P.Softmax().set_strategy(strategy3)
-            self.logsoftmax = P.LogSoftmax().set_strategy(strategy3)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+            self.gelu = P.GeLU().shard(strategy3)
+            self.tanh = P.Tanh().shard(strategy3)
+            self.softmax = P.Softmax().shard(strategy3)
+            self.logsoftmax = P.LogSoftmax().shard(strategy3)
 
         def construct(self, x, y, b):
             out = self.gelu(self.tanh(self.matmul1(x, y)))
@@ -186,12 +190,12 @@ def test_activations_repeated_calculation():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3, strategy4, strategy5, strategy6):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul2 = P.MatMul().set_strategy(strategy2)
-            self.gelu = P.Gelu().set_strategy(strategy3)
-            self.tanh = P.Tanh().set_strategy(strategy4)
-            self.softmax = P.Softmax().set_strategy(strategy5)
-            self.logsoftmax = P.LogSoftmax().set_strategy(strategy6)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+            self.gelu = P.GeLU().shard(strategy3)
+            self.tanh = P.Tanh().shard(strategy4)
+            self.softmax = P.Softmax().shard(strategy5)
+            self.logsoftmax = P.LogSoftmax().shard(strategy6)
 
         def construct(self, x, y, b):
             out = self.gelu(self.tanh(self.matmul1(x, y)))
@@ -218,12 +222,12 @@ def test_activations_axis_tuple():
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3, strategy4, strategy5, strategy6):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul2 = P.MatMul().set_strategy(strategy2)
-            self.gelu = P.Gelu().set_strategy(strategy3)
-            self.tanh = P.Tanh().set_strategy(strategy4)
-            self.softmax = P.Softmax(axis=(0, 1)).set_strategy(strategy5)
-            self.logsoftmax = P.LogSoftmax().set_strategy(strategy6)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+            self.gelu = P.GeLU().shard(strategy3)
+            self.tanh = P.Tanh().shard(strategy4)
+            self.softmax = P.Softmax(axis=(0, 1)).shard(strategy5)
+            self.logsoftmax = P.LogSoftmax().shard(strategy6)
 
         def construct(self, x, y, b):
             out = self.gelu(self.tanh(self.matmul1(x, y)))

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,19 +15,19 @@
  */
 
 #include "kernel/akg/akg_kernel_metadata.h"
-#include <memory>
-#include "session/anf_runtime_algorithm.h"
+#include <string>
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
-void AkgMetadataInfo(const CNodePtr &kernel_node,
-                     std::vector<std::shared_ptr<KernelBuildInfo>> *const kernel_info_list) {
+void AkgMetadataInfo(const CNodePtr &kernel_node, std::vector<KernelBuildInfoPtr> *kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
 
-  std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
+  std::string op_name = common::AnfAlgo::GetCNodeName(kernel_node);
   for (size_t i = 0; i < support_devices.size(); i++) {
     auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kAKG);
     if (op_info_ptr == nullptr) {

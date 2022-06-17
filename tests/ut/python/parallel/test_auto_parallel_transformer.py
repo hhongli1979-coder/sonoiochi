@@ -17,10 +17,13 @@ import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor, Parameter
 from mindspore import context
-from mindspore.common.api import _executor
+from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
+
+
+grad_all = C.GradOperation(get_all=True)
 
 
 class NetWithLoss(nn.Cell):
@@ -40,7 +43,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x):
-        return C.grad_all(self.network)(x)
+        return grad_all(self.network)(x)
 
 
 class CustomDense(nn.Cell):
@@ -49,7 +52,7 @@ class CustomDense(nn.Cell):
         self.weight = Parameter(Tensor(np.ones([row, column]).astype(np.float32) * 0.01), "w", requires_grad=True)
         self.bias = Parameter(Tensor(np.zeros([row, column]).astype(np.float32)), "b", requires_grad=True)
         self.matmul1 = P.MatMul()
-        self.add2 = P.TensorAdd()
+        self.add2 = P.Add()
         self.activation3 = nn.ReLU()
 
     def construct(self, x):
@@ -109,4 +112,5 @@ def test_dmnet_train_step():
     net = GradWrap(NetWithLoss(MultiTransformer()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
-    _executor.compile(net, input_)
+    net.set_train()
+    _cell_graph_executor.compile(net, input_)

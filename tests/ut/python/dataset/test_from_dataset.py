@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,33 +21,46 @@ import mindspore.dataset.text as text
 
 
 def test_demo_basic_from_dataset():
-    """ this is a tutorial on how from_dataset should be used in a normal use case"""
+    """
+    Feature: from_dataset
+    Description: Test from_dataset basic usage demonstration
+    Expectation: Output is equal to the expected output
+    """
     data = ds.TextFileDataset("../data/dataset/testVocab/words.txt", shuffle=False)
-    vocab = text.Vocab.from_dataset(data, "text", freq_range=None, top_k=None, special_tokens=["<pad>", "<unk>"],
+    vocab = text.Vocab.from_dataset(data, "text", freq_range=None, top_k=None,
+                                    special_tokens=["<pad>", "<unk>"],
                                     special_first=True)
-    data = data.map(input_columns=["text"], operations=text.Lookup(vocab))
+    data = data.map(operations=text.Lookup(vocab, "<unk>"), input_columns=["text"])
     res = []
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         res.append(d["text"].item())
     assert res == [4, 5, 3, 6, 7, 2], res
 
 
 def test_demo_basic_from_dataset_with_tokenizer():
-    """ this is a tutorial on how from_dataset should be used in a normal use case with tokenizer"""
+    """
+    Feature: from_dataset
+    Description: Test from_dataset basic usage with tokenizer demonstration
+    Expectation: Output is equal to the expected output
+    """
     data = ds.TextFileDataset("../data/dataset/testTokenizerData/1.txt", shuffle=False)
-    data = data.map(input_columns=["text"], operations=text.UnicodeCharTokenizer())
+    data = data.map(operations=text.UnicodeCharTokenizer(), input_columns=["text"])
     vocab = text.Vocab.from_dataset(data, None, freq_range=None, top_k=None, special_tokens=["<pad>", "<unk>"],
                                     special_first=True)
-    data = data.map(input_columns=["text"], operations=text.Lookup(vocab))
+    data = data.map(operations=text.Lookup(vocab, "<unk>"), input_columns=["text"])
     res = []
-    for d in data.create_dict_iterator():
+    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         res.append(list(d["text"]))
     assert res == [[13, 3, 7, 14, 9, 17, 3, 2, 19, 9, 2, 11, 3, 4, 16, 4, 8, 6, 5], [21, 20, 10, 25, 23, 26],
                    [24, 22, 10, 12, 8, 6, 7, 4, 18, 15, 5], [2, 2]]
 
 
 def test_from_dataset():
-    """ test build vocab with generator dataset """
+    """
+    Feature: from_dataset
+    Description: Test build vocab with generator dataset
+    Expectation: Output is equal to the expected output
+    """
 
     def gen_corpus():
         # key: word, value: number of occurrences, reason for using letters is so their order is apparent
@@ -59,9 +72,9 @@ def test_from_dataset():
         corpus_dataset = ds.GeneratorDataset(gen_corpus, column_names=["text"])
         vocab = text.Vocab.from_dataset(corpus_dataset, None, freq_range, top_k, special_tokens=["<pad>", "<unk>"],
                                         special_first=True)
-        corpus_dataset = corpus_dataset.map(input_columns="text", operations=text.Lookup(vocab))
+        corpus_dataset = corpus_dataset.map(operations=text.Lookup(vocab, "<unk>"), input_columns="text")
         res = []
-        for d in corpus_dataset.create_dict_iterator():
+        for d in corpus_dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(list(d["text"]))
         return res
 
@@ -91,7 +104,11 @@ def test_from_dataset():
 
 
 def test_from_dataset_special_token():
-    """ test build vocab with generator dataset """
+    """
+    Feature: from_dataset
+    Description: Test build vocab with generator dataset and special token
+    Expectation: Output is equal to the expected output
+    """
 
     def gen_corpus():
         # key: word, value: number of occurrences, reason for using letters is so their order is apparent
@@ -107,9 +124,9 @@ def test_from_dataset_special_token():
         corpus_dataset = ds.GeneratorDataset(gen_corpus, column_names=["text"])
         vocab = text.Vocab.from_dataset(corpus_dataset, None, None, top_k, special_tokens, special_first)
         data = ds.GeneratorDataset(gen_input(texts), column_names=["text"])
-        data = data.map(input_columns="text", operations=text.Lookup(vocab))
+        data = data.map(operations=text.Lookup(vocab, "<unk>"), input_columns="text")
         res = []
-        for d in data.create_dict_iterator():
+        for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(d["text"].item())
         return res
 
@@ -120,22 +137,27 @@ def test_from_dataset_special_token():
 
 
 def test_from_dataset_exceptions():
-    """ test various exceptions during that are checked in validator """
+    """
+    Feature: from_dataset
+    Description: Test various exceptions that are checked in validator
+    Expectation: Correct error is raised as expected
+    """
 
     def test_config(columns, freq_range, top_k, s):
         try:
             data = ds.TextFileDataset("../data/dataset/testVocab/words.txt", shuffle=False)
             vocab = text.Vocab.from_dataset(data, columns, freq_range, top_k)
             assert isinstance(vocab.text.Vocab)
-        except ValueError as e:
+        except (TypeError, ValueError) as e:
             assert s in str(e), str(e)
 
-    test_config("text", (), 1, "freq_range needs to be either None or a tuple of 2 integers")
-    test_config("text", (2, 3), 1.2345, "top_k needs to be a positive integer")
-    test_config(23, (2, 3), 1.2345, "columns need to be a list of strings")
-    test_config("text", (100, 1), 12, "frequency range [a,b] should be 0 <= a <= b")
-    test_config("text", (2, 3), 0, "top_k needs to be a positive integer")
-    test_config([123], (2, 3), 0, "columns need to be a list of strings")
+    test_config("text", (), 1, "freq_range needs to be a tuple of 2 element.")
+    test_config("text", (2, 3), 1.2345,
+                "Argument top_k with value 1.2345 is not of type [<class 'int'>, <class 'NoneType'>]")
+    test_config(23, (2, 3), 1.2345, "Argument col[0] with value 23 is not of type [<class 'str'>]")
+    test_config("text", (100, 1), 12, "frequency range [a,b] should be 0 <= a <= b (a,b are inclusive)")
+    test_config("text", (2, 3), 0, "top_k must be greater than 0")
+    test_config([123], (2, 3), -1, "top_k must be greater than 0")
 
 
 if __name__ == '__main__':
