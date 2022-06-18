@@ -31,6 +31,8 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t kDimLowerLimit = 2;
 constexpr size_t kDimOffset2 = 2;
+constexpr size_t kOriginInputsNum = 2;
+constexpr size_t kAttrsNum = 2;
 
 template <typename T, typename S>
 class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
@@ -49,6 +51,26 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     auto input1_addr = GetDeviceAddress<T>(inputs, 0);
     auto input2_addr = GetDeviceAddress<T>(inputs, 1);
     auto output_addr = GetDeviceAddress<T>(outputs, 0);
+    if (inputs.size() == (kOriginInputsNum + kAttrsNum)) {
+      auto input3_addr = GetDeviceAddress<bool>(inputs, 2);
+      auto input4_addr = GetDeviceAddress<bool>(inputs, 3);
+      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&transpose_a_, input3_addr, sizeof(bool), cudaMemcpyDeviceToHost,
+                                                         reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                         "For 'MatMul', cudaMemcpyAsync failed.");
+      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&transpose_b_, input4_addr, sizeof(bool), cudaMemcpyDeviceToHost,
+                                                         reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                         "For 'MatMul', cudaMemcpyAsync failed.");
+    }
+    transpose_x1_ = transpose_a_ ? CUBLAS_OP_T : CUBLAS_OP_N;
+    auto dims = output_shape_.size();
+    if (transpose_a_ && input1_shape_.size() > (dims - kDimOffset2)) {
+      k_ = input1_shape_[dims - kDimOffset2];
+    } else if (!transpose_a_ && input1_shape_.size() > (dims - 1)) {
+      k_ = input1_shape_[dims - 1];
+    } else {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', init k_ via input1_shape failed.";
+    }
+    transpose_x2_ = transpose_b_ ? CUBLAS_OP_T : CUBLAS_OP_N;
 
     // The alpha & beta should be float if the inputs are half, else should keep the same type with inputs.
     // The kernel registration is responsible for types consistency.
@@ -109,40 +131,33 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       MS_LOG(INFO) << "input and output type is float16, allow to use Tensor Core operations if possible";
       algo_ = CUBLAS_GEMM_DEFAULT_TENSOR_OP;
     }
-    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-    auto input1_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ =
-      CHECK_SHAPE_NULL(input1_shape, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
+    output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    input1_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    input2_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    is_null_input_ = CHECK_SHAPE_NULL(input1_shape_, kernel_name_, "input1") ||
+                     CHECK_SHAPE_NULL(input2_shape_, kernel_name_, "input2") ||
+                     CHECK_SHAPE_NULL(output_shape_, kernel_name_, "output");
     if (is_null_input_) {
       InitSizeLists();
       return true;
     }
-    auto dims = output_shape.size();
+    auto dims = output_shape_.size();
     if (dims < kDimLowerLimit) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output cannot be less than 2, but got "
                         << dims;
     }
 
-    m_ = output_shape[dims - kDimOffset2];
-    n_ = output_shape[dims - 1];
+    x1_m_ = input1_shape_[input1_shape_.size() - kDimOffset2];
+    x1_n_ = input1_shape_[input1_shape_.size() - 1];
+    x2_m_ = input2_shape_[input2_shape_.size() - kDimOffset2];
+    x2_n_ = input2_shape_[input2_shape_.size() - 1];
+    m_ = output_shape_[dims - kDimOffset2];
+    n_ = output_shape_[dims - 1];
     batch_ = 1;
     for (size_t i = 0; i < dims - kDimOffset2; i++) {
-      batch_ *= output_shape[i];
+      batch_ *= output_shape_[i];
     }
-
-    bool transpose = GetAttr<bool>(kernel_node, "transpose_x1");
-    transpose_x1_ = transpose ? CUBLAS_OP_T : CUBLAS_OP_N;
-
-    if (transpose && input1_shape.size() > (dims - kDimOffset2)) {
-      k_ = input1_shape[dims - kDimOffset2];
-    } else if (!transpose && input1_shape.size() > (dims - 1)) {
-      k_ = input1_shape[dims - 1];
-    } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', init k_ via input1_shape failed.";
-    }
-
-    transpose = GetAttr<bool>(kernel_node, "transpose_x2");
-    transpose_x2_ = transpose ? CUBLAS_OP_T : CUBLAS_OP_N;
+    inputs_num_ = common::AnfAlgo::GetInputTensorNum(kernel_node);
 
     const std::string &kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     if (kernel_name == kFusedMatMulBiasAddName) {
@@ -175,11 +190,16 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   void InitSizeLists() override {
     size_t unit_size = sizeof(T);
 
-    size_t input_size = batch_ * m_ * k_ * unit_size;
+    size_t input_size = batch_ * x1_m_ * x1_n_ * unit_size;
     input_size_list_.push_back(input_size);
 
-    input_size = batch_ * n_ * k_ * unit_size;
+    input_size = batch_ * x2_m_ * x2_n_ * unit_size;
     input_size_list_.push_back(input_size);
+
+    if (inputs_num_ == 4) {
+      input_size_list_.emplace_back(sizeof(bool));
+      input_size_list_.emplace_back(sizeof(bool));
+    }
 
     size_t output_size = batch_ * m_ * n_ * unit_size;
     output_size_list_.push_back(output_size);
@@ -187,13 +207,23 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
  private:
   size_t batch_;
+  size_t inputs_num_;
+  size_t x1_m_;
+  size_t x1_n_;
+  size_t x2_m_;
+  size_t x2_n_;
   size_t m_;
   size_t n_;
   size_t k_;
+  bool transpose_a_{false};
+  bool transpose_b_{false};
+  std::vector<size_t> input1_shape_{};
+  std::vector<size_t> input2_shape_{};
+  std::vector<size_t> output_shape_{};
   bool is_null_input_;
 
-  cublasOperation_t transpose_x1_;
-  cublasOperation_t transpose_x2_;
+  cublasOperation_t transpose_x1_{CUBLAS_OP_N};
+  cublasOperation_t transpose_x2_{CUBLAS_OP_N};
   cublasHandle_t handle_;
   cudaDataType_t dtype_a_;
   cudaDataType_t dtype_b_;

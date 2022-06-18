@@ -157,6 +157,7 @@ from .math_func import (
     logaddexp,
     logaddexp2,
     ldexp,
+    matmul,
     mv,
     inplace_add,
     inplace_sub,
