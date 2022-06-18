@@ -359,6 +359,7 @@ from .scatter_nd_update_ds import _scatter_nd_update_ds_tbe
 from .avg_pool import _avg_pool_tbe
 from .avg_pool_grad import _avg_pool_grad_tbe
 from .avg_pool_grad_vm import _avg_pool_grad_vm_tbe
+from .avg_pool_grad_v1_ds import _avg_pool_grad_v1_ds_tbe
 from .avg_pool_3d import _avg_pool_3d_tbe
 from .avg_pool_3d_grad import _avg_pool_3d_grad_tbe
 from .ones_like import _ones_like_tbe

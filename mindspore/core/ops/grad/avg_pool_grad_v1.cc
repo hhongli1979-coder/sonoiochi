@@ -45,15 +45,15 @@ abstract::ShapePtr AvgPoolGradV1InferShape(const PrimitivePtr &primitive,
   } else if (pad_mode == SAME) {
     (void)primitive->AddAttr("padding", MakeValue("SAME"));
   }
+  std::vector<int64_t> orig_shape;
+  if (orig_input_shape->isa<tensor::Tensor>()) {
+    auto orig_input_shape = input_args[0]->BuildValue();
+    auto orig_input_shape_tensor = orig_input_shape->cast<tensor::TensorPtr>();
+    auto orig_input_shape_tensor_data_ptr = orig_input_shape_tensor->data_c();
+    int32_t *orig_input_shape_ptr = static_cast<int32_t *>(orig_input_shape_tensor_data_ptr);
 
-  auto orig_input_shape = input_args[0]->BuildValue();
-  auto orig_input_shape_tensor = orig_input_shape->cast<tensor::TensorPtr>();
-  auto orig_input_shape_tensor_data_ptr = orig_input_shape_tensor->data_c();
-  int32_t *orig_input_shape_ptr = static_cast<int32_t *>(orig_input_shape_tensor_data_ptr);
-
-  std::vector<int64_t> orig_shape = {orig_input_shape_ptr[0], orig_input_shape_ptr[1], orig_input_shape_ptr[2],
-                                     orig_input_shape_ptr[3]};
-
+    orig_shape = {orig_input_shape_ptr[0], orig_input_shape_ptr[1], orig_input_shape_ptr[2], orig_input_shape_ptr[3]};
+  }
   return std::make_shared<abstract::Shape>(orig_shape);
 }
 TypePtr AvgPoolGradV1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
