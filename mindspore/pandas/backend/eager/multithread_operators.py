@@ -49,7 +49,7 @@ class MultithreadOperator(SinglethreadOperator):
                                     for i in range(lrows) for j in range(lcols)}
                 else:
                     if lcols > 1 and other.shape[1] == 1:
-                        future_parts = {executor.submit(partitions[i, j].apply, func, other[j][0].get()): (i, j)
+                        future_parts = {executor.submit(partitions[i, j].apply, func, other[j][0].get().squeeze(1)): (i, j)
                                         for i in range(lrows) for j in range(lcols)}
                     else:
                         future_parts = {executor.submit(partitions[i, j].apply, func, other[i][j].get()): (i, j)
@@ -68,11 +68,11 @@ class MultithreadOperator(SinglethreadOperator):
             if is_scalar:
                 if is_broadcast:
                     future_parts = {
-                        executor.submit(partitions[i, j].apply, func, cond_partitions[i, 0].get(), other): (i, j)
+                        executor.submit(partitions[i, j].apply, func, cond_partitions[i, 0].get().squeeze(1), other): (i, j)
                         for i in range(lrows) for j in range(lcols)}
                 else:
                     future_parts = {
-                        executor.submit(partitions[i, j].apply, func, cond_partitions[i, j].get(), other): (i, j)
+                        executor.submit(partitions[i, j].apply, func, cond_partitions[i, j].get().squeeze(1), other): (i, j)
                         for i in range(lrows) for j in range(lcols)}
             else:
                 future_parts = {
@@ -85,17 +85,21 @@ class MultithreadOperator(SinglethreadOperator):
         return output_partitions
 
     @classmethod
-    def reduce(cls, partitions, reduce_func, axis=0):
+    def reduce(cls, partitions, reduce_func, axis=0, concat_axis=None):
         num_rows, num_cols = partitions.shape
-        is_pandas = partitions[0][0].container_type == pandas.Series or partitions[0][
-            0].container_type == pandas.DataFrame
+        container_type = partitions[0, 0].container_type
+        if concat_axis is None:
+            concat_axis = axis
 
-        def wrap_partitions(axis, idx, is_pandas=True):
+        def wrap_partitions(axis, idx):
             if axis == 0:
-                if is_pandas:
-                    data = pandas.concat(
-                        [part.get().T if part.container_type is pandas.Series else part.get() for part in
-                         partitions[:, idx]], axis=axis)
+                if container_type is pandas.Series:
+                    if concat_axis == 0:
+                        data = pandas.concat([part.get() for part in partitions[:, idx]], axis=axis)
+                    else:
+                        data = pandas.concat([part.get().T for part in partitions[:, idx]], axis=axis)
+                elif container_type is pandas.DataFrame:
+                    data = pandas.concat([part.get() for part in partitions[:, idx]], axis=axis)
                 else:
                     data = [part.get() for part in partitions[:, idx]]
                 coord = (0, idx)
@@ -105,19 +109,19 @@ class MultithreadOperator(SinglethreadOperator):
             data = reduce_func(data)
             # if result is scalar, return directly
             if np.isscalar(data):
-                return Partition.put(data=data, coord=coord)
+                return Partition.put(data=data, coord=coord, container_type="scalar")
             return Partition.put(data=data, coord=coord)
 
         with concurrent.futures.ThreadPoolExecutor() as executor:
             if axis == 0:
                 output_parts = np.ndarray((1, num_cols), dtype=object)
-                future_parts = {executor.submit(wrap_partitions, axis, j, is_pandas): j for j in range(num_cols)}
+                future_parts = {executor.submit(wrap_partitions, axis, j): j for j in range(num_cols)}
                 for future in concurrent.futures.as_completed(future_parts):
                     idx = future_parts[future]
                     output_parts[0][idx] = future.result()
             elif axis == 1:
                 output_parts = np.ndarray((num_rows, 1), dtype=object)
-                future_parts = {executor.submit(wrap_partitions, axis, i, is_pandas): i for i in range(num_rows)}
+                future_parts = {executor.submit(wrap_partitions, axis, i): i for i in range(num_rows)}
                 for future in concurrent.futures.as_completed(future_parts):
                     idx = future_parts[future]
                     output_parts[idx][0] = future.result()

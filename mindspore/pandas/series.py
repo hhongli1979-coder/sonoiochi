@@ -410,6 +410,7 @@ class Series(PlanOpMixin):
             inplace=inplace,
             limit=limit,
             downcast=downcast,
+            is_series=True,
         )
         return output_dataframe
 
@@ -434,10 +435,11 @@ class Series(PlanOpMixin):
         if axis is None:
             axis = 0
         axis = self._get_axis_number(axis)
+        is_series = self.backend_frame.partitions[0, 0].container_type is pandas.Series
 
         if level is not None:
             return self._qc.default_to_pandas(df=self, df_method=self.std, axis=axis, skipna=skipna, level=level,
-                                              ddof=ddof, numeric_only=numeric_only, **kwargs)
+                                              ddof=ddof, numeric_only=numeric_only, force_series=is_series, **kwargs)
 
         if numeric_only is not None:
             raise NotImplementedError(

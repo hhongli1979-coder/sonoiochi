@@ -265,7 +265,7 @@ class EagerFrame(BaseFrame):
                                                        is_scalar)
         return EagerFrame(output_partitions)
 
-    def reduce(self, func, axis=0):
+    def reduce(self, func, axis=0, concat_axis=None):
         """Apply the given function along axis
 
         Args:
@@ -275,7 +275,7 @@ class EagerFrame(BaseFrame):
         Return:
             An EagerFrame.
         """
-        output_partitions = self.ops.reduce(self.partitions, func, axis=axis)
+        output_partitions = self.ops.reduce(self.partitions, func, axis=axis, concat_axis=concat_axis)
         if output_partitions.size == 1 and np.isscalar(output_partitions[0][0].get()):
             return output_partitions[0][0].get()
         if axis == 0 and output_partitions[0, 0].container_type is pandas.Series:
@@ -285,9 +285,9 @@ class EagerFrame(BaseFrame):
                     part.coord = (part.coord[1], part.coord[0])
         return EagerFrame(output_partitions)
 
-    def map_reduce(self, map_func, reduce_func, axis=0):
+    def map_reduce(self, map_func, reduce_func, axis=0, concat_axis=None):
         mapped_partitions = self.ops.map(self.partitions, map_func)
-        reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis=axis)
+        reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis=axis, concat_axis=concat_axis)
 
         if axis == 0 and reduced_partitions[0, 0].container_type is pandas.Series:
             reduced_partitions = reduced_partitions.T

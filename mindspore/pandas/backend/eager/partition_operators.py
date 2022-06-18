@@ -36,7 +36,7 @@ class SinglethreadOperator:
         return output_partitions
 
     @classmethod
-    def reduce(cls, partitions, reduce_func, axis=0):
+    def reduce(cls, partitions, reduce_func, axis=0, concat_axis=None):
         num_rows, num_cols = partitions.shape
         if axis == 0:
             output_parts = np.ndarray((1, num_cols), dtype=object)
@@ -65,7 +65,7 @@ class SinglethreadOperator:
     def to_pandas(cls, partitions, expect_series):
         if expect_series:
             pandas_df = pandas.concat([part.get() for part in partitions[:, 0]])
-            pandas_ser = pandas_df.squeeze()
+            pandas_ser = pandas_df.squeeze(1)
             if pandas_ser.name == '__unsqueeze_series__':
                 pandas_ser.name = None
             return pandas_ser
