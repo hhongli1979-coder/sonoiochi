@@ -353,45 +353,6 @@ def test_eigh(n: int, lower, data_type, rtol, atol):
     assert onp.allclose(w.asnumpy(), w0.asnumpy(), rtol, atol)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('n', [4, 6, 9, 20])
-@pytest.mark.parametrize('data_type', [(onp.complex64, "f"), (onp.complex128, "d")])
-def test_eigh_complex(n: int, data_type):
-    """
-    Feature: ALL TO ALL
-    Description:  test cases for eigenvalues/eigenvector for symmetric/Hermitian matrix solver [N,N]
-    Expectation: the result match scipy eigenvalues
-    """
-    # test case for complex
-    tol = {"f": (1e-3, 1e-4), "d": (1e-5, 1e-8)}
-    rtol = tol[data_type[1]][0]
-    atol = tol[data_type[1]][1]
-    A = onp.array(onp.random.rand(n, n), dtype=data_type[0])
-    for i in range(0, n):
-        for j in range(0, n):
-            if i == j:
-                A[i][j] = complex(onp.random.rand(1, 1), 0)
-            else:
-                A[i][j] = complex(onp.random.rand(1, 1), onp.random.rand(1, 1))
-    sym_al = (onp.tril((onp.tril(A) - onp.tril(A).T)) + onp.tril(A).conj().T)
-    sym_au = (onp.triu((onp.triu(A) - onp.triu(A).T)) + onp.triu(A).conj().T)
-    msp_wl, msp_vl = msp.linalg.eigh(Tensor(onp.array(sym_al).astype(data_type[0])), lower=True, eigvals_only=False)
-    msp_wu, msp_vu = msp.linalg.eigh(Tensor(onp.array(sym_au).astype(data_type[0])), lower=False, eigvals_only=False)
-    assert onp.allclose(sym_al @ msp_vl.asnumpy() - msp_vl.asnumpy() @ onp.diag(msp_wl.asnumpy()),
-                        onp.zeros((n, n)), rtol, atol)
-    assert onp.allclose(sym_au @ msp_vu.asnumpy() - msp_vu.asnumpy() @ onp.diag(msp_wu.asnumpy()),
-                        onp.zeros((n, n)), rtol, atol)
-
-    # test for real scalar complex no vector
-    msp_wl0 = msp.linalg.eigh(Tensor(onp.array(sym_al).astype(data_type[0])), lower=True, eigvals_only=True)
-    msp_wu0 = msp.linalg.eigh(Tensor(onp.array(sym_au).astype(data_type[0])), lower=False, eigvals_only=True)
-    assert onp.allclose(msp_wl.asnumpy() - msp_wl0.asnumpy(), onp.zeros((n, n)), rtol, atol)
-    assert onp.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), onp.zeros((n, n)), rtol, atol)
-
-
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu

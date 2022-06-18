@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/matmul_cpu_kernel.h"
-#include "plugin/device/cpu/kernel/eigen/matmul_double_cpu_kernel_func.h"
+#include "plugin/device/cpu/kernel/openblas/matmul_double_cpu_kernel_func.h"
 #include "plugin/device/cpu/kernel/mkldnn/matmul_cpu_kernel_func.h"
 #include <utility>
 #include <algorithm>
@@ -57,6 +57,8 @@ void MatMulCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   if (kernel_name_ != kernel_type_) {
     MS_LOG(EXCEPTION) << "Suppose to be " << kernel_type_ << " but got " << kernel_name_;
   }
+
+  MS_LOG(ERROR) << "Init MatMulCpuKernelMod";
 
   auto iter = support_list_map.find(kernel_type_);
   if (iter == support_list_map.end()) {

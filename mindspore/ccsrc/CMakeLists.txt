@@ -377,6 +377,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
 endif()
 target_link_libraries(mindspore_backend PRIVATE mindspore_core mindspore_common proto_input mindspore::protobuf)
 target_link_libraries(mindspore_backend PRIVATE securec)
+
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(mindspore_backend PROPERTIES MACOSX_RPATH ON)
     set_target_properties(mindspore_backend PROPERTIES INSTALL_RPATH @loader_path)
@@ -385,7 +386,8 @@ else()
 endif()
 
 if(ENABLE_CPU)
-    target_link_libraries(mindspore_backend PRIVATE mindspore::dnnl mindspore::mkldnn nnacl)
+    target_link_libraries(mindspore_backend PRIVATE mindspore::dnnl mindspore::mkldnn nnacl
+            mindspore::openblas ${FORTRAN_LIB})
 endif()
 if(ENABLE_GPU)
     message("add gpu lib to mindspore_backend")
