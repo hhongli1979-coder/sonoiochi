@@ -35,7 +35,7 @@ class MIND_API MatrixTriangularSolve : public BaseOperator {
   void Init() const {}
 };
 abstract::AbstractBasePtr MatrixTriangularSolveInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                     const std::vector<AbstractBasePtr> &input_args);
+                                                     const std::vector<abstract::AbstractBasePtr> &input_args);
 using PrimMatrixTriangularSolvePtr = std::shared_ptr<MatrixTriangularSolve>;
 }  // namespace ops
 }  // namespace mindspore
