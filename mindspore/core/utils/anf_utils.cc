@@ -147,6 +147,10 @@ bool AnfUtils::IsShapeDynamic(const std::vector<size_t> &shape) {
 bool AnfUtils::IsShapeDynamic(const std::vector<int64_t> &shape) {
   return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
 }
+bool AnfUtils::IsRangeUnknown(const std::vector<std::pair<int64_t, int64_t>> &range) {
+  return std::any_of(range.begin(), range.end(),
+                     [](std::pair<int64_t, int64_t> s) { return s.first < 0 || s.second < 0; });
+}
 
 bool AnfUtils::IsNodeOutputDynamicShape(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
