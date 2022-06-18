@@ -18,7 +18,9 @@
 #include <utility>
 #include <functional>
 #include <algorithm>
+#include <string>
 #include <unordered_map>
+#include <complex>
 #include "include/common/thread_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "kernel/common_utils.h"
@@ -29,6 +31,8 @@ namespace {
 constexpr size_t kStridedSliceInputsNum = 1;
 constexpr size_t kStridedSliceDynamicInputsNum = 4;
 constexpr size_t kStridedSliceOutputsNum = 1;
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 }  // namespace
 
 void StridedSliceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
@@ -41,17 +45,37 @@ void StridedSliceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'input_x' must be in range [1D, 8D], but got "
                       << input_shape_.size() << "D.";
   }
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num != 1) {
-    return;
+
+  in_spaces_.resize(input_shape_.size(), 1);
+  for (size_t i = 0; i < input_shape_.size(); ++i) {
+    size_t space = 1;
+    for (size_t j = i + 1; j < input_shape_.size(); ++j) {
+      space *= input_shape_[j];
+    }
+    in_spaces_[i] = space;
   }
+
+  out_spaces_.resize(output_shape_.size(), 1);
+  for (size_t i = 0; i < output_shape_.size(); ++i) {
+    size_t space = 1;
+    for (size_t j = i + 1; j < output_shape_.size(); ++j) {
+      space *= output_shape_[j];
+    }
+    out_spaces_[i] = space;
+  }
+
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+
   // for begin, end, stride are const input
   auto begin = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrBegin);
   auto end = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrEnd);
   auto stride = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrStrides);
   InitSliceParam(kernel_node, &begin, &end, &stride);
 
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  if (input_num != 1) {
+    return;
+  }
   parallel_ = MatchParallelPattern();
   if (parallel_) {
     InitParallelParam();
@@ -186,6 +210,46 @@ void StridedSliceCpuKernelMod::ParallelRun(const uint8_t *input_addr, uint8_t *o
   ParallelLaunch(tasks);
 }
 
+bool StridedSliceCpuKernelMod::RunStridedSliceCalc(const std::vector<kernel::AddressPtr> &inputs,
+                                                   const std::vector<kernel::AddressPtr> &outputs) {
+  auto input_addr = inputs[0]->addr;
+  MS_EXCEPTION_IF_NULL(input_addr);
+  auto output_addr = outputs[0]->addr;
+  MS_EXCEPTION_IF_NULL(output_addr);
+  if (dtype_ == kNumberTypeComplex128) {
+    StridedSliceCalc<complex128>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    StridedSliceCalc<complex64>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeFloat32) {
+    StridedSliceCalc<float>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeFloat16) {
+    StridedSliceCalc<float16>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeFloat64) {
+    StridedSliceCalc<double>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeInt64) {
+    StridedSliceCalc<int64_t>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeInt32) {
+    StridedSliceCalc<int>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeInt16) {
+    StridedSliceCalc<int16_t>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeInt8) {
+    StridedSliceCalc<int8_t>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeUInt64) {
+    StridedSliceCalc<uint64_t>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeUInt32) {
+    StridedSliceCalc<uint32_t>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeUInt16) {
+    StridedSliceCalc<uint16_t>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeUInt8) {
+    StridedSliceCalc<uint8_t>(input_addr, output_addr);
+  } else if (dtype_ == kNumberTypeBool) {
+    StridedSliceCalc<uint32_t>(input_addr, output_addr);
+  } else {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' don't support " << TypeIdLabel(dtype_);
+  }
+  return true;
+}
+
 bool StridedSliceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                       const std::vector<kernel::AddressPtr> & /* workspace */,
                                       const std::vector<kernel::AddressPtr> &outputs) {
@@ -228,7 +292,7 @@ bool StridedSliceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inp
   if (parallel_ && thread_num >= 2) {
     ParallelRun(input_addr, output_addr, thread_num);
   } else {
-    (void)DoStridedSlice(input_addr, output_addr, &slice_param_);
+    RunStridedSliceCalc(inputs, outputs);
   }
   return true;
 }
