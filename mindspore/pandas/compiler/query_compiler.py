@@ -224,6 +224,8 @@ class QueryCompiler:
             result = input_dataframe.backend_frame.map_reduce(map_func=map_func, reduce_func=reduce_func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame):
                 result = mpd.Series(data=result)
+            else:
+                result = result.partitions[0, 0].get()
         else:
             result = input_dataframe.backend_frame.reduce(reduce_func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame):
@@ -236,12 +238,14 @@ class QueryCompiler:
     @classmethod
     def min(cls, input_dataframe, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         map_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-        reduce_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=False, **kwargs)
+        reduce_func = ff.reduce_min(axis=axis, skipna=skipna, level=level, numeric_only=False, **kwargs)
 
         if level is None:
-            result = input_dataframe.backend_frame.map_reduce(map_func=map_func, reduce_func=reduce_func, axis=axis)
+            result = input_dataframe.backend_frame.map_reduce(map_func=map_func, reduce_func=reduce_func, axis=axis, concat_axis=axis^1)
             if isinstance(input_dataframe, mpd.DataFrame):
                 result = mpd.Series(data=result)
+            else:
+                result = result.partitions[0, 0].get()
         else:
             result = input_dataframe.backend_frame.reduce(reduce_func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame):
@@ -409,8 +413,12 @@ class QueryCompiler:
     # Function to calculate the Standard Deviation of a Data Frame
     @classmethod
     def std(cls, input_dataframe, axis, skipna, level, ddof, numeric_only, **kwargs):
+        if input_dataframe.backend_frame.partitions[0, 0].container_type is pandas.DataFrame:
+            is_series = False
+        else:
+            is_series = True
         map_func = ff.std(axis=axis, skipna=skipna, level=level,
-                          ddof=ddof, numeric_only=numeric_only, **kwargs)
+                          ddof=ddof, numeric_only=numeric_only, is_series=is_series, **kwargs)
 
         result = input_dataframe.backend_frame.reduce(map_func, axis=axis)
 
@@ -461,7 +469,7 @@ class QueryCompiler:
         input_dataframe = kwargs.pop("input_dataframe", None)
         func = ff.dtypes(**kwargs)
         frame = input_dataframe.backend_frame.map(func)
-        output_frame = frame.reduce(ff.dtypes_post(), 0)
+        output_frame = frame.reduce(ff.dtypes_post(), 0, 1)
         return mpd.Series(output_frame)
 
     @classmethod
@@ -1075,10 +1083,10 @@ class QueryCompiler:
             map_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
             reduce_func = np.any
             result = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis)
-            return result
+            return result.partitions[0, 0].get()
         else:
             reduce_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            frame = input_dataframe.backend_frame.reduce(reduce_func)
+            frame = input_dataframe.backend_frame.reduce(reduce_func, concat_axis=0)
             if isinstance(input_dataframe, mpd.DataFrame) and level is not None:
                 return mpd.DataFrame(data=frame)
             return mpd.Series(data=frame)
@@ -1315,7 +1323,7 @@ class QueryCompiler:
         else:
             if dtype == 'category':
                 shape = df.shape
-                frame = df.backend_frame.fold(func, axis=0)
+                frame = df.backend_frame.reduce(func, axis=0)
                 frame = frame.repartition(shape)
             else:
                 frame = df.backend_frame.map(func)
@@ -1480,7 +1488,8 @@ class QueryCompiler:
                                      sort=sort,
                                      ascending=ascending,
                                      bins=bins,
-                                     dropna=dropna)
+                                     dropna=dropna,
+                                     force_series=True)
 
     @classmethod
     def median(cls, input_dataframe, axis, skipna, level, numeric_only, **kwargs):

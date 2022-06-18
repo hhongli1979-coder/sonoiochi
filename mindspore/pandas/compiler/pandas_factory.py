@@ -170,8 +170,11 @@ class Fillna:
     def __init__(self, **kwargs):
         self.value = kwargs.pop("value")
         self.kwargs = kwargs
+        self.is_series = kwargs.pop("is_series", False)
 
     def __call__(self, df):
+        if self.is_series:
+            return df.fillna(value=self.value.to_frame(name='__unsqueeze_series__'), **self.kwargs)
         return df.fillna(value=self.value, **self.kwargs)
 
 
@@ -217,11 +220,18 @@ class Std:
         self.level = level
         self.ddof = ddof
         self.numeric_only = numeric_only
+        self.is_series = kwargs.pop('is_series')
         self.kwargs = kwargs
 
     def __call__(self, df):
-        return pandas.DataFrame.std(df, axis=self.axis, skipna=self.skipna, level=self.level,
+        result = pandas.DataFrame.std(df, axis=self.axis, skipna=self.skipna, level=self.level,
                                       ddof=self.ddof, numeric_only=self.numeric_only, **self.kwargs)
+        if self.is_series is True:
+            if self.level is None:
+                return result.squeeze()
+            else:
+                return result.squeeze(1)
+        return result
 
 
 class Rename:
@@ -727,7 +737,7 @@ class SetItemElement:
         else:
             key = self.kwargs['key']
             value = self.kwargs['value']
-            df[key] = value
+            df['__unsqueeze_series__'][key] = value
         return df
 
 
