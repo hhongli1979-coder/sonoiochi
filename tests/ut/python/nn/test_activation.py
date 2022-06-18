@@ -134,6 +134,27 @@ def test_compile_silu():
     _cell_graph_executor.compile(net, input_data)
 
 
+class NetRReLU(nn.Cell):
+    """RReLU"""
+    def __init__(self):
+        super(NetRReLU, self).__init__()
+        self.rrelu = nn.RReLU()
+
+    def construct(self, x):
+        return self.rrelu(x)
+
+
+def test_compile_rrelu():
+    """
+    Feature: Test RReLU.
+    Description: Test the functionality of RReLU.
+    Expectation: Success.
+    """
+    net = NetRReLU()
+    input_data = Tensor(np.array([[1.2, 2.1], [2.2, 3.2]], dtype=np.float32))
+    _cell_graph_executor.compile(net, input_data)
+
+
 class Net_gelu(nn.Cell):
     def __init__(self):
         super(Net_gelu, self).__init__()

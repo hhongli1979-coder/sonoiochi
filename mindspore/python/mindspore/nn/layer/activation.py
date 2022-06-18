@@ -30,6 +30,7 @@ __all__ = ['Softmin',
            'LogSoftmax',
            'ReLU',
            'ReLU6',
+           'RReLU',
            'SiLU',
            'Tanh',
            'Hardtanh',
@@ -452,6 +453,71 @@ class LeakyReLU(Cell):
     def construct(self, x):
         alpha_array = P.Cast()(F.scalar_to_array(self.alpha), P.DType()(x))
         out = self.select_op(alpha_array * x, x)
+        return out
+
+
+class RReLU(Cell):
+    r"""
+    Randomized Leaky ReLU activation function.
+
+    The activation function is defined as:
+
+    .. math::
+            \text{RReLU}(x_ji) = \begin{cases}x_ji, &\text{if } x_ji \geq 0; \cr
+            {\alpha_ji} * x, &\text{otherwise.}\end{cases}
+
+    where :math:`\alpha_ji` ~ U(l, u), l < u and l, u in range [0, 1).
+
+    See https://arxiv.org/pdf/1505.00853.pdf
+
+    Args:
+        lower (Union[int, float]): Slope of the activation function at x < 0. Default: 0.125.
+        upper (Union[int, float]): Slope of the activation function at x < 0. Default: 1/8.
+        inplace (bool): Choice of whether apply the operation in-place. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - The input of RReLU is a Tensor of any dimension.
+
+    Outputs:
+        Tensor, has the same type and shape as the `x`.
+
+    Raises:
+        TypeError: If `lower` is not a float or an int.
+        TypeError: If `upper` is not a float or an int.
+        TypeError: If `inplace` is not a bool.
+        ValueError: If `lower` is greater or equal to upper.
+        ValueError: If `lower` or `upper` is not in the range of [0, 1).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    # torch is different with thesis ; the domain of l, u should be [0, 1);
+    # Implement inplace mode.(How?)
+    """
+    def __init__(self, lower=0.125, upper=float(1. / 3), inplace=False):
+        super(RReLU, self).__init__()
+        validator.check_value_type('upper', upper, [float, int], self.cls_name)
+        validator.check_value_type('lower', lower, [float, int], self.cls_name)
+        validator.check_value_type('inplace', inplace, [bool], self.cls_name)
+        if lower > upper:
+            raise ValueError(f"For {self.cls_name}, the value of 'upper' must be greater than 'lower', "
+                             f"but got upper: {upper}, lower: {lower}. ")
+        # verify if we need to set the domain of l, u to [0, 1)
+        self.lower = lower
+        self.upper = upper
+        self.inplace = inplace
+        self.sign = P.Sign()
+
+    def construct(self, x):
+        size = x.shape
+        sign_matrix = self.sign(x)
+        clipped_sign_matrix = sign_matrix.clip(None, 0)
+        mask = Tensor(np.random.uniform(self.lower, self.upper, size=size))
+        mask = clipped_sign_matrix * mask * -1
+        negative_part = mask * x
+        redundant_matrix = negative_part + x
+        negative_part_filter = sign_matrix * clipped_sign_matrix
+        out = negative_part_filter * x
+        out = out - redundant_matrix
         return out
 
 
@@ -1222,6 +1288,7 @@ _activation = {
     'relu': ReLU,
     'relu6': ReLU6,
     'silu': SiLU,
+    'rrelu': RReLU,
     'tanh': Tanh,
     'hardtanh': Hardtanh,
     'gelu': GELU,
