@@ -207,6 +207,12 @@ class DataFrame(PlanOpMixin):
 
             # Reduce series to single bool
             return result.to_pandas().all(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        elif axis == 'index' or axis == 0:
+            axis = 0
+        elif axis == 'columns' or axis == 1:
+            axis = 1
+        else:
+            raise ValueError(f'No axis named {str(axis)} for object type DataFrame.')
         return self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
@@ -216,6 +222,12 @@ class DataFrame(PlanOpMixin):
 
             # Reduce series to single bool
             return result.to_pandas().any(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        elif axis == 'index' or axis == 0:
+            axis = 0
+        elif axis == 'columns' or axis == 1:
+            axis = 1
+        else:
+            raise ValueError(f'No axis named {str(axis)} for object type DataFrame.')
         return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
