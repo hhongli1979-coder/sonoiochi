@@ -17,33 +17,60 @@
 #include "plugin/device/cpu/kernel/minimum_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
+#include "mindspore/core/ops/minimum.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
+constexpr auto kShapeIndexZero = 0;
+constexpr auto kShapeIndex1st = 1;
+constexpr auto kShapeIndex2nd = 2;
+constexpr auto kShapeIndex3rd = 3;
+constexpr auto kShapeIndex4th = 4;
+constexpr auto kShapeIndex5th = 5;
+constexpr auto kShapeIndex6th = 6;
 constexpr size_t kMinimumInputsNum = 2;
 constexpr size_t kMinimumOutputsNum = 1;
-
-constexpr size_t kIdx2 = 2;
-constexpr size_t kIdx3 = 3;
-constexpr size_t kIdx4 = 4;
-constexpr size_t kIdx5 = 5;
-constexpr size_t kIdx6 = 6;
 }  // namespace
 
-void MinimumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  input_y_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  TypeId input_x_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  TypeId input_y_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
+bool MinimumCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs) {
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Minimum>(base_operator);
+  if (!kernel_ptr) {
+    MS_LOG(ERROR) << "cast Minimum ops failed!";
+    return false;
+  }
+  kernel_name_ = kernel_ptr->name();
+  if (inputs.size() != kMinimumInputsNum || outputs.size() != kMinimumOutputsNum) {
+    MS_LOG(ERROR) << kernel_name_ << ": input and output size must be " << kMinimumInputsNum << " and "
+                  << kMinimumOutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
+    return false;
+  }
+
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
+    return false;
+  }
+
+  return true;
+}
+
+int MinimumCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  int ret = 0;
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != 0) {
+    return ret;
+  }
+  input_x_shape_ = inputs[0]->GetShapeVector();
+  input_y_shape_ = inputs[1]->GetShapeVector();
+  output_shape_ = outputs[0]->GetShapeVector();
+  TypeId input_x_dtype = inputs[0]->GetDtype();
+  TypeId input_y_dtype = inputs[1]->GetDtype();
   size_t max_input_shape_size =
     input_x_shape_.size() > input_y_shape_.size() ? input_x_shape_.size() : input_y_shape_.size();
   for (size_t i = 0; i < output_shape_.size(); i++) {
-    output_num_ *= output_shape_[i];
+    output_num_ *= static_cast<size_t>(output_shape_[i]);
   }
   if ((input_x_shape_.size() == 0 && input_y_shape_.size() != 0) ||
       (input_x_shape_.size() != 0 && input_y_shape_.size() == 0)) {
@@ -51,20 +78,11 @@ void MinimumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   } else if (max_input_shape_size == output_shape_.size() && output_shape_.size() != 0) {
     InitInputTensors(input_x_dtype, input_y_dtype);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', inputs must be two tensors or one tensor and one scalar, but got " << input_x_dtype
-                      << " and " << input_y_dtype;
+    MS_LOG(WARNING) << "For '" << kernel_name_ << "', inputs must be two tensors or one tensor and one scalar, but got "
+                    << input_x_dtype << " and " << input_y_dtype;
+    return KRET_RESIZE_FAILED;
   }
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, MinimumLaunchFunc> &pair) { return pair.first; });
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, support_list);
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "Minimum does not support this kernel data type: " << kernel_attr;
-  }
-  kernel_func_ = func_list_[index].second;
+  return 0;
 }
 
 void MinimumCpuKernelMod::InitInputTensorAndScalar(size_t max_input_shape_size) {
@@ -89,7 +107,7 @@ void MinimumCpuKernelMod::InitInputTensors(TypeId input_x_dtype, TypeId input_y_
 }
 
 template <typename T>
-bool MinimumCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+bool MinimumCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                        const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMinimumInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMinimumOutputsNum, kernel_name_);
@@ -106,14 +124,17 @@ void MinimumCpuKernelMod::BroadcastArith(const T *input_x, const T *input_y, T *
   MS_EXCEPTION_IF_NULL(input_y);
   MS_EXCEPTION_IF_NULL(output);
   if (need_broadcast_) {
-    BroadcastArithKernel(broadcast_input_x_shape_[0], broadcast_input_x_shape_[1], broadcast_input_x_shape_[kIdx2],
-                         broadcast_input_x_shape_[kIdx3], broadcast_input_x_shape_[kIdx4],
-                         broadcast_input_x_shape_[kIdx5], broadcast_input_x_shape_[kIdx6], broadcast_input_y_shape_[0],
-                         broadcast_input_y_shape_[1], broadcast_input_y_shape_[kIdx2], broadcast_input_y_shape_[kIdx3],
-                         broadcast_input_y_shape_[kIdx4], broadcast_input_y_shape_[kIdx5],
-                         broadcast_input_y_shape_[kIdx6], broadcast_output_shape_[0], broadcast_output_shape_[1],
-                         broadcast_output_shape_[kIdx2], broadcast_output_shape_[kIdx3], broadcast_output_shape_[kIdx4],
-                         broadcast_output_shape_[kIdx5], broadcast_output_shape_[kIdx6], input_x, input_y, output);
+    BroadcastArithKernel(broadcast_input_x_shape_[kShapeIndexZero], broadcast_input_x_shape_[kShapeIndex1st],
+                         broadcast_input_x_shape_[kShapeIndex2nd], broadcast_input_x_shape_[kShapeIndex3rd],
+                         broadcast_input_x_shape_[kShapeIndex4th], broadcast_input_x_shape_[kShapeIndex5th],
+                         broadcast_input_x_shape_[kShapeIndex6th], broadcast_input_y_shape_[kShapeIndexZero],
+                         broadcast_input_y_shape_[kShapeIndex1st], broadcast_input_y_shape_[kShapeIndex2nd],
+                         broadcast_input_y_shape_[kShapeIndex3rd], broadcast_input_y_shape_[kShapeIndex4th],
+                         broadcast_input_y_shape_[kShapeIndex5th], broadcast_input_y_shape_[kShapeIndex6th],
+                         broadcast_output_shape_[kShapeIndexZero], broadcast_output_shape_[kShapeIndex1st],
+                         broadcast_output_shape_[kShapeIndex2nd], broadcast_output_shape_[kShapeIndex3rd],
+                         broadcast_output_shape_[kShapeIndex4th], broadcast_output_shape_[kShapeIndex5th],
+                         broadcast_output_shape_[kShapeIndex6th], input_x, input_y, output);
   } else {
     if (input_x_shape_.size() == 0 || input_y_shape_.size() == 0) {
       BroadcastArithOneScalarOneTensor(input_x, input_y, output);
@@ -138,24 +159,25 @@ bool MinimumCpuKernelMod::IsBroadcast() const {
 void MinimumCpuKernelMod::InitTensorBroadcastShape() {
   if (output_shape_.size() > max_dims_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of output must be less than or equal to 7, but got " << output_shape_.size();
+                      << "', the dimension of output must be less than or equal to 7, but got " << output_shape_.size()
+                      << ".";
   }
   broadcast_input_x_shape_.resize(max_dims_, 1);
   broadcast_input_y_shape_.resize(max_dims_, 1);
   broadcast_output_shape_.resize(max_dims_, 1);
   for (size_t i = 0; i < output_shape_.size(); i++) {
-    broadcast_output_shape_[i] = output_shape_[i];
+    broadcast_output_shape_[i] = static_cast<size_t>(output_shape_[i]);
   }
-  size_t input_x_dim_offset = output_shape_.size() - input_x_shape_.size();
+  int input_x_dim_offset = output_shape_.size() - input_x_shape_.size();
   for (size_t j = 0; j < input_x_shape_.size(); j++) {
-    broadcast_input_x_shape_[j + input_x_dim_offset] = input_x_shape_[j];
-    input_x_num_ *= input_x_shape_[j];
+    broadcast_input_x_shape_[j + IntToSize(input_x_dim_offset)] = static_cast<size_t>(input_x_shape_[j]);
+    input_x_num_ *= static_cast<size_t>(input_x_shape_[j]);
   }
-  size_t input_y_dim_offset = output_shape_.size() - input_y_shape_.size();
+  int input_y_dim_offset = output_shape_.size() - input_y_shape_.size();
   for (size_t k = 0; k < input_y_shape_.size(); k++) {
     if (need_broadcast_) {
-      broadcast_input_y_shape_[k + input_y_dim_offset] = input_y_shape_[k];
-      input_y_num_ *= input_y_shape_[k];
+      broadcast_input_y_shape_[k + IntToSize(input_y_dim_offset)] = static_cast<size_t>(input_y_shape_[k]);
+      input_y_num_ *= static_cast<size_t>(input_y_shape_[k]);
     }
   }
 }
@@ -217,20 +239,25 @@ void MinimumCpuKernelMod::BroadcastArithTensors(const T *input_x, const T *input
     output[i] = MinimumFunc(input_x[i], input_y[i]);
   }
 }
-
-std::vector<std::pair<KernelAttr, MinimumCpuKernelMod::MinimumLaunchFunc>> MinimumCpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-   &MinimumCpuKernelMod::LaunchKernel<int32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
-   &MinimumCpuKernelMod::LaunchKernel<uint32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-   &MinimumCpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-   &MinimumCpuKernelMod::LaunchKernel<int64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   &MinimumCpuKernelMod::LaunchKernel<uint64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-   &MinimumCpuKernelMod::LaunchKernel<double>}};
+const std::vector<std::pair<KernelAttr, MinimumCpuKernelMod::KernelRunFunc>> &MinimumCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, MinimumCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+     &MinimumCpuKernelMod::LaunchKernel<int32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+     &MinimumCpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+     &MinimumCpuKernelMod::LaunchKernel<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+     &MinimumCpuKernelMod::LaunchKernel<uint64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &MinimumCpuKernelMod::LaunchKernel<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &MinimumCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &MinimumCpuKernelMod::LaunchKernel<double>},
+  };
+  return func_list;
+}
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Minimum, MinimumCpuKernelMod);
 }  // namespace kernel
