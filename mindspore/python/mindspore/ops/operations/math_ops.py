@@ -329,6 +329,58 @@ class Addcmul(Primitive):
         self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
 
 
+class AddV2(Primitive):
+    r"""
+    Adds two input tensors element-wise.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar.
+    When the inputs are two tensors, the shapes of them should be the same.
+    When the inputs are one tensor and one scalar, the scalar could only be a constant.
+
+    .. math::
+
+        out_{i} = x_{i} + y_{i}
+
+    Inputs:
+        - **x** (Union[Tensor]) - The first input is a tensor whose data type is one of
+          uint8, int8, int16, int32, int64, float16, float32, float64,
+          complex64, complex128 currently or scalar.
+        - **y** (Union[Tensor]) - The second input is a tensor whose data type is one of
+          uint8, int8, int16, int32, int64, float16, float32, float64,
+          complex64, complex128 currently or scalar.
+
+    Outputs:
+        Tensor, the shape is the same as the input tensor,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `x` nor `y` is a Tensor .
+        TypeError: If dtype of `x` or `y` is not in [float16, float32, float64,
+        uint8, int8, int16, int32, int64, complex64, complex128].
+        ValueError: If the shape of 'x' and 'y' is not the same.
+
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.operations.math_ops import AddV2
+        >>> addv2 = AddV2()
+        >>> x = Tensor(np.array([1, 2, 3]).astype(np.int32))
+        >>> y = Tensor(np.array([4, 5, 6]).astype(np.int32))
+        >>> output = addv2(x, y)
+        >>> print(output)
+        [5 7 9]
+    """
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AddV2"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
+
 class TensorAdd(_MathBinaryOp):
     """
     Same as operator Add. TensorAdd will be deprecated in the future.
@@ -573,9 +625,10 @@ class ReduceMean(_Reduce):
         >>> print(result)
         (3, 1, 5, 6)
         >>> # case 1: Reduces a dimension by averaging all elements in the dimension.
-        >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
-        ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
-        ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
+        >>> x = Tensor(np.array([[[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2]],
+        ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
+        ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
+        ... mindspore.float32)
         >>> output = op(x)
         >>> print(output)
         [[[5.]]]
@@ -596,16 +649,21 @@ class ReduceMean(_Reduce):
         >>> # case 4: Reduces a dimension along the axis 2
         >>> output = op(x, 2)
         >>> print(output)
-        [[[1.       ]
-          [2.       ]
-          [3.       ]]
-         [[4.       ]
-          [5.       ]
-          [6.       ]]
-         [[7.0000005]
-          [8.       ]
-          [9.       ]]]
+        [[[ 2.]
+          [ 2.]
+          [ 2.]]
+         [[ 4.]
+          [ 5.]
+          [ 6.]]
+         [[ 6.]
+          [ 8.]
+          [10.]]]
     """
+
+    @prim_attr_register
+    def __init__(self, keep_dims=False):
+        """Initialize ReduceMean"""
+        super(ReduceMean, self).__init__(keep_dims)
 
 
 class ReduceSum(_Reduce):
@@ -1049,7 +1107,7 @@ class ReduceProd(_Reduce):
         TypeError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
@@ -1092,6 +1150,11 @@ class ReduceProd(_Reduce):
           [2.62144e+05]
           [5.31441e+05]]]
     """
+
+    @prim_attr_register
+    def __init__(self, keep_dims=False):
+        """Initialize ReduceProd"""
+        super(ReduceProd, self).__init__(keep_dims)
 
 
 class CumProd(PrimitiveWithInfer):
@@ -1249,7 +1312,7 @@ class LpNorm(Primitive):
     .. math::
         output = sum(abs(input)**p)**(1/p)
 
-    Refer to :func:`mindspore.ops.lp_norm` for more detail.
+    Refer to :func:`mindspore.ops.norm` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1716,28 +1779,12 @@ class InplaceAdd(PrimitiveWithInfer):
     """
     Adds `v` into specified rows of `x`. Computes `y` = `x`; y[i,] += `v`.
 
-    Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
-            to add with `v`. It is an integer or a tuple, whose value is in [0, the first dimension size of `x`).
-
-    Inputs:
-        - **x** (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-        - **input_v** (Tensor) - The second input is a tensor that has the same dimension sizes as `x` except
-          the first dimension, which must be the same as indices' size. It has the same data type with `x`.
-
-    Outputs:
-        Tensor, has the same shape and dtype as `x`.
-
-    Raises:
-        TypeError: If `indices` is neither int nor tuple.
-        TypeError: If `indices` is a tuple whose elements are not all int.
-        ValueError: If length of shape of `x` is not equal to length of shape of `input_v`.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
+    Refer to :func:`mindspore.ops.inplace_add` for more detail.
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> indices = (0, 1)
         >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
         >>> input_v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
@@ -1785,28 +1832,12 @@ class InplaceSub(PrimitiveWithInfer):
     """
     Subtracts `v` into specified rows of `x`. Computes `y` = `x`; y[i,] -= `v`.
 
-    Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
-            to subtract with `v`. It is an int or tuple, whose value is in [0, the first dimension size of `x`).
-
-    Inputs:
-        - **x** (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-        - **input_v** (Tensor) - The second input is a tensor who has the same dimension sizes as `x` except
-          the first dimension, which must be the same as indices' size. It has the same data type with `x`.
-
-    Outputs:
-        Tensor, has the same shape and dtype as `x`.
-
-    Raises:
-        TypeError: If `indices` is neither int nor tuple.
-        TypeError: If `indices` is a tuple whose elements are not all int.
-        ValueError: If length of shape of `x` is not equal to length of shape of `input_v`.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
+    Refer to :func:`mindspore.ops.inplace_sub` for more detail.
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> indices = (0, 1)
         >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
         >>> input_v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
@@ -2450,7 +2481,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         return y_dtype
 
 
-class Log(PrimitiveWithInfer):
+class Log(Primitive):
     """
     Returns the natural logarithm of a tensor element-wise.
 
@@ -2471,21 +2502,10 @@ class Log(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Log."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x):
-        return x
-
-    def infer_dtype(self, x):
-        validator.check_subclass("x", x, mstype.tensor, self.name)
-        return x
-
-    def infer_value(self, x):
-        if x is not None:
-            x = x.asnumpy()
-            out = np.log(x)
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.add_prim_attr('base', -1.0)
+        self.add_prim_attr('scale', 1.0)
+        self.add_prim_attr('shift', 0.0)
 
 
 class Log1p(Primitive):
@@ -2757,11 +2777,11 @@ class Div(_MathBinaryOp):
         return None
 
 
-class DivNoNan(_MathBinaryOp):
+class DivNoNan(Primitive):
     r"""
-    Computes a safe divide and returns 0 if the y is zero.
+    Computes a safe divide and returns 0 if the x2 is zero.
 
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
     dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
@@ -2770,16 +2790,16 @@ class DivNoNan(_MathBinaryOp):
 
     .. math::
         output_{i} = \begin{cases}
-        0, & \text{ if } y_{i} = 0\\
-        x_{i} / y_{i}, & \text{ if } y_{i} \ne 0
+        0, & \text{ if } x2_{i} = 0\\
+        x1_{i} / x2_{i}, & \text{ if } x2_{i} \ne 0
         \end{cases}
 
     Inputs:
-        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
+        - **x1** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
           `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
           `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
-        - **y** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
+        - **x2** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
           a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
           When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
@@ -2789,24 +2809,27 @@ class DivNoNan(_MathBinaryOp):
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `x` and `y` is not a number.Number or a bool or a Tensor.
+        TypeError: If `x1` and `x2` is not a number.Number or a bool or a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([-1.0, 0., 1.0, 5.0, 6.0]), mindspore.float32)
-        >>> y = Tensor(np.array([0., 0., 0., 2.0, 3.0]), mindspore.float32)
-        >>> div_no_nan = ops.DivNoNan()
-        >>> output = div_no_nan(x, y)
+        >>> from mindspore.ops.operations.math_ops import DivNoNan
+        >>> x1 = Tensor(np.array([-1.0, 0., 1.0, 5.0, 6.0]), mindspore.float32)
+        >>> x2 = Tensor(np.array([0., 0., 0., 2.0, 3.0]), mindspore.float32)
+        >>> div_no_nan = DivNoNan()
+        >>> output = div_no_nan(x1, x2)
         >>> print(output)
         [0.  0.  0.  2.5 2. ]
     """
 
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
     @prim_attr_register
     def __init__(self):
-        """Initialize _BinaryOp"""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+        """Initialize DivNoNan"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
 
 
 class MulNoNan(_MathBinaryOp):
@@ -3225,7 +3248,7 @@ class Xlogy(Primitive):
 
     Raises:
         TypeError: If `x` and `y` is not a number.Number or a bool or a Tensor.
-        TypeError: If dtype of `x` and 'y' is not in [float16, float32, float64].
+        TypeError: If dtype of `x` and `y` is not in [float16, float32, float64].
         ValueError: If `x` could not be broadcast to a tensor with shape of `y`.
 
     Supported Platforms:
@@ -3325,7 +3348,7 @@ class Sinh(Primitive):
     Refer to :func:`mindspore.ops.sinh` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> sinh = ops.Sinh()
@@ -5524,39 +5547,9 @@ class Igammac(Primitive):
 
 class IsClose(Primitive):
     r"""
-    Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
+    Returns a boolean Tensor where two tensors are element-wise equal within a tolerance.
 
-    Note:
-        Returns a new tensor with boolean elements representing if each element of input
-        is “close” to the corresponding element of other. Closeness is defined as:
-            ∣input−other∣  ≤  atol + rtol × ∣other∣
-
-    .. warning::
-        When the input is nan or inf, the result is uncertain.
-
-    Args:
-        rtol(float): Relative tolerance. Default: 1e-05.
-        atol(float): Absolute tolerance. Default: 1e-08.
-        equal_nan(bool): If True, then two NaNs will be considered equal. At present, `equal_nan` must be True in Ascend
-            platform currently, we will support False in future version. Default: True.
-
-    Inputs:
-        -**input**(Tensor) – First tensor to compare, with data type belongs to float32, float16, int32.
-        -**other**(Tensor) – Second tensor to compare, with data type belongs to float32, float16, int32.
-
-    Outputs:
-        Tensor, with same shape as input and other. When the input is close to the other, it is true,
-        otherwise it is false.
-
-    Raises:
-        TypeError: If either of `input` and `other` is not tensor.
-        TypeError: If either of `input` and `other` is not float16, float32 or int32.
-        TypeError: If either of `atol` and `rtol` is not float.
-        TypeError: If `equal_nan` is not bool.
-        TypeError: If the dtype of `input` is not same as the `other`.
-        ValueError: If shape of `input` is not same as the `other`.
-        ValueError: If either of `atol` and `rtol` is less than zero.
-        ValueError: If `equal_nan` is False.
+    Refer to :func:`mindspore.ops.isclose` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -5576,7 +5569,7 @@ class IsClose(Primitive):
         validator.check_value_type('atol', atol, [float], self.name)
         validator.check_value_type('equal_nan', equal_nan, [bool], self.name)
         if context.get_context("device_target") == "Ascend" and not equal_nan:
-            raise ValueError("For IsClose, the `equal_nan` must be True, but got False.")
+            raise ValueError("For IsClose, the `equal_nan` must be True on Ascend, but got False.")
         validator.check_non_negative_float(rtol, 'rtol', self.name)
         validator.check_non_negative_float(atol, 'atol', self.name)
 
@@ -6010,210 +6003,6 @@ class Renorm(Primitive):
         self.add_prim_attr("p", float(p))
 
 
-class SegmentProd(Primitive):
-    """
-    Computes the product along segments of a tensor.
-
-    Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values. Its size should be equal to size of first dimension of data.
-
-    Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
-
-    Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_prod = ops.SegmentProd()
-        >>> out = segment_prod(x, segment_ids)
-        >>> print(out)
-        [[1.  1.  1.]
-         [0.  1.  2.]
-         [3. 12. 21.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SegmentProd"""
-        self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
-
-
-class SegmentMax(Primitive):
-    """
-    Computes the maximum along segments of a tensor.
-
-    Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values. Its size should be equal to size of first dimension of data.
-
-    Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
-
-    Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_max = ops.SegmentMax()
-        >>> out = segment_max(x, segment_ids)
-        >>> print(out)
-        [[0. 0. 0.]
-         [0. 1. 2.]
-         [3. 6. 7.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SegmentMax"""
-        self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
-
-
-class SegmentMin(Primitive):
-    """
-    Computes the minimum along segments of a tensor.
-
-    Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values. Its size should be equal to size of first dimension of data.
-
-    Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
-
-    Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_min = ops.SegmentMin()
-        >>> out = segment_min(x, segment_ids)
-        >>> print(out)
-        [[0. 0. 0.]
-         [0. 1. 2.]
-         [1. 2. 3.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SegmentMin"""
-        self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
-
-    
-class SegmentMean(Primitive):
-    """
-    Computes the mean along segments of a tensor.
-
-    Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values. Its size should be equal to size of first dimension of data.
-
-    Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
-
-    Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_mean = ops.SegmentMean()
-        >>> out = segment_mean(x, segment_ids)
-        >>> print(out)
-        [[0. 0. 0.]
-         [0. 1. 2.]
-         [2. 4. 5.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SegmentMean"""
-        self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
-
-
-class SegmentSum(Primitive):
-    """
-    Computes the sum along segments of a tensor.
-
-    Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values. Its size should be equal to size of first dimension of data.
-
-    Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
-
-    Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_sum = ops.SegmentSum()
-        >>> out = segment_sum(x, segment_ids)
-        >>> print(out)
-        [[0.  0.  0.]
-         [0.  1.  2.]
-         [4.  8. 10.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SegmentSum"""
-        self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
-
 class Cholesky(Primitive):
     """
     Computes the Cholesky decomposition of a symmetric positive-definite matrix `A`
@@ -6264,4 +6053,61 @@ class Cholesky(Primitive):
         """Initialize Cholesky"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
         validator.check_value_type('upper', upper, [bool], self.name)
-        
+
+
+class CholeskySolve(Primitive):
+    """
+    Given its Cholesky factor `u`, solves a linear system of equations with a positive definite matrix.
+
+    If `upper` is `True`, `u` is upper triangular and `c` is returned such that:
+
+    .. math::
+        c = (u^{T}u)^{{-1}}b
+
+    If `upper` is `False`, `u` is lower triangular and `c` is returned such that:
+
+    .. math::
+        c = (uu^{T})^{{-1}}b
+
+    Args:
+        upper (bool): Flag which indicates whether to consider the Cholesky factor
+            as a lower or upper triangular matrix. Default: False.
+
+    Inputs:
+        - **x1** (Tensor) - Tensor of shape :math:`(*, N, M)`, indicating 2D or 3D matrices,
+          with float32 or float64 data type.
+        - **x2** (Tensor) - Tensor of shape :math:`(*, N, N)`, indicating 2D or 3D square matrices composed of
+          upper or lower triangular Cholesky factor, with float32 or float64 data type.
+
+    Outputs:
+        Tensor, has the same shape and data type as `x1`.
+
+    Raises:
+        TypeError: If `upper` is not a bool.
+        TypeError: If dtype of `x1` and `x2` is not one of: float64, float32.
+        TypeError: If `x1` is not a Tensor.
+        TypeError: If `x2` is not a Tensor.
+        ValueError: If `x1` and `x2` have different batch size.
+        ValueError: If `x1` and `x2` have different row numbers.
+        ValueError: If `x1` is not 2D or 3D matrices.
+        ValueError: If `x2` is not 2D or 3D square matrices.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1]]), mindspore.float32)
+        >>> x2 = Tensor(np.array([[2, 0, 0], [4, 1, 0], [-1, 1, 2]]), mindspore.float32)
+        >>> net = ops.CholeskySolve()
+        >>> y = net(x1, x2)
+        >>> print(y)
+        [[ 5.8125 -2.625   0.625 ]
+         [-2.625   1.25   -0.25  ]
+         [ 0.625  -0.25    0.25  ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, upper=False):
+        """Initialize CholeskySolve"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+        validator.check_value_type('upper', upper, [bool], self.name)
