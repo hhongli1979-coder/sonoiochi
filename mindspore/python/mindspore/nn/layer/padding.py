@@ -370,7 +370,7 @@ class ConstantPad3d(_ConstantPadNd):
         super(ConstantPad3d, self).__init__(padding, value)
 
 
-class ZeroPad2d(ConstantPad2d):
+class ZeroPad2d(Cell):
     r"""
     Pads the last two dimensions of input tensor with zero.
 
@@ -416,5 +416,20 @@ class ZeroPad2d(ConstantPad2d):
     """
 
     def __init__(self, padding):
-        value = 0
-        super(ZeroPad2d, self).__init__(padding, value)
+        super(ZeroPad2d, self).__init__()
+        if isinstance(padding, int):
+            self.padding = (padding, padding, padding, padding)
+        elif isinstance(padding, tuple):
+            if len(padding) != 4:
+                msg = 'the length of padding with tuple type must be equal to 4.'
+                raise ValueError(msg)
+            self.padding = padding
+        else:
+            msg = 'type of padding must be int or tuple, but got {}'.format(type(padding))
+            raise TypeError(msg)
+
+    def construct(self, inputs):
+        ndim = inputs.ndim
+        paddings = ((0, 0),) * (ndim - 2) + \
+            ((self.padding[2], self.padding[3]), (self.padding[0], self.padding[1]),)
+        return ops.Pad(paddings)(inputs)
