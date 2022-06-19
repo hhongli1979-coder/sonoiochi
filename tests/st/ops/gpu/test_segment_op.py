@@ -103,7 +103,7 @@ def test_segment_min_fp():
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
     
-#test_segment_min_fp()
+test_segment_min_fp()
 
 
 @pytest.mark.level0
