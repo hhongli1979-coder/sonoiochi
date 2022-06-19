@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_SPARSE_SPLIT_IMPL_CUH_
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
-template <typename DataType, typename ValueType>
+template <typename DataType, typename ShapeType, typename T>
 
 CUDA_LIB_EXPORT void SparseSplit(const DataType split_dim,
                                  const DataType num_split,
