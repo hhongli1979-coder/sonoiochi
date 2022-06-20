@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 bool GammaCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Gamma>(base_operator);
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::RandomGamma>(base_operator);
   if (kernel_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "cast RandomGamma ops failed!";
     return false;
@@ -242,6 +242,6 @@ std::vector<KernelAttr> GammaCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Gamma, GammaCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, RandomGamma, GammaCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
