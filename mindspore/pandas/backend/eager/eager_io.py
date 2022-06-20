@@ -162,7 +162,7 @@ def from_numpy(input_array, index, columns, dtype, copy):
     #     output_frame = EagerFrame(partitions)
     # else:
     pandas_df = pandas.DataFrame(input_array, index=index, columns=columns, dtype=dtype, copy=copy)
-    partition = Partition.put(pandas_df, (0,0))
+    partition = Partition.put(data=pandas_df, coord=(0, 0))
     output_frame = EagerFrame(np.array([[partition]])) #single partition
 
     #TODO: add code to figureout repartition shape
@@ -171,7 +171,7 @@ def from_numpy(input_array, index, columns, dtype, copy):
 
 
 def from_pandas(pandas_df, container_type=pandas.DataFrame):
-    partition = Partition.put(pandas_df, (0, 0), container_type=container_type)
+    partition = Partition.put(data=pandas_df, coord=(0, 0))
     output_frame = EagerFrame(np.array([[partition]]))  # single partition
 
     # TODO: add code to figure out repartition shape

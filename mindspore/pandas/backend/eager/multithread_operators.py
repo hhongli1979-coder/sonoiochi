@@ -49,7 +49,7 @@ class MultithreadOperator(SinglethreadOperator):
                                     for i in range(lrows) for j in range(lcols)}
                 else:
                     if lcols > 1 and other.shape[1] == 1:
-                        future_parts = {executor.submit(partitions[i, j].apply, func, other[j][0].get().squeeze(1)): (i, j)
+                        future_parts = {executor.submit(partitions[i, j].apply, func, other[j][0].get()): (i, j)
                                         for i in range(lrows) for j in range(lcols)}
                     else:
                         future_parts = {executor.submit(partitions[i, j].apply, func, other[i][j].get()): (i, j)
@@ -68,11 +68,11 @@ class MultithreadOperator(SinglethreadOperator):
             if is_scalar:
                 if is_broadcast:
                     future_parts = {
-                        executor.submit(partitions[i, j].apply, func, cond_partitions[i, 0].get().squeeze(1), other): (i, j)
+                        executor.submit(partitions[i, j].apply, func, cond_partitions[i, 0].get(), other): (i, j)
                         for i in range(lrows) for j in range(lcols)}
                 else:
                     future_parts = {
-                        executor.submit(partitions[i, j].apply, func, cond_partitions[i, j].get().squeeze(1), other): (i, j)
+                        executor.submit(partitions[i, j].apply, func, cond_partitions[i, j].get(), other): (i, j)
                         for i in range(lrows) for j in range(lcols)}
             else:
                 future_parts = {

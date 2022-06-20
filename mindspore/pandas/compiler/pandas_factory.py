@@ -412,8 +412,11 @@ class DataFrameComparison:
         self.axis = axis
         self.args = args
         self.kwargs = kwargs
+        self.series_other = kwargs.get('series_other')
 
     def __call__(self, df, other):
+        if self.series_other:
+            other = other.squeeze(1)
         return self.func(df, other)
 
 
@@ -674,6 +677,8 @@ class SetItem:
         df = df.copy()
         if other is None:
             other = self.val
+        if isinstance(other, pandas.DataFrame):
+            other = other.squeeze(1)
         if self.columns in df.columns:
             df[self.columns] = other
         return df
@@ -698,9 +703,12 @@ class SetItemElement:
 
 class GetItem:
     def __init__(self, **kwargs):
+        self.is_scalar = kwargs.get('is_scalar', False)
         self.kwargs = kwargs
 
     def __call__(self, df, key, other=None):
+        if self.is_scalar:
+            key = key.squeeze(1)
         df = df[key]
         return df
 

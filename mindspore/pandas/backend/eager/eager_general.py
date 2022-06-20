@@ -14,7 +14,7 @@ def concat(objs, axis=0,  join='outer', ignore_index=False, verify_integrity=Fal
         pd_df = obj.to_pandas()
         pd_df_list.append(pd_df)
     pd_concated_df = pandas.concat(pd_df_list, axis=axis, join=join, ignore_index=ignore_index, verify_integrity=verify_integrity, sort=sort, keys=keys, names=names, levels=levels, **kwargs)
-    partition = Partition.put(pd_concated_df, (0,0), num_rows=len(pd_concated_df), num_cols=len(pd_concated_df.columns))
+    partition = Partition.put(data=pd_concated_df, coord=(0, 0))
     output_frame = EagerFrame(np.array([[partition]]))
     output_frame = output_frame.repartition(mpd.config.partition_shape)
     return output_frame

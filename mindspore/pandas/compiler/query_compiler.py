@@ -524,7 +524,7 @@ class QueryCompiler:
             return cls.getitem_row_array(input_dataframe, key)
 
         if isinstance(key, mpd.Series):
-            get_item_fn = ff.get_item()
+            get_item_fn = ff.get_item(is_scalar=True)
             df_row_split_points = input_dataframe.backend_frame.get_axis_split_points(axis=0)
             key_row_split_points = key.backend_frame.get_axis_split_points(axis=0)
             if not np.array_equal(df_row_split_points, key_row_split_points):
@@ -1432,7 +1432,11 @@ class QueryCompiler:
 
     @classmethod
     def df_comp_op(cls, input, func, other, scalar_other, axis=0, level=None):
-        map_func = ff.df_comparison(func=func, level=level, axis=axis)
+        if isinstance(other, mpd.Series):
+            series_other = True
+        else:
+            series_other = False
+        map_func = ff.df_comparison(func=func, level=level, axis=axis, series_other=series_other)
         if scalar_other:
             frame = input.backend_frame.injective_map(None, other, map_func, scalar_other)
         else:

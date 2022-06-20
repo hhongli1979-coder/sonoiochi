@@ -91,7 +91,7 @@ class MultiprocessOperator(SinglethreadOperator):
                         output_partitions[output_part.coord] = output_part
             return output_partitions
 
-        if cond_partitions.shape [1] ==1 and partitions.shape[1] > 0:
+        if cond_partitions.shape[1] == 1 and partitions.shape[1] > 0:
             # When series pass same cond_partitions to each column partition of partitions
             is_broadcast = True
         else:
@@ -118,11 +118,10 @@ class MultiprocessOperator(SinglethreadOperator):
     @classmethod
     def reduce(cls, partitions, reduce_func, axis=0, concat_axis=None):
         partitions = cls.apply_func_queue(partitions)
+        reduce_func_id = Scheduler.put(reduce_func)
 
         if concat_axis is None:
             concat_axis = axis
-
-        reduce_func_id = Scheduler.put(reduce_func)
         if axis == 0:
             output_partitions = np.ndarray((1, partitions.shape[1]), dtype=object)
         else:
@@ -142,17 +141,15 @@ class MultiprocessOperator(SinglethreadOperator):
                         # start reduction as soon as whole column of partitions are ready
                         if pending_ids_mask[:, idx].all():
                             axis_id_list = [part.data_id for part in partitions[:, idx]]
-                            future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list,
-                                                                       reduce_func_id, axis, concat_axis)
-                            output_part = Partition(future_id, meta_data_id, coord=(0, idx))
+                            future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list, reduce_func_id, axis, concat_axis)
+                            output_part = Partition.put(data_id=future_id, meta_id=meta_data_id, coord=(0, idx))
                             output_partitions[output_part.coord] = output_part
                     elif axis == 1:
                         idx = coord[0]
                         if pending_ids_mask[idx, :].all():
                             axis_id_list = [part.data_id for part in partitions[idx, :]]
-                            future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list,
-                                                                       reduce_func_id, axis, concat_axis)
-                            output_part = Partition(future_id, meta_data_id, coord=(idx, 0))
+                            future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list, reduce_func_id, axis, concat_axis)
+                            output_part = Partition.put(data_id=future_id, meta_id=meta_data_id, coord=(idx, 0))
                             output_partitions[output_part.coord] = output_part
 
         return output_partitions
@@ -248,15 +245,15 @@ class MultiprocessOperator(SinglethreadOperator):
 
             def slice_task(df, i, j, row_slice, col_slice, is_series=False):
                 if is_series:
-                    return Partition.put(df.iloc[row_slice].copy(), (i, j), container_type=pandas.Series)
+                    return Partition.put(data=df.iloc[row_slice].copy(), coord=(i, j))
                 elif type(df) == list:
-                    return Partition.put(df[row_slice].copy(), (i, j))
+                    return Partition.put(data=df[row_slice].copy(), coord=(i, j))
                 elif col_slice is None:
-                    return Partition.put(df.iloc[row_slice].copy(), (i, j))
+                    return Partition.put(data=df.iloc[row_slice].copy(), coord=(i, j))
                 elif row_slice is None:
-                    return Partition.put(df.iloc[:, col_slice].copy(), (i, j))
+                    return Partition.put(data=df.iloc[:, col_slice].copy(), coord=(i, j))
                 else:
-                    return Partition.put(df.iloc[row_slice, col_slice].copy(), (i, j))
+                    return Partition.put(data=df.iloc[row_slice, col_slice].copy(), coord=(i, j))
 
             df = input_part.get()
             output_parts = np.ndarray((row_size, col_size), dtype=object)
@@ -517,7 +514,7 @@ class MultiprocessOperator(SinglethreadOperator):
         set_index_1d() if partitions.shape[0] == 1 else set_index_2d()
 
     @classmethod
-    def squeeze(cls, partitions, axis):
+    def squeeze(cls, partitions, axis=None):
         partitions = cls.apply_func_queue(partitions)
         output_partitions = np.ndarray(partitions.shape, dtype=object)
         input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
@@ -535,23 +532,12 @@ class MultiprocessOperator(SinglethreadOperator):
     @classmethod
     def to_pandas(cls, partitions, force_series=False):
         partitions = cls.apply_func_queue(partitions)
-        if partitions.shape[1] == 1:
-            output_df = pandas.concat([row_part[0].get() for row_part in partitions])
-        elif (isinstance(partitions[0,0].get(), pandas.Series) or force_series) and partitions.shape[0] == 1:
-            output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
-        else:
-            row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
-            output_df = pandas.concat(row_dfs)
-        if force_series and isinstance(output_df, pandas.DataFrame):
-            output_df = output_df.squeeze()
-            if not isinstance(output_df, pandas.Series):
-                return pandas.Series(output_df)
-        return output_df
+        return super().to_pandas(partitions, force_series)
 
     @classmethod
     def to_numpy(cls, partitions, dtype, copy, na_value):
         # if know container type, can add to_numpy to function queue and then apply all to improve performance
-        if partitions[0,0].container_type is None:
+        if partitions[0, 0].container_type is None:
             # if not sure what the container type is, apply all functions first to get the type
             # TODO: can remove this case by creating to_numpy() in function factory
             partitions = cls.apply_func_queue(partitions)
@@ -559,11 +545,11 @@ class MultiprocessOperator(SinglethreadOperator):
                 return np.block([part.get().to_numpy(dtype, copy, na_value) for part in partitions[:, 0]])
             else:
                 return np.block([[part.get().to_numpy(dtype, copy, na_value) for part in row_parts] for row_parts in partitions])
-        elif partitions[0,0].container_type is pandas.Series:
-            to_numpy_partial = partial(pandas.Series.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
+        elif partitions[0, 0].container_type is pandas.Series:
+            to_numpy_partial = partial(pandas.DataFrame.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
             partitions = cls.append_func_queue(partitions, to_numpy_partial)
             partitions = cls.apply_func_queue(partitions)
-            return np.block([part.get() for part in partitions[:, 0]])
+            return np.block([part.get().squeeze(1) for part in partitions[:, 0]])
         else:
             to_numpy_partial = partial(pandas.DataFrame.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
             partitions = cls.append_func_queue(partitions, to_numpy_partial)
