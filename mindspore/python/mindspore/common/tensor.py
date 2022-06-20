@@ -3485,6 +3485,12 @@ class Tensor(Tensor_):
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
 
+    def random_categorical(self, num_sample=None, seed=0, dtype=mstype.int64):
+        self._init_check()
+        validator.check_is_int(num_sample, 'num_sample')
+        validator.check_is_int(seed, 'seed')
+        return tensor_operator_registry.get('random_categorical')(self, num_sample, seed, dtype)
+
     def masked_select(self, mask):
         """
         Returns a new 1-D Tensor which indexes the self tensor according to the boolean `mask`.
