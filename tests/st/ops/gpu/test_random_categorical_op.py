@@ -14,13 +14,14 @@
 # ============================================================================
 
 import numpy as np
+import pytest
 
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore as ms
 from mindspore import Tensor
 from mindspore.ops import operations as P
-
+from mindspore.ops import functional as F
 
 class RCnet(nn.Cell):
     def __init__(self, num_sample, seed=0, dtype=ms.int64):
@@ -32,8 +33,12 @@ class RCnet(nn.Cell):
     def construct(self, logits):
         return self.rc(logits, self.num_sample, self.seed)
 
+
 TARGET = "GPU"
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_graph_fp16_int64():
     context.set_context(mode=context.GRAPH_MODE, device_target=TARGET)
 
@@ -49,6 +54,9 @@ def test_rc_graph_fp16_int64():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_graph_fp32_int64():
     context.set_context(mode=context.GRAPH_MODE, device_target=TARGET)
 
@@ -64,6 +72,9 @@ def test_rc_graph_fp32_int64():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_graph_fp64_int64():
     context.set_context(mode=context.GRAPH_MODE, device_target=TARGET)
 
@@ -79,6 +90,9 @@ def test_rc_graph_fp64_int64():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_graph_fp16_int16():
     context.set_context(mode=context.GRAPH_MODE, device_target=TARGET)
 
@@ -94,6 +108,9 @@ def test_rc_graph_fp16_int16():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_graph_fp16_int32():
     context.set_context(mode=context.GRAPH_MODE, device_target=TARGET)
 
@@ -109,6 +126,9 @@ def test_rc_graph_fp16_int32():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_pynative_fp16_int64():
     context.set_context(mode=context.PYNATIVE_MODE, device_target=TARGET)
 
@@ -123,6 +143,9 @@ def test_rc_pynative_fp16_int64():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_pynative_fp32_int64():
     context.set_context(mode=context.PYNATIVE_MODE, device_target=TARGET)
 
@@ -137,6 +160,9 @@ def test_rc_pynative_fp32_int64():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_pynative_fp64_int64():
     context.set_context(mode=context.PYNATIVE_MODE, device_target=TARGET)
 
@@ -151,6 +177,9 @@ def test_rc_pynative_fp64_int64():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_pynative_fp16_int16():
     context.set_context(mode=context.PYNATIVE_MODE, device_target=TARGET)
 
@@ -165,6 +194,9 @@ def test_rc_pynative_fp16_int16():
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
 
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_rc_pynative_fp16_int32():
     context.set_context(mode=context.PYNATIVE_MODE, device_target=TARGET)
 
@@ -175,6 +207,74 @@ def test_rc_pynative_fp16_int32():
     expect = np.array([[4, 3, 2, 4, 4, 4, 3, 4, 1, 3], [4, 3, 2, 4, 4, 4, 3, 4, 1, 3]], dtype=np.int32)
 
     output = P.RandomCategorical(dtype)(x, num_sample, seed)
+    diff = output.asnumpy() - expect
+    assert expect.dtype == output.asnumpy().dtype
+    assert np.all(diff == 0)
+
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_rc_graph_fp16_int64_tensor():
+    context.set_context(mode=context.GRAPH_MODE, device_target=TARGET)
+
+    x = Tensor(np.array([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]), ms.float16)
+    num_sample = 10
+    seed = 5
+    dtype = ms.int64
+    expect = np.array([[4, 3, 2, 4, 4, 4, 3, 4, 1, 3], [4, 3, 2, 4, 4, 4, 3, 4, 1, 3]], dtype=np.int64)
+
+    output = x.random_categorical(num_sample, seed, dtype)
+    diff = output.asnumpy() - expect
+    assert expect.dtype == output.asnumpy().dtype
+    assert np.all(diff == 0)
+
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_rc_native_fp16_int64_tensor():
+    context.set_context(mode=context.PYNATIVE_MODE, device_target=TARGET)
+
+    x = Tensor(np.array([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]), ms.float16)
+    num_sample = 10
+    seed = 5
+    dtype = ms.int64
+    expect = np.array([[4, 3, 2, 4, 4, 4, 3, 4, 1, 3], [4, 3, 2, 4, 4, 4, 3, 4, 1, 3]], dtype=np.int64)
+
+    output = x.random_categorical(num_sample, seed, dtype)
+    diff = output.asnumpy() - expect
+    assert expect.dtype == output.asnumpy().dtype
+    assert np.all(diff == 0)
+
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_rc_graph_fp16_int64_functional():
+    context.set_context(mode=context.GRAPH_MODE, device_target=TARGET)
+
+    x = Tensor(np.array([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]), ms.float16)
+    num_sample = 10
+    seed = 5
+    dtype = ms.int64
+    expect = np.array([[4, 3, 2, 4, 4, 4, 3, 4, 1, 3], [4, 3, 2, 4, 4, 4, 3, 4, 1, 3]], dtype=np.int64)
+
+    output = F.random_categorical(x, num_sample, seed, dtype)
+    diff = output.asnumpy() - expect
+    assert expect.dtype == output.asnumpy().dtype
+    assert np.all(diff == 0)
+
+
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_rc_native_fp16_int64_functional():
+    context.set_context(mode=context.PYNATIVE_MODE, device_target=TARGET)
+
+    x = Tensor(np.array([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]), ms.float16)
+    num_sample = 10
+    seed = 5
+    dtype = ms.int64
+    expect = np.array([[4, 3, 2, 4, 4, 4, 3, 4, 1, 3], [4, 3, 2, 4, 4, 4, 3, 4, 1, 3]], dtype=np.int64)
+
+    output = F.random_categorical(x, num_sample, seed, dtype)
     diff = output.asnumpy() - expect
     assert expect.dtype == output.asnumpy().dtype
     assert np.all(diff == 0)
