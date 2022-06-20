@@ -116,8 +116,11 @@ class MultiprocessOperator(SinglethreadOperator):
 
     # TODO: Should repartition to multiple axis partition so that concat and reduction is distributed
     @classmethod
-    def reduce(cls, partitions, reduce_func, axis=0):
+    def reduce(cls, partitions, reduce_func, axis=0, concat_axis=None):
         partitions = cls.apply_func_queue(partitions)
+
+        if concat_axis is None:
+            concat_axis = axis
 
         reduce_func_id = Scheduler.put(reduce_func)
         if axis == 0:
@@ -139,14 +142,16 @@ class MultiprocessOperator(SinglethreadOperator):
                         # start reduction as soon as whole column of partitions are ready
                         if pending_ids_mask[:, idx].all():
                             axis_id_list = [part.data_id for part in partitions[:, idx]]
-                            future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list, reduce_func_id, axis)
+                            future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list,
+                                                                       reduce_func_id, axis, concat_axis)
                             output_part = Partition(future_id, meta_data_id, coord=(0, idx))
                             output_partitions[output_part.coord] = output_part
                     elif axis == 1:
                         idx = coord[0]
                         if pending_ids_mask[idx, :].all():
                             axis_id_list = [part.data_id for part in partitions[idx, :]]
-                            future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list, reduce_func_id, axis)
+                            future_id, meta_data_id = Scheduler.remote(rf._remote_map_axis, axis_id_list,
+                                                                       reduce_func_id, axis, concat_axis)
                             output_part = Partition(future_id, meta_data_id, coord=(idx, 0))
                             output_partitions[output_part.coord] = output_part
 

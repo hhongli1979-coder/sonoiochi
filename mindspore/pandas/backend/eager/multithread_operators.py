@@ -560,14 +560,14 @@ class MultithreadOperator(SinglethreadOperator):
                     for m, s in d.items():
                         segments.append(p_array[m].data.iloc[s])
                     data = pandas.concat(segments, axis=axis)
-                    t_res[i] = Partition(data, (i, tid), *data.shape)
+                    t_res[i] = Partition.put(data, coord=(i, tid))
             else:
                 for j, d in repart_range_dict.items():
                     segments = []
                     for m, s in d.items():
                         segments.append(p_array[m].data.iloc[:, s])
                     data = pandas.concat(segments, axis=axis)
-                    t_res[j] = Partition(data, (tid, j), *data.shape)
+                    t_res[j] = Partition.put(data, coord=(tid, j))
             return t_res
 
         repart_range_dict, axis_size = cls.get_axis_repart_range(parts,

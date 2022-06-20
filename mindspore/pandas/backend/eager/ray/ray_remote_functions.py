@@ -90,10 +90,13 @@ def _remote_squeeze(data, axis):
 # Multiple data remote functions
 #-------------------------------
 @ray.remote(num_returns=2)
-def _remote_map_axis(data_id_list, func, axis):
+def _remote_map_axis(data_id_list, func, axis, concat_axis):
     data_list = ray.get([*data_id_list])
     if len(data_list) > 0 and isinstance(data_list[0], (pandas.Series, pandas.DataFrame)):
-        axis_df = pandas.concat(data_list, axis=axis)
+        if concat_axis == 0:
+            axis_df = pandas.concat([part for part in data_list], axis=axis)
+        else:
+            axis_df = pandas.concat([part.T for part in data_list], axis=axis)
     else:
         axis_df = [d for d in data_list]
     output = func(axis_df)

@@ -123,16 +123,8 @@ class FunctionFactory:
         return cls.ff_.Max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
 
     @classmethod
-    def reduce_max(cls, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
-        return cls.ff_.ReduceMax(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-
-    @classmethod
     def min(cls, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         return cls.ff_.Min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-
-    @classmethod
-    def reduce_min(cls, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
-        return cls.ff_.ReduceMin(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
 
     @classmethod
     def math_op(cls, op, axis='columns', level=None, fill_value=None):

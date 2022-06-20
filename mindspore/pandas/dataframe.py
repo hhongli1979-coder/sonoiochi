@@ -201,33 +201,35 @@ class DataFrame(PlanOpMixin):
         return (output_dataframe_left, output_dataframe_right)
 
     def all(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        if level is not None:
+            if bool_only is not None:
+                raise NotImplementedError("Option bool_only is not implemented with option level.")
+            if not self._qc.has_multiindex(self, axis) and (level > 0 or level < -1) and level != self.index.name:
+                raise ValueError("level > 0 or level < -1 only valid with MultiIndex")
         if axis is None:
             # Reduce along one dimension into series
             result = self._qc.all(self, axis=0, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
             # Reduce series to single bool
             return result.to_pandas().all(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-        elif axis == 'index' or axis == 0:
-            axis = 0
-        elif axis == 'columns' or axis == 1:
-            axis = 1
         else:
-            raise ValueError(f'No axis named {str(axis)} for object type DataFrame.')
+            axis = self._get_axis_number(axis)
         return self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        if level is not None:
+            if bool_only is not None:
+                raise NotImplementedError("Option bool_only is not implemented with option level.")
+            if not self._qc.has_multiindex(self, axis) and (level > 0 or level < -1) and level != self.index.name:
+                raise ValueError("level > 0 or level < -1 only valid with MultiIndex")
         if axis is None:
             # Reduce along one dimension into series
             result = self._qc.any(self, axis=0, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
             # Reduce series to single bool
             return result.to_pandas().any(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-        elif axis == 'index' or axis == 0:
-            axis = 0
-        elif axis == 'columns' or axis == 1:
-            axis = 1
         else:
-            raise ValueError(f'No axis named {str(axis)} for object type DataFrame.')
+            axis = self._get_axis_number(axis)
         return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
