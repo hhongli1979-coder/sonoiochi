@@ -63,6 +63,8 @@ class DataFrameGroupBy(PlanOpMixin):
             self._by_names = by_names
             self._by_dataframe = by_dataframe
             self._drop = drop
+        
+        self._is_series = isinstance(self, SeriesGroupBy)
 
         if level is not None:
             raise NotImplementedError(f"argument level {level} is not supported yet.")
@@ -96,7 +98,7 @@ class DataFrameGroupBy(PlanOpMixin):
             try:
                 if isinstance(self._by, (list, pandas.Grouper)) :
                     # using the default pandas implementation
-                    self._index_grouped_cache = self._qc.groupby_default_to_pandas(self, 'groups')
+                    self._index_grouped_cache = self._qc.groupby_default_to_pandas(self, 'groups', force_series=self._is_series)
                 elif hashable(self._by) and not isinstance(self._by, pandas.Grouper):
                     by_values = self._backend_frame[self._by]
                     if self._axis == 0:
@@ -178,7 +180,7 @@ class DataFrameGroupBy(PlanOpMixin):
 
     def func_wrapper(self, groupby_method_name, **kwargs):
         if isinstance(self._by, pandas.Grouper):
-            output_dataframe = self._qc.groupby_default_to_pandas(self, groupby_method_name, **kwargs)
+            output_dataframe = self._qc.groupby_default_to_pandas(self, groupby_method_name, force_series=self._is_series, **kwargs)
         else:
             output_dataframe = self._qc.groupby_reduce(groupby_method_name, self, self._drop, self._by, self._axis,
                                                    self._by_dataframe, self._by_names, **kwargs)
@@ -191,130 +193,130 @@ class DataFrameGroupBy(PlanOpMixin):
         return self.func_wrapper('any', **kwargs)
 
     def backfill(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'backfill', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'backfill', force_series=self._is_series, **kwargs)
 
     def bfill(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'bfill', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'bfill', force_series=self._is_series, **kwargs)
 
     def boxplot(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'boxplot', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'boxplot', force_series=self._is_series, **kwargs)
 
     def corr(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'corr', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'corr', force_series=self._is_series, **kwargs)
 
     def corrwith(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'corrwith', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'corrwith', force_series=self._is_series, **kwargs)
 
     def cov(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'cov', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'cov', force_series=self._is_series, **kwargs)
 
     def count(self, **kwargs):
         return self.func_wrapper('count', **kwargs)
 
     def cumcount(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'cumcount', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'cumcount', force_series=self._is_series, **kwargs)
 
     def cummax(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'cummax', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'cummax', force_series=self._is_series, **kwargs)
 
     def cummin(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'cummin', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'cummin', force_series=self._is_series, **kwargs)
 
     def cumprod(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'cumprod', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'cumprod', force_series=self._is_series, **kwargs)
 
     def cumsum(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'cumsum', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'cumsum', force_series=self._is_series, **kwargs)
 
     def describe(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'describe', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'describe', force_series=self._is_series, **kwargs)
 
     def diff(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'diff', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'diff', force_series=self._is_series, **kwargs)
 
     def ffill(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'ffill', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'ffill', force_series=self._is_series, **kwargs)
 
     def fillna(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'fillna', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'fillna', force_series=self._is_series, **kwargs)
 
     def filter(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'filter', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'filter', force_series=self._is_series, **kwargs)
 
     def first(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'first', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'first', force_series=self._is_series, **kwargs)
 
     def head(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'head', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'head', force_series=self._is_series, **kwargs)
 
     def hist(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'hist', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'hist', force_series=self._is_series, **kwargs)
 
     def idxmax(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'idxmax', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'idxmax', force_series=self._is_series, **kwargs)
 
     def idxmin(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'idxmin', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'idxmin', force_series=self._is_series, **kwargs)
 
     def last(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'last', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'last', force_series=self._is_series, **kwargs)
 
     def mad(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'mad', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'mad', force_series=self._is_series, **kwargs)
 
     def max(self, **kwargs):
         return self.func_wrapper('max', **kwargs)
 
     def mean(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'mean', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'mean', force_series=self._is_series, **kwargs)
 
     def min(self, **kwargs):
         return self.func_wrapper('min', **kwargs)
 
     def median(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'median', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'median', force_series=self._is_series, **kwargs)
 
     def ngroup(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'ngroup', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'ngroup', force_series=self._is_series, **kwargs)
 
     def nth(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'nth', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'nth', force_series=self._is_series, **kwargs)
 
     def nunique(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'nunique', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'nunique', force_series=self._is_series, **kwargs)
 
     def ohlc(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'ohlc', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'ohlc', force_series=self._is_series, **kwargs)
 
     def pad(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'pad', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'pad', force_series=self._is_series, **kwargs)
 
     def pct_change(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'pct_change', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'pct_change', force_series=self._is_series, **kwargs)
 
     def plot(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'plot', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'plot', force_series=self._is_series, **kwargs)
 
     def prod(self, **kwargs):
         return self.func_wrapper('prod', **kwargs)
 
     def quantile(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'quantile', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'quantile', force_series=self._is_series, **kwargs)
 
     def rank(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'rank', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'rank', force_series=self._is_series, **kwargs)
 
     def resample(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'resample', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'resample', force_series=self._is_series, **kwargs)
 
     def sample(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'sample', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'sample', force_series=self._is_series, **kwargs)
 
     def sem(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'sem', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'sem', force_series=self._is_series, **kwargs)
 
     def shift(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'shift', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'shift', force_series=self._is_series, **kwargs)
 
     def size(self, **kwargs):
         result = self.func_wrapper('size', **kwargs)
@@ -324,25 +326,25 @@ class DataFrameGroupBy(PlanOpMixin):
         return result
 
     def skew(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'skew', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'skew', force_series=self._is_series, **kwargs)
 
     def sum(self, **kwargs):
         return self.func_wrapper('sum', **kwargs)
 
     def std(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'std', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'std', force_series=self._is_series, **kwargs)
 
     def tail(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'tail', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'tail', force_series=self._is_series, **kwargs)
 
     def take(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'take', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'take', force_series=self._is_series, **kwargs)
 
     def tshift(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'tshift', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'tshift', force_series=self._is_series, **kwargs)
 
     def var(self, **kwargs):
-        return self._qc.groupby_default_to_pandas(self, 'var', **kwargs)
+        return self._qc.groupby_default_to_pandas(self, 'var', force_series=self._is_series, **kwargs)
 
 
 class SeriesGroupBy(DataFrameGroupBy):
