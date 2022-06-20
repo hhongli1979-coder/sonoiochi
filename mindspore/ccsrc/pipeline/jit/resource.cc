@@ -247,6 +247,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"sum", std::string("sum")},                                        // P.ReduceSum
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
+       {"uniform_int", prim::kPrimUniformInt},                             // P.UniformInt()
+       {"uniform_real", prim::kPrimUniformReal},                           // P.UniformReal()
        {"ceil", std::string("ceil")},                                      // P.Ceil
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink

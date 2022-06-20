@@ -3513,6 +3513,77 @@ class Tensor(Tensor_):
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('random_categorical')(self, num_sample, seed, dtype)
 
+    def uniform_int(self, minval, maxval, seed=0, seed2=0):
+        """
+        Randomly set the elements of output with values distributed to the interval [minval, maxval).
+
+        Args:
+            minval (Tensor): The distribution parameter, a.
+            It defines the minimum possibly generated value, with int32 data type. Only one number is supported.
+            maxval (Tensor): The distribution parameter, b.
+            It defines the maximum possibly generated value, with int32 data type. Only one number is supported.
+            seed (int): Random seed. Default: 0.
+            seed2 (int): Random seed2. Default: 0.
+
+        Returns:
+            Tensor. The shape that the input 'shape' denotes. The dtype is int32.
+
+        Raises:
+            TypeError: If dtype of Tensor is not one of: int8, uint8, int16, int32，int64，bool, float32, float64.
+            TypeError: If neither seed nor seed2 is an int.
+            TypeError: If neither `minval` nor `maxval` is a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.zeros([2, 4]), mindspore.int32)
+            >>> minval = Tensor(1, mstype.int32)
+            >>> maxval = Tensor(5, mstype.int32)
+            >>> output = input_x.uniform_int(minval, maxval)
+            >>> print(output)
+            (2, 4)
+        """
+        self._init_check()
+        validator.check_non_negative_int(seed, "seed", "uniform_int")
+        validator.check_non_negative_int(seed2, "seed2", "uniform_int")
+        return tensor_operator_registry.get('uniform_int')(seed, seed2)(self.shape, minval, maxval)
+
+    def uniform_real(self, seed=0, seed2=0):
+        """
+        Randomly set the elements of output with values distributed to the interval [0, 1).
+
+        Args:
+            seed (int): Random seed. Default: 0.
+            seed2 (int): Random seed2. Default: 0.
+
+        Returns:
+            Tensor. The shape that the input 'shape' denotes. The dtype is float32.
+
+        Raises:
+            TypeError: If dtype of Tensor is not one of: int8, uint8, int16, int32，int64，bool, float32, float64.
+            TypeError: If neither seed nor seed2 is an int.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.zeros([2, 4]), mindspore.float32)
+            >>> output = input_x.uniform_real()
+            >>> print(output)
+            (2, 4)
+        """
+        self._init_check()
+        validator.check_non_negative_int(seed, "seed", "uniform_real")
+        validator.check_non_negative_int(seed2, "seed2", "uniform_real")
+        return tensor_operator_registry.get('uniform_real')(seed, seed2)(self.shape)
+
     def masked_select(self, mask):
         """
         Returns a new 1-D Tensor which indexes the self tensor according to the boolean `mask`.
