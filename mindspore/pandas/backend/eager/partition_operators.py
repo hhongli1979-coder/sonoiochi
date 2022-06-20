@@ -66,7 +66,9 @@ class SinglethreadOperator:
         if expect_series:
             pandas_df = pandas.concat([part.get() for part in partitions[:, 0]])
             pandas_ser = pandas_df.squeeze(1)
-            if pandas_ser.name == '__unsqueeze_series__':
+            # Note: There is a case from df.agg where a list of functions is passed and
+            # The result is a series-like dataframe, but Pandas does not squeeze it
+            if not isinstance(pandas_ser, pandas.DataFrame) and pandas_ser.name == '__unsqueeze_series__':
                 pandas_ser.name = None
             return pandas_ser
 
