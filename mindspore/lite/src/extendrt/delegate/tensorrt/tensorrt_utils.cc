@@ -225,15 +225,23 @@ nvinfer1::ITensor *ConvertTensorWithExpandDims(TensorRTContext *ctx, const minds
   }
   auto origin_shape = ms_tensor.Shape();
   std::vector<int64_t> convert_shape(expect_shape);
-  size_t origin_index = 0;
-  for (size_t i = 0; i < convert_shape.size(); ++i) {
-    if (origin_index >= origin_shape.size()) {
-      convert_shape[i] = 1;
-    } else if (origin_shape[origin_index] == convert_shape[i]) {
-      origin_index++;
-    } else {
-      convert_shape[i] = 1;
+  int64_t volume = 1;
+  int64_t origin_index = origin_shape.size() - 1;
+  for (int32_t i = convert_shape.size() - 1; i >= 0; i--) {
+    if (origin_index < 0) {
+      if (volume >= ms_tensor.ElementNum()) convert_shape[i] = 1;
+      continue;
     }
+    if (origin_shape[origin_index] != convert_shape[i]) {
+      convert_shape[i] = origin_shape[origin_index];
+    }
+    volume *= convert_shape[i];
+    origin_index--;
+  }
+  if (ms_tensor.ElementNum() !=
+      std::accumulate(convert_shape.begin(), convert_shape.end(), 1, std::multiplies<int64_t>())) {
+    MS_LOG(ERROR) << "ExpandDims failed for " << op_name;
+    return nullptr;
   }
   nvinfer1::Dims dims = ConvertCudaDims(convert_shape);
   if (dims.nbDims == -1) {
@@ -587,7 +595,7 @@ int PreprocessInputs2SameDim(TensorRTContext *ctx, const ITensorHelper &input_te
 }
 
 int GetDimsVolume(const nvinfer1::Dims &dims) {
-  if (dims.nbDims == 0) {
+  if (dims.nbDims <= 0) {
     return 0;
   }
   return std::accumulate(dims.d, dims.d + dims.nbDims, 1, std::multiplies<int64_t>());
@@ -598,6 +606,21 @@ int GetDimsVolume(const std::vector<int64_t> &shape) {
     return 0;
   }
   return std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
+}
+
+int SupportBool(const std::vector<mindspore::MSTensor> &in_tensors,
+                const std::vector<mindspore::MSTensor> &out_tensors) {
+  for (auto in_tensor : in_tensors) {
+    if (in_tensor.DataType() == DataType::kNumberTypeBool) {
+      return RET_ERROR;
+    }
+  }
+  for (auto out_tensor : out_tensors) {
+    if (out_tensor.DataType() == DataType::kNumberTypeBool) {
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
 }
 
 std::experimental::optional<nvinfer1::Dims> SqueezeDims(const nvinfer1::Dims &in_dims, int pos) {

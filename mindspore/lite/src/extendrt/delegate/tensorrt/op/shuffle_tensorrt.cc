@@ -26,6 +26,10 @@ int ShuffleTensorRT::IsSupport(const schema::Primitive *primitive, const std::ve
     MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
     return RET_ERROR;
   }
+  if (SupportBool(in_tensors, out_tensors) != RET_OK) {
+    MS_LOG(WARNING) << "Unsupported input or output tensor of type Bool for : " << op_name_;
+    return RET_ERROR;
+  }
   switch (type_) {
     case schema::PrimitiveType_Flatten:
     case schema::PrimitiveType_Unsqueeze: {

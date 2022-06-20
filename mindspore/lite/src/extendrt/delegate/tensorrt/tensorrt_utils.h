@@ -172,6 +172,10 @@ inline size_t IntToSize(int u) {
   }
   return static_cast<size_t>(u);
 }
+
+int SupportBool(const std::vector<mindspore::MSTensor> &in_tensors,
+                const std::vector<mindspore::MSTensor> &out_tensors);
+
 template <typename T>
 void Data2Vector(std::vector<float> *dst, const void *src) {
   auto src_ptr = static_cast<const T *>(src);
