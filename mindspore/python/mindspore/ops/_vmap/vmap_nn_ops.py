@@ -20,51 +20,53 @@ from mindspore.ops.operations import nn_ops as NN
 from mindspore.ops import functional as F
 from mindspore.ops import constexpr
 from ..primitive import Primitive
-from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_unop_vmap_rule, \
-    _bdim_at_front, _bdim_at_back, get_unary_grad_vmap_rule, _raise_value_error, _update_prim_attr
+from .._vmap.vmap_base import _update_prim_attr, vmap_rules_getters, vmap_general_preprocess, get_unop_vmap_rule, \
+    _bdim_at_front, _bdim_at_back, \
+    get_unary_grad_vmap_rule, _raise_value_error
 
 
-@vmap_rules_getters.register(P.ApplyAdadelta)
-def get_apply_adadelta_rule(prim, axis_size):
-    """VmapRule for `ApplyAdadelta` operation."""
+@vmap_rules_getters.register(P.ApplyAdaMax)
+def get_apply_ada_max_rule(prim, axis_size):
+    """VmapRule for `ApplyAdaMax` operation."""
     if hasattr(prim, 'batch_rank'):
         batch_rank = prim.batch_rank + 1
     else:
         batch_rank = 1
-
     prim_name = prim.name
 
-    def vmap_rule(var_bdim, accum_bdim, accum_update_bdim, lr_bdim, rho_bdim, epsilon_bdim, grad_bdim, u_monad):
+    def vmap_rule(var_bdim, m_bdim, v_bdim, beta1_power_bdim, lr_bdim, beta1_bdim, beta2_bdim, epsilon_bdim, grad_bdim, u_monad):
         var, var_dim = var_bdim
-        accum, accum_dim = accum_bdim
-        accum_update, accum_update_dim = accum_update_bdim
+        m, m_dim = m_bdim
+        v, v_dim = v_bdim
         lr, lr_dim = lr_bdim
-        rho, rho_dim = rho_bdim
+        beta1_power, beta1_power_dim = beta1_power_bdim
+        beta1, beta1_dim = beta1_bdim
+        beta2, beta2_dim = beta2_bdim
         epsilon, epsilon_dim = epsilon_bdim
         grad, grad_dim = grad_bdim
 
         if var_dim is None:
-            if any(dim is not None for dim in [accum, accum_dim, lr_dim, rho_dim, epsilon_dim, grad_dim]):
-                ValueError("The source axis of `var` is None, but the source "
-                           "axis of `accum/accum_dim/lr/rho/epsilon/grad` is not None. The execution order of "
-                           "operator `{}` cannot be guaranteed.".format(prim_name))
-            var, accum, accum_update = prim(var, accum, accum_update, lr, rho, epsilon, grad, u_monad)
-            return (var, None), (accum, None), (accum_update, None)
-        if var_dim != 0 or accum_dim != var_dim or accum_update_dim != var_dim:
-            ValueError(
-                "For `{}`, the source axis of `var` must be equal to `accum` and `accum_update`, and not equal to 0, "
-                "but got the source axis of `var`: {}, `accum`: {}, `accum_update`: {}.".format(
-                    prim_name, var_dim, accum_dim, accum_update_dim))
+            if any(dim is not None for dim in [m_bdim, v_bdim, beta1_power_bdim, lr_bdim, beta1_bdim, 
+            beta2_bdim, epsilon_bdim, grad_bdim]):
+                raise ValueError("The source axis of `var` is None, but the source "
+                                 "axis of `accum/lr/beta1/beta1_power/beta2/epsilon/grad` is not None. The execution order of "
+                                 "operator `{}` cannot be guaranteed.".format(prim_name))
+            var, m, v = prim(var, m, v, lr, beta1, beta1_power, beta2, epsilon, grad, u_monad)  
+            return (var, None), (m, None), (v, None)
+        if var_dim != 0 or m_dim != var_dim or var_dim != v_dim:
+            raise ValueError("For `{}`, the source axis of `var` must be equal to `accum`, and not equal to 0, "
+                             "but got the source axis of `var`: {}, `accum`: {}.".format(prim_name, var_dim, m_dim))
 
-        _update_prim_attr(prim, 'batch_rank', batch_rank)
+        _update_prim_attr(prim, 'batch_rank', batch_rank) 
 
         lr = _bdim_at_front(lr, lr_dim, axis_size)
-        rho = _bdim_at_front(rho, rho_dim, axis_size)
+        beta1_power = _bdim_at_front(beta1_power, beta1_power_dim, axis_size)
+        beta1 = _bdim_at_front(beta1, beta1_dim, axis_size)
+        beta2 = _bdim_at_front(beta2, beta2_dim, axis_size)
         epsilon = _bdim_at_front(epsilon, epsilon_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
-
-        var, accum, accum_update = prim(var, accum, accum_update, lr, rho, epsilon, grad, u_monad)
-        return (var, 0), (accum, 0), (accum_update, 0)
+        var, m, v = prim(var, m, v, beta1_power, lr, beta1, beta2, epsilon, grad, u_monad)  
+        return (var, 0), (m, 0), (v, 0)
 
     return vmap_rule
 
@@ -372,43 +374,23 @@ def get_adaptive_avgpool2d_vmap_rule(prim, axis_size):
     chw_reverse_index = -3
     hw_reverse_index = -2
 
-    def vmap_rule(input_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, input_bdim)
+    def vmap_rule(input_bdim, output_size_bdimm):
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim, output_size_bdimm)
         if is_all_none:
             return result
 
         input_x, x_dim = input_bdim
+        output_size, output_size_dim = output_size_bdimm
         input_x = _bdim_at_front(input_x, x_dim, axis_size)
+        if output_size_dim is not None:
+            _raise_value_error("The source axis of `output_size` in `{}` must be None, "
+                               "but got {}.".format(prim.name, output_size_dim))
         x_shape = F.shape(input_x)
-        input_shape = (-1,) + x_shape[chw_reverse_index:]
+        input_shape = (x_shape[0] * x_shape[1],) + x_shape[chw_reverse_index:]
         input_x = F.reshape(input_x, input_shape)
-        out = prim(input_x)
+        out = prim(output_size)(input_x)
         out_shape = F.shape(out)
         real_out_shape = x_shape[:hw_reverse_index] + out_shape[hw_reverse_index:]
-        out = F.reshape(out, real_out_shape)
-        return (out, 0)
-
-    return vmap_rule
-
-
-@vmap_rules_getters.register(P.AvgPool)
-def get_avgpool_vmap_rule(prim, axis_size):
-    """VmapRule for `AvgPool`."""
-    chw_reverse_index = -3
-
-    def vmap_rule(x_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
-        if is_all_none:
-            return result
-
-        x, x_dim = x_bdim
-        x = _bdim_at_front(x, x_dim, axis_size)
-        x_shape = F.shape(x)
-        input_shape = (-1,) + x_shape[chw_reverse_index:]
-        x = F.reshape(x, input_shape)
-        out = prim(x)
-        out_shape = F.shape(out)
-        real_out_shape = x_shape[:chw_reverse_index] + out_shape[chw_reverse_index:]
         out = F.reshape(out, real_out_shape)
         return (out, 0)
 
@@ -523,69 +505,6 @@ def get_lrn_vmap_rule(prim, axis_size):
         else:
             out = prim(x)
         return out, x_ndim - 1
-
-    return vmap_rule
-
-
-@vmap_rules_getters.register(NN.PadV3)
-def get_pad_v3_vmap_rule(prim, axis_size):
-    """VmapRule for `PadV3` operation."""
-    pad_pair = 2
-    input_max_dim = 4
-    mode = prim.mode
-
-    def vmap_rule(*params_bdim):
-        is_all_none, result = vmap_general_preprocess(
-            prim, params_bdim)
-        if is_all_none:
-            return result
-        if len(params_bdim) < 2:
-            _raise_value_error("The input params in `{}` must >= 2, "
-                               "but got {}.".format(prim.name, len(params_bdim)))
-        input_x, input_x_dim = params_bdim[0]
-        paddings, paddings_dim = params_bdim[1]
-        values = None
-        out = None
-        x = _bdim_at_front(input_x, input_x_dim, axis_size)
-        if paddings_dim is not None:
-            _raise_value_error("The source axis of `paddings` in `{}` must be None, "
-                               "but got {}.".format(prim.name, paddings_dim))
-        if mode == "constant":
-            if len(params_bdim) != 3:
-                _raise_value_error("The input params in `{}` of constant mode must be 3, "
-                                   "but got {}.".format(prim.name, len(params_bdim)))
-            values, values_dim = params_bdim[2]
-            if values_dim is not None:
-                _raise_value_error("The source axis of `values_dim` in `{}` must be None, "
-                                   "but got {}.".format(prim.name, values_dim))
-        pad_dim = F.shape(paddings)[0] / pad_pair
-        x_ndim = F.rank(x)
-        # pylint: disable=chained-comparison
-        if pad_dim < x_ndim and x_ndim < input_max_dim:
-            if mode == "constant":
-                out = prim(x, paddings, values)
-            else:
-                out = prim(x, paddings)
-        elif x_ndim > input_max_dim:
-            # reshape to 4 dims
-            x_shape = F.shape(x)
-            diff_dim = x_ndim - input_max_dim
-            first_shape = 1
-            for i in range(diff_dim + 1):
-                first_shape *= x_shape[i]
-            input_shape = (first_shape,) + x_shape[(-input_max_dim+1):]
-            x = F.reshape(x, input_shape)
-            if mode == "constant":
-                out = prim(x, paddings, values)
-            else:
-                out = prim(x, paddings)
-            out_shape = F.shape(out)
-            real_out_shape = x_shape[:diff_dim+1] + out_shape[1:]
-            out = F.reshape(out, real_out_shape)
-        else:
-            _raise_value_error("The dim of `input_x` in `{}` must be bigger than {}, "
-                               "but got {}.".format(prim.name, pad_dim, x_ndim))
-        return (out, 0)
 
     return vmap_rule
 

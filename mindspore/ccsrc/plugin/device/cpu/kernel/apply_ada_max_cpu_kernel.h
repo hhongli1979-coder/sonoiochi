@@ -77,6 +77,9 @@ class ApplyAdaMaxCpuKernelMod : public NativeCpuKernelMod {
 
  private:
   TypeId dtype_{kTypeUnknown};
+  int64_t batch_size_{1};
+  int64_t batch_rank_{0};
+  int64_t input_elements_;
 
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
