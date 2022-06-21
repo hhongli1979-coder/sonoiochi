@@ -51,7 +51,18 @@ bool FlattenArgs(const FuncGraphPtr &fg, const AnfNodePtrList &args, size_t star
     if (abs == nullptr) {
       MS_LOG(EXCEPTION) << "Null abs of arg:" << arg->DebugString();
     }
-    if (!abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractSparseTensor>()) {
+    // If SparseTensor, or Tuple(SparseTensor,....), should return false and skip this pass.
+    if (abs->isa<abstract::AbstractTuple>()) {
+      if (common::AnfAlgo::CheckAbsSparseTensor(abs)) {
+        return false;
+      }
+      for (const auto &ele : abs->cast<abstract::AbstractTuplePtr>()->elements()) {
+        if (common::AnfAlgo::CheckAbsSparseTensor(ele)) {
+          return false;
+        }
+      }
+    }
+    if (!abs->isa<abstract::AbstractTuple>()) {
       new_args->push_back(arg);
       continue;
     }
