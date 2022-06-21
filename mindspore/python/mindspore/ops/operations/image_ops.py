@@ -173,6 +173,99 @@ class AdjustHue(Primitive):
         self.init_prim_io_names(inputs=['images', 'delta'], outputs=['y'])
 
 
+class ExtractGlimpse(Primitive):
+    """
+    Extracts glimpse from the input image tensor and return a window.
+
+    Note:
+        If the window and input image tensor not overlap, random noise is filled.
+
+    Args:
+        centered (bool): An optional `bool`. Defaults to `True`. Indicates if the offset coordinates
+            are centered relative to the image, in which case the (0, 0) offset is relative to the center of
+            the center of the input images. If false, the (0, 0) offset corresponds to the upper left corner
+            of the input images.
+        normalized (bool): An optional `bool`. Defaults to `True`. indicates if the offset
+            coordinates are normalized.
+        uniform_noise (bool): An optional `bool`. Defaults to `True`. indicates if the noise should be
+            generated using a uniform distribution or a Gaussian distribution.
+        noise (str): An optional string that defaults to `uniform`. The value can be 'uniform', 'gaussian'
+            and 'zero'. The window is determined by size and offsets.
+            When the window and input image tensor not overlap, random noise is filled.
+            The result is variable when noise is equal to 'uniform' and 'gaussian'.
+            When noise is equal to 'zero', the value of uniform_noise must be 'False' and the
+            filling noise will be zero so that the result is fixed.
+            When uniform_noise is 'True', the value of noise only can be 'uniform'.
+            When uniform_noise is 'False', the value of noise can be 'uniform', 'gaussian' and 'zero'.
+
+    Inputs:
+        - **x** (Tensor) - A 4-D float tensor of shape [batch_size, height, width, channels].
+          Types allowed: float32.
+        - **size** (Tensor) - A 1-D tensor of 2 elements containing the size of the glimpses to extract.
+          The glimpse height must be specified first, following by the glimpse width. Types allowed: int32.
+          The value of size must be greater than zero.
+        - **offsets** (Tensor) - A 2-D integer tensor of shape [batch_size, 2] containing the y, x locations
+          of the center of each window. Types allowed: float32.
+
+    Outputs:
+        A 4-D tensor of shape [batch_size, glimpse_height, glimpse_width, channels] with type: float32.
+
+    Raises:
+        TypeError: If `centered` is not a bool.
+        TypeError: If `normalize` is not a bool.
+        TypeError: If `uniform_noise` is not a bool.
+        ValueError: If `noise` is not `uniform`, `gaussian` or `zero`.
+        ValueError: If the value of `size` is not constant value.
+        ValueError: If the batch_size of input is inconsistent with the batch_size of offsets.
+        ValueError: If the value of offsets[1] is not 2.
+        ValueError: If the input is not Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> class ExtractGlimpse(nn.Cell):
+        ...         def __init__(self, size, centered, normalized, uniform_noise, noise):
+        ...             super(ExtractGlimpse, self).__init__()
+        ...             self.size = size
+        ...             self.attribute = P.ExtractGlimpse(centered = centered, normalized = normalized,
+        ...             uniform_noise = uniform_noise, noise = noise)
+        ...         def construct(self, x, offsets):
+        ...             return self.attribute(x, self.size, offsets);
+        >>> x = Tensor(np.random.randn(1, 4, 2, 3).astype(np.float32))
+        >>> size = Tensor(np.array([2, 2]).astype("int32"))
+        >>> offsets = Tensor(np.array([[0, 0]]).astype("float32"))
+        >>> attribute = ExtractGlimpse(size, True, True, True, "uniform")
+        >>> output = attribute(x, offsets)
+        >>> print(output)
+        [[[[ 0.95008844 -0.1513572  -0.10321885]
+           [ 0.41059852  0.14404356  1.4542735 ]]
+
+          [[ 0.7610377   0.12167501  0.44386324]
+           [ 0.33367434  1.4940791  -0.20515826]]]]
+    """
+    @prim_attr_register
+    def __init__(self, centered=True, normalized=True, uniform_noise=True, noise="uniform"):
+        self.add_prim_attr("max_length", 1000000)
+        self.init_prim_io_names(inputs=['x', 'size', 'offsets'], outputs=['output'])
+        self.centered = centered
+        self.normalized = normalized
+        self.uniform_noise = uniform_noise
+        self.noise = noise
+        self.add_prim_attr('centered', self.centered)
+        self.add_prim_attr('normalized', self.normalized)
+        self.add_prim_attr('noise', self.noise)
+        self.add_prim_attr('uniform_noise', self.uniform_noise)
+        validator.check_value_type("centered", centered, [bool], self.name)
+        validator.check_value_type("normalized", normalized, [bool], self.name)
+        validator.check_value_type("noise", noise, [str], self.name)
+        validator.check_string(noise, ["uniform", "gaussian", "zero"], "noise", self.name)
+        validator.check_value_type("uniform_noise", uniform_noise, [bool], self.name)
+        if uniform_noise and noise != "uniform":
+            raise ValueError(f"For '{self.name}', the value of 'noise' must be uniform "
+                             f"when uniform_noise is True, but got {noise}.")
+
+
 class CropAndResize(PrimitiveWithInfer):
     """
     Extracts crops from the input image tensor and resizes them.
@@ -511,3 +604,105 @@ class ResizeLinear1D(Primitive):
             "coordinate_transformation_mode", coordinate_transformation_mode, [str], self.name)
         validator.check_string(coordinate_transformation_mode, ["align_corners", "half_pixel", "asymmetric"],
                                "coordinate_transformation_mode", self.name)
+
+
+class ResizeBicubic(Primitive):
+    """
+    Resize images to size using bicubic interpolation.
+
+    .. warning::
+        The max output length is 1000000.
+
+    Args:
+        align_corners (bool):If true, the centers of the 4 corner pixels of the input
+            and output tensors are aligned, preserving the values at the corner pixels.Default: False.
+        half_pixel_centers (bool): An optional bool. Default: False.
+
+    Inputs:
+        - **images** (Tensor) - The input image must be a 4-D tensor of shape [batch, height, width, channels].
+          The format must be NHWC.
+          Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
+        - **size** (Tensor) - A 1-D tensor of shape [2], with 2 elements: new_height, new_width.
+          Types allowed: int32.
+    Outputs:
+        A 4-D tensor of shape [batch, new_height, new_width, channels] with type: float32.
+
+    Raises:
+        TypeError: If `images` type is not allowed.
+        TypeError: If `size` type is not allowed.
+        TypeError: If `align_corners` type is not allowed.
+        TypeError: If `half_pixel_centers` type is not allowed.
+        ValueError: If `images` dim is not 4.
+        ValueError: If `size` dim is not 1.
+        ValueError: If `size` size is not 2.
+        ValueError: If `size` value is not positive.
+        ValueError: If `align_corners` and `half_pixel_centers` value are both true.
+
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> class NetResizeBicubic(nn.Cell):
+        ...     def __init__(self):
+        ...         super(NetResizeBicubic, self).__init__()
+        ...         align_corners = False
+        ...         half_pixel_centers = False
+        ...         self.resize = P.ResizeBicubic(align_corners, half_pixel_centers)
+        ...
+        ...     def construct(self, images, size):
+        ...         return self.resize(images, size)
+        ...
+        >>> images = Tensor(np.array([1, 2, 3, 4]).reshape(1, 2, 2, 1).astype(np.float32))
+        >>> size = Tensor([1, 4], mindspore.int32)
+        >>> resizebicubic = NetResizeBicubic()
+        >>> output = resizebicubic(images, size)
+        >>> print(output)
+            [[[[1.     ]
+            [1.5    ]
+            [2.     ]
+            [2.09375]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False):
+        """Initialize"""
+        self.add_prim_attr("max_length", 1000000)
+        validator.check_value_type('align_corners', align_corners, bool, self.name)
+        validator.check_value_type('half_pixel_centers', half_pixel_centers, bool, self.name)
+        self.init_prim_io_names(inputs=['images', 'size'], outputs=['y'])
+
+    def __infer__(self, images, size):
+        # get shape
+        images_shape = list(images['shape'])
+        size_shape = list(size['shape'])
+        # get value
+        if images['value'] is None:
+            raise ValueError(f"For '{self.name}', the 'images' cannot be None, but got {images['value']}.")
+        if size['value'] is None:
+            raise ValueError(f"For '{self.name}', the 'size' cannot be None, but got {size['value']}.")
+        size_value = size['value']
+        # get dtype
+        images_dtype = images['dtype']
+        size_dtype = size['dtype']
+        # check dytpe
+        validator.check_tensor_dtype_valid("images", images_dtype,
+                                           [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16,
+                                            mstype.float32, mstype.uint8, mstype.uint16, mstype.double], self.name)
+        validator.check_tensor_dtype_valid("size", size_dtype, [mstype.int32], self.name)
+        # check input shape rank
+        validator.check("images rank", len(images_shape), "expected", 4, Rel.EQ, self.name)
+        validator.check("size rank", len(size_shape), "expected", 1, Rel.EQ, self.name)
+        validator.check("size dim_0", size_shape[0], "expected", 2, Rel.EQ, self.name)
+        # check size_value
+        validator.check("size[0]", size_value[0], "minimum", 0, Rel.GT, self.name)
+        validator.check("size[1]", size_value[1], "minimum", 0, Rel.GT, self.name)
+
+        batch_size = images_shape[0]
+        height = size_value[0]
+        width = size_value[1]
+        channel = images_shape[3]
+        out_shape = (batch_size, height, width, channel)
+        return {'shape': out_shape,
+                'dtype': mstype.float32,
+                'value': None}

@@ -217,6 +217,18 @@ def get_bprop_coalesce(self):
     return bprop
 
 
+@bprop_getters.register(P.ConjugateTranspose)
+def get_bprop_conjugate_transpose(self):
+    """Generate bprop for ConjugateTranspose"""
+    conjugate_transpose = P.ConjugateTranspose()
+    invert_permutation = P.InvertPermutation()
+
+    def bprop(x, perm, out, dout):
+        return conjugate_transpose(dout, invert_permutation(perm)), zeros_like(perm)
+
+    return bprop
+
+
 @bprop_getters.register(Triu)
 def get_bprop_triu(self):
     """Grad definition for 'Triu' operation"""
