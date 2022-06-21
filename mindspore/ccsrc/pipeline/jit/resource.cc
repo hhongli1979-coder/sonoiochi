@@ -26,9 +26,7 @@
 #include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
-// namespace to support opmap definition
 namespace pipeline {
-
 BuiltInTypeMap &GetMethodMap() {
   static BuiltInTypeMap method_map = {
     {kObjectTypeString,
@@ -332,6 +330,8 @@ BuiltInTypeMap &GetAttrMap() {
   return attr_map;
 }
 
+std::mutex Resource::backend_init_mutex_;
+
 Resource::Resource(const py::object &obj)
     : engine_(std::make_shared<abstract::AnalysisEngine>(abstract::GetPrimEvaluatorConstructors(), manager_)),
       source_input_(obj),
@@ -434,6 +434,10 @@ void Resource::CacheFuncGraph() const {
 }
 
 void Resource::Clean() {
+  // Ensure that async backend creating task is finished before clean resource.
+  if (backend_ == nullptr && backend_future_.valid()) {
+    backend_ = backend_future_.get();
+  }
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
   args_abs_.clear();
   source_input_ = py::none();
@@ -450,5 +454,22 @@ void Resource::Clean() {
   is_cleaned_ = true;
 }
 
+compile::BackendPtr Resource::GetBackend() const {
+  if (backend_ == nullptr && backend_future_.valid()) {
+    backend_ = backend_future_.get();
+  }
+  return backend_;
+}
+
+void Resource::SetBackendAsync(std::function<compile::BackendPtr()> func) {
+  if (backend_ == nullptr && backend_future_.valid()) {
+    (void)backend_future_.get();
+  }
+  backend_ = nullptr;
+  backend_future_ = std::async(std::launch::async, [func]() {
+    auto guard = Resource::GuardBackendInit();
+    return func();
+  });
+}
 }  // namespace pipeline
 }  // namespace mindspore
