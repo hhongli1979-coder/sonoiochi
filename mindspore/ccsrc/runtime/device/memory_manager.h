@@ -22,14 +22,15 @@
 #include <map>
 #include <queue>
 #include "common/mem_reuse/mem_reuse.h"
-#include "backend/common/somas/somas.h"
+#include "runtime/device/common_somas.h"
+
 namespace mindspore {
 namespace device {
 enum MemType { kStaticMem, kDynamicMem, kSomasReuseDynamicMem };
 constexpr int kGetAllOuts = -1;
 constexpr uint64_t kMemAlignSize = 512;
 constexpr uint64_t kTwiceMemAlignSize = kMemAlignSize << 1;
-using SomasPtr = mindspore::somas::SomasPtr;
+using SomasPtr = mindspore::device::CommonSomasPtr;
 
 class MemoryManager {
  public:
