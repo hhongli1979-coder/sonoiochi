@@ -110,6 +110,20 @@ class TestUtil:
         df = module.DataFrame(bools.T)
         return df
 
+    def create_df_bool_and_str(self, module):
+        df = module.DataFrame({"A": ["A", "A", True, False],
+                               "B": ["B", "B", "B", "B"],
+                               "C": [True, "C", False, "C"],
+                               "D": [True, True, True, True]})
+        return df
+
+    def create_df_int_and_str(self, module):
+        df = module.DataFrame({"A": ["1", "2", 3, 4],
+                               "B": ["1", "2", "3", "4"],
+                               "C": [1, "2", 3, "4"],
+                               "D": [1, 2, 3, 4]})
+        return df
+
     def create_df_gaussian(self, module, mean=0, var=1):
         np.random.seed(100)
         guassian_sampling = mean + var * np.random.randn(self.rows, self.columns)

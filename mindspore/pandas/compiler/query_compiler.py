@@ -217,21 +217,18 @@ class QueryCompiler:
 
     @classmethod
     def max(cls, input_dataframe, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
-        if level is None:
-            map_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-            reduce_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=True, **kwargs)
-            result = input_dataframe.backend_frame.map_reduce(map_func=map_func,
-                                                              reduce_func=reduce_func,
-                                                              axis=axis,
+        func = ff.max(axis=axis, numeric_only=numeric_only, skipna=skipna, level=level, **kwargs)
+        if level is None and numeric_only is not True:
+            result = input_dataframe.backend_frame.map_reduce(map_func=func, reduce_func=func, axis=axis,
                                                               concat_axis=axis ^ 1)
-            if isinstance(input_dataframe, mpd.DataFrame):
-                result = mpd.Series(data=result)
-            else:
-                result = result.partitions[0, 0].get() #return a DataFrame with columns=='__unsqueeze_series__' and index=='__unsqueeze_series__'
+        else:
+            result = input_dataframe.backend_frame.reduce(func=func, axis=axis)
+
+        if level is None:
+            result = mpd.Series(data=result)
+            if isinstance(input_dataframe, mpd.Series):
                 result = result.squeeze()
         else:
-            reduce_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-            result = input_dataframe.backend_frame.reduce(func=reduce_func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame):
                 result = mpd.DataFrame(data=result)
             else:
@@ -241,21 +238,18 @@ class QueryCompiler:
 
     @classmethod
     def min(cls, input_dataframe, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
-        if level is None:
-            map_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-            reduce_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=True, **kwargs)
-            result = input_dataframe.backend_frame.map_reduce(map_func=map_func,
-                                                              reduce_func=reduce_func,
-                                                              axis=axis,
+        func = ff.min(axis=axis, numeric_only=numeric_only, skipna=skipna, level=level, **kwargs)
+        if level is None and numeric_only is not True:
+            result = input_dataframe.backend_frame.map_reduce(map_func=func, reduce_func=func, axis=axis,
                                                               concat_axis=axis ^ 1)
-            if isinstance(input_dataframe, mpd.DataFrame):
-                result = mpd.Series(data=result)
-            else:
-                result = result.partitions[0, 0].get() #return a DataFrame with columns=='__unsqueeze_series__' and index=='__unsqueeze_series__'
+        else:
+            result = input_dataframe.backend_frame.reduce(func=func, axis=axis)
+
+        if level is None:
+            result = mpd.Series(data=result)
+            if isinstance(input_dataframe, mpd.Series):
                 result = result.squeeze()
         else:
-            reduce_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-            result = input_dataframe.backend_frame.reduce(func=reduce_func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame):
                 result = mpd.DataFrame(data=result)
             else:
@@ -1089,44 +1083,44 @@ class QueryCompiler:
 
     @classmethod
     def all(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        if level is None:
-            map_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            reduce_func = ff.all(axis=axis, bool_only=True, skipna=skipna, level=level, **kwargs)
-            result = input_dataframe.backend_frame.map_reduce(map_func=map_func,
-                                                              reduce_func=reduce_func,
-                                                              axis=axis,
+        func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        if level is None and bool_only is not True:
+            result = input_dataframe.backend_frame.map_reduce(map_func=func, reduce_func=func, axis=axis,
                                                               concat_axis=axis ^ 1)
+        else:
+            result = input_dataframe.backend_frame.reduce(func=func, axis=axis)
+
+        if level is None:
             result = mpd.Series(data=result)
             if isinstance(input_dataframe, mpd.Series):
                 result = result.squeeze()
         else:
-            reduce_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            result = input_dataframe.backend_frame.reduce(func=reduce_func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame):
                 result = mpd.DataFrame(data=result)
             else:
                 result = mpd.Series(data=result)
+
         return result
 
     @classmethod
     def any(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        if level is None:
-            map_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            reduce_func = ff.any(axis=axis, bool_only=True, skipna=skipna, level=level, **kwargs)
-            result = input_dataframe.backend_frame.map_reduce(map_func=map_func,
-                                                              reduce_func=reduce_func,
-                                                              axis=axis,
+        func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        if level is None and bool_only is not True:
+            result = input_dataframe.backend_frame.map_reduce(map_func=func, reduce_func=func, axis=axis,
                                                               concat_axis=axis ^ 1)
+        else:
+            result = input_dataframe.backend_frame.reduce(func=func, axis=axis)
+
+        if level is None:
             result = mpd.Series(data=result)
             if isinstance(input_dataframe, mpd.Series):
                 result = result.squeeze()
         else:
-            reduce_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            result = input_dataframe.backend_frame.reduce(func=reduce_func, axis=axis)
             if isinstance(input_dataframe, mpd.DataFrame):
                 result = mpd.DataFrame(data=result)
             else:
                 result = mpd.Series(data=result)
+
         return result
 
     @classmethod

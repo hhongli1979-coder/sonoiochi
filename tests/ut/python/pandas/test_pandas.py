@@ -33,11 +33,16 @@ def test_all():
         return df
 
     def test_all_axis_none(df):
-        df = df.any(axis=None)
+        df = df.all(axis=None)
+        return df
+
+    def test_all_bool_only(df):
+        df = df.all(bool_only=True)
         return df
 
     TESTUTIL.compare(test_all_fn, TESTUTIL.create_df_bool)
     TESTUTIL.compare(test_all_axis_none, TESTUTIL.create_df_bool)
+    TESTUTIL.compare(test_all_bool_only, TESTUTIL.create_df_bool_and_str)
 
 def test_df_rolling_mean():
     """
@@ -106,28 +111,29 @@ def test_any():
         df = df.any(axis=None)
         return df
 
-    def test_series_any_fn(df):
-        df = df.any()
+    def test_any_bool_only(df):
+        df = df.any(bool_only=True)
         return df
 
-    def test_series_any_level0(df):
+    def test_any_level0(df):
         df = df.any(level=0)
         return df
 
-    def test_series_any_level1(df):
+    def test_any_level1(df):
         df = df.any(level=1)
         return df
 
     TESTUTIL.compare(test_any_fn, TESTUTIL.create_df_bool)
     TESTUTIL.compare(test_any_axis_none, TESTUTIL.create_df_bool)
+    TESTUTIL.compare(test_any_bool_only, TESTUTIL.create_df_bool_and_str)
 
-    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_bool)
-    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_nan)
-    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_zero)
-    TESTUTIL.compare(test_series_any_level0, TESTUTIL.create_hierarchical_series)
-    TESTUTIL.compare(test_series_any_level1, TESTUTIL.create_hierarchical_series)
-    TESTUTIL.compare(test_series_any_level0, TESTUTIL.create_hierarchical_series_large)
-    TESTUTIL.compare(test_series_any_level1, TESTUTIL.create_hierarchical_series_large)
+    TESTUTIL.compare(test_any_fn, TESTUTIL.create_series_bool)
+    TESTUTIL.compare(test_any_fn, TESTUTIL.create_series_nan)
+    TESTUTIL.compare(test_any_fn, TESTUTIL.create_series_zero)
+    TESTUTIL.compare(test_any_level0, TESTUTIL.create_hierarchical_series)
+    TESTUTIL.compare(test_any_level1, TESTUTIL.create_hierarchical_series)
+    TESTUTIL.compare(test_any_level0, TESTUTIL.create_hierarchical_series_large)
+    TESTUTIL.compare(test_any_level1, TESTUTIL.create_hierarchical_series_large)
 
 
 def test_properties():
@@ -390,7 +396,12 @@ def test_max():
         df = df.max()
         return df
 
+    def test_max_numeric_only(df):
+        df = df.max(numeric_only=True)
+        return df
+
     TESTUTIL.compare(test_max_fn, TESTUTIL.create_df_gaussian)
+    TESTUTIL.compare(test_max_numeric_only, TESTUTIL.create_df_int_and_str)
 
 def test_series_max():
     """
@@ -423,7 +434,12 @@ def test_min():
         df = df.min()
         return df
 
+    def test_min_numeric_only(df):
+        df = df.min(numeric_only=True)
+        return df
+
     TESTUTIL.compare(test_min_fn, TESTUTIL.create_df_gaussian)
+    TESTUTIL.compare(test_min_numeric_only, TESTUTIL.create_df_int_and_str)
 
 def test_series_min():
     """
