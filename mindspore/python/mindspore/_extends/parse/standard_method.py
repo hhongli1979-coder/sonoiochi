@@ -2302,3 +2302,9 @@ def split(input_x, axis=0, output_num=1):
     Refer to :func:`mindspore.ops.split` for more detail.
     """
     return F.split(input_x, axis, output_num)
+
+
+def random_categorical_(x, num_sample, seed=0, dtype=mstype.int64):
+    validator.check_is_int(num_sample, 'num_sample')
+    validator.check_is_int(seed, 'seed')
+    return F.random_categorical(x, num_sample, seed, dtype)
