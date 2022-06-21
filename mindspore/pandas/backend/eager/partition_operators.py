@@ -65,8 +65,6 @@ class SinglethreadOperator:
     def to_pandas(cls, partitions, expect_series):
         if expect_series:
             pandas_ser = pandas.concat([part.get().squeeze(1) for part in partitions[:, 0]])
-            # Note: There is a case from df.agg where a list of functions is passed and
-            # The result is a series-like dataframe, but Pandas does not squeeze it
             if not isinstance(pandas_ser, pandas.DataFrame) and pandas_ser.name == '__unsqueeze_series__':
                 pandas_ser.name = None
             return pandas_ser
@@ -362,9 +360,8 @@ class SinglethreadOperator:
             size = by_data
             quotient = axis_len // size
             remainder = axis_len % size
-            block_size = quotient if remainder == 0 else quotient + 1
-            block_size = max(block_size, mblock_size)
-            new_split_points = np.append(np.arange(0, axis_len, block_size), axis_len)
+            block_size = max(quotient, mblock_size)
+            new_split_points = np.append(np.arange(start=0, stop=block_size*size, step=block_size), axis_len)
         else:
             new_split_points = by_data
         repart_range_dict = {}

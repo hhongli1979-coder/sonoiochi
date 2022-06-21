@@ -1129,15 +1129,24 @@ class QueryCompiler:
             axis = kwargs.pop('axis')
         else:
             axis = kwargs.get('axis')
+        if "apply_from_agg" in kwargs:
+            apply_from_agg = kwargs.pop("apply_from_agg")
+        else:
+            apply_from_agg = 0
         func = kwargs.get('func')
         if isinstance(func, dict):
             return cls.default_to_pandas(df, df_method=cls.apply, **kwargs)
 
+        # Handle a case from df.agg where a list of functions is passed and
+        # the result is a series-like dataframe, but Pandas does not squeeze it
+        do_not_squeeze = False
+        if apply_from_agg and isinstance(func, list) and len(func) > 1:
+            do_not_squeeze = True
         kwargs.pop('func')
         validated_func = cls._validate_and_get_func(func)
         wrapped_func = ff.apply(validated_func, **kwargs)
         result = df.backend_frame.reduce(wrapped_func, axis=axis)
-        if isinstance(df, mpd.Series) or result.series_like:
+        if not do_not_squeeze and (isinstance(df, mpd.Series) or result.series_like):
             return mpd.Series(result)
         else:
             return mpd.DataFrame(result)
