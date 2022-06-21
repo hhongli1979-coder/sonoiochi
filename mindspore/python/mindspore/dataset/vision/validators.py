@@ -28,6 +28,41 @@ from mindspore.dataset.core.validator_helpers import check_value, check_uint8, F
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
 
 
+def check_affine(method):
+    """Wrapper method to check the parameters of affine."""
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [degrees, translation, scale, shear, resample, fill_value], _ = parse_user_args(method, *args, **kwargs)
+        check_degrees(degrees)
+
+        if translation is not None:
+            type_check(translation, (list, tuple), "translation")
+            type_check_list(translation, (int, float), "translation")
+            if len(translation) < 2:
+                raise TypeError("The size of translation should be >= 2.")
+
+        if scale is not None:
+            check_positive(scale, "scale")
+
+        if shear is not None:
+            type_check(shear, (numbers.Number, tuple, list), "shear")
+            if isinstance(shear, numbers.Number):
+                check_positive(shear, "shear")
+            else:
+                type_check_list(shear, (int, float), "shear")
+                if len(shear) < 2:
+                    raise TypeError("The size of shear should be >= 2.")
+
+        type_check(resample, (Inter,), "resample")
+
+        if fill_value is not None:
+            check_fill_value(fill_value)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_crop_size(size):
     """Wrapper method to check the parameters of crop size."""
     type_check(size, (int, list, tuple), "size")
