@@ -24,6 +24,10 @@ from mindspore.ops.operations.sparse_ops import SparseSegmentSum
 from mindspore.ops.operations.sparse_ops import SparseSegmentSumWithNumSegments
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
+from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToDense
+from mindspore.ops.operations.sparse_ops import SparseMatrixMatMul
+# from mindspore.ops.operations.sparse_ops import SparseMatrixTranspose
+from mindspore import Tensor
 from mindspore.ops.operations.sparse_ops import SparseSegmentMeanWithNumSegments
 from mindspore.common import dtype as mstype
 from mindspore import Tensor
@@ -185,6 +189,157 @@ def get_bprop_sparse_segment_sum_with_num_segments(self):
     return bprop
 
 
+@bprop_getters.register(SparseMatrixMatMul)
+def get_bprop_sparse_matrix_mat_mul(self):
+    """Grad definition for sparse_matrix_mat_mul op."""
+    # conj = P.Conj()
+    sparse_tensor_to_csr_sparse_matrix = SparseTensorToCSRSparseMatrix()
+    # sparse_transpose = SparseMatrixTranspose(False)
+
+    t_x1 = self.transpose_x1
+    t_x2 = self.transpose_x2
+    adj_x1 = self.adjoint_x1
+    adj_x2 = self.adjoint_x2
+    conjugate_output = self.conjugate_output
+    transpose_output = self.transpose_output
+
+    def bprop(x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values, x2_dense, out, dout):
+        
+        def _PrunedDenseMatrixMultiplication(
+                                             a,
+                                             b,
+                                             indices,
+                                             transpose_x1=False,
+                                             adjoint_x1=False,
+                                             transpose_x2=False,
+                                             adjoint_x2=False):
+
+            transpose_x1 = transpose_x1 or adjoint_x1
+            transpose_x2 = transpose_x2 or adjoint_x2
+
+            # a = conj(a) if adjoint_x1 else a
+            # b = conj(b) if adjoint_x2 else b
+
+            rank = len(a.shape)
+            dense_shape = (a.shape[-1] if transpose_x1 else a.shape[-2],
+                           b.shape[-2] if transpose_x2 else b.shape[-1])
+
+            if rank == 2:
+                rows = indices[:, 0]
+                cols = indices[:, 1]
+                transpose = P.Transpose()
+                gather_op = P.Gather()
+
+                a_rows = gather_op(transpose(a,(1,0)) if transpose_x1 else a, rows, 0)
+                b_cols = gather_op(b if transpose_x2 else transpose(b,(1,0)), cols, 0)
+                values = P.ReduceSum()(a_rows * b_cols, 1)
+                return sparse_tensor_to_csr_sparse_matrix(indices, values, Tensor(dense_shape))
+            else :
+                dense_shape = (a.shape[0],) + dense_shape
+                rows = indices[:, :2]
+                cols = P.Stack(axis=1)([indices[:, 0], indices[:, 2]])
+                transpose = P.Transpose()
+                gather_op = P.GatherNd()
+                a_rows = gather_op(transpose(a, (0, 2, 1)) if transpose_x1 else a, rows)
+                b_cols = gather_op(b if transpose_x2 else transpose(b, (0, 2, 1)), cols)
+                values = P.ReduceSum()(a_rows * b_cols, 1)
+                return sparse_tensor_to_csr_sparse_matrix(indices, values, Tensor(dense_shape))
+
+
+
+        def matmul(x, y, **kwargs):  # pylint: disable=invalid-name
+            indices = CSRSparseMatrixToSparseTensor()(
+                x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values)[0]
+
+            return _PrunedDenseMatrixMultiplication(
+                x,
+                y,
+                indices,
+                **kwargs)
+
+        b = x2_dense
+        x1_grad = []
+        x2_dense_grad = []
+
+        if conjugate_output:
+            # grad = conj(dout)
+            grad = dout
+        else:
+            grad = dout
+        if not transpose_output:
+            if not adj_x1 and not adj_x2:
+                # x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values = sparse_transpose(
+                #     x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values)
+                # b = conj(b)
+                if not t_x1:
+                    x1_grad = matmul(grad, b, transpose_x2=not t_x2)
+                else:
+                    x1_grad = matmul(b, grad, transpose_x1=t_x2, transpose_x2=True)
+                x2_dense_grad = SparseMatrixMatMul(transpose_x1=not t_x1,transpose_output=t_x2)(
+                    x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
+                    dout)
+            elif not t_x1 and not t_x2:
+                if not adj_x1:
+                    x1_grad = matmul(grad, b, adjoint_x2=not adj_x2)
+                else:
+                    x1_grad = matmul(b, grad, adjoint_x1=adj_x2, adjoint_x2=True)
+                x2_dense_grad = SparseMatrixMatMul(adjoint_x1=not adj_x1,
+                                                   transpose_output=adj_x2,
+                                                   conjugate_output=adj_x2)(
+                    x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
+                    dout)
+            elif adj_x1 and t_x2:
+                x1_grad = matmul(b, grad, transpose_x1=True, adjoint_x2=True)
+                x2_dense_grad = SparseMatrixMatMul(transpose_output=True)(
+                    x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
+                    dout)
+            elif t_x1 and adj_x2:
+                x1_grad = matmul(b, grad, transpose_x1=True, transpose_x2=True)
+                x2_dense_grad = SparseMatrixMatMul(transpose_output=True, conjugate_output=True)(
+                    x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
+                    dout)
+        else:
+            if not adj_x1 and not adj_x2:
+                # x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values = sparse_transpose(
+                #     x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values)
+                # b = conj(b)
+                if not t_x1:
+                    x1_grad = matmul(grad, b, transpose_x1=True, transpose_x2=not t_x2)
+                else:
+                    x1_grad = matmul(b, grad, transpose_x1=t_x2)
+                x2_dense_grad = SparseMatrixMatMul(transpose_x1=not t_x1, transpose_x2=True, transpose_output=t_x2)(
+                    x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
+                    dout)
+                    
+            elif not t_x1 and not t_x2:
+                if not adj_x1:
+                    x1_grad = matmul(grad, b, transpose_x1=True, adjoint_x2=not adj_x2)
+                else:
+                    # x1_grad = matmul(b, conj(grad), adjoint_x1=adj_x2)
+                    x1_grad = matmul(b, grad, adjoint_x1=adj_x2)
+                x2_dense_grad = SparseMatrixMatMul(adjoint_x1=not adj_x1,
+                                                   transpose_x2=True,
+                                                   transpose_output=adj_x2,
+                                                   conjugate_output=adj_x2)(
+                    x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,dout)
+
+            elif adj_x1 and t_x2:
+                # x1_grad = matmul(b, conj(grad), transpose_x1=True)
+                x1_grad = matmul(b, grad, transpose_x1=True)
+                x2_dense_grad = SparseMatrixMatMul(transpose_x2=True, transpose_output=True)(
+                    x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
+                    dout)
+                    
+            elif t_x1 and adj_x2:
+                x1_grad = matmul(b, grad, transpose_x1=True)
+                x2_dense_grad = SparseMatrixMatMul(adjoint_x2=True, transpose_output=True)(
+                    x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
+                    dout)
+                    
+        return (x1_grad[0], x1_grad[1], x1_grad[2], x1_grad[3], x1_grad[4],  x2_dense_grad)
+    return bprop
+
+
 @bprop_getters.register(SparseSegmentMeanWithNumSegments)
 def get_bprop_sparse_segment_mean_with_num_segments(self):
     """Grad definition for `SparseSegmentMeanWithNumSegments` operation."""
@@ -199,6 +354,25 @@ def get_bprop_sparse_segment_mean_with_num_segments(self):
         all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
         return all_d
 
+    return bprop
+
+
+@bprop_getters.register(SparseReorder)
+def get_bprop_sparse_reorder(self):
+    """Grad definition for `SparseReorder` operation."""
+    sparse_reorder_op = SparseReorder()
+    range_op = P.Range()
+    gather_op = P.Gather()
+    def bprop(indices, values, shape, out, dout):
+        num_entries = F.shape(indices)[0]
+        start = Tensor(0, dtype=mstype.int32)
+        limit = Tensor(num_entries, dtype=mstype.int32)
+        delta = Tensor(1, dtype=mstype.int32)
+        entry_indices = range_op(start, limit, delta)
+        output = sparse_reorder_op(indices, entry_indices, shape)
+        inverted_permutation = F.sort(output[1].astype(mstype.float32))[1]
+        axis = 0
+        return None, gather_op(dout[1], inverted_permutation, axis), None
     return bprop
 
 

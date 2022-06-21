@@ -983,6 +983,7 @@ class Transpose(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Transpose"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x', 'perm'], outputs=['output'])
 
 

@@ -104,12 +104,6 @@ abstract::ShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
   auto adjoint_x1 = GetValue<bool>(primitive->GetAttr("adjoint_x1"));
   auto adjoint_x2 = GetValue<bool>(primitive->GetAttr("adjoint_x2"));
   auto transpose_output = GetValue<bool>(primitive->GetAttr("transpose_output"));
-  auto conjugate_output = GetValue<bool>(primitive->GetAttr("conjugate_output"));
-  if (transpose_output && conjugate_output) {
-    MS_EXCEPTION(ValueError) << "For SparseMatrixMatMul, only one of transpose_output and conjugate_output may be "
-                                "true, but got transpose_output = "
-                             << transpose_output << ", and conjugate_output = " << conjugate_output << ".";
-  }
 
   // row and col of B
   int64_t row_x2 = rank_x2 == 2 ? x2_dense_shape[0] : x2_dense_shape[1];
@@ -136,7 +130,7 @@ abstract::ShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
 
     if (adjoint_x1 && transpose_x1) {
       MS_EXCEPTION(ValueError)
-        << "For SparseMatrixMatMul, only one of adjoint_x1 and transpose_x1 may be true, but got adjoint_x2 = "
+        << "For SparseMatrixMatMul, only one of adjoint_x1 and transpose_x1 may be true, but got adjoint_x1 = "
         << adjoint_x1 << ", and transpose_x1 = " << transpose_x1 << ".";
     }
     row_x1 = (adjoint_x1 || transpose_x1) ? col_x1 : row_x1;
