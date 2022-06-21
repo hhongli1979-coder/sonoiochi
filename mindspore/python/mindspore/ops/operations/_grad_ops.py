@@ -1812,12 +1812,6 @@ class GatherDGrad(PrimitiveWithInfer):
         self.out_shape = shape
         self.init_prim_io_names(inputs=['index', 'grad'], outputs=['output'])
 
-    def infer_shape(self, index_shape, grad_shape):
-        return self.out_shape
-
-    def infer_dtype(self, index_dtype, grad_dtype):
-        return grad_dtype
-
 
 class ResizeBilinearGrad(Primitive):
     """Performs grad of ResizeBilinear operation."""

@@ -4036,13 +4036,6 @@ class IsFinite(PrimitiveWithInfer):
         """Initialize IsFinite"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
-        return mstype.tensor_type(mstype.bool_)
-
 
 class FloatStatus(PrimitiveWithInfer):
     """
