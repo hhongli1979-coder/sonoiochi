@@ -36,7 +36,6 @@ class AutoAugmentPolicy(str, Enum):
     all of these augmentation operations, including operation names with their probabilities and random params.
 
     - AutoAugmentPolicy.IMAGENET: dataset auto augment policy for ImageNet.
-
         .. code-block::
 
             Augmentation operations pair:
@@ -55,7 +54,6 @@ class AutoAugmentPolicy(str, Enum):
              (("Equalize", 0.8, None), ("Equalize", 0.6, None))]
 
     - AutoAugmentPolicy.CIFAR10: dataset auto augment policy for Cifar10.
-
         .. code-block::
 
             Augmentation operations pair:
@@ -76,7 +74,6 @@ class AutoAugmentPolicy(str, Enum):
              (("Equalize", 0.2, None), ("AutoContrast", 0.6, None))]
 
     - AutoAugmentPolicy.SVHN: dataset auto augment policy for SVHN.
-
         .. code-block::
 
             Augmentation operations pair:
