@@ -592,7 +592,7 @@ void MindRTBackend::AllocateSomasMemory() {
   for (auto &iter : context_graphs_map) {
     auto context = iter.first;
     auto graphs = iter.second;
-    auto graphs_parallel = true;
+    auto graphs_parallel = false;
     if (graphs_parallel) {
       MS_LOG(INFO) << "SOMAS suppose graph will be run parallel, all graphs using separate memory space.";
       for (size_t index = 0; index < graphs.size(); ++index) {
