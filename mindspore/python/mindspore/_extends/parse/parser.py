@@ -37,6 +37,7 @@ from mindspore import ops
 from mindspore.common.api import _MindsporeFunctionExecutor, _convert_python_data
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
+from mindspore._c_expression import decrypt_script
 from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
 from .jit_fallback_modules import jit_fallback_third_party_modules_whitelist
@@ -81,9 +82,8 @@ AST_SUB_TYPE_UNKNOWN = 0xFF            # unknown
 # Syntax support
 SYNTAX_SUPPORTED = 0                   # supported syntax
 SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1   # unsupported internal type
-SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2   # unsupported external type
-SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 3    # unsupported special type
-SYNTAX_UNSUPPORTED_NAMESPACE = 4       # unsupported namespace
+SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 2    # unsupported special type
+SYNTAX_UNSUPPORTED_NAMESPACE = 3       # unsupported namespace
 
 # Process expr statement white list
 # add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
@@ -91,10 +91,13 @@ parse_expr_statement_white_list = (
     "append", "insert",
 )
 
-_builtin_function_or_method_type = type(abs)
-
 _unsupported_python_builtin_type = (
-    list, tuple, set, dict, slice, bool, int, float, str, complex, reversed, type,
+    # builtin_function_or_method_type
+    abs, all, any, ascii, bin, callable, chr, divmod, format, getattr,
+    hasattr, hash, hex, id, issubclass, max, min, oct, ord, pow,
+    repr, round, sorted, sum, vars,
+    # class 'type'
+    list, tuple, set, dict, bool, int, float, str, complex, reversed, type,
 )
 
 _unsupported_internal_type = (
@@ -674,7 +677,7 @@ def is_third_party_module(value):
     return False
 
 
-def eval_script(exp_str, params):
+def eval_script(script, params):
     """Evaluate a python expression."""
     if not isinstance(params, tuple):
         raise ValueError(f"eval_script(), params is not a tuple, params: {params}")
@@ -682,6 +685,7 @@ def eval_script(exp_str, params):
         raise ValueError(f"eval_script(), params tuple length is wrong, params: {params}")
 
     # Eval function parses the expression argument and evaluates it as a python expression.
+    exp_str = decrypt_script(script)
     logger.debug(f"exp_str: '{exp_str}', params: '{params}'")
     global_params = params[0]
     local_params = params[1]
@@ -745,15 +749,8 @@ class Parser:
     @staticmethod
     def is_unsupported_namespace(value):
         """To check if not supported for namespace"""
-        unsupported = isinstance(value, _builtin_function_or_method_type) and value not in convert_object_map
+        unsupported = value in _unsupported_python_builtin_type and value not in convert_object_map
         logger.debug(f"'{value}' unsupported: {unsupported}.")
-        return unsupported
-
-    @staticmethod
-    def is_unsupported_python_builtin_type(value):
-        """To check if not supported for builtin type"""
-        unsupported = value in _unsupported_python_builtin_type
-        logger.debug(f"value: '{value}', unsupported builtin type: {unsupported}.")
         return unsupported
 
     @staticmethod
@@ -819,7 +816,7 @@ class Parser:
         if var in self.global_namespace:
             logger.debug(f"Found '{var}' in global_namespace {self.global_namespace.__str__()}")
             value = self.global_namespace[var]
-            if self.is_unsupported_namespace(value):
+            if isinstance(value, type(abs)) and value not in convert_object_map:
                 error_info = f"The builtin function '{var}' of python is not supported in graph mode."
                 return None, error_info
             return self.global_namespace, var
@@ -839,16 +836,14 @@ class Parser:
             logger.debug(f"value: {type(value)}, '{value_str}', hasattr(__name__): {hasattr(value, '__name__')}.")
             # To check if allowed to support.
             if self.is_unsupported_internal_type(value):
-                support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_INTERNAL_TYPE
-            elif self.is_unsupported_python_builtin_type(value):
-                support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
+                syntax_info = SYNTAX_UNSUPPORTED_INTERNAL_TYPE
             elif self.is_unsupported_special_type(value):
-                support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_SPECIAL_TYPE
+                syntax_info = SYNTAX_UNSUPPORTED_SPECIAL_TYPE
             elif self.is_unsupported_namespace(value) or is_third_party_module(value):
-                support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_NAMESPACE
+                syntax_info = SYNTAX_UNSUPPORTED_NAMESPACE
             else:
-                support_info = self.global_namespace, var, value, SYNTAX_SUPPORTED
-            return support_info
+                syntax_info = SYNTAX_SUPPORTED
+            return self.global_namespace, var, value, syntax_info
 
         error_info = f"The name '{var}' is not defined, or not supported in graph mode."
         logger.debug(f"error_info: {error_info}")

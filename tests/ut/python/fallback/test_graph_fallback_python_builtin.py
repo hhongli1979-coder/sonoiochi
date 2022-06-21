@@ -13,10 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback """
+import pytest
 import numpy as np
 from mindspore import ms_function, context, Tensor
 
 context.set_context(mode=context.GRAPH_MODE)
+
 
 def test_fallback_bin():
     """
@@ -96,6 +98,7 @@ def test_fallback_hex():
         x = hex(255)
         return x
     assert foo() == '0xff'
+
 
 def test_fallback_oct():
     """

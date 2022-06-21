@@ -25,6 +25,7 @@
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/pipeline.h"
 #include "include/common/utils/python_adapter.h"
+#include "include/common/pybind_api/api_register.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/func_graph_cloner.h"
@@ -609,8 +610,34 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
 
 namespace data_converter {
 static mindspore::HashMap<std::string, ValuePtr> object_map_;
-
 static mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
+
+std::string EncryptScript(const std::string &script) {
+  std::string res = script;
+  constexpr size_t logic_num = 7;
+  for (size_t i = 0; i < script.length(); i++) {
+    res[i] ^= i % logic_num;
+  }
+  return res;
+}
+
+std::string DecryptScript(const std::string &script) {
+  std::string res = script;
+  constexpr size_t logic_num = 7;
+  for (size_t i = 0; i < script.length(); i++) {
+    res[i] ^= i % logic_num;
+  }
+  // Check __ in script.
+  if (res.find("__")) {
+    MS_LOG(EXCEPTION) << "Using the `__` prefix in JIT Fallback is not supported.";
+  }
+  return res;
+}
+
+REGISTER_PYBIND_DEFINE(decript_script, ([](py::module *const m) {
+                         (void)m->def("decrypt_script", &DecryptScript,
+                                      "Decrypt scripts that need to be interpreted");
+                       }));
 
 void SetObjGraphValue(const std::string &obj_key, const FuncGraphPtr &data) {
   object_graphs_map_[obj_key].push_back(data);
@@ -697,9 +724,12 @@ py::object CreatePythonObject(const py::object &type, const py::tuple &args_kwar
 // Call the python script string.
 py::object CallPythonScript(const py::object &script, const py::tuple &args_kwargs) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  // Encode script.
+  auto script_str = py::cast<std::string>(script);
+  std::string encoded_script = EncryptDecryptScript(script_str);
   // `args_kwargs` is a tuple(dict(global), dict(local)).
-  return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, script)
-                             : python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, script, args_kwargs);
+  return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, encoded_script)
+                             : python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, encoded_script, args_kwargs);
 }
 
 // Get the ids of python script string.
