@@ -5803,7 +5803,8 @@ class BatchToSpaceNDV2(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        pass 
+        """Initialize BatchToSpaceNDV2"""
+        self.init_prim_io_names(inputs=['input_x', 'block_shape', 'crops'], outputs=['y'])
 
 
 class BroadcastTo(Primitive):
