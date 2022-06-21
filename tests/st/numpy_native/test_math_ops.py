@@ -2149,12 +2149,27 @@ def test_bincount():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_histogram():
+    x = onp.random.randint(-10, 10, 10)
+    for bins in [(1, 2, 3), [2], 1, 5]:
+        # pylint: disable=redefined-builtin
+        for range in [None, (2, 20)]:
+            match_res(mnp.histogram, onp.histogram, x, bins=bins, range=range, error=1)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_histogram_ascend():
+    """
+    Feature: test_histogram_ascend
+    Description: move test_histogram to level1 for ascend only, remove this when performance issues are fixed
+    Expectation: same as test_histogram
+    """
     x = onp.random.randint(-10, 10, 10)
     for bins in [(1, 2, 3), [2], 1, 5]:
         # pylint: disable=redefined-builtin
@@ -2473,12 +2488,26 @@ def test_result_type():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_unwrap():
+    x = onp.linspace(onp.linspace((0, 1), (10, 15), 5), onp.linspace((0, 2), (3*onp.pi, 7*onp.pi), 5), 7)
+    x[5:2] += onp.pi
+    match_res(mnp.unwrap, onp.unwrap, x, axis=0, error=3)
+    match_res(mnp.unwrap, onp.unwrap, x, axis=-1, error=3)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_unwrap_ascend():
+    """
+    Feature: test_histogram_ascend
+    Description: move test_histogram to level1 for ascend only, remove this when performance issues are fixed
+    Expectation: same as test_histogram
+    """
     x = onp.linspace(onp.linspace((0, 1), (10, 15), 5), onp.linspace((0, 2), (3*onp.pi, 7*onp.pi), 5), 7)
     x[5:2] += onp.pi
     match_res(mnp.unwrap, onp.unwrap, x, axis=0, error=3)
