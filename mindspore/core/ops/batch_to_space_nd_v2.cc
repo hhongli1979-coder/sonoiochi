@@ -42,6 +42,10 @@ abstract::ShapePtr BatchToSpaceNDV2InferShape(const PrimitivePtr &primitive,
     std::vector<int64_t> res(out_shape.size(), -1);
     return std::make_shared<abstract::Shape>(res);
   }
+  if (input_args[2]->isa<abstract::AbstractTensor>() && !input_args[2]->BuildValue()->isa<tensor::Tensor>()) {
+    std::vector<int64_t> res(out_shape.size(), -1);
+    return std::make_shared<abstract::Shape>(res);
+  }
   auto block_shape = CheckAndConvertUtils::CheckTensorIntValue(kBlockShape, input_args[1]->BuildValue(), prim_name);
   auto crops = CheckAndConvertUtils::CheckTensorIntValue(kCrops, input_args[2]->BuildValue(), prim_name);
   size_t size = block_shape.size();

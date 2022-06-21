@@ -33,12 +33,12 @@ class MIND_API BatchToSpaceNDV2 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(BatchToSpaceNDV2);
   /// \brief Constructor.
-  BatchToSpaceNDV2() : BaseOperator(kNameBatchToSpaceNDV2) {}
+  BatchToSpaceNDV2() : BaseOperator(kNameBatchToSpaceNDV2) { InitIOName({"input_x", "block_shape", "crops"}, {"y"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.BatchToSpaceNDV2 for the inputs.
   void Init() const {}
 };
 abstract::AbstractBasePtr BatchToSpaceNDV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                              const std::vector<abstract::AbstractBasePtr> &input_args);
+                                                const std::vector<abstract::AbstractBasePtr> &input_args);
 using kPrimBatchToSpaceNDV2Ptr = std::shared_ptr<BatchToSpaceNDV2>;
 }  // namespace ops
 }  // namespace mindspore
