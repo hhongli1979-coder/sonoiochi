@@ -105,7 +105,7 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
       input_strategy.push_back(1);
     }
     if (!full_batch && input_strategy.size() > 0) {
-      input_strategy[0] = dev_num;
+      input_strategy[0] = dev_num < shape_list[1][0][0] ? dev_num : shape_list[1][0][0];
       auto prim = GetCNodePrimitive(node);
       auto attrs = prim->attrs();
       attrs["skip_redistribution"] = MakeValue<bool>(true);
