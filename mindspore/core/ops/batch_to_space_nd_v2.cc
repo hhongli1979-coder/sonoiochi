@@ -38,6 +38,10 @@ abstract::ShapePtr BatchToSpaceNDV2InferShape(const PrimitivePtr &primitive,
   auto out_shape = x_shape;
 
   int64_t block_shape_prod = 1;
+  if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<tensor::Tensor>()) {
+    std::vector<int64_t> res(out_shape.size(), -1);
+    return std::make_shared<abstract::Shape>(res);
+  }
   auto block_shape = CheckAndConvertUtils::CheckTensorIntValue(kBlockShape, input_args[1]->BuildValue(), prim_name);
   auto crops = CheckAndConvertUtils::CheckTensorIntValue(kCrops, input_args[2]->BuildValue(), prim_name);
   size_t size = block_shape.size();
@@ -45,7 +49,7 @@ abstract::ShapePtr BatchToSpaceNDV2InferShape(const PrimitivePtr &primitive,
   for (size_t i = 0; i < size; i++) {
     block_shape_prod = block_shape_prod * block_shape[i];
     auto x_block_prod = out_shape[i + offset] * block_shape[i];
-    auto crops_sum = crops[i*2] + crops[i*2+1];
+    auto crops_sum = crops[i * 2] + crops[i * 2 + 1];
     CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, crops_sum, prim_name);
     out_shape[i + offset] = x_block_prod - crops_sum;
   }
@@ -64,7 +68,7 @@ abstract::ShapePtr BatchToSpaceNDV2InferShape(const PrimitivePtr &primitive,
   for (size_t i = 0; i < size; i++) {
     auto x_block_prod_min = output_min_shape[i + offset] * block_shape[i];
     auto x_block_prod_max = output_max_shape[i + offset] * block_shape[i];
-    auto crops_sum = crops[i*2] + crops[i*2+1];
+    auto crops_sum = crops[i * 2] + crops[i * 2 + 1];
     CheckAndConvertUtils::Check("x block shape prod min", x_block_prod_min, kGreaterThan, crops_sum, prim_name);
     CheckAndConvertUtils::Check("x block shape prod max", x_block_prod_max, kGreaterThan, crops_sum, prim_name);
     output_min_shape[i + offset] = x_block_prod_min - crops_sum;
