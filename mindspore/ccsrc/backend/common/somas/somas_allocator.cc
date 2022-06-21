@@ -59,7 +59,7 @@ bool SomasAllocator::AllocateSingleBlock(const DeviceContext &device_context, st
   if (!ret) {
     MS_LOG(INFO) << "Allocate device memory from single block failed, max size of all graph is " << max_graph_size;
     for (auto block : memory_block_list_) {
-      device_context.FreeMemory(block->device_address_.get());
+      device_context.device_res_manager_->FreeMemory(block->device_address_.get());
     }
     memory_block_list_.clear();
     offset_block_map_.clear();
@@ -78,10 +78,10 @@ bool SomasAllocator::MallocDeviceMemory(const DeviceContext &device_context) {
 
   bool ret = true;
   for (auto &block : memory_block_list_) {
-    auto device_addr = device_context.CreateDeviceAddress(nullptr, block->size_, kOpFormat_DEFAULT, kNumberTypeInt8,
-                                                          {static_cast<int64_t>(block->size_)});
+    auto device_addr = device_context.device_res_manager_->CreateDeviceAddress(
+      nullptr, block->size_, kOpFormat_DEFAULT, kNumberTypeInt8, {static_cast<int64_t>(block->size_)});
     MS_EXCEPTION_IF_NULL(device_addr);
-    ret = device_context.AllocateMemory(device_addr.get(), block->size_);
+    ret = device_context.device_res_manager_->AllocateMemory(device_addr.get());
     if (!ret) {
       MS_LOG(ERROR) << "Failed to malloc device memory, block start offset: " << block->start_offset_
                     << ", size: " << block->size_;
@@ -208,7 +208,7 @@ bool SomasAllocator::AllocateMultiBlock(const DeviceContext &device_context, std
     MS_LOG(INFO) << "Allocate device memory from multi block failed.";
     PrintMemBlockInfo();
     for (auto block : memory_block_list_) {
-      device_context.FreeMemory(block->device_address_.get());
+      device_context.device_res_manager_->FreeMemory(block->device_address_.get());
     }
     memory_block_list_.clear();
     offset_block_map_.clear();
