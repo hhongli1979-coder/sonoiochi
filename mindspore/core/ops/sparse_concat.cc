@@ -106,7 +106,7 @@ std::vector<abstract::ShapePtr> SparseConcatInferShape(const PrimitivePtr &primi
   std::vector<int64_t> out_values_shape = {-1};
   auto out_shape_shape = shapes_element0_shape;
   auto expand_nonconcat_dim = GetValue<bool>(primitive->GetAttr(kExpandNonconcatDim));
-  for(int i=0; i<inputs_elements.size()/3; i++) {
+  for(unsigned int i=0; i<inputs_elements.size()/3; i++) {
     auto indics_element_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
                                 inputs_elements[3*i]->BuildShape())[kShape];
     auto values_element_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
@@ -137,7 +137,7 @@ std::vector<abstract::ShapePtr> SparseConcatInferShape(const PrimitivePtr &primi
       }
     }                                                               
   }
-  std::vector<abstract::BaseShapePtr> out_shape = {};
+  std::vector<abstract::ShapePtr> out_shape = {};
   out_shape.push_back(std::make_shared<mindspore::abstract::Shape>(out_indics_shape));
   out_shape.push_back(std::make_shared<mindspore::abstract::Shape>(out_values_shape));
   out_shape.push_back(std::make_shared<mindspore::abstract::Shape>(out_shape_shape));
