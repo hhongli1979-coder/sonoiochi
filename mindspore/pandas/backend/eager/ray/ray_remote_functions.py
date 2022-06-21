@@ -20,14 +20,13 @@ import mindspore.pandas.backend.eager.ds_partition as partition
 #-------------------------------
 # Single data remote functions
 #-------------------------------
+
+
 @ray.remote(num_returns=2)
 def _remote_apply_func(data, func, *args, **kwargs):
     output = func(data, *args, **kwargs)
-    if output is None:
-        meta_data = partition.RemoteMetaData.create_meta_data(data)
-    else:
-        meta_data = partition.RemoteMetaData.create_meta_data(output)
-    return output, meta_data
+    output_data, output_meta = partition.process_raw_data(output)
+    return output_data, output_meta
 
 
 @ray.remote(num_returns=2)
@@ -36,18 +35,15 @@ def _remote_apply_queue(data, func_id_list, **kwargs):
     output = data
     for func in func_queue:
         output = func(output, **kwargs)
-    if output is None:
-        meta_data = partition.RemoteMetaData.create_meta_data(data)
-    else:
-        meta_data = partition.RemoteMetaData.create_meta_data(output)
-    return output, meta_data
+    output_data, output_meta = partition.process_raw_data(output)
+    return output_data, output_meta
 
 
 @ray.remote(num_returns=2)
 def _remote_groupby_apply_func(data, func, keys_data, *args, **kwargs):
     output = func(data, keys_data)
-    meta_data = partition.RemoteMetaData.create_meta_data(output)
-    return output, meta_data
+    output_data, output_meta = partition.process_raw_data(output)
+    return output_data, output_meta
 
 
 @ray.remote(num_returns=2)
@@ -63,15 +59,15 @@ def _remote_mask(data, row_indices, column_indices, is_series=False):
     output_shape = output.shape
     if is_series and len(output_shape) > 1 and output_shape[1] == 1:
         output = output.squeeze("columns")
-    meta_data = partition.RemoteMetaData.create_meta_data(output)
-    return output, meta_data
+    output_data, output_meta = partition.process_raw_data(output)
+    return output_data, output_meta
 
 
 @ray.remote(num_returns=2)
 def _remote_set_index(data, labels):
     data.index = labels
-    meta_data = partition.RemoteMetaData.create_meta_data(data)
-    return data, meta_data
+    output_data, output_meta = partition.process_raw_data(data)
+    return output_data, output_meta
 
 
 @ray.remote(num_returns=2)
@@ -82,8 +78,8 @@ def _remote_squeeze(data, axis):
         output = data.squeeze(axis=0)
     else:
         output = data
-    meta_data = partition.RemoteMetaData.create_meta_data(output)
-    return output, meta_data
+    output_data, output_meta = partition.process_raw_data(output)
+    return output_data, output_meta
 
 
 #-------------------------------
@@ -92,19 +88,21 @@ def _remote_squeeze(data, axis):
 @ray.remote(num_returns=2)
 def _remote_map_axis(data_id_list, func, axis, concat_axis):
     data_list = ray.get([*data_id_list])
-    if len(data_list) > 0 and isinstance(data_list[0], (pandas.Series, pandas.DataFrame)):
-        if concat_axis == 0:
-            axis_df = pandas.concat([part for part in data_list], axis=axis)
+    container_type = pandas.Series if '__unsqueeze_series__' in data_list[0].columns else pandas.DataFrame
+    if axis == 0:
+        if container_type is pandas.Series:
+            if concat_axis == 0:
+                data = pandas.concat([part for part in data_list], axis=axis)
+            else:
+                data = pandas.concat([part.T for part in data_list], axis=axis)
+        elif container_type is pandas.DataFrame:
+            data = pandas.concat([part for part in data_list], axis=axis)
         else:
-            axis_df = pandas.concat([part.T for part in data_list], axis=axis)
+            data = [part for part in data_list]
     else:
-        axis_df = [d for d in data_list]
-    output = func(axis_df)
-    if numpy.isscalar(output):
-        meta_data = None
-    else:
-        meta_data = partition.RemoteMetaData.create_meta_data(output)
-    return output, meta_data
+        data = pandas.concat([part for part in data_list], axis=axis)
+    output = func(data)
+    return partition.process_raw_data(output)
 
 
 @ray.remote(num_returns=2)
@@ -115,8 +113,10 @@ def _remote_concat_axis(data_id_list, axis):
         [output.extend(d) for d in data_list]
     else:
         output = pandas.concat(data_list, axis=axis)
-    meta_data = partition.RemoteMetaData.create_meta_data(output)
-    return output, meta_data
+    output_data, output_meta = partition.process_raw_data(output)
+    return output_data, output_meta
+    # meta_data = partition.RemoteMetaData.create_meta_data(output)
+    # return output, meta_data
 
 
 @ray.remote(num_returns=2)
@@ -137,5 +137,5 @@ def _remote_concat_segments(data_id_list, axis, range_dict):
         output = segments
     else:
         output = pandas.concat(segments, axis=axis)
-    meta_data = partition.RemoteMetaData.create_meta_data(output)
-    return output, meta_data
+    output_data, output_meta = partition.process_raw_data(output)
+    return output_data, output_meta

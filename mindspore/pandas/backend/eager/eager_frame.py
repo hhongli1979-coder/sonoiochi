@@ -658,7 +658,7 @@ class EagerFrame(BaseFrame):
             for i in range(partition_shape[0]):
                 data = output_df.iloc[pos:pos + column_df_lens[i], :]
                 data_r, data_c = data.shape
-                self.partitions[i, indice] = Partition.put(data, coord=(i, indice), num_rows=data_r, num_cols=data_c)
+                self.partitions[i, indice] = Partition.put(data=data, coord=(i, indice))
                 pos += column_df_lens[i]
         else:
             row_df_parts = [part.get() for part in self.partitions[indice, :]]

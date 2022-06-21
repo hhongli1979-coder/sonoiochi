@@ -85,31 +85,29 @@ class SinglethreadOperator:
             row_dfs.append(pandas.concat(row_df, axis=1))
         pandas_df = pandas.concat(row_dfs)
         return pandas_df
-        # if partitions.shape[1] == 1:
-        #     output_df = pandas.concat([row_part[0].get() for row_part in partitions])
-        # elif (isinstance(partitions[0, 0].get(), pandas.Series) or force_series) and partitions.shape[0] == 1:
-        #     output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
-        # else:
-        #     row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
-        #     output_df = pandas.concat(row_dfs)
-        # if force_series and isinstance(output_df, pandas.DataFrame):
-        #     output_df = output_df.squeeze()
-        #     if not isinstance(output_df, pandas.Series):
-        #         return pandas.Series(output_df)
-        # return output_df
 
     @classmethod
     def values(cls, partitions):
-        if isinstance(partitions[0, 0].get(), pandas.Series) and partitions.shape[1] == 1:
-            output_df = pandas.concat([row_part[0].get() for row_part in partitions])
-        elif isinstance(partitions[0, 0].get(), pandas.Series) and partitions.shape[0] == 1:
-            output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
-        elif isinstance(partitions[0, 0].get(), pandas.DataFrame):
+        container_type = partitions[0, 0].container_type
+        if container_type is pandas.DataFrame:
             row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
             output_df = pandas.concat(row_dfs)
-        else:
-            output_df = [part for row_parts in partitions for part in row_parts[0].get()]
-        return output_df
+            return output_df
+        elif container_type is pandas.Series:
+            output_ser = pandas.concat([part.get() for part in partitions[:, 0]])
+            if output_ser.name == '__unsqueeze_series__':
+                output_ser.name = None
+            return output_ser
+        # if isinstance(partitions[0, 0].get(), pandas.Series) and partitions.shape[1] == 1:
+        #     output_df = pandas.concat([row_part[0].get() for row_part in partitions])
+        # elif isinstance(partitions[0, 0].get(), pandas.Series) and partitions.shape[0] == 1:
+        #     output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
+        # elif isinstance(partitions[0, 0].get(), pandas.DataFrame):
+        #     row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
+        #     output_df = pandas.concat(row_dfs)
+        # else:
+        #     output_df = [part for row_parts in partitions for part in row_parts[0].get()]
+        # return output_df
 
     @classmethod
     def axis_partition(cls, partitions, axis):

@@ -18,8 +18,7 @@ elif mpd.config.concurrency == "yr":
 
 
 class DSPartition(object):
-    def __init__(self, data_id, meta_data_id, coord=None, num_rows=None, num_cols=None,
-                 container_type=None, series_name=None):
+    def __init__(self, data_id, meta_data_id, coord=None, num_rows=None, num_cols=None, container_type=None):
         # object store ids
         self.data_id = data_id
         self.meta_data_id = meta_data_id
@@ -28,7 +27,6 @@ class DSPartition(object):
         self._num_rows = num_rows
         self._num_cols = num_cols
         self._container_type = container_type
-        self._series_name = series_name
 
         self.coord = coord
         self.func_queue = []
@@ -70,32 +68,12 @@ class DSPartition(object):
         return data
 
     @classmethod
-    def put(cls, data, coord=None, num_rows=None, num_cols=None, container_type=None):
-        if isinstance(data, pandas.DataFrame):
-            if '__unsqueeze_series__' in data.index:
-                data = data.T
-            if '__unsqueeze_series__' in data.columns:
-                container_type = pandas.Series
-
-        if isinstance(data, pandas.Series):
-            container_type = pandas.Series
-            if data.name is None:
-                data = data.to_frame('__unsqueeze_series__')
-            else:
-                data = data.to_frame()
-
-        if num_rows is None and not numpy.isscalar(data):
-            num_rows = len(data)
-
-        if num_cols is None:
-            if hasattr(data, "columns"):
-                num_cols = len(data.columns)
-            else:
-                num_cols = 0
-
-        data_id = Scheduler.put(data)
-        return DSPartition(data_id, None, coord=coord, num_rows=num_rows, num_cols=num_cols,
-                           container_type=container_type)
+    def put(cls, data=None, data_id=None, meta_id=None, coord=None):
+        if data is not None:
+            data, meta_data = process_raw_data(data)
+            data_id = Scheduler.put(data)
+            meta_id = Scheduler.put(meta_data)
+        return DSPartition(data_id=data_id, meta_data_id=meta_id, coord=coord)
 
     def group_apply(self, apply_func_id, keys_data_id):
         self._check_apply_queue_internal()
@@ -152,9 +130,6 @@ class DSPartition(object):
             if isinstance(data, pandas.DataFrame):
                 self._num_rows, self._num_cols = data.shape
                 self._container_type = pandas.DataFrame
-            elif isinstance(data, pandas.Series):
-                self._num_rows, self._num_cols = len(data.index), 1
-                self._container_type = pandas.Series
             elif numpy.isscalar(data):
                 self._num_rows, self._num_cols = 1, 1
                 self._container_type = numpy.ScalarType
@@ -178,15 +153,6 @@ class DSPartition(object):
         if self._container_type is None:
             self._get_meta_data()
         return self._container_type
-
-    @property
-    def name(self):
-        if self._container_type is None:
-            self._get_meta_data()
-        if self._container_type is pandas.Series:
-            return self._series_name
-        else:
-            return None
 
     def squeeze(self, axis):
         self._check_apply_queue_internal()
@@ -220,3 +186,29 @@ class RemoteMetaData(object):
         else:
             raise TypeError(f"Unsupported type: {type(data)}")
         return meta_data
+
+
+def process_raw_data(data):
+    container_type = type(data)
+    if numpy.isscalar(data):
+        return data, RemoteMetaData(num_rows=1, num_cols=1, container_type=container_type)
+    if isinstance(data, numpy.ndarray):
+        return data, RemoteMetaData(num_rows=data.shape[0], num_cols=data.shape[1], container_type=container_type)
+
+    if isinstance(data, pandas.Series):
+        container_type = pandas.Series
+        if data.name is None:
+            data = data.to_frame('__unsqueeze_series__')
+        else:
+            data = data.to_frame()
+
+    if isinstance(data, pandas.DataFrame):
+        if '__unsqueeze_series__' in data.index:
+            data = data.T
+        if '__unsqueeze_series__' in data.columns:
+            container_type = pandas.Series
+
+    num_rows = len(data)
+    num_cols = len(data.columns)
+    meta_data = RemoteMetaData(num_rows=num_rows, num_cols=num_cols, container_type=container_type)
+    return data, meta_data
