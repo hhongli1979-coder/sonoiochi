@@ -3103,6 +3103,41 @@ def masked_fill(input_x, mask, value):
     return masked_fill_(input_x, mask, value)
 
 
+def fills(x, value):
+    """
+    Fills the input tensor with a scalar value.
+
+    Inputs:
+        - **x** (tensor) - The Input tensor. The data type of the input1 must be int16 or int32,
+          or float16, float32.
+        - **value** (tensor) - Value to fill the input tensor. The shape of the input2 must be 0D and
+          the data type of the input2 must be float32.
+
+    Outputs:
+        A tensor with the same type and shape as input `x`.
+
+    Raises:
+        ValueError: If `shape` is not a 1D tensor.
+        TypeError: If the data type of `shape` is not int32 or int64.
+        ValueError: If `value` is not a 0D tensor.
+        ValueError: If the number of output elements is greater than 1000000.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 0, 0], [0, 0, 0]], mindspore.float32)
+        >>> output = op.fills(x, Tensor(1, mindspore.float32))
+        >>> print(output)
+        [[1. 1. 1.]
+         [1. 1. 1.]]
+    """
+    fills_ = P.Fills()
+    if type(value) == int or type(value) == float:
+        value = Tensor(value, mstype.float32)
+    return fills_(x, value)
+
+
 def diag(input_x):
     r"""
     Constructs a diagonal tensor with a given diagonal values.

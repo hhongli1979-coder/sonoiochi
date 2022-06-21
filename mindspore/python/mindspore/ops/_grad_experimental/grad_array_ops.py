@@ -79,6 +79,20 @@ def get_bprop_masked_select(self):
     return bprop
 
 
+@bprop_getters.register(P.Fills)
+def get_bprop_fills(self):
+    """Generate bprop for Fills"""
+    ms_sum = P.ReduceSum()
+
+    def bprop(x, value, out, dout):
+        dx = dout;
+        # value is a scalar, cannot backprop
+        # dvalue = ms_sum(dout)
+        return dx, None
+
+    return bprop
+
+
 @bprop_getters.register(P.TensorScatterSub)
 def get_bprop_tensor_scatter_sub(self):
     """Generate bprop for TensorScatterSub"""

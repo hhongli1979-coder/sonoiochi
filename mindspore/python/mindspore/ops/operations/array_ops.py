@@ -1648,6 +1648,7 @@ class Fills(Primitive):
     def __init__(self):
         """Initialize Fills."""
         self.init_prim_io_names(inputs=['x', 'value'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", "Fills")
 
 
 class Ones(Primitive):

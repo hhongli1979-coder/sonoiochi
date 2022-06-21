@@ -66,6 +66,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimCSRGather->name(), {3});
   Register(prim::kPrimCSR2COO->name(), {1});
   Register(prim::kPrimCOO2CSR->name(), {1});
+  Register(prim::kPrimFills->name(), {1});
   Register(kSparseGatherV2OpName, {2});
   Register(kUnsortedSegmentProdOpName, {2});
   Register(kSimpleMeanGradOpName, {1});
@@ -156,7 +157,7 @@ void ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t> &i
     if (input_attrs.find(i) != input_attrs.end() && input_node->isa<ValueNode>() && !HasAbstractMonad(input_node)) {
       auto value_node = input_node->cast<ValueNodePtr>();
       MS_EXCEPTION_IF_NULL(value_node);
-      MS_LOG(DEBUG) << "start erase input[" << i << "] of cnode[" + cnode->DebugString() + "]";
+      MS_LOG(INFO) << "start erase input[" << i << "] of cnode[" + cnode->DebugString() + "]";
       if (i >= input_names_vec.size()) {
         MS_LOG(EXCEPTION) << "Index " << i << " is larger than input names size [" << input_names_vec.size() << "]";
       }
@@ -167,6 +168,13 @@ void ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t> &i
           need_update = false;
           break;
         }
+        // if(input_names_vec[i]=="value"){
+        //   float value_value = reinterpret_cast<float *>(tensor->data_c())[0];
+        //   primitive->set_attr(input_names_vec[i], MakeValue(value_value));
+        //   MS_LOG(INFO)<<"set value in input2attr.";
+        //   need_update=true;
+        //   break;
+        // }
       }
       primitive->set_attr(input_names_vec[i], value);
       need_update = true;
