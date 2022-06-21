@@ -1204,6 +1204,7 @@ class DataFrame(PlanOpMixin):
 
         if isinstance(func, str):
             kwargs.pop("is_transform", None)
+            kwargs['agg_axis'] = _axis
             return self._string_function(func, *args, **kwargs)
 
         elif func is None or isinstance(func, dict):

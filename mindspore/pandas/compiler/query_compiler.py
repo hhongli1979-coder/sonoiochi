@@ -752,7 +752,17 @@ class QueryCompiler:
                 getattr(pandas_df, func_name)[args[1], args[0]] = args[2]
                 df.backend_frame.update(pandas_df)
                 return
-            else:
+            else: 
+                if func_name == 'agg':
+                    args_ = list(args)
+                    # Second argument to agg must be axis
+                    if 'agg_axis' in kwargs:
+                        agg_axis = kwargs['agg_axis']
+                        del kwargs['agg_axis']
+                    else:
+                        agg_axis = 0
+                    args_.insert(1, agg_axis)
+                    args = tuple(args_)
                 result = getattr(pandas_df, func_name)(*args, **kwargs)
         except AttributeError:
             raise RuntimeError(f"{func_name} not supported")
