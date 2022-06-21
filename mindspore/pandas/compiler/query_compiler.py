@@ -99,7 +99,7 @@ class QueryCompiler:
                     col = input_dataframe.backend_frame.columns[:len(by)]
                 if isinstance(by[0], mpd.Series) or isinstance(by[0], pandas.Series):   # Case: List of Series
                     lst = transpose_list(by)
-                    by = [x.backend_frame.to_pandas().name for x in by] # by should be a list of labels (will be dropped to speed up)
+                    by = [x.backend_frame.to_pandas(force_series=True).name for x in by] # by should be a list of labels (will be dropped to speed up)
                     col = by  # same as by
 
                 by_dataframe = cls.create_backend_frame(lst, index=None, columns=col, dtype=None, copy=None)
@@ -119,7 +119,7 @@ class QueryCompiler:
             by_dataframe = cls.create_backend_frame(by, index=None, columns=None, dtype=None, copy=None, container_type=pandas.Series)
             if isinstance(by, mpd.Series):
                 # NOTE: by is a list of label which used to drop the key column to speed up
-                by = [by.backend_frame.to_pandas().name]    # set by to series name
+                by = [by.backend_frame.to_pandas(force_series=True).name]    # set by to series name
             by_names = by
         elif isinstance(by, pandas.Grouper):
             drop = True
@@ -227,7 +227,8 @@ class QueryCompiler:
             if isinstance(input_dataframe, mpd.DataFrame):
                 result = mpd.Series(data=result)
             else:
-                result = result.partitions[0, 0].get()
+                result = result.partitions[0, 0].get() #return a DataFrame with columns=='__unsqueeze_series__' and index=='__unsqueeze_series__'
+                result = result.squeeze()
         else:
             reduce_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
             result = input_dataframe.backend_frame.reduce(func=reduce_func, axis=axis)
@@ -250,7 +251,8 @@ class QueryCompiler:
             if isinstance(input_dataframe, mpd.DataFrame):
                 result = mpd.Series(data=result)
             else:
-                result = result.partitions[0, 0].get()
+                result = result.partitions[0, 0].get() #return a DataFrame with columns=='__unsqueeze_series__' and index=='__unsqueeze_series__'
+                result = result.squeeze()
         else:
             reduce_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
             result = input_dataframe.backend_frame.reduce(func=reduce_func, axis=axis)
@@ -775,14 +777,14 @@ class QueryCompiler:
             return data
 
     @classmethod
-    def groupby_default_to_pandas(cls, input_dataframe, groupby_method_name, **kwargs):
+    def groupby_default_to_pandas(cls, input_dataframe, groupby_method_name, force_series=False, **kwargs):
         # Convert all mpd.Series into Original pandas Series in by List
         by = input_dataframe._by
         if isinstance(by, list) and all(isinstance(n, mpd.Series) for n in by):
             by = [x.to_pandas() for x in by]
         elif isinstance(by, mpd.Series):
             by = by.to_pandas()
-        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas().groupby(by,
+        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas(force_series=force_series).groupby(by,
                                                                                  as_index=input_dataframe._drop)
 
         for param_name, param in kwargs.items():
