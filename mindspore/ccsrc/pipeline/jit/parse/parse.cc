@@ -2450,7 +2450,7 @@ void Parser::HandleAssignTuple(const FunctionBlockPtr &block, const py::object &
 
 void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::object &target_object,
                                      const AnfNodePtr &assigned_node) {
-  // Now only support the self.xx = xxxxx, can't support x.y = xxxx
+  // Now only support the self.xxx = yyy, can't support x.y = xxx
   AnfNodePtr target_node = ParseExprNode(block, target_object);
   target_node = HandleInterpret(block, target_node, target_object);
   MS_EXCEPTION_IF_NULL(target_node);
@@ -2458,25 +2458,24 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
   auto attr_name = target_object.attr("attr").cast<std::string>();
   std::string var_name = "self." + attr_name;
 
-  // Now only support the self.xxx = yyy, where self.xxx must be a defined Parameter type
+  // Now support self.xxx = yyy.
   if (!py::hasattr(ast()->obj(), common::SafeCStr(attr_name))) {
-    MS_EXCEPTION(TypeError)
-      << "'" << var_name << "' should be initialized as a 'Parameter' in the '__init__' function before assigning.\n\n"
-      << trace::GetDebugInfo(target_node->debug_info());
+    MS_EXCEPTION(TypeError) << "'" << var_name
+                            << "' should be initialized in the '__init__' function before assigning.\n\n"
+                            << trace::GetDebugInfo(target_node->debug_info());
   }
   auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
   auto obj_type = obj.attr("__class__").attr("__name__");
-  if (!py::hasattr(obj, "__parameter__")) {
-    MS_EXCEPTION(TypeError) << "'" << var_name
-                            << "' should be initialized as a 'Parameter' type in the '__init__' function, but got '"
-                            << py::str(obj).cast<std::string>() << "' with type '"
-                            << py::str(obj_type).cast<std::string>() << ".\n\n"
-                            << trace::GetDebugInfo(target_node->debug_info());
-  }
-
   MS_EXCEPTION_IF_NULL(block);
-  MS_LOG(DEBUG) << "SetState write " << var_name << " : " << target_node->ToString();
-  block->SetStateAssign(target_node, assigned_node);
+  // If self.xxx is a defined Parameter type, eg: self.xxx = Parameter().
+  if (py::hasattr(obj, "__parameter__")) {
+    MS_LOG(DEBUG) << "SetState write " << var_name << " : " << target_node->ToString();
+    block->SetStateAssign(target_node, assigned_node);
+    return;
+  }
+  MS_LOG(DEBUG) << "The type of " << var_name << " is " << py::str(obj_type).cast<std::string>() << ".";
+  // If self.xxx is not Parameter type, eg: self.xxx = yyy.
+  block->WriteVariable(var_name, assigned_node);
 }
 
 void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::object &target_object,
