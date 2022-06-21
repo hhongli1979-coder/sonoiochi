@@ -16,7 +16,7 @@ functions = "pandas"
 mode = "eager"
 backend = "python"
 concurrency = "multithread"
-partition_shape = (16,16)
+partition_shape = (2, 2)
 debug_mode = True
 # auto deploy datasystem services, please set DATASYSTEM_PATH
 deploy_datasystem = True
