@@ -339,3 +339,16 @@ def test_kwargs_default_value2():
     nn_op = nn.ResizeBilinear()
     res = nn_op(x, (4, 4), align_corners=True)
     print(res)
+
+
+def test_cell_set_parameters():
+    """
+    Feature: Supports Cell set parameters.
+    Description: Pass kwargs.
+    Expectation: No exception.
+    """
+    net1 = ConvNet()
+    net2 = ConvNet()
+    params = net1.get_parameters()
+    net2._set_parameters(params)
+s
