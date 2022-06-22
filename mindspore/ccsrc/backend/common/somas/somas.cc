@@ -32,6 +32,7 @@
 #endif
 #include "backend/common/optimizer/helper.h"
 #include "include/common/debug/common.h"
+#include "include/common/debug/anf_ir_dump.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/string_recorder.h"
 #endif
@@ -83,6 +84,11 @@ bool Somas::Assign(session::KernelGraph *graph) {
   }
 
   MS_LOG(INFO) << "Start Initialize SOMAS Model";
+  if (save_debug_info_) {
+    std::string file_name = device_name_ + "_somas_input_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, static_cast<const FuncGraphPtr>(graph), true, kWholeStack);
+  }
+
   ret = InitSomasModel(graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Somas modeling Failed for graph " << graph->graph_id();
