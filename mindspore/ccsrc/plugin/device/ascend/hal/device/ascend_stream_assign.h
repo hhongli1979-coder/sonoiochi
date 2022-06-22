@@ -69,6 +69,7 @@ class AscendStreamAssign {
   ~AscendStreamAssign() = default;
 
   void AssignAllNodesStream(const NotNull<KernelGraphPtr> &graph_ptr);
+  void HandleNopNode(const AnfNodePtr &node, std::vector<CNodePtr> *input_nodes);
   std::set<uint32_t> AssignNodeStreamInOrder(const std::vector<CNodePtr> node_list);
   void ClassifyNodeByKernel(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<CNodePtr> *common_list,
                             std::vector<CNodePtr> *hcom_list, std::vector<CNodePtr> *independent_list);
@@ -155,13 +156,11 @@ class AscendStreamAssign {
   void PrintStreamGroups();
   void FindEventRelations(const NotNull<KernelGraphPtr> &graph_ptr);
   bool IsSatisfiedEvent(uint32_t send_stream_id, uint32_t recv_stream_id) const;
-  vector<CNodePtr> GetInputKernels(const CNodePtr &cnode);
+  vector<CNodePtr> GetInputKernels(const CNodePtr &cnode, bool include_depend = false);
 
   bool ExistStreamSendAfterLastHcomNode(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t graph_id);
   void GetAllGraphID(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<uint32_t> *graphs_id);
   void GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph, uint32_t graph_id);
-
-  void InsertEventForMicroBatchIndependent(const NotNull<KernelGraphPtr> &graph_ptr);
 
   bool independent_stream_activated_{false};
   bool hcom_stream_activated_{false};

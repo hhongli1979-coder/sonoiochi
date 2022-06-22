@@ -44,6 +44,8 @@ using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 
 class COMMON_EXPORT AnfAlgo {
  public:
+  static void VisitKernelWithConsiderDepend(const AnfNodePtr &anf_node, std::vector<KernelWithIndex> *real_inputs,
+                                            int64_t index);
   // get real input node of tuple_get_item
   static AnfNodePtr GetTupleGetItemRealInput(const CNodePtr &tuple_get_item);
   static size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);

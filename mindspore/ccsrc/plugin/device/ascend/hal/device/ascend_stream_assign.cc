@@ -285,7 +285,6 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   InsertStreamActive(graph_ptr);
   InsertEventForHcomParallel(graph_ptr);
   InsertEventForIndependentParallel(graph_ptr);
-  InsertEventForMicroBatchIndependent(graph_ptr);
   GetIndependentMaxTarget(graph_ptr);
   InsertCtrlForIndependentParallel(graph_ptr);
   AdjustAtomicAddrCleanOrder(graph_ptr);
@@ -1379,8 +1378,8 @@ void AscendStreamAssign::InsertEventHcomDependCommonBak(const NotNull<KernelGrap
       uint32_t cur_stream_id = AnfAlgo::GetStreamId(cur_cnode_ptr);
       auto recv = CreateRecvApplyKernel(graph_ptr, cur_event_id, cur_stream_id);
       cnodes.emplace_back(recv);
-      cnodes.emplace_back(cur_cnode_ptr);
     }
+    cnodes.emplace_back(cur_cnode_ptr);
   }
 
   graph_ptr->set_execution_order(cnodes);
@@ -1390,7 +1389,7 @@ void AscendStreamAssign::InsertEventHcomDependCommonBak(const NotNull<KernelGrap
 vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraphPtr> &graph_ptr,
                                                        const CNodePtr &cur_cnode_ptr) {
   auto group_name = GetHcomGroup(cur_cnode_ptr);
-  auto input_cnodes = GetInputKernels(cur_cnode_ptr);
+  vector<CNodePtr> input_cnodes = GetInputKernels(cur_cnode_ptr, true);
   if (input_cnodes.empty()) {
     return {};
   }
@@ -1435,34 +1434,47 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
   return final_inputs;
 }
 
-vector<CNodePtr> AscendStreamAssign::GetInputKernels(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  vector<CNodePtr> input_cnodes;
+void AscendStreamAssign::HandleNopNode(const AnfNodePtr &node, std::vector<CNodePtr> *input_cnodes) {
   queue<CNodePtr> nop_nodes;
-  auto inputs = cnode->inputs();
-  for (size_t i = 1; i < inputs.size(); i++) {
-    auto real_input = common::AnfAlgo::VisitKernel(inputs[i], 0);
-    auto node = real_input.first;
-    MS_EXCEPTION_IF_NULL(node);
-    if (common::AnfAlgo::IsNopNode(node)) {
-      nop_nodes.push(node->cast<CNodePtr>());
-      while (!nop_nodes.empty()) {
-        auto cur_node = nop_nodes.front();
-        nop_nodes.pop();
-        auto new_inputs = cur_node->inputs();
-        for (size_t j = 1; j < new_inputs.size(); j++) {
-          auto new_real_input = common::AnfAlgo::VisitKernel(new_inputs[j], 0);
-          auto new_node = new_real_input.first;
-          MS_EXCEPTION_IF_NULL(new_node);
-          if (common::AnfAlgo::IsNopNode(new_node)) {
-            nop_nodes.push(new_node->cast<CNodePtr>());
-          } else if (new_node->isa<CNode>()) {
-            input_cnodes.emplace_back(new_node->cast<CNodePtr>());
-          }
+  if (common::AnfAlgo::IsNopNode(node)) {
+    nop_nodes.push(node->cast<CNodePtr>());
+    while (!nop_nodes.empty()) {
+      auto cur_node = nop_nodes.front();
+      nop_nodes.pop();
+      auto new_inputs = cur_node->inputs();
+      for (size_t j = 1; j < new_inputs.size(); j++) {
+        auto new_real_input = common::AnfAlgo::VisitKernel(new_inputs[j], 0);
+        auto new_node = new_real_input.first;
+        MS_EXCEPTION_IF_NULL(new_node);
+        if (common::AnfAlgo::IsNopNode(new_node)) {
+          nop_nodes.push(new_node->cast<CNodePtr>());
+        } else if (new_node->isa<CNode>()) {
+          input_cnodes->emplace_back(new_node->cast<CNodePtr>());
         }
       }
-    } else if (node->isa<CNode>()) {
-      input_cnodes.emplace_back(node->cast<CNodePtr>());
+    }
+  } else if (node->isa<CNode>()) {
+    input_cnodes->emplace_back(node->cast<CNodePtr>());
+  }
+}
+
+vector<CNodePtr> AscendStreamAssign::GetInputKernels(const CNodePtr &cnode, bool include_depend) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  vector<CNodePtr> input_cnodes;
+  vector<KernelWithIndex> real_inputs;
+  auto inputs = cnode->inputs();
+  for (size_t i = 1; i < inputs.size(); i++) {
+    if (include_depend) {
+      real_inputs.clear();
+      common::AnfAlgo::VisitKernelWithConsiderDepend(inputs[i], &real_inputs, -1);
+      for (auto &cur_input : real_inputs) {
+        HandleNopNode(cur_input.first, &input_cnodes);
+      }
+    } else {
+      auto real_input = common::AnfAlgo::VisitKernel(inputs[i], 0);
+      auto node = real_input.first;
+      MS_EXCEPTION_IF_NULL(node);
+      HandleNopNode(node, &input_cnodes);
     }
   }
   return input_cnodes;
@@ -2025,6 +2037,7 @@ bool AscendStreamAssign::IsNopNodeTarget(const AnfNodePtr &nop_node, const CNode
 vector<CNodePtr>::iterator AscendStreamAssign::FindTargetOp(vector<CNodePtr>::iterator begin,
                                                             vector<CNodePtr>::iterator end, const CNodePtr &node,
                                                             bool exclude_hcom) {
+  std::vector<KernelWithIndex> real_inputs;
   while (begin != end) {
     auto inputs = (*begin)->inputs();
     for (size_t i = 1; i < inputs.size(); i++) {
@@ -2035,11 +2048,18 @@ vector<CNodePtr>::iterator AscendStreamAssign::FindTargetOp(vector<CNodePtr>::it
           return begin;
         }
       } else {
-        auto real_input = common::AnfAlgo::VisitKernel(input, 0);
-        if (node == real_input.first) {
-          if (!(exclude_hcom && IsHcom(*begin))) {
-            MS_LOG(DEBUG) << "Nop node find target op[" << (*begin)->DebugString() << "]";
-            return begin;
+        real_inputs.clear();
+        if (exclude_hcom) {
+          common::AnfAlgo::VisitKernelWithConsiderDepend(inputs[i], &real_inputs, -1);
+        } else {
+          real_inputs.emplace_back(common::AnfAlgo::VisitKernel(input, 0));
+        }
+        for (auto &cur_input : real_inputs) {
+          if (node == cur_input.first) {
+            if (!(exclude_hcom && IsHcom(*begin))) {
+              MS_LOG(DEBUG) << "Nop node find target op[" << (*begin)->DebugString() << "]";
+              return begin;
+            }
           }
         }
       }
@@ -2496,77 +2516,6 @@ CNodePtr FindNextGenMask(const NotNull<KernelGraphPtr> &graph_ptr, const CNodePt
     return cnode;
   }
   return nullptr;
-}
-
-void AscendStreamAssign::InsertEventForMicroBatchIndependent(const NotNull<KernelGraphPtr> &graph_ptr) {
-  if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() <= 1) {
-    return;
-  }
-  std::map<CNodePtr, CNodePtr> node_send_map;
-  std::map<CNodePtr, CNodePtr> node_recv_map;
-  std::map<size_t, CNodePtr> micro_last_cnode_map;
-  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
-
-  auto &exec_order = graph_ptr->execution_order();
-  for (auto &cnode : exec_order) {
-    if (common::AnfAlgo::GetCNodeName(cnode) != kDropoutDoMaskOpName &&
-        common::AnfAlgo::GetCNodeName(cnode) != kDropoutDoMaskV3OpName) {
-      continue;
-    }
-    if (!cnode->HasPrimalAttr(kAttrMicro)) {
-      MS_LOG(WARNING) << "Node doesn't have the attr [micro], node: " << cnode->fullname_with_scope();
-      continue;
-    }
-    auto micro_ptr = cnode->GetPrimalAttr(kAttrMicro);
-    auto micro_value = GetValue<int64_t>(micro_ptr);
-    micro_last_cnode_map[micro_value] = cnode;
-  }
-
-  for (auto &micro_cnode_item : micro_last_cnode_map) {
-    auto cnode = micro_cnode_item.second;
-    auto micro_batch = micro_cnode_item.first;
-    MS_LOG(INFO) << "Micro: " << micro_batch << ", last DropoutDoMask: " << cnode->fullname_with_scope();
-    auto next_gen_mask = FindNextGenMask(graph_ptr, cnode);
-    if (next_gen_mask == nullptr) {
-      MS_LOG(INFO) << "Node doesn't have the next DropoutGenMask, node: " << cnode->fullname_with_scope()
-                   << ", micro value: " << micro_batch;
-      continue;
-    }
-    MS_LOG(INFO) << "Insert send after node: " << cnode->fullname_with_scope()
-                 << ", insert recv before node: " << next_gen_mask->fullname_with_scope();
-    uint32_t cur_event_id = resource_manager.ApplyNewEvent();
-    CNodePtr send_cnode = CreateSendApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId((cnode)));
-    CNodePtr recv_cnode = CreateRecvApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId(next_gen_mask));
-    node_send_map[cnode] = send_cnode;
-    node_recv_map[next_gen_mask] = recv_cnode;
-  }
-
-  MS_LOG(INFO) << "Print execution order before inserting event between DropoutDoMask and DropoutGenMask.";
-  graph_ptr->PrintGraphExecuteOrder();
-  std::vector<CNodePtr> new_exec_order;
-  for (auto &cnode : exec_order) {
-    auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
-    if (cnode_name == kDropoutDoMaskOpName || cnode_name == kDropoutDoMaskV3OpName) {
-      auto send_iter = node_send_map.find(cnode);
-      if (send_iter != node_send_map.end()) {
-        new_exec_order.push_back(cnode);
-        new_exec_order.push_back((*send_iter).second);
-        continue;
-      }
-    }
-    if (cnode_name == kDropoutGenMaskOpName || cnode_name == kDropoutGenMaskV3OpName) {
-      auto recv_iter = node_recv_map.find(cnode);
-      if (recv_iter != node_recv_map.end()) {
-        new_exec_order.push_back((*recv_iter).second);
-        new_exec_order.push_back(cnode);
-        continue;
-      }
-    }
-    new_exec_order.push_back(cnode);
-  }
-  graph_ptr->set_execution_order(new_exec_order);
-  MS_LOG(INFO) << "Print execution order after inserting event between DropoutDoMask and DropoutGenMask.";
-  graph_ptr->PrintGraphExecuteOrder();
 }
 }  // namespace ascend
 }  // namespace device
