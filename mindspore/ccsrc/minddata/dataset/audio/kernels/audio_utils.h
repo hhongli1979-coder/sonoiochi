@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -2023,6 +2023,64 @@ Status Vad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
   reshape_vec[input_shape.Size() - 1] = new_cols;
   RETURN_IF_NOT_OK(res_tensor->Reshape(TensorShape(reshape_vec)));
   *output = res_tensor;
+  return Status::OK();
+}
+
+/// \brief reverse tensor in last dimention.
+/// \param input: Tensor of shape <..., time>
+/// \Returns Tensor at the same object.
+template <typename T>
+Status ReverseLastAxis(std::shared_ptr<Tensor> &input) {
+  TensorShape inputshape = input->shape();
+  size_t step_length = inputshape[-1];
+  size_t step_nums = input->Size() / step_length;
+  auto itr = input->begin<T>();
+
+  for (int i = 0; i < step_nums; i++) {
+    auto axis_begin = itr;
+    auto axis_end = itr + step_length;
+    itr += step_length;
+
+    // reverse in input cache
+    // following code equals to std::reverse(from, to);
+    if (axis_begin == axis_end) continue;
+    --axis_end;
+    
+    T tmp;
+    for(int j = 0; j < step_length / 2; j++) {
+      // swap
+      tmp = *axis_begin;
+      *axis_begin = *axis_end;
+      *axis_end = tmp;
+
+      // forward
+      ++axis_begin;
+      --axis_end;
+    }
+  } 
+  return Status::OK();
+}
+
+/// \brief Perform an IIR filter by evaluating difference equation.
+/// \param input/output: Tensor of shape <..., time>
+/// \param a_coeffs: denominator coefficients of difference equation of dimension of (n_order + 1).
+/// \param b_coeffs: numerator coefficients of difference equation of dimension of (n_order + 1).
+/// \param clamp: If True, clamp the output signal to be in the range [-1, 1] (Default: True).
+/// \return Status code
+template <typename T>
+Status Filtfilt(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, std::vector<T> a_coeffs,
+               std::vector<T> b_coeffs, bool clamp) {
+
+  TensorShape input_shape = input->shape();
+  std::shared_ptr<Tensor> forward;
+  std::shared_ptr<Tensor> backward;
+  RETURN_IF_NOT_OK(LFilter(input, &forward, a_coeffs, b_coeffs, false));
+  ReverseLastAxis<T>(forward);
+  RETURN_IF_NOT_OK(LFilter(forward, &backward, a_coeffs, b_coeffs, clamp));
+  ReverseLastAxis<T>(backward);
+
+  *output = backward;
+
   return Status::OK();
 }
 
