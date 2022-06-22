@@ -30,8 +30,7 @@
 
 namespace mindspore {
 namespace common {
-using abstract::AbstractCOOTensor;
-using abstract::AbstractCSRTensor;
+using abstract::AbstractSparseTensor;
 using abstract::AbstractTensor;
 using abstract::AbstractTuple;
 
@@ -659,6 +658,13 @@ TypeId AnfAlgo::GetOutputInferDataType(const TypePtr &type, size_t output_idx) {
     MS_EXCEPTION_IF_NULL(type_ptr);
   }
 
+  if (type_ptr->isa<SparseTensorType>()) {
+    auto tensor_ptr = type_ptr->cast<SparseTensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    type_ptr = (*tensor_ptr)[output_idx];
+    MS_EXCEPTION_IF_NULL(type_ptr);
+  }
+
   if (type_ptr->isa<TensorType>()) {
     auto tensor_ptr = type_ptr->cast<TensorTypePtr>();
     MS_EXCEPTION_IF_NULL(tensor_ptr);
@@ -666,15 +672,6 @@ TypeId AnfAlgo::GetOutputInferDataType(const TypePtr &type, size_t output_idx) {
     MS_EXCEPTION_IF_NULL(elem);
     return elem->type_id();
   }
-
-  if (type_ptr->isa<CSRTensorType>()) {
-    auto tensor_ptr = type_ptr->cast<CSRTensorTypePtr>();
-    MS_EXCEPTION_IF_NULL(tensor_ptr);
-    TypePtr elem = tensor_ptr->element();
-    MS_EXCEPTION_IF_NULL(elem);
-    return elem->type_id();
-  }
-
   return type_ptr->type_id();
 }
 
@@ -878,7 +875,7 @@ bool AnfAlgo::IsTupleOutput(const AnfNodePtr &anf) {
     return false;
   }
   MS_EXCEPTION_IF_NULL(type);
-  return type->isa<Tuple>() || type->isa<CSRTensorType>() || type->isa<COOTensorType>();
+  return type->isa<Tuple>() || type->isa<SparseTensorType>();
 }
 
 AnfNodePtr AnfAlgo::GetInputNode(const CNodePtr &node, size_t index) {
@@ -1658,22 +1655,20 @@ template <typename T>
 bool AnfAlgo::CheckAbsType(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node->abstract());
-  return node->abstract()->isa<T>();
+  return node->abstract()->cast<T>() != nullptr;
 }
 
 bool AnfAlgo::CheckAbsSparseTensor(const AnfNodePtr &node) {
-  return CheckAbsType<AbstractCSRTensor>(node) || CheckAbsType<AbstractCOOTensor>(node);
+  return CheckAbsType<abstract::AbstractSparseTensorPtr>(node);
 }
 
 bool AnfAlgo::CheckAbsSparseTensor(const abstract::AbstractBasePtr &abs) {
-  return abs->isa<AbstractCSRTensor>() || abs->isa<AbstractCOOTensor>();
+  return abs->cast<abstract::AbstractSparseTensorPtr>() != nullptr;
 }
 
 TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
-  if (CheckAbsType<AbstractCSRTensor>(node)) {
-    return node->abstract()->cast<abstract::AbstractCSRTensorPtr>()->GetTypeIdAt(idx);
-  } else if (CheckAbsType<AbstractCOOTensor>(node)) {
-    return node->abstract()->cast<abstract::AbstractCOOTensorPtr>()->GetTypeIdAt(idx);
+  if (CheckAbsType<abstract::AbstractSparseTensorPtr>(node)) {
+    return node->abstract()->cast<abstract::AbstractSparseTensorPtr>()->GetTypeIdAt(idx);
   }
   MS_LOG_WARNING << "Expect AbstractCSRTensor or AbstractCOOTensor, but got " << node->abstract()->ToString();
   return kTypeUnknown;
