@@ -65,6 +65,24 @@ __global__ void ApplyAdagradDAKernel(const size_t batch_size, const size_t size,
                                      T *output_var, T *output_accum, T *output_squared_accum) {
   T zero = static_cast<T>(0.0);
   T minus_one = static_cast<T>(-1);
+  auto all_element = size * batch_size;
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < all_element; pos += gridDim.x * blockDim.x) {
+    auto batch = pos / size;
+    output_accum[pos] = accum[pos] + grad[pos];
+    output_squared_accum[pos] = squared_accum[pos] + grad[pos] * grad[pos];
+    T tmp_val;
+    if (lr[0] > zero) {
+    T tmp_accum = AbsFunc(output_accum[pos]) - l1[batch] * static_cast<T>(static_cast<double>(global_step[batch]));
+    tmp_val = Sign(output_accum[pos]) * MaxFunc(tmp_accum, zero);
+    } else {
+    tmp_val = output_accum[pos];
+    }
+    auto x_value = minus_one * lr[batch] * tmp_val;
+    auto y_value = l2[batch] * static_cast<T>(static_cast<double>(global_step[batch])) * lr[batch] +
+    SqrtFunc(output_squared_accum[pos]);
+    output_var[pos] = x_value / y_value;
+    }
+/*
   for (size_t b = 0; b < batch_size; b++) {
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += gridDim.x * blockDim.x) {
       output_accum[pos] = accum[pos] + grad[pos];
@@ -83,8 +101,12 @@ __global__ void ApplyAdagradDAKernel(const size_t batch_size, const size_t size,
     }
     var = var + size;
     accum = accum + size;
+    squared_accum = squared_accum + size;
     grad = grad + size;
-  }
+    output_var = output_var + size;
+    output_accum = output_accum + size;
+    output_squared_accum = output_squared_accum + size;
+  }*/
 }
 
 template <typename T, typename S>

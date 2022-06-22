@@ -31,8 +31,9 @@ namespace {
 abstract::TupleShapePtr ApplyAdagradDAInferShape(const PrimitivePtr &primitive,
                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
   const int64_t input_num = 8;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num,
                                            primitive->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -53,11 +54,32 @@ abstract::TupleShapePtr ApplyAdagradDAInferShape(const PrimitivePtr &primitive,
   auto lr_shape_rank = SizeToLong(lr_shape.size());
   auto l1_shape_rank = SizeToLong(l1_shape.size());
   auto l2_shape_rank = SizeToLong(l2_shape.size());
-  (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape_rank, kEqual, batch_rank, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("l1_shape size", l1_shape_rank, kEqual, batch_rank, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape_rank, kEqual, batch_rank, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("global_step_shape size", global_step_shape.size(), kEqual, batch_rank,
-                                           primitive->name());
+  auto global_step_shape_rank = SizeToLong(global_step_shape.size());
+  if (batch_rank != 0) {
+    (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape_rank, kEqual, batch_rank, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("l1_shape size", l1_shape_rank, kEqual, batch_rank, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape_rank, kEqual, batch_rank, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("global_step_shape size", global_step_shape_rank, kEqual, batch_rank,
+                                            prim_name);
+  } else {
+    (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape_rank, kLessEqual, 1, prim_name);
+    if (lr_shape.size() == 1) {
+      (void)CheckAndConvertUtils::CheckInteger("lr_shape[0] size", lr_shape[0], kEqual, 1, prim_name);
+    }
+    (void)CheckAndConvertUtils::CheckInteger("l1 shape rank", l1_shape_rank, kLessEqual, 1, prim_name);
+    if (l1_shape_rank == 1) {
+      (void)CheckAndConvertUtils::CheckInteger("l1_shape[0] size", l1_shape[0], kEqual, 1, prim_name);
+    }
+    (void)CheckAndConvertUtils::CheckInteger("l2_shape rank", l2_shape_rank, kLessEqual, 1, prim_name);
+    if (l2_shape_rank == 1) {
+      (void)CheckAndConvertUtils::CheckInteger("l2_shape[0] size", l2_shape[0], kEqual, 1, prim_name);
+    }
+    (void)CheckAndConvertUtils::CheckInteger("global_step_shape size", global_step_shape_rank, kLessEqual, 1,
+                                             prim_name);
+    if (global_step_shape_rank == 1) {
+      (void)CheckAndConvertUtils::CheckInteger("global_step_shape[0] size", global_step_shape[0], kEqual, 1, prim_name);
+    }
+  }
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{var_shape, gradient_accumulator_shape, gradient_squared_accumulator_shape});
 }
@@ -66,7 +88,7 @@ TuplePtr ApplyAdagradDAInferType(const PrimitivePtr &prim, const std::vector<Abs
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   const int64_t input_num = 8;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_num, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

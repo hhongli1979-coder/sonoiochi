@@ -87,6 +87,7 @@ int ApplyAdagradDAGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
   input_elements_ = 0;
   int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
   if (ret != KRET_OK) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', resize failed, ret: " << ret;
     return ret;
   }
   std::vector<int64_t> var_shape = inputs.at(kVarIndex)->GetShapeVector();
@@ -150,7 +151,7 @@ void ApplyAdagradDAGpuKernelMod::CheckShape(const std::vector<KernelTensorPtr> &
   }
 
   if (input_shapes[0].empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the shape of var can not be empty.";
+    MS_LOG(WARNING) << "For '" << kernel_name_ << "', the shape of var can not be empty.";
   }
 
   std::vector<std::vector<int64_t>> output_shapes(kApplyAdagradDAOutputsNum);
@@ -166,12 +167,12 @@ void ApplyAdagradDAGpuKernelMod::CheckShape(const std::vector<KernelTensorPtr> &
     }
   }
 
-  for (size_t i = kLRIndex; i < kApplyAdagradDAInputsNum; ++i) {
-    if (input_shapes[i].size() != 0) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of '" << InputNames[i]
-                        << "' must be 0, but got value: " << input_shapes[i];
-    }
-  }
+  //for (size_t i = kLRIndex; i < kApplyAdagradDAInputsNum; ++i) {
+  //  if (input_shapes[i].size() != 0) {
+   //   MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of '" << InputNames[i]
+    //                    << "' must be 0, but got value: " << input_shapes[i];
+    //}
+ // }
 
   for (size_t i = 0; i < kApplyAdagradDAOutputsNum; ++i) {
     if (output_shapes[i] != input_shapes[i]) {
