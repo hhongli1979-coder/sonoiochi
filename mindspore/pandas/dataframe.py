@@ -1211,6 +1211,7 @@ class DataFrame(PlanOpMixin):
             return self._qc.default_to_pandas(self, self.agg, func, *args, **kwargs)
 
         kwargs.pop("is_transform", None)
+        kwargs["apply_from_agg"] = 1
         return self.apply(func, axis=_axis, args=args, **kwargs)
 
     def _string_function(self, func, *args, **kwargs):
