@@ -285,7 +285,6 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   InsertStreamActive(graph_ptr);
   InsertEventForHcomParallel(graph_ptr);
   InsertEventForIndependentParallel(graph_ptr);
-  InsertEventForMicroBatchIndependent(graph_ptr);
   GetIndependentMaxTarget(graph_ptr);
   InsertCtrlForIndependentParallel(graph_ptr);
   AdjustAtomicAddrCleanOrder(graph_ptr);
