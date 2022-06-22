@@ -25,6 +25,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "kernel/common_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -104,6 +105,18 @@ AnfNodePtr ConvertConstInputToTensorInput::ConstInputToTensorInput(const FuncGra
     common::AnfAlgo::CopyNodeAttrs(cnode, new_cnode);
     if (kernel_graph != nullptr) {
       kernel_graph->FrontBackendlMapUpdate(cnode, new_cnode);
+    }
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    if (device != kAscendDevice) {
+      auto mng = func_graph->manager();
+      if (mng == nullptr) {
+        mng = Manage(func_graph, true);
+        func_graph->set_manager(mng);
+      }
+      mng->RemoveRoots();
+      mng->KeepRoots({func_graph});
     }
     return new_cnode;
   }
