@@ -1,3 +1,4 @@
+#ifndef SERVER_INFERENCE
 /**
  * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
@@ -55,3 +56,4 @@ int TransposeCPUKernel::DoTransposeMultiThread(int task_id) {
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Transpose, LiteKernelCreator<TransposeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Transpose, LiteKernelCreator<TransposeCPUKernel>)
 }  // namespace mindspore::kernel
+#endif
