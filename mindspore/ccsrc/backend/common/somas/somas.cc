@@ -84,10 +84,11 @@ bool Somas::Assign(session::KernelGraph *graph) {
   }
 
   MS_LOG(INFO) << "Start Initialize SOMAS Model";
-  if (save_debug_info_) {
-    std::string file_name = device_name_ + "_somas_input_graph_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpIR(file_name, static_cast<const FuncGraphPtr>(graph), true, kWholeStack);
-  }
+  //@todo fixed core dump
+  //  if (save_debug_info_) {
+  //    std::string file_name = device_name_ + "_somas_input_graph_" + std::to_string(graph->graph_id()) + ".ir";
+  //    DumpIR(file_name, static_cast<const FuncGraphPtr>(graph), true, kWholeStack);
+  //  }
 
   ret = InitSomasModel(graph);
   if (!ret) {
@@ -619,6 +620,8 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       auto output_tensor_index = tensor_index;
       tensor_index++;
       size_t aligned_size = GetAlignSize(size);
+      MS_LOG(INFO) << "Node " << kernel->fullname_with_scope() << " output size " << size << " align size "
+                   << aligned_size;
       auto tensor =
         std::make_shared<SomasTensor>(output_tensor_index, node->GetId(), stream_id, size, aligned_size, kLifeLongNone);
       MS_EXCEPTION_IF_NULL(tensor);
