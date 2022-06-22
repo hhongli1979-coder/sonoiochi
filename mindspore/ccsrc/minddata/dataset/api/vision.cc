@@ -76,6 +76,7 @@
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
+#include "minddata/dataset/kernels/ir/vision/trivial_augment_wide_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 #include "minddata/dataset/util/log_adapter.h"
@@ -1121,6 +1122,24 @@ std::shared_ptr<TensorOperation> SlicePatches::Parse() {
 SwapRedBlue::SwapRedBlue() = default;
 
 std::shared_ptr<TensorOperation> SwapRedBlue::Parse() { return std::make_shared<SwapRedBlueOperation>(); }
+
+// TrivialAugmentWide Transform Operation.
+struct TrivialAugmentWide::Data {
+  Data(float num_magnitude_bins, InterpolationMode interpolation, const std::vector<uint8_t> &fill_value)
+      : num_magnitude_bins_(num_magnitude_bins), interpolation_(interpolation), fill_value_(fill_value) {}
+  float num_magnitude_bins_;
+  InterpolationMode interpolation_;
+  std::vector<uint8_t> fill_value_;
+};
+
+TrivialAugmentWide::TrivialAugmentWide(int32_t num_magnitude_bins, InterpolationMode interpolation,
+                                       const std::vector<uint8_t> &fill_value)
+    : data_(std::make_shared<Data>(num_magnitude_bins, interpolation, fill_value)) {}
+
+std::shared_ptr<TensorOperation> TrivialAugmentWide::Parse() {
+  return std::make_shared<TrivialAugmentWideOperation>(data_->num_magnitude_bins_, data_->interpolation_,
+                                                       data_->fill_value_);
+}
 
 // UniformAug Transform Operation.
 struct UniformAugment::Data {
