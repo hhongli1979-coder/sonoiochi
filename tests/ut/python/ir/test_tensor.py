@@ -52,7 +52,7 @@ def test_tensor():
     """test_tensor"""
     t1 = ms.Tensor(ndarr)
     assert isinstance(t1, ms.Tensor)
-    assert t1.dtype == ms.float64
+    assert t1.dtype == ms.float32
 
     t2 = ms.Tensor(np.zeros([1, 2, 3]), ms.float32)
     assert isinstance(t2, ms.Tensor)
@@ -151,7 +151,7 @@ def test_tensor_type_float64():
     assert t.shape == (2, 3)
     assert t.dtype == ms.float32
 
-    t_zero = ms.Tensor(np.zeros([1, 2, 3]))
+    t_zero = ms.Tensor(np.zeros([1, 2, 3]), dtype=ms.float64)
     assert isinstance(t_zero, ms.Tensor)
     assert t_zero.shape == (1, 2, 3)
     assert t_zero.dtype == ms.float64
@@ -161,7 +161,7 @@ def test_tensor_type_float64_user_define():
     t = ms.Tensor(np.array([[1, 2, 3], [4, 5, 6]], dtype=float))
     assert isinstance(t, ms.Tensor)
     assert t.shape == (2, 3)
-    assert t.dtype == ms.float64
+    assert t.dtype == ms.float32
 
     t_float64 = ms.Tensor(np.array([[1, 2, 3], [4, 5, 6]]), ms.float64)
     assert isinstance(t_float64, ms.Tensor)
@@ -212,7 +212,7 @@ def test_tensor_type_int32():
 
 
 def test_tensor_type_int64():
-    t_int64 = ms.Tensor(np.array([[1, 2, 3], [4, 5, 6]], dtype=np.int64))
+    t_int64 = ms.Tensor(np.array([[1, 2, 3], [4, 5, 6]]), dtype=ms.int64)
     assert isinstance(t_int64, ms.Tensor)
     assert t_int64.shape == (2, 3)
     assert t_int64.dtype == ms.int64

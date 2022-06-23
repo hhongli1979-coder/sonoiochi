@@ -109,8 +109,8 @@ def test_flatten_tensors_dtypes():
     t1 = Tensor(np.ones([2], np.float32))
     t2 = Tensor(np.ones([2, 2], np.float32))
     t3 = Tensor(np.ones([2, 2, 2], np.float32))
-    t4 = Tensor(np.ones([3, 3], np.float64))
-    t5 = Tensor(np.ones([3, 3, 3], np.float64))
+    t4 = Tensor(np.ones([3, 3], dtype=ms.float64))
+    t5 = Tensor(np.ones([3, 3, 3], dtype=ms.float64))
     chunks = Tensor._flatten_tensors([t1, t2, t3, t4, t5])  # pylint: disable=W0212
     assert len(chunks) == 2
     assert chunks[0].dtype == ms.float32

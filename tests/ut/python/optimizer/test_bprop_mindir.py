@@ -218,12 +218,12 @@ def test_assign_add():
         def __init__(self):
             super(AssignAddNet, self).__init__()
             self.assign_add = P.AssignAdd()
-            self.variable = Parameter(initializer(1, [1], mstype.int64), name="global_step")
+            self.variable = Parameter(initializer(1, [1], mstype.int32), name="global_step")
 
         def construct(self, x):
             return self.assign_add(self.variable, x)
 
-    value = Tensor(np.ones([1]).astype(np.int64) * 100)
+    value = Tensor(np.ones([1]).astype(np.int32) * 100)
     assign_add = AssignAddNet()
     grad = GradNet(assign_add)
     grad.compile(value)
