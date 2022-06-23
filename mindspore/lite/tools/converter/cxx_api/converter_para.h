@@ -55,6 +55,7 @@ struct ConverterPara {
   bool pre_infer = false;
   bool train_model = false;
   bool no_fusion = false;
+  std::vector<std::string> fusion_blacklists;
 
   // inner
   std::vector<std::string> plugins_path;

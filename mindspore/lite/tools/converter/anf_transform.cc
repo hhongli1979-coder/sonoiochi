@@ -186,6 +186,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
 
   // The training model only does the fusion of the inference part
   // remove quantdtype when awaretraining
+  fusion_pm->SetBlacklists(param->fusion_blacklists);
   fusion_pm->AddPass(std::make_shared<opt::AddConcatActivationFusion>());
   fusion_pm->AddPass(std::make_shared<opt::SqueezeFusion>());
   fusion_pm->AddPass(std::make_shared<opt::TransposeFusion>());

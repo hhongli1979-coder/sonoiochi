@@ -30,6 +30,10 @@ constexpr uint64_t kUSecondInSecond = 1000000;
 const std::vector<PassPtr> &PassManager::Passes() const { return passes_; }
 
 void PassManager::AddPass(const PassPtr &pass) {
+  if (blacklists_.find(pass->name()) != blacklists_.end()) {
+    MS_LOG(WARNING) << "Disable pass " << pass->name();
+    return;
+  }
   if (pass != nullptr) {
     passes_.push_back(pass);
   }
@@ -103,6 +107,11 @@ bool PassManager::Run(const FuncGraphPtr &func_graph) const {
     MS_LOG(INFO) << "Run pass counts:" << count;
   }
   return changed;
+}
+void PassManager::SetBlacklists(const std::vector<std::string> &blacklists) {
+  for (const auto &name : blacklists) {
+    blacklists_.insert(name);
+  }
 }
 }  // namespace opt
 }  // namespace mindspore
