@@ -1201,6 +1201,8 @@ class OnnxExporter {
                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeConv(const FuncGraphPtr &func_graph, const CNodePtr &node,
                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimDepthToSpace(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                              std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeGemm(const FuncGraphPtr &func_graph, const CNodePtr &node,
                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -3083,6 +3085,97 @@ void OnnxExporter::ExportPrimStack(const FuncGraphPtr &func_graph, const CNodePt
   new_axis_proto->set_i(true);
 }
 
+void OnnxExporter::ExportPrimDepthToSpace(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                          std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                          onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  auto input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+
+  auto block_size_ = GetOpAttributePtr<Value>(node, "block_size");
+  int64_t block_size = GetValue<int64_t>(block_size_);
+
+  auto input_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape());
+  size_t input_shape_size = input_shape->shape().size();
+  if (input_shape_size != kFourNum) {
+    MS_LOG(EXCEPTION) << "input_shape_size is not " << kFourNum;
+  }
+  int64_t c_shape_back = input_shape->shape()[1];
+  int64_t h_shape_back = input_shape->shape()[2];
+  int64_t w_shape_back = input_shape->shape()[3];
+
+  // reshape (1, block_size, block_size, -1)
+  auto reshape_node_proto_1_name = node_name + "_1_reshape";
+  std::vector<int64_t> shape_1;
+  int64_t n_shape = 1;
+  int64_t c_shape = block_size;
+  int64_t h_shape = block_size;
+  int64_t w_shape = h_shape_back * w_shape_back * c_shape_back / (block_size * block_size);
+
+  shape_1.push_back(n_shape);
+  shape_1.push_back(c_shape);
+  shape_1.push_back(h_shape);
+  shape_1.push_back(w_shape);
+
+  AddReshapeOp(input_name, reshape_node_proto_1_name, shape_1, graph_proto);
+
+  // transpose (0, 1, 3, 2)
+  onnx::NodeProto *transpose_node_proto_1 = graph_proto->add_node();
+  auto transpose_node_1_name = node_name + "_1_transposed";
+  transpose_node_proto_1->set_name(transpose_node_1_name);
+  transpose_node_proto_1->set_op_type("Transpose");
+  transpose_node_proto_1->add_input(reshape_node_proto_1_name);
+  transpose_node_proto_1->add_output(transpose_node_1_name);
+
+  onnx::AttributeProto *perm_proto_1 = transpose_node_proto_1->add_attribute();
+  perm_proto_1->set_name("perm");
+  perm_proto_1->set_type(onnx::AttributeProto_AttributeType_INTS);
+  perm_proto_1->add_ints(kZeroNum);
+  perm_proto_1->add_ints(kOneNum);
+  perm_proto_1->add_ints(kThreeNum);
+  perm_proto_1->add_ints(kTwoNum);
+
+  // reshape (1, block_size, -1, w*block_size)
+  auto reshape_node_proto_2_name = node_name + "_2_reshape";
+  std::vector<int64_t> shape_2;
+  int64_t n_shape_2 = 1;
+  int64_t c_shape_2 = block_size;
+  int64_t h_shape_2 = h_shape_back * c_shape_back / (block_size * block_size);
+  int64_t w_shape_2 = w_shape_back * block_size;
+  shape_2.push_back(n_shape_2);
+  shape_2.push_back(c_shape_2);
+  shape_2.push_back(h_shape_2);
+  shape_2.push_back(w_shape_2);
+  AddReshapeOp(transpose_node_1_name, reshape_node_proto_2_name, shape_2, graph_proto);
+
+  // transpose (0, 2, 1, 3)
+  onnx::NodeProto *transpose_node_proto_2 = graph_proto->add_node();
+  auto transpose_node_2_name = node_name + "_2_transposed";
+  transpose_node_proto_2->set_name(transpose_node_2_name);
+  transpose_node_proto_2->set_op_type("Transpose");
+  transpose_node_proto_2->add_input(reshape_node_proto_2_name);
+  transpose_node_proto_2->add_output(transpose_node_2_name);
+
+  onnx::AttributeProto *perm_proto_2 = transpose_node_proto_2->add_attribute();
+  perm_proto_2->set_name("perm");
+  perm_proto_2->set_type(onnx::AttributeProto_AttributeType_INTS);
+  perm_proto_2->add_ints(kZeroNum);
+  perm_proto_2->add_ints(kTwoNum);
+  perm_proto_2->add_ints(kOneNum);
+  perm_proto_2->add_ints(kThreeNum);
+
+  // reshape (1, -1, h*block_size, w*block_size)
+  std::vector<int64_t> shape_3;
+  int64_t n_shape_3 = 1;
+  int64_t c_shape_3 = c_shape_back / (block_size * block_size);
+  int64_t h_shape_3 = h_shape_back * block_size;
+  int64_t w_shape_3 = w_shape_back * block_size;
+  shape_3.push_back(n_shape_3);
+  shape_3.push_back(c_shape_3);
+  shape_3.push_back(h_shape_3);
+  shape_3.push_back(w_shape_3);
+  AddReshapeOp(transpose_node_2_name, node_name, shape_3, graph_proto);
+}
+
 void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *const graph_proto) {
   using ExportFunc = std::function<void(OnnxExporter *, const FuncGraphPtr &, const CNodePtr &,
@@ -3123,6 +3216,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimReverseV2, &OnnxExporter::ExportPrimReverseV2},
     {prim::kPrimTensorCopySlices, &OnnxExporter::ExportPrimTensorCopySlices},
     {prim::kPrimStack, &OnnxExporter::ExportPrimStack},
+    {prim::kPrimDepthToSpace, &OnnxExporter::ExportPrimDepthToSpace},
   };
 
   auto iter = std::find_if(export_table.begin(), export_table.end(),
