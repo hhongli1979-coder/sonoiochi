@@ -33,6 +33,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
             # ${MINDIR_KERNEL_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/infer_session.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/single_op_session.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_build_utils.cc
             )
 
     set(FBS_FILES
@@ -78,6 +80,10 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CCSRC_DIR}/backend/common/somas/somas_solver_pre.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_core.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_alg.cc
+        ${CCSRC_DIR}/backend/graph_compiler/graph_partition.cc
+        # ${CCSRC_DIR}/backend/graph_compiler/transform.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/utils/segment_utils.cc
+        # ${CCSRC_DIR}/backend/graph_compiler/vmimpl.cc
         # ${CCSRC_DIR}/backend/common/optimizer/helper.cc
         # ${CCSRC_DIR}/backend/common/optimizer/const_input_to_attr.cc
         # ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
@@ -105,7 +111,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CCSRC_DIR}/common/thread_pool.cc
         ${CCSRC_DIR}/utils/scoped_long_running.cc
         ${CCSRC_DIR}/utils/cse.cc
-        ${CCSRC_DIR}/utils/comm_manager.cc)
+        ${CCSRC_DIR}/utils/comm_manager.cc
+        # ${CCSRC_DIR}/plugin/device/cpu/hal/device/kernel_select_cpu.cc
+        )
     add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})
     add_dependencies(mindspore-kernel-graph  mindspore-lite-proto)
 

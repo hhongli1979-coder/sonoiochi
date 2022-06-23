@@ -18,17 +18,20 @@
 #include <memory>
 
 #include "extendrt/kernel/cpu/less_test_kernel_mod.h"
+// #include "core/utils/log_adapter.h"
 
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore::kernel {
 bool LessTestKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  MS_LOG(INFO) << "LessTestKernelMod::Launch";
   return true;
 }
 
 bool LessTestKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs) {
+  MS_LOG(INFO) << "LessTestKernelMod::Init";
   return true;
 }
 

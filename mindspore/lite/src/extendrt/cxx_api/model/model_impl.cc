@@ -25,6 +25,7 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
     return ret;
   }
   session_ = InferSession::CreateSession(model_context);
+  session_->Init(model_context);
   return session_->CompileGraph(graph_->graph_data_->GetFuncGraph());
 }
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
@@ -35,19 +36,61 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
     return ret;
   }
   session_ = InferSession::CreateSession(model_context);
+  session_->Init(model_context);
   return session_->CompileGraph(graph_->graph_data_->GetFuncGraph());
 }
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
   return kSuccess;
 }
 
-std::vector<MSTensor> ModelImpl::GetInputs() { return std::vector<MSTensor>(); }
-std::vector<MSTensor> ModelImpl::GetOutputs() { return std::vector<MSTensor>(); }
+std::vector<MSTensor> ModelImpl::GetInputs() {
+  MS_EXCEPTION_IF_NULL(session_);
+  std::vector<MSTensor> inputs;
+
+  auto graph_inputs = session_->GetInputs();
+  auto graph_input_names = session_->GetInputNames();
+
+  for (size_t i = 0; i < graph_inputs.size(); i++) {
+    auto graph_input = graph_inputs[i];
+    std::string graph_input_name = graph_input_names[i];
+    auto type_id = graph_input->data_type_c();
+    auto data_type = static_cast<mindspore::DataType>(type_id);
+    MSTensor ms_tensor(graph_input_name, data_type, graph_input->shape_c(), graph_input->data_c(), graph_input->Size());
+    inputs.push_back(ms_tensor);
+  }
+
+  return inputs;
+}
+
+std::vector<MSTensor> ModelImpl::GetOutputs() {
+  MS_EXCEPTION_IF_NULL(session_);
+  std::vector<MSTensor> outputs;
+
+  auto graph_outputs = session_->GetOutputs();
+  auto graph_output_names = session_->GetOutputNames();
+
+  for (size_t i = 0; i < graph_outputs.size(); i++) {
+    auto graph_output = graph_outputs[i];
+    std::string graph_output_name = graph_output_names[i];
+    auto type_id = graph_output->data_type_c();
+    auto data_type = static_cast<mindspore::DataType>(type_id);
+    MSTensor ms_tensor(graph_output_name, data_type, graph_output->shape_c(), graph_output->data_c(), graph_output->Size());
+    outputs.push_back(ms_tensor);
+  }
+
+  return outputs;
+}
+
 MSTensor ModelImpl::GetInputByTensorName(const std::string &name) { return MSTensor(); }
 std::vector<std::string> ModelImpl::GetOutputTensorNames() { return std::vector<std::string>(); }
 MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) { return MSTensor(); }
 
-Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) { return kSuccess; }
+Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) { 
+  MS_EXCEPTION_IF_NULL(session_);
+  std::vector<mindspore::tensor::TensorPtr> graph_inputs;
+  std::vector<mindspore::tensor::TensorPtr> graph_outputs;
+  return session_->RunGraph(graph_inputs, &graph_outputs);
+}
 
 bool ModelImpl::HasPreprocess() { return graph_->graph_data_->GetPreprocess().empty() ? false : true; }
 
