@@ -106,7 +106,7 @@ from .other_ops import (Assign, IOU, BartlettWindow, BlackmanWindow, BoundingBox
                         _DynamicLossScale)
 from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, RandomGamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
-                         LogUniformCandidateSampler)
+                         LogUniformCandidateSampler, TruncatedNormal)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
 from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul)
 from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAtomEnergy, BondForceWithAtomVirial,
@@ -272,6 +272,7 @@ __all__ = [
     'Randperm',
     'RandomChoiceWithMask',
     'StandardNormal',
+    'TruncatedNormal',
     'Multinomial',
     'Gamma',
     'RandomGamma',
