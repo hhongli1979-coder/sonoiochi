@@ -132,10 +132,10 @@ std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) 
 }
 #endif
 
-bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
+bool CheckAllTensor(const ValueSequencePtr &value_tuple) {
   auto elements = value_tuple->value();
   for (auto element : elements) {
-    if (!(element->isa<ValueTuple>() && CheckAllTensor(element->cast<ValueTuplePtr>())) &&
+    if (!(element->isa<ValueSequencePtr>() && CheckAllTensor(element->cast<ValueSequencePtr>())) &&
         !(element->isa<MetaTensor>())) {
       return false;
     }
@@ -145,9 +145,10 @@ bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
 
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value, bool enable_tuple_broaden = false, bool set_mutable = false) {
   MS_EXCEPTION_IF_NULL(value);
-  bool broaden = value->isa<MetaTensor>() || set_mutable ||
-                 (enable_tuple_broaden && value->isa<ValueTuple>() && CheckAllTensor(value->cast<ValueTuplePtr>())) ||
-                 (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
+  bool broaden =
+    value->isa<MetaTensor>() || set_mutable ||
+    (enable_tuple_broaden && value->isa<ValueSequence>() && CheckAllTensor(value->cast<ValueSequencePtr>())) ||
+    (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
 
   return abstract::FromValue(value, broaden);
 }
