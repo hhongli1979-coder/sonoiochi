@@ -224,3 +224,5 @@ from .cholesky import _cholesky_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
+from .linear_sum_assignment import _linear_sum_assignment_aicpu
+
