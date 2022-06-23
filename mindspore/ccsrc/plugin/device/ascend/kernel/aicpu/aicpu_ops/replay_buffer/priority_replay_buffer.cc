@@ -58,8 +58,13 @@ bool PriorityReplayBuffer::Push(const std::vector<AddressPtr> &items) {
   (void)fifo_replay_buffer_->Push(items);
   auto idx = fifo_replay_buffer_->head();
 
-  // Set max priority for the newest item.
-  float priority = static_cast<float>(pow(max_priority_, alpha_));
+  // Set max priority for the newest item if priority not provided.
+  float priority = max_priority_;
+  if (items.size() == schema_.size() + 1) {
+    priority = static_cast<float *>(items[schema_.size()]->addr)[0];
+  }
+
+  priority = static_cast<float>(pow(priority, alpha_));
   priority_tree_->Insert(idx, {priority, priority});
   return true;
 }

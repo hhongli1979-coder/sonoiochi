@@ -54,9 +54,9 @@ __forceinline__ __device__ void SumTreeInsert(SumTree *tree, size_t idx, float p
   }
 }
 
-__global__ void SumTreePushKernel(SumTree *tree, float alpha, size_t idx, float *max_priority) {
-  float priority = powf(*max_priority, alpha);
-  SumTreeInsert(tree, idx, priority);
+__global__ void SumTreePushKernel(SumTree *tree, float alpha, size_t idx, float *priority) {
+  float p = powf(*priority, alpha);
+  SumTreeInsert(tree, idx, p);
 }
 
 __forceinline__ __device__ size_t GetPrefixSumIdx(SumTree *tree, size_t capacity, float prefix_sum) {
@@ -109,10 +109,10 @@ void InitRandState(const size_t &batch_size, const uint64_t &seed, curandState *
   InitRandStateKernel<<<grid, block, 0, stream>>>(seed, state);
 }
 
-void SumTreePush(SumTree *tree, const float &alpha, const size_t &idx, const size_t &capacity, float *max_priority,
+void SumTreePush(SumTree *tree, const float &alpha, const size_t &idx, const size_t &capacity, float *priority,
                  cudaStream_t stream) {
   size_t idx_in_tree = idx + capacity;
-  SumTreePushKernel<<<1, 1, 0, stream>>>(tree, alpha, idx_in_tree, max_priority);
+  SumTreePushKernel<<<1, 1, 0, stream>>>(tree, alpha, idx_in_tree, priority);
 }
 
 void SumTreeSample(SumTree *tree, curandState *state, const size_t &capacity, const float &beta,

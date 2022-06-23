@@ -72,21 +72,29 @@ PriorityReplayBuffer::~PriorityReplayBuffer() {
   allocator.FreeTensorMem(max_priority_);
 }
 
-bool PriorityReplayBuffer::Push(const std::vector<AddressPtr> &transition, cudaStream_t stream) {
+bool PriorityReplayBuffer::Push(const std::vector<AddressPtr> &inputs, cudaStream_t stream) {
+  if (inputs.size() != schema_.size() && inputs.size() != schema_.size() + 1) {
+    MS_LOG(EXCEPTION) << "The inputs size " << inputs.size() << " is not consistent with schema " << schema_.size();
+  }
+
+  // Copy transition to FIFO.
   // Head point to the latest item.
   head_ = head_ >= capacity_ ? 0 : head_ + 1;
   valid_size_ = valid_size_ >= capacity_ ? capacity_ : valid_size_ + 1;
-
-  // Copy transition to FIFO.
-  for (size_t i = 0; i < transition.size(); i++) {
+  for (size_t i = 0; i < schema_.size(); i++) {
     size_t offset = head_ * schema_[i];
-    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpyAsync(fifo_replay_buffer_[i] + offset, transition[i]->addr, schema_[i],
-                                                      cudaMemcpyDeviceToDevice, stream),
-                                      "cudaMemcpyAsync failed.");
+    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
+      cudaMemcpyAsync(fifo_replay_buffer_[i] + offset, inputs[i]->addr, schema_[i], cudaMemcpyDeviceToDevice, stream),
+      "cudaMemcpyAsync failed.");
   }
 
-  // Set max priority for the newest transition.
-  SumTreePush(sum_tree_, alpha_, head_, capacity_pow_two_, max_priority_, stream);
+  // Set max priority for the newest transition if the priority not provided.
+  float *priority = max_priority_;
+  if (inputs.size() == schema_.size() + 1) {
+    priority = static_cast<float *>(inputs[schema_.size()]->addr);
+  }
+
+  SumTreePush(sum_tree_, alpha_, head_, capacity_pow_two_, priority, stream);
   return true;
 }
 

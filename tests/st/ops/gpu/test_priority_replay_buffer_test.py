@@ -72,6 +72,13 @@ def test_priority_replay_buffer_ops():
         action = Tensor(np.ones(action_shape) * i, action_dtype)
         prb.push(state, action)
 
+    # Push 100 timestep transitions with minimum priority
+    for i in range(100):
+        state = Tensor(np.ones(state_shape) * i, state_dtype)
+        action = Tensor(np.ones(action_shape) * i, action_dtype)
+        priority = Tensor([1e-7], mindspore.float32)
+        prb.push(state, action, priority)
+
     # Sample a batch of transitions, the indices should be consist with transition.
     indices, weights, states, actions = prb.sample()
     assert np.all(indices.asnumpy() < 100)
