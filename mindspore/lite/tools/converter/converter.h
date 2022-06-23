@@ -42,6 +42,8 @@ constexpr auto kComputeRate = "computeRate";
 constexpr auto kSplitDevice0 = "device0";
 constexpr auto kSplitDevice1 = "device1";
 
+int RunConverter(const std::shared_ptr<ConverterPara> &param);
+
 class ConverterImpl {
  public:
   ConverterImpl() = default;

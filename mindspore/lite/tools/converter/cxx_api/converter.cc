@@ -17,12 +17,10 @@
 #include "include/api/data_type.h"
 #include "tools/converter/cxx_api/converter_para.h"
 #include "tools/converter/converter_context.h"
+#include "tools/converter/converter.h"
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
-namespace lite {
-int RunConverter(const std::shared_ptr<ConverterPara> &data_);
-}
 Converter::Converter(converter::FmkType fmk_type, const std::string &model_file, const std::string &output_file,
                      const std::string &weight_file) {
   data_ = std::make_shared<ConverterPara>();
