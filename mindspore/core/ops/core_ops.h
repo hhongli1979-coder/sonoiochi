@@ -393,6 +393,7 @@ GVAR_DEF(PrimitivePtr, kPrimTransData, std::make_shared<Primitive>("TransData"))
 GVAR_DEF(PrimitivePtr, kPrimTransDataRNN, std::make_shared<Primitive>("TransDataRNN"));
 GVAR_DEF(PrimitivePtr, kPrimNMSWithMask, std::make_shared<Primitive>("NMSWithMask"));
 GVAR_DEF(PrimitivePtr, kPrimPad, std::make_shared<Primitive>("Pad"));
+GVAR_DEF(PrimitivePtr, kPrimPadV2, std::make_shared<Primitive>("PadV2"));
 GVAR_DEF(PrimitivePtr, kPrimPadding, std::make_shared<Primitive>(kPadding));
 GVAR_DEF(PrimitivePtr, kPrimArgMaxWithValue, std::make_shared<Primitive>("ArgMaxWithValue"));
 GVAR_DEF(PrimitivePtr, kPrimUnique, std::make_shared<Primitive>("Unique"));

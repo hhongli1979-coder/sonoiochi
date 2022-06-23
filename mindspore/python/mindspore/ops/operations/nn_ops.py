@@ -4030,6 +4030,61 @@ class Pad(PrimitiveWithInfer):
         return x_dtype
 
 
+class PadV2(Primitive):
+    r"""
+    Pads the input tensor according to the paddings.
+
+    Refer to :func:`mindspore.ops.pad` for more detail.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor.
+        - **paddings** (Tensor) - The shape of parameter `paddings` is (N, 2). N is the rank of `input_x`. All elements
+          of paddings should be non-negative int number. For the input in `D` th dimension, paddings[D, 0] indicates how
+          many sizes to be extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1] indicates how
+          many sizes to be extended behind the input tensor in the `D` th dimension.
+
+    Outputs:
+        Tensor, the tensor after padding.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `paddings` is not a Tensor.
+        TypeError: If dtype of `paddings` is neither int32 nor int64.
+        ValueError: If shape of `paddings` is not :math:`(N, 2)`, where N is the rank of `input_x`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import nn, Tensor
+        >>> from mindspore.ops.operations import nn_ops as NN
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.op = NN.PadV2()
+        ...         self.paddings = Tensor(np.array([[1, 2], [2, 1]]), mindspore.int32)
+        ...     def construct(self, x):
+        ...         return self.op(x, self.paddings)
+        ...
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> net = Net()
+        >>> output = net(input_x)
+        >>> print(output)
+        [[ 0.   0.   0.   0.   0.   0. ]
+         [ 0.   0.  -0.1  0.3  3.6  0. ]
+         [ 0.   0.   0.4  0.5 -3.2  0. ]
+         [ 0.   0.   0.   0.   0.   0. ]
+         [ 0.   0.   0.   0.   0.   0. ]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize PadV2"""
+        self.init_prim_io_names(inputs=['x', 'paddings'], outputs=['y'])
+
+
 class PadV3(Primitive):
     """
     Pads the input tensor according to the paddings, mode and paddings_contiguous.

@@ -21,6 +21,7 @@ from ...common.tensor import Tensor
 from .._primitive_cache import _get_cache_prim
 
 slice_ = P.Slice()
+pad_v2_ = NN.PadV2()
 fast_gelu_ = P.FastGeLU()
 softsign_ = P.Softsign()
 hardswish_ = P.HSwish()
@@ -642,7 +643,7 @@ def pad(input_x, paddings):
     r"""
     Pads the input tensor according to the paddings.
 
-    The formula to calculate the shape of the output tensor is as follows,
+    Fill the output tensor with value 0, the formula to calculate the shape of the output tensor is as follows,
 
     .. math::
         \begin{aligned}
@@ -655,23 +656,29 @@ def pad(input_x, paddings):
             \end{aligned}
         \end{aligned}
 
+    Note:
+        Negative padding value is only supported when `paddings` is list or tuple and `input_x` is not dynamic shape.
+
     Args:
-        input_x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
-        paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
-            paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to be
-            extended(if this value > 0) or clipped(if this value < 0) ahead of the input tensor in the `D` th
-            dimension, and paddings[D, 1] indicates how many sizes to be extended(if this value > 0) or
-            clipped(if this value < 0) behind the input tensor in the `D` th dimension.
+        input_x (Tensor): The input tensor.
+        paddings (Union[list, tuple, Tensor]): If `paddings` is list(tuple), the length of the list(tuple) should be N,
+            where N is the rank of `input_x`, each element in the list(tuple) should be a list(tuple) of 2 integers.
+            If `paddings` is Tensor, the shape should be (N, 2) and the data type is int32 nor int64.
+            For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to be extended(if this value > 0)
+            or clipped(if this value < 0) ahead of the input tensor in the `D` th dimension, and paddings[D, 1]
+            indicates how many sizes to be extended(if this value > 0) or clipped(if this value < 0) behind the input
+            tensor in the `D` th dimension. `paddings` must be a list or tuple if running on GPU or CPU.
 
     Returns:
         Tensor, the tensor after padding.
 
     Raises:
-        TypeError: If `paddings` is not a tuple.
         TypeError: If `input_x` is not a Tensor.
-        ValueError: If shape of `paddings` is not :math:`(N, 2)`.
-        ValueError: If paddings.size is not equal to 2 * len(input_x).
-        ValueError: If the calculated output shape contains zero or negative dimension.
+        TypeError: If `paddings` is not a list, tuple or Tensor.
+        TypeError: If `paddings` is not a list or tuple on GPU or CPU.
+        TypeError: If dtype of `paddings` is neither int32 nor int64.
+        ValueError: If shape of `paddings` is not :math:`(N, 2)`, where N is the rank of `input_x`.
+        ValueError: If `paddings` is list or tuple and contains negative value when `input_x` is dynamic shape.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -687,23 +694,32 @@ def pad(input_x, paddings):
          [ 0.   0.   0.   0.   0.   0. ]
          [ 0.   0.   0.   0.   0.   0. ]]
     """
+    # check input_x type
     if not isinstance(input_x, Tensor):
         raise TypeError(f"For 'pad', the type of 'input_x' must be Tensor, but got {type(input_x)}.")
-    if not isinstance(paddings, tuple):
-        raise TypeError(f"For 'pad', the type of 'paddings' must be tuple, but got {type(paddings)}.")
+    # check paddings type
+    if isinstance(paddings, Tensor):
+        return pad_v2_(input_x, paddings)
+    if not isinstance(paddings, (list, tuple)):
+        raise TypeError(f"For 'pad', the type of 'paddings' must be list, tuple or Tensor, but got {type(paddings)}.")
+    # check paddings shape
     for _, pd in enumerate(paddings):
         if not isinstance(pd, (list, tuple)) or len(pd) != 2 or not isinstance(pd[0], int) or \
                 not isinstance(pd[1], int):
             raise TypeError(f"For 'pad', each element in 'paddings' must be a list or tuple of 2 int, but got {pd}.")
     x_shape = input_x.shape
     if len(x_shape) != len(paddings):
-        raise ValueError(f"For 'pad', the size of paddings must be 2 * {len(x_shape)}, but got {2 * len(paddings)}")
+        raise ValueError(f"For 'pad', 'paddings' shape[0] must be {len(x_shape)}, but got {len(paddings)}")
     pad_all_non_negative = True
     pad_all_non_positive = True
     slice_begin = []
     slice_size = []
     non_negative_padding = []
     for i, pd in enumerate(paddings):
+        if x_shape[i] < 0 and (pd[0] < 0 or pd[1] < 0):
+            # in this case, we can not infer the slice size
+            raise ValueError(f"For 'pad', if 'input_x' is dynamic shape, 'paddings' must be non-negative int number, "
+                             f"but got {paddings}")
         sz = x_shape[i] + pd[0]
         if sz <= 0:
             raise ValueError(f"For 'pad', input_x_shape[{i}] + paddings[{i}, 0] is {sz}, which is <= 0 and causes "
@@ -723,7 +739,7 @@ def pad(input_x, paddings):
             pad_all_non_positive = False
         non_negative_padding.append((max(0, pd[0]), max(0, pd[1])))
     if pad_all_non_negative:
-        _pad = _get_cache_prim(P.Pad)(paddings)
+        _pad = _get_cache_prim(P.Pad)(tuple(non_negative_padding))
         return _pad(input_x)
     if pad_all_non_positive:
         return slice_(input_x, slice_begin, slice_size)

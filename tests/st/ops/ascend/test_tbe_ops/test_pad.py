@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,33 +12,93 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import numpy as np
 
+import pytest
+import numpy as np
 import mindspore.context as context
+import mindspore.ops as ops
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import ms_function
-from mindspore.ops import operations as P
-
-context.set_context(device_target="Ascend")
 
 
-class Net(nn.Cell):
-    def __init__(self):
-        super(Net, self).__init__()
-        self.pad = P.Pad(paddings=((3, 2), (2, 3)))
+class FuncNet(nn.Cell):
+    def construct(self, x, paddings):
+        return ops.pad(x, paddings)
 
-    @ms_function
+
+class ConstFuncNet(nn.Cell):
+    def __init__(self, paddings):
+        super(ConstFuncNet, self).__init__()
+        self.paddings = paddings
+
     def construct(self, x):
-        x = self.pad(x)
-        return x
+        return ops.pad(x, self.paddings)
 
 
-arr_x = np.random.random(size=(2, 2)).astype(np.float32)
+def run_case(x, paddings, expect):
+    net = FuncNet()
+    out_ms = net(x, paddings)
+    assert np.allclose(expect, out_ms.asnumpy())
 
 
-def test_net():
-    pad = Net()
-    output = pad(Tensor(arr_x))
-    print("=================output====================")
-    print(output.asnumpy())
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_paddings_tuple():
+    """
+    Feature: test ops.pad
+    Description: paddings is tuple
+    Expectation: the result match with numpy result.
+    """
+    x = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=np.float32)
+    paddings = ((1, 1), (1, 1))
+    expect = np.pad(x, paddings, "constant", constant_values=0)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    run_case(Tensor(x), paddings, expect)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    run_case(Tensor(x), paddings, expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_paddings_tensor():
+    """
+    Feature: test ops.pad
+    Description: paddings is tensor
+    Expectation: the result match with numpy result.
+    """
+    x = np.array([[1, 1, 1], [2, 2, 2]], dtype=np.float16)
+    paddings = ((0, 1), (1, 0))
+    expect = np.pad(x, paddings, "constant", constant_values=0)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    run_case(Tensor(x), Tensor(paddings), expect)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    run_case(Tensor(x), Tensor(paddings), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_paddings_const_tensor():
+    """
+    Feature: test ops.pad
+    Description: paddings is const tensor
+    Expectation: the result match with numpy result.
+    """
+    x = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float16)
+    paddings = ((1, 0), (0, 1))
+    expect = np.pad(x, paddings, "constant", constant_values=0)
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    net = ConstFuncNet(Tensor(paddings))
+    out_ms = net(Tensor(x))
+    assert np.allclose(expect, out_ms.asnumpy())
+
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    net = ConstFuncNet(Tensor(paddings))
+    out_ms = net(Tensor(x))
+    assert np.allclose(expect, out_ms.asnumpy())

@@ -328,6 +328,7 @@ from .resize_nearest_neighbor_grad import _resize_nearest_neighbor_grad_tbe
 from .resize_nearest_neighbor_grad_ds import _resize_nearest_neighbor_grad_ds_tbe
 from .pad_d import _pad_d_tbe
 from .pad_d_ds import _pad_d_ds_tbe
+from .pad_v2 import _pad_v2_tbe
 from .arg_max_with_value import _arg_max_with_value_tbe
 from .arg_max_with_value_ds import _arg_max_with_value_ds_tbe
 from .arg_min_with_value import _arg_min_with_value_tbe
