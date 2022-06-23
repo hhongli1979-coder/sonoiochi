@@ -23,10 +23,10 @@ from mindspore import log as logger
 from util import visualize_list, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
 
-DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
-SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
+DATA_DIR = ["../../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
+SCHEMA_DIR = "../../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
-GENERATE_GOLDEN = False
+GENERATE_GOLDEN = True
 
 
 def test_resize_op(plot=False):
@@ -84,47 +84,60 @@ def test_resize_op_ANTIALIAS():
     for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
     logger.info("use Resize by Inter.ANTIALIAS process {} images.".format(num_iter))
+    assert num_iter == 3
 
-def test_resize_md5(plot=False):
+
+def run_test_resize_md5_parameters(test_name, size, filename, seed, plot, to_pil=False):
     """
-    Feature: Resize op
+    Test Resize with md5 check
+    Helper function for c and py resize md5 tests
+    """
+    logger.info("Test Resize with md5 check: {0}".format(test_name))
+    original_seed = config_get_set_seed(seed)
+    original_num_parallel_workers = config_get_set_num_parallel_workers(1)
+
+    # Generate dataset
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    decode_op = vision.Decode(to_pil=to_pil)
+    resize_op = vision.Resize(size)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data2 = data1.map(operations=resize_op, input_columns=["image"])
+    image_original = []
+    image_resized = []
+    # Compare with expected md5 from images
+    save_and_check_md5(data2, filename, generate_golden=GENERATE_GOLDEN)
+
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+        image_1 = item1["image"]
+        image_2 = item2["image"]
+        image_original.append(image_1)
+        image_resized.append(image_2)
+    if plot:
+        visualize_list(image_original, image_resized)
+
+    # Restore configuration
+    ds.config.set_seed(original_seed)
+    ds.config.set_num_parallel_workers(original_num_parallel_workers)
+
+def test_resize_md5_c(plot=False):
+    """
+    Feature: Resize op c implementation
     Description: Test Resize op using md5 check
     Expectation: Passes the md5 check test
     """
-    def test_resize_md5_parameters(test_name, size, filename, seed, plot):
-        """
-        Test Resize with md5 check
-        """
-        logger.info("Test Resize with md5 check: {0}".format(test_name))
-        original_seed = config_get_set_seed(seed)
-        original_num_parallel_workers = config_get_set_num_parallel_workers(1)
+    # run_test_resize_md5_parameters("Test single int for size", 5, "resize_c_01_result.npz", 5, plot, to_pil=False)
+    # run_test_resize_md5_parameters("Test tuple for size", (5, 7), "resize_c_02_result.npz", 7, plot, to_pil=False)
 
-        # Generate dataset
-        data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-        decode_op = vision.Decode()
-        resize_op = vision.Resize(size)
-        data1 = data1.map(operations=decode_op, input_columns=["image"])
-        data2 = data1.map(operations=resize_op, input_columns=["image"])
-        image_original = []
-        image_resized = []
-        # Compare with expected md5 from images
-        save_and_check_md5(data1, filename, generate_golden=GENERATE_GOLDEN)
 
-        for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
-                                data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
-            image_1 = item1["image"]
-            image_2 = item2["image"]
-            image_original.append(image_1)
-            image_resized.append(image_2)
-        if plot:
-            visualize_list(image_original, image_resized)
-
-        # Restore configuration
-        ds.config.set_seed(original_seed)
-        ds.config.set_num_parallel_workers(original_num_parallel_workers)
-
-    test_resize_md5_parameters("Test single int for size", 5, "resize_01_result.npz", 5, plot)
-    test_resize_md5_parameters("Test tuple for size", (5, 7), "resize_02_result.npz", 7, plot)
+def test_resize_md5_py(plot=False):
+    """
+    Feature: Resize op python implementation
+    Description: Test Resize op using md5 check
+    Expectation: Passes the md5 check test
+    """
+    run_test_resize_md5_parameters("Test single int for size", 5, "resize_py_01_result.npz", 5, plot, to_pil=True)
+    run_test_resize_md5_parameters("Test tuple for size", (5, 7), "resize_py_02_result.npz", 7, plot, to_pil=True)
 
 
 def test_resize_op_invalid_input():
@@ -151,5 +164,6 @@ def test_resize_op_invalid_input():
 if __name__ == "__main__":
     test_resize_op(plot=True)
     test_resize_op_ANTIALIAS()
-    test_resize_md5(plot=True)
+    test_resize_md5_c(plot=True)
+    test_resize_md5_py(plot=True)
     test_resize_op_invalid_input()
