@@ -354,6 +354,36 @@ def get_index_add_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(G.MedianGrad)
+def get_median_grad_vmap_rule(prim, axis_size):
+    """VmapRule for MedianGrad."""
+    global_median = prim.global_median
+    axis = prim.axis
+    keep_dims = prim.keep_dims
+    prim_name = prim.name
+
+   @constexpr
+   def trans_axis(axis, rank, dim, keep_dims):
+        if axis < 0:
+           axis += rank -1
+        axis_new = axis + 1 if dim <= axis else axis
+        if keep_dims:
+            dim_new = axis_new
+        else:
+            dim_new = dim -1 if dim > axis_new else dim
+        return axis_new, dim_new
+    
+    def vmap_rule(dy_bdim, x_bdim, y_bdim, indices_bdim):
+        dy, dy_dim = dy_bdim
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+        indices, indices_dim = indices_bdim
+        rank = len(x.shape)
+        axis_new, dim_new = trans_axis(axis, rank, x_dim, keep_dims)
+        x_grad = G.MedianGrad(global_median, axis_new, keep_dims)(dy, x, y, indices)
+        return (x_grad, dim_new)
+
+
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignAdd)(get_assign_vmap_rule)
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignSub)(get_assign_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Abs)(get_unop_vmap_rule)
