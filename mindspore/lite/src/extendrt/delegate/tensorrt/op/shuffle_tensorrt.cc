@@ -339,7 +339,8 @@ int ShuffleTensorRT::AddBroadcastToOp(nvinfer1::IShuffleLayer *shuffle_layer) {
     new_dims.d[0] = shuffler_input_->getDimensions().d[0];
     shuffle_layer->setReshapeDimensions(new_dims);
   } else {
-    MS_LOG(ERROR) << "broadcast needs check for " << op_name_;
+    MS_LOG(ERROR) << "broadcast input count needs check for " << op_name_;
+    return RET_ERROR;
   }
   shuffler_output_ = shuffle_layer->getOutput(0);
   return shuffler_output_ == nullptr ? RET_ERROR : RET_OK;

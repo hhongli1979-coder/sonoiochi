@@ -173,6 +173,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
 
     if(SUPPORT_TENSORRT)
         add_compile_definitions(GPU_TENSORRT)
+        set(ENABLE_GPU on)
+        add_definitions(-DENABLE_GPU)
         set(TENSORRT_PATH $ENV{TENSORRT_PATH})
         set(CUDA_PATH $ENV{CUDA_HOME})
         set(TENSORRT_LIB_PATH ${TENSORRT_PATH}/lib)

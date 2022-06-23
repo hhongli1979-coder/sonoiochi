@@ -95,13 +95,13 @@ int CastPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvinf
     return RET_OK;
   }
   if (inputDesc->type == nvinfer1::DataType::kINT32 && dest_datatype_ == nvinfer1::DataType::kFLOAT) {
-    auto input = static_cast<const int *>(inputs[0]);
+    auto input = static_cast<const int32_t *>(inputs[0]);
     auto output = static_cast<float *>(outputs[0]);
-    Cast(element_cnt, input, output, stream);
+    Cast(element_cnt, input, output, stream, device_id_);
   } else if (inputDesc->type == nvinfer1::DataType::kFLOAT && dest_datatype_ == nvinfer1::DataType::kINT32) {
     auto input = static_cast<const float *>(inputs[0]);
-    auto output = static_cast<int *>(outputs[0]);
-    Cast(element_cnt, input, output, stream);
+    auto output = static_cast<int32_t *>(outputs[0]);
+    Cast(element_cnt, input, output, stream, device_id_);
   } else {
     MS_LOG(ERROR) << "unsupported data type cast " << layer_name_;
   }
@@ -114,8 +114,8 @@ nvinfer1::IPluginV2DynamicExt *CastPlugin::clone() const noexcept {
   return plugin;
 }
 
-nvinfer1::DataType CastPlugin::getOutputDataType(int index, const nvinfer1::DataType *inputTypes, int nbInputs) const
-  noexcept {
+nvinfer1::DataType CastPlugin::getOutputDataType(int index, const nvinfer1::DataType *inputTypes,
+                                                 int nbInputs) const noexcept {
   return dest_datatype_;
 }
 
