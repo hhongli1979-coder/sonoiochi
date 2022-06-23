@@ -207,6 +207,15 @@ def get_bprop_tensor_scatter_min(self):
     return bprop
 
 
+@bprop_getters.register(P.TensorScatterDiv)
+def get_bprop_tensor_scatter_div(self):
+    """Generate bprop for TensorScatterDiv"""
+    def bprop(x, indices, updates, out, dout):
+        return tensor_scatter_possible_replacement(x, indices, updates, out, dout)
+
+    return bprop
+
+
 @bprop_getters.register(P.Coalesce)
 def get_bprop_coalesce(self):
     """Grad definition for `Coalesce` operation."""
