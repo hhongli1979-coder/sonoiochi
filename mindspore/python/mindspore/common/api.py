@@ -41,6 +41,7 @@ from ..parallel._ps_context import _is_role_pserver, _is_role_sched, _enable_dis
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast, _get_pipeline_stages
 from .._checkparam import Validator
+from ..common.mutable import mutable
 
 # store ms_function class compiled pipeline cache
 ms_compile_cache = set()
@@ -205,7 +206,6 @@ class _MindsporeFunctionExecutor:
         if obj and hasattr(obj, fn.__name__):
             self.obj = obj
         self.shard_parent_obj = obj
-        self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._create_time = ms_create_time
 
@@ -261,6 +261,16 @@ class _MindsporeFunctionExecutor:
                                f"`ms_function`.")
         # Chose dynamic shape tensors or actual input tensors as compile args.
         compile_args = self._generate_compile_args(args_list)
+
+        # Restore the mutable attr for every arg.
+        new_compile_args = ()
+        for idx in range(len(args_list)):
+            if hasattr(args_list[idx], "__ms_mutable__") and getattr(args_list[idx], "__ms_mutable__"):
+                new_compile_args += (mutable(compile_args[idx]),)
+            else:
+                new_compile_args += (compile_args[idx],)
+        compile_args = new_compile_args
+
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
                         str(self.fn.__code__.co_firstlineno) + '.' + str(id(self.fn))
         if _pynative_executor.grad_flag():
@@ -280,11 +290,7 @@ class _MindsporeFunctionExecutor:
             # To avoid unexpected phase matched, add create_time to generate_name.
             generate_name = generate_name + '.' + str(self._create_time)
 
-        if hasattr(self.obj, "enable_tuple_broaden"):
-            self.enable_tuple_broaden = self.obj.enable_tuple_broaden
-
-        self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(compile_args, self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(compile_args)
         phase = generate_name + '.' + str(key)
         if phase in ms_compile_cache:
             return phase
@@ -311,6 +317,15 @@ class _MindsporeFunctionExecutor:
         args_list = args
         if self.obj is not None:
             args_list = args_list[1:]
+
+        if hasattr(self.obj, "enable_tuple_broaden") and self.obj.enable_tuple_broaden:
+            new_args_list = ()
+            for i in args_list:
+                if isinstance(i, tuple) and _check_all_tensor(i):
+                    new_args_list += (mutable(i),)
+                else:
+                    new_args_list += (i,)
+            args_list = new_args_list
 
         if is_pynative_parallel() and not hasattr(self.shard_parent_obj, "keep_input_unchanged") and \
             self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
@@ -388,8 +403,6 @@ class _MindsporeFunctionExecutor:
             elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
-                new_inputs.append(i)
-            elif self.enable_tuple_broaden and isinstance(i, tuple) and _check_all_tensor(i):
                 new_inputs.append(i)
         return new_inputs
 
@@ -961,7 +974,6 @@ class _CellGraphExecutor:
     def __init__(self):
         # create needed graph by lazy mode
         self.is_init = False
-        self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._graph_executor.set_py_exe_path(sys.executable)
         self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
@@ -1050,11 +1062,8 @@ class _CellGraphExecutor:
             raise AttributeError(
                 'The class {} dose not have method {}'.format(obj.__class__.__name__, obj.__parse_method__))
         args_list = args
-        if hasattr(obj, "enable_tuple_broaden"):
-            self.enable_tuple_broaden = obj.enable_tuple_broaden
 
-        self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(args_list, self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(args_list)
         obj.arguments_key = str(key)
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
 

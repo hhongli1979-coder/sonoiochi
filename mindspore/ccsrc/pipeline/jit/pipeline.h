@@ -116,7 +116,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void ReleaseResource(const py::object &phase_obj);
   static void ClearRes();
   void set_queue_name(const std::string &queue_name) { queue_name_ = queue_name; }
-  void set_enable_tuple_broaden(bool enable_tuple_broaden) { enable_tuple_broaden_ = enable_tuple_broaden; }
   void set_compile_cache_dep_files(const py::list &compile_cache_dep_files) {
     compile_cache_dep_files_ = compile_cache_dep_files;
   }
@@ -129,7 +128,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
     const std::string &phase);
 
   // Generate a key for mapping function graph
-  py::object GenerateArgumentsKey(const py::tuple &args, bool enable_tuple_broaden = false);
+  py::object GenerateArgumentsKey(const py::tuple &args);
 
  private:
   GraphExecutorPy() = default;
@@ -152,7 +151,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   std::map<std::string, std::string> jit_config_;
   std::map<std::string, size_t> phase_to_num_op_info_;
   std::string queue_name_;
-  bool enable_tuple_broaden_{false};
   py::list compile_cache_dep_files_;
   bool compile_cache_consistent_{true};
   py::dict weights_;
