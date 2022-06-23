@@ -2087,6 +2087,18 @@ test_case_math_ops = [
         'block': P.MatrixDeterminant(),
         'desc_inputs': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([1.0, 2.0]).astype(np.float32))]}),
+    ('Median', {
+        'block': P.Median(global_median=False, axis=0, keep_dims=False),
+        'desc_inputs': [Tensor(np.array([[1.0, 7.0, 6.0], [5.0, 1.0, 3.0], [9.0, 17.0, 1.0]]).astype(np.float32))],
+        'desc_bprop': []}),
+    ('MedianGrad', {
+        'block': G.MedianGrad(global_median=False, axis=0, keep_dims=False),
+        'desc_inputs': (Tensor(np.array([21, 56, 31]).astype(np.int32)),
+                        Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.int32)),
+                        Tensor(np.array([4, 5, 6]).astype(np.int32)),
+                        Tensor(np.array([1, 1, 1]).astype(np.int64))),
+        'desc_bprop': [],
+        'skip': ['backward']}),
     ('LogMatrixDeterminant', {
         'block': P.LogMatrixDeterminant(),
         'desc_inputs': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))],

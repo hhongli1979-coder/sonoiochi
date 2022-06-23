@@ -108,6 +108,8 @@ from .select import _select_aicpu
 from .add_v2 import _add_v2_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
+from .median import _median_aicpu
+from .median_grad import _median_grad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
 from .mul import _mul_aicpu
 from .standard_normal import _standard_normal_aicpu

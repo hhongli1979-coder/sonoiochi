@@ -690,6 +690,18 @@ def get_bprop_cross(self):
     return bprop
 
 
+@bprop_getters.register(P.Median)
+def get_bprop_median(self):
+    """Grad definition for 'Median' operation"""
+    input_grad = G.MedianGrad(global_median=self.global_median, axis=self.axis, keep_dims=self.keep_dims)
+
+    def bprop(x, out, dout):
+        dx = F.cast(input_grad(dout[0], x, out[0], out[1]), F.dtype(x))
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.MulNoNan)
 def get_bprop_mul_no_nan(self):
     """Grad definition for `MulNoNan` operation."""
