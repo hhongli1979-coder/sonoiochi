@@ -35,6 +35,10 @@ int CastTensorRT::IsSupport(const schema::Primitive *primitive, const std::vecto
     MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
     return RET_ERROR;
   }
+  if (SupportBool(in_tensors, out_tensors) != RET_OK) {
+    MS_LOG(WARNING) << "Unsupported input or output tensor of type Bool for : " << op_name_;
+    return RET_ERROR;
+  }
   if (in_tensors.size() != INPUT_SIZE2) {
     MS_LOG(ERROR) << "invalid input tensor size: " << in_tensors.size();
     return RET_ERROR;
@@ -114,8 +118,8 @@ nvinfer1::IPluginV2DynamicExt *CastPlugin::clone() const noexcept {
   return plugin;
 }
 
-nvinfer1::DataType CastPlugin::getOutputDataType(int index, const nvinfer1::DataType *inputTypes, int nbInputs) const
-  noexcept {
+nvinfer1::DataType CastPlugin::getOutputDataType(int index, const nvinfer1::DataType *inputTypes,
+                                                 int nbInputs) const noexcept {
   return dest_datatype_;
 }
 
