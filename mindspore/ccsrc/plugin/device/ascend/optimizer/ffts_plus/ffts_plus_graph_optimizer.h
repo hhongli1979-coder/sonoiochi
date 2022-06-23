@@ -14,12 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_FFTSPLUS_GRAPH_OPTIMIZER_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_FFTSPLUS_GRAPH_OPTIMIZER_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_PLUS_FFTS_PLUS_GRAPH_OPTIMIZER_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_PLUS_FFTS_PLUS_GRAPH_OPTIMIZER_H_
+
 #include <vector>
+#include <memory>
+#include <utility>
+
 #include "utils/hash_map.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/pgm/pgm.h"
 
 namespace mindspore {
 namespace opt {
@@ -28,10 +33,10 @@ class FFTSPlusGraphOptimizer {
   FFTSPlusGraphOptimizer() = default;
   ~FFTSPlusGraphOptimizer() = default;
 
-  // TODO Set Soc Info, mode etc.
+  // TODO(ffts): Set Soc Info, mode etc.
   void Initialize() {}
 
-  // TODO
+  // TODO(ffts):
   void Finalize() {}
 
   // FFTS Plus optimize graph main method.
@@ -46,13 +51,16 @@ class FFTSPlusGraphOptimizer {
 
   void VerifyPreProcess(const KernelGraphPtr &graph);
 
+  void OnlineTuning(const KernelGraphPtr &graph);
+
   void ModifyGraph(const KernelGraphPtr &graph);
 
   void GenerateFFTSNode(const KernelGraphPtr &graph);
 
   std::mutex mutex_;
   HashMap<size_t, FFTSKnowledgeLibPtr> ffts_knowledge_libs_;
+  pgm::Pgm pgm_;
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_FFTSPLUS_GRAPH_OPTIMIZER_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_PLUS_FFTS_PLUS_GRAPH_OPTIMIZER_H_
