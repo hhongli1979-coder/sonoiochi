@@ -3778,7 +3778,7 @@ class Gcd(Primitive):
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
 
 
-class Less(_LogicBinaryOp):
+class Less(PrimitiveWithCheck):
     r"""
     Computes the boolean value of :math:`x < y` element-wise.
 
@@ -3795,6 +3795,10 @@ class Less(_LogicBinaryOp):
         >>> print(output)
         [False False True]
     """
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -3804,7 +3808,7 @@ class Less(_LogicBinaryOp):
         return None
 
 
-class LessEqual(_LogicBinaryOp):
+class LessEqual(PrimitiveWithCheck):
     r"""
     Computes the boolean value of :math:`x <= y` element-wise.
 
@@ -3821,6 +3825,10 @@ class LessEqual(_LogicBinaryOp):
         >>> print(output)
         [ True False  True]
     """
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
