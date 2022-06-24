@@ -234,7 +234,7 @@ def test_save_checkpoint_for_list_append_info_and_load_checkpoint():
     parameter_list.append(param1)
     parameter_list.append(param2)
     append_dict = {"lr": 0.01, "epoch": 20, "train": True, "par_string": "string_test",
-                   "par_param": Parameter(Tensor(1.0)), "par_tensor": Tensor([[1, 2], [2, 3]])}
+                   "par_param": Parameter(Tensor(1.0)), "par_tensor": Tensor([[1, 2], [2, 3]], dtype=mstype.int64)}
     if os.path.exists('./parameters.ckpt'):
         os.chmod('./parameters.ckpt', stat.S_IWRITE)
         os.remove('./parameters.ckpt')

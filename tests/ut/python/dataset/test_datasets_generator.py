@@ -1035,7 +1035,7 @@ def test_func_generator_dataset_005():
             self.data = input_para
 
         def __getitem__(self, item):
-            return (Tensor(self.data[0]), Tensor(self.data[1]))
+            return (Tensor(self.data[0], mindspore.float64), Tensor(self.data[1], mindspore.float64))
 
         def __len__(self):
             return 2
@@ -1045,8 +1045,8 @@ def test_func_generator_dataset_005():
     i = 0
     for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert "col1" in str(data.keys())
-        assert (data["col1"] == result[0]).all()
-        assert (data["col2"] == result[1]).all()
+        assert np.array_equal(data["col1"], result[0])
+        assert np.array_equal(data["col2"], result[1])
         i += 1
     assert i == 2
 

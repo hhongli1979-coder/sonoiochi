@@ -14,6 +14,7 @@
 # ============================================================================
 """ test graph fallback """
 import pytest
+import mindspore
 from mindspore import ms_function, Tensor, ms_class, context
 from mindspore.ops import prim_attr_register, Primitive
 from mindspore.nn import Cell
@@ -58,7 +59,7 @@ def test_str_format_constant_tensor_input():
 
     @ms_function
     def foo():
-        a = Tensor([1])
+        a = Tensor([1], mindspore.int64)
         ms_str = "{} is {}".format("string", a)
         return ms_str
 

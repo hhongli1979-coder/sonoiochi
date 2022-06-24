@@ -176,9 +176,29 @@ class Tensor(Tensor_):
 
     @staticmethod
     def _set_default_dtype(input_data, dtype):
-        if isinstance(input_data, (float, list, tuple)):
+        """set default dtype for tensor"""
+        if isinstance(input_data, (int, float, list, tuple)):
             if np.array(input_data).dtype == np.float64:
+                logger.warning("When initializing with float, lists of floats, tuples of floats and dtype "
+                               "is numpy.float64, the dtype of the tensor will be converted to mindspore.float32. "
+                               "Please use mindspore 'dtype' to initialize tensor.")
                 return mstype.float32
+            if np.array(input_data).dtype == np.int64:
+                logger.warning("When initializing with float, lists of floats, tuples of floats and dtype "
+                               "is numpy.int64, the dtype of the tensor will be converted to mindspore.int32. "
+                               "Please use mindspore 'dtype' to initialize tensor.")
+                return mstype.int32
+        elif isinstance(input_data, np.ndarray):
+            if input_data.dtype == np.float64:
+                logger.warning("When initializing with numpy.ndarray, and dtype is numpy.float64, "
+                               "the dtype of the tensor will be converted to mindspore.float32. "
+                               "Please use mindspore 'dtype' to initialize tensor.")
+                return mstype.float32
+            if input_data.dtype == np.int64:
+                logger.warning("When initializing with numpy.ndarray, and dtype is numpy.int64, "
+                               "the dtype of the tensor will be converted to mindspore.int32. "
+                               "Please use mindspore 'dtype' to initialize tensor.")
+                return mstype.int32
         return dtype
 
     def __deepcopy__(self, memodict):

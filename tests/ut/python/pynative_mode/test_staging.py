@@ -170,13 +170,13 @@ def test_input_signature():
     output = tensor_add_test(x1, y1)
     assert (output.asnumpy() == (np.ones([1, 1, 3, 3]) * 2)).all()
     # test input type signature
-    x2 = Tensor(np.ones([1, 1, 3, 3], dtype=np.float64))
-    y2 = Tensor(np.ones([1, 1, 3, 3], dtype=np.float64))
+    x2 = Tensor(np.ones([1, 1, 3, 3]), ms.float64)
+    y2 = Tensor(np.ones([1, 1, 3, 3]), ms.float64)
     with pytest.raises(ValueError):
         tensor_add_test(x2, y2)
     # test input shape signature
-    x3 = Tensor(np.ones([1, 1, 4, 4], dtype=np.float64))
-    y3 = Tensor(np.ones([1, 1, 4, 4], dtype=np.float64))
+    x3 = Tensor(np.ones([1, 1, 4, 4]), ms.float64)
+    y3 = Tensor(np.ones([1, 1, 4, 4]), ms.float64)
     with pytest.raises(ValueError):
         tensor_add_test(x3, y3)
 

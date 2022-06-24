@@ -14,9 +14,11 @@
 # ============================================================================
 """test error"""
 import math
+
 import numpy as np
 import pytest
 
+import mindspore
 from mindspore import Tensor
 from mindspore.nn.metrics import MAE, MSE
 
@@ -28,7 +30,7 @@ def test_MAE():
     error.clear()
     error.update(x, y)
     result = error.eval()
-    assert math.isclose(result, 0.15 / 4)
+    assert math.isclose(result, 0.15 / 4, rel_tol=1e-6)
 
 
 def test_input_MAE():
@@ -47,13 +49,13 @@ def test_zero_MAE():
 
 
 def test_MSE():
-    x = Tensor(np.array([0.1, 0.2, 0.6, 0.9]))
-    y = Tensor(np.array([0.1, 0.25, 0.5, 0.9]))
+    x = Tensor(np.array([0.1, 0.2, 0.6, 0.9]), mindspore.float32)
+    y = Tensor(np.array([0.1, 0.25, 0.5, 0.9]), mindspore.float32)
     error = MSE()
     error.clear()
     error.update(x, y)
     result = error.eval()
-    assert math.isclose(result, 0.0125 / 4)
+    assert math.isclose(result, 0.0125 / 4, rel_tol=1e-6)
 
 
 def test_input_MSE():

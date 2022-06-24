@@ -35,7 +35,7 @@ def test_float_tensor_and_int_add():
 
 
 def test_bool_tensor_and_float_add():
-    x = Tensor(np.array([[True, False], [False, True]], dtype=np.bool_))
+    x = Tensor(np.array([[True, False], [False, True]]), ms.bool_)
     y = 3.3
     ret_actual = x + y
     ret_expect = Tensor(np.array([[4.3, 3.3], [3.3, 4.3]], dtype=np.float32))
@@ -44,10 +44,10 @@ def test_bool_tensor_and_float_add():
 
 
 def test_bool_tensor_and_int_add():
-    x = Tensor(np.array([[True, False], [False, True]], dtype=np.bool_))
+    x = Tensor(np.array([[True, False], [False, True]]), ms.bool_)
     y = 3
     ret_actual = x + y
-    ret_expect = Tensor(np.array([[4, 3], [3, 4]], dtype=np.int64))
+    ret_expect = Tensor(np.array([[4, 3], [3, 4]]), ms.int64)
     assert ret_actual.dtype == ret_expect.dtype
     assert (ret_actual.asnumpy() == ret_expect.asnumpy()).all()
 

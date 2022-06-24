@@ -16,6 +16,7 @@
 import numpy as np
 import pytest
 
+import mindspore
 from mindspore import Tensor
 from mindspore.nn.metrics import Loss
 
@@ -40,7 +41,7 @@ def test_loss():
 
     loss = Loss()
     for k in range(num):
-        loss.update(Tensor(np.array([inputs[k]])))
+        loss.update(Tensor(np.array([inputs[k]]), mindspore.float64))
 
     assert inputs.mean() == loss.eval()
 

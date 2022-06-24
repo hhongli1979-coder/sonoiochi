@@ -166,14 +166,14 @@ def test_numpy_slices_tuple_3():
     Expectation: The dataset is processed as expected
     """
     logger.info("Test reading different dimension of tuple data.")
-    features, labels = np.random.sample((5, 2)), np.random.sample((5, 1))
+    features, labels = np.random.sample((5, 2)).astype(np.float32), np.random.sample((5, 1)).astype(np.float32)
     data = (features, labels)
 
     ds = de.NumpySlicesDataset(
         data, column_names=["col1", "col2"], shuffle=False)
 
     for i, data in enumerate(ds):
-        assert np.equal(data[0].asnumpy(), features[i]).all()
+        assert np.array_equal(data[0].asnumpy(), features[i])
         assert data[1].asnumpy() == labels[i]
 
 

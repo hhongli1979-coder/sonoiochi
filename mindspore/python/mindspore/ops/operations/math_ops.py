@@ -21,6 +21,7 @@ from .. import signature as sig
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
+from ...common import pytype_to_dtype
 from ...common.tensor import Tensor
 from ...common._decorator import deprecated
 from .._utils import get_broadcast_shape, is_shape_unknown
@@ -226,7 +227,8 @@ class Add(_MathBinaryOp):
             y = y.asnumpy()
             out = x + y
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -391,7 +393,8 @@ class TensorAdd(_MathBinaryOp):
             y = y.asnumpy()
             out = x + y
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -1944,7 +1947,8 @@ class Sub(_MathBinaryOp):
             y = y.asnumpy()
             out = x - y
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -1995,7 +1999,8 @@ class Mul(_MathBinaryOp):
             y = y.asnumpy()
             out = x * y
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -2206,7 +2211,8 @@ class Reciprocal(PrimitiveWithInfer):
             x = x.asnumpy()
             out = 1.0 / x
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -2248,7 +2254,8 @@ class Pow(Primitive):
             power = power.asnumpy()
             out = np.power(x, power)
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -2276,6 +2283,22 @@ class Exp(Primitive):
         self.add_prim_attr("base", -1.0)
         self.add_prim_attr("scale", 1.0)
         self.add_prim_attr("shift", 0.0)
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_type):
+        validator.check_subclass("x", x_type, mstype.tensor, self.name)
+        return x_type
+
+    def infer_value(self, x):
+        if x is not None:
+            x = x.asnumpy()
+            out = np.exp(x)
+            out = np.array(out, x.dtype)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
+        return None
 
 
 class ReduceStd(Primitive):
@@ -2735,7 +2758,8 @@ class Minimum(_MathBinaryOp):
             y = y.asnumpy()
             out = np.minimum(x, y)
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -2789,7 +2813,8 @@ class RealDiv(_MathBinaryOp):
             y = y.asnumpy()
             out = x / y
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -2874,7 +2899,8 @@ class Div(_MathBinaryOp):
             x = x.asnumpy()
             y = y.asnumpy()
             out = np.array(x / y, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -3180,7 +3206,8 @@ class Mod(_MathBinaryOp):
         if x is not None and y is not None:
             x = x.asnumpy()
             y = y.asnumpy()
-            return Tensor(np.fmod(x, y))
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(np.fmod(x, y), ms_dtype)
         return None
 
 
@@ -3356,7 +3383,8 @@ class Xdivy(Primitive):
             y = y.asnumpy()
             out = x / y
             out = np.array(out, x.dtype)
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -3683,7 +3711,8 @@ class Greater(PrimitiveWithCheck):
             x = x.asnumpy()
             y = y.asnumpy()
             out = np.array(np.greater(x, y))
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -3715,7 +3744,8 @@ class GreaterEqual(PrimitiveWithCheck):
             x = x.asnumpy()
             y = y.asnumpy()
             out = np.array(np.greater_equal(x, y))
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -3809,7 +3839,8 @@ class Less(PrimitiveWithCheck):
             x = x.asnumpy()
             y = y.asnumpy()
             out = np.array(np.less(x, y))
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 
@@ -3841,7 +3872,8 @@ class LessEqual(PrimitiveWithCheck):
             x = x.asnumpy()
             y = y.asnumpy()
             out = np.array(np.less_equal(x, y))
-            return Tensor(out)
+            ms_dtype = pytype_to_dtype(x.dtype)
+            return Tensor(out, ms_dtype)
         return None
 
 

@@ -38,6 +38,6 @@ class Net(nn.Cell):
 
 def test_x():
     context.set_context(mode=context.GRAPH_MODE)
-    x = Tensor(np.arange(10 * 2 * 3).reshape(10, 2, 3).astype(np.float32))
+    x = Tensor(np.arange(10 * 2 * 3).reshape((10, 2, 3)).astype(np.float32))
     net = Net(x)
     net(x)
