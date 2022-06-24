@@ -51,9 +51,13 @@ class SoftShrinkGpuKernelMod : public NativeGpuKernelMod, public MatchKernelHelp
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
+  void ResetResource();
+  void InitSizeLists();
+
   void *cuda_stream_{nullptr};
-  size_t size_ = 1;
   float lambd_ = 0;
+  int64_t data_num_ = 1;
+  int64_t data_type_size_ = 0;
 };
 }  // namespace kernel
 }  // namespace mindspore

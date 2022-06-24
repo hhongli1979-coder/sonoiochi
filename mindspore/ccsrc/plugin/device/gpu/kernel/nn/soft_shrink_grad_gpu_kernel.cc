@@ -30,7 +30,7 @@ bool SoftShrinkGradGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressP
   T *dy_addr = GetDeviceAddress<T>(inputs, kIndex0);
   T *x_addr = GetDeviceAddress<T>(inputs, kIndex1);
   T *dx_addr = GetDeviceAddress<T>(outputs, kIndex0);
-  SoftShrinkGrad(size_, dy_addr, x_addr, lambd_, dx_addr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  SoftShrinkGrad(data_num_, dy_addr, x_addr, lambd_, dx_addr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 
@@ -48,11 +48,24 @@ bool SoftShrinkGradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, cons
     return false;
   }
   lambd_ = kernel_ptr->get_lambd();
+  data_type_size_ = abstract::TypeIdSize(inputs.at(kIndex0)->GetDtype());
 
   if (auto ret = MatchKernelFunc(base_operator, inputs, outputs); !ret) {
     return ret;
   }
   return true;
+}
+
+void SoftShrinkGradGpuKernelMod::ResetResource() {
+  data_num_ = 1;
+  input_size_list_.clear();
+  output_size_list_.clear();
+  workspace_size_list_.clear();
+}
+
+void SoftShrinkGradGpuKernelMod::InitSizeLists() {
+  input_size_list_.push_back(data_num_ * data_type_size_);
+  output_size_list_.push_back(data_num_ * data_type_size_);
 }
 
 int SoftShrinkGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -62,9 +75,10 @@ int SoftShrinkGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
   if (ret != KRET_OK) {
     return ret;
   }
-
+  ResetResource();
   auto in_shape = inputs[kIndex0]->GetShapeVector();
-  size_ = std::accumulate(in_shape.begin(), in_shape.end(), 1, std::multiplies<size_t>());
+  data_num_ = std::accumulate(in_shape.begin(), in_shape.end(), 1, std::multiplies<size_t>());
+  InitSizeLists();
   return KRET_OK;
 }
 
