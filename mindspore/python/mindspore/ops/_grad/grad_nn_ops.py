@@ -1214,10 +1214,16 @@ def get_bprop_ce_with_logits_loss(self):
 @bprop_getters.register(P.KLDivLoss)
 def get_bprop_kl_div_loss(self):
     """Grad definition for `KLDivLoss` operation."""
-    grad = G.KLDivLossGrad(self.reduction)
+    if self.reduction == "mean" and context.get_context("device_target") == "Ascend":
+        grad = G.KLDivLossGrad("sum")
+    else:
+        grad = G.KLDivLossGrad(self.reduction)
+    size = P.Size()
 
     def bprop(x, y, out, dout):
         dx = grad(dout, x, y)
+        if self.reduction == "mean" and context.get_context("device_target") == "Ascend":
+            return dx / size(x), zeros_like(y)
         return dx, zeros_like(y)
 
     return bprop
