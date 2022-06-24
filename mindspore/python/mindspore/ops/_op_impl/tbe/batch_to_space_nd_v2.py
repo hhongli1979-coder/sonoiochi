@@ -23,7 +23,7 @@ batch_to_space_nd_v2_op_info = TBERegOp("BatchToSpaceNDV2") \
     .compute_cost(10) \
     .kernel_name("batch_to_space_nd") \
     .partial_flag(True) \
-    .need_check_supported(False) \
+    .need_check_supported(True) \
     .dynamic_compile_static(True) \
     .dynamic_shape(True) \
     .input(0, "x", False, "required", "all", reshape_type="NHC") \
