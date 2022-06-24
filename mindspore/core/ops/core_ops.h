@@ -83,6 +83,7 @@ constexpr auto kAcosh = "Acosh";
 constexpr auto kAcoshGrad = "AcoshGrad";
 constexpr auto kBiasAddGrad = "BiasAddGrad";
 constexpr auto kMatrixInverse = "MatrixInverse";
+constexpr auto kMatrixSolve = "MatrixSolve";
 constexpr auto kMatrixDeterminant = "MatrixDeterminant";
 constexpr auto kLogMatrixDeterminant = "LogMatrixDeterminant";
 constexpr auto kCos = "Cos";
@@ -1159,6 +1160,7 @@ GVAR_DEF(PrimitivePtr, kPrimNonDeterministicInts, std::make_shared<Primitive>("N
 GVAR_DEF(PrimitivePtr, kPrimTruncatedNormal, std::make_shared<Primitive>("TruncatedNormal"));
 GVAR_DEF(PrimitivePtr, kPrimRandomPoisson, std::make_shared<Primitive>("RandomPoisson"));
 GVAR_DEF(PrimitivePtr, kPrimRandomGamma, std::make_shared<Primitive>("RandomGamma"));
+GVAR_DEF(PrimitivePtr, kPrimRandomCategorical, std::make_shared<Primitive>("RandomCategorical"));
 
 // RL Ops
 GVAR_DEF(PrimitivePtr, kPrimTensorArrayStack, std::make_shared<Primitive>("TensorArrayStack"));
