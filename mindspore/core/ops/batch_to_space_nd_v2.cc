@@ -57,6 +57,9 @@ abstract::ShapePtr BatchToSpaceNDV2InferShape(const PrimitivePtr &primitive,
     CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, crops_sum, prim_name);
     out_shape[i + offset] = x_block_prod - crops_sum;
   }
+  if (out_shape[0] == -1) {
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
   if (out_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError)
       << "For '" << prim_name
