@@ -25,7 +25,19 @@ namespace opt {
 bool FuncGraphHasTupleInput(const FuncGraphPtr &fg) {
   auto is_tuple = [](const AnfNodePtr &param) {
     auto abs = param->abstract();
-    return abs != nullptr && abs->isa<abstract::AbstractTuple>() && !common::AnfAlgo::CheckAbsSparseTensor(param);
+    if (abs != nullptr && abs->isa<abstract::AbstractTuple>()) {
+      // If SparseTensor, or Tuple(SparseTensor,....), should return false and skip this pass.
+      if (common::AnfAlgo::CheckAbsSparseTensor(param)) {
+        return false;
+      }
+      for (const auto &ele : abs->cast<abstract::AbstractTuplePtr>()->elements()) {
+        if (common::AnfAlgo::CheckAbsSparseTensor(ele)) {
+          return false;
+        }
+      }
+      return true;
+    }
+    return false;
   };
   return std::any_of(fg->parameters().cbegin(), fg->parameters().cend(), is_tuple);
 }
@@ -40,7 +52,7 @@ std::vector<AnfNodePtr> TransformTupleArgument(const FuncGraphPtr &fg, const Anf
     idx->set_abstract(abstract_scalar);
     auto elem_node = fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, idx});
     elem_node->set_abstract(elements[i]);
-    if (elements[i]->isa<abstract::AbstractTuple>() && !common::AnfAlgo::CheckAbsSparseTensor(elements[i])) {
+    if (elements[i]->isa<abstract::AbstractTuple>()) {
       auto nodes = TransformTupleArgument(fg, elem_node, elements[i]->cast<abstract::AbstractTuplePtr>());
       tuple_node_expanded.insert(tuple_node_expanded.end(), nodes.begin(), nodes.end());
     } else {
