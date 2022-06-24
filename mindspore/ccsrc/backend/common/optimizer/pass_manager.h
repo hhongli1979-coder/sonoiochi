@@ -21,6 +21,7 @@
 #include <string>
 #include <memory>
 #include <map>
+#include <set>
 
 #include "backend/common/optimizer/pass.h"
 #include "backend/common/optimizer/node_pass.h"
@@ -45,7 +46,11 @@ class CacheManager {
 class BACKEND_EXPORT PassManager {
  public:
   explicit PassManager(const std::string &name = "pm", bool run_only_once = true)
-      : name_(name), passes_{}, run_only_once_(run_only_once), cache_manager_(std::make_shared<CacheManager>()) {}
+      : name_(name),
+        passes_{},
+        blacklists_{},
+        run_only_once_(run_only_once),
+        cache_manager_(std::make_shared<CacheManager>()) {}
   virtual ~PassManager() = default;
   // Get all the passes added by AddPass
   const std::vector<PassPtr> &Passes() const;
@@ -62,6 +67,8 @@ class BACKEND_EXPORT PassManager {
   // @return true, graph changed
   // @return false, graph not changed
   virtual bool Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr> &passes) const;
+  // Set pass blacklists
+  virtual void SetBlacklists(const std::vector<std::string> &blacklists);
   std::string name() const { return name_; }
 
  protected:
@@ -71,6 +78,7 @@ class BACKEND_EXPORT PassManager {
 
   const std::string name_;
   std::vector<PassPtr> passes_;
+  std::set<std::string> blacklists_;
   bool run_only_once_;
   CacheManagerPtr cache_manager_;
 };

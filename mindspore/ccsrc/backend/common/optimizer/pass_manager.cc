@@ -172,5 +172,10 @@ bool PassManager::Run(const FuncGraphPtr &func_graph) const {
   }
   return changed;
 }
+void PassManager::SetBlacklists(const std::vector<std::string> &blacklists) {
+  for (const auto &name : blacklists) {
+    blacklists_.insert(name);
+  }
+}
 }  // namespace opt
 }  // namespace mindspore
