@@ -353,6 +353,261 @@ def get_index_add_vmap_rule(prim, axis_size):
 
     return vmap_rule
 
+@vmap_rules_getters.register(P.Median)
+def get_median_vmap_rule(prim, axis_size):
+    """VmapRule for median operations."""
+    global_median = prim.global_median
+    axis = prim.axis
+    keep_dims = prim.keep_dims
+    prim_name = prim.name
+
+    @constexpr
+    def trans_axis(axis, rank, dim, keep_dims):
+        if axis < 0:
+            axis += rank - 1
+        axis_new = axis + 1 if dim <= axis else axis
+        if keep_dims:
+            dim_new = axis_new
+        else:
+            dim_new = dim - 1 if dim > axis_new else dim
+        return axis_new, dim_new
+
+    def vamp_rule(x_bdim):
+        x, x_dim = x_bdim
+        rank = len(x.shape)
+        axis_new, dim_new = trans_axis(axis, rank, x_dim, keep_dims)
+        y, indices = P.Median(global_median, axis_new, keep_dims)(x)
+        return (y, dim_new), (indices, dim_new)
+
+
+@vmap_rules_getters.register(G.MedianGrad)
+def get_median_grad_vmap_rule(prim, axis_size):
+    """VmapRule for MedianGrad."""
+    global_median = prim.global_median
+    axis = prim.axis
+    keep_dims = prim.keep_dims
+    prim_name = prim.name
+
+   @constexpr
+   def trans_axis(axis, rank, dim, keep_dims):
+        if axis < 0:
+           axis += rank -1
+        axis_new = axis + 1 if dim <= axis else axis
+        if keep_dims:
+            dim_new = axis_new
+        else:
+            dim_new = dim -1 if dim > axis_new else dim
+        return axis_new, dim_new
+    
+    def vmap_rule(dy_bdim, x_bdim, y_bdim, indices_bdim):
+        dy, dy_dim = dy_bdim
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+        indices, indices_dim = indices_bdim
+        rank = len(x.shape)
+        axis_new, dim_new = trans_axis(axis, rank, x_dim, keep_dims)
+        x_grad = G.MedianGrad(global_median, axis_new, keep_dims)(dy, x, y, indices)
+        return (x_grad, dim_new)
+
+
+@vmap_rules_getters.register(linalg_ops.Svd)
+def get_svd_vmap_rule(prim, axis_size):
+    """VmapRule for 'Svd' operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+        compute_uv = True
+    else:
+        compute_uv = prim.compute_uv
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        s, u, v = prim(x)
+        if compute_uv:
+            return (s, 0), (u, 0), (v, 0)
+        return (s, 0), (u, None), (v, None)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(math_ops.LpNorm)
+def get_lp_norm_vmap_rule(prim, axis_size):
+    """VmapRule for 'LpNorm' operation."""
+    axis = prim.axis
+    p = prim.p
+    keep_dims = prim.keep_dims
+    epsilon = prim.epsilon
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x_ndim = F.rank(x)
+        # LpNorm is a reduction class op, so just reuse the common function.
+        batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
+        lp_norm_op = math_ops.LpNorm(batch_axis, p, keep_dims, epsilon)
+        out = lp_norm_op(x)
+        out_dim = _get_reduce_out_dim(keep_dims, x_dim, x_ndim, batch_axis)
+        return out, out_dim
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Renorm)
+def get_renorm_rule(prim, axis_size):
+    """VmapRule for Renorm"""
+    pnorm = prim.p
+    axis = prim.dim
+    maxnorm = prim.maxnorm
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+
+        x, batch_dim = x_bdim
+        batch_dim = batch_dim if batch_dim >= 0 else batch_dim + F.rank(x)
+        src_dim = batch_dim
+        origin_axis = axis if axis >= 0 else axis + F.rank(x) - 1
+        if batch_dim <= origin_axis:
+            actual_axis = origin_axis + 1
+            des_dim = actual_axis - 1
+            x = mnp.moveaxis(x, src_dim, des_dim)
+            from_shape = F.shape(x)
+            to_shape = from_shape[:actual_axis - 1] + \
+                       (from_shape[actual_axis - 1] * from_shape[actual_axis],) + from_shape[actual_axis + 1:]
+        else:
+            actual_axis = origin_axis
+            des_dim = actual_axis + 1
+            x = mnp.moveaxis(x, src_dim, des_dim)
+            from_shape = F.shape(x)
+            to_shape = from_shape[:actual_axis] + \
+                       (from_shape[actual_axis] * from_shape[actual_axis + 1],) + from_shape[actual_axis + 2:]
+        x = F.reshape(x, to_shape)
+        op = P.Renorm(int(pnorm), origin_axis, maxnorm)
+        out = op(x)
+        out = F.reshape(out, from_shape)
+        out = mnp.moveaxis(out, des_dim, src_dim)
+        return (out, batch_dim)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.LinSpace)
+def get_linspace_rule(prim, axis_size):
+    """VmapRule for `LinSpace` operation."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_linspace = P.LinSpace()
+    batch_linspace.add_prim_attr('batch_rank', batch_rank)
+    prim_name = batch_linspace.name
+
+    def vmap_rule(start_bdim, stop_bdim, num_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, start_bdim, stop_bdim, num_bdim)
+        if is_all_none:
+            return result
+
+        start, start_dim = start_bdim
+        stop, stop_dim = stop_bdim
+        num, num_dim = num_bdim
+
+        if num_dim is not None:
+            _raise_value_error("The source axis of `num` in `{}` must be None, "
+                               "but got {}.".format(prim_name, num_dim))
+
+        out_dim = start_dim
+        if start_dim != stop_dim:
+            if start_dim is None:
+                start = _bdim_at_any(start, start_dim, stop_dim, axis_size)
+                out_dim = stop_dim
+            else:
+                stop = _bdim_at_any(stop, stop_dim, start_dim, axis_size)
+
+        result = batch_linspace(start, stop, num)
+        return result, out_dim
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(math_ops.MatrixDeterminant)
+def get_matrix_determinant_vmap_rule(prim, axis_size):
+    """VmapRule for `MatrixDeterminant` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x_ndim = F.rank(x)
+        if x_ndim - 2 <= x_dim:
+            x = _bdim_at_front(x, x_dim, axis_size)
+            out = prim(x)
+            return out, 0
+        out = prim(x)
+        return out, x_dim
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(math_ops.LogMatrixDeterminant)
+def get_log_matrix_determinant_vmap_rule(prim, axis_size):
+    """VmapRule for `LogMatrixDeterminant` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x_ndim = F.rank(x)
+        if x_ndim - 2 <= x_dim:
+            x = _bdim_at_front(x, x_dim, axis_size)
+            sign, determinant = prim(x)
+            return (sign, 0), (determinant, 0)
+        sign, determinant = prim(x)
+        return (sign, x_dim), (determinant, x_dim)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Cummax)
+@vmap_rules_getters.register(_inner_ops.Cummin)
+def get_cum_min_max_vmap_rule(prim, axis_size):
+    """VmapRule for `Cummax` and `Cummin` operation."""
+
+    cum_fun_map = {
+        "Cummin": _inner_ops.Cummin,
+        "Cummax": P.Cummax,
+    }
+    axis = prim.axis
+    prim_name = prim.name
+    prim_class = cum_fun_map.get(prim_name)
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        old_x_ndim = F.rank(x) - 1
+        old_axis = axis if axis >= 0 else axis + old_x_ndim
+        new_axis = old_axis if old_axis < x_dim else old_axis + 1
+        value, index = prim_class(new_axis)(x)
+        return (value, x_dim), (index, x_dim)
+
+    return vmap_rule
+
 
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignAdd)(get_assign_vmap_rule)
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignSub)(get_assign_vmap_rule)
