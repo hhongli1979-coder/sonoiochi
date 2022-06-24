@@ -30,22 +30,8 @@ batch_to_space_nd_v2_op_info = TBERegOp("BatchToSpaceNDV2") \
     .input(1, "block_shape", False, "required", "all", "optional") \
     .input(2, "crops", False, "required", "all", "optional") \
     .output(0, "y", False, "required", "all", reshape_type="NHC") \
-    .dtype_format(DataType.F16_5HD, DataType.I32_Default, DataType.I32_Default, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD, DataType.I32_Default, DataType.I32_Default, DataType.F32_5HD) \
-    .dtype_format(DataType.I8_5HD, DataType.I32_Default, DataType.I32_Default, DataType.I8_5HD) \
-    .dtype_format(DataType.I16_5HD, DataType.I32_Default, DataType.I32_Default, DataType.I16_5HD) \
-    .dtype_format(DataType.I32_5HD, DataType.I32_Default, DataType.I32_Default, DataType.I32_5HD) \
-    .dtype_format(DataType.U8_5HD, DataType.I32_Default, DataType.I32_Default, DataType.U8_5HD) \
-    .dtype_format(DataType.U16_5HD, DataType.I32_Default, DataType.I32_Default, DataType.U16_5HD) \
-    .dtype_format(DataType.U32_5HD, DataType.I32_Default, DataType.I32_Default, DataType.U32_5HD) \
-    .dtype_format(DataType.F16_5HD, DataType.I64_Default, DataType.I64_Default, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD, DataType.I64_Default, DataType.I64_Default, DataType.F32_5HD) \
-    .dtype_format(DataType.I8_5HD, DataType.I64_Default, DataType.I64_Default, DataType.I8_5HD) \
-    .dtype_format(DataType.I16_5HD, DataType.I64_Default, DataType.I64_Default, DataType.I16_5HD) \
-    .dtype_format(DataType.I32_5HD, DataType.I64_Default, DataType.I64_Default, DataType.I32_5HD) \
-    .dtype_format(DataType.U8_5HD, DataType.I64_Default, DataType.I64_Default, DataType.U8_5HD) \
-    .dtype_format(DataType.U16_5HD, DataType.I64_Default, DataType.I64_Default, DataType.U16_5HD) \
-    .dtype_format(DataType.U32_5HD, DataType.I64_Default, DataType.I64_Default, DataType.U32_5HD) \
+    .is_dynamic_format(True) \
+    .dtype_format(DataType.None_None, DataType.None_None, DataType.None_None, DataType.None_None) \
     .get_op_info()
 
 
