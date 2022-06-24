@@ -71,7 +71,7 @@ def test_tensor_size():
 
 
 def test_tensor_itemsize():
-    arr = np.ones((1, 2, 3))
+    arr = np.ones((1, 2, 3), np.int32)
     b = ms.Tensor(arr)
     assert arr.itemsize == b.itemsize
 
@@ -83,7 +83,7 @@ def test_tensor_strides():
 
 
 def test_tensor_nbytes():
-    arr = np.ones((3, 4, 5, 6))
+    arr = np.ones((3, 4, 5, 6), np.int32)
     b = ms.Tensor(arr)
     assert arr.nbytes == b.nbytes
 

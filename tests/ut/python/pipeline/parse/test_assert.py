@@ -15,6 +15,7 @@
 """ test_assert """
 import pytest
 from mindspore import nn, context, Tensor
+import mindspore
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -168,7 +169,7 @@ def test_assert8():
             return x
 
     net = Net()
-    a = Tensor(1)
+    a = Tensor(1, dtype=mindspore.int32)
     with pytest.raises(RuntimeError) as excinfo:
         net(a)
     assert "Currently only supports raise in constant scenarios." in str(excinfo.value)

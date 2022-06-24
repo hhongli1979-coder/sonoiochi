@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test dtype and shape as attr"""
+import mindspore
 import numpy as np
 
 import mindspore.nn as nn
@@ -43,13 +44,13 @@ def test_kw_nested():
     out_net = NetOut(in_net)
     x = Tensor(np.ones([3, 4, 5], np.float32))
     y = Tensor(np.zeros([3, 4, 5], np.int32))
-    z = Tensor(np.ones([3, 4, 5], np.float64))
+    z = Tensor(np.ones([3, 4, 5], mstype.float64))
     context.set_context(mode=context.PYNATIVE_MODE)
 
     ret = out_net(x, y, z)
     assert ret.dtype == mstype.float64
     assert ret.shape == (3, 4, 5)
-    assert (ret.asnumpy() == np.ones([3, 4, 5], np.float64) * 5).all()
+    assert (ret.asnumpy() == np.ones([3, 4, 5], mstype.float64) * 5).all()
 
 
 def test_kw_grad():
