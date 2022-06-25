@@ -29,8 +29,8 @@ constexpr size_t kInputNum = 5;
 constexpr size_t kOutputNum = 5;
 constexpr size_t logits_dense_shape = 0;
 constexpr size_t logits_batch_pointers = 1;
-constexpr size_t logits_row_pointers = 2;
-constexpr size_t logits_col_indices = 3;
+constexpr size_t logits_col_indices = 2;
+constexpr size_t logits_row_pointers = 3;
 constexpr size_t logits_values = 4;
 constexpr char kKernelName[] = "sparse_matrix_softmax";
 }    //namespace
@@ -107,7 +107,7 @@ size_t MAX=input_logits_values[0];
 int row_index = input_logits_dense_shape[0];
 int start=0;
 for (int i=1;i<=row_index;i++){
-  int single_index=input_logits_col_indices[i]-input_logits_col_indices[i-1];
+  int single_index=(input_logits_col_indices[i]-input_logits_col_indices[i-1]);
   for(int k=0;k<single_index;k++){
     if(input_logits_values[k+start]>MAX)
     MAX=input_logits_values[k+start];
@@ -115,16 +115,15 @@ for (int i=1;i<=row_index;i++){
   for(int k=0;k<single_index;k++){
      total = total+exp(input_logits_values[k+start]-MAX);
 }
-//  for(int k=0;k<single_index;k++){
-//     output_logits_values[k+start] = single_index;
-//}
+  for(int k=0;k<single_index;k++){
+     output_logits_values[k+start] = single_index;
+}
   start=start+single_index;
   MAX=input_logits_values[start];
   total=0;
-  for(int k=0;k<2;k++){
-     output_logits_values[k] = single_index;
+
 }
-}
+
 
 }
 
