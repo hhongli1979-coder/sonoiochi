@@ -79,6 +79,7 @@ bool get_all_files(const std::string &dir_in, std::vector<std::string> *files) {
 int endsWith(const string s, const string sub) { return s.rfind(sub) == (s.length() - sub.length()) ? 1 : 0; }
 
 bool MindIRLoader::ParseModelProto(mind_ir::ModelProto *model, const std::string &path) {
+  MS_LOG(ERROR) << (dec_key_ != nullptr);
   if (dec_key_ != nullptr) {
     size_t plain_len;
     auto plain_data = Decrypt(&plain_len, path, dec_key_, key_len_, dec_mode_);
