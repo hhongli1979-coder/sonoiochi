@@ -116,7 +116,7 @@ for (int i=1;i<=row_index;i++){
      total = total+exp(input_logits_values[k+start]-MAX);
 }
   for(int k=0;k<single_index;k++){
-     output_logits_values[k+start] = single_index;
+     output_logits_values[k+start] = exp(input_logits_values[k+start]-MAX)/total;
 }
   start=start+single_index;
   MAX=input_logits_values[start];
