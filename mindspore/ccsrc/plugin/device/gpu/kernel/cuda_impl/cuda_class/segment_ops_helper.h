@@ -88,7 +88,7 @@ namespace mindspore
         }
         input_size_list_[0] *= sizeof(T);
         input_size_list_[1] *= sizeof(S);
-        work_size_list_.emplace_back((outer_size_ + 1) * sizeof(S));
+        work_size_list_.emplace_back((outer_size_ + 1) * sizeof(size_t));
         return 0;
       }
 
@@ -101,7 +101,7 @@ namespace mindspore
         }
         T *input_addr;
         S *seg_id_addr;
-        S *seg_pos_addr;
+        size_t *seg_pos_addr;
         T *output_addr;
         int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_addr);
         if (flag != 0)
@@ -113,7 +113,7 @@ namespace mindspore
         {
           return flag;
         }
-        flag = GetDeviceAddress<S>(work_ptrs, 0, kernel_name_, &seg_pos_addr);
+        flag = GetDeviceAddress<size_t>(work_ptrs, 0, kernel_name_, &seg_pos_addr);
         if (flag != 0)
         {
           return flag;
