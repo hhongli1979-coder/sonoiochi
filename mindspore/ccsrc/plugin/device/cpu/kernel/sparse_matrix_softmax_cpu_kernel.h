@@ -48,7 +48,7 @@ private:
  TypeId dtype_{kTypeUnknown};
 //
  template <typename T>
-  void LaunchKernel(T *input_logits_values,T *output_logits_values,size_t length);
+  void LaunchKernel(T *input_logits_values,T *output_logits_values,int *input_logits_col_indices,int *input_logits_dense_shape);
 
 };
 }    // namespace kernel
