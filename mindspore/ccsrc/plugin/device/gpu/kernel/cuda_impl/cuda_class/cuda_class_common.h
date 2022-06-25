@@ -64,7 +64,33 @@ int CalShapesSizeInBytes(const std::vector<std::vector<int64_t>> &shapes, const 
   }
   return return_flag;
 }
-
+static int CalShapesNum(const std::vector<std::vector<int64_t>> &shapes, const size_t shape_num, const std::string kernel_name,
+                 const std::string param_name, std::vector<size_t> *shapes_size) {
+  if (shape_num != shapes.size()) {
+    MS_LOG(ERROR) << "For '" << kernel_name << "', the number of " << param_name << "should be equal to " << shape_num
+                  << ", but got " << shapes.size();
+    return -1;
+  }
+  int return_flag = 0;
+  for (size_t idx = 0; idx < shape_num; ++idx) {
+    size_t cur_size = 1;
+    if (shapes[idx].size() == 0) {
+      MS_LOG(WARNING) << "For '" << kernel_name << "', the shapes[" << idx << "] is ( )";
+      shapes_size->emplace_back(cur_size);
+      continue;
+    }
+    for (const auto &val : shapes[idx]) {
+      cur_size *= val;
+    }
+    if (cur_size == 0) {
+      MS_LOG(WARNING) << "For '" << kernel_name << "', got shapes[" << idx << "] is "
+                      << ConvertVectorToString(shapes[idx]);
+      return_flag = 1;
+    }
+    shapes_size->emplace_back(cur_size);
+  }
+  return return_flag;
+}
 template <typename T>
 inline int GetDeviceAddress(const std::vector<void *> &addr_list, const size_t index, const std::string kernel_name,
                             T **out_ptr) {

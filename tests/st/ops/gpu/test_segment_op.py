@@ -79,12 +79,11 @@ def test_segment_max_fp():
     expect = np.array([2, 3, 4]).astype(np.int32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
-
+  
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
 
-test_segment_max_fp()
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -103,7 +102,6 @@ def test_segment_min_fp():
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
     
-test_segment_min_fp()
 
 
 @pytest.mark.level0
@@ -112,17 +110,13 @@ test_segment_min_fp()
 def test_segment_sum_fp():
 
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    input_x = Tensor([1, 2, 3, 4], mstype.int32)
+    input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
     net =Segment_sum_net()
-    expect = np.array([3, 3, 4]).astype(np.int32)
+    expect = np.array([3, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
-
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
-    output_py = net(input_x, segment_ids).asnumpy()
-    np.testing.assert_almost_equal(output_py, expect)
-#test_segment_sum_fp()
+test_segment_sum_fp()
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
