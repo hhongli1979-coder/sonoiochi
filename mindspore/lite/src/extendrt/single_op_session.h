@@ -38,6 +38,16 @@ class SingleOpInferSession : public InferSession {
   tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
 
  private:
+  void AssignKernelGraphAddress(KernelGraphPtr kernel_graph);
+  void AssignValueNodeAddress(KernelGraphPtr kernel_graph);
+  void AssignInputNodeAddress(KernelGraphPtr kernel_graph);
+  void AssignKernelOutputAddress(KernelGraphPtr kernel_graph);
+  device::DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                               TypeId type_id) const;
+  void CopyInputs(const std::vector<tensor::TensorPtr> inputs);
+  void CopyOutputs(std::vector<tensor::TensorPtr> *outputs);
+
+ private:
   session::SessionPtr session_basic_;
   KernelGraphPtr kernel_graph_;
   std::vector<tensor::TensorPtr> inputs_;
@@ -46,6 +56,6 @@ class SingleOpInferSession : public InferSession {
   std::vector<std::string> output_names_;
 };
 
-}
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_EXTENDRT_SINGLE_OP_SESSION_H_

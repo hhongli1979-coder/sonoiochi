@@ -34,6 +34,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/infer_session.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/single_op_session.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/infer_device_address.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_build_utils.cc
             )
 

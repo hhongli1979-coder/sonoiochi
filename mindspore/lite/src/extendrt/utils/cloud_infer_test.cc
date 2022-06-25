@@ -47,7 +47,7 @@ int main(int argc, const char **argv) {
             int *int_data = static_cast<int *>(input_data);
             // only test int32 data type
             for ( int i = 0; i < input.ElementNum(); i++ ) {
-                int_data[i] = 4;
+                int_data[i] = 3;
             } 
         }
     }
@@ -56,6 +56,14 @@ int main(int argc, const char **argv) {
     if (ret != mindspore::kSuccess) {
         std::cout << "Preict failed with ret " << ret << std::endl;
         return -1;
+    }
+
+    for (auto output : outputs) {
+        auto z = static_cast<bool *>(output.MutableData());
+        for (int i = 0; i < 7; i++) {
+            std::cout << z[i] << " ";
+        }
+        std::cout << std::endl;
     }
 
     std::cout << "hello  cloud inference!" << std::endl;
