@@ -56,6 +56,7 @@ def test_celu_op(data_type):
     output = celu(x)
     print(output)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=error)
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training

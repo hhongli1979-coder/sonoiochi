@@ -27,11 +27,14 @@ from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_u
 
 @vmap_rules_getters.register(P.ApplyProximalAdagrad)
 def get_apply_proximal_adagrad_rule(prim, axis_size):
-    if isinstance(prim, str):
-        prim_name = prim
-        prim = Primitive(prim)
+    """VmapRule for `ApplyProximalAdagrad` operation."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
     else:
-        prim_name = prim.name
+        batch_rank = 1
+
+    prim.add_prim_attr('batch_rank', batch_rank)
+    prim_name = prim.name
 
     def vmap_rule(var_bdim, accum_bdim, lr_bdim, l1_bdim, l2_bdim, grad_bdim, u_monad):
         var, var_dim = var_bdim
@@ -46,19 +49,20 @@ def get_apply_proximal_adagrad_rule(prim, axis_size):
                 ValueError("The source axis of `var` is None, but the source "
                            "axis of `accum/lr/l1/l2/grad` is not None. The execution order of "
                            "operator `{}` cannot be guaranteed.".format(prim_name))
-            out = prim(var, accum, lr, l1, l2, grad, u_monad)
-            return (out, None)
-        elif var_dim != 0 or accum_dim != var_dim:
-            ValueError("For `{}`, the source axis of `var` must be equal to `accum`, and not equal to 0, but got the source "
-                       "axis of `var`: {}, `accum`: {}.".format(prim_name, var_dim, accum_dim))
+            var, accum = prim(var, accum, lr, l1, l2, grad, u_monad)
+            return (var, None), (accum, None)
+
+        if var_dim != 0 or accum_dim != var_dim:
+            raise ValueError("For `{}`, the source axis of `var` must be equal to `accum`, and not equal to 0, "
+                             "but got the source axis of `var`: {}, `accum`: {}.".format(prim_name, var_dim, accum_dim))
 
         lr = _bdim_at_front(lr, lr_dim, axis_size)
         l1 = _bdim_at_front(l1, l1_dim, axis_size)
         l2 = _bdim_at_front(l2, l2_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
-        out = prim(var, accum, lr, l1, l2, grad, u_monad)
-        return (out, 0)
+        var, accum = prim(var, accum, lr, l1, l2, grad, u_monad)
+        return (var, 0), (accum, 0)
 
     return vmap_rule
 
@@ -107,24 +111,28 @@ def get_bias_add_vmap_rule(prim, axis_size):
                                  "but got date format: {}, got bias_channel: {}, "
                                  "x_channel: {}.".format(data_format, bias_channel, x_channel))
             if bias_dim is None:
-                bias_broadcast_shape = (1,) * (x_rank - bias_rank) + (bias_channel,)
+                bias_broadcast_shape = (
+                    1,) * (x_rank - bias_rank) + (bias_channel,)
             else:
-                bias_broadcast_shape = (bias_batch,) + (1,) * (x_rank - bias_rank) + (bias_channel,)
+                bias_broadcast_shape = (
+                    bias_batch,) + (1,) * (x_rank - bias_rank) + (bias_channel,)
         else:
             # In the 'NCHW' or 'NCDHW' data format ('BNC**' actually), the third dimension is channel axis.
             x_channel = x_shape[2]
             if x_channel != bias_channel:
                 raise ValueError("For 'BiadAdd, bias_channel must be equal to x_channel, but got date format: "
-                                 "{}, got bias_channel: {}, x_channel: {}."\
+                                 "{}, got bias_channel: {}, x_channel: {}."
                                  .format(data_format, bias_channel, x_channel))
             bias_broadcast_shape = (bias_batch, 1, bias_channel)
             if x_rank == x_min_rank:
                 return bias_broadcast_shape
-            bias_broadcast_shape = bias_broadcast_shape + (1,) * (x_rank - x_min_rank)
+            bias_broadcast_shape = bias_broadcast_shape + \
+                (1,) * (x_rank - x_min_rank)
         return bias_broadcast_shape
 
     def vmap_rule(input_bdim, bias_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, input_bdim, bias_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            prim, input_bdim, bias_bdim)
         if is_all_none:
             return result
 
@@ -135,7 +143,8 @@ def get_bias_add_vmap_rule(prim, axis_size):
             bias = _bdim_at_front(bias, bias_dim, axis_size)
         x_shape = F.shape(input_x)
         bias_shape = F.shape(bias)
-        bias_broadcast_shape = _get_bias_broadcast_shape(x_shape, bias_shape, bias_dim, data_format)
+        bias_broadcast_shape = _get_bias_broadcast_shape(
+            x_shape, bias_shape, bias_dim, data_format)
         bias = F.reshape(bias, bias_broadcast_shape)
         out = add_op(input_x, bias)
         return (out, 0)
@@ -234,7 +243,8 @@ def get_kl_div_loss_vmap_rule(prim, axis_size):
         factor_op = P.Div()
 
     def vmap_rule(x_bdim, target_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, x_bdim, target_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            prim, x_bdim, target_bdim)
         if is_all_none:
             return result
 
@@ -277,15 +287,22 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Elu)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.ReLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.ReLU6)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.SeLU)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.HSigmoid)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.Softplus)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.Softsign)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.SoftShrink)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.HSigmoid)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.Softplus)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.Softsign)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.SoftShrink)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.HShrink)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.GeLU)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.FastGeLU)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.FastGeLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.HSwish)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Tanh)(get_unop_vmap_rule)
 # UnaryGrad vmap
-get_unary_grad_vmap_rule = vmap_rules_getters.register(G.TanhGrad)(get_unary_grad_vmap_rule)
-get_unary_grad_vmap_rule = vmap_rules_getters.register(G.SoftplusGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(
+    G.TanhGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(
+    G.SoftplusGrad)(get_unary_grad_vmap_rule)
