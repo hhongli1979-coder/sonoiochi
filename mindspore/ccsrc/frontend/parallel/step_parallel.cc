@@ -3153,7 +3153,6 @@ static void PipelinePreProcess(const FuncGraphPtr &root, const FuncGraphManagerP
     HandleMicroBatch(all_nodes, manager);
     ParameterStartNode(all_nodes, manager);
     LastStageEndNode(all_nodes, manager, root);
-    GenMaskFusion(root);
   }
 }
 

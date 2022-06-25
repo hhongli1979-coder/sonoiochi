@@ -28,7 +28,8 @@
 
 namespace mindspore {
 namespace parallel {
-constexpr char HCCL_WORLD_GROUP[] = "hccl_world_group";
+// constexpr char HCCL_WORLD_GROUP[] = "hccl_world_group";
+const std::string HCCL_WORLD_GROUP = std::getenv("LOCAL_GROUP") ? std::getenv("LOCAL_GROUP") : "hccl_world_group";
 constexpr char NCCL_WORLD_GROUP[] = "nccl_world_group";
 constexpr char UNDEFINED_WORLD_GROUP[] = "undefined_world_group";
 
