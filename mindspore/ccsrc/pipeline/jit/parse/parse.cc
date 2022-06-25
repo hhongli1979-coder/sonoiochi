@@ -371,32 +371,6 @@ bool CheckMiddleGraphOutputContainScalar(
 
   return std::all_of(contains_scalar.cbegin(), contains_scalar.cend(), [](bool is_scalar) { return is_scalar; });
 }
-
-bool CheckMiddleGraphOutputPyInterpret(
-  const std::vector<std::pair<FunctionBlockPtr, FunctionBlockPtr>> &parallel_call_vec) {
-  bool contain_py_interpret = false;
-  for (auto &call_graphs_pair : parallel_call_vec) {
-    MS_EXCEPTION_IF_NULL(call_graphs_pair.second);
-    auto middle_call_graph = call_graphs_pair.second->func_graph();
-    constexpr auto recur_2 = 2;
-    const auto &middle_graph_output_pair = GetRealOutputNodes(middle_call_graph);
-    const auto middle_graph_output_cnode = middle_graph_output_pair.first;
-    auto middle_graph_output_cnode_size = middle_graph_output_cnode->inputs().size();
-    if (middle_graph_output_cnode_size <= 1) {
-      MS_LOG(DEBUG) << "CNode's inputs size should exceed 1, " << middle_graph_output_cnode->DebugString(recur_2);
-      return false;
-    }
-
-    contain_py_interpret |=
-      std::any_of(middle_graph_output_cnode->inputs().cbegin() + 1, middle_graph_output_cnode->inputs().cend(),
-                  [](const AnfNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimPyInterpret); });
-    if (contain_py_interpret) {
-      return true;
-    }
-  }
-
-  return false;
-}
 }  // namespace
 
 // Transform tail call to parallel call.
@@ -406,13 +380,6 @@ void Parser::TransformParallelCall() {
     bool all_middle_graphs_output_scalar = CheckMiddleGraphOutputContainScalar(parallel_call_vec);
     if (all_middle_graphs_output_scalar) {
       MS_LOG(DEBUG) << "All middle func graph's output contain const scalar, cannot transform to Parallel_If.";
-      continue;
-    }
-    // After Join, Value in Abstract of PyInterpret CNode will be kAnyValue, it cannot be PyInterpreted again, so
-    // ignore the transformation.
-    bool is_middle_graphs_output_py_interpret = CheckMiddleGraphOutputPyInterpret(parallel_call_vec);
-    if (is_middle_graphs_output_py_interpret) {
-      MS_LOG(DEBUG) << "Middle func graph's output contain PyInterpret CNode, cannot transform to Parallel_If.";
       continue;
     }
     for (auto &call_graphs_pair : parallel_call_vec) {
