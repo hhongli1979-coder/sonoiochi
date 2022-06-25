@@ -1776,9 +1776,6 @@ class InplaceAdd(PrimitiveWithInfer):
     Refer to :func:`mindspore.ops.inplace_add` for more detail.
 
     Examples:
-        >>> import numpy as np
-        >>> import mindspore
-        >>> from mindspore import Tensor, ops
         >>> indices = (0, 1)
         >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
         >>> input_v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
@@ -2944,7 +2941,7 @@ class MulNoNan(_MathBinaryOp):
 
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
         TypeError: If neither `x` nor `y` is a bool Tensor.
