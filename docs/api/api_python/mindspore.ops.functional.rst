@@ -248,8 +248,8 @@ Reduction算子
      - Refer to :class:`mindspore.ops.IsInstance`.
    * - mindspore.ops.issubclass\_
      - Refer to :class:`mindspore.ops.IsSubClass`.
-   * - mindspore.ops.not_equal
-     - `not_equal` will be deprecated in the future. Please use `mindspore.ops.ne` instead.
+   * - mindspore.ops.ne
+     - Refer to :class:`mindspore.ops.ne`.
    * - mindspore.ops.tensor_ge
      - `tensor_ge` will be deprecated in the future. Please use `mindspore.ops.ge` instead.
    * - mindspore.ops.tensor_gt
@@ -381,8 +381,11 @@ Array操作
      - Refer to :class:`mindspore.ops.StridedSlice`.
    * - mindspore.ops.tensor_scatter_update
      - Refer to :class:`mindspore.ops.TensorScatterUpdate`.
-   * - mindspore.ops.tensor_slice
-     - `tensor_slice` will be deprecated in the future. Please use `mindspore.ops.slice` instead.
+   * - mindspore.ops.slice
+     - Refer to :class:`mindspore.ops.slice`.
+   * - mindspore.ops.dyn_shape
+     - Refer to :class:`mindspore.ops.dyn_shape`.
+
 
 类型转换
 ^^^^^^^^^^^^^^^^
