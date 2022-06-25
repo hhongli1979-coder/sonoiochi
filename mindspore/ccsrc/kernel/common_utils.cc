@@ -680,6 +680,34 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   return axis_list;
 }
 
+std::vector<int64_t> GetReduceAxisFromInputTensor(const CNodePtr &cnode) {
+  if (common::AnfAlgo::GetInputTensorNum(cnode) != 2 || common::AnfAlgo::GetOutputTensorNum(cnode) != 1) {
+    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not tow input or single output."
+                      << trace::DumpSourceLines(cnode);
+  }
+  auto node = cnode->input(kIndex2);
+  MS_EXCEPTION_IF_NULL(node);
+  auto tensor = GetValueNode<tensor::TensorPtr>(node);
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->data().const_data() == nullptr) {
+    MS_LOG(EXCEPTION) << "The second input tensor (axes) data is not const. " << tensor->ToString();
+  }
+  std::vector<int64_t> axis_list;
+  auto *data = tensor->data_c();
+  auto *int32_data = reinterpret_cast<int32_t *>(data);
+  auto *int64_data = reinterpret_cast<int64_t *>(data);
+  for (size_t i = 0; i < tensor->DataSize(); i++) {
+    if (tensor->data_type() == TypeId::kNumberTypeInt32) {
+      axis_list.push_back(int32_data[i]);
+    } else if (tensor->data_type() == TypeId::kNumberTypeInt64) {
+      axis_list.push_back(int64_data[i]);
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported tensor data type, " << tensor->ToString();
+    }
+  }
+  return axis_list;
+}
+
 void FillEmptyDims(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
                    std::vector<int64_t> *stride, ShapeVector *input_shape) {
   std::vector<int64_t> &_begin = *begin;
