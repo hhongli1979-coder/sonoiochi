@@ -18,7 +18,6 @@
 #include <string>
 #include <vector>
 #include "include/common/utils/utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/common_utils.h"
 #include "kernel/common_utils.h"
@@ -31,6 +30,11 @@ constexpr size_t kChannelN = 0;
 constexpr size_t kChannelC = 1;
 constexpr size_t kReduceNZMinDim = 3;
 
+TbeKernelReduceSelecter::TbeKernelReduceSelecter(CNodePtr cnode_ptr) : cnode_ptr_(std::move(cnode_ptr)) {
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
+  is_two_input_ = (input_num == kSizeTwo);
+}
+
 bool TbeKernelReduceSelecter::GetShapeInfo(SupportFormat *support_format) {
   MS_EXCEPTION_IF_NULL(support_format);
   input_shape_.clear();
@@ -38,8 +42,8 @@ bool TbeKernelReduceSelecter::GetShapeInfo(SupportFormat *support_format) {
   axis_.clear();
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
   auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode_ptr_);
-  if (input_num != 1 || output_num != 1) {
-    MS_LOG(EXCEPTION) << "Reduce operator only support one input/output, input num: " << input_num
+  if ((input_num != kSizeOne && input_num != kSizeTwo) || output_num != kSizeOne) {
+    MS_LOG(EXCEPTION) << "Reduce operator only support one or two input and one output, input num: " << input_num
                       << ", output num: " << output_num;
   }
   // get input/output shape
@@ -49,8 +53,13 @@ bool TbeKernelReduceSelecter::GetShapeInfo(SupportFormat *support_format) {
   PadScalarShape(&output_shape_);
   // get keep dim attr
   GetReduceAttrKeepDim();
-  // get axis attr
-  axis_ = GetReduceAttrAxis(cnode_ptr_);
+  if (is_two_input_) {
+    // get axes from second input
+    axis_ = GetReduceAxisFromInputTensor(cnode_ptr_);
+  } else {
+    // get axis attr
+    axis_ = GetReduceAttrAxis(cnode_ptr_);
+  }
   AssignSupportFormat(kOpFormat_DEFAULT, support_format);
   return true;
 }
@@ -148,6 +157,10 @@ void TbeKernelReduceSelecter::AssignSupportFormat(const std::string &support_for
   SupportFormatItem input_support_format;
   SupportFormatItem output_support_format;
   (void)input_support_format.emplace_back(support_format_str);
+  if (is_two_input_) {
+    // the second input (axes) format is DefaultFormat
+    (void)input_support_format.emplace_back(kOpFormat_DEFAULT);
+  }
   (void)output_support_format.emplace_back(support_format_str);
   (void)support_format->input_format.emplace_back(input_support_format);
   (void)support_format->output_format.emplace_back(output_support_format);

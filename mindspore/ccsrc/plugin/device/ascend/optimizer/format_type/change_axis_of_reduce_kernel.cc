@@ -126,6 +126,9 @@ const AnfNodePtr ChangeAxisOfReduceKernel::Process(const FuncGraphPtr &, const A
   if (AnfAlgo::GetOpPattern(node) != kernel::kReducePattern) {
     return nullptr;
   }
+  if (common::AnfAlgo::GetCNodeName(node->cast<CNodePtr>()) == kReduceSumOpName) {
+    return nullptr;
+  }
   NormalizeReduceAttrAxis(node->cast<CNodePtr>());
   auto convert_map = kReduceConvertMap.find(AnfAlgo::GetInputFormat(node, 0));
   if (convert_map == kReduceConvertMap.end()) {

@@ -25,7 +25,7 @@ namespace mindspore {
 namespace kernel {
 class TbeKernelReduceSelecter {
  public:
-  explicit TbeKernelReduceSelecter(CNodePtr cnode_ptr) : cnode_ptr_(std::move(cnode_ptr)) {}
+  explicit TbeKernelReduceSelecter(CNodePtr cnode_ptr);
   ~TbeKernelReduceSelecter() = default;
   bool GetShapeInfo(SupportFormat *support_format);
   bool IsReduceSupport5HD(SupportFormat *support_format) const;
@@ -46,6 +46,7 @@ class TbeKernelReduceSelecter {
   ShapeVector output_shape_{};
   std::vector<int64_t> axis_{};
   bool keep_dims_ = false;
+  bool is_two_input_ = false;  // input names: input_x, axes
 };
 }  // namespace kernel
 }  // namespace mindspore

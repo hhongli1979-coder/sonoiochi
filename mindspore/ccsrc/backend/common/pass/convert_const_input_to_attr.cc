@@ -53,6 +53,10 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
   if ((common::AnfAlgo::GetCNodeName(cnode) == kStridedSliceGradOpName) && (device == kAscendDevice)) {
     return nullptr;
   }
+  if ((common::AnfAlgo::GetCNodeName(cnode)) == kReduceSumOpName && (device == kAscendDevice)) {
+    // TBE reduce sum operator has two input, no need to convert the second input to axis attr.
+    return nullptr;
+  }
   if (common::AnfAlgo::IsDynamicShape(cnode)) {
     if (device == kGPUDevice) {
       if (DynamicShapeConstInputToAttrGPU.find(common::AnfAlgo::GetCNodeName(cnode)) ==
