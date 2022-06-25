@@ -234,6 +234,7 @@ Comparison operators
     mindspore.ops.maximum
     mindspore.ops.minimum
     mindspore.ops.same_type_shape
+    mindspore.ops.ne
 
 .. list-table::
    :widths: 50 50
@@ -355,6 +356,8 @@ Array Operation
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.gumbel_softmax
+    mindspore.ops.slice
+    mindspore.ops.dyn_shape
 
 .. list-table::
    :widths: 50 50

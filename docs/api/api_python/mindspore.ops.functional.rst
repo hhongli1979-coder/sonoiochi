@@ -235,6 +235,7 @@ Reduction算子
     mindspore.ops.maximum
     mindspore.ops.minimum
     mindspore.ops.same_type_shape
+    mindspore.ops.ne
 
 .. list-table::
    :widths: 50 50
@@ -356,6 +357,8 @@ Array操作
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.unique_with_pad
+    mindspore.ops.slice
+    mindspore.ops.dyn_shape
 
 .. list-table::
    :widths: 50 50
