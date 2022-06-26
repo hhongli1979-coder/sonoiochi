@@ -15,13 +15,9 @@
 
 """Defines sparse operators with functional form."""
 
-<<<<<<< HEAD
-from ..operations.sparse_ops import DenseToCSRSparseMatrix, CSRSparseMatrixToSparseTensor
-=======
 from mindspore import log as logger
 from mindspore.ops import operations as P
-from ..operations.sparse_ops import DenseToCSRSparseMatrix
->>>>>>> 354b4ac0f1... add python ops api
+from ..operations.sparse_ops import DenseToCSRSparseMatrix, CSRSparseMatrixToSparseTensor
 from ..operations.array_ops import GatherNd
 from ...common import CSRTensor, COOTensor, Tensor
 from ...common import dtype as mstype
@@ -113,7 +109,6 @@ def dense_to_sparse_csr(tensor):
     return CSRTensor(indptr, indices, values, tensor.shape)
 
 
-<<<<<<< HEAD
 def csr_to_coo(tensor):
     """
     Converts a CSRTensor to COOTensor.
