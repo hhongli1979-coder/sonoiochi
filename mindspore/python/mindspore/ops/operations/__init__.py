@@ -525,10 +525,10 @@ __all__ = [
     "LuSolve",
     "CholeskyInverse",
     "Cummax",
+    "Cross",
 ]
 
 __sponge__ = [
-    "Cross",
     "BondForce",
     "BondEnergy",
     "BondAtomEnergy",
