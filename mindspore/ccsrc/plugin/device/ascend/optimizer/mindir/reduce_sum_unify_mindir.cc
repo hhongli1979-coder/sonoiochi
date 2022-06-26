@@ -28,7 +28,6 @@
 #include "runtime/device/kernel_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -61,21 +60,15 @@ const AnfNodePtr ReduceSumUnifyMindIR::Process(const FuncGraphPtr &graph, const 
                                                const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
-  auto ms_context = MsContext::GetInstance();
-  std::vector<int64_t> axis_list;
   auto reduce_sum = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(reduce_sum);
   auto input_num = common::AnfAlgo::GetInputTensorNum(reduce_sum);
-  if (input_num == kReduceSumInputSizeWithoutAxis) {
-    // const axis input has been converted to attr
-    axis_list = kernel::GetReduceAttrAxis(reduce_sum);
-  } else if (input_num == kReduceSumInputTensorNum) {
-    axis_list = GetAxisList(reduce_sum->input(kReduceSumAxisInputIndex));
-  } else {
+  if (input_num != kReduceSumInputTensorNum) {
     MS_LOG(EXCEPTION) << "The input tensor size[" << input_num
                       << "] of node " + reduce_sum->DebugString() + " is greater than " << kReduceSumInputTensorNum
                       << trace::DumpSourceLines(node);
   }
+  auto axis_list = GetAxisList(reduce_sum->input(kReduceSumAxisInputIndex));
   auto input_x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(reduce_sum, kIndex0);
   if (!axis_list.empty()) {
     return reduce_sum;
@@ -89,12 +82,7 @@ const AnfNodePtr ReduceSumUnifyMindIR::Process(const FuncGraphPtr &graph, const 
   auto value_node = NewValueNode(axis_tuple);
   MS_EXCEPTION_IF_NULL(value_node);
   value_node->set_scope(reduce_sum->scope());
-  value_node->set_abstract(axis_tuple->ToAbstract());
-  if (input_num == kReduceSumInputSizeWithoutAxis) {
-    reduce_sum->add_input(value_node);
-  } else {
-    reduce_sum->set_input(kReduceSumAxisInputIndex, value_node);
-  }
+  reduce_sum->set_input(kReduceSumAxisInputIndex, value_node);
 
   return reduce_sum;
 }
