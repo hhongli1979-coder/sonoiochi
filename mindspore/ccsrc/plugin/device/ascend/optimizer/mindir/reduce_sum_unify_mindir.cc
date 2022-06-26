@@ -69,10 +69,12 @@ const AnfNodePtr ReduceSumUnifyMindIR::Process(const FuncGraphPtr &graph, const 
                       << trace::DumpSourceLines(node);
   }
   auto axis_list = GetAxisList(reduce_sum->input(kReduceSumAxisInputIndex));
+  MS_LOG(ERROR) << "get axis: " << axis_list;
   auto input_x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(reduce_sum, kIndex0);
   if (!axis_list.empty()) {
     return reduce_sum;
   }
+  MS_LOG(ERROR) << "get input_shape: " << input_x_shape;
   // reduce sum operator had a empty tuple axes input before, and need to add a equivalent axes_tuple input here.
   ValuePtrList list;
   for (size_t i = 0; i <= input_x_shape.size(); i++) {
