@@ -168,10 +168,10 @@ bool SparseConcatCpuKernelMod::LaunchKernel(const vector<kernel::AddressPtr> &in
 	}
       }
     }
-    if(((*axis_ptr) <= (shape_size * (-1)) || ((*axis_ptr) >= shape_size)) {
+    if(((*axis_ptr) < ((int64_t)shape_size * (-1)) || ((*axis_ptr) >= shape_size)) {
       MS_LOG(EXCEPTION) << "Input axis is error, axis is " << (*axis_ptr) <<
                         " but COO tensor shape dim size is " << shape_size <<
-			" axis value must be in range -" << (shape_size - 1) <<
+			" axis value must be in range -" << shape_size <<
 			" to " << (shape_size - 1) << ".";
     }
     input_axis = (*axis_ptr < 0) ? (*axis_ptr + shape_size) : (*axis_ptr);
