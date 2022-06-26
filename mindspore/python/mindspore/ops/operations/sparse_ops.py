@@ -381,52 +381,55 @@ class DenseToDenseSetOperation(Primitive):
         validator.check_value_type("validate_indices", validate_indices, [bool], self.name)
 
 class SparseConcat(Primitive):
-  """
-  concatenates the input SparseTensor(COO format) along the specified dimension.
+    """
+    concatenates the input SparseTensor(COO format) along the specified dimension. demo API now
 
-  Args:
-        expand_nonconcat_dim (bool): If true, allow the expansion in the non-concat dimensions. 
+    Args:
+        expand_nonconcat_dim (bool): If true, allow the expansion in the non-concat dimensions.
+        this args reserved, temporarily unavailable now. If you set True, not work now.
         Default: False.
 
-  Inputs:
-      - **axis** (Tensor/Scalar) - A 1-D Tensor or Scalar, decide the dimension to concatenation along. 
-      The value must be in rang [-rank, rank), where rank is the number of dimensions in each input 
-      SparseTensor. Support int32, int64.
-      - **sp_input** (COO Sparse Tensor) - the list of SparseTensor which need to concatenates.
-  
-  Outputs:
-    - **output** (COO sparse tensor) - the result of concatenates the input SparseTensor along the 
-    specified dimension.
+    Inputs:
+        - **axis** (Tensor/Scalar) - A 1-D Tensor or Scalar, decide the dimension to concatenation along.
+            The value must be in range [-rank, rank), where rank is the number of dimensions in each input
+            SparseTensor. Support int32, int64.
+        - **sp_input** (COO Sparse Tensor) - the list of SparseTensor which need to concatenates.
+            for COO Sparse Tensor input. indices dtype only support int32, values dtype support float32,
+            int8, int16, int32, int64, uint8, uint16, uint16, uint32, uint64
 
-  Raises:
-    TypeError: If each sp_inputs shape is not equal when expand_nonconcat_dim set false.
-    TypeError: If only one sparse tensor input.
+    Outputs:
+        - **output** (COO sparse tensor) - the result of concatenates the input SparseTensor along the
+            specified dimension.
 
-  Supported Platforms:
-        ``GPU`` ``CPU``
+    Raises:
+        TypeError: If each sp_inputs shape is not equal when expand_nonconcat_dim set false.
+        TypeError: If only one sparse tensor input.
 
-  Examples:
-      >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int32)
-      >>> values0 = Tensor([1, 2], dtype=mstype.int32)
-      >>> shape0 = (3, 4)
-      >>> input0 = COOTensor(indics0, values0, shape0)
-      >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int32)
-      >>> values1 = Tensor([3, 4], dtype=mstype.int32)
-      >>> shape1 = (3, 4)
-      >>> input1 = COOTensor(indics1, values1, shape1)
-      >>> sparse_concat = ops.SparseConcat()
-      >>> axis = 1
-      >>> out = sparse_concat(axis, (input0, input1))
-      >>> print(out)
-      shape = [3 4]
-      [0 1]: "1"
-      [0 4]: "3"
-      [1 2]: "4"
-      [1 5]: "2"
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int32)
+        >>> values0 = Tensor([1, 2], dtype=mstype.int32)
+        >>> shape0 = (3, 4)
+        >>> input0 = COOTensor(indics0, values0, shape0)
+        >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int32)
+        >>> values1 = Tensor([3, 4], dtype=mstype.int32)
+        >>> shape1 = (3, 4)
+        >>> input1 = COOTensor(indics1, values1, shape1)
+        >>> sparse_concat = ops.SparseConcat()
+        >>> axis = 1
+        >>> out = sparse_concat(axis, (input0, input1))
+        >>> print(out)
+        shape = [3 4]
+        [0 1]: "1"
+        [0 4]: "3"
+        [1 2]: "4"
+        [1 5]: "2"
     """
     @prim_attr_register
     def __init__(self, expand_nonconcat_dim=False):
         """Initialize SparseConcat."""
-        self.init_prim_io_names(inputs=['axis', 'sp_input'], outputs=['output'])
+        self.init_prim_io_names(inputs=['axis', 'sp_input_indices', 'sp_input_values', 'sp_input_shapes'], outputs=['output'])
         validator.check_value_type("expand_nonconcat_dim", expand_nonconcat_dim, [bool], self.name)
         

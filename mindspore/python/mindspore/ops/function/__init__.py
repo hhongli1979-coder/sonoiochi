@@ -228,6 +228,7 @@ from .linalg_func import (
 from .sparse_func import (
     dense_to_sparse_coo,
     dense_to_sparse_csr,
+    sparse_concat,
 )
 
 __all__ = []
