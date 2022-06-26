@@ -34,7 +34,9 @@ class MIND_API SparseConcat : public BaseOperator {
     InitIOName(
       {
         "axis",
-        "sp_input",
+        "sp_input_indices",
+        "sp_input_values",
+        "sp_input_shapes",
       },
       {"expand_nonconcat_dim"});
   }

@@ -54,8 +54,11 @@ class SparseMatirxAddCpuKernelMod : public NativeCpuKernelMod {
                     const std::vector<kernel::AddressPtr> &outputs);
   using SparseConcatFunc = std::function<bool(SparseConcatCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
 		                         const std::vector<kernel::AddressPtr>&, const std::vector<kernel::AddressPtr> &)>;
+  std::pair<bool, size_t> Match2OutputAttrFromNode(const KernelAttr &kernel_attr,
+                                                  const vector<KernelAttr> &kernel_attr_list)
   SparseConcatFunc kernel_func_;
   bool expand_nonconcat_dims_;
+  size_t input_num_;
   static std::vector<std::pair<KernelAttr, SparseConcatFunc>> func_list_;
 };
 }  // namespace kernel
