@@ -154,6 +154,12 @@ template CUDA_LIB_EXPORT void CalSegmentCombination<double, int32_t>(double *inp
                                                                      int32_t *seg_id_addr, size_t *seg_pos_ptr,
                                                                      const size_t inner_size, const size_t outer_size,
                                                                      uint32_t device_id, cudaStream_t cuda_stream);
+
+template CUDA_LIB_EXPORT void CalSegmentCombination<int32_t, int32_t>(int32_t *inp_ptr, int32_t *out_ptr,
+                                                                    int32_t *seg_id_addr, size_t *seg_pos_ptr,
+                                                                     const size_t inner_size, const size_t outer_size,
+                                                                     uint32_t device_id, cudaStream_t cuda_stream);
+                                                                   
 template CUDA_LIB_EXPORT void CalSegmentCombination<half, int64_t>(half *inp_ptr, half *out_ptr, int64_t *seg_id_addr,
                                                                    size_t *seg_pos_ptr, const size_t inner_size,
                                                                    const size_t outer_size, uint32_t device_id,
