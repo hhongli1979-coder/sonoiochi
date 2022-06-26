@@ -48,48 +48,73 @@ std::vector<TypePtr> SparseConcatInferType(const PrimitivePtr &primitive, const 
         "the sp_input must be a list or tuple of sparse tensor. but got: " 
         << input_args[1]->ToString() << ".";
     }
-    auto inputs_elements = input_args[1]->isa<abstract::AbstractTuple>() ?
-                           input_args[1]->cast<abstract::AbstractTuplePtr>()->elements():
-                           input_args[1]->cast<abstract::AbstractListPtr>()->elements();
+    auto inputs_indices = input_args[1]->isa<abstract::AbstractTuple>() ?
+                          input_args[1]->cast<abstract::AbstractTuplePtr>()->elements():
+                          input_args[1]->cast<abstract::AbstractListPtr>()->elements();
+
+    if(!input_args[2]->isa<abstract::AbstractTuple>() &&
+       !input_args[2]->isa<abstract::AbstractList>()) {
+      MS_EXCEPTION(mindspore::ValueError) << "For " << prim_name <<
+        "the sp_input must be a list or tuple of sparse tensor. but got: "
+        << input_args[2]->ToString() << ".";
+    }
+    auto inputs_values = input_args[2]->isa<abstract::AbstractTuple>() ?
+                         input_args[2]->cast<abstract::AbstractTuplePtr>()->elements():
+                         input_args[2]->cast<abstract::AbstractListPtr>()->elements();
+
+    if(!input_args[3]->isa<abstract::AbstractTuple>() &&
+       !input_args[3]->isa<abstract::AbstractList>()) {
+      MS_EXCEPTION(mindspore::ValueError) << "For " << prim_name <<
+        "the sp_input must be a list or tuple of sparse tensor. but got: "
+        << input_args[3]->ToString() << ".";
+    }
+    auto inputs_shapes = input_args[3]->isa<abstract::AbstractTuple>() ?
+                         input_args[3]->cast<abstract::AbstractTuplePtr>()->elements():
+                         input_args[3]->cast<abstract::AbstractListPtr>()->elements();
     std::map<std::string, TypePtr> indics_types;
     std::map<std::string, TypePtr> values_types;
     std::map<std::string, TypePtr> shape_types;
-    if(inputs_elements.size() % 3 != 0){
-      MS_EXCEPTION(mindspore::ValueError) << "the sp_input is not a COO tensor, because the COO tensor" \
-      "will contain 3 tensor, but the sp_input is not multiply of three, the number is " 
-      << inputs_elements.size() << "."; 
+    if((inputs_indces.size() != inputs_values.size()) || (inputs_indces.size() != inputs_shapes.size())) {
+      MS_EXCEPTION(mindspore::ValueError) << "the sp_input is not a COO tensor, because the COO tensor indices number is " <<
+      inputs_indces.size() << " but values number is " << inputs_values.size() << " and shape number is " << 
+      inputs_shapes.size() << ".";
     }
-    for(unsigned int i=0; i<inputs_elements.size()/3; i++) {
+    for(unsigned int i=0; i<inputs_indices.size()/3; i++) {
       std::string elementi = "element" + std::to_string(i);
-      (void)indics_types.emplace(elementi, inputs_elements[i*3]->BuildType()); //indics type
-      (void)values_types.emplace(elementi, inputs_elements[i*3+1]->BuildType());
-      (void)shape_types.emplace(elementi, inputs_elements[i*3+2]->BuildType());
+      (void)indics_types.emplace(elementi, inputs_indices[i]->BuildType()); //indics type
+      (void)values_types.emplace(elementi, inputs_values[i]->BuildType());
+      (void)shape_types.emplace(elementi, inputs_shapes[i]->BuildType());
     }
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(indics_types, common_valid_types_with_complex_and_bool, prim_name);
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(values_types, common_valid_types_with_complex_and_bool, prim_name);
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(shape_types, common_valid_types_with_complex_and_bool, prim_name);
     std::vector<TypePtr> out_type = {};
-    out_type.push_back(inputs_elements[0]->BuildType());
-    out_type.push_back(inputs_elements[1]->BuildType());
-    out_type.push_back(inputs_elements[2]->BuildType());
+    out_type.push_back(inputs_indices[0]->BuildType());
+    out_type.push_back(inputs_values[1]->BuildType());
+    out_type.push_back(inputs_shapes[2]->BuildType());
     return out_type;
 }
 
 std::vector<abstract::ShapePtr> SparseConcatInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
-  auto inputs_elements = input_args[1]->isa<abstract::AbstractTuple>() ?
-                         input_args[1]->cast<abstract::AbstractTuplePtr>()->elements():
-                         input_args[1]->cast<abstract::AbstractListPtr>()->elements();
+  auto inputs_indices = input_args[1]->isa<abstract::AbstractTuple>() ?
+                        input_args[1]->cast<abstract::AbstractTuplePtr>()->elements():
+                        input_args[1]->cast<abstract::AbstractListPtr>()->elements();
   auto indics_element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
                                inputs_elements[0]->BuildShape())[kShape];
   auto indics_element0_rank = indics_element0_shape.size();
-  CheckSparseConcatShape(indics_element0_rank, 2, "shape");                             
+  CheckSparseConcatShape(indics_element0_rank, 2, "shape");
+
+  auto inputs_values = input_args[2]->isa<abstract::AbstractTuple>() ?
+                       input_args[2]->cast<abstract::AbstractTuplePtr>()->elements():
+                       input_args[2]->cast<abstract::AbstractListPtr>()->elements();
   auto values_element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-                               inputs_elements[1]->BuildShape())[kShape];
+                               inputs_values[0]->BuildShape())[kShape];
   auto values_element0_rank = values_element0_shape.size();
-  CheckSparseConcatShape(values_element0_rank, 1, "shape");                             
+  CheckSparseConcatShape(values_element0_rank, 1, "shape");
+
+  auto inputs_shapes = input_args[3]->isa<abstract::AbstractTuple>() ?
+                       input_args[3]->cast<abstract::AbstractTuplePtr>()->elements():
+                       input_args[3]->cast<abstract::AbstractListPtr>()->elements();  
   auto shapes_element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-                               inputs_elements[2]->BuildShape())[kShape];
+                               inputs_shapes[0]->BuildShape())[kShape];
   auto shapes_element0_rank = shapes_element0_shape.size();
   CheckSparseConcatShape(shapes_element0_rank, 1, "shape");
   if(indics_element0_shape[1] != shapes_element0_shape[0]) {
@@ -106,13 +131,13 @@ std::vector<abstract::ShapePtr> SparseConcatInferShape(const PrimitivePtr &primi
   std::vector<int64_t> out_values_shape = {-1};
   auto out_shape_shape = shapes_element0_shape;
   auto expand_nonconcat_dim = GetValue<bool>(primitive->GetAttr(kExpandNonconcatDim));
-  for(unsigned int i=0; i<inputs_elements.size()/3; i++) {
+  for(unsigned int i=0; i<inputs_indices.size(); i++) {
     auto indics_element_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-                                inputs_elements[3*i]->BuildShape())[kShape];
+                                inputs_indices[i]->BuildShape())[kShape];
     auto values_element_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-                                inputs_elements[3*i+1]->BuildShape())[kShape];  
+                                inputs_values[i]->BuildShape())[kShape];  
     auto shapes_element_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-                                inputs_elements[3*i+2]->BuildShape())[kShape];  
+                                inputs_shapes[i]->BuildShape())[kShape];  
     out_indics_shape[0] += indics_element_shape[0];
     out_values_shape[0] += values_element_shape[0];
     if(expand_nonconcat_dim != false) {
@@ -134,6 +159,7 @@ std::vector<abstract::ShapePtr> SparseConcatInferShape(const PrimitivePtr &primi
       if(indics_element_shape[0] == -1) {
         out_indics_shape[0] = -1;
         out_values_shape[0] = -1;
+	break;
       }
     }                                                               
   }
@@ -151,7 +177,7 @@ AbstractBasePtr SparseConcatInfer(const abstract::AnalysisEnginePtr &, const Pri
   for(auto item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const int64_t kInputNum = 2;
+  const int64_t kInputNum = 4;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, prim_name);
   auto infer_types = SparseConcatInferType(primitive, input_args);
   auto infer_shapes = SparseConcatInferShape(primitive, input_args);
