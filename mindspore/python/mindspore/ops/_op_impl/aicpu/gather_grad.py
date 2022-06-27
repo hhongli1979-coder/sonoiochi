@@ -19,6 +19,7 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 gather_grad_op_info = AiCPURegOp("GatherDGrad") \
     .fusion_type("OPAQUE") \
     .attr("dim", "int") \
+    .attr("shape", "listInt") \
     .input(0, "index", "required") \
     .input(1, "src", "required") \
     .output(0, "output", "required") \
