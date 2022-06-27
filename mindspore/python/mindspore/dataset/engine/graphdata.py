@@ -76,7 +76,7 @@ class GraphData:
 
     About how to load raw graph dataset into MindSpore please
     refer to `Loading Graph Dataset <https://www.mindspore.cn/tutorials/zh-CN/r1.7/advanced/\
-    dataset/enhanced_graph_data.html>`_.
+    dataset/augment_graph_data.html>`_.
 
     Args:
         dataset_file (str): One of file names in the dataset.
