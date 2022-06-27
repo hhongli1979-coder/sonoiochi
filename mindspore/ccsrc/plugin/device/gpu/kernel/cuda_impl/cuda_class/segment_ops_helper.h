@@ -123,7 +123,7 @@ namespace mindspore
         {
           return flag;
         }
-        CalSegmentCombination(input_addr, output_addr, seg_id_addr, seg_pos_addr,
+        CalSegmentCombination(input_addr, output_addr, seg_id_addr, seg_pos_addr, Segment_ops_op_type_,
                              inner_size_, outer_size_, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
         return 0;
       }

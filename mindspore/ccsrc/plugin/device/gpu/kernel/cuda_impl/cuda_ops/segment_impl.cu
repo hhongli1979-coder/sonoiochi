@@ -33,7 +33,7 @@ __global__ void CalSegmentPos(const IndexType *segment_ids_ptr, size_t *segment_
   }
 }
 
-template <typename DataType>
+template <typename DataType,typename Func >
 __device__ DataType ReduceWithinBlock(const DataType &value) {
   // Refer to reduce3 from Mark Harris, et al. 'Optimizing Parallel Reduction in CUDA'.
   extern __shared__ __align__(16) char share_data[];
@@ -46,6 +46,7 @@ __device__ DataType ReduceWithinBlock(const DataType &value) {
   // Reduce over the y dimension of the block.
   for (unsigned k = blockDim.y / 2; k > 0; k /= 2) {
     if (y < k) {
+      share_data_ptr[tid] = Func()();
       share_data_ptr[tid] += share_data_ptr[(y + k) * blockDim.x + x];
     }
     __syncthreads();
