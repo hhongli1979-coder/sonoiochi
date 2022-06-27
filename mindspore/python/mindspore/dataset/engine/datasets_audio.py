@@ -453,11 +453,11 @@ class LJSpeechDataset(MappableDataset, AudioBaseDataset):
     """
     A source dataset that reads and parses LJSpeech dataset.
 
-    The generated dataset has four columns :py:obj:`[waveform, sample_rate, transcription, normalized_transcript]`.
+    The generated dataset has four columns :py:obj:`[waveform, sample_rate, transcription, normalized_transcription]`.
     The tensor of column :py:obj:`waveform` is a tensor of the float32 type.
     The tensor of column :py:obj:`sample_rate` is a scalar of the int32 type.
     The tensor of column :py:obj:`transcription` is a scalar of the string type.
-    The tensor of column :py:obj:`normalized_transcript` is a scalar of the string type.
+    The tensor of column :py:obj:`normalized_transcription` is a scalar of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -529,7 +529,7 @@ class LJSpeechDataset(MappableDataset, AudioBaseDataset):
         >>> dataset = ds.LJSpeechDataset(dataset_dir=lj_speech_dataset_dir, num_shards=2, shard_id=0)
         >>>
         >>> # In LJSPEECH dataset, each dictionary has keys "waveform", "sample_rate", "transcription"
-        >>> # and "normalized_transcript"
+        >>> # and "normalized_transcription"
 
     About LJSPEECH dataset:
 
