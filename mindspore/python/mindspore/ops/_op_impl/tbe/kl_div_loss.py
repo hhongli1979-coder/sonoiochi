@@ -23,6 +23,8 @@ kl_div_loss_op_info = TBERegOp("KLDivLoss") \
     .compute_cost(10) \
     .kernel_name("kl_div") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_shape(True) \
     .attr("reduction", "required", "str", "all") \
     .input(0, "x", False, "required", "all") \
     .input(1, "target", False, "required", "all") \
