@@ -5670,6 +5670,57 @@ class Trunc(Primitive):
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
+class TridiagonalMatMul(Primitive):
+    """
+    Return the result of a multiplication of two matrices, while the left one was a Tridiagonal Matrix.
+
+    Inputs:
+        - **superdiag** (Tensor) - A vector is equal to the superdiag of the Tridiagonal Matrix.
+        Last element of superdiag is ignored.A Tensor of input.Shape is [..., 1, M].
+        types: float16, float, double, complex64, complex128.
+        - **maindiag** (Tensor) - A vector is equal to the maindiag of the Tridiagonal Matrix.
+        A Tensor of input.Shape is [..., 1, M].types: float16, float32, double, complex64, complex128.
+        - **subdiag** (Tensor) - A vector is equal to the subdiag of the Tridiagonal Matrix.
+        First element of subdiag is ignored.A Tensor of input.Shape is [..., 1, M].
+        types: float16, float32, double, complex64, complex128.
+        - **rhs** (Tensor) - The right matrix of the multiplication.A Tensor of input.Shape is [..., M, N].
+        types: float16, float32, double, complex64, complex128.
+
+
+    Outputs:
+        Tensor, the same shape and data type as the `rhs`.
+
+    Raises:
+        TypeError: If dtype of `superdiag`, `maindiag`, `subdiag` and `rhs`
+        is not float16, float, double, complex64, complex128.
+        ValueError: If the size of input `superdiag` , the size of input `maindiag` ,
+        the size of input `subdiag` and the row of input `rhs` are not equal.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> tridiagonalmatmul = ops.TridiagonalMatMul()
+        >>> superdiag = Tensor(np.array([[1, 2, 3]]).astype(np.float32))
+        >>> maindiag = Tensor(np.array([[1, 2, 3]]).astype(np.float32))
+        >>> subdiag = Tensor(np.array([[1, 2, 3]]).astype(np.float32))
+        >>> rhs = Tensor(np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]]).astype(np.float32))
+        >>> output = tridiagonalmatmul(superdiag,maindiag,subdiag,rhs)
+        >>> print(output)
+        [[ 2.  2.  2. ]
+         [ 6.  6.  6.]
+         [ 6.  6.  6.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize TridiagonalMatMul"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(
+            inputs=['superdiag', 'maindiag', 'subdiag', 'rhs'],
+            outputs=['y'])
+
+
 class Igamma(Primitive):
     r"""
     Calculates lower regularized incomplete Gamma function.
