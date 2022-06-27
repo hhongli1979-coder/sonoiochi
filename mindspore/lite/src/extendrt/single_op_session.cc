@@ -66,7 +66,7 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph) {
     for (size_t input_index = 0; input_index < input_num; ++input_index) {
       TypeId type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, input_index);
       size_t type_size = GetTypeByte(TypeIdToType(type_id));
-      std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, input_index);
+      auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, input_index);
       size_t tensor_size =
         shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
       tensor_size = std::max(tensor_size, type_size);
@@ -76,7 +76,7 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph) {
     for (size_t output_index = 0; output_index < output_num; ++output_index) {
       TypeId type_id = AnfAlgo::GetOutputDeviceDataType(kernel_node, output_index);
       size_t type_size = GetTypeByte(TypeIdToType(type_id));
-      std::vector<size_t> shape = AnfAlgo::GetOutputDeviceShape(kernel_node, output_index);
+      auto shape = AnfAlgo::GetOutputDeviceShape(kernel_node, output_index);
       size_t tensor_size =
         shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
       tensor_size = std::max(tensor_size, type_size);
@@ -245,7 +245,7 @@ void SingleOpInferSession::AssignInputNodeAddress(KernelGraphPtr kernel_graph) {
         if (output_type_id == kTypeUnknown) {
           output_type_id = common::AnfAlgo::GetOutputInferDataType(item, index);
         }
-        std::vector<size_t> fmt_shape = AnfAlgo::GetOutputDeviceShape(item, index);
+        auto fmt_shape = AnfAlgo::GetOutputDeviceShape(item, index);
         size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
         size_t tensor_size =
           fmt_shape.empty() ? type_size
