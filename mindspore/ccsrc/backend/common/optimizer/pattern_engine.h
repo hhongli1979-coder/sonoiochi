@@ -188,11 +188,7 @@ namespace std {
 template <>
 struct hash<mindspore::VarPtr> {
   std::size_t operator()(const mindspore::VarPtr var) const {
-    if (var == nullptr) {
-      MS_LOG(ERROR) << "Invalid var ptr";
-      return 0;
-    }
-    return std::hash<std::string>{}(var->tag());
+    MS_LOG(EXCEPTION) << "ONLY A TEST !";
   }
 };
 }  // namespace std
