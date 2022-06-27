@@ -90,7 +90,9 @@ int NormalizeTensorRT::RunAsOptPlugin(TensorRTContext *ctx) {
   }
   layer_ = norm_layer;
   layer_->setName(op_name_.c_str());
-  AddInnerOutTensors(ITensorHelper{norm_layer->getOutput(0), norm_input_.format_, norm_input_.same_format_});
+  nvinfer1::ITensor *out_tensor = norm_layer->getOutput(0);
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
+  AddInnerOutTensors(ITensorHelper{out_tensor, norm_input_.format_, norm_input_.same_format_});
   return RET_OK;
 }
 

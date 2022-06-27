@@ -70,7 +70,7 @@ int ReduceScatterTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
   nvinfer1::ITensor *reduce_scatter_out = reduce_scatter_layer->getOutput(0);
   reduce_scatter_layer->setName(op_name_.c_str());
-  reduce_scatter_out->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(reduce_scatter_out, out_tensors_[0].Name());
   this->layer_ = reduce_scatter_layer;
   this->AddInnerOutTensors(
     ITensorHelper{reduce_scatter_out, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});

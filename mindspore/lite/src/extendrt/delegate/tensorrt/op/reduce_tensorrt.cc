@@ -108,7 +108,7 @@ int ReduceTensorRT::AddInnerOp(TensorRTContext *ctx) {
     sqrt_layer->setName((op_name_ + "_sqrt").c_str());
     out_tensor = sqrt_layer->getOutput(0);
   }
-  out_tensor->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{out_tensor, out_format_, true});
   MS_LOG(DEBUG) << "output " << GetTensorFormat(tensorrt_out_tensors_[0]);
   return RET_OK;

@@ -60,7 +60,7 @@ int ShapeTensorRT::AddInnerOp(TensorRTContext *ctx) {
     return RET_ERROR;
   }
   shape_layer->setName(op_name_.c_str());
-  shape_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(shape_layer->getOutput(0), out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{shape_layer->getOutput(0), Format::NHWC, true});
   this->layer_ = shape_layer;
   return RET_OK;

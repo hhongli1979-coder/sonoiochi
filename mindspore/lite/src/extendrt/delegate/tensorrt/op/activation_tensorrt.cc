@@ -93,7 +93,7 @@ int ActivationTensorRT::AddInnerOp(TensorRTContext *ctx) {
     out_tensor = TRTTensorCast(ctx, activation_layer->getOutput(0), ConvertDataType(out_tensors_[0].DataType()),
                                op_name_ + "_cast_out");
   }
-  out_tensor->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(
     ITensorHelper{out_tensor, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
   this->layer_ = activation_layer;

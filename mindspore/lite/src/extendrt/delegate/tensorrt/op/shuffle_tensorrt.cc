@@ -155,7 +155,7 @@ int ShuffleTensorRT::AddInnerOp(TensorRTContext *ctx) {
     MS_LOG(ERROR) << "output tensor create failed for " << op_name_;
     return RET_ERROR;
   }
-  shuffler_output_->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(shuffler_output_, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{shuffler_output_, out_format_, true});
   MS_LOG(DEBUG) << "output " << GetTensorFormat(tensorrt_out_tensors_[0]);
   return RET_OK;

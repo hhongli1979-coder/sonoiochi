@@ -69,7 +69,7 @@ int LogicalNotTensorRT::AddInnerOp(TensorRTContext *ctx) {
     MS_LOG(ERROR) << "addElementWise out tensor is nullptr.";
     return RET_ERROR;
   }
-  op_out_tensor->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(op_out_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(
     ITensorHelper{op_out_tensor, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
   return RET_OK;

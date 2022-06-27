@@ -70,7 +70,7 @@ int PReluTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
 
   nvinfer1::ITensor *out_tensor = prelu_layer->getOutput(0);
-  out_tensor->setName((op_name_ + "_0").c_str());
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{out_tensor, prelu_input.format_, prelu_input.same_format_});
   this->layer_ = prelu_layer;
   return RET_OK;

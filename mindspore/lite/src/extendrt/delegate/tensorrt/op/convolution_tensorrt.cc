@@ -124,8 +124,9 @@ int ConvolutionTensorRT::AddInnerOp(TensorRTContext *ctx) {
     }
     activation_layer->setName((op_name_ + "_activation").c_str());
   }
-  activation_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), Format::NCHW, false});
+  auto out_tensor = activation_layer->getOutput(0);
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
+  this->AddInnerOutTensors(ITensorHelper{out_tensor, Format::NCHW, false});
   return RET_OK;
 }
 

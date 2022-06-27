@@ -102,7 +102,7 @@ int SplitTensorRT::AddInnerOp(TensorRTContext *ctx) {
       shuffer_layer->setReshapeDimensions(shuffer_dims_opt.value());
       out_tensor = shuffer_layer->getOutput(0);
     }
-    out_tensor->setName((op_name_ + "_" + std::to_string(i)).c_str());
+    ctx->RegisterTensor(out_tensor, out_tensors_[1].Name());
     this->AddInnerOutTensors(ITensorHelper{out_tensor, split_input.format_, split_input.same_format_});
   }
   this->layer_ = slice_layer;

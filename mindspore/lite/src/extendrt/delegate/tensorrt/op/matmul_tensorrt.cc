@@ -84,7 +84,7 @@ int MatMulTensorRT::AddInnerOp(TensorRTContext *ctx) {
     out_tensor = activation_layer->getOutput(0);
   }
 
-  out_tensor->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
   MS_LOG(DEBUG) << "output " << GetTensorFormat(out_tensor, out_format_, true);
   this->AddInnerOutTensors(ITensorHelper{out_tensor, out_format_});
   return RET_OK;

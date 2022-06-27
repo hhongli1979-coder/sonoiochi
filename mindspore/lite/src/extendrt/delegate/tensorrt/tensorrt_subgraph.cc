@@ -271,6 +271,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
           trt_tensor = TRTTensorCast(ctx_, trt_tensor, nvinfer1::DataType::kINT32, in_tensor.Name() + "_cast_int32");
         }
 #endif
+        ctx->RegisterTensor(trt_tensor);
         cur_op->AddInnerInTensors(ITensorHelper{trt_tensor, in_tensor.format(), true});
         continue;
       }
@@ -349,9 +350,10 @@ int TensorRTSubGraph::MarkOutputs() {
             }
             transpose_layer_out->setName((out_tensor.Name() + "_transpose2NHWC").c_str());
             out_trt_tensor = transpose_layer_out->getOutput(0);
+            out_trt_tensor->setName((out_tensor.Name() + "_transpose2NHWC_output").c_str());
           }
 
-          out_trt_tensor->setName(out_tensor.Name().c_str());
+          ctx_->RegisterOutputTensor(out_tensor.Name(), out_trt_tensor->getName());
           ctx_->network()->markOutput(*out_trt_tensor);
           for (int n = 0; n < out_trt_tensor->getDimensions().nbDims; n++) {
             if (out_trt_tensor->getDimensions().d[n] == -1) {
@@ -439,7 +441,7 @@ int TensorRTSubGraph::Prepare() {
       MS_LOG(ERROR) << "malloc for outputs tensor device memory failed.";
       return RET_ERROR;
     }
-    int index = this->engine_->getBindingIndex(tensor.Name().c_str());
+    int index = this->engine_->getBindingIndex(ctx_->GetOutputTensorByName(tensor.Name()).c_str());
     tensor_bindings_[index] = device_ptr;
     trt_out_tensor_name_.push_back(tensor.Name());
   }
@@ -496,7 +498,7 @@ int TensorRTSubGraph::ReSize() {
   }
 
   for (size_t i = 0; i < trt_out_tensor_name_.size(); i++) {
-    int index = this->engine_->getBindingIndex(trt_out_tensor_name_[i].c_str());
+    int index = this->engine_->getBindingIndex(ctx_->GetOutputTensorByName(trt_out_tensor_name_[i]).c_str());
     auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(trt_out_tensor_name_[i], outputs_[i].DataSize(),
                                                                 ConvertDataType(outputs_[i].DataType()));
     if (device_ptr == nullptr) {
@@ -571,7 +573,7 @@ int TensorRTSubGraph::Execute() {
   }
 
   for (size_t i = 0; i < trt_out_tensor_name_.size(); i++) {
-    int index = this->engine_->getBindingIndex(trt_out_tensor_name_[i].c_str());
+    int index = this->engine_->getBindingIndex(ctx_->GetOutputTensorByName(trt_out_tensor_name_[i]).c_str());
     // actual output tensor dims
     auto out_dims = this->trt_context_->getBindingDimensions(index);
     std::vector<int64_t> new_shape = lite::ConvertMSShape(out_dims);

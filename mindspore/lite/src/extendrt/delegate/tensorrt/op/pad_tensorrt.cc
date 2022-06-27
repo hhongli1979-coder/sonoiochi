@@ -129,10 +129,11 @@ int PadTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
   this->layer_ = padding_layer;
   padding_layer->setName(op_name_.c_str());
-  padding_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
-  bool same_format = SameDims(padding_layer->getOutput(0)->getDimensions(), out_tensors_[0].Shape()) &&
+  nvinfer1::ITensor *out_tensor = padding_layer->getOutput(0);
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
+  bool same_format = SameDims(out_tensor->getDimensions(), out_tensors_[0].Shape()) &&
                      SameDims(tensorrt_in_tensors_[0].trt_tensor_->getDimensions(), in_tensors_[0].Shape());
-  this->AddInnerOutTensors(ITensorHelper{padding_layer->getOutput(0), Format::NCHW, same_format});
+  this->AddInnerOutTensors(ITensorHelper{out_tensor, Format::NCHW, same_format});
   MS_LOG(DEBUG) << "after transpose " << GetTensorFormat(tensorrt_out_tensors_[0]);
   return RET_OK;
 }
