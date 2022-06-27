@@ -68,8 +68,8 @@ void GetInputDtypes(const CNodePtr &kernel_node, std::vector<TypeId> *input_type
     if (IsInputNotCNode(kernel_node, input_index)) {
       input_no_cnode_indexes->emplace_back(input_index);
       dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index);
-    // } else {
-    //   dtype = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_index);
+      // } else {
+      //   dtype = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_index);
     }
     input_types->emplace_back(dtype);
   }
@@ -185,9 +185,9 @@ void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std
   builder->SetOutputsFormat(output_formats);
   builder->SetOutputsDeviceType(output_types);
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node);
-//   auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_node->kernel_info());
-//   MS_EXCEPTION_IF_NULL(kernel_info);
-//   return kernel_info->set_select_kernel_build_info(builder->Build());
+  //   auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_node->kernel_info());
+  //   MS_EXCEPTION_IF_NULL(kernel_info);
+  //   return kernel_info->set_select_kernel_build_info(builder->Build());
 }
 
 // std::pair<std::string, ExceptionType> KernelNotSupportWarning(const AnfNodePtr &kernel_node,
@@ -197,7 +197,8 @@ void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std
 //   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
 //   if (!is_kernel_exist) {
 //     std::stringstream ss;
-//     ss << "Unsupported op [" << kernel_name << "] on CPU, Please confirm whether the device target setting is correct, "
+//     ss << "Unsupported op [" << kernel_name << "] on CPU, Please confirm whether the device target setting is
+//     correct, "
 //        << "or refer to 'mindspore.ops' at https://www.mindspore.cn to query the operator support list."
 //        << trace::DumpSourceLines(kernel_node);
 //     return {ss.str(), NotSupportError};
@@ -325,7 +326,7 @@ void UpdateCustomKernelBuildInfo(const CNodePtr &kernel_node, bool is_akg_op) {
   GetOutputFormat(kernel_node, &output_formats);
   builder->SetOutputsDeviceType(output_types);
   builder->SetOutputsFormat(output_formats);
-//   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
+  //   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
 
   // check reg info if kernel_attr is not null
   if (kernel_attr != nullptr) {
@@ -485,7 +486,7 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   std::vector<TypeId> input_types;
   std::vector<size_t> input_not_cnode_indexes;
   std::vector<std::string> selected_output_formats;
-//   std::vector<TypeId> output_types;
+  //   std::vector<TypeId> output_types;
   std::vector<TypeId> selected_output_types;
   MS_LOG(INFO) << "SetKernelInfo, CNode Name: " << op_name;
   GetInputDtypes(kernel_node, &input_types, &input_not_cnode_indexes);
@@ -493,37 +494,37 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   GetOutputDtypes(kernel_node, &selected_output_types);
   GetOutputFormat(kernel_node, &selected_output_formats);
 
-//   kernel::KernelAttr selected_kernel_attr;
-//   std::pair<bool, bool> matched = std::make_pair(false, false);
-//   auto kernel_attrs = kernel::NativeCpuKernelMod::GetCpuSupportedList(op_name);
-//   std::vector<kernel::KernelAttr> kernel_attrs;
+  //   kernel::KernelAttr selected_kernel_attr;
+  //   std::pair<bool, bool> matched = std::make_pair(false, false);
+  //   auto kernel_attrs = kernel::NativeCpuKernelMod::GetCpuSupportedList(op_name);
+  //   std::vector<kernel::KernelAttr> kernel_attrs;
   // If GetSkipCheck is true, that means we do not check the build info between input and registered.
   // Take the input attrs to build the kernel.
-//   if (!kernel_attrs.empty() && kernel_attrs[0].GetSkipCheck()) {
-//     kernel_attrs[0] = BuildKernelFromInput(input_types, output_types, kernel_attrs[0]);
-//     MS_LOG(DEBUG) << "Build kernel form input for " << op_name;
-//   }
-//   if (!SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, input_not_cnode_indexes,
-//                     output_types, &matched, true)) {
-//     if (op_name == "Cast") {
-//       return KernelNotSupportWarning(kernel_node, input_types, output_types, !kernel_attrs.empty());
-//     }
-//     matched = std::make_pair(false, false);
-//     (void)SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, input_not_cnode_indexes,
-//                        output_types, &matched, false);
-//     if (!matched.first) {
-//       return KernelNotSupportWarning(kernel_node, input_types, output_types, !kernel_attrs.empty());
-//     }
-//   }
+  //   if (!kernel_attrs.empty() && kernel_attrs[0].GetSkipCheck()) {
+  //     kernel_attrs[0] = BuildKernelFromInput(input_types, output_types, kernel_attrs[0]);
+  //     MS_LOG(DEBUG) << "Build kernel form input for " << op_name;
+  //   }
+  //   if (!SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, input_not_cnode_indexes,
+  //                     output_types, &matched, true)) {
+  //     if (op_name == "Cast") {
+  //       return KernelNotSupportWarning(kernel_node, input_types, output_types, !kernel_attrs.empty());
+  //     }
+  //     matched = std::make_pair(false, false);
+  //     (void)SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, input_not_cnode_indexes,
+  //                        output_types, &matched, false);
+  //     if (!matched.first) {
+  //       return KernelNotSupportWarning(kernel_node, input_types, output_types, !kernel_attrs.empty());
+  //     }
+  //   }
 
-//   if (matched.first || input_types.size() == input_not_cnode_indexes.size()) {
-//     MS_LOG(INFO) << "Input format and dtype is matched";
-//     GetOutputFormatsAndDtypes(kernel_node, selected_kernel_attr, &selected_output_formats, &selected_output_types);
-//     for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
-//       input_types[index] = selected_kernel_attr.GetInputAttr(index).first;
-//       input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
-//     }
-//   }
+  //   if (matched.first || input_types.size() == input_not_cnode_indexes.size()) {
+  //     MS_LOG(INFO) << "Input format and dtype is matched";
+  //     GetOutputFormatsAndDtypes(kernel_node, selected_kernel_attr, &selected_output_formats, &selected_output_types);
+  //     for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
+  //       input_types[index] = selected_kernel_attr.GetInputAttr(index).first;
+  //       input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
+  //     }
+  //   }
   SetKernelBuildInfo(input_formats, input_types, selected_output_formats, selected_output_types, kernel_node.get());
   return {};
 }

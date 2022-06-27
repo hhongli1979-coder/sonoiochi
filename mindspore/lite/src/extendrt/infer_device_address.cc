@@ -56,11 +56,11 @@ bool InferDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, Type
       return true;
     }
   }
-  return true; 
+  return true;
 }
 
 bool InferDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId type, const void *host_ptr,
-                                        const std::string &) const {
+                                          const std::string &) const {
   // The input or output may be empty.
   if ((size == 0) || (size_ == 0)) {
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
@@ -93,8 +93,7 @@ bool InferDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, Type
     ptr_ = const_cast<void *>(host_ptr);
     original_ref_count_ = SIZE_MAX;
     ref_count_ = SIZE_MAX;
-  } 
+  }
   return true;
 }
-
-}  // mindspore
+}  // namespace mindspore

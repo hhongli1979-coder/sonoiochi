@@ -74,7 +74,8 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
     std::string graph_output_name = graph_output_names[i];
     auto type_id = graph_output->data_type_c();
     auto data_type = static_cast<mindspore::DataType>(type_id);
-    MSTensor ms_tensor(graph_output_name, data_type, graph_output->shape_c(), graph_output->data_c(), graph_output->Size());
+    MSTensor ms_tensor(graph_output_name, data_type, graph_output->shape_c(), graph_output->data_c(),
+                       graph_output->Size());
     outputs.push_back(ms_tensor);
   }
 
@@ -85,7 +86,7 @@ MSTensor ModelImpl::GetInputByTensorName(const std::string &name) { return MSTen
 std::vector<std::string> ModelImpl::GetOutputTensorNames() { return std::vector<std::string>(); }
 MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) { return MSTensor(); }
 
-Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) { 
+Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
   MS_EXCEPTION_IF_NULL(session_);
   std::vector<mindspore::tensor::TensorPtr> graph_inputs = MSTensorToTensorPtr(inputs);
   std::vector<mindspore::tensor::TensorPtr> graph_outputs;
@@ -95,7 +96,7 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     return ret;
   }
   auto ms_outputs = TensorPtrToMSTensor(graph_outputs, session_->GetOutputNames());
-  for ( auto ms_output : ms_outputs) {
+  for (auto ms_output : ms_outputs) {
     outputs->push_back(ms_output);
   }
   return kSuccess;
@@ -104,7 +105,7 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
 std::vector<mindspore::tensor::TensorPtr> ModelImpl::MSTensorToTensorPtr(const std::vector<MSTensor> &ms_tensors) {
   std::vector<mindspore::tensor::TensorPtr> tensor_ptrs;
 
-  for ( auto ms_tensor : ms_tensors) {
+  for (auto ms_tensor : ms_tensors) {
     auto data_type = ms_tensor.DataType();
     auto type_id = static_cast<mindspore::TypeId>(data_type);
     auto shape = ms_tensor.Shape();
@@ -116,7 +117,8 @@ std::vector<mindspore::tensor::TensorPtr> ModelImpl::MSTensorToTensorPtr(const s
   return tensor_ptrs;
 }
 
-std::vector<MSTensor> ModelImpl::TensorPtrToMSTensor(std::vector<mindspore::tensor::TensorPtr> tensor_ptrs, const std::vector<std::string> &tensor_names) {
+std::vector<MSTensor> ModelImpl::TensorPtrToMSTensor(std::vector<mindspore::tensor::TensorPtr> tensor_ptrs,
+                                                     const std::vector<std::string> &tensor_names) {
   std::vector<MSTensor> ms_tensors;
 
   for (size_t i = 0; i < tensor_ptrs.size(); i++) {
@@ -124,7 +126,8 @@ std::vector<MSTensor> ModelImpl::TensorPtrToMSTensor(std::vector<mindspore::tens
     std::string graph_tensor_name = tensor_names[i];
     auto type_id = graph_tensor->data_type_c();
     auto data_type = static_cast<mindspore::DataType>(type_id);
-    MSTensor ms_tensor(graph_tensor_name, data_type, graph_tensor->shape_c(), graph_tensor->data_c(), graph_tensor->Size());
+    MSTensor ms_tensor(graph_tensor_name, data_type, graph_tensor->shape_c(), graph_tensor->data_c(),
+                       graph_tensor->Size());
     ms_tensors.push_back(ms_tensor);
   }
 

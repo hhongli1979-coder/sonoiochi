@@ -50,9 +50,10 @@ class ModelImpl {
   std::vector<std::string> GetOutputTensorNames();
   MSTensor GetOutputByTensorName(const std::string &name);
 
-private:
+ private:
   std::vector<mindspore::tensor::TensorPtr> MSTensorToTensorPtr(const std::vector<MSTensor> &ms_tensors);
-  std::vector<MSTensor> TensorPtrToMSTensor(std::vector<mindspore::tensor::TensorPtr> tensor_ptrs, const std::vector<std::string> &tensor_names);
+  std::vector<MSTensor> TensorPtrToMSTensor(std::vector<mindspore::tensor::TensorPtr> tensor_ptrs,
+                                            const std::vector<std::string> &tensor_names);
 
  private:
   friend class Model;

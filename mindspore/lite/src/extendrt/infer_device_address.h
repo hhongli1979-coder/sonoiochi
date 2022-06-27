@@ -32,7 +32,6 @@ class InferDeviceAddress : public DeviceAddress {
                         const std::string &format) const override;
   void ClearDeviceMemory() override;
 };
-
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_EXTENDRT_INFER_DEVICE_ADDRESS_H_

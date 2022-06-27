@@ -55,7 +55,6 @@ class SingleOpInferSession : public InferSession {
   std::vector<tensor::TensorPtr> outputs_;
   std::vector<std::string> output_names_;
 };
-
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_EXTENDRT_SINGLE_OP_SESSION_H_

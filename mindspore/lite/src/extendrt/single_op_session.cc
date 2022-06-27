@@ -23,11 +23,14 @@
 #include "src/extendrt/utils/kernel_build_utils.h"
 
 namespace mindspore {
+const size_t tensor_max_size = 0x1000000;
+
 Status SingleOpInferSession::Init(const std::shared_ptr<Context> context) {
   MS_LOG(INFO) << "SingleOpInferSession::Init";
   session_basic_ = std::make_shared<session::SessionBasic>();
   return kSuccess;
 }
+
 Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph) {
   MS_LOG(INFO) << "SingleOpInferSession::CompileGraph";
   std::vector<KernelGraphPtr> all_out_graph;
@@ -222,6 +225,10 @@ void SingleOpInferSession::AssignValueNodeAddress(KernelGraphPtr kernel_graph) {
       if (tensor->data_type() == output_type_id) {
         address->ptr_ = tensor->data_c();
       } else {
+        if ( tensor_size == 0 || tensor_size >= tensor_max_size) {
+          MS_LOG(WARNING) << "tensor is too big with size " << tensor_max_size;
+          continue;
+        }
         address->ptr_ = malloc(tensor_size);
         if (!address->SyncHostToDevice(data_shape, LongToSize(tensor->data().nbytes()), tensor->data_type(),
                                        tensor->data_c())) {
@@ -322,5 +329,4 @@ void SingleOpInferSession::CopyOutputs(std::vector<tensor::TensorPtr> *outputs) 
   //   MS_LOG(INFO) << "SingleOpInferSession::CopyOutpus " << z[i];
   // }
 }
-
 }  // namespace mindspore

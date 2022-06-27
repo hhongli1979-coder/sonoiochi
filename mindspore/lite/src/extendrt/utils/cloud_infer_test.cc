@@ -20,6 +20,9 @@
 #include "include/api/model.h"
 #include "src/extendrt/utils/cloud_infer_test.h"
 
+const int test_input_shape = 7;
+const int test_input_value = 3;
+
 int main(int argc, const char **argv) {
     CloudInferTestFlags flags;
     mindspore::lite::Option<std::string> err = flags.ParseFlags(argc, argv);
@@ -47,7 +50,7 @@ int main(int argc, const char **argv) {
             int *int_data = static_cast<int *>(input_data);
             // only test int32 data type
             for ( int i = 0; i < input.ElementNum(); i++ ) {
-                int_data[i] = 3;
+                int_data[i] = test_input_value;
             } 
         }
     }
@@ -60,7 +63,7 @@ int main(int argc, const char **argv) {
 
     for (auto output : outputs) {
         auto z = static_cast<bool *>(output.MutableData());
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < test_input_shape; i++) {
             std::cout << z[i] << " ";
         }
         std::cout << std::endl;

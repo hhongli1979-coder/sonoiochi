@@ -162,7 +162,5 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
   fg->set_output(fg_output);
   return std::make_tuple(fg, inputs, outputs);
 }
-
-
 }  // namespace compile
 }  // namespace mindspore

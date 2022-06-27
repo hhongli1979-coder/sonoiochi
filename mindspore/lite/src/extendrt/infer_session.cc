@@ -71,7 +71,6 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
       session_basic_->ConstructKernelGraph(segment->nodes_, outputs, mindspore::device::DeviceType::kCPU);
     auto kernel_nodes = kernel_seg_graph->execution_order();
 
-
     MS_LOG(INFO) << "DefaultInferSession::CompileGraph Dump Kernels";
     for (const auto &kernel_node : kernel_nodes) {
       std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
@@ -105,7 +104,10 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
 }
 
 Status DefaultInferSession::RunGraph() { return kSuccess; }
-Status DefaultInferSession::RunGraph(const std::vector<tensor::TensorPtr> inputs, std::vector<tensor::TensorPtr> *outputs) { return kSuccess; }
+Status DefaultInferSession::RunGraph(const std::vector<tensor::TensorPtr> inputs,
+                                     std::vector<tensor::TensorPtr> *outputs) {
+  return kSuccess;
+}
 Status DefaultInferSession::Resize(const std::vector<tensor::TensorPtr> &inputs,
                                    const std::vector<std::vector<int64_t>> &dims) {
   return kSuccess;
