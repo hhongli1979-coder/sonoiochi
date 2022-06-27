@@ -29,8 +29,8 @@ namespace mindspore {
 namespace kernel {
 template <typename T>
 class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
-public:
-  SoftmaxGradGpuKernelMod()
+ public:
+   SoftmaxGradGpuKernelMod()
       : cudnn_handle_(nullptr),
         y_desc_(nullptr),
         algo_(CUDNN_SOFTMAX_ACCURATE),
@@ -47,9 +47,9 @@ public:
         channel_size_(0),
         height_(0),
         width_(0) {}
-  ~SoftmaxGradGpuKernelMod() override { DestroyResource(); }
+   ~SoftmaxGradGpuKernelMod() override { DestroyResource(); }
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
@@ -100,7 +100,7 @@ public:
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
+   bool Init(const CNodePtr &kernel_node) override {
     kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
@@ -134,14 +134,12 @@ public:
       InitSizeLists();
       return true;
     }
-    
     shape_size_ = input_shape.size();
     if (shape_size_ != 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be equal to 2, but got "
                         << shape_size_;
     }
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  
     algo_ = CUDNN_SOFTMAX_LOG;
     InitSizeByAxis(input_shape, axis);
   
@@ -153,14 +151,14 @@ public:
     return true;
   }
 
-  void DestroyResource() noexcept override {
+   void DestroyResource() noexcept override {
     CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(y_desc_), "destroy output_descriptor failed");
   }
 
 protected:
   void InitResource() override {
-    cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
-    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&y_desc_), "create input_descriptor failed");
+     cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
+     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&y_desc_), "create input_descriptor failed");
   }
 
   void InitSizeLists() override {
@@ -177,11 +175,11 @@ protected:
 
 private:
   void InitSizeByAxis(const std::vector<size_t> input_shape, const int axis) {
-    axis_ = axis;
-    if (axis_ < 0) {
+     axis_ = axis;
+     if (axis_ < 0) {
       axis_ += SizeToInt(shape_size_);
-    }
-    if (axis_ == 1) {
+     }
+     if (axis_ == 1) {
       batch_size_ = input_shape[0];
       channel_size_ = input_shape[1];
     } else if (axis_ == 0) {
@@ -198,11 +196,11 @@ private:
                         << ", " << shape_size_ << "), but got " << axis;
     }
 
-    height_ = 1;
-    width_ = 1;
-    input_size_ = sizeof(T) * batch_size_ * channel_size_ * height_ * width_;
-    output_size_ = input_size_;
-    workspace_size_ = shape_size_ * sizeof(size_t);
+     height_ = 1;
+     width_ = 1;
+     input_size_ = sizeof(T) * batch_size_ * channel_size_ * height_ * width_;
+     output_size_ = input_size_;
+     workspace_size_ = shape_size_ * sizeof(size_t);
   }
 
   cudnnHandle_t cudnn_handle_;
