@@ -233,6 +233,9 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(kernel_);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  if (IsRunningFailed(context)) {
+    return;
+  }
   PreLaunchKernel(context);
 
   try {
@@ -322,7 +325,7 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
   auto &new_device_tensor = copy_input_device_tensors_[input_data->index_];
   MS_EXCEPTION_IF_NULL(new_device_tensor);
   // Dynamic shape need update size.
-  if (AnfUtils::IsShapeDynamic(real_input_info->shape_)) {
+  if (IsDynamic(real_input_info->shape_)) {
     new_device_tensor->SetSize(input_data->data_->GetSize());
   }
   // Update the input device tensor.
@@ -462,9 +465,18 @@ bool KernelActor::LaunchKernel() {
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
   if (is_dynamic_shape_) {
-    kernel::UpdateNodeShape(kernel_);
-    AnfAlgo::UpdateOutputAddrSize(kernel_info_, kernel_);
-    AnfAlgo::UpdateInternalParameterShape(internal_parameters_, kernel_);
+    try {
+      kernel::UpdateNodeShape(kernel_);
+      AnfAlgo::UpdateOutputAddrSize(kernel_info_, kernel_);
+      AnfAlgo::UpdateInternalParameterShape(internal_parameters_, kernel_);
+    } catch (const std::exception &e) {
+      if (strategy_ == GraphExecutionStrategy::kPipeline) {
+        MsException::Instance().SetException();
+      }
+      std::string error_info = "Update output shape, size and internal parameter shape after launch exception: " +
+                               kernel_->fullname_with_scope();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
+    }
   }
 
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);

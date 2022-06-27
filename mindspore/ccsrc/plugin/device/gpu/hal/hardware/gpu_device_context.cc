@@ -530,6 +530,11 @@ void GPUKernelExecutor::UpdateKernelRefInfo(const KernelGraphPtr &graph) const {
 }
 
 void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
+  auto mng = graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(graph, true);
+    graph->set_manager(mng);
+  }
   bool do_expand = false;
   auto &node_list = graph->execution_order();
   for (auto &node : node_list) {
@@ -541,12 +546,14 @@ void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
       auto res = SetKernelInfoWithMsg(n);
       return res.first.empty();
     };
-    auto expand_fg = graphkernel::TryExpandCNode(node, f);
-    if (expand_fg == nullptr) {
+    auto cnode = graphkernel::TryExpandCNode(node, f);
+    if (cnode == nullptr) {
       MS_EXCEPTION(etype) << msg;
     }
+    (void)mng->Replace(node, cnode);
     MS_LOG(INFO) << msg << " but expand success.";
-    graphkernel::InlineExpandFuncGraph(node, expand_fg);
+    auto expand_fg = GetCNodeFuncGraph(cnode);
+    graphkernel::InlineExpandFuncGraph(cnode, expand_fg);
     do_expand = true;
   }
   if (do_expand) {
@@ -718,7 +725,10 @@ uint32_t GPUKernelExecutor::GetRankID() const {
 }
 
 std::shared_ptr<Bucket> GPUKernelExecutor::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {
-  auto bucket = std::make_shared<GPUBucket>(bucket_id, bucket_size);
+  MS_EXCEPTION_IF_NULL(res_manager_);
+  auto device_context = res_manager_->device_context_;
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto bucket = std::make_shared<GPUBucket>(bucket_id, bucket_size, device_context->device_context_key().device_id_);
   MS_EXCEPTION_IF_NULL(bucket);
   // One computation stream, one communication stream.
   const size_t min_num_of_stream = 2;

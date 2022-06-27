@@ -21,7 +21,8 @@ from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops import functional as F
 from mindspore.ops import constexpr
 from ..primitive import Primitive
-from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _raise_value_error, _bdim_at_front
+from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _raise_value_error, _bdim_at_front,\
+     _update_prim_attr
 
 
 @vmap_rules_getters.register(G.NLLLossGrad)
@@ -36,7 +37,8 @@ def get_nll_loss_grad_vmap_rule(prim, axis_size):
 
     @constexpr
     def _get_reshape_shape(shape, keep_dim=0):
-        new_batch_size = reduce(lambda x, y: x * y, shape if keep_dim == 0 else shape[:-keep_dim])
+        new_batch_size = reduce(
+            lambda x, y: x * y, shape if keep_dim == 0 else shape[:-keep_dim])
         return (new_batch_size,) if keep_dim == 0 else (new_batch_size, *shape[-keep_dim:])
 
     if isinstance(prim, str):
@@ -82,7 +84,8 @@ def get_nll_loss_grad_vmap_rule(prim, axis_size):
             if lg_dim != 0:
                 loss_grad = mnp.moveaxis(loss_grad, lg_dim, 0)
                 loss_grad_shape = F.shape(loss_grad)
-            loss_grad = F.reshape(loss_grad, _get_reshape_shape(loss_grad_shape))
+            loss_grad = F.reshape(
+                loss_grad, _get_reshape_shape(loss_grad_shape))
 
         if target_dim is not None:
             if target_dim != 0:
@@ -122,6 +125,217 @@ def get_avg_pool_grad_vmap_rule(prim, axis_size):
         dy = F.reshape(dy, (-1,) + dy_shape[chw_reverse_index:])
         out = prim(x, y, dy)
         out = F.reshape(out, x_shape)
+        return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.AvgPool3DGrad)
+def get_avg_pool3d_grad_vmap_rule(prim, axis_size):
+    """VmapRule for `AvgPool3DGrad`."""
+    cdhw_reverse_index = -4
+
+    def vmap_rule(shape_bdim, dy_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, shape_bdim, dy_bdim)
+        if is_all_none:
+            return result
+
+        shape, shape_dim = shape_bdim
+        dy, dy_dim = dy_bdim
+        if shape_dim is not None:
+            _raise_value_error("The source axis of 'origin_input_shape' in 'AvgPool3DGrad' must be None, "
+                               "but got {}.".format(shape_dim))
+        dy = _bdim_at_front(dy, dy_dim, axis_size)
+        dy_shape = F.shape(dy)
+        dy = F.reshape(dy, (-1,) + dy_shape[cdhw_reverse_index:])
+        input_shape = (F.shape(dy)[0],) + shape[cdhw_reverse_index:]
+        out = prim(input_shape, dy)
+        out_shape = F.shape(out)
+        return_shape = dy_shape[:cdhw_reverse_index] + out_shape[cdhw_reverse_index:]
+        out = F.reshape(out, return_shape)
+        return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.CdistGrad)
+def get_cdist_grad_vmap_rule(prim, axis_size):
+    """VmapRule for `cdist grad` operation."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    def vmap_rule(grad_bdim, x_bdim, y_bdim, cdist_bdim):
+        is_all_none, result = vmap_general_preprocess(prim,
+                                                      grad_bdim, x_bdim, y_bdim, cdist_bdim)
+        if is_all_none:
+            return result
+        grad, grad_dim = grad_bdim
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+        cdist, cdist_dim = cdist_bdim
+
+        _update_prim_attr(prim, 'batch_rank', batch_rank)
+        grad = _bdim_at_front(grad, grad_dim, axis_size)
+        x = _bdim_at_front(x, x_dim, axis_size)
+        y = _bdim_at_front(y, y_dim, axis_size)
+        cdist = _bdim_at_front(cdist, cdist_dim, axis_size)
+
+        out = prim(grad, x, y, cdist)
+        return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.AdaptiveMaxPool2DGrad)
+def get_adaptive_avgpool2d_vmap_rule(prim, axis_size):
+    """VmapRule for `AdaptiveMaxPool2DGrad` operation."""
+    chw_reverse_index = -3
+    hw_reverse_index = -2
+
+    def vmap_rule(ygrad_bdim, x_bdim, max_index_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, ygrad_bdim, x_bdim, max_index_bdim)
+        if is_all_none:
+            return result
+
+        dy, dy_dim = ygrad_bdim
+        in_x, in_x_dim = x_bdim
+        max_idx, max_idx_dim = max_index_bdim
+
+        dy = _bdim_at_front(dy, dy_dim, axis_size)
+        in_x = _bdim_at_front(in_x, in_x_dim, axis_size)
+        max_idx = _bdim_at_front(max_idx, max_idx_dim, axis_size)
+
+        # expand out dim
+        dy_shape = F.shape(dy)
+        dy_shape_tmp = (-1,) + dy_shape[chw_reverse_index:]
+        dy = F.reshape(dy, dy_shape_tmp)
+
+        in_x_shape = F.shape(in_x)
+        in_x_tmp_shape = (-1,) + in_x_shape[chw_reverse_index:]
+        in_x = F.reshape(in_x, in_x_tmp_shape)
+
+        max_idx_shape = F.shape(max_idx)
+        max_idx_tmp_shape = (-1,) + max_idx_shape[chw_reverse_index:]
+        max_idx = F.reshape(max_idx, max_idx_tmp_shape)
+
+        # cal
+        out = prim(dy, in_x, max_idx)
+        out_shape = F.shape(out)
+        real_out_shape = dy_shape[:hw_reverse_index] + out_shape[hw_reverse_index:]
+        out = F.reshape(out, real_out_shape)
+        return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.DeformableOffsetsGrad)
+def get_deformable_offsets_vmap_rule(prim, axis_size):
+    """VmapRule for `DeformableOffsetsGrad` operation."""
+    chw_reverse_index = -3
+
+    def vmap_rule(dout_bdim, x_bdim, offsets_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, dout_bdim, x_bdim, offsets_bdim)
+        if is_all_none:
+            return result
+
+        dout, dout_dim = dout_bdim
+        x, x_dim = x_bdim
+        offsets, offsets_dim = offsets_bdim
+
+        dout = _bdim_at_front(dout, dout_dim, axis_size)
+        dout_origin_shape = F.shape(dout)
+
+        x = _bdim_at_front(x, x_dim, axis_size)
+        x_origin_shape = F.shape(x)
+
+        offsets = _bdim_at_front(offsets, offsets_dim, axis_size)
+        offsets_origin_shape = F.shape(offsets)
+
+        dout = F.reshape(dout, (-1,) + dout_origin_shape[chw_reverse_index:])
+        x = F.reshape(x, (-1,) + x_origin_shape[chw_reverse_index:])
+        offsets = F.reshape(offsets, (-1,) + offsets_origin_shape[chw_reverse_index:])
+
+        dx, d_offsets = prim(dout, x, offsets)
+        dx = F.reshape(dx, x_origin_shape)
+        d_offsets = F.reshape(d_offsets, offsets_origin_shape)
+        return (dx, 0), (d_offsets, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.MaxPoolGradGrad)
+def get_maxpool_grad_grad_vmap_rule(prim, axis_size):
+    """VmapRule for `MaxPoolGradGrad`."""
+    chw_reverse_index = -3
+
+    def vmap_rule(x_bdim, y_bdim, grad_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, y_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        x_shape = F.shape(x)
+        input_shape = (-1,) + x_shape[chw_reverse_index:]
+        x = F.reshape(x, input_shape)
+
+        y, y_dim = y_bdim
+        y = _bdim_at_front(y, y_dim, axis_size)
+        y_shape = F.shape(y)
+        y_shape = (-1,) + y_shape[chw_reverse_index:]
+        y = F.reshape(y, y_shape)
+
+        grad, grad_dim = grad_bdim
+        grad = _bdim_at_front(grad, grad_dim, axis_size)
+        grad_shape = F.shape(grad)
+        grad_shape = (-1,) + grad_shape[chw_reverse_index:]
+        grad = F.reshape(grad, grad_shape)
+
+        out = prim(x, y, grad)
+        out_shape = F.shape(out)
+        real_out_shape = x_shape[:chw_reverse_index] + \
+            out_shape[chw_reverse_index:]
+        out = F.reshape(out, real_out_shape)
+        return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.MaxPool3DGradGrad)
+def get_maxpool_3d_grad_grad_vmap_rule(prim, axis_size):
+    """VmapRule for `MaxPool3DGradGrad`."""
+    cdhw_reverse_index = -4
+
+    def vmap_rule(x_bdim, y_bdim, grad_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, y_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        x_shape = F.shape(x)
+        input_shape = (-1,) + x_shape[cdhw_reverse_index:]
+        x = F.reshape(x, input_shape)
+
+        y, y_dim = y_bdim
+        y = _bdim_at_front(y, y_dim, axis_size)
+        y_shape = F.shape(y)
+        y_shape = (-1,) + y_shape[cdhw_reverse_index:]
+        y = F.reshape(y, y_shape)
+
+        grad, grad_dim = grad_bdim
+        grad = _bdim_at_front(grad, grad_dim, axis_size)
+        grad_shape = F.shape(grad)
+        grad_shape = (-1,) + grad_shape[cdhw_reverse_index:]
+        grad = F.reshape(grad, grad_shape)
+
+        out = prim(x, y, grad)
+        out_shape = F.shape(out)
+        real_out_shape = x_shape[:cdhw_reverse_index] + \
+            out_shape[cdhw_reverse_index:]
+        out = F.reshape(out, real_out_shape)
         return (out, 0)
 
     return vmap_rule

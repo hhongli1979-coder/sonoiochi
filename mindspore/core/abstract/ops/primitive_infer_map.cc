@@ -57,6 +57,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
+  static const auto &kRandomCategorical = prim::kPrimRandomCategorical->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
   static const auto &kMatrixDiagPartV3 = prim::kPrimMatrixDiagPartV3->name();
   static const auto &kMatrixSetDiagV3 = prim::kPrimMatrixSetDiagV3->name();
@@ -80,8 +81,11 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kNonDeterministicInts = prim::kPrimNonDeterministicInts->name();
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
   static const auto &kReshape = prim::kPrimReshape->name();
+  static const auto &kResizeNearestNeighborV2 = prim::kPrimResizeNearestNeighborV2->name();
+  static const auto &kResizeNearestNeighborV2Grad = prim::kPrimResizeNearestNeighborV2Grad->name();
   static const auto &kScatterNd = prim::kPrimScatterNd->name();
   static const auto &kTruncatedNormal = prim::kPrimTruncatedNormal->name();
+  static const auto &kRandomGamma = prim::kPrimRandomGamma->name();
   static const auto &kFillV2 = prim::kPrimFillV2->name();
   static const auto &kFractionalAvgPoolGrad = prim::kPrimFractionalAvgPoolGrad->name();
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
@@ -93,6 +97,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
+  static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
   // Common host depends.
   static PrimShapeDependMap host_depends{{kSegmentMax, ShapeSet{1}},
                                          {kSegmentMin, ShapeSet{1}},
@@ -121,10 +126,14 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kTile, ShapeSet{1}},
                                          {kTopK, ShapeSet{1}},
                                          {kReshape, ShapeSet{1}},
+                                         {kResizeNearestNeighborV2, ShapeSet{1}},
+                                         {kResizeNearestNeighborV2Grad, ShapeSet{1}},
                                          {kScatterNd, ShapeSet{2}},
                                          {kSliceGrad, ShapeSet{2, 3}},
                                          {kFillV2, ShapeSet{0}},
                                          {kRandomPoisson, ShapeSet{0}},
+                                         {kRandomCategorical, ShapeSet{1}},
+                                         {kRandomGamma, ShapeSet{0, 1}},
                                          {kDynamicBroadcastTo, ShapeSet{1}},
                                          {kNonDeterministicInts, ShapeSet{0}},
                                          {prim::kPrimReduceSum->name(), ShapeSet{1}},
@@ -136,7 +145,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kExpand, ShapeSet{1}},
-                                         {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}}};
+                                         {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
+                                         {kBartlettWindow, ShapeSet{0}}};
   return host_depends;
 }
 
@@ -209,7 +219,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimUnsortedSegmentMin, R{InferImplUnsortedSegmentMin, nullptr, true}},
     {prim::kPrimScatterAdd, R{InferImplScatterAdd, nullptr, true}},
     {prim::kPrimScatterSub, R{InferImplScatterSub, nullptr, true}},
-    {prim::kPrimScatterElements, R{InferImplScatterElements, nullptr, true}},
     {prim::kPrimSubAndFilter, R{InferImplSubAndFilter, nullptr, true}},
     {prim::kPrimMapCacheIdx, R{InferImplMapCacheIdx, nullptr, true}},
     {prim::kPrimDynamicAssign, R{InferImplDynamicAssign, nullptr, true}},
@@ -363,7 +372,6 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimConcat, R{InferImplConcat, nullptr, true}},
     {prim::kPrimConcatOffset, R{InferImplConcatOffset, nullptr, true}},
     {prim::kPrimArgMaxWithValue, R{InferImplArgMaxWithValue, nullptr, true}},
-    {prim::kPrimFusedSparseAdam, R{InferImplFusedSparseAdam, nullptr, true}},
     {prim::kPrimTransData, R{InferImplTransData, nullptr, true}},
     {prim::kPrimTensorMove, R{InferImplTensorMove, nullptr, true}},
     {prim::kPrimLstm, R{ops::LstmInfer, nullptr, true}},

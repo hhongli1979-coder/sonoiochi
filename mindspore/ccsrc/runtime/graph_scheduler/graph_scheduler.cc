@@ -664,6 +664,13 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
       (actor_set->kernel_actors_.size() > ActorDispatcher::kSingleThreadExecutionActorMaxNum)) {
     return;
   }
+#ifdef ENABLE_RPC_ACTOR
+  // If there're rpc actors, do not use single thread execution because the callbacks of recv actors are
+  // multi-thread.
+  if (HaveRpcActors(actor_set)) {
+    return;
+  }
+#endif
 
   if ((actor_set->is_multi_thread_execution_) &&
       (actor_set->execution_count_ >= ActorDispatcher::kMultiThreadExecutionCountBegin) &&
@@ -1443,7 +1450,7 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
   // Link between from actor and copy actor.
   if (copy_actor == nullptr) {
     // Create the copy actor.
-    auto copy_actor_shared_ptr = std::make_shared<CopyActor>(name, memory_manager_aid_);
+    auto copy_actor_shared_ptr = std::make_shared<CopyActor>(name, from_kernel.get(), memory_manager_aid_);
     (void)copy_actors_.emplace_back(copy_actor_shared_ptr);
     copy_actor = copy_actor_shared_ptr.get();
     MS_EXCEPTION_IF_NULL(copy_actor);
@@ -1729,6 +1736,8 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
                                                     const GraphCompilerInfo &graph_compiler_info) {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
+  const auto &parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
   // Link depend(custom, custom) or depend(custom, kernel) or depend(internal parameter, custom).
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
@@ -1759,7 +1768,7 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
 
       AbstractActor *from_actor = nullptr;
       // InternalParameter --> CustomActor.
-      if (IsInternalParameter(from_node, graph)) {
+      if (IsInternalParameter(from_node, graph) && (!parser->IsInited())) {
         auto front_output_with_index = graph->GetFrontNodeByInternalParameter(from_node);
         auto front_output_node = front_output_with_index.first;
         MS_EXCEPTION_IF_NULL(front_output_node);
@@ -1790,8 +1799,6 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
   }
 
   // In control flow, no input actors should be linked to entrance actors.
-  const auto &parser = graph_compiler_info.control_node_parser_;
-  MS_EXCEPTION_IF_NULL(parser);
   if (parser->IsInited()) {
     return;
   }
@@ -2065,7 +2072,13 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
       if (FetchActor(name) != nullptr) {
         continue;
       }
-      auto copy_actor = std::make_shared<CopyActor>(name, memory_manager_aid_);
+      AnfNode *from_kernel = nullptr;
+      if (auto_monad_actor->type() == KernelTransformType::kKernelActor) {
+        auto kernel_actor = dynamic_cast<KernelActor *>(auto_monad_actor);
+        MS_EXCEPTION_IF_NULL(kernel_actor);
+        from_kernel = kernel_actor->kernel().get();
+      }
+      auto copy_actor = std::make_shared<CopyActor>(name, from_kernel, memory_manager_aid_);
       MS_EXCEPTION_IF_NULL(copy_actor);
       (void)copy_actors_.emplace_back(copy_actor);
       InsertActor(copy_actor.get());
@@ -2342,5 +2355,16 @@ void GraphScheduler::BindNumaNode() {
   MS_LOG(INFO) << "Numa bind memory and cpu successful.";
 #endif
 }
+
+#ifdef ENABLE_RPC_ACTOR
+bool GraphScheduler::HaveRpcActors(ActorSet *const actor_set) const {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  const auto &rpc_actor_set = actor_set->rpc_actors_;
+  if (rpc_actor_set != nullptr && (!rpc_actor_set->send_actors_.empty() || !rpc_actor_set->recv_actors_.empty())) {
+    return true;
+  }
+  return false;
+}
+#endif
 }  // namespace runtime
 }  // namespace mindspore

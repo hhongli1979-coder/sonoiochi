@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Test Eager Support for Vision ops in Dataset"""
 import cv2
 import numpy as np
 import pytest
 from PIL import Image
+import mindspore.dataset.transforms.py_transforms as PT
 import mindspore.dataset.vision.c_transforms as C
 import mindspore.dataset.vision.py_transforms as PY
 from mindspore import log as logger
@@ -63,7 +65,7 @@ def test_eager_decode_py():
     assert img2.size == (4032, 2268)
 
 
-def test_eager_resize():
+def test_eager_resize_c():
     """
     Feature: Resize op
     Description: Test eager support for Resize C++ op
@@ -72,10 +74,25 @@ def test_eager_resize():
     img = cv2.imread("../data/dataset/apple.jpg")
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
 
-    img = C.Resize(size=(32, 32))(img)
+    img = C.Resize(size=(64, 32))(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
 
-    assert img.shape == (32, 32, 3)
+    assert img.shape == (64, 32, 3)
+
+
+def test_eager_resize_py():
+    """
+    Feature: Resize op
+    Description: Test eager support for Resize Python op
+    Expectation: Output image info from op is correct
+    """
+    img = Image.open("../data/dataset/apple.jpg").convert("RGB")
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
+
+    img = PY.Resize(size=(96, 64))(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
+
+    assert img.size == (64, 96)
 
 
 def test_eager_rescale():
@@ -133,6 +150,66 @@ def test_eager_normalize_py():
     pixel_normalized = img[0][0][0]
 
     assert (pixel / 255 - mean_vec[0]) / std_vec[0] == pytest.approx(pixel_normalized, 0.0001)
+
+
+def test_eager_resize_totensor_normalize_py():
+    """
+    Feature: Eager Support
+    Description: Test eager support for this sequence of Python ops: Resize, ToTensor and Normalize
+    Expectation: Output image info from op is correct
+    """
+    img = Image.open("../data/dataset/apple.jpg").convert("RGB")
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
+
+    img = PY.Resize(size=(96, 64))(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
+
+    assert img.size == (64, 96)
+
+    pixel = img.getpixel((0, 0))[0]
+
+    img = PY.ToTensor()(img)
+
+    mean_vec = [.100, .100, .100]
+    std_vec = [.2, .2, .2]
+    img = PY.Normalize(mean=mean_vec, std=std_vec)(img)
+    pixel_normalized = img[0][0][0]
+
+    assert img.size == 64 * 96 * 3
+
+    assert (pixel / 255 - mean_vec[0]) / std_vec[0] == pytest.approx(pixel_normalized, 0.0001)
+
+
+def test_eager_compose_py():
+    """
+    Feature: Eager Support
+    Description: Test eager support for this sequence of Python ops: Resize, Compose with ToTensor and Normalize
+    Expectation: Output image info from op is correct
+    """
+    img = Image.open("../data/dataset/apple.jpg").convert("RGB")
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
+
+    img = PY.Resize(size=(96, 64))(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
+
+    assert img.size == (64, 96)
+
+    mean_vec = [.100, .100, .100]
+    std_vec = [.2, .2, .2]
+
+    transform = PT.Compose([
+        PY.ToTensor(),
+        PY.Normalize(mean=mean_vec, std=std_vec)])
+
+    # Convert to NumPy array
+    img = np.array(img)
+    output_size = 64 * 96 * 3
+    assert img.size == output_size
+
+    # Use Compose to apply transformation with ToTensor and Normalize
+    # Note: Output of Compose is a tuple
+    img = transform(img)
+    assert isinstance(img, tuple)
 
 
 def test_eager_hwc2chw():
@@ -320,13 +397,182 @@ def test_eager_exceptions_pad():
         assert "img should be PIL image" in str(e)
 
 
+def test_eager_invalid_image_randomadjustsharpness_c():
+    """
+    Feature: RandomAdjustSharpness op
+    Description: Exception eager support test for invalid image type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = C.RandomAdjustSharpness(degree=0.5, prob=1)(my_input)
+        assert error_msg in str(error_info.value)
+
+    test_config((10,), TypeError, "Input should be NumPy or PIL image, got <class 'tuple'>")
+    test_config(10, TypeError, "Input should be NumPy or PIL image, got <class 'int'>")
+
+
+def test_eager_invalid_image_hwc2chw_c():
+    """
+    Feature: HWC2CHW op
+    Description: Exception eager support test for HWC2CHW C++ op with invalid image input type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = C.HWC2CHW()(my_input)
+        assert error_msg in str(error_info.value)
+
+    my_input = np.random.randn(64, 32, 3).astype(np.int32).tolist()
+    test_config(my_input, TypeError, "Input should be NumPy or PIL image, got <class 'list'>")
+
+
+def test_eager_invalid_image_hwc2chw_py():
+    """
+    Feature: HWC2CHW op
+    Description: Exception eager support test for HWC2CHW Python op with invalid image input type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = PY.HWC2CHW()(my_input)
+        assert error_msg in str(error_info.value)
+
+    my_input = np.random.randn(64, 32, 3).astype(np.int32).tolist()
+    test_config(my_input, TypeError, "img should be NumPy array. Got <class 'list'>")
+
+
+def test_eager_invalid_image_invert_c():
+    """
+    Feature: Invert op
+    Description: Exception eager support test for Invert C++ op with invalid image type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = C.Invert()(my_input)
+        assert error_msg in str(error_info.value)
+
+    test_config((10,), TypeError, "Input should be NumPy or PIL image, got <class 'tuple'>")
+    test_config(10, TypeError, "Input should be NumPy or PIL image, got <class 'int'>")
+
+
+def test_eager_invalid_image_pad_c():
+    """
+    Feature: Pad op
+    Description: Exception eager support test for Pad C++ op with invalid image input type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = C.Pad(padding=10)(my_input)
+        assert error_msg in str(error_info.value)
+
+    my_input = np.random.randn(64, 32, 3).astype(np.int32).tolist()
+    test_config(my_input, TypeError, "Input should be NumPy or PIL image, got <class 'list'>")
+
+
+def test_eager_invalid_image_randomcrop_c():
+    """
+    Feature: RandomCrop op
+    Description: Exception eager support test for RandomCrop C++ op with invalid image input type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = C.RandomCrop(size=200)(my_input)
+        assert error_msg in str(error_info.value)
+
+    my_input = np.random.randint(0, 255, (987, 654, 3)).astype(np.uint8).tolist()
+    test_config(my_input, TypeError, "Input should be NumPy or PIL image, got <class 'list'>")
+
+
+def test_eager_invalid_image_randomcrop_py():
+    """
+    Feature: RandomCrop op
+    Description: Exception eager support test for RandomCrop Python op with invalid image input type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = PY.RandomCrop(size=200)(my_input)
+        assert error_msg in str(error_info.value)
+
+    my_input = np.random.randint(0, 255, (987, 654, 3)).astype(np.uint8).tolist()
+    test_config(my_input, TypeError, "img should be PIL image. Got <class 'list'>")
+
+
+def test_eager_invalid_image_randomhorizontalflip_c():
+    """
+    Feature: RandomHorizontalFlip op
+    Description: Exception eager support test for RandomHorizontalFlip C++ op with invalid image input type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = C.RandomHorizontalFlip(prob=1)(my_input)
+        assert error_msg in str(error_info.value)
+
+    img = cv2.imread("../data/dataset/apple.jpg")
+    my_input = img.tolist()
+    test_config(my_input, TypeError, "Input should be NumPy or PIL image, got <class 'list'>")
+
+
+def test_eager_invalid_image_randomsolarize_c():
+    """
+    Feature: RandomSolarize op
+    Description: Exception eager support test for RandomSolarize C++ op with invalid image input type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = C.RandomSolarize(threshold=(0, 120))(my_input)
+        assert error_msg in str(error_info.value)
+
+    my_input = np.random.randint(0, 255, (500, 600, 3)).astype(np.uint8).tolist()
+    test_config(my_input, TypeError, "Input should be NumPy or PIL image, got <class 'list'>")
+
+
+def test_eager_invalid_image_cutout_c():
+    """
+    Feature: CutOut op
+    Description: Exception eager support test for CutOut C++ op with invalid image input type
+    Expectation: Error input image is detected
+    """
+
+    def test_config(my_input, error_type, error_msg):
+        with pytest.raises(error_type) as error_info:
+            _ = C.CutOut(length=120, num_patches=1)(my_input)
+        assert error_msg in str(error_info.value)
+
+    my_input = np.random.randn(60, 50)
+    test_config(my_input, RuntimeError, "Unexpected error. CutOut: shape is invalid.")
+
+    test_config(1, TypeError, "Input should be NumPy or PIL image, got <class 'int'>.")
+    test_config(1.0, TypeError, "Input should be NumPy or PIL image, got <class 'float'>.")
+    test_config((10, 20), TypeError, "Input should be NumPy or PIL image, got <class 'tuple'>.")
+    test_config([10, 20, 30], TypeError, "Input should be NumPy or PIL image, got <class 'list'>.")
+
+
 if __name__ == '__main__':
     test_eager_decode_c()
     test_eager_decode_py()
-    test_eager_resize()
+    test_eager_resize_c()
+    test_eager_resize_py()
     test_eager_rescale()
     test_eager_normalize_c()
     test_eager_normalize_py()
+    test_eager_resize_totensor_normalize_py()
+    test_eager_compose_py()
     test_eager_hwc2chw()
     test_eager_pad_c()
     test_eager_pad_py()
@@ -336,3 +582,13 @@ if __name__ == '__main__':
     test_eager_exceptions()
     test_eager_exceptions_normalize()
     test_eager_exceptions_pad()
+    test_eager_invalid_image_randomadjustsharpness_c()
+    test_eager_invalid_image_hwc2chw_c()
+    test_eager_invalid_image_hwc2chw_py()
+    test_eager_invalid_image_invert_c()
+    test_eager_invalid_image_pad_c()
+    test_eager_invalid_image_randomcrop_c()
+    test_eager_invalid_image_randomcrop_py()
+    test_eager_invalid_image_randomhorizontalflip_c()
+    test_eager_invalid_image_randomsolarize_c()
+    test_eager_invalid_image_cutout_c()

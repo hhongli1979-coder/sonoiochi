@@ -125,6 +125,15 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
     values->emplace_back(csr_tensor->GetValues());
     std::transform(csr_tensor->shape().begin(), csr_tensor->shape().end(), std::back_inserter(*values),
                    [](int64_t n) { return std::make_shared<Int64Imm>(n); });
+  } else if (value->isa<tensor::COOTensor>()) {
+    auto coo_tensor = value->cast<tensor::COOTensorPtr>();
+    MS_EXCEPTION_IF_NULL(coo_tensor);
+    MS_EXCEPTION_IF_NULL(coo_tensor->GetIndices());
+    MS_EXCEPTION_IF_NULL(coo_tensor->GetValues());
+    values->emplace_back(coo_tensor->GetIndices());
+    values->emplace_back(coo_tensor->GetValues());
+    std::transform(coo_tensor->shape().begin(), coo_tensor->shape().end(), std::back_inserter(*values),
+                   [](int64_t n) { return std::make_shared<Int64Imm>(n); });
   } else {
     (void)values->emplace_back(value);
   }
@@ -287,7 +296,7 @@ void DataPrepareActor::Init() {
   }
 }
 
-void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const TensorPtr &input_tensor) {
+void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
   MS_EXCEPTION_IF_NULL(input_node);
   if (input_tensor == nullptr) {
     return;
@@ -304,17 +313,16 @@ void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const Te
   }
 
   auto shape = input_tensor->shape();
-  std::vector<size_t> shape_tmp;
-  std::transform(shape.begin(), shape.end(), std::back_inserter(shape_tmp), IntToSize);
-  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape_tmp},
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape},
                                               input_node.get());
 }
 
 void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_node, const TensorPtr &input_tensor,
                                                       const KernelGraphPtr &graph,
-                                                      const DeviceContext *device_context) {
+                                                      const DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(input_tensor);
+  MS_EXCEPTION_IF_NULL(graph);
   auto tensor_data_size = input_tensor->data().nbytes();
   auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_node);
@@ -361,8 +369,14 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
   MS_EXCEPTION_IF_NULL(context);
-  // Preprocess before prepare data for data prepare actor.
-  PreprocessBeforePrepareData();
+  try {
+    // Preprocess before prepare data for data prepare actor.
+    PreprocessBeforePrepareData();
+  } catch (const std::exception &e) {
+    MsException::Instance().SetException();
+    std::string error_info = e.what();
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+  }
 
   MS_LOG(DEBUG) << "Data prepare actor(" << GetAID().Name() << ") prepares data.";
   real_strategy_ = real_strategy;
@@ -377,18 +391,21 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
       } else if (strategy_ == GraphExecutionStrategy::kStep) {
         PrepareDataForStepMode(input_tensors, context);
       }
-
-      UpdateGraphsRefNodeAddress(graph_compiler_info_->graphs_);
-
-      // Debug actor is blocked, must wait debug actor callback message to process continue.
-      if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
-        SendDebugReq(context);
-        return;
-      }
     } catch (const std::exception &e) {
       std::string error_info = e.what();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
     }
+  }
+
+  if (IsRunningFailed(context)) {
+    return;
+  }
+
+  UpdateGraphsRefNodeAddress(graph_compiler_info_->graphs_);
+  // Debug actor is blocked, must wait debug actor callback message to process continue.
+  if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
+    SendDebugReq(context);
+    return;
   }
 
   // Allocate continuous memory and send output to trigger the step running.
@@ -431,6 +448,10 @@ void DataPrepareActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context
 
 void DataPrepareActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  if (IsRunningFailed(context)) {
+    return;
+  }
+
   PostRun(context);
 }
 

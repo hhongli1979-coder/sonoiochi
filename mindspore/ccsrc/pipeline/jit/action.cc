@@ -980,7 +980,12 @@ void SetRunMode(const ResourcePtr &resource) {
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
-  if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseMPI()) {
+  // After the distributed interface on D is unified, the following flag and judgment will be removed.
+  bool enbale_distributed_mindrt = false;
+#ifdef WITH_BACKEND
+  enbale_distributed_mindrt = ps::PSContext::instance()->enable_distributed_mindrt();
+#endif
+  if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseMPI() && !enbale_distributed_mindrt) {
     MS_LOG(EXCEPTION) << "Current execute mode must launch process with OpenMPI";
   }
 }
@@ -1331,12 +1336,12 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
 
   bool is_equal_input_args = true;
   if (!AbstractBasePtrListDeepEqual(func_args, broaded_args)) {
-    MS_LOG(WARNING) << "The input arguments is not compatible with the function graph which has been exported before."
-                    << "Please check the args is same with export.\n"
-                    << "The export input argument size: " << func_args.size() << "\n"
-                    << "The load input argument size: " << broaded_args.size() << "\n"
-                    << "Export input args info: " << abstract::ArgsToString(func_args) << "\n"
-                    << "The input args info: " << abstract::ArgsToString(broaded_args);
+    MS_LOG(INFO) << "The input arguments is not compatible with the function graph which has been exported before."
+                 << "Please check the args is same with export.\n"
+                 << "The export input argument size: " << func_args.size() << "\n"
+                 << "The load input argument size: " << broaded_args.size() << "\n"
+                 << "Export input args info: " << abstract::ArgsToString(func_args) << "\n"
+                 << "The input args info: " << abstract::ArgsToString(broaded_args);
     is_equal_input_args = false;
   }
 

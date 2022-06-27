@@ -100,20 +100,9 @@ class ArithmeticCpuTypeFunc : public DeprecatedCpuKernelFunc {
       (void)output_shape_.insert(output_shape_.begin(), 1);
     }
 
-    output_size_ = 1;
-    for (size_t i = 0; i < output_shape_.size(); ++i) {
-      output_size_ *= output_shape_[i];
-    }
-
-    op_para_.in_elements_num0_ = 1;
-    for (size_t i = 0; i < input_shape1_.size(); ++i) {
-      op_para_.in_elements_num0_ *= input_shape1_[i];
-    }
-
-    op_para_.in_elements_num1_ = 1;
-    for (size_t i = 0; i < input_shape2_.size(); ++i) {
-      op_para_.in_elements_num1_ *= input_shape2_[i];
-    }
+    output_size_ = SizeOf(output_shape_);
+    op_para_.in_elements_num0_ = SizeOf(input_shape1_);
+    op_para_.in_elements_num1_ = SizeOf(input_shape2_);
 
     size_t l = input_shape1_.size();
     if (l < output_shape_.size()) {
@@ -142,6 +131,7 @@ class ArithmeticCpuTypeFunc : public DeprecatedCpuKernelFunc {
   void RealDiv(const T *input1, const T *input2, T *out);
   void RealDivComplex(const T *input1, const T *input2, T *out);
   void Div(const T *input1, const T *input2, T *out);
+  void DivNoNan(const T *input1, const T *input2, T *out);
   void FloorDiv(const T *input1, const T *input2, T *out);
   void Mod(const T *input1, const T *input2, T *out);
   void FloorMod(const T *input1, const T *input2, T *out);
@@ -189,6 +179,7 @@ class ArithmeticCpuTypeFunc : public DeprecatedCpuKernelFunc {
                                {prim::kPrimSub->name(), &ArithmeticCpuTypeFunc<T>::Sub},
                                {prim::kPrimMul->name(), &ArithmeticCpuTypeFunc<T>::Mul},
                                {prim::kPrimDiv->name(), &ArithmeticCpuTypeFunc<T>::Div},
+                               {prim::kPrimDivNoNan->name(), &ArithmeticCpuTypeFunc<T>::DivNoNan},
                                {prim::kPrimMod->name(), &ArithmeticCpuTypeFunc<T>::Mod},
                                {prim::kPrimFloorMod->name(), &ArithmeticCpuTypeFunc<T>::FloorMod},
                                {prim::kPrimPow->name(), &ArithmeticCpuTypeFunc<T>::Pow},
@@ -196,7 +187,6 @@ class ArithmeticCpuTypeFunc : public DeprecatedCpuKernelFunc {
                                {prim::kPrimAtan2->name(), &ArithmeticCpuTypeFunc<T>::Atan2},
                                {prim::kPrimRealDiv->name(), &ArithmeticCpuTypeFunc<T>::RealDiv},
                                {prim::kPrimSquaredDifference->name(), &ArithmeticCpuTypeFunc<T>::SquaredDifference},
-                               {prim::kPrimXdivy->name(), &ArithmeticCpuTypeFunc<T>::Xdivy},
                                {prim::kPrimXlogy->name(), &ArithmeticCpuTypeFunc<T>::Xlogy}};
     } else {
       dtype_desc = "complex data";
@@ -205,8 +195,8 @@ class ArithmeticCpuTypeFunc : public DeprecatedCpuKernelFunc {
         {prim::kPrimSub->name(), &ArithmeticCpuTypeFunc<T>::Sub},
         {prim::kPrimDiv->name(), &ArithmeticCpuTypeFunc<T>::DivComplex},
         {prim::kPrimRealDiv->name(), &ArithmeticCpuTypeFunc<T>::RealDivComplex},
-        {prim::kPrimXdivy->name(), &ArithmeticCpuTypeFunc<T>::XdivyComplex},
         {prim::kPrimMul->name(), &ArithmeticCpuTypeFunc<T>::Mul},
+        {prim::kPrimDivNoNan->name(), &ArithmeticCpuTypeFunc<T>::DivNoNan},
         {prim::kPrimAddV2->name(), &ArithmeticCpuTypeFunc<T>::AddV2}};
     }
     if (arithmeticMathFuncMap.find(kernel_name_) == arithmeticMathFuncMap.end()) {
@@ -221,11 +211,11 @@ class ArithmeticCpuTypeFunc : public DeprecatedCpuKernelFunc {
   size_t output_size_{1};
   ArithmeticParameter op_para_{};
 
-  std::vector<size_t> input_shape1_;
-  std::vector<size_t> input_shape2_;
+  ShapeVector input_shape1_;
+  ShapeVector input_shape2_;
   std::vector<size_t> input_element_num1_;
   std::vector<size_t> input_element_num2_;
-  std::vector<size_t> output_shape_;
+  ShapeVector output_shape_;
   std::vector<size_t> output_element_num_;
 
   using TypeComputeFunc = std::function<void(ArithmeticCpuTypeFunc *, const T *in_x, const T *in_y, T *out)>;
@@ -503,6 +493,27 @@ void ArithmeticCpuTypeFunc<T>::DivComplex(const T *input1, const T *input2, T *o
 }
 
 template <typename T>
+void ArithmeticCpuTypeFunc<T>::DivNoNan(const T *input1, const T *input2, T *out) {
+  BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
+  auto task = [&input1, &input2, &out, &base_iter](size_t start, size_t end) {
+    auto iter = base_iter;
+    iter.SetPos(start);
+    for (size_t i = start; i < end; i++) {
+      auto dividend = input1[iter.GetInputPosA()];
+      auto divisor = input2[iter.GetInputPosB()];
+      iter.GenNextPos();
+      auto zero = (T)0;
+      if (divisor == zero) {
+        out[i] = zero;
+        continue;
+      }
+      out[i] = dividend / divisor;
+    }
+  };
+  ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+}
+
+template <typename T>
 void ArithmeticCpuTypeFunc<T>::FloorDiv(const T *input1, const T *input2, T *out) {
   BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
   auto task = [&input1, &input2, &out, &base_iter](size_t start, size_t end) {
@@ -662,59 +673,6 @@ void ArithmeticCpuTypeFunc<T>::SquaredDifferenceComplex(const T *input1, const T
 }
 
 template <typename T>
-void ArithmeticCpuTypeFunc<T>::Xdivy(const T *input1, const T *input2, T *out) {
-  BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
-  auto task = [&input1, &input2, &out, &base_iter](size_t start, size_t end) {
-    auto iter = base_iter;
-    iter.SetPos(start);
-    for (size_t i = start; i < end; i++) {
-      auto dividend = input1[iter.GetInputPosA()];
-      auto divisor = input2[iter.GetInputPosB()];
-      iter.GenNextPos();
-      auto zero = (T)0;
-      if (divisor == zero) {
-        if (dividend == zero) {
-          out[i] = std::numeric_limits<T>::quiet_NaN();
-          continue;
-        }
-        if (std::numeric_limits<T>::has_infinity) {
-          out[i] = dividend > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
-        } else {
-          out[i] = dividend > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
-        }
-        continue;
-      }
-      out[i] = dividend / divisor;
-    }
-  };
-  ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
-}
-
-template <typename T>
-void ArithmeticCpuTypeFunc<T>::XdivyComplex(const T *input1, const T *input2, T *out) {
-  BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
-  auto task = [&input1, &input2, &out, &base_iter](size_t start, size_t end) {
-    auto iter = base_iter;
-    iter.SetPos(start);
-    for (size_t i = start; i < end; i++) {
-      auto dividend = input1[iter.GetInputPosA()];
-      auto divisor = input2[iter.GetInputPosB()];
-      iter.GenNextPos();
-      auto zero = (T)0;
-      if (divisor == zero) {
-        if (dividend == zero) {
-          out[i] = std::numeric_limits<T>::quiet_NaN();
-          continue;
-        }
-        continue;
-      }
-      out[i] = dividend / divisor;
-    }
-  };
-  ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
-}
-
-template <typename T>
 void ArithmeticCpuTypeFunc<T>::Xlogy(const T *input1, const T *input2, T *out) {
   BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
   auto task = [&input1, &input2, &out, &base_iter](size_t start, size_t end) {
@@ -835,6 +793,23 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticCpuFunc
      SpecializeArithFunc<double>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      SpecializeArithFunc<float16>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddOutputAttr(kNumberTypeComplex64),
+     SpecializeArithFunc<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeComplex128),
+     SpecializeArithFunc<complex128>}}},
+  {prim::kPrimDivNoNan->name(),
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     SpecializeArithFunc<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     SpecializeArithFunc<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     SpecializeArithFunc<double>},
     {KernelAttr()
        .AddInputAttr(kNumberTypeComplex64)
        .AddInputAttr(kNumberTypeComplex64)
@@ -967,23 +942,6 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticCpuFunc
        .AddInputAttr(kNumberTypeComplex128)
        .AddOutputAttr(kNumberTypeComplex128),
      SpecializeArithFunc<complex128>}}},
-  {prim::kPrimXdivy->name(),
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     SpecializeArithFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-     SpecializeArithFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-     SpecializeArithFunc<float16>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeComplex64)
-       .AddInputAttr(kNumberTypeComplex64)
-       .AddOutputAttr(kNumberTypeComplex64),
-     SpecializeArithFunc<complex64>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeComplex128)
-       .AddInputAttr(kNumberTypeComplex128)
-       .AddOutputAttr(kNumberTypeComplex128),
-     SpecializeArithFunc<complex128>}}},
   {prim::kPrimXlogy->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      SpecializeArithFunc<float>},
@@ -1059,6 +1017,9 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Mul,
                                  []() { return std::make_shared<ArithmeticCpuKernelMod>(kMul); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Div,
                                  []() { return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimDiv->name()); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, DivNoNan, []() {
+  return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimDivNoNan->name());
+});
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Pow,
                                  []() { return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimPow->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, RealDiv,
@@ -1079,8 +1040,6 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, AssignSub,
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, SquaredDifference, []() {
   return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimSquaredDifference->name());
 });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Xdivy,
-                                 []() { return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimXdivy->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Xlogy,
                                  []() { return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimXlogy->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Atan2,

@@ -152,21 +152,21 @@ class BiasAddGrad(Primitive):
         self.add_prim_attr('data_format', self.format)
 
 
-class KLDivLossGrad(PrimitiveWithInfer):
+class KLDivLossGrad(Primitive):
     """Computes gradients for `KLDivLoss` operation."""
 
     @prim_attr_register
     def __init__(self, reduction='mean'):
-        self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
-
-    def infer_shape(self, doutput_shape, x_shape, y_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, doutput_type, x_type, y_type):
-        args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        return x_type
+        device_target = context.get_context("device_target")
+        if device_target == "CPU":
+            support_mode = ['none', 'mean', 'batchmean', 'sum']
+        elif device_target == "GPU":
+            support_mode = ['none', 'mean', 'sum']
+        elif device_target == "Ascend":
+            support_mode = ['none', 'mean', 'batchmean', 'sum']
+        else:
+            raise ValueError(f"'{self.name}' unknown device target: '{device_target}'")
+        self.reduction = validator.check_string(reduction, support_mode, 'reduction', self.name)
 
 
 class BinaryCrossEntropyGrad(PrimitiveWithInfer):
@@ -908,6 +908,14 @@ class AvgPool3DGrad(Primitive):
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
 
 
+class AdaptiveMaxPool2DGrad(Primitive):
+    """Gradients of the adaptive max pool 2D operation."""
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdaptiveMaxPool2DGrad"""
+        self.init_prim_io_names(inputs=['y_grad', 'x', 'argmax'], outputs=['x_grad'])
+
+
 class MaxPoolGrad(_PoolGrad):
     """Performs gradients of the max pool operation."""
 
@@ -998,7 +1006,8 @@ class MaxPoolGradGrad(_PoolGrad):
               will be returned without padding. Extra pixels will be discarded.
 
     Inputs:
-        - **origin_input** (Tensor) - Tensor with data format "NCHW", data type must be float16.
+        - **origin_input** (Tensor) - Tensor with data format "NCHW".
+          For Ascend, data type must be float16. For CPU and GPU, data type support float16 and float32.
         - **origin_output** (Tensor) - Data type same as `origin_input`.
         - **grad** (Tensor) - Data type same as `origin_input`.
 
@@ -1046,12 +1055,13 @@ def _get_max_pool3d_grad_pads_by_pad_mode(input_shape, kernel_size, strides, pad
     return pads
 
 
-class MaxPool3DGrad(PrimitiveWithInfer):
+class MaxPool3DGrad(Primitive):
     """Gradients of the max pool3d operation."""
 
     @prim_attr_register
     def __init__(self, kernel_size=(1, 1, 1, 1, 1), strides=(1, 1, 1, 1, 1),
                  pad_mode='VALID', pad_list=0, data_format="NCDHW"):
+        self.init_prim_io_names(inputs=['x_origin', 'out_origin', 'grad'], outputs=['output'])
         validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
@@ -1079,15 +1089,6 @@ class MaxPool3DGrad(PrimitiveWithInfer):
             for item in self.pad_list:
                 validator.check_non_negative_int(item, 'pad_list item', self.name)
         self.add_prim_attr("pad_list", self.pad_list)
-
-    def infer_shape(self, x_shape, y_shape, grad_shape):
-        validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, y_dtype, grad_dtype):
-        args = {'x_dtype': x_dtype, 'y_dtype': y_dtype, 'grad_dtype': grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
 
 
 class MaxPool3DGradGrad(PrimitiveWithInfer):
@@ -1219,6 +1220,16 @@ class MinimumGrad(Primitive):
 
     def __call__(self, x, y, dout):
         raise NotImplementedError
+
+
+class MinimumGradGrad(Primitive):
+    """Grad for minimum_grad."""
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MinimumGradGrad"""
+        super().__init__("MinimumGradGrad")
+        self.init_prim_io_names(inputs=['x1', 'x2', 'grad_y1', 'grad_y2'],
+                                outputs=['sopd_x1', 'sopd_x2', 'sopd_grads'])
 
 
 class L2NormalizeGrad(PrimitiveWithInfer):
@@ -1869,6 +1880,29 @@ class ResizeLinear1DGrad(Primitive):
                                "coordinate_transformation_mode", self.name)
 
 
+class ResizeNearestNeighborV2Grad(Primitive):
+    """
+    Compute gradient of `ResizeNearestNeighborV2` operator.
+
+    Args:
+        align_corners (bool): Whether the centers of the 4 corner pixels of the input
+            and output tensors are aligned. Default: False.
+        half_pixel_centers (bool): Default :False.
+        data_format: An optional `string` that describes the format of the input `x` Defaults to `NHWC`.
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False, data_format='NHWC'):
+        """Initialize ResizeNearestNeighborV2Grad"""
+        self.init_prim_io_names(inputs=['grads', 'size'], outputs=['y'])
+
+        validator.check_value_type('align_corners', align_corners, [bool], self.name)
+        validator.check_value_type('half_pixel_centers', half_pixel_centers, [bool], self.name)
+        validator.check_value_type('data_format', data_format, [str], self.name)
+        self.format = validator.check_string(data_format, ['NHWC', 'NCHW'], 'data_format', self.name)
+        self.add_prim_attr('data_format', self.format)
+
+
 class ROIAlignGrad(PrimitiveWithInfer):
     """
     ROIAlignGrad operator.
@@ -2031,8 +2065,9 @@ class SmoothL1LossGrad(Primitive):
     """Computes gradient for prediction on SmoothL1Loss."""
 
     @prim_attr_register
-    def __init__(self, beta=1.0):
-        pass
+    def __init__(self, beta=1.0, reduction='none'):
+        self.reduction = validator.check_string(
+            reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
 
 class SoftMarginLossGrad(Primitive):
@@ -2092,7 +2127,7 @@ class TanhGrad(Primitive):
         self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
 
 
-class MirrorPadGrad(PrimitiveWithInfer):
+class MirrorPadGrad(Primitive):
     """Gradients of MirrorPad operation."""
 
     @prim_attr_register
@@ -2100,23 +2135,6 @@ class MirrorPadGrad(PrimitiveWithInfer):
         """Initialize MirrorPad"""
         validator.check_string(mode, ['REFLECT', 'SYMMETRIC'], 'mode', self.name)
         self.mode = mode
-
-    def __infer__(self, dout, paddings):
-        validator.check_subclass("dout", dout['dtype'], mstype.tensor, self.name)
-        validator.check_subclass("paddings", paddings['dtype'], mstype.tensor, self.name)
-        validator.check("paddings rank", len(paddings['shape']), "expected", 2, Rel.EQ, self.name)
-        validator.check("paddings dim_1", paddings['shape'][1], "expected", 2, Rel.EQ, self.name)
-
-        if paddings['value'] is None:
-            raise ValueError(f"For {self.name}, paddings must be const.")
-        paddings_value = paddings['value'].asnumpy()
-        y_shape = ()
-        dout_shape = dout['shape']
-        for i, val in enumerate(dout_shape):
-            y_shape += (val - paddings_value[i][0] - paddings_value[i][1],)
-        return {'shape': y_shape,
-                'dtype': dout['dtype'],
-                'value': None}
 
 
 class EmbeddingLookupCommGrad(PrimitiveWithInfer):

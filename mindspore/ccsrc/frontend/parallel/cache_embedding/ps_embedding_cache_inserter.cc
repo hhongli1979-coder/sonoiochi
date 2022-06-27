@@ -104,9 +104,15 @@ void PsEmbeddingCacheInserter::GetEmbeddingLookupNodes() {
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(root_graph_->get_return());
   (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
-    if (!(node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == kEmbeddingLookupOpName)) {
+    if (!node->isa<CNode>()) {
       return;
     }
+
+    const std::string kernel_name = common::AnfAlgo::GetCNodeName(node);
+    if (kernel_name != kGatherV2OpName && kernel_name != kSparseGatherV2OpName) {
+      return;
+    }
+
     const PrimitivePtr &prim = common::AnfAlgo::GetCNodePrimitive(node);
     MS_EXCEPTION_IF_NULL(prim);
     if (!(prim->HasAttr(distributed::kOpLabelRankId) && prim->HasAttr(distributed::kOpLabelRole))) {
@@ -116,7 +122,7 @@ void PsEmbeddingCacheInserter::GetEmbeddingLookupNodes() {
     int64_t rank_id_attr = GetValue<int64_t>(prim->GetAttr(distributed::kOpLabelRankId));
     std::string node_role_attr = GetValue<std::string>(prim->GetAttr(distributed::kOpLabelRole));
     if (rank_id_attr == rank_id_ && node_role_attr == node_role_) {
-      std::vector<size_t> shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
+      auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
       shapes_to_nodes_[shape] = node;
     }
   });
@@ -275,16 +281,15 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructEmbeddingLookupSubGraph(const An
     kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
 
   // 2. Create EmbeddingLookup node.
-  auto offset_node = common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), kEmbeddingLookupOffsetIdx);
-  MS_EXCEPTION_IF_NULL(offset_node);
-  auto offset_value_node = offset_node->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(offset_value_node);
-  int64_t offset = GetValue<int64_t>(offset_value_node->value());
-
   PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kEmbeddingLookupOpName);
   std::vector<AnfNodePtr> emb_lookup_inputs{NewValueNode(emb_lookup_primitive), input_param, input_indices};
   auto embedding_cache_lookup_node = graph->NewCNode(emb_lookup_inputs);
   MS_EXCEPTION_IF_NULL(embedding_cache_lookup_node);
+
+  if (!common::AnfAlgo::HasNodeAttr(kAttrOffset, dyn_cast<CNode>(node))) {
+    MS_LOG(EXCEPTION) << "Can not find offset attr of kernel: " << node->fullname_with_scope();
+  }
+  int64_t offset = common::AnfAlgo::GetNodeAttr<int64_t>(node, kAttrOffset);
   common::AnfAlgo::SetNodeAttr(kAttrOffset, MakeValue(offset), embedding_cache_lookup_node);
   common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), embedding_cache_lookup_node);
   common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), embedding_cache_lookup_node);
@@ -329,12 +334,12 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const Pa
 
   ParameterPtr update_values = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(update_values);
-  std::vector<size_t> emb_shape = common::AnfAlgo::GetOutputInferShape(param, 0);
+  auto emb_shape = common::AnfAlgo::GetOutputInferShape(param, 0);
   if (emb_shape.size() != kEmbeddingTableDims) {
     MS_LOG(EXCEPTION) << "Embedding table should be 2 dims for embedding cache mode, but got: " << emb_shape.size()
                       << " dims";
   }
-  int64_t emb_dim = SizeToLong(emb_shape.back());
+  int64_t emb_dim = emb_shape.back();
   ShapeVector update_values_shape = {-1, emb_dim};
   ShapeVector update_values_min_shape = {1, emb_dim};
   ShapeVector update_values_max_shape = {1, emb_dim};

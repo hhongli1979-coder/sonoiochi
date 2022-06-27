@@ -120,12 +120,14 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
+    mindspore.nn.RReLU
     mindspore.nn.SiLU
     mindspore.nn.Sigmoid
     mindspore.nn.Softmin
     mindspore.nn.Softmax
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
+    mindspore.nn.Tanhshrink
     mindspore.nn.Threshold
 
 线性层
@@ -162,7 +164,9 @@ Dropout层
     mindspore.nn.BatchNorm3d
     mindspore.nn.GlobalBatchNorm
     mindspore.nn.GroupNorm
+    mindspore.nn.InstanceNorm1d
     mindspore.nn.InstanceNorm2d
+    mindspore.nn.InstanceNorm3d
     mindspore.nn.LayerNorm
     mindspore.nn.SyncBatchNorm
 
@@ -231,6 +235,7 @@ Dropout层
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.Adadelta
     mindspore.nn.Adagrad
     mindspore.nn.Adam
     mindspore.nn.AdaMax

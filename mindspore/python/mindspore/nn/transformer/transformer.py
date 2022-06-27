@@ -353,6 +353,8 @@ class FeedForward(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             expert_num: (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
                 and the first dimension in BatchMatMul indicate expert_num. Default: 1.
+            expert_group_size (int): The number of tokens in each data parallel group. Default: None. This parameter is
+                effective only when in AUTO_PARALLEL mode, and NOT SHARDING_PROPAGATION.
             param_init_type: (dtype.Number): The parameter initialization type. Should be mstype.float32 or
                 mstype.float16. Default: mstype.float32.
             parallel_config (OpParallelConfig, MoEParallelConfig): The config of parallel setting, see
@@ -402,6 +404,7 @@ class FeedForward(Cell):
                  dropout_rate,
                  hidden_act='gelu',
                  expert_num=1,
+                 expert_group_size=None,
                  param_init_type=mstype.float32,
                  parallel_config=default_dpmp_config):
         super(FeedForward, self).__init__()
@@ -434,6 +437,7 @@ class FeedForward(Cell):
                                    activation=hidden_act,
                                    transpose_b=False,
                                    expert_num=expert_num,
+                                   expert_group_size=expert_group_size,
                                    outer_batch=dp,
                                    param_init_type=param_init_type)
 
@@ -442,6 +446,7 @@ class FeedForward(Cell):
                                       out_channels=input_size,
                                       transpose_b=False,
                                       expert_num=expert_num,
+                                      expert_group_size=expert_group_size,
                                       outer_batch=dp,
                                       param_init_type=param_init_type)
             if expert_num > 1:
@@ -487,7 +492,7 @@ class FeedForward(Cell):
 
             if expert_num > 1:
                 self.mapping.shard(strategy_matmul=((dp, ep, 1, 1), (ep, 1, mp)),
-                                   strategy_bias=((dp, ep, 1, mp), (mp,)),
+                                   strategy_bias=((dp, ep, 1, mp), (dp, ep, 1, mp)),
                                    strategy_activation=((dp, ep, 1, mp),))
             else:
                 self.mapping.shard(strategy_matmul=((dp, 1), (1, mp)),
@@ -502,7 +507,7 @@ class FeedForward(Cell):
                                       param_init_type=param_init_type)
             if expert_num > 1:
                 self.projection.shard(strategy_matmul=((dp, ep, 1, mp), (ep, mp, 1)),
-                                      strategy_bias=((dp, ep, 1, 1), (1,)))
+                                      strategy_bias=((dp, ep, 1, 1), (dp, ep, 1, 1)))
             else:
                 self.projection.shard(strategy_matmul=((dp, mp), (mp, 1)),
                                       strategy_bias=((dp, 1), (1,)))
@@ -877,7 +882,8 @@ class MultiHeadAttention(Cell):
             self.projection = _Linear(in_channels=hidden_size,
                                       out_channels=hidden_size,
                                       transpose_b=False,
-                                      param_init_type=param_init_type).to_float(compute_dtype)
+                                      compute_dtype=compute_dtype,
+                                      param_init_type=param_init_type)
             self.projection.shard(strategy_bias=((parallel_config.data_parallel, 1), (1,)),
                                   strategy_matmul=((parallel_config.data_parallel, parallel_config.model_parallel),
                                                    (parallel_config.model_parallel, 1)))
@@ -910,15 +916,18 @@ class MultiHeadAttention(Cell):
             # Query
             self.dense1 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             # Key
             self.dense2 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             # Value
             self.dense3 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
 
             self.dtype = compute_dtype
             self.softmax_dtype = softmax_compute_type
@@ -972,7 +981,8 @@ class MultiHeadAttention(Cell):
             self.projection = _Linear(in_channels=hidden_size,
                                       out_channels=hidden_size,
                                       transpose_b=False,
-                                      param_init_type=param_init_type).to_float(compute_dtype)
+                                      compute_dtype=compute_dtype,
+                                      param_init_type=param_init_type)
             self.projection.shard(strategy_bias=((parallel_config.data_parallel, 1), (1,)),
                                   strategy_matmul=((parallel_config.data_parallel, parallel_config.model_parallel),
                                                    (parallel_config.model_parallel, 1)))
@@ -1019,14 +1029,16 @@ class MultiHeadAttention(Cell):
             # Query
             self.dense1 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             self.dense1.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
                               strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
                                              (parallel_config.model_parallel,)))
             # Key
             self.dense2 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             self.dense2.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
                               strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
                                              (parallel_config.model_parallel,)))
@@ -1034,7 +1046,8 @@ class MultiHeadAttention(Cell):
             # Value
             self.dense3 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             self.dense3.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
                               strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
                                              (parallel_config.model_parallel,)))
@@ -1066,7 +1079,10 @@ class MultiHeadAttention(Cell):
                                                                                                    key_tensor,
                                                                                                    value_tensor,
                                                                                                    attention_mask)
-
+        ori_dtype = F.dtype(query_tensor)
+        query_tensor = F.cast(query_tensor, self.dtype)
+        key_tensor = F.cast(key_tensor, self.dtype)
+        value_tensor = F.cast(value_tensor, self.dtype)
         # multi head attention: query, key, value are derived from the same inputs
         query = self.dense1(query_tensor)
         key = self.dense2(key_tensor)
@@ -1137,6 +1153,7 @@ class MultiHeadAttention(Cell):
         output = self.projection(attention)
         output = self.dropout(output)
         output = F.reshape(output, ori_shape)
+        output = F.cast(output, ori_dtype)
         return output, layer_present
 
     def _check_inputs(self, query_tensor, key_tensor, value_tensor, attention_mask, key_past=None,
@@ -2060,6 +2077,7 @@ class TransformerDecoderLayer(Cell):
         if encoder_output is not None:
             middle_output = self.cross_attention_layernorm(x)
             middle_output = F.cast(middle_output, self.dtype)
+            encoder_output = F.cast(encoder_output, self.dtype)
             cross_attn_output, cross_layer_present = self.cross_attention(middle_output, encoder_output,
                                                                           encoder_output,
                                                                           memory_mask, self.key_past,

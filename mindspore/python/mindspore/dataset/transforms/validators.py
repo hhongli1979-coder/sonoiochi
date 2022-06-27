@@ -230,11 +230,11 @@ def check_random_transform_ops(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         arg_list, _ = parse_user_args(method, *args, **kwargs)
-        type_check(arg_list[0], (list,), "op_list")
+        type_check(arg_list[0], (list,), "transforms list")
         if not arg_list[0]:
-            raise ValueError("op_list can not be empty.")
+            raise ValueError("transforms list can not be empty.")
         for ind, op in enumerate(arg_list[0]):
-            check_tensor_op(op, "op_list[{0}]".format(ind))
+            check_tensor_op(op, "transforms[{0}]".format(ind))
             check_transform_op_type(ind, op)
         if len(arg_list) == 2:  # random apply takes an additional arg
             type_check(arg_list[1], (float, int), "prob")
@@ -355,6 +355,34 @@ def invalidate_callable(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         self.callable_op_ = None
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_type_cast(method):
+    """Wrapper method to check the parameters of TypeCast."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [data_type], _ = parse_user_args(method, *args, **kwargs)
+
+        # Check if data_type is mindspore.dtype
+        if isinstance(data_type, (typing.Type,)):
+            return method(self, *args, **kwargs)
+
+        # Special case: Check if data_type is None (which is invalid)
+        if data_type is None:
+            # Use type_check to raise error with descriptive error message
+            type_check(data_type, (typing.Type, np.dtype,), "data_type")
+
+        try:
+            # Check if data_type can be converted to numpy type
+            _ = np.dtype(data_type)
+        except (TypeError, ValueError):
+            # Use type_check to raise error with descriptive error message
+            type_check(data_type, (typing.Type, np.dtype,), "data_type")
+
         return method(self, *args, **kwargs)
 
     return new_method

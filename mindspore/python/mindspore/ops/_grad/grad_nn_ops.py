@@ -330,6 +330,20 @@ def get_bprop_max_pool3d_grad_grad_grad(self):
     return bprop
 
 
+@bprop_getters.register(nps.AdaptiveMaxPool2D)
+def get_bprop_adaptive_max_pool2d_grad(self):
+    """Grad definition for `AdaptiveMaxPool2D` operation."""
+    adaptive_maxpool2d_grad = G.AdaptiveMaxPool2DGrad()
+
+    def bprop(x, out, dout):
+        dy = dout[0]
+        index = out[1]
+        dx = adaptive_maxpool2d_grad(dy, x, index)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.AvgPool)
 def get_bprop_avg_pool_grad(self):
     """Grad definition for `AvgPool` operation."""
@@ -891,7 +905,7 @@ def get_bprop_top_kv2(self):
 @bprop_getters.register(P.SmoothL1Loss)
 def get_bprop_smooth_l1_loss(self):
     """Grad definition for `SmoothL1Loss` operation."""
-    grad = G.SmoothL1LossGrad(self.beta)
+    grad = G.SmoothL1LossGrad(self.beta, self.reduction)
 
     def bprop(prediction, target, out, dout):
         dx = grad(prediction, target, dout)
@@ -1200,10 +1214,17 @@ def get_bprop_ce_with_logits_loss(self):
 @bprop_getters.register(P.KLDivLoss)
 def get_bprop_kl_div_loss(self):
     """Grad definition for `KLDivLoss` operation."""
-    grad = G.KLDivLossGrad(self.reduction)
+    if self.reduction == "mean":
+        grad = G.KLDivLossGrad("sum")
+    else:
+        grad = G.KLDivLossGrad(self.reduction)
+    size = P.Size()
+    reduce_type = self.reduction
 
     def bprop(x, y, out, dout):
         dx = grad(dout, x, y)
+        if reduce_type == "mean":
+            return dx / size(x), zeros_like(y)
         return dx, zeros_like(y)
 
     return bprop

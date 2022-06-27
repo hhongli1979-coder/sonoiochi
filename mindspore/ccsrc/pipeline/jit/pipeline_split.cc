@@ -143,9 +143,6 @@ static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const s
     auto node_users = node_users_map[input_parameter];
     for (auto node_user : node_users) {
       auto cnode = node_user.first->cast<CNodePtr>();
-      if (IsValueNode<FuncGraph>(cnode->inputs()[0])) {
-        graph_sets.insert(GetValueNode<FuncGraphPtr>(cnode->inputs()[0]));
-      }
       if (IsValueNode<Primitive>(cnode->inputs()[0])) {
         graph_sets.insert(cnode->func_graph());
       }
@@ -192,7 +189,7 @@ static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<Anf
       for (auto node_user : node_users) {
         auto cnode = node_user.first->cast<CNodePtr>();
         for (size_t input_index = 1; input_index < cnode->inputs().size(); input_index++) {
-          if (!IsValueNode<Primitive>(cnode->inputs()[0])) {
+          if (!IsValueNode<Primitive>(cnode->inputs()[0]) && !IsValueNode<FuncGraph>(cnode->inputs()[0])) {
             continue;
           }
           bool is_node_input_flag = !(IsValueNode<mindspore::tensor::Tensor>(cnode->inputs()[input_index]) ||
@@ -271,6 +268,7 @@ bool PipelineSplit(const ResourcePtr &res) {
                   << global_rank;
   }
   auto stage = InferStage(global_rank, stage_num, device_num);
+  static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
   auto per_stage_rank_num = device_num / stage_num;
   if (parallel::ParallelInit() != parallel::SUCCESS) {
     MS_LOG(EXCEPTION) << "parallel init failed.";
@@ -282,6 +280,9 @@ bool PipelineSplit(const ResourcePtr &res) {
   transformer->MainGraph();
   // step2: Do color broadcast
   transformer->BroadCastColoring();
+  if (!gen_mask_not_fusion) {
+    transformer->LabelGenMaskFusion();
+  }
   transformer->LabelMicroBatch();
   // step3: Handle shared parameters
   transformer->ParameterColoring();
