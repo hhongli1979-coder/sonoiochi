@@ -91,6 +91,7 @@ class LocalNode : public Node {
                                    std::vector<NodeIdType> *out);
 
   std::mt19937 rnd_;
+  uint32_t rnd_seed_;
   std::unordered_map<FeatureType, std::shared_ptr<Feature>> features_;
   std::unordered_map<NodeType, std::pair<std::vector<std::shared_ptr<Node>>, std::vector<WeightType>>> neighbor_nodes_;
   std::unordered_map<NodeIdType, EdgeIdType> adjacent_nodes_;
