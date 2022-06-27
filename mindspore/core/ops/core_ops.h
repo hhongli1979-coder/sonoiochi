@@ -255,6 +255,9 @@ constexpr auto kJ = "J";
 constexpr auto kVmap = "Vmap";
 constexpr auto kTaylor = "Taylor";
 
+// sampler
+constexpr auto kUniformCandidateSampler = "UniformCandidateSampler";
+
 // Others
 constexpr auto kMakeTuple = "MakeTuple";
 constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
@@ -1179,6 +1182,7 @@ GVAR_DEF(PrimitivePtr, kPrimTruncatedNormal, std::make_shared<Primitive>("Trunca
 GVAR_DEF(PrimitivePtr, kPrimRandomPoisson, std::make_shared<Primitive>("RandomPoisson"));
 GVAR_DEF(PrimitivePtr, kPrimRandomGamma, std::make_shared<Primitive>("RandomGamma"));
 GVAR_DEF(PrimitivePtr, kPrimRandomCategorical, std::make_shared<Primitive>("RandomCategorical"));
+GVAR_DEF(PrimitivePtr, kPrimUniformCandidateSampler, std::make_shared<Primitive>("UniformCandidateSampler"));
 
 // RL Ops
 GVAR_DEF(PrimitivePtr, kPrimTensorArrayStack, std::make_shared<Primitive>("TensorArrayStack"));
