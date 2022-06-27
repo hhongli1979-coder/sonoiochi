@@ -24,51 +24,51 @@ const int test_input_shape = 7;
 const int test_input_value = 3;
 
 int main(int argc, const char **argv) {
-    CloudInferTestFlags flags;
-    mindspore::lite::Option<std::string> err = flags.ParseFlags(argc, argv);
-    if (err.IsSome()) {
-        std::cerr << err.Get() << std::endl;
-        std::cerr << flags.Usage() << std::endl;
-        return mindspore::lite::RET_ERROR;
-    }
-    mindspore::Model ms_model;
-    ms_model.Build(flags.model_file_, mindspore::kMindIR, nullptr);
+  CloudInferTestFlags flags;
+  mindspore::lite::Option<std::string> err = flags.ParseFlags(argc, argv);
+  if (err.IsSome()) {
+    std::cerr << err.Get() << std::endl;
+    std::cerr << flags.Usage() << std::endl;
+    return mindspore::lite::RET_ERROR;
+  }
+  mindspore::Model ms_model;
+  ms_model.Build(flags.model_file_, mindspore::kMindIR, nullptr);
 
-    auto inputs = ms_model.GetInputs();
-    std::cout << inputs[0].Name() << " " << static_cast<int>(inputs[0].DataType()) << std::endl;
-    for ( auto s : inputs[0].Shape()) {
-        std::cout << " " << s;
+  auto inputs = ms_model.GetInputs();
+  std::cout << inputs[0].Name() << " " << static_cast<int>(inputs[0].DataType()) << std::endl;
+  for (auto s : inputs[0].Shape()) {
+    std::cout << " " << s;
+  }
+  std::cout << std::endl;
+  for (auto input : inputs) {
+    auto input_data = input.MutableData();
+    if (input_data == nullptr) {
+      std::cout << "input data is nullptr" << std::endl;
+      return -1;
+    }
+    if (static_cast<int>(input.DataType()) == mindspore::kNumberTypeInt32) {
+      int *int_data = static_cast<int *>(input_data);
+      // only test int32 data type
+      for (int i = 0; i < input.ElementNum(); i++) {
+        int_data[i] = test_input_value;
+      }
+    }
+  }
+  std::vector<mindspore::MSTensor> outputs;
+  auto ret = ms_model.Predict(inputs, &outputs);
+  if (ret != mindspore::kSuccess) {
+    std::cout << "Preict failed with ret " << ret << std::endl;
+    return -1;
+  }
+
+  for (auto output : outputs) {
+    auto z = static_cast<bool *>(output.MutableData());
+    for (int i = 0; i < test_input_shape; i++) {
+      std::cout << z[i] << " ";
     }
     std::cout << std::endl;
-    for ( auto input : inputs ) {
-        auto input_data = input.MutableData();
-        if (input_data == nullptr) {
-            std::cout << "input data is nullptr" << std::endl;
-            return -1;
-        }
-        if (static_cast<int>(input.DataType()) == mindspore::kNumberTypeInt32) {
-            int *int_data = static_cast<int *>(input_data);
-            // only test int32 data type
-            for ( int i = 0; i < input.ElementNum(); i++ ) {
-                int_data[i] = test_input_value;
-            } 
-        }
-    }
-    std::vector<mindspore::MSTensor> outputs;
-    auto ret = ms_model.Predict(inputs, &outputs);
-    if (ret != mindspore::kSuccess) {
-        std::cout << "Preict failed with ret " << ret << std::endl;
-        return -1;
-    }
+  }
 
-    for (auto output : outputs) {
-        auto z = static_cast<bool *>(output.MutableData());
-        for (int i = 0; i < test_input_shape; i++) {
-            std::cout << z[i] << " ";
-        }
-        std::cout << std::endl;
-    }
-
-    std::cout << "hello  cloud inference!" << std::endl;
-    return 0;
+  std::cout << "hello  cloud inference!" << std::endl;
+  return 0;
 }

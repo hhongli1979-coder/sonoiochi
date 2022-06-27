@@ -100,9 +100,9 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph) {
 }
 
 Status SingleOpInferSession::RunGraph() { return kSuccess; }
-Status SingleOpInferSession::RunGraph(const std::vector<tensor::TensorPtr> inputs,
+Status SingleOpInferSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
                                       std::vector<tensor::TensorPtr> *outputs) {
-  MS_LOG(INFO) << "SingleOpInferSession::RunGraph with input and outpus";
+  MS_LOG(INFO) << "SingleOpInferSession::RunGraph with input and outputs";
   MS_EXCEPTION_IF_NULL(kernel_graph_);
 
   CopyInputs(inputs);
@@ -146,20 +146,6 @@ Status SingleOpInferSession::RunGraph(const std::vector<tensor::TensorPtr> input
       kernel_outputs.push_back(output);
     }
     std::vector<kernel::AddressPtr> kernel_workspaces;
-    // for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
-    //   auto device_address = AnfAlgo::GetWorkspaceAddr(kernel_node, i);
-    //   MS_EXCEPTION_IF_NULL(device_address);
-    //   // AddRuntimeAddress(device_address, outputs);
-    //   kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
-    //   MS_EXCEPTION_IF_NULL(workspace);
-    //   if (device_address->ptr_ == nullptr) {
-    //     device_address->ptr_ = malloc(device_address->size_);
-    //   }
-    //   MS_EXCEPTION_IF_NULL(device_address->ptr_);
-    //   workspace->addr = device_address->ptr_;
-    //   workspace->size = device_address->size_;
-    //   kernel_workspaces.push_back(workspace);
-    // }
     bool ret = true;
     try {
       ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, 0);
@@ -225,7 +211,7 @@ void SingleOpInferSession::AssignValueNodeAddress(KernelGraphPtr kernel_graph) {
       if (tensor->data_type() == output_type_id) {
         address->ptr_ = tensor->data_c();
       } else {
-        if ( tensor_size == 0 || tensor_size >= tensor_max_size) {
+        if (tensor_size == 0 || tensor_size >= tensor_max_size) {
           MS_LOG(WARNING) << "tensor is too big with size " << tensor_max_size;
           continue;
         }
@@ -322,11 +308,5 @@ void SingleOpInferSession::CopyOutputs(std::vector<tensor::TensorPtr> *outputs) 
     auto tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(type_id, shape, data, data_size);
     outputs->push_back(tensor_ptr);
   }
-  // auto graph_output = graph_outputs[0];
-  // auto graph_output_address = AnfAlgo::GetMutableOutputAddr(graph_output, 0).get();
-  // auto z = static_cast<bool *>(graph_output_address->ptr_);
-  // for ( int i = 0; i < 7; i++) {
-  //   MS_LOG(INFO) << "SingleOpInferSession::CopyOutpus " << z[i];
-  // }
 }
 }  // namespace mindspore

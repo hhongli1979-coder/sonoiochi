@@ -26,7 +26,7 @@ namespace mindspore {
 static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn,   prim::kPrimPartial,
                                                             prim::kPrimSwitch,   prim::kPrimMakeTuple,
                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
-static const bool is_infer_single_op = true;
+static bool is_infer_single_op = true;
 
 class DefaultInferSession : public InferSession {
  public:
@@ -35,7 +35,7 @@ class DefaultInferSession : public InferSession {
   Status Init(const std::shared_ptr<Context> context) override;
   Status CompileGraph(FuncGraphPtr graph) override;
   Status RunGraph() override;
-  Status RunGraph(const std::vector<tensor::TensorPtr> inputs, std::vector<tensor::TensorPtr> *outputs) override;
+  Status RunGraph(const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) override;
   Status Resize(const std::vector<tensor::TensorPtr> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
 
   std::vector<tensor::TensorPtr> GetOutputs() override;
@@ -104,7 +104,7 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
 }
 
 Status DefaultInferSession::RunGraph() { return kSuccess; }
-Status DefaultInferSession::RunGraph(const std::vector<tensor::TensorPtr> inputs,
+Status DefaultInferSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
                                      std::vector<tensor::TensorPtr> *outputs) {
   return kSuccess;
 }

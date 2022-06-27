@@ -27,7 +27,7 @@ class SingleOpInferSession : public InferSession {
   Status Init(const std::shared_ptr<Context> context) override;
   Status CompileGraph(FuncGraphPtr graph) override;
   Status RunGraph() override;
-  Status RunGraph(const std::vector<tensor::TensorPtr> inputs, std::vector<tensor::TensorPtr> *outputs) override;
+  Status RunGraph(const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) override;
   Status Resize(const std::vector<tensor::TensorPtr> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
 
   std::vector<tensor::TensorPtr> GetOutputs() override;

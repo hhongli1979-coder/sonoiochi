@@ -35,7 +35,7 @@ class InferSession : public std::enable_shared_from_this<InferSession> {
   virtual Status Init(const std::shared_ptr<Context> context) = 0;
   virtual Status CompileGraph(FuncGraphPtr graph) = 0;
   virtual Status RunGraph() = 0;
-  virtual Status RunGraph(const std::vector<tensor::TensorPtr> inputs, std::vector<tensor::TensorPtr> *outputs) = 0;
+  virtual Status RunGraph(const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) = 0;
   virtual Status Resize(const std::vector<tensor::TensorPtr> &inputs,
                         const std::vector<std::vector<int64_t>> &dims) = 0;
 

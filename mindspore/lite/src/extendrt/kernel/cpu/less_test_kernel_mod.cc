@@ -35,7 +35,7 @@ bool LessTestKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std:
   auto y = static_cast<int *>(inputs[1]->addr);
   auto z = static_cast<bool *>(outputs[0]->addr);
 
-  for ( int i = 0; i < test_input_shape; i++) {
+  for (int i = 0; i < test_input_shape; i++) {
     if (x[i] < y[i]) {
       z[i] = true;
     } else {
@@ -43,16 +43,10 @@ bool LessTestKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std:
     }
   }
 
-  for ( int i = 0; i < test_input_shape; i++) {
+  for (int i = 0; i < test_input_shape; i++) {
     MS_LOG(INFO) << "LessTestKernelMod::Launch z " << z[i];
   }
 
-  // for ( auto input : inputs) {
-  //   auto addr = static_cast<int *>(input->addr);
-  //   for ( int i = 0; i < 7; i++) {
-  //     MS_LOG(INFO) << "LessTestKernelMod::Launch Input " << addr[i];
-  //   }
-  // }
   return true;
 }
 

@@ -30,6 +30,5 @@ class CloudInferTestFlags : public virtual mindspore::lite::FlagParser {
 
 public:
   std::string model_file_;
-
 };
 #endif // MINDSPORE_LITE_SRC_EXTENDRT_UTILS_CLOUD_INFER_TEST_H_
