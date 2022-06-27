@@ -16,6 +16,10 @@
 #ifndef MINDSPORE_LITE_EXTENDRT_SINGLE_OP_SESSION_H_
 #define MINDSPORE_LITE_EXTENDRT_SINGLE_OP_SESSION_H_
 
+#include <string>
+#include <memory>
+#include <vector>
+
 #include "src/extendrt/infer_session.h"
 #include "backend/common/session/session_basic.h"
 

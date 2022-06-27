@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_LITE_EXTENDRT_INFER_DEVICE_ADDRESS_H_
 #define MINDSPORE_LITE_EXTENDRT_INFER_DEVICE_ADDRESS_H_
 
+#include <string>
+
 #include "runtime/device/device_address.h"
 
 using DeviceAddress = mindspore::device::DeviceAddress;

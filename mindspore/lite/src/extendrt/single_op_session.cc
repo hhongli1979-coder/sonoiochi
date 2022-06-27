@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+#include <functional>
+#include <string>
+#include <vector>
+
 #include "src/extendrt/single_op_session.h"
 #include "src/extendrt/infer_device_address.h"
 

@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace infer {
 std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGraph(const AnfNodePtrList &lst);
-}  // namespace compile
+}  // namespace infer
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_VM_SEGMENT_UTILS_H_

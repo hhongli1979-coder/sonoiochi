@@ -17,8 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_UTILS_CLOUD_INFER_TEST_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_UTILS_CLOUD_INFER_TEST_H_
 
-#include "tools/common/flag_parser.h"
+#include <string>
 
+#include "tools/common/flag_parser.h"
 
 class CloudInferTestFlags : public virtual mindspore::lite::FlagParser {
  public:
@@ -28,7 +29,7 @@ class CloudInferTestFlags : public virtual mindspore::lite::FlagParser {
   }
   ~CloudInferTestFlags() override = default;
 
-public:
+ public:
   std::string model_file_;
 };
-#endif // MINDSPORE_LITE_SRC_EXTENDRT_UTILS_CLOUD_INFER_TEST_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_UTILS_CLOUD_INFER_TEST_H_

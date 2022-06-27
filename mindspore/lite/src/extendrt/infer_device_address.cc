@@ -15,6 +15,7 @@
  */
 
 #include <memory>
+#include <string>
 
 #include "src/extendrt/infer_device_address.h"
 
