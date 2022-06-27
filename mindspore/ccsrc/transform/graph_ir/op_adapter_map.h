@@ -358,6 +358,12 @@ constexpr const char kNameIsNan[] = "IsNan";
 constexpr const char kNameKLDiv[] = "KLDivLoss";
 constexpr const char kNameStringLength[] = "StringLength";
 constexpr const char kNameGetShape[] = "GetShape";
+constexpr const char kNameMakeTuple[] = "MakeTuple";
+constexpr const char kNameTupleGetItem[] = "TupleGetItem";
+constexpr const char kNameLoad[] = "Load";
+constexpr const char kNameDepend[] = "Depend";
+constexpr const char kNameReturn[] = "Return";
+constexpr const char kNameUpdateState[] = "UpdateState";
 
 class OpAdapterDesc;
 

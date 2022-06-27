@@ -202,6 +202,8 @@ class DfGraphConvertor {
   void FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list, bool top);
   AnfNodePtr ParseLoadInput(const CNodePtr &cnode);
   void AutoMonadSetControlInput(const AnfNodePtr &node);
+  void SetControlInputForNoOp(const AnfNodePtr &node);
+  bool IsNoOpTypeNode(const AnfNodePtr &node);
   void AutoMonadCollectInput(const AnfNodePtr &node);
   void AutoMonadSetInput(const AnfNodePtr &node);
   void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,

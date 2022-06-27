@@ -1877,9 +1877,37 @@ void DfGraphConvertor::AutoMonadSetControlInput(const AnfNodePtr &node) {
   AutoMonadSetInput(node);
 }
 
+bool DfGraphConvertor::IsNoOpTypeNode(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimLoad) || IsPrimitiveCNode(node, prim::kPrimDepend) ||
+      IsPrimitiveCNode(node, prim::kPrimUpdateState) || IsPrimitiveCNode(node, prim::kPrimMakeTuple) ||
+      IsPrimitiveCNode(node, prim::kPrimReturn) || IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    return true;
+  }
+  return false;
+}
+
+void DfGraphConvertor::SetControlInputForNoOp(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  auto inputs = cnode->inputs();
+  std::vector<ControlEdge> control_edges;
+  auto dst_op = Convert(node);
+  for (auto input : inputs) {
+    auto src_op = Convert(input);
+    if (src_op != nullptr) {
+      control_edges.push_back({src_op, dst_op});
+    }
+  }
+  if (!control_edges.empty()) {
+    control_edge_cache_[node.get()] = control_edges;
+  }
+}
+
 void DfGraphConvertor::SetOpControlInput(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   AutoMonadSetControlInput(node);
+  if (IsNoOpTypeNode(node)) {
+    SetControlInputForNoOp(node);
+  }
   if (control_edge_cache_.find(node.get()) == control_edge_cache_.end()) {
     return;
   }
@@ -2095,7 +2123,7 @@ void DfGraphConvertor::SetNodeInput(const AnfNodePtr node) {
   if (!node->isa<CNode>()) {
     return;
   }
-  if (op_cache_.find(node.get()) == op_cache_.end()) {
+  if (op_cache_.find(node.get()) == op_cache_.end() || IsNoOpTypeNode(node)) {
     return;
   }
   auto cnode = node->cast<CNodePtr>();
@@ -2173,7 +2201,7 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const std::vector
 
 // Update GE op's shape and type info
 void DfGraphConvertor::UpdateOpDesc(const AnfNodePtr node) {
-  if (node == nullptr || !node->isa<CNode>()) {
+  if (node == nullptr || !node->isa<CNode>() || IsNoOpTypeNode(node)) {
     return;
   }
 
@@ -2222,9 +2250,8 @@ OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
     node->set_user_data<bool>("subgraph_node", make_shared<bool>(true));
   }
 
-  // do not convert primitive node, Load, UpdateState
-  if (IsValueNode<Primitive>(node) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
-      IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+  // do not convert primitive node
+  if (IsValueNode<Primitive>(node)) {
     return nullptr;
   }
   // convert a new one
@@ -2271,7 +2298,8 @@ void DfGraphConvertor::ConvertMakeTuple(const CNodePtr node) {
       item = ParseLoadInput(item->cast<CNodePtr>());
     }
     OperatorPtr op = Convert(item);
-    if (op != nullptr) {
+    constexpr char kNoOp[] = "NoOp";
+    if (op != nullptr && op->GetOpType() != kNoOp) {
       (void)tuple_items->emplace_back(OutHandler(op, "", item));
     } else if (out_handle_cache_.find(item.get()) != out_handle_cache_.end()) {
       tuple_items->push_back(out_handle_cache_[item.get()]);
@@ -2758,9 +2786,8 @@ std::vector<OperatorPtr> DfGraphConvertor::ConvertDependNode(const AnfNodePtr no
 
 bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) {
   // ignore apply node of return
-  if (name == "" || name == prim::kPrimReturn->name() || name == prim::kPrimDepend->name() ||
-      name == prim::kPrimSwitchLayer->name() || name == prim::kPrimPartial->name() ||
-      name == prim::kPrimSwitch->name()) {
+  if (name == "" || name == prim::kPrimSwitch->name() ||
+      name == prim::kPrimSwitchLayer->name() || name == prim::kPrimPartial->name()) {
     return false;
   }
 
@@ -2796,13 +2823,13 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   // make_tuple is used for a dynamic_input, convert it to a vector of OutHandlers
   if (name == prim::kPrimMakeTuple->name()) {
     ConvertMakeTuple(node);
-    return false;
+    return true;
   }
 
   // As for nodes with multi outputs, convert tuple_getitem to OutHandle
   if (name == prim::kPrimTupleGetItem->name()) {
     ConvertTupleGetItem(node);
-    return false;
+    return true;
   }
 
   return true;
