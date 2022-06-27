@@ -25,7 +25,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.operations._inner_ops import Cummin
-from mindspore.ops.operations.math_ops import STFT
+# from mindspore.ops.operations.math_ops import STFT
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from ..operations.math_ops import (

@@ -73,10 +73,10 @@ class  Segment_prod_net(Cell):
 def test_segment_max_fp():
 
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    input_x = Tensor([1, 2, 3, 4], mstype.int32)
+    input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
     net =Segment_max_net()
-    expect = np.array([2, 3, 4]).astype(np.int32)
+    expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
   
@@ -91,10 +91,10 @@ def test_segment_max_fp():
 def test_segment_min_fp():
 
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    input_x = Tensor([1, 2, 3, 4], mstype.int32)
+    input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
     net =Segment_min_net()
-    expect = np.array([1, 3, 4]).astype(np.int32)
+    expect = np.array([1, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
 
@@ -124,10 +124,10 @@ test_segment_sum_fp()
 def test_segment_mean_fp():
 
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    input_x = Tensor([2, 2, 3, 4], mstype.int32)
+    input_x = Tensor([2, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
     net =Segment_mean_net()
-    expect = np.array([2, 3, 4]).astype(np.int32)
+    expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
 
@@ -143,10 +143,10 @@ def test_segment_mean_fp():
 def test_segment_prod_fp():
 
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    input_x = Tensor([1, 2, 3, 4], mstype.int32)
+    input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
     net =Segment_prod_net()
-    expect = np.array([2, 3, 4]).astype(np.int32)
+    expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
 

@@ -227,6 +227,8 @@ from .grid_sampler_2d_grad import _grid_sampler_2d_grad_aicpu
 from .segment_max import _segment_max_aicpu
 from .segment_min import _segment_min_aicpu
 from .segment_sum import _segment_sum_aicpu
+from .segment_mean import _segment_mean_aicpu
+from .segment_prod import _segment_prod_aicpu
 from .scatter_nd_max import _scatter_nd_max_aicpu
 from .conj import _conj_aicpu
 from .scatter_nd_min import _scatter_nd_min_aicpu

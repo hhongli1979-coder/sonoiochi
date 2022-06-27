@@ -94,6 +94,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentMax = prim::kPrimSegmentMax->name();
   static const auto &kSegmentMin = prim::kPrimSegmentMin->name();
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
+  static const auto &kSegmentMean = prim::kPrimSegmentMean->name();
+  static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
   static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
@@ -102,6 +104,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static PrimShapeDependMap host_depends{{kSegmentMax, ShapeSet{1}},
                                          {kSegmentMin, ShapeSet{1}},
                                          {kSegmentSum, ShapeSet{1}},
+                                         {kSegmentMean, ShapeSet{1}},
+                                         {kSegmentProd, ShapeSet{1}},
                                          {kUnsortedSegmentSum, ShapeSet{2}},
                                          {kFractionalAvgPoolGrad, ShapeSet{0}},
                                          {kUnsortedSegmentMin, ShapeSet{2}},

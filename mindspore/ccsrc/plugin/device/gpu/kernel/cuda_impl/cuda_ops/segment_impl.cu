@@ -16,6 +16,52 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/segment_impl.cuh"
 #include <algorithm>
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
+
+//Basic function
+
+template <typename DataType>
+struct MinFunc {
+  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs, const DataType &rhs) { return lhs < rhs ? lhs : rhs; }
+};
+
+template <typename DataType>
+struct MaxFunc {
+  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs, const DataType &rhs) { return lhs > rhs ? lhs : rhs; }
+};
+
+
+template <typename DataType>
+struct SumFunc {
+  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs, const DataType &rhs) { return lhs + rhs; }
+};
+
+
+template <typename DataType>
+struct ProdFunc {
+  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs, const DataType &rhs) { return lhs * rhs; }
+};
+
+
+template <typename DataType>
+__device__ __forceinline__ void max_val_init(DataType *init_val) {
+  *init_val = std::numeric_limits<DataType>::max();
+}
+// Handle fp16 differently for assignment
+template <>
+__device__ __forceinline__ void max_val_init(half *init_val) {
+  *init_val = __int2half_rd(65504);  // Max value for Half
+}
+
+template <typename DataType>
+__device__ __forceinline__ void min_val_init(DataType *init_val) {
+  *init_val = std::numeric_limits<DataType>::min();
+}
+// Handle fp16 differently for assignment
+template <>
+__device__ __forceinline__ void min_val_init(half *init_val) {
+  *init_val = __int2half_rd(-65504);  // Max value for Half
+}
+
 template <typename IndexType>
 __global__ void CalSegmentPos(const IndexType *segment_ids_ptr, size_t *segment_pos_ptr, const size_t segment_size) {
   for (size_t pos = threadIdx.x + blockIdx.x * blockDim.x; pos <= segment_size; pos += blockDim.x * gridDim.x) {
@@ -46,38 +92,56 @@ __device__ DataType ReduceWithinBlock(const DataType &value) {
   // Reduce over the y dimension of the block.
   for (unsigned k = blockDim.y / 2; k > 0; k /= 2) {
     if (y < k) {
-      share_data_ptr[tid] = Func()();
-      share_data_ptr[tid] += share_data_ptr[(y + k) * blockDim.x + x];
+      share_data_ptr[tid] = Func()(share_data_ptr[tid],share_data_ptr[(y + k) * blockDim.x + x]);
+      // share_data_ptr[tid] += share_data_ptr[(y + k) * blockDim.x + x];
     }
     __syncthreads();
   }
   return share_data_ptr[tid];
 }
 
-template <typename DataType>
+template <typename DataType,typename Func>
 __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg_pos_ptr,
-                               const size_t inner_size, const size_t outer_size) {
+                               const size_t inner_size, const size_t outer_size,size_t op,DataType init_K) {
+    if (op == 0){
+        min_val_init(&init_K);
+      }
+      else if (op ==1){
+        max_val_init(&init_K);
+      }else if(op == 4){
+         init_K = 1;
+      }else{
+        init_K =0;
+      }                              
   for (size_t thread_x = threadIdx.x + blockIdx.x * blockDim.x; thread_x < inner_size;
        thread_x += blockDim.x * gridDim.x) {
     for (size_t block_idx_y = blockIdx.y; block_idx_y < outer_size; block_idx_y += gridDim.y) {
       size_t begin_pos = seg_pos_ptr[block_idx_y];
       size_t end_pos = seg_pos_ptr[block_idx_y + 1];
+      
       printf("idx_y: %d, block_idx_y, begin_pos: %d, end_pos: %d \n", static_cast<int>(block_idx_y), static_cast<int>(begin_pos), static_cast<int>(end_pos));
-      DataType res = 0;
-      DataType cur_data = 0;
+     
+      DataType res = init_K;
+      
+      DataType cur_data = init_K;
       for (size_t pos = begin_pos; pos < end_pos; pos += blockDim.y) {
         size_t thread_y = pos + threadIdx.y;
         cur_data = (thread_y < end_pos) ? inp_ptr[thread_y * inner_size + thread_x] : static_cast<DataType>(0);
         if (cur_data != static_cast<DataType>(0)) {
           printf("begin_pos: %d,\t end_pos: %d,\t thread_x: %d,\t thread_y: %d,\t cur_data: %d\n", static_cast<int>(begin_pos), static_cast<int>(end_pos), static_cast<int>(thread_x), static_cast<int>(thread_y), static_cast<int>(cur_data));
         }
-        cur_data= ReduceWithinBlock<DataType>(cur_data);
+        cur_data= ReduceWithinBlock<DataType,Func>(cur_data);
         if (threadIdx.y == 0) {
-          res += cur_data;
+          res = Func()(res,cur_data);
         }
       }
       if (threadIdx.y == 0) {
+        if(op != 2){
         out_ptr[block_idx_y * inner_size + thread_x] = (begin_pos >= end_pos) ? static_cast<DataType>(0) : res;
+        }else{
+          DataType segment_len = DataType(static_cast<double>(end_pos - begin_pos));
+          out_ptr[block_idx_y * inner_size + thread_x] = (begin_pos >= end_pos) ? static_cast<DataType>(0) : res/segment_len;
+        }
       }
     }
   }
@@ -115,7 +179,7 @@ inline int Log2Ceil64(uint64_t n) {
 }
 template <typename DataType, typename IndexType>
 CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr, IndexType *seg_id_ptr,
-                                           size_t *seg_pos_ptr, const size_t inner_size, const size_t outer_size,
+                                           size_t *seg_pos_ptr, size_t op,const size_t inner_size, const size_t outer_size,
                                            uint32_t device_id, cudaStream_t cuda_stream) {
   // Get start position of each segment and set to segment_pos_ptr.
   // The last element of segment_pos_ptr must equal to indices_size.
@@ -138,38 +202,121 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   dim3 block(block_x, block_y);
   dim3 grid(grid_x, grid_y);
   unsigned int shared_memory_size = block_x * block_y * sizeof(DataType);
+  DataType init_K = std::numeric_limits<DataType>::lowest();
   // Reduce each segment along the indices of first dimension.
-  SegmentProcess<<<grid, block, shared_memory_size, cuda_stream>>>(
-    inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size);
+
+  switch (op) {
+    case 0:
+      return SegmentProcess<DataType,MaxFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op,init_K); 
+    case 1:
+      return SegmentProcess<DataType,MinFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op,init_K); 
+    case 2:
+      return SegmentProcess<DataType,SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op,init_K); 
+    case 3:
+      return SegmentProcess<DataType,SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op,init_K); 
+    case 4:
+      return SegmentProcess<DataType,ProdFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op,init_K); 
+    default:
+      break;
+  }
+
 }
 
-template CUDA_LIB_EXPORT void CalSegmentCombination<half, int32_t>(half *inp_ptr, half *out_ptr, int32_t *seg_id_addr,
-                                                                   size_t *seg_pos_ptr, const size_t inner_size,
-                                                                   const size_t outer_size, uint32_t device_id,
-                                                                   cudaStream_t cuda_stream);
+
+
+
 template CUDA_LIB_EXPORT void CalSegmentCombination<float, int32_t>(float *inp_ptr, float *out_ptr,
-                                                                    int32_t *seg_id_addr, size_t *seg_pos_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
                                                                     const size_t inner_size, const size_t outer_size,
                                                                     uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalSegmentCombination<double, int32_t>(double *inp_ptr, double *out_ptr,
-                                                                     int32_t *seg_id_addr, size_t *seg_pos_ptr,
+                                                                     int32_t *seg_id_addr ,size_t *seg_pos_ptr, size_t op,
                                                                      const size_t inner_size, const size_t outer_size,
                                                                      uint32_t device_id, cudaStream_t cuda_stream);
-
-template CUDA_LIB_EXPORT void CalSegmentCombination<int32_t, int32_t>(int32_t *inp_ptr, int32_t *out_ptr,
-                                                                    int32_t *seg_id_addr, size_t *seg_pos_ptr,
-                                                                     const size_t inner_size, const size_t outer_size,
-                                                                     uint32_t device_id, cudaStream_t cuda_stream);
-                                                                   
-template CUDA_LIB_EXPORT void CalSegmentCombination<half, int64_t>(half *inp_ptr, half *out_ptr, int64_t *seg_id_addr,
-                                                                   size_t *seg_pos_ptr, const size_t inner_size,
+template CUDA_LIB_EXPORT void CalSegmentCombination<half, int32_t>(half *inp_ptr, half *out_ptr, int32_t *seg_id_addr,
+                                                                   size_t *seg_pos_ptr, size_t op,const size_t inner_size,
                                                                    const size_t outer_size, uint32_t device_id,
                                                                    cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<int8_t, int32_t>(int8_t *inp_ptr, int8_t *out_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<int16_t, int32_t>(int16_t *inp_ptr, int16_t *out_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<int32_t, int32_t>(int32_t *inp_ptr, int32_t *out_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<int64_t, int32_t>(int64_t *inp_ptr, int64_t *out_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<uint8_t, int32_t>(uint8_t *inp_ptr, uint8_t *out_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<uint16_t, int32_t>(uint16_t *inp_ptr, uint16_t *out_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<uint32_t, int32_t>(uint32_t *inp_ptr, uint32_t *out_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void CalSegmentCombination<uint64_t, int32_t>(uint64_t*inp_ptr, uint64_t *out_ptr,
+                                                                    int32_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalSegmentCombination<float, int64_t>(float *inp_ptr, float *out_ptr,
-                                                                    int64_t *seg_id_addr, size_t *seg_pos_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
                                                                     const size_t inner_size, const size_t outer_size,
                                                                     uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalSegmentCombination<double, int64_t>(double *inp_ptr, double *out_ptr,
-                                                                     int64_t *seg_id_addr, size_t *seg_pos_ptr,
-                                                                     const size_t inner_size, const size_t outer_size,
-                                                                     uint32_t device_id, cudaStream_t cuda_stream);
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<half, int64_t>(half *inp_ptr, half *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<int8_t, int64_t>(int8_t *inp_ptr, int8_t *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<int16_t, int64_t>(int16_t *inp_ptr, int16_t *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<int32_t, int64_t>(int32_t *inp_ptr, int32_t *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);   
+template CUDA_LIB_EXPORT void CalSegmentCombination<int64_t, int64_t>(int64_t *inp_ptr, int64_t *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<uint8_t, int64_t>(uint8_t *inp_ptr, uint8_t *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<uint16_t, int64_t>(uint16_t *inp_ptr, uint16_t *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalSegmentCombination<uint32_t, int64_t>(uint32_t *inp_ptr, uint32_t *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);  
+template CUDA_LIB_EXPORT void CalSegmentCombination<uint64_t, int64_t>(uint64_t *inp_ptr, uint64_t *out_ptr,
+                                                                    int64_t *seg_id_addr,size_t *seg_pos_ptr, size_t op,
+                                                                    const size_t inner_size, const size_t outer_size,
+                                                                    uint32_t device_id, cudaStream_t cuda_stream);
+
+
