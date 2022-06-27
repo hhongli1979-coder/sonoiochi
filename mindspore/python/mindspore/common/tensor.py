@@ -817,13 +817,13 @@ class Tensor(Tensor_):
         Examples:
             >>> import numpy as np
             >>> from mindspore import Tensor
-            >>> input_x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]).astype('float32'))
+            >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]).astype('float32'))
             >>> indices = Tensor(np.array([[0, 0], [0, 0]]).astype('int32'))
             >>> updates = Tensor(np.array([1.0, 2.0]).astype('float32'))
             >>> output = input_x.scatter_div(indices, updates)
             >>> print(output)
-            [[-0.05, 0.3, 3.6  ]
-             [ 0.4,  0.5, -3.2 ]]
+            [[-0.05  0.3  3.6  ]
+             [ 0.4   0.5  -3.2 ]]
         """
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_div')(self, indices, updates)
@@ -832,12 +832,7 @@ class Tensor(Tensor_):
         """
         Ger product of `self` and `x`. Calculate the outer product of two arrays. If `self` is a 1D
         Tensor of shape :math:`(m,)` and `x` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a Tensor of
-        shape :math:`(m * n)`. If `self` is a Tensor of shape :math:`(*B, m)` and `x` is a Tensor of shape
-        :math:`(*B, n)`, then `output` must be a Tensor of shape :math:`(*B, m, n)`.
-
-        Note:
-            In Ascend, batch dimension input is not supported. Specifically, `x1` and `x2` are both required to be 1D
-            input Tensors.
+        shape :math:`(m * n)`.
 
         Refer to :func:`mindspore.ops.ger` for more detail.
 
@@ -845,8 +840,8 @@ class Tensor(Tensor_):
             x (Tensor): input Tensor, with dtype of float16 or float32.
 
         Returns:
-            Tensor, output matrix with the same dtype as inputs.With `self` shape :math:`(*B, m)` and
-            `x` shape of :math:`(*B, n)`, the `output` has shape :math:`(*B, m, n)`.
+            Tensor, output matrix with the same dtype as inputs.With `self` shape :math:`(m,)` and
+            `x` shape of :math:`(n,)`, the `output` has shape :math:`(m, n)`.
 
         Supported Platforms:
             ``Ascend`` ``CPU``
@@ -936,7 +931,19 @@ class Tensor(Tensor_):
     def tan(self):
         """
         Computes tangent of `x` element-wise.
-        Refer to :func:`mindspore.ops.tan` for more detail.
+
+        .. math::
+
+            out_i = tan(x_i)
+
+        Returns:
+            Tensor, has the same shape as self.
+
+        Raises:
+            TypeError: If self is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> from mindspore import Tensor
@@ -998,6 +1005,9 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor.
+
+        Raises:
+            TypeError: If dtype of self tensor is not float16 or float32.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1344,6 +1354,33 @@ class Tensor(Tensor_):
         if axis is None:
             axis = ()
         return tensor_operator_registry.get('mean')(keep_dims)(self, axis)
+
+    def prod(self, axis=(), keep_dims=False):
+        """
+        Reduce a dimension of a tensor by product all elements in the dimension.
+
+        Args:
+            axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction.
+                When the axis is None or empty tuple, reduce all dimensions. When the axis is int, tuple(int) or
+                list(int), if the dimension of Tensor is dim, the value range is [-dim, dim). Default: ().
+            keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
+
+        Returns:
+            Tensor, has the same data type as input tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+            >>> output = input_x.prod()
+            >>> print(output)
+            6.0
+        """
+        self._init_check()
+        return tensor_operator_registry.get('reduce_prod')(self, axis, keep_dims)
 
     def select(self, condition, y):
         r"""
@@ -1821,7 +1858,7 @@ class Tensor(Tensor_):
             Int32
         """
         self._init_check()
-        dtype = validator.check_astype_dtype(dtype)
+        dtype = _check_astype_and_convert(dtype)
         if not copy and dtype == self.dtype:
             return self
         return tensor_operator_registry.get('cast')(self, dtype)
@@ -3485,6 +3522,45 @@ class Tensor(Tensor_):
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
 
+    def random_categorical(self, num_sample=None, seed=0, dtype=mstype.int64):
+        r"""
+        Generates random samples from a given categorical distribution tensor.
+
+        Args:
+            dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,
+                mindspore.int32 and mindspore.int64. Default: mindspore.int64.
+
+        Inputs:
+            - **logits** (Tensor) - The input tensor. 2-D Tensor with shape [batch_size, num_classes].
+            - **num_sample** (int) - Number of sample to be drawn. Only constant values is allowed.
+            - **seed** (int) - Random seed. Default: 0. Only constant values is allowed.
+
+        Outputs:
+            - **output** (Tensor) - The output Tensor with shape [batch_size, num_samples].
+
+        Raises:
+            TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.
+            TypeError: If `logits` is not a Tensor.
+            TypeError: If neither `num_sample` nor `seed` is an int.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.random.random((10, 5)).astype(np.float32))
+            >>> output = x.random_categorical(x, 8)
+            >>> result = output.shape
+            >>> print(result)
+            (10, 8)
+        """
+        self._init_check()
+        validator.check_is_int(num_sample, 'num_sample')
+        validator.check_is_int(seed, 'seed')
+        return tensor_operator_registry.get('random_categorical')(self, num_sample, seed, dtype)
+
     def masked_select(self, mask):
         """
         Returns a new 1-D Tensor which indexes the self tensor according to the boolean `mask`.
@@ -3517,9 +3593,10 @@ class Tensor(Tensor_):
     def gather_elements(self, dim, index):
         """
         Gathers elements along an axis specified by dim.
+        Refer to :func:`mindspore.ops.gather_elements` for more detail.
 
         Args:
-            dim (int): The axis along which to index. It must be int32 or int64.
+            dim (int): The axis along which to index. It must be int32 or int64. The value range is [-x_rank, x_rank).
             index (Tensor): The indices of elements to gather. It can be one of the following data types:
                 int32, int64. The value range of each index element is [-x_rank[dim], x_rank[dim]).
 
@@ -3528,7 +3605,9 @@ class Tensor(Tensor_):
 
         Raises:
             TypeError: If dtype of `dim` or `index` is neither int32 nor int64.
-            ValueError: If length of shape of `x` is not equal to length of shape of `index`.
+            ValueError: If length of shape of current tensor is not equal to length of shape of `index`.
+            ValueError: If the size of the dimension except `dim` is not equal between current tensor and `index`.
+            ValueError: If the value of `dim` is not in the expected range.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -3659,9 +3738,33 @@ class Tensor(Tensor_):
         return tensor_operator_registry.get('hardshrink')(lambd)(self)
 
     def soft_shrink(self, lambd=0.5):
-        """
+        r"""
         Apply the soft shrink function for a tensor. Calculates the output according to the input elements.
-        Refer to :func:`mindspore.ops.SoftShrink` for more detail.
+
+        The formula is defined as follows:
+
+        .. math::
+            \text{SoftShrink}(x) =
+            \begin{cases}
+            x - \lambda, & \text{ if } x > \lambda \\
+            x + \lambda, & \text{ if } x < -\lambda \\
+            0, & \text{ otherwise }
+            \end{cases}
+
+        Args:
+            lambd(float): the :math:`\lambda` must be no less than zero. Default: 0.5.
+
+        Returns:
+            Tensor, has the same shape and data type as self.
+
+        Raises:
+            TypeError: If lambd is not a float.
+            TypeError: If input_x is not a Tensor.
+            TypeError: If dtype of input_x is neither float16 nor float32.
+            ValueError: If lambd is less than 0.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> from mindspore import Tensor
@@ -3699,7 +3802,10 @@ class Tensor(Tensor_):
             >>> from mindspore import Tensor
             >>> x = Tensor(np.array([[1,  0], [-5, 0]]), mindspore.float32)
             >>> output = x.to_coo()
-            >>> print(output)
+            >>> print(output.indices, output.values, output.shape)
+            [[0 0]
+             [1 0]] [ 1. -5.] (2, 2)
+
         """
         self._init_check()
         return tensor_operator_registry.get('dense_to_sparse_coo')(self)
@@ -3730,10 +3836,121 @@ class Tensor(Tensor_):
             >>> from mindspore import Tensor
             >>> x = Tensor(np.array([[1,  0], [-5, 0]]), mindspore.float32)
             >>> output = x.to_csr()
-            >>> print(output)
+            >>> print(output.indptr, output.indices, output.values, output.shape)
+            [0 1 2] [0 0] [ 1. -5.] (2, 2)
         """
         self._init_check()
         return tensor_operator_registry.get('dense_to_sparse_csr')(self)
+
+    def unsorted_segment_min(self, segment_ids, num_segments):
+        r"""
+        Computes the minimum of a tensor along segments.
+
+        Note:
+            - If the segment_id i is absent in the segment_ids, then output[i] will be filled with
+              the maximum value of the type of self.
+            - The `segment_ids` must be non-negative tensor.
+
+        Args:
+            segment_ids (Tensor): A `1-D` tensor whose shape is :math:`(x_1)`,
+                                  the value must be non-negative tensor. The data type must be int32.
+            num_segments (int): The value specifies the number of distinct `segment_ids`.
+
+        Returns:
+            Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
+
+        Raises:
+            TypeError: If `num_segments` is not an int.
+            ValueError: If length of shape of `segment_ids` is not equal to 1.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
+            >>> segment_ids = Tensor(np.array([0, 1, 1]).astype(np.int32))
+            >>> num_segments = 2
+            >>> output = x.unsorted_segment_min(segment_ids, num_segments)
+            >>> print(output)
+            [[1. 2. 3.]
+             [4. 2. 1.]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('unsorted_segment_min')(self, segment_ids, num_segments)
+
+    def unsorted_segment_max(self, segment_ids, num_segments):
+        r"""
+        Computes the maximum along segments of a tensor.
+
+        Note:
+            - If the segment_id i is absent in the segment_ids, then output[i] will be filled with
+              the minimum value of the type of self.
+            - The `segment_ids` must be non-negative tensor.
+
+        Args:
+            segment_ids (Tensor): A `1-D` tensor whose shape is :math:`(x_1)`,
+                                  the value must be non-negative tensor. The data type must be int32.
+            num_segments (int): The value specifies the number of distinct `segment_ids`.
+
+        Returns:
+            Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
+
+        Raises:
+            TypeError: If `num_segments` is not an int.
+            ValueError: If length of shape of `segment_ids` is not equal to 1.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
+            >>> segment_ids = Tensor(np.array([0, 1, 1]).astype(np.int32))
+            >>> num_segments = 2
+            >>> output = x.unsorted_segment_max(segment_ids, num_segments)
+            >>> print(output)
+            [[1. 2. 3.]
+             [4. 5. 6.]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('unsorted_segment_max')(self, segment_ids, num_segments)
+
+    def unsorted_segment_prod(self, segment_ids, num_segments):
+        r"""
+        Computes the product of a tensor along segments.
+
+        Note:
+            - If the segment_id i is absent in the segment_ids, then output[i] will be filled with 1.
+            - The `segment_ids` must be non-negative tensor.
+
+        Args:
+            segment_ids (Tensor): A `1-D` tensor whose shape is :math:`(x_1)`,
+                                  the value must be non-negative tensor. The data type must be int32.
+            num_segments (int): The value specifies the number of distinct `segment_ids`.
+
+        Returns:
+            Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
+
+        Raises:
+            TypeError: If `num_segments` is not an int.
+            ValueError: If length of shape of `segment_ids` is not equal to 1.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
+            >>> segment_ids = Tensor(np.array([0, 1, 0]).astype(np.int32))
+            >>> num_segments = 2
+            >>> output = x.unsorted_segment_prod(segment_ids, num_segments)
+            >>> print(output)
+            [[4. 4. 3.]
+             [4. 5. 6.]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('unsorted_segment_prod')(self, segment_ids, num_segments)
 
     def unique_consecutive(self, return_idx=False, return_counts=False, axis=None):
         """
@@ -3783,6 +4000,46 @@ class Tensor(Tensor_):
             return output, counts
         return output
 
+    def unique_with_pad(self, pad_num):
+        """
+        Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
+
+        The basic function is the same as the Unique operator, but the UniqueWithPad operator adds a Pad function.
+        The returned tuple(`y`, `idx`) after the self tensor is processed by the unique operator,
+        in which the shapes of `y` and `idx` are mostly not equal. Therefore, in order to solve the above situation,
+        the UniqueWithPad operator will fill the `y` Tensor with the `pad_num` specified by the user
+        to make it have the same shape as the Tensor `idx`.
+
+        Args:
+            pad_num (int): Pad num. The data type is an int.
+
+        Returns:
+            tuple(Tensor), tuple of 2 tensors, `y` and `idx`.
+            - y (Tensor) - The unique elements filled with pad_num, the shape and data type same as self tensor.
+            - idx (Tensor) - The index of each value of self tensor in the unique output `y`,
+                the shape and data type same as self tensor.
+
+        Raises:
+            TypeError: If dtype of self tensor is neither int32 nor int64.
+            ValueError: If length of shape of self tensor is not equal to 1.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
+            >>> x = Tensor(np.array([1, 1, 2, 2, 3, 1]), mstype.int32)
+            >>> output, idx = x.unique_with_pad(pad_num=0)
+            >>> print(output)
+            [1 2 3 0 0 0]
+            >>> print(idx)
+            [0 0 1 1 2 0]
+        """
+        self._init_check()
+        return tensor_operator_registry.get("unique_with_pad")()(self, pad_num)
+
     def diag(self):
         r"""
         Constructs a diagonal tensor with a given diagonal values.
@@ -3813,12 +4070,49 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('diag')()(self)
 
+    def xdivy(self, y):
+        """
+        Divides self tensor by the input tensor element-wise. Returns zero when self is zero.
+
+        self and `y` comply with the implicit type conversion rules to make the data types consistent.
+        'y' must be tensor or scalar, When y is tensor, dtypes of self and y cannot be bool at the same time,
+        and the shapes of them could be broadcast. When y is scalar, the scalar could only be a constant.
+
+        Args:
+            - **y** (Union[Tensor, Number, bool]) - The second input is a number,
+              or a bool when the first input is a tensor, or a tensor whose data type is float16,
+              float32, float64, complex64, complex128 or bool.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting,
+            and the data type is the one with higher precision or higher digits among the two inputs.
+
+        Raises:
+            TypeError: If `y` is not one of the following: Tensor, Number, bool.
+            TypeError: If dtype of self and 'y' is not in [float16, float32, float64, complex64, complex128, bool].
+            ValueError: If self could not be broadcast to a tensor with shape of `y`.
+            RuntimeError: If the data type of `y` conversion of Parameter is given
+                          but data type conversion of Parameter is not supported.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([2, 4, -1]), mindspore.float32)
+            >>> y = Tensor(np.array([2, 2, 2]), mindspore.float32)
+            >>> output = x.xdivy(y)
+            >>> print(output)
+            [ 1.   2.  -0.5]
+        """
+        self._init_check()
+        return tensor_operator_registry.get("xdivy")(self, y)
+
     def split(self, axis=0, output_num=1):
         """
-        Splits the input tensor into output_num of tensors along the given axis and output numbers.
+        Splits a tensor into output_num of tensors along the given axis and output numbers.
 
-        The `input_x` tensor will be split into equally sized sub-tensors.
-        This requires that `input_x.shape(axis)` is divisible by `output_num`.
+        The tensor will be split into equally sized sub-tensors.
+        This requires that `self.shape(axis)` is divisible by `output_num`.
 
         Args:
             axis (int): Index of the split position. Default: 0.
@@ -3826,12 +4120,13 @@ class Tensor(Tensor_):
 
         Returns:
             tuple[Tensor], the shape of each output tensor is the same, which is
-            :math:`(y_1, y_2, ..., y_S)`. And the data type is the same with `input_x`.
+            :math:`(y_1, y_2, ..., y_S)`. And the data type is the same with the tensor.
 
         Raises:
             TypeError: If `axis` or `output_num` is not an int.
-            ValueError: If `axis` is out of the range [-len(`input_x.shape`), len(`input_x.shape`)),
+            ValueError: If `axis` is out of the range [-len(`self.shape`), len(`self.shape`)),
                 or if the `output_num` is less than or equal to 0.
+            ValueError: If `self.shape(axis)` is not divisible by `output_num`.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -3850,6 +4145,99 @@ class Tensor(Tensor_):
              [2, 2]]))
         """
         return tensor_operator_registry.get('split')(axis, output_num)(self)
+
+
+    def xlogy(self, y):
+        r"""
+        Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
+        Returns zero when self tensor is zero. The data type of the self tensor should be
+        `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+        `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        To make it clear, the following content will use `x` to represent the self tensor.
+
+        .. math::
+
+            out_i = x_{i}\ln{y_{i}}
+
+        Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+        The inputs must be two tensors or one tensor and one scalar.
+        When the inputs are two tensors,
+        dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+        When the inputs are one tensor and one scalar,
+        the scalar could only be a constant.
+
+        Args:
+            - **y** (Union[Tensor, number.Number, bool]) - The `y` input is a number.Number or
+              a bool or a tensor whose data type is number or bool.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting,
+            and the data type is the one with higher precision or higher digits among the two inputs.
+
+        Raises:
+            TypeError: If `y` is not a number.Number or a bool or a Tensor.
+            TypeError: If dtype of `x` and 'y' is not in [float16, float32, float64] .
+            ValueError: If `x` could not be broadcast to a tensor with shape of `y`.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([-5, 0, 4]), mindspore.float32)
+            >>> y = Tensor(np.array([2, 2, 2]), mindspore.float32)
+            >>> print(x.xlogy(y))
+            [-3.465736   0.        2.7725887]
+        """
+        return tensor_operator_registry.get("xlogy")()(self, y)
+
+
+    def erf(self):
+        r"""
+        Computes the Gauss error function of self tensor element-wise.
+        Refer to :func:`mindspore.ops.erf` for more details.
+
+        Returns:
+            Tensor, has the same shap dtype as the self Tensor.
+
+        Raises:
+            TypeError: If dtype of self tensor is not float16 or float32.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``  ``CPU``
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
+            >>> output = x.erf()
+            >>> print(output)
+            [-0.8427168   0.          0.8427168   0.99530876  0.99997765]
+        """
+        return tensor_operator_registry.get("erf")()(self)
+
+
+    def erfc(self):
+        r"""
+        Computes the complementary error function of self tensor element-wise.
+        Refer to :func:`mindspore.ops.erfc` for more details.
+
+        Returns:
+            Tensor, has the same shap dtype as the self tensor.
+
+        Raises:
+            TypeError: If dtype of self tensor is not float16 or float32.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``  ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
+            >>> output = x.erfc()
+            >>> print(output)
+            [1.8427168e+00 1.0000000e+00 1.5728319e-01 4.6912432e-03 2.2351742e-05]
+        """
+        return tensor_operator_registry.get("erfc")()(self)
 
 
 class RowTensor(RowTensor_):
@@ -3907,7 +4295,7 @@ class RowTensor(RowTensor_):
         self.init_finished = False
         # Directly init a RowTensor from another RowTensor
         if row_tensor is not None:
-            if not isinstance(row_tensor, (RowTensor, RowTensor)):
+            if not isinstance(row_tensor, (RowTensor, RowTensor_)):
                 raise TypeError(f"Expect input `row_tensor` to be a RowTensor, but got {type(row_tensor)}")
             if not (indices is None and values is None and shape is None):
                 raise TypeError("If input `row_tensor` is provided, `indices`, `values`, `shapes` should all be `None`")
@@ -4464,12 +4852,12 @@ class CSRTensor(CSRTensor_):
             >>> csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
             >>> dense_matrix = Tensor([[1., 2.], [1, 2.], [1, 2.], [1., 2.]], dtype=mstype.float32)
             >>> print(csr_tensor.mm(dense_matrix))
-            [[2., 4.]
-            [1., 2.]]
+            [[2. 4.]
+            [1. 2.]]
         """
         validator.check_value_type('dense_matrix', dense_matrix, (Tensor_,), 'CSRTensor.mm')
         return tensor_operator_registry.get("csr_mm")()(self.indptr, self.indices, self.values, \
-            self.shape, dense_matrix)
+                                                        self.shape, dense_matrix)
 
     def sum(self, axis):
         """
@@ -4566,5 +4954,21 @@ def _check_tensor_dynamic_shape(dtype=None, shape=None, init=None):
         raise ValueError("If setting dynamic shape, dtype must not be None, init must be None")
     return shape
 
+
+def _check_astype_and_convert(dtype):
+    """Check whether dtype is a valid input, and convert to mstype"""
+    all_types = mstype.__dtype__ + ["int", "float", "bool"]
+    if isinstance(dtype, str):
+        if dtype.lower() not in all_types:
+            raise TypeError(f"For Tensor.astype, the string input type must be one of {all_types}, "
+                            f"but got '{dtype}'.")
+        dtype = mstype.pytype_to_dtype(np.dtype(dtype.lower()))
+    elif isinstance(dtype, type):
+        dtype = mstype.pytype_to_dtype(dtype)
+    elif not dtype in mstype.number_type + (mstype.bool_,):
+        raise TypeError(
+            f"For Tensor.astype, the input type must be one of {list(mstype.number_type + (mstype.bool_,) + np_types)},"
+            f" but got '{dtype}'.")
+    return dtype
 
 tensor_operator_registry.register('vm_compare', _vm_compare)

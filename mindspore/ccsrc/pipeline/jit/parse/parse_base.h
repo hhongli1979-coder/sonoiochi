@@ -172,8 +172,9 @@ enum ResolveTypeDef : int64_t {
 
 // Define the class instance detail type When the type is RESOLVE_TYPE_CLASS_INSTANCE.
 enum ClassInstanceTypeDef {
-  CLASS_INSTANCE_TYPE_CELL = 0,       // Class instance type is Cell.
-  CLASS_INSTANCE_TYPE_PRIMITIVE = 1,  // Class instance type is Primitive.
+  CLASS_INSTANCE_TYPE_CELL = 0,         // Class instance type is Cell.
+  CLASS_INSTANCE_TYPE_PRIMITIVE = 1,    // Class instance type is Primitive.
+  CLASS_INSTANCE_TYPE_NUMPY_ARRAY = 2,  // Class instance type is Numpy Array.
   CLASS_INSTANCE_TYPE_INVALID = 0xFF
 };
 
@@ -182,7 +183,7 @@ enum SyntaxSupportDef : int {
   SYNTAX_SUPPORTED = 0,                  // supported syntax
   SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1,  // unsupported internal type
   SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2,  // unsupported external type
-  SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 3,   // unsupported special type
+  SYNTAX_HYBRID_TYPE = 3,                // hybrid type
   SYNTAX_UNSUPPORTED_NAMESPACE = 4       // unsupported namespace
 };
 

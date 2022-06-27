@@ -390,8 +390,13 @@ constexpr auto kHcomOpTypeReceive = "HcomReceive";
 constexpr auto kHcomOpTypeReduceScatter = "HcomReduceScatter";
 
 // attr key name
+constexpr auto kAttrAlignCorners = "align_corners";
+constexpr auto kAttrHalfPixelCenters = "half_pixel_centers";
 constexpr auto kAttrInputNames = "input_names";
 constexpr auto kAttrAttrNames = "attr_names";
+constexpr auto kAttrBins = "bins";
+constexpr auto kAttrMin = "min";
+constexpr auto kAttrMax = "max";
 constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
@@ -447,6 +452,7 @@ constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
+constexpr auto kAttrRankList = "rank_list";
 constexpr auto kAttrGroups = "groups";
 constexpr auto kAttrGroupBack = "group_back";
 constexpr auto kAttrFracZGroup = "fracz_group";
@@ -562,6 +568,7 @@ constexpr auto kAttrFixedOutputFormat = "fixed_output_format";
 constexpr auto kAttrFixedInputDeviceShape = "fixed_input_device_shape";
 constexpr auto kAttrFixedOutputDeviceShape = "fixed_output_device_shape";
 constexpr auto kAttrFuncType = "func_type";
+constexpr auto kNonMaxSuppressionWithOverlapsOpName = "NonMaxSuppressionWithOverlaps";
 constexpr auto kAttrCustAicpu = "cust_aicpu";
 constexpr auto kAttrIsInternalOutputNopNode = "is_internal_output_nop_node";
 constexpr auto kAttrIsUBFusionOp = "is_ub_fusion_op";
@@ -582,7 +589,6 @@ constexpr auto kAttrRecvSrcRoles = "recv_src_roles";
 constexpr auto kAttrInterProcessEdgeNames = "inter_process_edge_names";
 constexpr auto kAttrInterProcessEdgeLabel = "inter_process_edge_label";
 constexpr auto kAttrIsMuxRpcKernel = "is_mux_rpc_kernel";
-constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
 constexpr auto kAttrGroupRankIds = "group_rank_ids";
 constexpr auto kAttrReuseCommunication = "reuse_communication_node";
 constexpr auto kAttrPrecisionFlag = "precision_flag";
@@ -839,6 +845,7 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kGetNextOpName,
                                               kListDiffOpName,
                                               kNonMaxSuppressionV3OpName,
+                                              kNonMaxSuppressionWithOverlapsOpName,
                                               kCoalesceOpName,
                                               kTruncatedNormal,
                                               kNonDeterministicInts,
@@ -855,20 +862,18 @@ const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0,
 const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFormat_FRAC_NZ, kOpFormat_FRACTAL_ZN_RNN,
                                                    kOpFormat_ND_RNN_BIAS};
 
-const std::set<std::string> DynamicShapeConstInputToAttr = {kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName,
-                                                            kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
-                                                            kReduceAllOpName, kReduceAnyOpName,  kConcatOpName};
-
-const std::set<std::string> NeedConvertToValueNodeSet = {kStridedSliceGradOpName};
+const std::set<std::string> DynamicShapeConstInputToAttr = {
+  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
+  kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kTransposeOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
-  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
-  kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kReduceSumOpName};
+  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
+  kReduceAllOpName, kReduceAnyOpName,  kConcatOpName,          kReduceSumOpName, kTransposeOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
   kCastOpName,      kExpandDimsOpName, kReshapeOpName,    kEmbeddingLookupOpName, kTransposeOpName,
   kReduceSumOpName, kReduceMinOpName,  kReduceMeanOpName, kReduceMaxOpName,       kReduceAllOpName,
-  kReduceAnyOpName, kConcatOpName,     kScatterNdOpName};
+  kReduceAnyOpName, kConcatOpName,     kScatterNdOpName,  kGatherV2OpName,        kAvgPool3DGradOpName};
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

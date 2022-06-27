@@ -299,14 +299,12 @@ def check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts)
         type_check(ratio, (tuple, list), "ratio")
         if len(ratio) != 2:
             raise TypeError("ratio should be a list/tuple of length 2.")
-        type_check_list(ratio, (float, int), "ratio")
+        check_pos_float32(ratio[0], "ratio[0]")
+        check_pos_float32(ratio[1], "ratio[1]")
         if ratio[0] > ratio[1]:
             raise ValueError("ratio should be in (min,max) format. Got (max,min).")
-        check_range(ratio, [0, FLOAT_MAX_INTEGER])
-        check_positive(ratio[0], "ratio[0]")
-        check_positive(ratio[1], "ratio[1]")
     if max_attempts is not None:
-        check_value(max_attempts, (1, FLOAT_MAX_INTEGER))
+        check_pos_int32(max_attempts, "max_attempts")
 
 
 def check_random_adjust_sharpness(method):
@@ -806,6 +804,19 @@ def check_cutout(method):
     return new_method
 
 
+def check_decode(method):
+    """Wrapper method to check the parameters of decode operation."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [to_pil], _ = parse_user_args(method, *args, **kwargs)
+        type_check(to_pil, (bool,), "to_pil")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_linear_transform(method):
     """Wrapper method to check the parameters of linear transform."""
 
@@ -1108,8 +1119,7 @@ def check_convert_color(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [convert_mode], _ = parse_user_args(method, *args, **kwargs)
-        if convert_mode is not None:
-            type_check(convert_mode, (ConvertMode,), "convert_mode")
+        type_check(convert_mode, (ConvertMode,), "convert_mode")
         return method(self, *args, **kwargs)
 
     return new_method

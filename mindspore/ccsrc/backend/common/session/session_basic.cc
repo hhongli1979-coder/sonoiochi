@@ -1310,7 +1310,7 @@ void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTenso
   std::ostringstream buf;
   auto prim = common::AnfAlgo::GetCNodePrimitive(kernel);
   MS_EXCEPTION_IF_NULL(prim);
-  buf << prim->name();
+  buf << prim->id();
   bool has_const_input = false;
   for (size_t i = 0; i < input_tensors.size(); ++i) {
     auto &tensor = input_tensors[i];
@@ -1487,11 +1487,6 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     return;
   }
-  if (!common::AnfAlgo::HasNodeAttr(kAttrForwardOpOutputId, graph->get_return())) {
-    MS_LOG(INFO) << "Graph " << graph->ToString() << " has no forward op output id attr, skip.";
-    return;
-  }
-
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &kernel : graph->execution_order()) {
     const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -1673,6 +1668,24 @@ TensorPtr SessionBasic::GetCNodeOutputTensor(const KernelWithIndex &kernel_with_
   return iter->second;
 }
 
+void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::vector<size_t> *const_input_attr_index) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(const_input_attr_index);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(cnode);
+  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kTBE, is_dynamic_shape);
+  if (op_info_ptr == nullptr) {
+    return;
+  }
+  auto inputs_ptr = op_info_ptr->inputs_ptr();
+  for (size_t i = 0; i < inputs_ptr.size(); i++) {
+    MS_EXCEPTION_IF_NULL(inputs_ptr[i]);
+    if (!inputs_ptr[i]->value_depend().empty() && inputs_ptr[i]->value_depend() != "ignored") {
+      const_input_attr_index->push_back(i + 1);
+    }
+  }
+}
+
 void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
                                      const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                                      const std::map<AnfNodePtr, size_t> &parameter_index,
@@ -1680,11 +1693,8 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
                                      InputTensorInfo *input_tensor_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(input_tensor_info);
-  auto has_const_input_to_attr = common::AnfAlgo::HasNodeAttr(kAttrNeedConvertToValueNode, cnode);
   std::vector<size_t> const_input_attr_index = {};
-  if (has_const_input_to_attr) {
-    const_input_attr_index = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(cnode, kAttrNeedConvertToValueNode);
-  }
+  GetConstValueDepend(cnode, &const_input_attr_index);
   const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t i = 1; i <= input_tensor_num; i += 1) {
     const auto &input = cnode->input(i);
@@ -1697,7 +1707,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
       const auto &value_ptr = GetValueNode(real_input);
       MS_EXCEPTION_IF_NULL(value_ptr);
       auto is_value_node = value_ptr->isa<StringImm>();
-      if (has_const_input_to_attr) {
+      if (!const_input_attr_index.empty()) {
         is_value_node =
           std::find(const_input_attr_index.begin(), const_input_attr_index.end(), i) != const_input_attr_index.end();
       }
@@ -1934,8 +1944,8 @@ void SessionBasic::UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kern
   }
 }
 
-std::vector<tensor::TensorPtr> SessionBasic::GetInputNeedLockTensors(const GraphId &graph_id,
-                                                                     const std::vector<tensor::TensorPtr> &inputs) {
+std::vector<tensor::TensorPtr> SessionBasic::GetInputNeedLockTensors(
+  const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs) const {
   auto graph = GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(graph);
   if (!graph->has_optimizer()) {

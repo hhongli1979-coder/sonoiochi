@@ -82,6 +82,33 @@ def mean(x, axis=(), keep_dims=False):
     return reduce_mean(x, axis)
 
 
+def prod(x, axis=(), keep_dims=False):
+    """
+    Reduces a dimension of a tensor by product all elements in the dimension.
+
+    Args:
+        x (Tensor): Input Tensor.
+        axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction,
+            when axis is None or empty tuple, reduce all dimensions. Default: ().
+        keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
+
+    Returns:
+        Tensor, has the same data type as input tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+        >>> output = input_x.prod()
+        >>> print(output)
+        6.0
+    """
+    return F.reduce_prod(x, axis, keep_dims)
+
+
 def all_(x, axis=(), keep_dims=False):
     """
     Check all array elements along a given axis evaluate to True.
@@ -580,7 +607,6 @@ def index_fill(x, dim, index, value):
     return F.index_fill(x, dim, index, value)
 
 
-
 def copy(x):
     """
     Returns a copy of the tensor.
@@ -730,6 +756,13 @@ def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
     return F.unique_consecutive(x, return_idx, return_counts, axis)
 
 
+def unique_with_pad(x, pad_num):
+    """
+    Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
+    """
+    return F.unique_with_pad(x, pad_num)
+
+
 def resize(x, *new_shape):
     """
     Changes shape and size of array in-place.
@@ -837,8 +870,8 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
             e = P.Concat(0)((e_upper, e_lower)).astype(dtype)
     e = P.BroadcastTo(shape)(e)
 
-    prod = F.tensor_mul(x, e)
-    res = F.reduce_sum(prod.astype(mstype.float32), -1)
+    prod_val = F.tensor_mul(x, e)
+    res = F.reduce_sum(prod_val.astype(mstype.float32), -1)
 
     begin = ()
     for i in range(ndim - 2):
@@ -1237,13 +1270,13 @@ def clip(x, xmin, xmax, dtype=None):
         const_utils.raise_value_error("One of max or min must be given.")
     is_scalar = False
     if xmin is not None:
-        xmin = const_utils.make_tensor(xmin, dtype=x.dtype)
+        xmin = const_utils.make_tensor(xmin, x.dtype)
         if x.ndim == 0 and xmin.ndim == 0:
             x = F.maximum(x.reshape((1,)), xmin).squeeze()
         else:
             x = F.maximum(x, xmin)
     if xmax is not None:
-        xmax = const_utils.make_tensor(xmax, dtype=x.dtype)
+        xmax = const_utils.make_tensor(xmax, x.dtype)
         if x.ndim == 0 and xmax.ndim == 0:
             x = F.minimum(x.reshape((1,)), xmax).squeeze()
         else:
@@ -1832,6 +1865,21 @@ def tensor_scatter_min(x, indices, updates):
     return F.tensor_scatter_min(x, indices, updates)
 
 
+def unsorted_segment_min(x, segment_ids, num_segments):
+    """Apply the unsorted segment min function for a tensor. Calculates the output according to the input elements."""
+    return F.unsorted_segment_min(x, segment_ids, num_segments)
+
+
+def unsorted_segment_max(x, segment_ids, num_segments):
+    """Apply the unsorted segment max function for a tensor. Calculates the output according to the input elements."""
+    return F.unsorted_segment_max(x, segment_ids, num_segments)
+
+
+def unsorted_segment_prod(x, segment_ids, num_segments):
+    """Apply the unsorted segment prod function for a tensor. Calculates the output according to the input elements."""
+    return F.unsorted_segment_prod(x, segment_ids, num_segments)
+
+
 def nonzero(x):
     """
     Return a tensor of the positions of all non-zero values.
@@ -1890,6 +1938,16 @@ def csr_to_dense(x):
     """convert csr to dense."""
     coo_tensor = x.to_coo()
     return coo_tensor.to_dense()
+
+
+def random_categorical_(x, num_sample, seed=0, dtype=mstype.int64):
+    r"""
+    Generates random samples from a given categorical distribution tensor.
+    Refer to :func:`mindspore.ops.random_categorical` for more detail.
+    """
+    validator.check_is_int(num_sample, 'num_sample')
+    validator.check_is_int(seed, 'seed')
+    return F.random_categorical(x, num_sample, seed, dtype)
 
 
 @constexpr
@@ -2015,6 +2073,13 @@ def matmul(x, y):
 def float_bool(x):
     """Implementation of `float_bool`."""
     return x != 0.0
+
+
+def xdivy(x, y):
+    r"""
+    Divides the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
+    """
+    return F.tensor_xdivy(x, y)
 
 
 def int_bool(x):
@@ -2287,3 +2352,27 @@ def split(input_x, axis=0, output_num=1):
     Refer to :func:`mindspore.ops.split` for more detail.
     """
     return F.split(input_x, axis, output_num)
+
+
+def xlogy(x, y):
+    r"""
+    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
+    Refer to :func:`mindspore.ops.xlogy` for more details.
+    """
+    return F.xlogy(x, y)
+
+
+def erf(x):
+    r"""
+    Computes the Gauss error function of `x` element-wise.
+    Refer to :func:`mindspore.ops.erf` for more detail.
+    """
+    return F.erf(x)
+
+
+def erfc(x):
+    r"""
+    Computes the complementary error function of `x` element-wise.
+    Refer to :func:`mindspore.ops.erfc` for more details.
+    """
+    return F.erfc(x)

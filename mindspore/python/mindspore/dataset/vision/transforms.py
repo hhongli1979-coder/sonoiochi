@@ -43,7 +43,7 @@ Examples:
     ...                    vision.RandomRotation((0, 15)),
     ...                    vision.Normalize((100, 115.0, 121.0), (71.0, 68.0, 70.0)),
     ...                    vision.HWC2CHW()]
-    >>> onehot_op = data_transforms.OneHot(num_classes=10)
+    >>> onehot_op = transforms.OneHot(num_classes=10)
     >>> # apply the transformation to the dataset through data1.map()
     >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
     ...                                                 input_columns="image")
@@ -53,6 +53,7 @@ Examples:
 import numbers
 import random
 import numpy as np
+from PIL import Image
 
 import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
@@ -61,19 +62,37 @@ from .py_transforms_util import is_pil
 from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, parse_padding
 from .validators import check_adjust_gamma, check_alpha, check_auto_augment, check_auto_contrast, \
     check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, check_cut_mix_batch_c, \
-    check_cutout_new, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, check_linear_transform, check_mix_up, \
-    check_mix_up_batch_c, check_normalize, check_normalizepad, check_num_channels, check_pad, check_pad_to_size, \
-    check_positive_degrees, check_posterize, check_prob, check_random_adjust_sharpness, check_random_affine, \
-    check_random_auto_contrast, check_random_color_adjust, check_random_crop, check_random_erasing, \
-    check_random_perspective, check_random_resize_crop, check_random_rotation, check_random_select_subpolicy_op, \
-    check_random_solarize, check_range, check_rescale, check_resize, check_resize_interpolation, check_rgb_to_hsv, \
-    check_rotate, check_slice_patches, check_ten_crop, check_uniform_augment_cpp, check_to_tensor, FLOAT_MAX_INTEGER
+    check_cutout_new, check_decode, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, check_linear_transform, \
+    check_mix_up, check_mix_up_batch_c, check_normalize, check_normalizepad, check_num_channels, check_pad, \
+    check_pad_to_size, check_positive_degrees, check_posterize, check_prob, check_random_adjust_sharpness, \
+    check_random_affine, check_random_auto_contrast, check_random_color_adjust, check_random_crop, \
+    check_random_erasing, check_random_perspective, check_random_resize_crop, check_random_rotation, \
+    check_random_select_subpolicy_op, check_random_solarize, check_range, check_rescale, check_resize, \
+    check_resize_interpolation, check_rgb_to_hsv, check_rotate, check_slice_patches, check_ten_crop, \
+    check_uniform_augment_cpp, check_to_tensor, FLOAT_MAX_INTEGER
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import CompoundOperation, PyTensorOperation, TensorOperation, TypeCast
 
 
-class AdjustGamma(TensorOperation, PyTensorOperation):
+class ImageTensorOperation(TensorOperation):
+    """
+    Base class of Image Tensor Ops
+    """
+
+    def __call__(self, *input_tensor_list):
+        for tensor in input_tensor_list:
+            if not isinstance(tensor, (np.ndarray, Image.Image)):
+                raise TypeError(
+                    "Input should be NumPy or PIL image, got {}.".format(type(tensor)))
+        return super().__call__(*input_tensor_list)
+
+    def parse(self):
+        # Note: subclasses must implement `def parse(self)` so do not make ImageTensorOperation's parse a staticmethod.
+        raise NotImplementedError("ImageTensorOperation has to implement parse() method.")
+
+
+class AdjustGamma(ImageTensorOperation, PyTensorOperation):
     r"""
     Apply gamma correction on input image. Input image is expected to be in [..., H, W, C] or [H, W] format.
 
@@ -95,7 +114,7 @@ class AdjustGamma(TensorOperation, PyTensorOperation):
         TypeError: If `gain` is not of type float.
         TypeError: If `gamma` is not of type float.
         ValueError: If `gamma` is less than 0.
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -129,7 +148,7 @@ class AdjustGamma(TensorOperation, PyTensorOperation):
         return util.adjust_gamma(img, self.gamma, self.gain)
 
 
-class AutoAugment(TensorOperation):
+class AutoAugment(ImageTensorOperation):
     """
     Apply AutoAugment data augmentation method based on
     `AutoAugment: Learning Augmentation Strategies from Data <https://arxiv.org/pdf/1805.09501.pdf>`_.
@@ -197,7 +216,7 @@ class AutoAugment(TensorOperation):
                                         self.fill_value)
 
 
-class AutoContrast(TensorOperation, PyTensorOperation):
+class AutoContrast(ImageTensorOperation, PyTensorOperation):
     """
     Apply automatic contrast on input image. This operator calculates histogram of image, reassign cutoff percent
     of the lightest pixels from histogram to 255, and reassign cutoff percent of the darkest pixels from histogram to 0.
@@ -251,12 +270,12 @@ class AutoContrast(TensorOperation, PyTensorOperation):
         return util.auto_contrast(img, self.cutoff, self.ignore)
 
 
-class BoundingBoxAugment(TensorOperation):
+class BoundingBoxAugment(ImageTensorOperation):
     """
     Apply a given image processing operation on a random selection of bounding box regions of a given image.
 
     Args:
-        transform (TensorOperation): C++ transformation operation to be applied on random selection
+        transform (TensorOperation): Transformation operation to be applied on random selection
             of bounding box regions of a given image.
         ratio (float, optional): Ratio of bounding boxes to apply augmentation on.
             Range: [0, 1] (default=0.3).
@@ -295,7 +314,7 @@ class BoundingBoxAugment(TensorOperation):
         return cde.BoundingBoxAugmentOperation(transform, self.ratio)
 
 
-class CenterCrop(TensorOperation, PyTensorOperation):
+class CenterCrop(ImageTensorOperation, PyTensorOperation):
     """
     Crop the input image at the center to the given size. If input image size is smaller than output size,
     input image will be padded with 0 before cropping.
@@ -349,7 +368,7 @@ class CenterCrop(TensorOperation, PyTensorOperation):
         return util.center_crop(img, self.size)
 
 
-class ConvertColor(TensorOperation):
+class ConvertColor(ImageTensorOperation):
     """
     Change the color space of the image.
 
@@ -425,7 +444,7 @@ class ConvertColor(TensorOperation):
         return cde.ConvertColorOperation(ConvertMode.to_c_type(self.convert_mode))
 
 
-class Crop(TensorOperation):
+class Crop(ImageTensorOperation):
     """
     Crop the input image at a specific location.
 
@@ -468,7 +487,7 @@ class Crop(TensorOperation):
         return cde.CropOperation(self.coordinates, self.size)
 
 
-class CutMixBatch(TensorOperation):
+class CutMixBatch(ImageTensorOperation):
     """
     Apply CutMix transformation on input batch of images and labels.
     Note that you need to make labels into one-hot format and batched before calling this operator.
@@ -492,7 +511,7 @@ class CutMixBatch(TensorOperation):
 
     Examples:
         >>> from mindspore.dataset.vision import ImageBatchFormat
-        >>> onehot_op = data_transforms.OneHot(num_classes=10)
+        >>> onehot_op = transforms.OneHot(num_classes=10)
         >>> image_folder_dataset= image_folder_dataset.map(operations=onehot_op,
         ...                                                input_columns=["label"])
         >>> cutmix_batch_op = vision.CutMixBatch(ImageBatchFormat.NHWC, 1.0, 0.5)
@@ -513,7 +532,7 @@ class CutMixBatch(TensorOperation):
         return cde.CutMixBatchOperation(ImageBatchFormat.to_c_type(self.image_batch_format), self.alpha, self.prob)
 
 
-class CutOut(TensorOperation):
+class CutOut(ImageTensorOperation):
     """
     Randomly cut (mask) out a given number of square patches from the input image array.
 
@@ -552,9 +571,10 @@ class CutOut(TensorOperation):
         return cde.CutOutOperation(self.length, self.num_patches, self.is_hwc)
 
 
-class Decode(TensorOperation, PyTensorOperation):
+class Decode(ImageTensorOperation, PyTensorOperation):
     """
     Decode the input image in RGB mode.
+    Supported image formats: JPEG, BMP, PNG, TIFF, GIF(need `to_pil=True`), WEBP(need `to_pil=True`).
 
     Args:
         to_pil (bool, optional): decode to PIL Image (default=False).
@@ -568,11 +588,18 @@ class Decode(TensorOperation, PyTensorOperation):
         ``CPU``
 
     Examples:
+        >>> # Eager usage
+        >>> import numpy as np
+        >>> raw_image = np.fromfile("/path/to/image/file", np.uint8)
+        >>> decoded_image = vision.Decode()(raw_image)
+        >>>
+        >>> # Pipeline usage
         >>> transforms_list = [vision.Decode(), vision.RandomHorizontalFlip()]
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
     """
 
+    @check_decode
     def __init__(self, to_pil=False):
         super().__init__()
         self.to_pil = to_pil
@@ -608,7 +635,7 @@ class Decode(TensorOperation, PyTensorOperation):
         return cde.DecodeOperation(True)
 
 
-class Equalize(TensorOperation, PyTensorOperation):
+class Equalize(ImageTensorOperation, PyTensorOperation):
     """
     Apply histogram equalization on input image.
 
@@ -694,7 +721,7 @@ class FiveCrop(PyTensorOperation):
         return util.five_crop(img, self.size)
 
 
-class GaussianBlur(TensorOperation):
+class GaussianBlur(ImageTensorOperation):
     """
     Blur input image with the specified Gaussian kernel.
 
@@ -786,7 +813,7 @@ class Grayscale(PyTensorOperation):
         return util.grayscale(img, num_output_channels=self.num_output_channels)
 
 
-class HorizontalFlip(TensorOperation):
+class HorizontalFlip(ImageTensorOperation):
     """
     Flip the input image horizontally.
 
@@ -856,7 +883,7 @@ class HsvToRgb(PyTensorOperation):
         return util.hsv_to_rgbs(hsv_imgs, self.is_hwc)
 
 
-class HWC2CHW(TensorOperation):
+class HWC2CHW(ImageTensorOperation):
     """
     Transpose the input image from shape (H, W, C) to (C, H, W).
     If the input image is of shape <H, W>, it will remain unchanged.
@@ -888,7 +915,7 @@ class HWC2CHW(TensorOperation):
         return cde.HwcToChwOperation()
 
 
-class Invert(TensorOperation, PyTensorOperation):
+class Invert(ImageTensorOperation, PyTensorOperation):
     """
     Apply invert on input image in RGB mode. This operator will reassign every pixel to (255 - pixel).
 
@@ -1054,7 +1081,7 @@ class MixUp(PyTensorOperation):
         return util.mix_up_muti(self, self.batch_size, image, label, self.alpha)
 
 
-class MixUpBatch(TensorOperation):
+class MixUpBatch(ImageTensorOperation):
     """
     Apply MixUp transformation on input batch of images and labels. Each image is
     multiplied by a random weight (lambda) and then added to a randomly selected image from the batch
@@ -1077,7 +1104,7 @@ class MixUpBatch(TensorOperation):
         ``CPU``
 
     Examples:
-        >>> onehot_op = data_transforms.OneHot(num_classes=10)
+        >>> onehot_op = transforms.OneHot(num_classes=10)
         >>> image_folder_dataset= image_folder_dataset.map(operations=onehot_op,
         ...                                                input_columns=["label"])
         >>> mixup_batch_op = vision.MixUpBatch(alpha=0.9)
@@ -1096,7 +1123,7 @@ class MixUpBatch(TensorOperation):
         return cde.MixUpBatchOperation(self.alpha)
 
 
-class Normalize(TensorOperation):
+class Normalize(ImageTensorOperation):
     """
     Normalize the input image with respect to mean and standard deviation. This operator will normalize
     the input image with: output[channel] = (input[channel] - mean[channel]) / std[channel], where channel >= 1.
@@ -1139,7 +1166,7 @@ class Normalize(TensorOperation):
         return cde.NormalizeOperation(self.mean, self.std, self.is_hwc)
 
 
-class NormalizePad(TensorOperation):
+class NormalizePad(ImageTensorOperation):
     """
     Normalize the input image with respect to mean and standard deviation then pad an extra channel with value zero.
 
@@ -1186,7 +1213,7 @@ class NormalizePad(TensorOperation):
         return cde.NormalizePadOperation(self.mean, self.std, self.dtype, self.is_hwc)
 
 
-class Pad(TensorOperation, PyTensorOperation):
+class Pad(ImageTensorOperation, PyTensorOperation):
     """
     Pad the image according to padding parameters.
 
@@ -1265,7 +1292,7 @@ class Pad(TensorOperation, PyTensorOperation):
         return util.pad(img, self.padding, self.fill_value, self.pil_padding_mode)
 
 
-class PadToSize(TensorOperation):
+class PadToSize(ImageTensorOperation):
     """
     Pad the image to a fixed size.
 
@@ -1318,12 +1345,13 @@ class PadToSize(TensorOperation):
             self.offset = [offset, offset] if isinstance(offset, int) else offset
         self.fill_value = tuple([fill_value] * 3) if isinstance(fill_value, int) else fill_value
         self.padding_mode = Border.to_c_type(padding_mode)
+        self.implementation = Implementation.C
 
     def parse(self):
         return cde.PadToSizeOperation(self.size, self.offset, self.fill_value, self.padding_mode)
 
 
-class RandomAdjustSharpness(TensorOperation):
+class RandomAdjustSharpness(ImageTensorOperation):
     """
     Randomly adjust the sharpness of the input image with a given probability.
 
@@ -1361,7 +1389,7 @@ class RandomAdjustSharpness(TensorOperation):
         return cde.RandomAdjustSharpnessOperation(self.degree, self.prob)
 
 
-class RandomAffine(TensorOperation, PyTensorOperation):
+class RandomAffine(ImageTensorOperation, PyTensorOperation):
     """
     Apply Random affine transformation to the input image.
 
@@ -1480,6 +1508,8 @@ class RandomAffine(TensorOperation, PyTensorOperation):
         self.fill_value = fill_value
 
     def parse(self):
+        if self.c_resample is None:
+            raise TypeError("Current Interpolation is not supported with NumPy input.")
         return cde.RandomAffineOperation(self.degrees, self.translate, self.scale, self.shear,
                                          self.c_resample, self.fill_value)
 
@@ -1493,7 +1523,8 @@ class RandomAffine(TensorOperation, PyTensorOperation):
         Returns:
             PIL Image, randomly affine transformed image.
         """
-
+        if self.py_resample is None:
+            raise TypeError("Current Interpolation is not supported with PIL input.")
         return util.random_affine(img,
                                   self.degrees,
                                   self.translate,
@@ -1503,7 +1534,7 @@ class RandomAffine(TensorOperation, PyTensorOperation):
                                   self.fill_value)
 
 
-class RandomAutoContrast(TensorOperation):
+class RandomAutoContrast(ImageTensorOperation):
     """
     Automatically adjust the contrast of the image with a given probability.
 
@@ -1549,7 +1580,7 @@ class RandomAutoContrast(TensorOperation):
         return cde.RandomAutoContrastOperation(self.cutoff, self.ignore, self.prob)
 
 
-class RandomColor(TensorOperation, PyTensorOperation):
+class RandomColor(ImageTensorOperation, PyTensorOperation):
     """
     Adjust the color of the input image by a fixed or random degree.
     This operation works only with 3-channel color images.
@@ -1595,7 +1626,7 @@ class RandomColor(TensorOperation, PyTensorOperation):
         return util.random_color(img, self.degrees)
 
 
-class RandomColorAdjust(TensorOperation, PyTensorOperation):
+class RandomColorAdjust(ImageTensorOperation, PyTensorOperation):
     """
     Randomly adjust the brightness, contrast, saturation, and hue of the input image.
 
@@ -1679,7 +1710,7 @@ class RandomColorAdjust(TensorOperation, PyTensorOperation):
         return (value[0], value[1])
 
 
-class RandomCrop(TensorOperation, PyTensorOperation):
+class RandomCrop(ImageTensorOperation, PyTensorOperation):
     """
     Crop the input image at a random location. If input image size is smaller than output size,
     input image will be padded before cropping.
@@ -1784,7 +1815,7 @@ class RandomCrop(TensorOperation, PyTensorOperation):
                                 self.fill_value, self.pil_padding_mode)
 
 
-class RandomCropDecodeResize(TensorOperation):
+class RandomCropDecodeResize(ImageTensorOperation):
     """
     A combination of `Crop`, `Decode` and `Resize`. It will get better performance for JPEG images. This operator
     will crop the input image at a random location, decode the cropped image in RGB mode, and resize the decoded image.
@@ -1868,7 +1899,7 @@ class RandomCropDecodeResize(TensorOperation):
                                                    self.max_attempts)
 
 
-class RandomCropWithBBox(TensorOperation):
+class RandomCropWithBBox(ImageTensorOperation):
     """
     Crop the input image at a random location and adjust bounding boxes accordingly.
 
@@ -1957,7 +1988,7 @@ class RandomCropWithBBox(TensorOperation):
                                                border_type)
 
 
-class RandomEqualize(TensorOperation):
+class RandomEqualize(ImageTensorOperation):
     """
     Apply histogram equalization on the input image with a given probability.
 
@@ -2120,7 +2151,7 @@ class RandomGrayscale(PyTensorOperation):
         return img
 
 
-class RandomHorizontalFlip(TensorOperation, PyTensorOperation):
+class RandomHorizontalFlip(ImageTensorOperation, PyTensorOperation):
     """
     Randomly flip the input image horizontally with a given probability.
 
@@ -2162,7 +2193,7 @@ class RandomHorizontalFlip(TensorOperation, PyTensorOperation):
         return util.random_horizontal_flip(img, self.prob)
 
 
-class RandomHorizontalFlipWithBBox(TensorOperation):
+class RandomHorizontalFlipWithBBox(ImageTensorOperation):
     """
     Flip the input image horizontally randomly with a given probability and adjust bounding boxes accordingly.
 
@@ -2193,7 +2224,7 @@ class RandomHorizontalFlipWithBBox(TensorOperation):
         return cde.RandomHorizontalFlipWithBBoxOperation(self.prob)
 
 
-class RandomInvert(TensorOperation):
+class RandomInvert(ImageTensorOperation):
     """
     Randomly invert the colors of image with a given probability.
 
@@ -2224,7 +2255,7 @@ class RandomInvert(TensorOperation):
         return cde.RandomInvertOperation(self.prob)
 
 
-class RandomLighting(TensorOperation, PyTensorOperation):
+class RandomLighting(ImageTensorOperation, PyTensorOperation):
     """
     Add AlexNet-style PCA-based noise to an image. The eigenvalue and eigenvectors for Alexnet's PCA noise is
     calculated from the imagenet dataset.
@@ -2330,7 +2361,7 @@ class RandomPerspective(PyTensorOperation):
         return img
 
 
-class RandomPosterize(TensorOperation):
+class RandomPosterize(ImageTensorOperation):
     """
     Reduce the number of bits for each color channel to posterize the input image randomly with a given probability.
 
@@ -2368,7 +2399,7 @@ class RandomPosterize(TensorOperation):
         return cde.RandomPosterizeOperation(bits)
 
 
-class RandomResizedCrop(TensorOperation, PyTensorOperation):
+class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
     """
     This operator will crop the input image randomly, and resize the cropped image using a selected interpolation mode.
 
@@ -2396,6 +2427,8 @@ class RandomResizedCrop(TensorOperation, PyTensorOperation):
 
             - Inter.PILCUBIC, means interpolation method is bicubic interpolation like implemented in pillow, input
               should be in 3 channels format.
+
+            - Inter.ANTIALIAS, means the interpolation method is antialias interpolation.
 
         max_attempts (int, optional): The maximum number of attempts to propose a valid
             crop_area (default=10). If exceeded, fall back to use center_crop instead.
@@ -2446,6 +2479,8 @@ class RandomResizedCrop(TensorOperation, PyTensorOperation):
         self.max_attempts = max_attempts
 
     def parse(self):
+        if self.c_interpolation is None:
+            raise TypeError("Current Interpolation is not supported with NumPy input.")
         return cde.RandomResizedCropOperation(self.size, self.scale, self.ratio, self.c_interpolation,
                                               self.max_attempts)
 
@@ -2459,11 +2494,13 @@ class RandomResizedCrop(TensorOperation, PyTensorOperation):
         Returns:
             PIL Image, randomly cropped and resized image.
         """
+        if self.py_interpolation is None:
+            raise TypeError("Current Interpolation is not supported with PIL input.")
         return util.random_resize_crop(img, self.size, self.scale, self.ratio,
                                        self.py_interpolation, self.max_attempts)
 
 
-class RandomResizedCropWithBBox(TensorOperation):
+class RandomResizedCropWithBBox(ImageTensorOperation):
     """
     Crop the input image to a random size and aspect ratio and adjust bounding boxes accordingly.
 
@@ -2529,7 +2566,7 @@ class RandomResizedCropWithBBox(TensorOperation):
                                                       Inter.to_c_type(self.interpolation), self.max_attempts)
 
 
-class RandomResize(TensorOperation):
+class RandomResize(ImageTensorOperation):
     """
     Resize the input image using a randomly selected interpolation mode.
 
@@ -2571,7 +2608,7 @@ class RandomResize(TensorOperation):
         return cde.RandomResizeOperation(size)
 
 
-class RandomResizeWithBBox(TensorOperation):
+class RandomResizeWithBBox(ImageTensorOperation):
     """
     Tensor operation to resize the input image using a randomly selected interpolation mode and adjust
     bounding boxes accordingly.
@@ -2614,7 +2651,7 @@ class RandomResizeWithBBox(TensorOperation):
         return cde.RandomResizeWithBBoxOperation(size)
 
 
-class RandomRotation(TensorOperation, PyTensorOperation):
+class RandomRotation(ImageTensorOperation, PyTensorOperation):
     """
     Rotate the input image randomly within a specified range of degrees.
 
@@ -2701,6 +2738,8 @@ class RandomRotation(TensorOperation, PyTensorOperation):
         self.fill_value = fill_value
 
     def parse(self):
+        if self.c_resample is None:
+            raise TypeError("Current Interpolation is not supported with NumPy input.")
         return cde.RandomRotationOperation(self.degrees, self.c_resample, self.expand, self.c_center,
                                            self.fill_value)
 
@@ -2714,10 +2753,12 @@ class RandomRotation(TensorOperation, PyTensorOperation):
         Returns:
             PIL Image, randomly rotated image.
         """
+        if self.py_resample is None:
+            raise TypeError("Current Interpolation is not supported with PIL input.")
         return util.random_rotation(img, self.degrees, self.py_resample, self.expand, self.py_center, self.fill_value)
 
 
-class RandomSelectSubpolicy(TensorOperation):
+class RandomSelectSubpolicy(ImageTensorOperation):
     """
     Choose a random sub-policy from a policy list to be applied on the input image.
 
@@ -2763,7 +2804,7 @@ class RandomSelectSubpolicy(TensorOperation):
         return cde.RandomSelectSubpolicyOperation(policy)
 
 
-class RandomSharpness(TensorOperation, PyTensorOperation):
+class RandomSharpness(ImageTensorOperation, PyTensorOperation):
     """
     Adjust the sharpness of the input image by a fixed or random degree. Degree of 0.0 gives a blurred image,
     degree of 1.0 gives the original image, and degree of 2.0 gives a sharpened image.
@@ -2809,7 +2850,7 @@ class RandomSharpness(TensorOperation, PyTensorOperation):
         return util.random_sharpness(img, self.degrees)
 
 
-class RandomSolarize(TensorOperation):
+class RandomSolarize(ImageTensorOperation):
     """
     Randomly selects a subrange within the specified threshold range and sets the pixel value within
     the subrange to (255 - pixel).
@@ -2843,7 +2884,7 @@ class RandomSolarize(TensorOperation):
         return cde.RandomSolarizeOperation(self.threshold)
 
 
-class RandomVerticalFlip(TensorOperation, PyTensorOperation):
+class RandomVerticalFlip(ImageTensorOperation, PyTensorOperation):
     """
     Randomly flip the input image vertically with a given probability.
 
@@ -2885,7 +2926,7 @@ class RandomVerticalFlip(TensorOperation, PyTensorOperation):
         return util.random_vertical_flip(img, self.prob)
 
 
-class RandomVerticalFlipWithBBox(TensorOperation):
+class RandomVerticalFlipWithBBox(ImageTensorOperation):
     """
     Flip the input image vertically, randomly with a given probability and adjust bounding boxes accordingly.
 
@@ -2916,7 +2957,7 @@ class RandomVerticalFlipWithBBox(TensorOperation):
         return cde.RandomVerticalFlipWithBBoxOperation(self.prob)
 
 
-class Rescale(TensorOperation):
+class Rescale(ImageTensorOperation):
     """
     Rescale the input image with the given rescale and shift. This operator will rescale the input image
     with: output = image * rescale + shift.
@@ -2952,7 +2993,7 @@ class Rescale(TensorOperation):
         return cde.RescaleOperation(self.rescale, self.shift)
 
 
-class Resize(TensorOperation, PyTensorOperation):
+class Resize(ImageTensorOperation, PyTensorOperation):
     """
     Resize the input image to the given size with a given interpolation mode.
 
@@ -3011,6 +3052,8 @@ class Resize(TensorOperation, PyTensorOperation):
         self.random = False
 
     def parse(self):
+        if self.c_interpolation is None:
+            raise TypeError("Current Interpolation is not supported with NumPy input.")
         return cde.ResizeOperation(self.c_size, self.c_interpolation)
 
     def execute_py(self, img):
@@ -3023,10 +3066,12 @@ class Resize(TensorOperation, PyTensorOperation):
         Returns:
             PIL Image, resized image.
         """
+        if self.py_interpolation is None:
+            raise TypeError("Current Interpolation is not supported with PIL input.")
         return util.resize(img, self.py_size, self.py_interpolation)
 
 
-class ResizeWithBBox(TensorOperation):
+class ResizeWithBBox(ImageTensorOperation):
     """
     Resize the input image to the given size and adjust bounding boxes accordingly.
 
@@ -3122,7 +3167,7 @@ class RgbToHsv(PyTensorOperation):
         return util.rgb_to_hsvs(rgb_imgs, self.is_hwc)
 
 
-class Rotate(TensorOperation):
+class Rotate(ImageTensorOperation):
     """
     Rotate the input image by specified degrees.
 
@@ -3190,7 +3235,7 @@ class Rotate(TensorOperation):
                                    self.fill_value)
 
 
-class SlicePatches(TensorOperation):
+class SlicePatches(ImageTensorOperation):
     """
     Slice Tensor to multiple patches in horizontal and vertical directions.
 
@@ -3349,7 +3394,7 @@ class ToPIL(PyTensorOperation):
         The conversion mode will be determined by the data type using :class:`PIL.Image.fromarray`.
 
     Raises:
-        TypeError: If the input image is not of type :class:`numpy.ndarray` or :class:`PIL.Image`.
+        TypeError: If the input image is not of type :class:`numpy.ndarray` or :class:`PIL.Image.Image`.
 
     Supported Platforms:
         ``CPU``
@@ -3384,7 +3429,7 @@ class ToPIL(PyTensorOperation):
         return util.to_pil(img)
 
 
-class ToTensor(TensorOperation):
+class ToTensor(ImageTensorOperation):
     """
     Convert the input PIL Image or numpy.ndarray to numpy.ndarray of the desired dtype, rescale the pixel value
     range from [0, 255] to [0.0, 1.0] and change the shape from (H, W, C) to (C, H, W).
@@ -3394,7 +3439,7 @@ class ToTensor(TensorOperation):
             Default: :class:`numpy.float32`.
 
     Raises:
-        TypeError: If the input image is not of type :class:`PIL.Image` or :class:`numpy.ndarray`.
+        TypeError: If the input image is not of type :class:`PIL.Image.Image` or :class:`numpy.ndarray`.
         TypeError: If dimension of the input image is not 2 or 3.
 
     Supported Platforms:
@@ -3519,7 +3564,7 @@ class UniformAugment(CompoundOperation):
         return util.uniform_augment(img, self.transforms.copy(), self.num_ops)
 
 
-class VerticalFlip(TensorOperation):
+class VerticalFlip(ImageTensorOperation):
     """
     Flip the input image vertically.
 

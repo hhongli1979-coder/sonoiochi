@@ -28,6 +28,7 @@ from . import (
 )
 from .array_func import (
     unique,
+    unique_with_pad,
     eye,
     matrix_band_part,
     padding,
@@ -72,10 +73,14 @@ from .array_func import (
     unique_consecutive,
     tensor_scatter_div,
     tensor_scatter_min,
+    tensor_scatter_elements,
     scatter_max,
     scatter_min,
     scatter_div,
     scatter_update,
+    unsorted_segment_min,
+    unsorted_segment_max,
+    unsorted_segment_prod,
     nonzero,
     space_to_batch_nd,
     batch_to_space_nd,
@@ -93,6 +98,7 @@ from .array_func import (
     col2im,
     split,
     index_fill,
+    max,
 )
 from .parameter_func import (
     assign,
@@ -129,6 +135,8 @@ from .math_func import (
     tensor_floordiv,
     floor_div,
     floordiv,
+    tensor_xdivy,
+    xdivy,
     tensor_pow,
     pow,
     pows,
@@ -146,6 +154,7 @@ from .math_func import (
     isfinite,
     isnan,
     isclose,
+    hypot,
     same_type_shape,
     gcd,
     log,
@@ -204,6 +213,7 @@ from .math_func import (
     bessel_i1e,
     bessel_k1,
     bessel_k1e,
+    stft,
     exp2,
     deg2rad,
     isreal,
@@ -215,26 +225,38 @@ from .math_func import (
     baddbmm,
     cummin,
     cummax,
+    reduce_min,
+    reduce_max,
+    reduce_mean,
+    reduce_prod,
     sparse_segment_mean,
+    log2,
+    xlogy
 )
 from .nn_func import (
     adaptive_avg_pool2d,
     avg_pool2d,
     celu,
+    dropout2d,
+    dropout3d,
     deformable_conv2d,
     fast_gelu,
     hardshrink,
     soft_shrink,
     intopk,
+    interpolate,
+    kl_div,
     log_softmax,
+    lrn,
+    mish,
     hardswish,
     softsign,
+    selu,
     pdist,
     pad,
     nll_loss,
     cross_entropy,
     grid_sample,
-    resize_bilinear,
 )
 from .linalg_func import (
     svd,
@@ -242,9 +264,14 @@ from .linalg_func import (
 from .sparse_func import (
     dense_to_sparse_coo,
     dense_to_sparse_csr,
+    csr_to_coo,
 )
 from .random_func import (
     standard_laplace,
+    random_categorical,
+)
+from .image_func import (
+    resize_bilinear,
 )
 
 __all__ = []
@@ -255,4 +282,5 @@ __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
+__all__.extend(image_func.__all__)
 __all__.sort()

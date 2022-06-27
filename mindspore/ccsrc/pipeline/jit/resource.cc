@@ -155,8 +155,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"__add__", std::string("add")},                                    // C.add
        {"__sub__", std::string("sub")},                                    // C.sub
        {"__mul__", std::string("mul")},                                    // C.mul
+       {"xdivy", std::string("xdivy")},                                    // P.Xdivy
        {"abs", std::string("abs_")},                                       // C.abs_
        {"mean", std::string("mean")},                                      // C.mean
+       {"reduce_prod", std::string("reduce_prod")},                        // C.reduce_prod
        {"__truediv__", std::string("truediv")},                            // C.truediv
        {"__floordiv__", std::string("floordiv")},                          // C.floordiv
        {"__mod__", std::string("mod")},                                    // C.mod
@@ -236,6 +238,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"scatter_min", std::string("tensor_scatter_min")},                 // P.TensorScatterMin()
        {"scatter_div", std::string("tensor_scatter_div")},                 // P.TensorScatterDiv()
        {"norm", std::string("norm")},                                      // norm()
+       {"unsorted_segment_min", std::string("unsorted_segment_min")},      // P.UnsortedSegmentMin()
+       {"unsorted_segment_max", std::string("unsorted_segment_max")},      // P.UnsortedSegmentMax()
+       {"unsorted_segment_prod", std::string("unsorted_segment_prod")},    // P.UnsortedSegmentProd()
        {"renorm", std::string("renorm")},                                  // renorm()
        {"trace", std::string("trace")},                                    // P.Eye()
        {"var", std::string("var")},                                        // P.ReduceSum
@@ -249,12 +254,17 @@ BuiltInTypeMap &GetMethodMap() {
        {"one_hot", std::string("one_hot")},                                // P.OneHot
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
        {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()
+       {"unique_with_pad", std::string("unique_with_pad")},                // P.UniqueWithPad()
        {"diag", std::string("diag")},                                      // P.Diag()
        {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
        {"to_coo", std::string("to_coo")},                                  // dense_to_sparse_coo()
        {"to_csr", std::string("to_csr")},                                  // dense_to_sparse_csr()
        {"col2im", std::string("col2im")},                                  // P.Col2Im
        {"split", std::string("split")},                                    // P.Split()
+       {"random_categorical", std::string("random_categorical")},          // P.RandomCategorical
+       {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
+       {"erf", std::string("erf")},                                        // P.Erf()
+       {"erfc", std::string("erfc")},                                      // P.Erfc()
      }},
     {kObjectTypeRowTensorType,
      {

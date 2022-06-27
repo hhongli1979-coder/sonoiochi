@@ -210,13 +210,16 @@ def _min_or_max_grad(x, axis, out, dout):
 def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
     """ArgMinWiwhValue and ArgMaxWithValue grad."""
     expand = P.ExpandDims()
+    squeeze = P.Squeeze()
     x_shape = F.shape(x)
     x_dim = len(x_shape)
     x_axis = axis
     if x_axis < 0:
         x_axis = axis + x_dim
     onehot_axis = x_axis
-    depth = x_shape[x_axis]
+    depth = 1
+    if x_shape:
+        depth = x_shape[axis]
     if keep_dims:
         dout_expand = dout[1]
         out = op(x)
@@ -229,6 +232,8 @@ def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
     on_value = F.cast(F.scalar_to_array(1.0), type_x)
     off_value = F.cast(F.scalar_to_array(0.0), type_x)
     dx = dout_expand * onehot(out[0], depth, on_value, off_value)
+    if not x_shape:
+        dx = squeeze(dx)
     return dx
 
 
@@ -1294,30 +1299,6 @@ def get_bprop_conj(self):
     def bprop(x, out, dout):
         dx = conj(dout)
         return (dx,)
-
-    return bprop
-
-
-@bprop_getters.register(P.Real)
-def get_bprop_real(self):
-    """Grad definition for `Real` operation."""
-    cast = P.Cast()
-    dtype = P.DType()
-
-    def bprop(x, out, dout):
-        return (cast(dout, dtype(x)),)
-
-    return bprop
-
-
-@bprop_getters.register(P.Imag)
-def get_bprop_imag(self):
-    """Grad definition for `Imag` operation."""
-    complex_op = P.Complex()
-
-    def bprop(x, out, dout):
-        zeros = zeros_like(dout)
-        return (complex_op(zeros, zeros - 1) * dout,)
 
     return bprop
 

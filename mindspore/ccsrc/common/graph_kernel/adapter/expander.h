@@ -53,6 +53,16 @@ class ArgWithValueDeco : public ExpanderDecorator {
   AnfNodePtr Run(const AnfNodePtr &node) override;
 };
 
+class SetDynamicShapeAttrDeco : public ExpanderDecorator {
+ public:
+  explicit SetDynamicShapeAttrDeco(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
+  ~SetDynamicShapeAttrDeco() override = default;
+  static ExpanderPtr Creator(const ExpanderPtr &decorated) {
+    return std::static_pointer_cast<Expander>(std::make_shared<SetDynamicShapeAttrDeco>(decorated));
+  }
+  AnfNodePtr Run(const AnfNodePtr &node) override;
+};
+
 class COMMON_EXPORT AttrToInputDeco : public ExpanderDecorator {
  public:
   explicit AttrToInputDeco(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
@@ -76,8 +86,8 @@ COMMON_EXPORT void InlineExpandFuncGraph(const AnfNodePtr &expanding_node, const
 /**
  * Try Expand cnode with check func.
  */
-COMMON_EXPORT FuncGraphPtr TryExpandCNode(const AnfNodePtr &node,
-                                          const std::function<bool(const CNodePtr &kernel_node)> &func);
+COMMON_EXPORT AnfNodePtr TryExpandCNode(const AnfNodePtr &node,
+                                        const std::function<bool(const CNodePtr &kernel_node)> &func);
 
 /**
  * Check if node can be expanded fallback.

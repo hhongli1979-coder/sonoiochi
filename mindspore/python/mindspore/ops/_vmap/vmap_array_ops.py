@@ -31,6 +31,7 @@ from ..operations.array_ops import Fills
 from ..operations.array_ops import UniqueConsecutive
 from ..operations.array_ops import Col2Im
 from ..operations.array_ops import NonZero
+from ..operations.array_ops import IndexFill
 
 
 @vmap_rules_getters.register("Cast")
@@ -236,6 +237,41 @@ def get_concat_vmap_rule(prim, axis_size):
 def get_reshape_vmap_rule(prim, axis_size):
     """VmapRule for `Reshape` operation."""
 
+    @constexpr
+    def get_batch_shape(x_shape, x_dim, target_shape, axis_size):
+        if x_dim == 0:
+            return (axis_size,) + target_shape, 0, False
+
+        if x_dim in (len(x_shape) - 1, -1):
+            return target_shape + (axis_size,), len(target_shape), False
+
+        neg_index = -1
+        dim_prod = 1
+        for i, shp_i in enumerate(target_shape):
+            if shp_i == -1:
+                if neg_index != -1:
+                    raise ValueError(f'The shape can only has one -1 at most, but {target_shape}.')
+                neg_index = i
+            else:
+                dim_prod *= shp_i
+        arr_prod = np.prod(x_shape)
+        target_shape_list = list(target_shape)
+        if neg_index != -1:
+            neg_index_size = int(arr_prod / (dim_prod * axis_size))
+            target_shape_list[neg_index] = neg_index_size
+
+        arr_prod_before_dim = np.prod(x_shape[:x_dim])
+
+        dim_prod = 1
+        for i, shp_i in enumerate(target_shape_list, start=1):
+            dim_prod *= shp_i
+            if dim_prod == arr_prod_before_dim:
+                return tuple(target_shape_list[:i]) + (axis_size,) + tuple(target_shape_list[i:]), i, False
+            if dim_prod > arr_prod_before_dim:
+                return 0, 0, True
+
+        return 0, 0, True
+
     def vmap_rule(operand_bdim, shape_bdim):
         is_all_none, result = vmap_general_preprocess(prim, operand_bdim, shape_bdim)
         if is_all_none:
@@ -246,12 +282,17 @@ def get_reshape_vmap_rule(prim, axis_size):
         if shape_dim is not None:
             _raise_value_error("The source axis of shape in `Reshape` must be None, but got {}.".format(shape_dim))
 
-        x = mnp.moveaxis(x, dim, 0)
-        axis_size = F.shape(x)[0]
-        batch_shape = (axis_size,) + shape
+        x_shape = F.shape(x)
+        batch_shape, out_axis, need_moveaxis = get_batch_shape(x_shape, dim, shape, axis_size)
+        if need_moveaxis:
+            # for such case: `x_shape` is (2, 3, 4, 5, 6), `x_dim` is 3, and `shape` is (-1,)
+            x = mnp.moveaxis(x, dim, 0)
+            batch_shape = (axis_size,) + shape
+            out = prim(x, batch_shape)
+            return (out, 0)
 
         out = prim(x, batch_shape)
-        return (out, 0)
+        return (out, out_axis)
 
     return vmap_rule
 
@@ -267,7 +308,8 @@ def get_flatten_vmap_rule(prim, axis_size):
 
         x, x_dim = x_bdim
         x = _bdim_at_front(x, x_dim, axis_size)
-        output = prim(x)
+        x_shape = F.shape(x)
+        output = F.reshape(x, x_shape[0:2] + (-1,))
         return (output, 0)
 
     return vmap_rule
@@ -381,6 +423,7 @@ def get_scatter_nd_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.ScatterNdSub)
 @vmap_rules_getters.register(P.ScatterNdMin)
 @vmap_rules_getters.register(P.ScatterNdMax)
+@vmap_rules_getters.register(P.array_ops.ScatterNdMul)
 @vmap_rules_getters.register(P.ScatterNdDiv)
 @vmap_rules_getters.register(P.ScatterNdUpdate)
 @vmap_rules_getters.register(P.ScatterUpdate)
@@ -400,6 +443,7 @@ def get_scatter_op_vmap_rule(prim, axis_size):
         "ScatterNdSub": P.ScatterNdSub,
         "ScatterNdMin": P.ScatterNdMin,
         "ScatterNdMax": P.ScatterNdMax,
+        "ScatterNdMul": P.array_ops.ScatterNdMul,
         "ScatterNdDiv": P.ScatterNdDiv,
         "ScatterNdUpdate": P.ScatterNdUpdate,
         "ScatterUpdate": P.ScatterNdUpdate
@@ -531,6 +575,50 @@ def get_tensor_scatter_op_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.UnsortedSegmentMin)
+@vmap_rules_getters.register(P.UnsortedSegmentMax)
+@vmap_rules_getters.register(P.UnsortedSegmentProd)
+def get_unsorted_segment_arithmetic_vmap_rule(prim, axis_size):
+    """VmapRule for `UnsortedSegment*` operation."""
+
+    unsorted_segment_func_map = {
+        "UnsortedSegmentMin": P.UnsortedSegmentMin,
+        "UnsortedSegmentMax": P.UnsortedSegmentMax,
+        "UnsortedSegmentProd": P.UnsortedSegmentProd,
+    }
+    prim_name = prim.name
+    unsorted_segment_func = unsorted_segment_func_map.get(prim_name)()
+
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    unsorted_segment_func.add_prim_attr('batch_rank', batch_rank)
+
+    def vmap_rule(input_bdim, segment_ids_bdim, num_segment_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim, segment_ids_bdim, num_segment_bdim)
+        if is_all_none:
+            return result
+
+        # num_segment affect output shape, must be none
+        num_segment, num_segment_dim = num_segment_bdim
+        if num_segment_dim is not None:
+            _raise_value_error("The source axis of `num_segment` in `{}` must be None, "
+                               "but got {}.".format(prim_name, num_segment_dim))
+
+        input_value, input_dim = input_bdim
+        segment_ids, segment_ids_dim = segment_ids_bdim
+
+        input_value = _bdim_at_front(input_value, input_dim, axis_size)
+        segment_ids = _bdim_at_front(segment_ids, segment_ids_dim, axis_size)
+
+        out = unsorted_segment_func(input_value, segment_ids, num_segment)
+        return out, 0
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.Fill)
 def get_fill_vmap_rule(prim, axis_size):
     """VmapRule for `Fill` operation."""
@@ -614,6 +702,45 @@ def get_range_vmap_rule(prim, axis_size):
             _raise_value_error("For operator Range, all axis for inputs should be None, but got start_dim: {},"
                                " limit_dim: {} and delta_dim: {}.".format(start_dim, limit_dim, delta_dim))
         return result
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.array_ops.MatrixDiagV3)
+def get_matrix_diag_v3_vmap_rule(prim, axis_size):
+    """VmapRule for `MatrixDiagV3` operation."""
+    if isinstance(prim, str):
+        prim_name = prim
+        prim = P.array_ops.MatrixDiagV3()
+    else:
+        prim_name = prim.name
+
+    def vmap_rule(x_bdim, k_bdim, num_rows_bdim, num_cols_bdim, padding_value_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, k_bdim, num_rows_bdim, num_cols_bdim,
+                                                      padding_value_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        k, k_dim = k_bdim
+        num_rows, num_rows_dim = num_rows_bdim
+        num_cols, num_cols_dim = num_cols_bdim
+        padding_value, padding_value_dim = padding_value_bdim
+        if k_dim is not None:
+            _raise_value_error("The source axis of `k` in {} must be None, but got {}.".format(prim_name, k_dim))
+        if num_rows_dim is not None:
+            _raise_value_error(
+                "The source axis of `num_rows` in {} must be None, but got {}.".format(prim_name, num_rows_dim))
+        if num_cols_dim is not None:
+            _raise_value_error(
+                "The source axis of `num_cols` in {} must be None, but got {}.".format(prim_name, num_cols_dim))
+        if padding_value_dim is not None:
+            _raise_value_error("The source axis of `padding_value` in {} must be None, "
+                               "but got {}.".format(prim_name, padding_value_dim))
+
+        x = _bdim_at_front(x, x_dim, axis_size)
+        out = prim(x, k, num_rows, num_cols, padding_value)
+        return out, 0
 
     return vmap_rule
 
@@ -790,6 +917,40 @@ def get_matrix_band_part_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.array_ops.MatrixDiagPartV3)
+def get_matrix_diag_part_v3_vmap_rule(prim, axis_size):
+    """VmapRule for `MatrixBandPart` operation."""
+    if isinstance(prim, str):
+        prim_name = prim
+        align = "RIGHT_LEFT"
+    else:
+        prim_name = prim.name
+        align = prim.align
+
+    matrix_diag_part = P.array_ops.MatrixDiagPartV3(align=align)
+
+    def vmap_rule(x_bdim, k_bdim, padding_value_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, k_bdim, padding_value_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        k, k_dim = k_bdim
+        padding_value, padding_value_dim = padding_value_bdim
+        if k_dim is not None:
+            _raise_value_error("The source axis of `k` in {} must be None, but got {}.".format(prim_name, k_dim))
+        if padding_value_dim is not None:
+            _raise_value_error("The source axis of `padding_value` in {} must be None, "
+                               "but got {}.".format(prim_name, padding_value_dim))
+
+        x = _bdim_at_front(x, x_dim, axis_size)
+        out = matrix_diag_part(x, k, padding_value)
+
+        return out, 0
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.Padding)
 def get_padding_vmap_rule(prim, axis_size):
     """VmapRule for `Padding` operation."""
@@ -815,6 +976,13 @@ def get_padding_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.Ger)
 def get_ger_vmap_rule(prim, axis_size):
     """VmapRule for `Ger`."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = P.Ger()
+    batch_prim.add_prim_attr('batch_rank', batch_rank)
 
     def vmap_rule(x1_bdim, x2_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x1_bdim, x2_bdim)
@@ -825,7 +993,7 @@ def get_ger_vmap_rule(prim, axis_size):
         x2, x2_dim = x2_bdim
         x1 = _bdim_at_front(x1, x1_dim, axis_size)
         x2 = _bdim_at_front(x2, x2_dim, axis_size)
-        out = prim(x1, x2)
+        out = batch_prim(x1, x2)
         return (out, 0)
 
     return vmap_rule
@@ -1098,13 +1266,48 @@ def get_gather_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(IndexFill)
+def get_index_fill_rule(prim, axis_size):
+    """VmapRule for `IndexFill` operation."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = IndexFill()
+    batch_prim.add_prim_attr('batch_rank', batch_rank)
+
+    def vmap_rule(x_bdim, dim_bdim, index_bdim, value_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, dim_bdim, index_bdim, value_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        dim, dim_dim = dim_bdim
+        index, index_dim = index_bdim
+        value, value_dim = value_bdim
+
+        x = _bdim_at_front(x, x_dim, axis_size)
+        dim = _bdim_at_front(dim, dim_dim, axis_size)
+        index = _bdim_at_front(index, index_dim, axis_size)
+        value = _bdim_at_front(value, value_dim, axis_size)
+
+        out = batch_prim(x, dim, index, value)
+        return out, 0
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.DataFormatDimMap)
-def get_pdist_vmap_rule(prim, axis_size):
+def get_data_format_dim_map_vmap_rule(prim, axis_size):
     """VmapRule for `DataFormatDimMap`"""
-    if isinstance(prim, str):
-        prim = Primitive(prim)
-        prim.add_prim_attr('src_format', 'NHWC')
-        prim.add_prim_attr('dst_format', 'NCHW')
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = P.DataFormatDimMap()
+    batch_prim.add_prim_attr('batch_rank', batch_rank)
 
     def vmap_rule(x_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x_bdim)
@@ -1112,8 +1315,39 @@ def get_pdist_vmap_rule(prim, axis_size):
             return result
         x, x_dim = x_bdim
         x = _bdim_at_front(x, x_dim, axis_size)
-        out = prim(x)
+        out = batch_prim(x)
         return out, 0
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.ExpandDims)
+def get_expand_dims_vmap_rule(prim, axis_size):
+    """VmapRule for `ExpandDims`."""
+
+    @constexpr
+    def process_axis(axis, rank, x_dim):
+        if axis < 0:
+            axis += rank - 1
+        axis_processed = axis + 1 if x_dim <= axis else axis
+        x_dim = x_dim if x_dim < axis_processed else x_dim + 1
+        return axis_processed, x_dim
+
+    def vmap_rule(x_bdim, axis_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, axis_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        axis, axis_dim = axis_bdim
+        rank = ops.rank(x)
+
+        if axis_dim is not None:
+            _raise_value_error("The source axis of shape in `ExpandDims` must be None, but got {}.".format(axis_dim))
+
+        axis, x_dim = process_axis(axis, rank, x_dim)
+        output = prim(x, axis)
+        return (output, x_dim)
 
     return vmap_rule
 
