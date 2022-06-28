@@ -25,6 +25,7 @@
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/node_slice_info.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_data_slice/infer_func_map.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/op_cut/op_cut.h"
 
 namespace mindspore {
@@ -77,9 +78,16 @@ class InferNodeShape {
   void MergeAllCutPlans();
   void FillOutputShapeRange(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices);
   bool GetReduceInputTensorShape(const CutPlan &cut_plan, size_t cut, std::vector<ShapeSliceInfo> *input_shape_slices);
+  bool GetNodeOutputCutSlices(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx,
+                              std::map<size_t, std::vector<std::vector<std::vector<size_t>>>> *node_output_slices);
+  bool GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx,
+                         std::map<size_t, std::vector<std::vector<size_t>>> *output_cut_slice);
+  bool CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices);
+  bool UpdateInputShapeSlice(const SliceTensorMap &input_cut_slice, const CutPlan &cut_plan,
+                             std::vector<ShapeSliceInfo> *input_shape_slices);
   bool CallOpInferShape(const std::vector<ShapeSliceInfo> &output_shape_slices, const CutPlan &cut_plan, size_t cut,
                         std::vector<ShapeSliceInfo> *input_shape_slices);
-  void InferInputTensorShape(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices);
+  void InferInputTensorShape(size_t cut_plan_idx, const std::vector<ShapeSliceInfo> &output_shape_slices);
   void InferSingleNode();
 
   void GetShapeSlice(const std::vector<size_t> &shape, size_t axis, size_t cut_value, ShapeSliceInfo *shape_slice);
@@ -88,6 +96,10 @@ class InferNodeShape {
   NodeCalcInfoPtr node_calc_info_;
   UsedCutPlan used_cut_plan_;
   NodeSliceInfoPtr node_slice_info_;
+  std::vector<TensorReduceInfo> tensor_reduce_infos_;
+  // set to NodeSliceInfo's data_slice_vec_
+  // TODO(ycj): check if needed by MS
+  DataSlice data_slice_vec_;
 };
 
 class InferShape {

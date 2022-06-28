@@ -254,11 +254,13 @@ void FFTSNodeModify::ReplaceWithFFTSNode(const FuncGraphPtr &orig_graph, const A
 }
 
 void FFTSNodeModify::BuildAndReplaceWithFFTSNode(const KernelGraphPtr &graph) {
-  MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode start for graph " << std::to_string(graph->graph_id());
+  MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode start for graph " << std::to_string(graph->graph_id())
+               << " , scope " << scope_id_;
   auto [sub_graph, orig_inputs, orig_outputs] = BuildFFTSSubGraphWithNodes(graph);
   auto ffts_node = CreateFFTSNode(graph, sub_graph, orig_inputs, orig_outputs);
   ReplaceWithFFTSNode(graph, ffts_node, orig_outputs);
-  MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode end for graph " << std::to_string(graph->graph_id());
+  MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode end for graph " << std::to_string(graph->graph_id())
+               << " , scope " << scope_id_;
 }
 }  // namespace opt
 }  // namespace mindspore

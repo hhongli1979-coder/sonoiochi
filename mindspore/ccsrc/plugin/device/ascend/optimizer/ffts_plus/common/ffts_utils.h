@@ -26,8 +26,6 @@
 
 namespace mindspore {
 namespace opt {
-using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
-
 enum ThreadMode : uint32_t {
   kThreadNone = 0,
   kThreadAuto = 1,
