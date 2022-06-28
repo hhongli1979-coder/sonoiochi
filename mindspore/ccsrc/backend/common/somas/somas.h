@@ -33,6 +33,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
+#include "runtime/hardware/device_type.h"
 
 namespace mindspore {
 namespace somas {
@@ -59,10 +60,13 @@ class Somas {
   Somas() = default;
   Somas(const Somas &) = delete;
   Somas &operator=(const Somas &) = delete;
-  ~Somas() = default;
+  virtual ~Somas() = default;
 
   bool Assign(session::KernelGraph *graph);
   std::string SomasInfo(bool calc_hash = false) const;
+#ifndef ENABLE_SECURITY
+  virtual void ConvertToProfilingNode(uint32_t graph_id) const {}
+#endif
 
  private:
   // device implementation interface
@@ -219,11 +223,50 @@ class Somas {
   void AddControlTensorFromExecOrder(const session::KernelGraph *graph);
   void GraphOutputProcess(const session::KernelGraph *graph);
   void UpdateContiguousTensorList();
-
-  size_t reused_memory_size_{0};
   SomasNodePtr GetSomasNode(size_t node_id) const;
   std::string GetSplitName(const string &scope_name) const;
+
+  size_t reused_memory_size_{0};
 };
+
+using SomasPtr = std::shared_ptr<Somas>;
+using SomasCreator = std::function<std::shared_ptr<Somas>()>;
+
+// @todo will delete when old runtime remove
+class SomasManager {
+ public:
+  static SomasManager &Instance() {
+    static SomasManager instance{};
+    return instance;
+  }
+  void Register(device::DeviceType device_type, SomasCreator &&creator) {
+    if (base_map_.find(device_type) == base_map_.end()) {
+      (void)base_map_.emplace(device_type, creator);
+    }
+  }
+  SomasPtr GetSomas(device::DeviceType device_type) {
+    auto iter = base_map_.find(device_type);
+    if (base_map_.end() != iter) {
+      MS_EXCEPTION_IF_NULL(iter->second);
+      return (iter->second)();
+    }
+    return nullptr;
+  }
+ private:
+  std::map<device::DeviceType, SomasCreator> base_map_;
+};
+
+class SomasRegister {
+ public:
+  SomasRegister(device::DeviceType device_type, SomasCreator &&creator) {
+    SomasManager::Instance().Register(device_type, std::move(creator));
+  }
+  ~SomasRegister() = default;
+};
+
+#define REG_SOMAS_INFO(DEVICE_STR, DEVICE_TYPE, SOMAS_CLASS)   \
+static const somas::SomasRegister g_somas_##DEVICE_STR##_reg( \
+  DEVICE_TYPE, []() { return std::make_shared<SOMAS_CLASS>(); });
 }  // namespace somas
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_H_
