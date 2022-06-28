@@ -232,7 +232,7 @@ template <typename T> class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpu
     size_t height_;
     size_t width_;
 };
-} // namespace kernel
-} // namespace mindspore
+}  // namespace kernel
+}  // namespace mindspore
 
-#endif // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_SOFTMAX_GRAD_GPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_SOFTMAX_GRAD_GPU_KERNEL_H_
