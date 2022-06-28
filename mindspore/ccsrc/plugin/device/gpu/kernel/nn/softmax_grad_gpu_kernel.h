@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T> class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
-public:
+ public:
     SoftmaxGradGpuKernelMod()
         : cudnn_handle_(nullptr),
           y_desc_(nullptr),
@@ -165,7 +165,7 @@ public:
             "destroy output_descriptor failed");
     }
 
-protected:
+ protected:
     void InitResource() override
     {
         cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
@@ -186,7 +186,7 @@ protected:
         return;
     }
 
-private:
+ private:
     void InitSizeByAxis(const std::vector<size_t> input_shape, const int axis)
     {
         axis_ = axis;
