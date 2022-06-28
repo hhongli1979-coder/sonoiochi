@@ -70,6 +70,11 @@ class ScatterNdArithmeticCpuKernelMod : public NativeCpuKernelMod,
   size_t inner_size_{1};
   std::vector<size_t> batch_strides_;
   std::vector<size_t> input_shape_;
+
+  size_t unit_size_{1};              // 对应 inner_size_
+  size_t num_units_{1};              // 有多少个需要更新的值,对应batch_size_
+  size_t indices_unit_rank_{0};      // indices最低维度的值，坐标维度, 对应slice_size
+  std::vector<size_t> out_strides_;  // 对应batch_strides_
 };
 }  // namespace kernel
 }  // namespace mindspore
