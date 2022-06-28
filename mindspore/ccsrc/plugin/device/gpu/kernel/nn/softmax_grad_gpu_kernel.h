@@ -47,14 +47,12 @@ template <typename T> class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpu
           height_(0),
           width_(0)
     {}
-    ~SoftmaxGradGpuKernelMod() override
-    {
+    ~SoftmaxGradGpuKernelMod() override {
         DestroyResource();
     }
 
     bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-        const std::vector<AddressPtr> &outputs, void *stream_ptr) override
-    {
+        const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
         if (is_null_input_) {
             return true;
         }
@@ -104,8 +102,7 @@ template <typename T> class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpu
         return true;
     }
 
-    bool Init(const CNodePtr &kernel_node) override
-    {
+    bool Init(const CNodePtr &kernel_node) override {
         kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
         kernel_node_ = kernel_node;
         InitResource();
@@ -159,22 +156,19 @@ template <typename T> class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpu
         return true;
     }
 
-    void DestroyResource() noexcept override
-    {
+    void DestroyResource() noexcept override {
         CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(y_desc_),
             "destroy output_descriptor failed");
     }
 
  protected:
-    void InitResource() override
-    {
+    void InitResource() override {
         cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
         CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&y_desc_),
             "create input_descriptor failed");
     }
 
-    void InitSizeLists() override
-    {
+    void InitSizeLists() override {
         input_size_list_.push_back(input_size_);
         output_size_list_.push_back(output_size_);
         workspace_size_list_.push_back(input_size_);
@@ -187,8 +181,7 @@ template <typename T> class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpu
     }
 
  private:
-    void InitSizeByAxis(const std::vector<size_t> input_shape, const int axis)
-    {
+    void InitSizeByAxis(const std::vector<size_t> input_shape, const int axis) {
         axis_ = axis;
         if (axis_ < 0) {
             axis_ += SizeToInt(shape_size_);
