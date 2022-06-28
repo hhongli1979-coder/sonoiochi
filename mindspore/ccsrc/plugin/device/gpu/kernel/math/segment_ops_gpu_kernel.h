@@ -57,4 +57,4 @@ class SegmentOpsGpuKernelMod : public NativeGpuKernelMod {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  
+#endif

@@ -17,11 +17,9 @@ import numpy as np
 import pytest
 import mindspore.context as context
 from mindspore import Tensor
-from mindspore.ops import composite as C
-from mindspore.ops import operations as P
 from mindspore.ops.operations.array_ops import SegmentMax, SegmentMin, SegmentMean, SegmentSum, SegmentProd
 from mindspore.nn import Cell
-import mindspore.common.dtype as mstype  
+import mindspore.common.dtype as mstype
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 
@@ -71,15 +69,19 @@ class  Segment_prod_net(Cell):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_segment_max_fp():
-
+    """
+    Feature: SegmentMax operator.
+    Description: test cases for SegmentMax operator.
+    Expectation: the result match expectation.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net =Segment_max_net()
+    net = Segment_max_net()
     expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
-  
+
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
@@ -89,11 +91,15 @@ def test_segment_max_fp():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_segment_min_fp():
-
+    """
+    Feature: SegmentMin operator.
+    Description: test cases for SegmentMin operator.
+    Expectation: the result match expectation.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net =Segment_min_net()
+    net = Segment_min_net()
     expect = np.array([1, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
@@ -101,32 +107,39 @@ def test_segment_min_fp():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
-    
 
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_segment_sum_fp():
-
+    """
+    Feature: SegmentSum operator.
+    Description: test cases for SegmentSum operator.
+    Expectation: the result match expectation.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net =Segment_sum_net()
+    net = Segment_sum_net()
     expect = np.array([3, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
-test_segment_sum_fp()
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_segment_mean_fp():
-
+    """
+    Feature: SegmentMean operator.
+    Description: test cases for SegmentMean operator.
+    Expectation: the result match expectation.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([2, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net =Segment_mean_net()
+    net = Segment_mean_net()
     expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
@@ -141,11 +154,15 @@ def test_segment_mean_fp():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_segment_prod_fp():
-
+    """
+    Feature: SegmentProd operator.
+    Description: test cases for SegmentProd operator.
+    Expectation: the result match expectation.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net =Segment_prod_net()
+    net = Segment_prod_net()
     expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
