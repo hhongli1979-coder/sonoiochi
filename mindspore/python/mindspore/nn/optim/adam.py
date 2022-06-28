@@ -449,8 +449,8 @@ class Adam(Optimizer):
 
     @opt_init_args_register
     def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
-                 use_nesterov=False, weight_decay=0.0, loss_scale=1.0, **kwargs):
-        super(Adam, self).__init__(learning_rate, params, weight_decay, loss_scale, **kwargs)
+                 use_nesterov=False, weight_decay=0.0, loss_scale=1.0, clip_type=-1, clip_value=1.0):
+        super(Adam, self).__init__(learning_rate, params, weight_decay, loss_scale, clip_type=clip_type, clip_value=clip_value)
         _check_param_value(beta1, beta2, eps, self.cls_name)
         validator.check_value_type("use_locking", use_locking, [bool], self.cls_name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.cls_name)
@@ -683,8 +683,8 @@ class AdamWeightDecay(Optimizer):
    """
     _support_parallel_optimizer = True
 
-    def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0):
-        super(AdamWeightDecay, self).__init__(learning_rate, params, weight_decay)
+    def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0, clip_type=-1, clip_value=1.0):
+        super(AdamWeightDecay, self).__init__(learning_rate, params, weight_decay, clip_type=clip_type, clip_value=clip_value)
         _check_param_value(beta1, beta2, eps, self.cls_name)
         self.beta1 = Tensor(np.array([beta1]).astype(np.float32))
         self.beta2 = Tensor(np.array([beta2]).astype(np.float32))
@@ -694,6 +694,7 @@ class AdamWeightDecay(Optimizer):
 
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
+        gradients = self.clip_grad(gradients)
         weight_decay = self.get_weight_decay()
         lr = self.get_lr()
         if self.is_group:
@@ -854,8 +855,8 @@ class AdamOffload(Optimizer):
     """
 
     def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
-                 use_nesterov=False, weight_decay=0.0, loss_scale=1.0):
-        super(AdamOffload, self).__init__(learning_rate, params, weight_decay, loss_scale)
+                 use_nesterov=False, weight_decay=0.0, loss_scale=1.0, clip_type=-1, clip_value=1.0):
+        super(AdamOffload, self).__init__(learning_rate, params, weight_decay, loss_scale, clip_type=clip_type, clip_value=clip_value)
         _check_param_value(beta1, beta2, eps, self.cls_name)
         validator.check_value_type("use_locking", use_locking, [bool], self.cls_name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.cls_name)
@@ -878,6 +879,7 @@ class AdamOffload(Optimizer):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.scale_grad(gradients)
+        gradients = self.clip_grad(gradients)
         lr = self.get_lr()
 
         beta1_power = self.beta1_power * self.beta1

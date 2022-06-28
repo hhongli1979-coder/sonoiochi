@@ -142,9 +142,9 @@ class SGD(Optimizer):
 
     @opt_init_args_register
     def __init__(self, params, learning_rate=0.1, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False,
-                 loss_scale=1.0):
+                 loss_scale=1.0, clip_type=-1, clip_value=1.0):
 
-        super(SGD, self).__init__(learning_rate, params, weight_decay, loss_scale)
+        super(SGD, self).__init__(learning_rate, params, weight_decay, loss_scale, clip_type=clip_type, clip_value=clip_value)
 
         if isinstance(momentum, int):
             momentum = float(momentum)
@@ -190,6 +190,7 @@ class SGD(Optimizer):
         gradients = self.flatten_gradients(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
+        gradients = self.clip_grad(gradients)
         lr = self.get_lr()
         if self.is_group_lr:
             success = self.hyper_map_reverse(F.partial(_sgd_opt, self.opt, self.momentum),

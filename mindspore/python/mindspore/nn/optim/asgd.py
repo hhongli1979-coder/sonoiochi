@@ -145,9 +145,9 @@ class ASGD(Optimizer):
     """
 
     @opt_init_args_register
-    def __init__(self, params, learning_rate=0.1, lambd=1e-4, alpha=0.75, t0=1e6, weight_decay=0.):
+    def __init__(self, params, learning_rate=0.1, lambd=1e-4, alpha=0.75, t0=1e6, weight_decay=0., clip_type=-1, clip_value=1.0):
 
-        super(ASGD, self).__init__(learning_rate, params, weight_decay)
+        super(ASGD, self).__init__(learning_rate, params, weight_decay, clip_type=clip_type, clip_value=clip_value)
 
         validator.check_value_type("lambd", lambd, [float], self.cls_name)
         validator.check_value_type("alpha", alpha, [float], self.cls_name)
@@ -177,6 +177,7 @@ class ASGD(Optimizer):
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
+        gradients = self.clip_grad(gradients)
         lrs = self.get_lr()
         if not self.is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)

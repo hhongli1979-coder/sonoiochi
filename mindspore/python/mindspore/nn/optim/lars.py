@@ -113,8 +113,8 @@ class LARS(Optimizer):
 
     @opt_init_args_register
     def __init__(self, optimizer, epsilon=1e-05, coefficient=0.001, use_clip=False,
-                 lars_filter=lambda x: 'LayerNorm' not in x.name and 'bias' not in x.name):
-        super(LARS, self).__init__(0.0, [Parameter(Tensor(0.0), name="fake_param")])
+                 lars_filter=lambda x: 'LayerNorm' not in x.name and 'bias' not in x.name, clip_type=-1, clip_value=1.0):
+        super(LARS, self).__init__(0.0, [Parameter(Tensor(0.0), name="fake_param")], clip_type=clip_type, clip_value=clip_value)
         _check_param_value(optimizer, epsilon, coefficient, use_clip, self.cls_name)
         self.opt = optimizer
         self.dynamic_decay_flags = optimizer.dynamic_decay_flags
@@ -172,6 +172,7 @@ class LARS(Optimizer):
     def construct(self, gradients):
         params = self._parameters
         gradients = self.flatten_gradients(gradients)
+        gradients = self.clip_grad(gradients)
         if self.use_clip:
             lr = self._get_lr()
         else:

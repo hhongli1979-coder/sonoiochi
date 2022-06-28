@@ -179,8 +179,8 @@ class AdaMax(Optimizer):
     """
     @opt_init_args_register
     def __init__(self, params, learning_rate=0.001, beta1=0.9, beta2=0.999, eps=1e-08,
-                 weight_decay=0.0, loss_scale=1.0):
-        super(AdaMax, self).__init__(learning_rate, params, weight_decay, loss_scale)
+                 weight_decay=0.0, loss_scale=1.0, clip_type=-1, clip_value=1.0):
+        super(AdaMax, self).__init__(learning_rate, params, weight_decay, loss_scale, clip_type=clip_type, clip_value=clip_value)
         _check_param_value(beta1, beta2, eps, self.cls_name)
 
         self.beta1 = Tensor(beta1, mstype.float32)
@@ -197,6 +197,7 @@ class AdaMax(Optimizer):
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
+        gradients = self.clip_grad(gradients)
         lr = self.get_lr()
 
         self.beta1_power *= self.beta1

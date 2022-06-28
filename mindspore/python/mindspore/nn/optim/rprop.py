@@ -148,9 +148,9 @@ class Rprop(Optimizer):
     """
 
     @opt_init_args_register
-    def __init__(self, params, learning_rate=0.1, etas=(0.5, 1.2), step_sizes=(1e-6, 50.), weight_decay=0.):
+    def __init__(self, params, learning_rate=0.1, etas=(0.5, 1.2), step_sizes=(1e-6, 50.), weight_decay=0., clip_type=-1, clip_value=1.0):
 
-        super(Rprop, self).__init__(learning_rate, params, weight_decay)
+        super(Rprop, self).__init__(learning_rate, params, weight_decay, clip_type=clip_type, clip_value=clip_value)
         if not isinstance(etas, tuple):
             raise TypeError("For Rprop, etas must be a tuple, but got {}.".format(type(etas)))
         if len(etas) != 2:
@@ -192,6 +192,7 @@ class Rprop(Optimizer):
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
+        gradients = self.clip_grad(gradients)
         lrs = self.get_lr()
         if not self.is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)

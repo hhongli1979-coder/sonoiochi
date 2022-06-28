@@ -188,8 +188,8 @@ class Momentum(Optimizer):
         >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
     """
     @opt_init_args_register
-    def __init__(self, params, learning_rate, momentum, weight_decay=0.0, loss_scale=1.0, use_nesterov=False):
-        super(Momentum, self).__init__(learning_rate, params, weight_decay, loss_scale)
+    def __init__(self, params, learning_rate, momentum, weight_decay=0.0, loss_scale=1.0, use_nesterov=False, clip_type=-1, clip_value=1.0):
+        super(Momentum, self).__init__(learning_rate, params, weight_decay, loss_scale, clip_type=clip_type, clip_value=clip_value)
         Validator.check_value_type("momentum", momentum, [float], self.cls_name)
         if isinstance(momentum, float) and momentum < 0.0:
             raise ValueError("For 'Momentum', the argument 'momentum' must be at least 0.0, "
@@ -211,6 +211,7 @@ class Momentum(Optimizer):
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
+        gradients = self.clip_grad(gradients)
         lr = self.get_lr()
         if self.use_dist_optimizer:
             if self.is_group_lr:
