@@ -22,6 +22,7 @@
 #include "backend/common/optimizer/helper.h"
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
+#include "profiler/device/ascend/memory_profiling.h"
 
 namespace mindspore {
 namespace device {
@@ -30,6 +31,49 @@ using KernelGraph = session::KernelGraph;
 using UnReuseType = somas::UnReuseType;
 using TensorType = somas::TensorType;
 using LifeLongType = somas::LifeLongType;
+using mindspore::profiler::ascend::MemoryProfiling;
+
+#ifndef ENABLE_SECURITY
+void AscendSomas::ConvertToProfilingNode(uint32_t graph_id) const {
+  if (!MemoryProfiling::GetInstance().IsMemoryProfilingInitialized()) {
+    return;
+  }
+  auto graph_node = profiler::ascend::MemoryProfiling::GetInstance().GetGraphMemoryNode(graph_id);
+  if (graph_node == nullptr) {
+    graph_node = profiler::ascend::MemoryProfiling::GetInstance().AddGraphMemoryNode(graph_id);
+    MS_LOG(INFO) << "Add graph memory node for dynamic memory profiling, graph id is " << graph_id;
+  }
+
+  for (const auto &tensor : tensors_list_) {
+    profiler::ascend::TensorMemory tensor_memory;
+    tensor_memory.SetTensorId(tensor->GetId());
+    tensor_memory.SetAlignedSize(tensor->GetAlignedSize());
+    tensor_memory.SetType(tensor->GetTypeString());
+    tensor_memory.SetLifeStart(tensor->lifetime_.start_);
+    tensor_memory.SetLifeEnd(tensor->lifetime_.end_);
+    tensor_memory.SetLifeLong(tensor->GetLifelongString());
+    graph_node->AddTensorMemory(tensor_memory);
+  }
+
+  for (const auto &node : nodes_list_) {
+    profiler::ascend::NodeMemory node_memory;
+    std::string name = GetSplitName(node->scope_full_name_);
+    node_memory.SetNodeName(name);
+    node_memory.SetNodeId(node->GetId());
+    for (const auto &input_tensor : node->input_tensors_) {
+      node_memory.AddInputTensorId(input_tensor->GetId());
+    }
+    for (const auto &output_tensor : node->output_tensors_) {
+      node_memory.AddOutputTensorId(output_tensor->GetId());
+    }
+    for (const auto &workspace_tensor : node->workspace_tensors_) {
+      node_memory.AddWorkSpaceTensorId(workspace_tensor->GetId());
+    }
+    graph_node->AddNodeMemory(node_memory);
+  }
+}
+#endif
+
 bool AscendSomas::Initialize() { return true; }
 
 std::string AscendSomas::GetDeviceName() const { return "Ascend"; }

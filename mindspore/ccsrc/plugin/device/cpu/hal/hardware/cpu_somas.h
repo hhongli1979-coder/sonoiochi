@@ -19,6 +19,7 @@
 
 #include <string>
 #include "backend/common/somas/somas.h"
+#include "runtime/hardware/device_type.h"
 
 namespace mindspore {
 namespace device {
@@ -36,6 +37,7 @@ class CPUSomas : public somas::Somas {
   bool InitDevSpecControlTensors(const KernelGraph *graph) override;
   bool DevSpecNodeProcess(const KernelGraph *graph) override;
 };
+REG_SOMAS_INFO(CPU, DeviceType::kCPU, CPUSomas)
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

@@ -23,6 +23,7 @@
 #include <utility>
 #include <memory>
 #include "backend/common/somas/somas.h"
+#include "runtime/hardware/device_type.h"
 
 namespace mindspore {
 namespace device {
@@ -30,6 +31,10 @@ namespace ascend {
 using KernelGraph = session::KernelGraph;
 using UnReuseType = somas::UnReuseType;
 class AscendSomas : public somas::Somas {
+ public:
+#ifndef ENABLE_SECURITY
+  virtual void ConvertToProfilingNode(uint32_t graph_id) const override;
+#endif
  private:
   bool Initialize() override;
   string GetDeviceName() const override;
@@ -52,7 +57,7 @@ class AscendSomas : public somas::Somas {
 
   std::map<size_t, std::pair<CNodePtr, CNodePtr>> event_map_;
 };
-using AscendSomasPtr = std::shared_ptr<AscendSomas>;
+REG_SOMAS_INFO(Ascend, DeviceType::kAscend, AscendSomas)
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

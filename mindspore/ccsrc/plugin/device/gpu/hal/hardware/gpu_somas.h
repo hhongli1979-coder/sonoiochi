@@ -19,6 +19,7 @@
 
 #include <string>
 #include "backend/common/somas/somas.h"
+#include "runtime/hardware/device_type.h"
 
 namespace mindspore {
 namespace device {
@@ -45,6 +46,7 @@ class GPUSomas : public somas::Somas {
   void InitEventInfo(const session::KernelGraph *graph);
   std::map<uintptr_t, EventPair> event_map_;
 };
+REG_SOMAS_INFO(GPU, DeviceType::kGPU, GPUSomas)
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore
