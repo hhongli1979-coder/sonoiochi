@@ -314,6 +314,14 @@ class MSELoss(LossBase):
         return self.get_loss(x)
 
 
+@constexpr
+def _check_not_support_type(param_name, error_tuple, cls_name):
+    """Internal function, used to check whether the input data is not in range."""
+    if isinstance(param_name, error_tuple):
+        raise TypeError(f"For '{cls_name}', the '{param_name}' data type must not be in '{error_tuple}', "
+                        f"but got '{F.typeof(param_name)}'")
+
+
 class RMSELoss(LossBase):
     r"""
     RMSELoss creates a criterion to measure the root mean square error between :math:`x` and :math:`y`
@@ -361,6 +369,8 @@ class RMSELoss(LossBase):
         self.MSELoss = MSELoss()
 
     def construct(self, logits, label):
+        _check_not_support_type(logits, (uint8, uin16, uint32), 'MSELoss')
+        _check_not_support_type(label, (uint8, uin16, uint32), 'MSELoss')
         rmse_loss = F.sqrt(self.MSELoss(logits, label))
 
         return rmse_loss
