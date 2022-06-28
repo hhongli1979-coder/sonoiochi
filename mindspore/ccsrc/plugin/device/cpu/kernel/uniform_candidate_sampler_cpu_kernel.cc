@@ -62,12 +62,9 @@ int64_t UniformCandidateSamplerCpuKernelMod::Sampling(T *sampled_candidates_, co
   T range = static_cast<T>(range_max_);
   std::uniform_int_distribution<T> distribution(0, range - 1);
   if (!unique_) {
-    auto task = [this, &sampled_candidates_, &distribution](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        sampled_candidates_[i] = distribution(generator_);
-      }
-    };
-    ParallelLaunchAutoSearch(task, num_sampled_, this, &parallel_search_info_, pool_);
+    for (int64_t i = 0; i < num_sampled_; i++) {
+      sampled_candidates_[i] = distribution(generator_);
+    }
     counter = num_sampled_;
     return num_sampled_;
   }
@@ -169,9 +166,13 @@ bool UniformCandidateSamplerCpuKernelMod::CheckInputsAndOutputs(const std::vecto
   if (is_null_input_) {
     return true;
   }
+  output_sizes_.clear();
+  output_steps_.clear();
   auto output_shape = outputs.at(kIndex0)->GetShapeVector();
 
   batch_size_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
+  output_sizes_.emplace_back(batch_size_);
+
   batch_size_ = batch_size_ / num_sampled_;
   if (batch_size_ == 0) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -179,12 +180,14 @@ bool UniformCandidateSamplerCpuKernelMod::CheckInputsAndOutputs(const std::vecto
     return false;
   }
   input_size_ = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<int64_t>());
+  output_sizes_.emplace_back(input_size_);
   input_size_ = input_size_ / batch_size_;
 
-  output_sizes_.emplace_back(num_sampled_);
-  output_sizes_.emplace_back(input_size_);
-  output_sizes_.emplace_back(num_sampled_);
+  output_steps_.emplace_back(num_sampled_);
+  output_steps_.emplace_back(input_size_);
+  output_steps_.emplace_back(num_sampled_);
 
+  output_sizes_.emplace_back(output_sizes_[kIndex0]);
   return true;
 }
 
@@ -231,13 +234,17 @@ int UniformCandidateSamplerCpuKernelMod::Resize(const BaseOperatorPtr &base_oper
                                                 const std::vector<KernelTensorPtr> &inputs,
                                                 const std::vector<KernelTensorPtr> &outputs,
                                                 const std::map<uint32_t, tensor::TensorPtr> &) {
-  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  int ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs);
   if (ret != KRET_OK) {
     return ret;
   }
+  output_sizes_.clear();
+  output_steps_.clear();
   auto output_shape = outputs.at(kIndex0)->GetShapeVector();
 
   batch_size_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
+  output_sizes_.emplace_back(batch_size_);
+
   batch_size_ = batch_size_ / num_sampled_;
   if (batch_size_ == 0) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -247,11 +254,14 @@ int UniformCandidateSamplerCpuKernelMod::Resize(const BaseOperatorPtr &base_oper
 
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
   input_size_ = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<int64_t>());
-  input_size_ = input_size_ / batch_size_;
-
-  output_sizes_.emplace_back(num_sampled_);
   output_sizes_.emplace_back(input_size_);
-  output_sizes_.emplace_back(num_sampled_);
+
+  input_size_ = input_size_ / batch_size_;
+  output_steps_.emplace_back(num_sampled_);
+  output_steps_.emplace_back(input_size_);
+  output_steps_.emplace_back(num_sampled_);
+
+  output_sizes_.emplace_back(output_sizes_[kIndex0]);
   return KRET_OK;
 }
 
@@ -272,8 +282,13 @@ bool UniformCandidateSamplerCpuKernelMod::LaunchKernel(const std::vector<Address
   S *sampled_expected_count = GetDeviceAddress<S>(outputs, kIndex2);
   T *input = GetDeviceAddress<T>(inputs, kIndex0);
 
+  T *sampled_candidates_end = sampled_candidates + output_sizes_[kIndex0];
+  S *true_expected_count_end = true_expected_count + output_sizes_[kIndex1];
+  S *sampled_expected_count_end = sampled_expected_count + output_sizes_[kIndex2];
+
   for (int64_t j = 0; j < batch_size_; ++j) {
     if (remove_accidental_hits_) {
+      set_input_.clear();
       for (size_t i = 0; i < input_size_; i++) {
         set_input_.insert(static_cast<int64_t>(input[i]));
       }
@@ -289,9 +304,18 @@ bool UniformCandidateSamplerCpuKernelMod::LaunchKernel(const std::vector<Address
     ExpectedLanuch<S>(counter, true_expected_count, sampled_expected_count);
 
     input = input + input_size_;
-    sampled_candidates = sampled_candidates + output_sizes_[kIndex0];
-    true_expected_count = true_expected_count + output_sizes_[kIndex1];
-    sampled_expected_count = sampled_expected_count + output_sizes_[kIndex2];
+    sampled_candidates = sampled_candidates + output_steps_[kIndex0];
+    true_expected_count = true_expected_count + output_steps_[kIndex1];
+    sampled_expected_count = sampled_expected_count + output_steps_[kIndex2];
+
+    if (sampled_candidates > sampled_candidates_end || true_expected_count > true_expected_count_end ||
+        sampled_expected_count > sampled_expected_count_end) {
+      MS_LOG(EXCEPTION) << "For 'UniformCandidateSampler' CPU Kernel, unexcepted memory error occured."
+                        << " true_expected_count step: " << output_steps_[kIndex1]
+                        << ", true_expected_count size: " << output_sizes_[kIndex1] << ", batch rank: " << batch_rank_
+                        << ", size: " << batch_size_;
+      return false;
+    }
   }
   return true;
 }
