@@ -15,7 +15,7 @@
 import os
 import pytest
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_single
 def test_pynative_resnet50_gpu_8p_performance():
@@ -24,5 +24,14 @@ def test_pynative_resnet50_gpu_8p_performance():
     Description: test PyNative ResNet50 8p performance
     Expectation: success, return_code==0
     """
+    print("Get all envs:", os.environ, flush=True)
+    print("======get system status======", flush=True)
+    os.system("uname -a")
+    os.system("nvidia-smi")
+    os.system("top -n 1")
     return_code = os.system("mpirun -n 8 pytest -s test_pynative_resnet50_gpu.py")
+    print("======get system status======", flush=True)
+    os.system("nvidia-smi")
+    os.system("top -n 1")
+    assert False
     assert return_code == 0
