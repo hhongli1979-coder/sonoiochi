@@ -449,8 +449,8 @@ class Adam(Optimizer):
 
     @opt_init_args_register
     def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
-                 use_nesterov=False, weight_decay=0.0, loss_scale=1.0):
-        super(Adam, self).__init__(learning_rate, params, weight_decay, loss_scale)
+                 use_nesterov=False, weight_decay=0.0, loss_scale=1.0, **kwargs):
+        super(Adam, self).__init__(learning_rate, params, weight_decay, loss_scale, **kwargs)
         _check_param_value(beta1, beta2, eps, self.cls_name)
         validator.check_value_type("use_locking", use_locking, [bool], self.cls_name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.cls_name)
@@ -484,6 +484,7 @@ class Adam(Optimizer):
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         gradients = self._grad_sparse_indices_deduplicate(gradients)
+        gradients = self.clip_grad(gradients)
         lr = self.get_lr()
 
         beta1_power = self.beta1_power * self.beta1
