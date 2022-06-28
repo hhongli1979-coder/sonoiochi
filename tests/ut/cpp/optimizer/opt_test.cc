@@ -281,57 +281,73 @@ TEST_F(TestOptOpt, SwitchPartialTupleTrans) {
 // tensor arg in the same time.
 // Expectation: All tuple args are correctly transformed to tensor args.
 TEST_F(TestOptOpt, SwitchLayerPartialTupleTrans) {
+  MS_LOG(ERROR) << "===============";
   FuncGraphPtr test_graph = getPyFun.CallAndParseRet("test_tuple_flatten", "test_flatten_switch_layer_partial_arg");
   ASSERT_TRUE(nullptr != test_graph);
+  MS_LOG(ERROR) << "===============";
 
   FuncGraphManagerPtr manager1 = Manage(test_graph);
   pipeline::ResourcePtr res = std::make_shared<pipeline::Resource>();
   std::vector<AbstractBasePtr> args_spec;
+  MS_LOG(ERROR) << "===============";
 
   // Renormalize firstly.
   auto renormalized_fg = pipeline::Renormalize(res, test_graph, args_spec);
+  MS_LOG(ERROR) << "===============";
   ASSERT_TRUE(TupleArgAndParamSum(renormalized_fg) != 0);
+  MS_LOG(ERROR) << "===============";
 
   // Flatten tuple param and args.
   OptimizerPtr optimizer = std::make_shared<Optimizer>("ut_test", res);
   SubstitutionList transform(std::vector<SubstitutionPtr>({tuple_flatten}));
   transform(renormalized_fg, optimizer);
+  MS_LOG(ERROR) << "===============";
 
   // Renormalize again.
   auto transformed_fg = pipeline::Renormalize(res, renormalized_fg, args_spec);
+  MS_LOG(ERROR) << "===============";
   ASSERT_TRUE(TupleArgAndParamSum(transformed_fg) == 0);
+  MS_LOG(ERROR) << "===============";
 
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
   abstract::AnalysisContext::ClearContext();
+  MS_LOG(ERROR) << "===============";
 }
 
 // Feature: Single graph call tuple arg transform.
 // Description: Test single graph call's tuple arg transform.This case include tuple in tuple args.
 // Expectation: All tuple args are correctly transformed to tensor args.
 TEST_F(TestOptOpt, SimpleCallTupleTupleTrans) {
+  MS_LOG(ERROR) << "===============";
   FuncGraphPtr test_graph =
     getPyFun.CallAndParseRet("test_tuple_flatten", "test_flatten_simple_call_tuple_in_tuple_arg");
   ASSERT_TRUE(nullptr != test_graph);
+  MS_LOG(ERROR) << "===============";
 
   FuncGraphManagerPtr manager1 = Manage(test_graph);
   pipeline::ResourcePtr res = std::make_shared<pipeline::Resource>();
   std::vector<AbstractBasePtr> args_spec;
-
+  MS_LOG(ERROR) << "===============";
   // Renormalize firstly.
   auto renormalized_fg = pipeline::Renormalize(res, test_graph, args_spec);
+  MS_LOG(ERROR) << "===============";
   ASSERT_TRUE(TupleArgAndParamSum(renormalized_fg) != 0);
+  MS_LOG(ERROR) << "===============";
 
   // Flatten tuple param and args.
   OptimizerPtr optimizer = std::make_shared<Optimizer>("ut_test", res);
   SubstitutionList transform(std::vector<SubstitutionPtr>({tuple_flatten}));
+  MS_LOG(ERROR) << "===============";
   transform(renormalized_fg, optimizer);
-
+  MS_LOG(ERROR) << "===============";
   // Renormalize again.
   auto transformed_fg = pipeline::Renormalize(res, renormalized_fg, args_spec);
+  MS_LOG(ERROR) << "===============";
   ASSERT_TRUE(TupleArgAndParamSum(transformed_fg) == 0);
-
+  MS_LOG(ERROR) << "===============";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
   abstract::AnalysisContext::ClearContext();
+  MS_LOG(ERROR) << "===============";
 }
 }  // namespace opt
 }  // namespace mindspore
