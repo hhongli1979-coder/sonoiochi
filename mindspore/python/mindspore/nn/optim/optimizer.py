@@ -126,6 +126,14 @@ class Optimizer(Cell):
             `FixedLossScaleManager` is set to False, this value needs to be the same as the `loss_scale` in
             `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
             Default: 1.0.
+        clip_type (int): Specifies gradients clip type. The optional values are "-1", "0", "1". Default: "-1".
+            - -1: No gradients clip.
+
+            - 0: Limits the value of gradients to a range, whose lower limit is `-clip_value`
+              and upper limit is `clip_value` .
+
+            - 1: Clips gradients values to a maximum :math:`L_2`-norm, whose upper limit is `clip_value` .
+        clip_value (float): Specifies how much to clip. Default: 1.0.
 
     Raises:
         TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.
@@ -141,7 +149,7 @@ class Optimizer(Cell):
     """
     _support_parallel_optimizer = False
 
-    def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0):
+    def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0, clip_type=-1, clip_value=1.0):
         super(Optimizer, self).__init__(auto_prefix=False)
         parameters = self._parameters_base_check(parameters, "parameters")
         self.param_rank = None
@@ -157,6 +165,9 @@ class Optimizer(Cell):
         self.loss_scale = loss_scale
         self.dynamic_weight_decay = False
         self.grad_centralization = False
+
+        self.clip_type = clip_type
+        self.clip_value = clip_value
 
         self._unique = True
         self._target = context.get_context("device_target")
@@ -425,6 +436,24 @@ class Optimizer(Cell):
             gradients = self.map_(F.partial(_grad_scale, self.reciprocal_scale), gradients)
 
         return gradients
+
+    def clip_grad(self, gradients):
+        """
+        Clip gradients.
+
+        User-defined optimizers based on :class:`mindspore.nn.Optimizer` can also call this interface to clip
+        gradients.
+
+        Args:
+            gradients (tuple[Tensor]): The gradients of network parameters, and have the same shape as the parameters.
+
+        Returns:
+            tuple[Tensor], The gradients after clip.
+
+        """
+        gradients = self.map_(F.partial(_grad_clip, self.clip_type, self.clip_value), gradients)
+        return gradients
+
 
     def _set_base_target(self, value):
         """
@@ -871,9 +900,9 @@ def _tensor_apply_grad_centralization(if_apply, gradient):
     return gradient
 
 
+_grad_clip = C.MultitypeFuncGraph("grad_clip")
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
 _indices_deduplicate = C.MultitypeFuncGraph("indices_deduplicate")
-
 
 @_grad_scale.register("Number", "Tensor")
 def tensor_grad_scale(scale, grad):
@@ -911,6 +940,30 @@ def rowtensor_deduplicate_indices_slices(grad):
 def tensor_deduplicate_indice_slices(grad):
     """Return the input gradient directly in the dense sences."""
     return grad
+
+
+@_grad_clip.register("Number", "Number", "Tensor")
+def tensor_grad_clip(clip_type, clip_value, grad):
+    """
+    Clip gradients.
+
+    Inputs:
+        clip_type (int): The way to clip, 0 for 'value', 1 for 'norm'.
+        clip_value (float): Specifies how much to clip.
+        grad (tuple[Tensor]): Gradients.
+
+    Outputs:
+        tuple[Tensor], clipped gradients.
+    """
+    if clip_type not in (0, 1):
+        return grad
+    dt = F.dtype(grad)
+    if clip_type == 0:
+        new_grad = C.clip_by_value(grad, F.cast(F.tuple_to_array((-clip_value,)), dt),
+                                   F.cast(F.tuple_to_array((clip_value,)), dt))
+    else:
+        new_grad = mindspore.nn.ClipByNorm()(grad, F.cast(F.tuple_to_array((clip_value,)), dt))
+    return new_grad
 
 
 class _ConvertToCell(LearningRateSchedule):
