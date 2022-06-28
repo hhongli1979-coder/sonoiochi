@@ -18,9 +18,8 @@ import pytest
 from tests.st.model_zoo_tests import utils
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_arm_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_BGCF_amazon_beauty():
     cur_path = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +38,7 @@ def test_BGCF_amazon_beauty():
     utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "train.py"))
 
     data_path = os.path.join(utils.data_root, "amazon_beauty/mindrecord_train")
-    exec_network_shell = "cd {}; python train.py --datapath={} &> log"\
+    exec_network_shell = "cd {}; python train.py --datapath={} --device_target='GPU' &> log"\
         .format(model_name, data_path)
     print("train process is running...")
     ret = os.system(exec_network_shell)
