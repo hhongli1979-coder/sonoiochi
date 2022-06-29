@@ -60,8 +60,8 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     constexpr size_t INPUT_NUM = 2;
     constexpr size_t OUTPUT_NUM = 1;
     int inp_flag = CalShapesNum(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
-    int out_flag = CalShapesSizeInBytes<T>(output_shapes,
-     OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
+    int out_flag = 
+      CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
 
     if (inp_flag == 1 || out_flag == 1) {
       is_null_input_ = true;
@@ -80,7 +80,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     size_t segment_id_num = static_cast<size_t>(input_shapes[1][0]);
     if (segment_id_num != outer_size_) {
       MS_LOG(ERROR) << "For 'SegmentOps', the length of segment_id must be equal to input_shape[0],"
-                    " but got the length of segment_id : "
+                       " but got the length of segment_id : "
                     << segment_id_num << ", and input_shape[0] " << outer_size_;
       return -1;
     }
@@ -130,10 +130,10 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
   }
 
  private:
-    SegmentOpsOptype Segment_ops_op_type_;
-    size_t inner_size_;
-    size_t outer_size_;
-    bool is_null_input_;
+   SegmentOpsOptype Segment_ops_op_type_;
+   size_t inner_size_;
+   size_t outer_size_;
+   bool is_null_input_;
 };
 }  // namespace cukernel
 }  // namespace mindspore
