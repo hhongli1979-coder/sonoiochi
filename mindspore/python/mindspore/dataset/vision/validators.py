@@ -934,7 +934,7 @@ def check_uniform_augment_cpp(method):
 
 
 def check_uniform_augment(method):
-    """Wrapper method to check the parameters of UniformAugment Unified op."""
+    """Wrapper method to check the parameters of UniformAugment op."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -945,7 +945,7 @@ def check_uniform_augment(method):
         if num_ops > len(transforms):
             raise ValueError("num_ops is greater than transforms list size.")
 
-        type_check(transforms, (list, tuple,), "transforms list")
+        type_check(transforms, (list,), "transforms list")
         if not transforms:
             raise ValueError("transforms list can not be empty.")
         for ind, op in enumerate(transforms):
