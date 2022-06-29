@@ -263,16 +263,16 @@ class _LayerNorm(Cell):
             Tensor of shape :math:`(batch, seq_length, hidden_size)`.
     """
 
-    def __init__(self, normalized_shape, eps=1e-5, param_init_type=mstype.float32):
+    def __init__(self, normalized_shape, eps=1e-5, param_init_type=mstype.float32, is_self_defined=True):
         super(_LayerNorm, self).__init__()
         if param_init_type not in [mstype.float32, mstype.float16]:
             raise TypeError("The type of parameter 'param_init_type' should in [float32, float16], "
                             "but got the type : {}.".format(type(param_init_type)))
-        if normalized_shape[0] <= 1024:
+        self.is_self_defined = is_self_defined
+        if not self.is_self_defined:
             self.layer_norm = P.LayerNorm(begin_norm_axis=-1,
                                           begin_params_axis=-1,
                                           epsilon=eps)
-        self.is_self_defined = normalized_shape[0] > 1024
         self.gamma = Parameter(initializer('ones', normalized_shape, param_init_type), name="gamma",
                                parallel_optimizer=False)
         self.beta = Parameter(initializer('zeros', normalized_shape, param_init_type), name="beta",
@@ -420,10 +420,6 @@ class _Linear(Cell):
         self.expert_num = expert_num
         self.outer_batch = outer_batch
         self.expert_group_size = expert_group_size
-        self.use_expert_group_size = _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) \
-                                     and not _is_sharding_propagation()
-        if self.use_expert_group_size is True and self.expert_group_size is None:
-            raise ValueError("'expert_group_size' should be configured as an integer in MoEConfig.")
         if self.expert_num > 1:
             self.expert_flag = True
             self.weight = Parameter(initializer(weight_init, [self.expert_num] + weight_shape, param_init_type),
@@ -433,6 +429,10 @@ class _Linear(Cell):
             self.expert_flag = False
             self.weight = Parameter(initializer(weight_init, weight_shape, param_init_type), name="weight")
             self.matmul = P.MatMul(transpose_b=transpose_b)
+        self.use_expert_group_size = _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) \
+                                     and not _is_sharding_propagation() and self.expert_flag is True
+        if self.use_expert_group_size is True and self.expert_group_size is None:
+            raise ValueError("'expert_group_size' should be configured as an integer in MoEConfig.")
         self.bias = None
         self.has_bias = has_bias
         if self.has_bias:
@@ -449,6 +449,7 @@ class _Linear(Cell):
                                                       param_init_type), name="bias")
             else:
                 self.bias = Parameter(initializer(bias_init, [out_channels], param_init_type), name="bias")
+            self.bias.parallel_optimizer = False
             self.bias_add = P.Add()
         self.act_name = activation
         self.activation = get_activation(activation) if isinstance(activation, str) else activation
