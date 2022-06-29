@@ -306,6 +306,8 @@ Randomly Generating Operators
     mindspore.ops.multinomial
     mindspore.ops.poisson
     mindspore.ops.standard_laplace
+    mindspore.ops.uniform_int
+    mindspore.ops.uniform_real
 
 Array Operation
 ^^^^^^^^^^^^^^^

@@ -50,8 +50,12 @@ abstract::AbstractBasePtr UniformIntInfer(const abstract::AnalysisEnginePtr &, c
     MS_EXCEPTION_IF_NULL(item);
   }
   const std::string &op_name = primitive->name();
-  const int64_t kInputNum = 3;
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputNum, op_name);
+  const int64_t kMinInputNum = 3;
+  const int64_t kMaxInputNum = 5;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, kMinInputNum,
+                                           op_name);
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kLessEqual, kMaxInputNum,
+                                           op_name);
   abstract::AbstractTensorPtr minval = abstract::CheckArg<abstract::AbstractTensor>(op_name, input_args, 1);
   MS_EXCEPTION_IF_NULL(minval);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("minval", minval->BuildType(), {kInt32}, op_name);

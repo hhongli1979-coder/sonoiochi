@@ -50,7 +50,12 @@ abstract::AbstractBasePtr UniformRealInfer(const abstract::AnalysisEnginePtr &, 
     MS_EXCEPTION_IF_NULL(item);
   }
   const std::string &op_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, op_name);
+  const int64_t kMinInputNum = 1;
+  const int64_t kMaxInputNum = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, kMinInputNum,
+                                           op_name);
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kLessEqual, kMaxInputNum,
+                                           op_name);
 
   ShapeVector shape;
   abstract::ShapePtr output_shape;

@@ -1639,3 +1639,44 @@ mindspore.Tensor
 
         Tensor，具有与原Tensor相同的维度。
 
+
+    .. py:method:: uniform_int(minval, maxval, seed=0, seed2=0)
+
+        创建一个Tensor，其shape与原Tensor相同，value为服从离散概率函数均匀分布在区间`[minval, maxval)`内的随机数。
+        其概率密度函数为：
+
+        .. math::
+            \text{P}(i|a,b) = \frac{1}{b-a+1},
+
+        其中 :math:`a` 为分布区间的最小值 `minval` ， :math:`b` 为分布区间的最大值 `maxval` 。
+
+        .. note::
+            `minval` 中的数值在广播后必须严格小于 `maxval` 。
+
+        **参数：**
+
+        - **minval** (Tensor) - 分布参数， :math:`a` 。
+          决定可能生成的最小值，数据类型为int32。需为标量。
+        - **maxval** (Tensor) - 分布参数， :math:`b` 。
+          决定生成随机数的上限，数据类型为int32。需为标量。
+        - **seed** (int) - 随机种子，非负值。默认值：0。
+        - **seed2** (int) - 随机种子2，用来防止随机种子冲突，非负值。默认值：0。
+
+        **返回：**
+
+        Tensor，具有与原Tensor相同的维度，数据类型支持int32。
+
+
+    .. py:method:: uniform_real(seed=0, seed2=0)
+
+        创建一个Tensor，其shape与原Tensor相同，value为服从离散概率函数均匀分布在区间`[0, 1)`内的随机数。
+        其概率密度函数为：
+
+        **参数：**
+
+        - **seed** (int) - 算子层的随机种子，用于生成随机数，必须是非负的。默认值：0。
+        - **seed2** (int) - 全局的随机种子，和算子层的随机种子共同决定最终生成的随机数，必须是非负的。默认值：0。
+
+        **返回：**
+
+        Tensor，具有与原Tensor相同的维度，数据类型为float32。
