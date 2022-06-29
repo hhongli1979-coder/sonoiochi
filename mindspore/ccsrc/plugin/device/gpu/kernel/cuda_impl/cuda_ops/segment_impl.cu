@@ -18,28 +18,32 @@
 #include <limits>
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 
-  //Basic function
+// Basic function
 
 template <typename DataType>
 struct MinFunc {
-  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs, const DataType &rhs) { return lhs < rhs ? lhs : rhs; }
+  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs,
+   const DataType &rhs) { return lhs < rhs ? lhs : rhs; }
 };
 
 template <typename DataType>
 struct MaxFunc {
-  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs, const DataType &rhs) { return lhs > rhs ? lhs : rhs; }
+  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs,
+   const DataType &rhs) { return lhs > rhs ? lhs : rhs; }
 };
 
 
 template <typename DataType>
 struct SumFunc {
-  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs, const DataType &rhs) { return lhs + rhs; }
+  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs,
+   const DataType &rhs) { return lhs + rhs; }
 };
 
 
 template <typename DataType>
 struct ProdFunc {
-  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs, const DataType &rhs) { return lhs * rhs; }
+  __device__ __host__ __forceinline__ DataType operator()(const DataType &lhs,
+   const DataType &rhs) { return lhs * rhs; }
 };
 
 
@@ -104,18 +108,18 @@ __device__ DataType ReduceWithinBlock(const DataType &value) {
 
 template <typename DataType, typename Func>
 __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg_pos_ptr,
-                               const size_t inner_size, const size_t outer_size,size_t op, DataType init_K) {
+                               const size_t inner_size, const size_t outer_size, size_t op, DataType init_K) {
   if (op == 0) {
      min_val_init(&init_K);
-  } else if (op==1) {
+  } else if (op == 1) {
     max_val_init(&init_K);
-  }                
+  }     
   for (size_t thread_x = threadIdx.x + blockIdx.x * blockDim.x; thread_x < inner_size;
        thread_x += blockDim.x * gridDim.x) {
     for (size_t block_idx_y = blockIdx.y; block_idx_y < outer_size; block_idx_y += gridDim.y) {
       size_t begin_pos = seg_pos_ptr[block_idx_y];
       size_t end_pos = seg_pos_ptr[block_idx_y + 1];
-      printf("idx_y: %d, block_idx_y, begin_pos: %d, end_pos: %d \n", static_cast<int>(block_idx_y), 
+      printf("idx_y: %d, block_idx_y, begin_pos: %d, end_pos: %d \n", static_cast<int>(block_idx_y),
       static_cast<int>(begin_pos), static_cast<int>(end_pos));
       DataType res = init_K;
       DataType cur_data = init_K;
@@ -123,8 +127,8 @@ __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg
         size_t thread_y = pos + threadIdx.y;
         cur_data = (thread_y < end_pos) ? inp_ptr[thread_y * inner_size + thread_x] : static_cast<DataType>(0);
         if (cur_data != static_cast<DataType>(0)) {
-          printf("begin_pos: %d,\t end_pos: %d,\t thread_x: %d,\t thread_y: %d,\t cur_data: %d\n", 
-          static_cast<int>(begin_pos), static_cast<int>(end_pos), 
+          printf("begin_pos: %d,\t end_pos: %d,\t thread_x: %d,\t thread_y: %d,\t cur_data: %d\n",
+          static_cast<int>(begin_pos), static_cast<int>(end_pos),
           static_cast<int>(thread_x), static_cast<int>(thread_y), static_cast<int>(cur_data));
         }
         cur_data = ReduceWithinBlock<DataType, Func>(cur_data);
@@ -133,12 +137,11 @@ __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg
         }
       }
       if (threadIdx.y == 0) {
-        if (op == 2){
+        if (op == 2) {
         DataType segment_len = DataType(static_cast<double>(end_pos - begin_pos));
         out_ptr[block_idx_y * inner_size + thread_x] =
         (begin_pos >= end_pos) ? static_cast<DataType>(0) : res/segment_len;
-        }
-        else if (op == 4) {
+        } else if (op == 4) {
           out_ptr[block_idx_y * inner_size + thread_x] = (begin_pos >= end_pos) ? static_cast<DataType>(1) : res;
         } else {
           out_ptr[block_idx_y * inner_size + thread_x] = (begin_pos >= end_pos) ? static_cast<DataType>(0) : res;
@@ -210,22 +213,22 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   switch (op) {
     case 0:
       return SegmentProcess<DataType, MaxFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
-             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op, init_K);
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 1:
       return SegmentProcess<DataType, MinFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
-             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op, init_K);
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 2:
       init_K = 0;
       return SegmentProcess<DataType, SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
-             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op,init_K);
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op,init_K);
     case 3:
       init_K = 0;
       return SegmentProcess<DataType, SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
-             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op, init_K);
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 4:
       init_K = 1;
       return SegmentProcess<DataType, ProdFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
-             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size,op, init_K);
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     default:
       break;
   }

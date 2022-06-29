@@ -7762,7 +7762,7 @@ class SegmentProd(Primitive):
         - **x** (Tensor) - A Tensor.
         - **segment_ids** (Tensor) - A 1-D Tensor with sorted values.
         Its size should be equal to size of first dimension of data.
-
+        
     Outputs:
         Tensor, with the same data type and shape as input 'x', except for dimension 0
         which is the number of segments.

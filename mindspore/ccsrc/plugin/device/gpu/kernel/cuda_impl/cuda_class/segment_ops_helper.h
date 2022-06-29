@@ -21,9 +21,9 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/segment_impl.cuh"
 
-namespace mindspore{
-namespace cukernel{
-    enum SegmentOpsOptype{
+namespace mindspore {
+namespace cukernel {
+    enum SegmentOpsOptype {
       SEGMENT_OP_MAX = 0,
       SEGMENT_OP_MIN = 1,
       SEGMENT_OP_MEAN = 2,
@@ -43,17 +43,17 @@ namespace cukernel{
 class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase{
  public:
       explicit SegmentOpsHelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
-          : GpuKernelHelperBase(kernel_name, device_id){
+          : GpuKernelHelperBase(kernel_name, device_id) {
         is_null_input_ = false;
         Segment_ops_op_type_ = SEGMENT_OP_INVALID_TYPE;
       }
 
       virtual ~SegmentOpsHelperGpuKernel() = default;
       int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
-                     const std::vector<std::vector<int64_t>> &output_shapes) override{
+                     const std::vector<std::vector<int64_t>> &output_shapes) override {
         ResetResource();
         auto iter = kSegmentOpsOpTypeMap.find(kernel_name_);
-        if (iter == kSegmentOpsOpTypeMap.end()){
+        if (iter == kSegmentOpsOpTypeMap.end()) {
           MS_LOG(ERROR) << "For 'SegmentOps', only support these types: " << kernel::Map2Str(kSegmentOpsOpTypeMap)
                         << " currently, but got " << kernel_name_;
           return -1;
@@ -65,22 +65,22 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase{
         int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes",
                                                &output_size_list_);
 
-        if (inp_flag == 1 || out_flag == 1){
+        if (inp_flag == 1 || out_flag == 1) {
           is_null_input_ = true;
           return 0;
         }
-        if (input_shapes[0].size() < 1){
+        if (input_shapes[0].size() < 1) {
           MS_LOG(ERROR) << "For 'SegmentOps', data shape must be more than 1D, but got " << input_shapes[0].size();
           return -1;
         }
-        if (input_shapes[1].size() != 1){
+        if (input_shapes[1].size() != 1) {
           MS_LOG(ERROR) << "For 'SegmentOps', segment_ids' shape only support 1D, but got " << input_shapes[1].size();
           return -1;
         }
         outer_size_ = input_shapes[0][0];
         inner_size_ = input_size_list_[0] / outer_size_;
         size_t segment_id_num = static_cast<size_t>(input_shapes[1][0]);
-        if (segment_id_num != outer_size_){
+        if (segment_id_num != outer_size_) {
           MS_LOG(ERROR) << "For 'SegmentOps', the length of segment_id must be equal to input_shape[0],"
               " but got the length of segment_id : " << segment_id_num << ", and input_shape[0] " << outer_size_;
               return -1;
@@ -92,8 +92,8 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase{
       }
 
       int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
-                  const std::vector<void *> &work_ptrs, void *cuda_stream) override{
-        if (is_null_input_){
+                  const std::vector<void *> &work_ptrs, void *cuda_stream) override {
+        if (is_null_input_) {
           return 0;
         }
         T *input_addr;
@@ -101,19 +101,19 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase{
         size_t *seg_pos_addr;
         T *output_addr;
         int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_addr);
-        if (flag != 0){
+        if (flag != 0) {
           return flag;
         }
         flag = GetDeviceAddress<S>(input_ptrs, 1, kernel_name_, &seg_id_addr);
-        if (flag != 0){
+        if (flag != 0) {
           return flag;
         }
         flag = GetDeviceAddress<size_t>(work_ptrs, 0, kernel_name_, &seg_pos_addr);
-        if (flag != 0){
+        if (flag != 0) {
           return flag;
         }
         flag = GetDeviceAddress<T>(output_ptrs, 0, kernel_name_, &output_addr);
-        if (flag != 0){
+        if (flag != 0) {
           return flag;
         }
         CalSegmentCombination(input_addr, output_addr, seg_id_addr, seg_pos_addr, Segment_ops_op_type_,
@@ -121,7 +121,7 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase{
         return 0;
       }
 
-      void ResetResource() noexcept override{
+      void ResetResource() noexcept override {
         inner_size_ = 1;
         outer_size_ = 1;
         is_null_input_ = false;
