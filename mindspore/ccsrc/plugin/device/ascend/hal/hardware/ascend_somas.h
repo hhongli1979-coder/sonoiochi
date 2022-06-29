@@ -33,7 +33,7 @@ using UnReuseType = somas::UnReuseType;
 class AscendSomas : public somas::Somas {
  public:
 #ifndef ENABLE_SECURITY
-  virtual void ConvertToProfilingNode(uint32_t graph_id) const override;
+  void ConvertToProfilingNode(uint32_t graph_id) const override;
 #endif
  private:
   bool Initialize() override;
@@ -50,12 +50,10 @@ class AscendSomas : public somas::Somas {
   bool InitDevSpecControlTensors(const KernelGraph *graph) override;
   bool DevSpecNodeProcess(const KernelGraph *graph) override;
 
-  void InitEventInfo();
-  // void GetNextOutputProcess(const session::KernelGraph *graph);
+  void InitEventInfo(const session::KernelGraph *graph);
   void IndependentNodeOutputProcess(const session::KernelGraph *graph);
   void NonTaskSplitProcess(const session::KernelGraph *graph);
-
-  std::map<size_t, std::pair<CNodePtr, CNodePtr>> event_map_;
+  std::map<uintptr_t, somas::EventPair> event_map_;
 };
 REG_SOMAS_INFO(Ascend, DeviceType::kAscend, AscendSomas)
 }  // namespace ascend

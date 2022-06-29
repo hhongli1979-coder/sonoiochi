@@ -26,11 +26,6 @@ namespace device {
 namespace gpu {
 using KernelGraph = session::KernelGraph;
 
-struct EventPair {
-  CNodePtr send_;
-  CNodePtr recv_;
-};
-
 class GPUSomas : public somas::Somas {
  private:
   bool Initialize() override;
@@ -44,7 +39,7 @@ class GPUSomas : public somas::Somas {
   bool DevSpecNodeProcess(const KernelGraph *graph) override;
   bool InplaceNodeProcess(const KernelGraph *graph);
   void InitEventInfo(const session::KernelGraph *graph);
-  std::map<uintptr_t, EventPair> event_map_;
+  std::map<uintptr_t, somas::EventPair> event_map_;
 };
 REG_SOMAS_INFO(GPU, DeviceType::kGPU, GPUSomas)
 }  // namespace gpu

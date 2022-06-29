@@ -121,25 +121,49 @@ std::map<std::string, UnReuseType> AscendSomas::GetUnReuseNodeType(const session
 }
 
 bool AscendSomas::InitDevSpecControlTensors(const session::KernelGraph *graph) {
-  InitEventInfo();
+  InitEventInfo(graph);
   return true;
 }
 
-void AscendSomas::InitEventInfo() {
-  MS_LOG(DEBUG) << "Somas InitEventInfo start...";
+void AscendSomas::InitEventInfo(const session::KernelGraph *graph) {
   event_map_ = {};
-  std::map<CNodePtr, CNodePtr> send_recv_map;
-  send_recv_map = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
-  for (auto &send_recv : send_recv_map) {
-    size_t event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(send_recv.first, kAttrEventId);
-    event_map_[event_id] = std::make_pair(send_recv.first, send_recv.second);
+  auto kernels = graph->execution_order();
+  for (auto kernel : kernels) {
+    auto type = common::AnfAlgo::GetCNodeName(kernel);
+    if (type == kSendOpName) {
+      auto event = common::AnfAlgo::GetNodeAttr<uintptr_t>(kernel, kAttrRecordEvent);
+      auto iter = event_map_.find(event);
+      if (iter == event_map_.end()) {
+        auto pair = somas::EventPair();
+        pair.send_ = kernel;
+        event_map_[event] = pair;
+      } else {
+        iter->second.send_ = kernel;
+      }
+    } else if (type == kRecvOpName) {
+      auto event = common::AnfAlgo::GetNodeAttr<uintptr_t>(kernel, kAttrWaitEvent);
+      auto iter = event_map_.find(event);
+      if (iter == event_map_.end()) {
+        auto pair = somas::EventPair();
+        pair.recv_ = kernel;
+        event_map_[event] = pair;
+      } else {
+        iter->second.recv_ = kernel;
+      }
+    }
   }
 
   for (auto &event : event_map_) {
-    std::pair<CNodePtr, CNodePtr> send_recv_pair = event.second;
-    auto send_iter = nodes_map_.find(send_recv_pair.first.get());
-    auto recv_iter = nodes_map_.find(send_recv_pair.second.get());
-    if (send_iter == nodes_map_.end() || recv_iter == nodes_map_.end()) {
+    auto pair = event.second;
+    auto send_iter = nodes_map_.find(pair.send_.get());
+    if (send_iter == nodes_map_.end()) {
+      MS_LOG(WARNING) << "Can't find somas node for " << pair.send_->fullname_with_scope();
+      continue;
+    }
+
+    auto recv_iter = nodes_map_.find(pair.recv_.get());
+    if (recv_iter == nodes_map_.end()) {
+      MS_LOG(WARNING) << "Can't find somas node for " << pair.recv_->fullname_with_scope();
       continue;
     }
 
