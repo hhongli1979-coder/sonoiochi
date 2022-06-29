@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Utility functions to help bnn layers."""
+from __future__ import absolute_import
 from mindspore.common.tensor import Tensor
 from ...cell import Cell
 

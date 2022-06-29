@@ -16,6 +16,7 @@
 `bnn_layers` are the high-level components used to construct the bayesian neural network.
 
 """
+from __future__ import absolute_import
 from . import conv_variational, dense_variational, layer_distribution, bnn_cell_wrapper
 from .conv_variational import ConvReparam
 from .dense_variational import DenseReparam, DenseLocalReparam

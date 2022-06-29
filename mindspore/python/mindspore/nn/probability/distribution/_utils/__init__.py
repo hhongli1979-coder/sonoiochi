@@ -15,6 +15,7 @@
 """
 Distribution operation utility functions.
 """
+from __future__ import absolute_import
 from .custom_ops import exp_generic, log_generic, broadcast_to
 from .utils import cast_to_tensor, check_greater_equal_zero, check_greater_zero
 from .utils import check_greater, check_prob, CheckTensor, CheckTuple, set_param_type

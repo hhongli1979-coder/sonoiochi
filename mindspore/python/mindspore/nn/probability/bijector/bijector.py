@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Bijector"""
+from __future__ import absolute_import
 from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore.ops import operations as P

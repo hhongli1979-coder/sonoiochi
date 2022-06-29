@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Convolutional variational layers."""
+from __future__ import absolute_import
 from mindspore.ops import operations as P
 from mindspore._checkparam import twice
 from ...layer.conv import _Conv

@@ -15,7 +15,7 @@
 """
 Uncertainty toolbox.
 """
-
+from __future__ import absolute_import
 from .uncertainty_evaluation import UncertaintyEvaluation
 from .anomaly_detection import VAEAnomalyDetection
 

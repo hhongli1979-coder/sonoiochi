@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Softplus Bijector"""
+from __future__ import absolute_import
 import numpy as np
 from mindspore.ops import operations as P
 from mindspore.nn.layer.activation import LogSigmoid

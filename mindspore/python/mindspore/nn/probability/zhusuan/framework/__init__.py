@@ -14,5 +14,5 @@
 # ============================================================================
 
 """ Core functionality for Zhusuan """
-
+from __future__ import absolute_import
 from .bn import BayesianNet

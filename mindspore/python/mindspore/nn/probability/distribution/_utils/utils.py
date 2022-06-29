@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Utility functions to help distribution class."""
+from __future__ import absolute_import
 import numpy as np
 from mindspore import context
 from mindspore._checkparam import Validator as validator

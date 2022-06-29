@@ -16,6 +16,7 @@
 Deep probability network such as BNN and VAE network.
 """
 
+from __future__ import absolute_import
 from .vae import VAE, ConditionalVAE
 
 __all__ = []

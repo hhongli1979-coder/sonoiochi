@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Transform DNN to BNN."""
+from __future__ import absolute_import
 import mindspore.nn as nn
 from ...wrap.cell_wrapper import TrainOneStepCell
 from ....nn import optim

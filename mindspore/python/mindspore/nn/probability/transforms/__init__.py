@@ -15,6 +15,7 @@
 """
 The high-level components used to transform model between Deep Neural Network (DNN) and Bayesian Neural Network (BNN).
 """
+from __future__ import absolute_import
 from . import transform_bnn
 from .transform_bnn import TransformToBNN
 

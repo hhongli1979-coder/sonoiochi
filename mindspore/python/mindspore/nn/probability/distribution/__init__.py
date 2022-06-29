@@ -15,7 +15,7 @@
 """
 Distributions are the high-level components used to construct the probabilistic network.
 """
-
+from __future__ import absolute_import
 from .distribution import Distribution
 from .transformed_distribution import TransformedDistribution
 from .bernoulli import Bernoulli

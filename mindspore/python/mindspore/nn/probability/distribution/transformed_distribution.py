@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Transformed Distribution"""
+from __future__ import absolute_import
 import numpy as np
 from mindspore._checkparam import Validator as validator
 from mindspore.ops import operations as P

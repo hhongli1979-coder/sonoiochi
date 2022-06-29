@@ -14,6 +14,7 @@
 # ============================================================================
 """ Bayesian Network """
 
+from __future__ import absolute_import
 import mindspore.nn as nn
 
 import mindspore.nn.probability.distribution as msd

@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Variational auto-encoder (VAE)"""
+from __future__ import absolute_import
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore._checkparam import Validator

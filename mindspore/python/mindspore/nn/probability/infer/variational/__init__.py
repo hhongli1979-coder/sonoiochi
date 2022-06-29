@@ -18,7 +18,7 @@ SVI and ELBO.
 The SVI interface is for variational inference.
 The ELBO interface is called as loss while model training.
 """
-
+from __future__ import absolute_import
 from .svi import SVI
 from .elbo import ELBO
 

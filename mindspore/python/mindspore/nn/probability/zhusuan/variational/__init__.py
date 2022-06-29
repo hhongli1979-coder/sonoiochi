@@ -14,5 +14,5 @@
 # ============================================================================
 
 """ Variational inference related codes """
-
+from __future__ import absolute_import
 from .elbo import ELBO

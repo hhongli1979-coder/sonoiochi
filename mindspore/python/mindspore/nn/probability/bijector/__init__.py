@@ -15,7 +15,7 @@
 """
 Bijectors are the high-level components used to construct the probabilistic network.
 """
-
+from __future__ import absolute_import
 from .bijector import Bijector
 from .power_transform import PowerTransform
 from .exp import Exp
