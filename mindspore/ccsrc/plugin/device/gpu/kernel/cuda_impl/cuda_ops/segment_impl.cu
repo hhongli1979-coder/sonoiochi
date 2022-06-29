@@ -80,7 +80,6 @@ __global__ void CalSegmentPos(const IndexType *segment_ids_ptr, size_t *segment_
       segment_pos_ptr[j] = pos;
     }
     __syncthreads();
-    printf("segment_pos[%d]: %d\n", static_cast<int>(pos), static_cast<int>(segment_pos_ptr[pos]));
   }
 }
 
@@ -113,24 +112,17 @@ __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg
      min_val_init(&init_K);
   } else if (op == 1) {
     max_val_init(&init_K);
-  }     
+  }
   for (size_t thread_x = threadIdx.x + blockIdx.x * blockDim.x; thread_x < inner_size;
        thread_x += blockDim.x * gridDim.x) {
     for (size_t block_idx_y = blockIdx.y; block_idx_y < outer_size; block_idx_y += gridDim.y) {
       size_t begin_pos = seg_pos_ptr[block_idx_y];
       size_t end_pos = seg_pos_ptr[block_idx_y + 1];
-      printf("idx_y: %d, block_idx_y, begin_pos: %d, end_pos: %d \n", static_cast<int>(block_idx_y),
-      static_cast<int>(begin_pos), static_cast<int>(end_pos));
       DataType res = init_K;
       DataType cur_data = init_K;
       for (size_t pos = begin_pos; pos < end_pos; pos += blockDim.y) {
         size_t thread_y = pos + threadIdx.y;
         cur_data = (thread_y < end_pos) ? inp_ptr[thread_y * inner_size + thread_x] : static_cast<DataType>(0);
-        if (cur_data != static_cast<DataType>(0)) {
-          printf("begin_pos: %d,\t end_pos: %d,\t thread_x: %d,\t thread_y: %d,\t cur_data: %d\n",
-          static_cast<int>(begin_pos), static_cast<int>(end_pos),
-          static_cast<int>(thread_x), static_cast<int>(thread_y), static_cast<int>(cur_data));
-        }
         cur_data = ReduceWithinBlock<DataType, Func>(cur_data);
         if (threadIdx.y == 0) {
           res = Func()(res, cur_data);
@@ -220,7 +212,7 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
     case 2:
       init_K = 0;
       return SegmentProcess<DataType, SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
-             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op,init_K);
+             inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 3:
       init_K = 0;
       return SegmentProcess<DataType, SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
