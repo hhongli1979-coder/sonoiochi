@@ -7876,7 +7876,7 @@ class SegmentMin(Primitive):
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
 
-    
+
 class SegmentMean(Primitive):
     """
     Computes the mean along segments of a tensor.
