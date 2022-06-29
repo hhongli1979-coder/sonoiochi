@@ -7634,123 +7634,6 @@ class IndexFill(Primitive):
         self.init_prim_io_names(inputs=['x', 'dim', 'index', 'value'], outputs=['y'])
 
 
-class LeftShift(Primitive):
-    r"""
-    Shift the value of each position of the tensor to the left several bits.
-    The inputs are two tensors, dtypes of them must be consistent, and the
-    shapes of them could be broadcast.
-    The output does not support implicit type conversion.
-
-    .. math::
-
-        \begin{aligned}
-        &out_{i} =x_{i} << y_{i}
-        \end{aligned}
-
-    Inputs:
-        - **x1** (Tensor) - The target tensor whose dtype supports int8, int16, int32, int64,
-        uint8, uint16, uint32, uint64, will be shifted to the left by x2 in element-wise.
-        - **x2** (Tensor) - The tensor must have the same dtype as x1. And the tensor must have the same shape as x1
-        or could be broadcast with x1.
-
-    Outputs:
-        - **output** (Tensor) - The output tensor, has the same dtype as x1.
-        And the shape of the output tensor is the same shape as x1, or the same shape
-        as x1 and x2 after broadcasting.
-
-    Raises:
-        TypeError: If `x1` or `x2` has wrong type.
-        TypeError: If `x1` or `x2` is not tensor.
-        TypeError: If `x1` and `x2` could not be broadcast.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> left_shift = ops.LeftShift()
-        >>> x1 = Tensor(np.array([1, 2, 3]).astype(np.uint8))
-        >>> x2 = Tensor(np.array([0, 1, -1]).astype(np.uint8))
-        >>> output = left_shift(x1, x2)
-        >>> print(output)
-        [1 4 3]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize LeftShift"""
-        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
-
-
-class FillDiagonal(Primitive):
-    """
-    Fill the main diagonal of a tensor that has at least 2-dimensions.
-    When dims>2, all dimensions of input must be of equal length.
-    This function modifies the input tensor in-place, and returns the input tensor.
-
-    Args:
-        fill_value (float): The fill value.
-        wrap (bool): the diagonal ‘wrapped’ after N columns for tall matrices. Default: False.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        The data type must be float32, int32 or int64.
-
-    Outputs:
-        - **y** (Tensor) - Tensor, has the same shape and data type as the input `x`.
-
-    Raises:
-        TypeError: If data type of `input_x` is not one of the following: float32, int32, int64.
-        ValueError: If the dimension of `input_x` is not greater than 1.
-        ValueError: If the size of each dimension is not equal, when the dimension is greater than 2.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32))
-        >>> fill_value = 9.9
-        >>> fill_diagonal = FillDiagonal(fill_value)
-        >>> y = fill_diagonal(x)
-        >>> print(y)
-        [[9.9 2.  3. ]
-         [4.  9.9 6. ]
-         [7.  8.  9.9]]
-        >>> x = Tensor(np.array([[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4], [5, 5, 5]]).astype(np.int32))
-        >>> fill_value = 9.0
-        >>> fill_diagonal = FillDiagonal(fill_value)
-        >>> y = fill_diagonal(x)
-        >>> print(y)
-        [[9 0 0]
-         [1 9 1]
-         [2 2 9]
-         [3 3 3]
-         [4 4 4]
-         [5 5 5]]
-        >>> x = Tensor(np.array([[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3],
-        ...                      [4, 4, 4], [5, 5, 5], [6, 6, 6]]).astype(np.int64))
-        >>> fill_value = 9.0
-        >>> wrap = True
-        >>> fill_diagonal = FillDiagonal(fill_value, wrap)
-        >>> y = fill_diagonal(x)
-        >>> print(y)
-        [[9 0 0]
-         [1 9 1]
-         [2 2 9]
-         [3 3 3]
-         [9 4 4]
-         [5 9 5]
-         [6 6 9]]
-    """
-
-    @prim_attr_register
-    def __init__(self, fill_value, wrap=False):
-        """Initialize FillDiagonal"""
-        validator.check_value_type('fill_value', fill_value, [float], self.name)
-        self.fill_value = fill_value
-        validator.check_value_type('wrap', wrap, [bool], self.name)
-        self.init_prim_io_names(inputs=['input_x'], outputs=['y'])
-
-
 class SegmentProd(Primitive):
     """
     Computes the product along segments of a tensor.
@@ -7959,4 +7842,121 @@ class SegmentSum(Primitive):
         """Initialize SegmentSum"""
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
+
+
+class LeftShift(Primitive):
+    r"""
+    Shift the value of each position of the tensor to the left several bits.
+    The inputs are two tensors, dtypes of them must be consistent, and the
+    shapes of them could be broadcast.
+    The output does not support implicit type conversion.
+
+    .. math::
+
+        \begin{aligned}
+        &out_{i} =x_{i} << y_{i}
+        \end{aligned}
+
+    Inputs:
+        - **x1** (Tensor) - The target tensor whose dtype supports int8, int16, int32, int64,
+        uint8, uint16, uint32, uint64, will be shifted to the left by x2 in element-wise.
+        - **x2** (Tensor) - The tensor must have the same dtype as x1. And the tensor must have the same shape as x1
+        or could be broadcast with x1.
+
+    Outputs:
+        - **output** (Tensor) - The output tensor, has the same dtype as x1.
+        And the shape of the output tensor is the same shape as x1, or the same shape
+        as x1 and x2 after broadcasting.
+
+    Raises:
+        TypeError: If `x1` or `x2` has wrong type.
+        TypeError: If `x1` or `x2` is not tensor.
+        TypeError: If `x1` and `x2` could not be broadcast.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> left_shift = ops.LeftShift()
+        >>> x1 = Tensor(np.array([1, 2, 3]).astype(np.uint8))
+        >>> x2 = Tensor(np.array([0, 1, -1]).astype(np.uint8))
+        >>> output = left_shift(x1, x2)
+        >>> print(output)
+        [1 4 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize LeftShift"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
+class FillDiagonal(Primitive):
+    """
+    Fill the main diagonal of a tensor that has at least 2-dimensions.
+    When dims>2, all dimensions of input must be of equal length.
+    This function modifies the input tensor in-place, and returns the input tensor.
+
+    Args:
+        fill_value (float): The fill value.
+        wrap (bool): the diagonal ‘wrapped’ after N columns for tall matrices. Default: False.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        The data type must be float32, int32 or int64.
+
+    Outputs:
+        - **y** (Tensor) - Tensor, has the same shape and data type as the input `x`.
+
+    Raises:
+        TypeError: If data type of `input_x` is not one of the following: float32, int32, int64.
+        ValueError: If the dimension of `input_x` is not greater than 1.
+        ValueError: If the size of each dimension is not equal, when the dimension is greater than 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32))
+        >>> fill_value = 9.9
+        >>> fill_diagonal = FillDiagonal(fill_value)
+        >>> y = fill_diagonal(x)
+        >>> print(y)
+        [[9.9 2.  3. ]
+         [4.  9.9 6. ]
+         [7.  8.  9.9]]
+        >>> x = Tensor(np.array([[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4], [5, 5, 5]]).astype(np.int32))
+        >>> fill_value = 9.0
+        >>> fill_diagonal = FillDiagonal(fill_value)
+        >>> y = fill_diagonal(x)
+        >>> print(y)
+        [[9 0 0]
+         [1 9 1]
+         [2 2 9]
+         [3 3 3]
+         [4 4 4]
+         [5 5 5]]
+        >>> x = Tensor(np.array([[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3],
+        ...                      [4, 4, 4], [5, 5, 5], [6, 6, 6]]).astype(np.int64))
+        >>> fill_value = 9.0
+        >>> wrap = True
+        >>> fill_diagonal = FillDiagonal(fill_value, wrap)
+        >>> y = fill_diagonal(x)
+        >>> print(y)
+        [[9 0 0]
+         [1 9 1]
+         [2 2 9]
+         [3 3 3]
+         [9 4 4]
+         [5 9 5]
+         [6 6 9]]
+    """
+
+    @prim_attr_register
+    def __init__(self, fill_value, wrap=False):
+        """Initialize FillDiagonal"""
+        validator.check_value_type('fill_value', fill_value, [float], self.name)
+        self.fill_value = fill_value
+        validator.check_value_type('wrap', wrap, [bool], self.name)
+        self.init_prim_io_names(inputs=['input_x'], outputs=['y'])
         
