@@ -205,8 +205,8 @@ class Somas {
   void DumpSomasModelInfo(const string tag, uint32_t graph_id) const;
 
   // update graph
-  std::pair<size_t, size_t> GetNodeOutputOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
-  std::pair<size_t, size_t> GetNodeWorkSpaceOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
+  std::vector<std::pair<size_t, size_t>> GetNodeOutputSomasResult(const AnfNodePtr &node) const;
+  std::vector<std::pair<size_t, size_t>> GetNodeWorkSpaceSomasResult(const AnfNodePtr &node) const;
   bool UpdateSomasResultToGraph(session::KernelGraph *graph);
 
  protected:

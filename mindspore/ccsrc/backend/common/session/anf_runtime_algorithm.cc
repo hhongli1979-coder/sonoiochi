@@ -610,27 +610,15 @@ void AnfRuntimeAlgorithm::SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t 
   }
 }
 
-// set somas output offset of anf_node
-void AnfRuntimeAlgorithm::SetSomasOutputOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t output_idx,
-                                                             AnfNode *node) {
+// set somas result
+void AnfRuntimeAlgorithm::SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_somas_result,
+                                         std::vector<std::pair<size_t, size_t>> &&workspace_somas_result,
+                                         AnfNode *node) {
   MS_EXCEPTION_IF_NULL(node);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
-  if (!kernel_info->SetSomasOutputOffsetAndAlignedSize(offset, output_idx)) {
-    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set somas offset index:" << output_idx << " fail."
-                      << trace::DumpSourceLines(node);
-  }
-}
-
-// set somas workspace offset of anf_node
-void AnfRuntimeAlgorithm::SetSomasWorkspaceOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset,
-                                                                size_t output_idx, AnfNode *node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
-  MS_EXCEPTION_IF_NULL(kernel_info);
-  if (!kernel_info->SetSomasWorkspaceOffsetAndAlignedSize(offset, output_idx)) {
-    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set somas offset index:" << output_idx << " fail."
-                      << trace::DumpSourceLines(node);
+  if (!kernel_info->SetSomasResult(std::move(output_somas_result), std::move(workspace_somas_result))) {
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set somas result fail. " << trace::DumpSourceLines(node);
   }
 }
 

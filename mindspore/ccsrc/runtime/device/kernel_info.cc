@@ -109,43 +109,10 @@ bool KernelInfo::SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t
   return true;
 }
 
-bool KernelInfo::SetSomasOutputOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index) {
-  if (somas_output_offset_aligned_size_list_.empty()) {
-    // parameter and value node
-    if (kernel_mod_ == nullptr) {
-      somas_output_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
-    } else {
-      // set cnode
-      for (size_t i = 0; i < kernel_mod_->GetOutputSizeList().size(); i++) {
-        somas_output_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
-      }
-    }
-  }
-  if (index >= somas_output_offset_aligned_size_list_.size()) {
-    MS_LOG(ERROR) << "Index [" << index << "] out of range";
-    return false;
-  }
-  somas_output_offset_aligned_size_list_[index] = offset;
-  return true;
-}
-
-bool KernelInfo::SetSomasWorkspaceOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index) {
-  if (somas_workspace_offset_aligned_size_list_.empty()) {
-    // parameter and valuenode
-    if (kernel_mod_ == nullptr) {
-      somas_workspace_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
-    } else {
-      // set cnode
-      for (size_t i = 0; i < kernel_mod_->GetWorkspaceSizeList().size(); i++) {
-        somas_workspace_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
-      }
-    }
-  }
-  if (index >= somas_workspace_offset_aligned_size_list_.size()) {
-    MS_LOG(ERROR) << "Index [" << index << "] out of range";
-    return false;
-  }
-  somas_workspace_offset_aligned_size_list_[index] = offset;
+bool KernelInfo::SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_somas_result,
+                                std::vector<std::pair<size_t, size_t>> &&workspace_somas_result) {
+  somas_output_somas_result_ = std::move(output_somas_result);
+  somas_workspace_somas_result_ = std::move(workspace_somas_result);
   return true;
 }
 
