@@ -7765,7 +7765,7 @@ class SegmentProd(Primitive):
         which is the number of segments.
 
     Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
+        TypeError: If the dtype of `x` is not one of the following dtype:
                    float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
         TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
         ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
