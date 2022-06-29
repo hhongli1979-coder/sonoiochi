@@ -99,6 +99,11 @@ bool InferShapeUtils::GetBroadShapeRange(const std::vector<DimRange> &orig_range
     return false;
   }
   size_t max_dim = orig_range.back().second;
+  MS_LOG(INFO) << max_dim;
+  MS_LOG(INFO) << target_cut;
+  for (auto range : orig_range) {
+    MS_LOG(INFO) << range.first << " " << range.second;
+  }
   ConvertShape2ShapeRange(max_dim, target_cut, target_range);
   return true;
 }
@@ -115,6 +120,7 @@ bool InferShapeUtils::SeparateShapeRange(const std::vector<DimRange> &orig_range
     return false;
   }
 
+  MS_LOG(INFO) << is_depth;
   if (!is_depth) {
     if (!GetBroadShapeRange(orig_range, target_cut, target_range)) {
       return false;
@@ -128,6 +134,7 @@ bool InferShapeUtils::SeparateShapeRange(const std::vector<DimRange> &orig_range
     return false;
   }
   size_t separate_size = target_cut / orig_cut;
+  target_range->clear();
   for (size_t i = 0; i < orig_cut; ++i) {
     size_t orig_dim_value = orig_range[i].second - orig_range[i].first;
     std::vector<DimRange> dst_range_vec;

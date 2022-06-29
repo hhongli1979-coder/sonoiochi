@@ -21,6 +21,7 @@
 #include <utility>
 #include <string>
 #include <set>
+#include <map>
 #include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "backend/common/session/kernel_graph.h"
@@ -196,6 +197,9 @@ size_t GetRealNodeNum(const FuncGraphPtr &graph, const AnfNodePtr &node);
 std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOutputIdx(const FuncGraphPtr &graph,
                                                                                         const AnfNodePtr &node,
                                                                                         size_t output_index);
+
+std::shared_ptr<std::multimap<int, std::pair<AnfNodePtr, int>>> GetRealNodeUsedListWithOutputIdx(
+  const FuncGraphPtr &graph, const AnfNodePtr &node);
 bool IsNotRealUsedByOthers(const FuncGraphPtr &graph, const AnfNodePtr &node);
 
 bool AnfEqual(const BaseRef &a, const BaseRef &b);

@@ -32,12 +32,6 @@ enum ThreadMode : uint32_t {
   kThreadManual = 2,
 };
 
-struct OpCut {
-  int32_t split_cut_index = -1;
-  int32_t reduce_cut_index = -1;
-  int32_t cut_id = -1;
-};
-
 struct ThreadSliceInfo {
   uint32_t thread_mode = kThreadNone;
   uint32_t thread_scope_id;
@@ -47,7 +41,7 @@ struct ThreadSliceInfo {
   size_t slice_num = 1;        // total slice size
   uint32_t window_size;        // window size
   size_t slice_id;             // slice index of sliced nodes
-  std::vector<OpCut> cut_type;
+  std::vector<size_t> cut_type;
   std::vector<std::vector<size_t>> orig_input_shapes;           // input shapes of orig node
   std::vector<std::vector<size_t>> orig_output_shapes;          // output shapes of orig node
   std::vector<std::vector<std::vector<size_t>>> input_shapes;   // input shapes of sliced nodes
@@ -60,10 +54,6 @@ struct ThreadSliceInfo {
   // input_node_sliceidx}
   std::vector<std::vector<std::pair<std::string, size_t>>> dependencies;
 };
-
-void from_json(const nlohmann::json &json, OpCut &value);
-
-void to_json(nlohmann::json &json, const OpCut &value);
 
 void from_json(const nlohmann::json &json, ThreadSliceInfo &value);
 
