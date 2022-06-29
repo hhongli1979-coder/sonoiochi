@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
 
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -458,7 +458,7 @@ bool Somas::InitSomasModel(const session::KernelGraph *graph) {
   return true;
 }
 
-void Somas::AddControlTensor(SomasNodePtr from, SomasNodePtr to) {
+void Somas::AddControlTensor(const SomasNodePtr& from, const SomasNodePtr& to) {
   size_t control_tensor_index = control_tensors_list_.size();
   SomasTensorPtr tensor =
     std::make_shared<SomasTensor>(control_tensor_index, from->GetId(), from->GetStreamId(), 0, 0, kLifeLongNone);
@@ -1017,7 +1017,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
     auto somas_node = nodes_map_[key].at(0);
     MS_EXCEPTION_IF_NULL(somas_node);
     // input
-    if (un_reuse_type == kUnReuseAll || un_reuse_type == kUnReuseInput) {
+    if (un_reuse_type == UnReuseType::kUnReuseAll || un_reuse_type == UnReuseType::kUnReuseInput) {
       auto inputs = somas_node->input_tensors_;
       for (auto &input : inputs) {
         MS_EXCEPTION_IF_NULL(input);
@@ -1026,7 +1026,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
     }
 
     // output
-    if (un_reuse_type == kUnReuseAll || un_reuse_type == kUnReuseOutput) {
+    if (un_reuse_type == UnReuseType::kUnReuseAll || un_reuse_type == UnReuseType::kUnReuseOutput) {
       auto outputs = somas_node->output_tensors_;
       MS_LOG(INFO) << "Output size of " << kernel->fullname_with_scope() << " is  " << outputs.size();
       for (auto &output : outputs) {
@@ -1036,7 +1036,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
     }
 
     // workspace
-    if (un_reuse_type == kUnReuseAll || un_reuse_type == kUnReuseWorkspace) {
+    if (un_reuse_type == UnReuseType::kUnReuseAll || un_reuse_type == UnReuseType::kUnReuseWorkspace) {
       auto workspaces = somas_node->workspace_tensors_;
       for (auto &workspace : workspaces) {
         MS_EXCEPTION_IF_NULL(workspace);
@@ -1363,16 +1363,16 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &target
 
   //  the conflict info of per calc_tensor
   for (const auto &tensor_conflict_info : tensor_conflict_info_list) {
-    if (tensor_conflict_info.tensor_id_ == target_tensor_id ||
-        tensor_conflict_info.src_node_id_ == target_src_node_id) {
+    if (tensor_conflict_info.tensor_id == target_tensor_id ||
+        tensor_conflict_info.src_node_id == target_src_node_id) {
       continue;
     }
 
     if (CheckIsDependency(tensor_conflict_info, target_src_node_id, nodes_dependency, destination_node_list) ||
-        CheckIsDependency(target_info, tensor_conflict_info.src_node_id_, nodes_dependency,
+        CheckIsDependency(target_info, tensor_conflict_info.src_node_id, nodes_dependency,
                           target_destination_node_list)) {
       // calc_tensor and target_tensor have dependencies so they can reuse each other
-      (*tensor_relation)[target_tensor_id].SetBitTrue(tensor_conflict_info.tensor_id_);
+      (*tensor_relation)[target_tensor_id].SetBitTrue(tensor_conflict_info.tensor_id);
     }
   }
 }

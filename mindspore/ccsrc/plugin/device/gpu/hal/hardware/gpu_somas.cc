@@ -58,7 +58,7 @@ void GPUSomas::InitEventInfo(const session::KernelGraph *graph) {
       auto event = common::AnfAlgo::GetNodeAttr<uintptr_t>(kernel, kAttrRecordEvent);
       auto iter = event_map_.find(event);
       if (iter == event_map_.end()) {
-        auto pair = EventPair();
+        auto pair = somas::EventPair();
         pair.send_ = kernel;
         event_map_[event] = pair;
       } else {
@@ -68,7 +68,7 @@ void GPUSomas::InitEventInfo(const session::KernelGraph *graph) {
       auto event = common::AnfAlgo::GetNodeAttr<uintptr_t>(kernel, kAttrWaitEvent);
       auto iter = event_map_.find(event);
       if (iter == event_map_.end()) {
-        auto pair = EventPair();
+        auto pair = somas::EventPair();
         pair.recv_ = kernel;
         event_map_[event] = pair;
       } else {

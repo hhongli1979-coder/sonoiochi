@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
 
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,11 @@
 
 namespace mindspore {
 namespace somas {
+struct EventPair {
+  CNodePtr send_;
+  CNodePtr recv_;
+};
+
 union DestinationUnion {
   size_t id;
   size_t index;
@@ -44,16 +49,16 @@ union DestinationUnion {
 };
 
 struct TensorConflictInfo {
-  size_t tensor_id_;
-  size_t src_node_id_;
+  size_t tensor_id;
+  size_t src_node_id;
   size_t destination_num;
   DestinationUnion l;
   DestinationUnion r;
   TensorConflictInfo(size_t tensor_id, size_t src_node_id)
-      : tensor_id_(tensor_id), src_node_id_(src_node_id), destination_num(0) {}
+      : tensor_id(tensor_id), src_node_id(src_node_id), destination_num(0) {}
 };
 
-enum UnReuseType { kUnReuseAll, kUnReuseInput, kUnReuseOutput, kUnReuseWorkspace };
+enum class UnReuseType { kUnReuseAll, kUnReuseInput, kUnReuseOutput, kUnReuseWorkspace };
 class Somas {
  public:
   // Constructors/Destructors
@@ -219,7 +224,7 @@ class Somas {
   std::vector<vector<size_t>> union_tensors_list_;
   std::vector<vector<size_t>> contiguous_tensors_list_;
 
-  void AddControlTensor(SomasNodePtr from, SomasNodePtr to);
+  void AddControlTensor(const SomasNodePtr& from, const SomasNodePtr& to);
   void AddControlTensorFromExecOrder(const session::KernelGraph *graph);
   void GraphOutputProcess(const session::KernelGraph *graph);
   void UpdateContiguousTensorList();
