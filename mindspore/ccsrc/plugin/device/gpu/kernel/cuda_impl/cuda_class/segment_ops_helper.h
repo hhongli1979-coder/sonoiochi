@@ -130,10 +130,10 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
   }
 
  private:
-      SegmentOpsOptype Segment_ops_op_type_;
-      size_t inner_size_;
-      size_t outer_size_;
-      bool is_null_input_;
+    SegmentOpsOptype Segment_ops_op_type_;
+    size_t inner_size_;
+    size_t outer_size_;
+    bool is_null_input_;
 };
 }  // namespace cukernel
 }  // namespace mindspore
