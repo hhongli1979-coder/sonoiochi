@@ -7675,7 +7675,6 @@ class SegmentProd(Primitive):
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
 
-
 class SegmentMax(Primitive):
     """
     Computes the maximum along segments of a tensor.
@@ -7716,7 +7715,6 @@ class SegmentMax(Primitive):
         """Initialize SegmentMax"""
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
-
 
 class SegmentMin(Primitive):
     """
