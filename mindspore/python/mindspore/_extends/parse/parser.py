@@ -210,13 +210,13 @@ def resolve_symbol(namespace, symbol):
     try:
         resolve_ = namespace[symbol]
 
-        # list and dict is not hashable ,it can not be key for the map, just return the result
+        # The list and dict is not hashable, it can not be key for the map, just return the result
         if isinstance(resolve_, (tuple, list, dict)):
             return resolve_
         if getattr(resolve_, "__hash__") is None:
             return resolve_
 
-        # Raise a proper error if not using Fallback feature.
+        # Raise a proper error if not using JIT Fallback feature.
         if support_fallback_ == '0':
             # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
             if namespace.name == "numpy" and \
