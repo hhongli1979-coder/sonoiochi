@@ -104,7 +104,13 @@ const BaseRef ChangeAxisOfReduceKernel::DefinePattern() const {
 void ChangeAxisOfReduceKernel::NormalizeReduceAttrAxis(const CNodePtr &cnode) {
   std::vector<int64_t> axis;
   auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
-  auto axis_list = kernel::GetReduceAttrAxis(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  std::vector<int64_t> axis_list;
+  if (op_name == kReduceSumOpName) {
+    axis_list = kernel::GetReduceAxisFromInput(cnode);
+  } else {
+    axis_list = kernel::GetReduceAttrAxis(cnode);
+  }
   if (axis_list.empty()) {
     return;
   }
@@ -118,6 +124,15 @@ void ChangeAxisOfReduceKernel::NormalizeReduceAttrAxis(const CNodePtr &cnode) {
   common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis), cnode);
 }
 
+void ChangeAxisOfReduceKernel::SetReduceAxisAttrToInput(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  if (op_name == kReduceSumOpName) {
+    auto axis_list = kernel::GetReduceAttrAxis(cnode);
+    kernel::SetReduceAxisToInput(cnode, axis_list);
+  }
+}
+
 const AnfNodePtr ChangeAxisOfReduceKernel::Process(const FuncGraphPtr &, const AnfNodePtr &node,
                                                    const EquivPtr &) const {
   if (node == nullptr || !node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
@@ -127,6 +142,7 @@ const AnfNodePtr ChangeAxisOfReduceKernel::Process(const FuncGraphPtr &, const A
     return nullptr;
   }
   NormalizeReduceAttrAxis(node->cast<CNodePtr>());
+  SetReduceAxisAttrToInput(node->cast<CNodePtr>());
   auto convert_map = kReduceConvertMap.find(AnfAlgo::GetInputFormat(node, 0));
   if (convert_map == kReduceConvertMap.end()) {
     if (common::AnfAlgo::IsDynamicShape(node)) {
@@ -135,6 +151,7 @@ const AnfNodePtr ChangeAxisOfReduceKernel::Process(const FuncGraphPtr &, const A
     return nullptr;
   }
   convert_map->second(node->cast<CNodePtr>());
+  SetReduceAxisAttrToInput(node->cast<CNodePtr>());
   if (common::AnfAlgo::IsDynamicShape(node)) {
     DynamicAttrUpdate(node);
   }

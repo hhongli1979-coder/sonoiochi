@@ -51,17 +51,16 @@ const BaseRef ReduceSumFission::DefinePattern() const {
 }
 
 CNodePtr AddReduceSumNode(const FuncGraphPtr &func_graph, const CNodePtr &input_node, const bool &keep_dims,
-                          const std::vector<int64_t> &axis, const BaseShapePtr &out_shape) {
+                          const AnfNodePtr axis_node, const BaseShapePtr &out_shape) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(input_node);
   auto input_type = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())),
-                                    input_node};
+  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())), input_node,
+                                    axis_node};
   CNodePtr reduce_sum = NewCNode(inputs, func_graph);
   MS_EXCEPTION_IF_NULL(reduce_sum);
   reduce_sum->set_scope(input_node->scope());
   common::AnfAlgo::SetNodeAttr(kAttrKeepDims, MakeValue(keep_dims), reduce_sum);
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis), reduce_sum);
   common::AnfAlgo::SetOutputTypeAndDetailShape({input_type}, {out_shape}, reduce_sum.get());
   return reduce_sum;
 }
@@ -72,21 +71,14 @@ const AnfNodePtr ReduceSumFission::Process(const FuncGraphPtr &graph, const AnfN
     return nullptr;
   }
   auto cnode = node->cast<CNodePtr>();
+  auto axis_node = cnode->input(kIndex2);
   auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
   auto keep_dims = common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrKeepDims);
   auto out_shape = common::AnfAlgo::GetOutputDetailShape(cnode, 0);
-  std::vector<int64_t> inp_axis;
   auto axis_value = prim->GetAttr(kAttrAxis);
   MS_EXCEPTION_IF_NULL(axis_value);
-  if (!axis_value->isa<ValueSequence>()) {
-    int64_t axis = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrAxis);
-    inp_axis.emplace_back(axis);
-  } else {
-    auto axis = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrAxis);
-    inp_axis = axis;
-  }
   auto cast_to_node = AddCastNode(graph, kNumberTypeFloat32, cnode, true);
-  auto reduce_sum_node = AddReduceSumNode(graph, cast_to_node, keep_dims, inp_axis, out_shape);
+  auto reduce_sum_node = AddReduceSumNode(graph, cast_to_node, keep_dims, axis_node, out_shape);
   auto out_node = AddCastNode(graph, kNumberTypeBool, reduce_sum_node, false);
   return out_node;
 }

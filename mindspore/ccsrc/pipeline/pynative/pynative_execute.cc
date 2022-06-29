@@ -694,6 +694,10 @@ bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, opt::ConstInp
       need_convert_input_to_attr = false;
     }
   }
+  if (device_target == kAscendDevice && op_run_info->op_name == kReduceSumOpName) {
+    // TBE reduce sum operator has two input, no need to convert the second input to axis attr.
+    need_convert_input_to_attr = false;
+  }
   return need_convert_input_to_attr;
 }
 
