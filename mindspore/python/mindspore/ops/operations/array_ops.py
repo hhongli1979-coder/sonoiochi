@@ -7634,210 +7634,158 @@ class IndexFill(Primitive):
         self.init_prim_io_names(inputs=['x', 'dim', 'index', 'value'], outputs=['y'])
 
 
-class SegmentProd(Primitive):
-    """
-    Computes the product along segments of a tensor.
-
-    Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values.
-        Its size should be equal to size of first dimension of data.
-        
-    Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
-
-    Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype:
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_prod = ops.SegmentProd()
-        >>> out = segment_prod(x, segment_ids)
-        >>> print(out)
-        [[1.  1.  1.]
-         [0.  1.  2.]
-         [3. 12. 21.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SegmentProd"""
-        self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
-
 class SegmentMax(Primitive):
-    """
+    r"""
     Computes the maximum along segments of a tensor.
 
+    Computes a tensor such that :math:`output_i=max_j(data_j)` where max is over :math:`j` such that
+    :math:`segment\_ids[j] == i`. If the max is empty for a given segment ID :math:`i`, :math:`output[i] = 0`.
+
     Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values.
-        Its size should be equal to size of first dimension of data.
+        - **input_x** (Tensor) - The input tensor whose dtype is real number and whose rank is not less than 1.
+        - **segment_ids** (Tensor) - A 1-D tensor whose dtype is int32 or int64. The size of tensor must be equal to
+          the first dimension of the shape of `input_x`. Values must be sorted in ascending order and need not cover
+          all values in the full range of valid values, but must be positive intege. Only constant values is allowed.
 
     Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
+        Tensor, whose dtype and the dimension of the shape is the same as `input_x`. The first dimension of the shape
+        is equal to the value of the last element of `segment_ids` plus one, and the other dimensions are the same as
+        those of `input_x`.
 
     Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `segment_ids` is not a Tensor.
+        TypeError: If the dtype of `input_x` is invalid.
+        TypeError: If the dtype of `segment_ids` is invalid.
+        ValueError: If the rank of `input_x` is less than 1.
+        ValueError: If the rank of `segment_ids` is not equal to 1.
+        ValueError: If the size of `segment_ids` is not equal to the first dimension of the shape of `input_x`.
+        ValueError: If the values of `segment_ids` are negative.
+        ValueError: If the values of `segment_ids` are not sorted in ascending order.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_max = ops.SegmentMax()
-        >>> out = segment_max(x, segment_ids)
-        >>> print(out)
-        [[0. 0. 0.]
-         [0. 1. 2.]
-         [3. 6. 7.]]
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float64)
+        >>> segment_ids = Tensor([0, 0, 2], mstype.int64)
+        >>> op = ops.SegmentMax()
+        >>> output = op(x, segment_ids)
+        >>> print(output)
+        [[4. 5. 6.]
+         [0. 0. 0.]
+         [7. 8. 9.]]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize SegmentMax"""
         self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
+        self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
+
 
 class SegmentMin(Primitive):
-    """
+    r"""
     Computes the minimum along segments of a tensor.
 
+    Computes a tensor such that :math:`output_i=min_j(data_j)` where :math:`min` is over :math:`j` such that
+    :math:`segment\_ids[j] == i`. If the min is empty for a given segment ID :math:`i`, :math:`output[i] = 0`.
+
     Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values.
-        Its size should be equal to size of first dimension of data.
+        - **input_x** (Tensor) - The input tensor whose dtype is real number and whose rank is not less than 1.
+        - **segment_ids** (Tensor) - A 1-D tensor whose dtype is int32 or int64. The size of tensor must be equal to
+          the first dimension of the shape of `input_x`. Values must be sorted in ascending order and need not cover
+          all values in the full range of valid values, but must be positive intege. Only constant values is allowed.
 
     Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
+        Tensor, whose dtype and the dimension of the shape is the same as `input_x`. The first dimension of the shape
+        is equal to the value of the last element of `segment_ids` plus one, and the other dimensions are the same as
+        those of `input_x`.
 
     Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `segment_ids` is not a Tensor.
+        TypeError: If the dtype of `input_x` is invalid.
+        TypeError: If the dtype of `segment_ids` is invalid.
+        ValueError: If the rank of `input_x` is less than 1.
+        ValueError: If the rank of `segment_ids` is not equal to 1.
+        ValueError: If the size of `segment_ids` is not equal to the first dimension of the shape of `input_x`.
+        ValueError: If the values of `segment_ids` are negative.
+        ValueError: If the values of `segment_ids` are not sorted in ascending order.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_min = ops.SegmentMin()
-        >>> out = segment_min(x, segment_ids)
-        >>> print(out)
-        [[0. 0. 0.]
-         [0. 1. 2.]
-         [1. 2. 3.]]
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float64)
+        >>> segment_ids = Tensor([0, 0, 2], mstype.int64)
+        >>> op = ops.SegmentMin()
+        >>> output = op(x, segment_ids)
+        >>> print(output)
+        [[1. 2. 3.]
+         [0. 0. 0.]
+         [7. 8. 9.]]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize SegmentMin"""
         self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
+        self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
 
-class SegmentMean(Primitive):
-    """
-    Computes the mean along segments of a tensor.
-
-    Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values.
-        Its size should be equal to size of first dimension of data.
-
-    Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
-
-    Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_mean = ops.SegmentMean()
-        >>> out = segment_mean(x, segment_ids)
-        >>> print(out)
-        [[0. 0. 0.]
-         [0. 1. 2.]
-         [2. 4. 5.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SegmentMean"""
-        self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
 
 class SegmentSum(Primitive):
-    """
+    r"""
     Computes the sum along segments of a tensor.
 
+    Computes a tensor such that :math:`output_i = \sum_j data_j` where sum is over :math:`j` such that
+    :math:`segment\_ids[j] == i`. If the sum is empty for a given segment ID :math:`i`, :math:`output[i] = 0`.
+
+    .. warning::
+        If the dtype of `input_x` is complex number, the gradient can not be calculated.
+
     Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **segment_ids** (Tensor) - A 1-D Tensor with sorted values.
-        Its size should be equal to size of first dimension of data.
+        - **input_x** (Tensor) - The input tensor whose dtype is real number or complex number and whose rank is not
+          less than 1.
+        - **segment_ids** (Tensor) - A 1-D tensor whose dtype is int32 or int64. The size of tensor must be equal to
+          the first dimension of the shape of `input_x`. Values must be sorted in ascending order and need not cover
+          all values in the full range of valid values, but must be positive intege. Only constant values is allowed.
 
     Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
+        Tensor, whose dtype and the dimension of the shape is the same as `input_x`. The first dimension of the shape
+        is equal to the value of the last element of `segment_ids` plus one, and the other dimensions are the same as
+        those of `input_x`.
 
     Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: 
-                   float32, float64, int32, uint8, int16, int8, int64, bfloat16, uint16, half, uint32, uint64.
-        TypeError: If the dtype `segment_ids` are not one of the following dtype: int32, int64.
-        ValueError: If the shape of `x` or `segment_ids` don't meet the parameter description.
-        RuntimeError: If the value of `segment_ids` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `segment_ids` is not a Tensor.
+        TypeError: If the dtype of `input_x` is invalid.
+        TypeError: If the dtype of `segment_ids` is invalid.
+        ValueError: If the rank of `input_x` is less than 1.
+        ValueError: If the rank of `segment_ids` is not equal to 1.
+        ValueError: If the size of `segment_ids` is not equal to the first dimension of the shape of `input_x`.
+        ValueError: If the values of `segment_ids` are negative.
+        ValueError: If the values of `segment_ids` are not sorted in ascending order.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
-        >>> segment_ids = Tensor([1, 2, 2], dtype=mindspore.int32)
-        >>> segment_sum = ops.SegmentSum()
-        >>> out = segment_sum(x, segment_ids)
-        >>> print(out)
-        [[0.  0.  0.]
-         [0.  1.  2.]
-         [4.  8. 10.]]
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float64)
+        >>> segment_ids = Tensor([0, 0, 2], mstype.int64)
+        >>> op = ops.SegmentSum()
+        >>> output = op(x, segment_ids)
+        >>> print(output)
+        [[5. 7. 9.]
+         [0. 0. 0.]
+         [7. 8. 9.]]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize SegmentSum"""
         self.add_prim_attr("max_length", 1000000)
-        self.init_prim_io_names(inputs=['x', 'segment_ids'], outputs=['y'])
+        self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
 
 
 class LeftShift(Primitive):
@@ -7955,4 +7903,111 @@ class FillDiagonal(Primitive):
         self.fill_value = fill_value
         validator.check_value_type('wrap', wrap, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['y'])
-        
+
+
+class SegmentProd(Primitive):
+    r"""
+    Computes the product along segments of a tensor.
+
+    Computes a tensor such that :math:`output_i = \prod_j data_j` where product is over :math:`j` such that
+    :math:`segment\_ids[j] == i`. If the product is empty for a given segment ID :math:`i`, :math:`output[i] = 1`.
+
+    .. warning::
+        If the dtype of `input_x` is complex number, the gradient can not be calculated.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor whose dtype is real number or complex number and whose rank is not
+          less than 1.
+        - **segment_ids** (Tensor) - A 1-D tensor whose dtype is int32 or int64. The size of tensor must be equal to
+          the first dimension of the shape of `input_x`. Values must be sorted in ascending order and need not cover
+          all values in the full range of valid values, but must be positive intege. Only constant values is allowed.
+
+    Outputs:
+        Tensor, whose dtype and the dimension of the shape is the same as `input_x`. The first dimension of the shape
+        is equal to the value of the last element of `segment_ids` plus one, and the other dimensions are the same as
+        those of `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `segment_ids` is not a Tensor.
+        TypeError: If the dtype of `input_x` is invalid.
+        TypeError: If the dtype of `segment_ids` is invalid.
+        ValueError: If the rank of `input_x` is less than 1.
+        ValueError: If the rank of `segment_ids` is not equal to 1.
+        ValueError: If the size of `segment_ids` is not equal to the first dimension of the shape of `input_x`.
+        ValueError: If the values of `segment_ids` are negative.
+        ValueError: If the values of `segment_ids` are not sorted in ascending order.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float64)
+        >>> segment_ids = Tensor([0, 0, 2], mstype.int64)
+        >>> op = ops.SegmentProd()
+        >>> output = op(x, segment_ids)
+        >>> print(output)
+        [[5. 7. 9.]
+         [0. 0. 0.]
+         [7. 8. 9.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SegmentProd"""
+        self.add_prim_attr("max_length", 1000000)
+        self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
+
+
+class SegmentMean(Primitive):
+    r"""
+    Computes the mean along segments of a tensor.
+
+    Computes a tensor such that :math:`output_i = \ frac {\ sum_j data_j} {N}` where mean is over :math:`j` such that
+    :math:`segment\_ids[j] == i`. If the mean is empty for a given segment ID :math:`i`, :math:`output[i] = 0`.
+
+    .. warning::
+        If the dtype of `input_x` is complex number, the gradient can not be calculated.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor whose dtype is real number or complex number and whose rank is not
+          less than 1.
+        - **segment_ids** (Tensor) - A 1-D tensor whose dtype is int32 or int64. The size of tensor must be equal to
+          the first dimension of the shape of `input_x`. Values must be sorted in ascending order and need not cover
+          all values in the full range of valid values, but must be positive intege. Only constant values is allowed.
+
+    Outputs:
+        Tensor, whose dtype and the dimension of the shape is the same as `input_x`. The first dimension of the shape
+        is equal to the value of the last element of `segment_ids` plus one, and the other dimensions are the same as
+        those of `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `segment_ids` is not a Tensor.
+        TypeError: If the dtype of `input_x` is invalid.
+        TypeError: If the dtype of `segment_ids` is invalid.
+        ValueError: If the rank of `input_x` is less than 1.
+        ValueError: If the rank of `segment_ids` is not equal to 1.
+        ValueError: If the size of `segment_ids` is not equal to the first dimension of the shape of `input_x`.
+        ValueError: If the values of `segment_ids` are negative.
+        ValueError: If the values of `segment_ids` are not sorted in ascending order.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float64)
+        >>> segment_ids = Tensor([0, 0, 2], mstype.int64)
+        >>> op = ops.SegmentMean()
+        >>> output = op(x, segment_ids)
+        >>> print(output)
+        [[5. 7. 9.]
+         [0. 0. 0.]
+         [7. 8. 9.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SegmentMean"""
+        self.add_prim_attr("max_length", 1000000)
+        self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
