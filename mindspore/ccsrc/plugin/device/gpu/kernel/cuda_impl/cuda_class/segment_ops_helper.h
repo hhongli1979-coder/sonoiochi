@@ -80,7 +80,8 @@ class SegmentOpsHelperGpuKernel : public GpuKernelHelperBase {
     size_t segment_id_num = static_cast<size_t>(input_shapes[1][0]);
     if (segment_id_num != outer_size_) {
       MS_LOG(ERROR) << "For 'SegmentOps', the length of segment_id must be equal to input_shape[0],"
-                    " but got the length of segment_id : "<< segment_id_num << ", and input_shape[0] " << outer_size_;
+                    " but got the length of segment_id : "
+                    << segment_id_num << ", and input_shape[0] " << outer_size_;
       return -1;
     }
     input_size_list_[0] *= sizeof(T);
