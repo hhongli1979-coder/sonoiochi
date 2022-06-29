@@ -74,8 +74,8 @@ __global__ void CalSegmentPos(const IndexType *segment_ids_ptr, size_t *segment_
     IndexType end_pos = (pos != segment_size) ? segment_ids_ptr[pos] : segment_size;
     const IndexType max_size = static_cast<IndexType>(segment_size);
     const IndexType min_size = IndexType(0);
-    begin_pos = std::max(min_size, std::min(max_size, begin_pos));
-    end_pos = std::max(min_size, std::min(max_size, end_pos));
+    begin_pos = max(min_size, min(max_size, begin_pos));
+    end_pos = max(min_size, min(max_size, end_pos));
     for (IndexType j = begin_pos; j <= end_pos; ++j) {
       segment_pos_ptr[j] = pos;
     }
