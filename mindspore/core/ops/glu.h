@@ -23,15 +23,17 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameGLU = "GLU";
-class MIND_API GLU : public BaseOperator {
+constexpr auto kNameGlu = "Glu";
+class MIND_API Glu : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(GLU);
-  GLU() : BaseOperator(kNameGLU) { InitIOName({"x"}, {"output"}); }
+  MIND_API_BASE_MEMBER(Glu);
+  Glu() : BaseOperator(kNameGlu) { InitIOName({"x"}, {"output"}); }
+  //~Glu() = default;
   void Init(int64_t axis);
   void set_axis(int64_t axis);
   int64_t get_axis() const;
 };
+abstract::AbstractBasePtr GluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_GLU_H_
