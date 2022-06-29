@@ -94,6 +94,7 @@ constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kReLUV3 = "ReLUV3";
 constexpr auto kNonZero = "NonZero";
+constexpr auto kFillsV2 = "FillsV2";
 constexpr auto kMaxPoolV1 = "MaxPoolV1";
 constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
 constexpr auto kAvgPoolV1 = "AvgPoolV1";
@@ -127,6 +128,7 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kUnstack, "Unpack"},
   {kGather, "GatherV2"},
   {kSampleDistortedBoundingBoxV2, "SampleDistortedBoundingBoxExt2"},
+  {kFillsV2, "Fills"},
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
