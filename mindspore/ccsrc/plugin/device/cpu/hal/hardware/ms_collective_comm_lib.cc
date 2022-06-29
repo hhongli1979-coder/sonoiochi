@@ -166,7 +166,7 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
 
   bool success = false;
   const size_t interval = 3;
-  size_t retry = 20;
+  size_t retry = 200;
   while (!success && --retry > 0) {
     auto unique_id = cgn_->GetMetadata(group_info_key);
     if (unique_id.length() > 0) {
