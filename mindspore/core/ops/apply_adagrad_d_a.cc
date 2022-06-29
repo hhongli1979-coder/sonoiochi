@@ -55,14 +55,14 @@ abstract::TupleShapePtr ApplyAdagradDAInferShape(const PrimitivePtr &primitive,
   auto l1_shape_rank = SizeToLong(l1_shape.size());
   auto l2_shape_rank = SizeToLong(l2_shape.size());
   auto global_step_shape_rank = SizeToLong(global_step_shape.size());
-  if (batch_rank != 0) {
-    (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape_rank, kEqual, batch_rank, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("l1_shape size", l1_shape_rank, kEqual, batch_rank, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape_rank, kEqual, batch_rank, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("global_step_shape size", global_step_shape_rank, kEqual, batch_rank,
-                                            prim_name);
-  } else {
-    (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape_rank, kLessEqual, 1, prim_name);
+  //if (batch_rank != 0) {
+  (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape_rank, kEqual, batch_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("l1_shape size", l1_shape_rank, kEqual, batch_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape_rank, kEqual, batch_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("global_step_shape size", global_step_shape_rank, kEqual, batch_rank,
+                                          prim_name);
+  //} else {
+    /*(void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape_rank, kLessEqual, 1, prim_name);
     if (lr_shape.size() == 1) {
       (void)CheckAndConvertUtils::CheckInteger("lr_shape[0] size", lr_shape[0], kEqual, 1, prim_name);
     }
@@ -78,8 +78,8 @@ abstract::TupleShapePtr ApplyAdagradDAInferShape(const PrimitivePtr &primitive,
                                              prim_name);
     if (global_step_shape_rank == 1) {
       (void)CheckAndConvertUtils::CheckInteger("global_step_shape[0] size", global_step_shape[0], kEqual, 1, prim_name);
-    }
-  }
+    }*/
+  //}
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{var_shape, gradient_accumulator_shape, gradient_squared_accumulator_shape});
 }

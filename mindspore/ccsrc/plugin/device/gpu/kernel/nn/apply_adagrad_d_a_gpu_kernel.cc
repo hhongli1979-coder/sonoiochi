@@ -201,11 +201,18 @@ void ApplyAdagradDAGpuKernelMod::CheckDType(const std::vector<KernelTensorPtr> &
     output_types[i] = outputs[i]->GetDtype();
   }
 
-  for (size_t i = 1; i < kGlobalStepIndex; ++i) {
+  for (size_t i = 1; i < kLRIndex; ++i) {
     if (input_types[i] != input_types[0]) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the type of '" << InputNames[i]
                         << "' and 'var' should be the same, but got type of '" << InputNames[i]
                         << "':" << input_types[i] << " and type of 'var': " << input_types[0];
+    }
+  }
+
+  for (size_t i = kLRIndex; i < kL2Index; ++i) {
+    if (input_types[i] != kNumberTypeFloat16 && input_types[i] != kNumberTypeFloat32) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "',  the type of '" << InputNames[i] 
+                      << "' should be float16 or float32, but got " << input_types[0] << " .";
     }
   }
 

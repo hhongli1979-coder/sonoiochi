@@ -835,7 +835,8 @@ def get_apply_adagrad_da_vmap_rule(prim, axis_size):
     else:
         batch_rank = 1
 
-    batch_prim = P.ApplyAdagradDA()
+    attr = prim.init_attrs
+    batch_prim = P.ApplyAdagradDA(**attr)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
     prim_name = prim.name
 

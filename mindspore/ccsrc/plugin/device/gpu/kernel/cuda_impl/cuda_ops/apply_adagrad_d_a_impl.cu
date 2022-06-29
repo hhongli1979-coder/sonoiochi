@@ -71,17 +71,18 @@ __global__ void ApplyAdagradDAKernel(const size_t batch_size, const size_t size,
     output_accum[pos] = accum[pos] + grad[pos];
     output_squared_accum[pos] = squared_accum[pos] + grad[pos] * grad[pos];
     T tmp_val;
-    if (lr[0] > zero) {
-    T tmp_accum = AbsFunc(output_accum[pos]) - l1[batch] * static_cast<T>(static_cast<double>(global_step[batch]));
-    tmp_val = Sign(output_accum[pos]) * MaxFunc(tmp_accum, zero);
+    if (static_cast<T>(lr[batch]) > zero) {
+      T tmp_accum = AbsFunc(output_accum[pos]) - static_cast<T>(l1[batch]) *
+                    static_cast<T>(static_cast<double>(global_step[batch]));
+      tmp_val = Sign(output_accum[pos]) * MaxFunc(tmp_accum, zero);
     } else {
-    tmp_val = output_accum[pos];
+      tmp_val = output_accum[pos];
     }
-    auto x_value = minus_one * lr[batch] * tmp_val;
-    auto y_value = l2[batch] * static_cast<T>(static_cast<double>(global_step[batch])) * lr[batch] +
-    SqrtFunc(output_squared_accum[pos]);
+    auto x_value = minus_one * static_cast<T>(lr[batch]) * tmp_val;
+    auto y_value = static_cast<T>(l2[batch]) * static_cast<T>(static_cast<double>(global_step[batch])) *
+                   static_cast<T>(lr[batch]) + SqrtFunc(output_squared_accum[pos]);
     output_var[pos] = x_value / y_value;
-    }
+  }
 /*
   for (size_t b = 0; b < batch_size; b++) {
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += gridDim.x * blockDim.x) {
