@@ -189,6 +189,51 @@ def avg_pool2d(x, kernel_size=1, strides=1, pad_mode='valid', data_format='NCHW'
     return _avg_pool(x)
 
 
+def adaptive_max_pool3d(x, output_size, return_indices=False):
+    r"""
+    Applies a 3D adaptive max pooling over an input signal composed of several input planes.
+
+    The output is of size D x H x W, for any input size.
+    The number of output features is equal to the number of input planes.
+
+    Args:
+        x (Tensor): It is a 4D or 5D Tensor with int8, int16, int32, int64, uint8, uint16, uint32,
+            uint64, float16, float32 or float64 data type.
+        output_size (Union[int, tuple]): The target output size is D x H x W.
+            ouput_size can be a tuple, or a single D for D x D x D. D, H and W can be int or None
+            which means the output size is the same as that of the input.
+        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
+            Default: False.
+
+    Returns:
+        - **y** (Tensor) - A tensor, with the same number of dims and data type as the `x`.
+        - **argmax** (Tensor) - The indices along with the outputs, which is a tensor, with the same shape as the
+          `y` and int32 data type. It will output only when `return_indices` is True.
+
+    Raises:
+        TypeError: If `x` is not a tensor.
+        ValueError: If the dimensions number of `x` is not 4 or 5.
+        ValueError: If the shape of `output_size` is not (3,).
+        TypeError: If dtype of `x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64,
+                   float16, float32 or float64.
+
+    Supported Platforms:
+        ``GPU``
+    
+    Examples:
+        >>> x = Tensor(np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32))
+        >>> output_size = (1, 1, 2)
+        >>> output = ops.adaptive_max_pool3d(x, output_size, True)
+        >>> print(output[0].asnumpy())
+        [[[[33. 35.]]]]
+        >>> print(output[1].asnumpy())
+        [[[[33 35]]]]
+    """
+    out = P.AdaptiveMaxPool3d()(x, output_size)
+    output = out if return_indices else out[0]
+    return output
+
+
 def celu(x, alpha=1.0):
     r"""
     Computes celu (Continuously differentiable exponential linear units) of input tensors element-wise.
@@ -1466,6 +1511,7 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
 
 __all__ = [
     'adaptive_avg_pool2d',
+    'adaptive_max_pool3d',
     'avg_pool2d',
     'kl_div',
     'celu',
