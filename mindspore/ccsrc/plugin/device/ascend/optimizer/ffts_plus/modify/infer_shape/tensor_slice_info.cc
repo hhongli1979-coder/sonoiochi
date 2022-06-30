@@ -125,5 +125,28 @@ bool TensorSliceInfo::CutShapeAndRangeWithOneNode(size_t cut_value, size_t axis)
 size_t TensorSliceInfo::GetCutNum() {
   return std::accumulate(cut_list_.begin(), cut_list_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
 }
+
+std::vector<size_t> TensorSliceInfo::GetShapeBySliceIdx(size_t slice_idx) {
+  size_t slice_size = shapes_.size();
+  if (slice_idx < slice_size) {
+    return shapes_[slice_idx];
+  } else if (slice_size == 1) {
+    return shapes_[0];
+  } else {
+    MS_LOG(EXCEPTION) << "Shape has slice size " << slice_size << ", but got slice idx " << slice_idx << ".";
+  }
+}
+
+std::vector<size_t> TensorSliceInfo::GetShapeRangeStartBySliceIdx(size_t slice_idx) {
+  size_t slice_size = shape_range_start_.size();
+  if (slice_idx < slice_size) {
+    return shape_range_start_[slice_idx];
+  } else if (slice_size == 1) {
+    return shape_range_start_[0];
+  } else {
+    MS_LOG(EXCEPTION) << "Shape range start has slice size " << slice_size << ", but got slice idx " << slice_idx
+                      << ".";
+  }
+}
 }  // namespace opt
 }  // namespace mindspore

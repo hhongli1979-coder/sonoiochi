@@ -25,6 +25,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/shape_transform.h"
 
 namespace mindspore {
 namespace opt {
@@ -132,8 +133,21 @@ void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNode
   // set abstract
   std::vector<TypeId> output_types(slice_num, common::AnfAlgo::GetOutputInferDataType(orig_node, output_idx));
   std::vector<std::vector<size_t>> output_shapes;
+  auto ori_outshape = common::AnfAlgo::GetOutputInferShape(orig_node, output_idx);
+  auto format = AnfAlgo::GetOutputFormat(orig_node, output_idx);
   for (size_t slice_idx = 0; slice_idx < slice_num; ++slice_idx) {
-    output_shapes.push_back(tensor_slice_info->GetShapeBySliceIdx(slice_idx));
+    auto device_shape = tensor_slice_info->GetShapeBySliceIdx(slice_idx);
+    // TODO(ycj): Use int64_t after merge master
+    std::vector<int64_t> devshape_signed;
+    std::transform(device_shape.begin(), device_shape.end(), std::back_inserter(devshape_signed), SizeToLong);
+    std::vector<int64_t> ori_outshape_signed;
+    std::transform(ori_outshape.begin(), ori_outshape.end(), std::back_inserter(ori_outshape_signed), SizeToLong);
+    auto shape_transform = ShapeTransform{format, kOpFormat_NCHW, devshape_signed, ori_outshape_signed};
+    TuneShapeTransform::GetInstance().Progress(&shape_transform);
+    std::vector<size_t> outshape_unsigned;
+    std::transform(shape_transform.dst_shape.begin(), shape_transform.dst_shape.end(),
+                   std::back_inserter(outshape_unsigned), LongToSize);
+    output_shapes.push_back(outshape_unsigned);
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(output_types, output_shapes, phony_split.get());
   common::AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), phony_split);

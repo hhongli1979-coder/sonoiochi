@@ -28,6 +28,7 @@
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/phony_node.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/shape_transform.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/checker/checker.h"
 #include "plugin/device/ascend/kernel/tbe/slice_util/op_slice_util.h"
 
@@ -177,8 +178,13 @@ bool GraphModify::GetInputSliceNodes(const CNodePtr &node, const KernelGraphPtr 
         (void)input_slice_nodes->emplace_back(slice_num, innode_slice_nodes[0]);
       } else if (cut_num == slice_num) {
         // TODO(lqk/ycj): Insert offset
+        FFTSNodeInfo node_info;
+        uint32_t scope_id = 0;
+        if (knowledge_lib_->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
+          scope_id = node_info.scope_id;
+        }
         auto get_item_list = CreatePhonySplitWithGetItemList(real_input, innode_slice_nodes[0], graph,
-                                                             input_tensor_slice, slice_num, slice_info->scope_id());
+                                                             input_tensor_slice, slice_num, scope_id);
         (void)input_slice_nodes->push_back(get_item_list);
       } else {
         MS_LOG(EXCEPTION) << "For node[" << node->fullname_with_scope() << "], the cut num [" << cut_num
@@ -220,7 +226,24 @@ void GraphModify::SetAbstractAndScopeForSliceNode(const CNodePtr &orig_node, con
   std::vector<std::vector<size_t>> shapes;
   for (size_t i = 0; i < output_num; ++i) {
     types.push_back(common::AnfAlgo::GetOutputInferDataType(orig_node, i));
-    shapes.push_back(slice_info->GetOutputShape(i, slice_idx));
+    auto tensor_slice_info = slice_info->GetOutputTensorSlice(i);
+    std::vector<size_t> output_shape = common::AnfAlgo::GetOutputInferShape(orig_node, i);
+    if (tensor_slice_info->GetCutNum() != 1) {
+      auto device_shape = slice_info->GetOutputShape(i, slice_idx);
+      // TODO(ycj): Use int64_t after merge master
+      std::vector<int64_t> devshape_signed;
+      std::transform(device_shape.begin(), device_shape.end(), std::back_inserter(devshape_signed), SizeToLong);
+      std::vector<int64_t> ori_outshape_signed;
+      std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(ori_outshape_signed), SizeToLong);
+      auto format = AnfAlgo::GetOutputFormat(orig_node, i);
+      auto shape_transform = ShapeTransform{format, kOpFormat_NCHW, devshape_signed, ori_outshape_signed};
+      TuneShapeTransform::GetInstance().Progress(&shape_transform);
+      std::vector<size_t> outshape_unsigned;
+      std::transform(shape_transform.dst_shape.begin(), shape_transform.dst_shape.end(),
+                     std::back_inserter(outshape_unsigned), LongToSize);
+      output_shape = outshape_unsigned;
+    }
+    shapes.push_back(output_shape);
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, slice_node.get());
 }
@@ -331,6 +354,7 @@ void GraphModify::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const st
       // set ThreadSliceInfo and ThreadScopeId attr
       SetThreadSliceInfoToNode(slice_nodes[slice_idx], thread_slice_info);
       common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(node_info.scope_id), slice_nodes[slice_idx]);
+      slice_info->set_scope_id(node_info.scope_id);
       MS_LOG(INFO) << "Set thread slice info for node[" << slice_nodes[slice_idx]->fullname_with_scope()
                    << "] with value: " << ThreadSliceInfoDebugString(thread_slice_info);
     }

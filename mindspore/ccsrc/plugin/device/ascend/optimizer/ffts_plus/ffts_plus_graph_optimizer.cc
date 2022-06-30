@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/optimizer/ffts_plus/ffts_plus_graph_optimizer.h"
 #include <vector>
 #include "include/common/thread_pool.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/cut_utils.h"
@@ -139,6 +140,10 @@ void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
   }
   FFTSPlusGraphModify(graph, ffts_knowledge_libs_[graph->graph_id()], ffts_valid_cut_plans_[graph->graph_id()]);
 
+#ifdef ENABLE_DUMP_IR
+  DumpIR("hwopt_d_ffts_after_modify_graph_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+#endif
+
   MS_LOG(INFO) << "[FFTSPlus] End split node for graph " << graph->graph_id() << ".";
 }
 
@@ -151,6 +156,10 @@ void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {
     auto ffts_node_modify = std::make_shared<FFTSNodeModify>(scope_id, scope_nodes);
     ffts_node_modify->BuildAndReplaceWithFFTSNode(graph);
   }
+
+#ifdef ENABLE_DUMP_IR
+  DumpIR("hwopt_d_ffts_after_genarate_fftsop_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+#endif
 
   MS_LOG(INFO) << "[FFTSPlus] End create ffts node for graph " << graph->graph_id() << ".";
 }

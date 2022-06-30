@@ -48,6 +48,24 @@ void NodeSliceInfo::Init(const CNodePtr &node) {
   auto input_num = common::AnfAlgo::GetInputTensorNum(node);
   input_tensor_slices_.clear();
   for (size_t i = 0; i < input_num; ++i) {
+    auto shape = AnfAlgo::GetInputDeviceShape(node, i);
+    input_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(i, shape));
+  }
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
+  output_tensor_slices_.clear();
+  for (size_t i = 0; i < output_num; ++i) {
+    auto shape = AnfAlgo::GetOutputDeviceShape(node, i);
+    output_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(i, shape));
+  }
+}
+
+void NodeSliceInfo::InitStub(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  node_ = node;
+
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  input_tensor_slices_.clear();
+  for (size_t i = 0; i < input_num; ++i) {
     auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, i);
     input_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(i, shape));
   }
