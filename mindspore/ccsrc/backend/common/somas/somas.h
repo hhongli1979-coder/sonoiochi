@@ -214,12 +214,10 @@ class Somas {
   std::vector<SomasTensorPtr> control_tensors_list_;
   std::vector<SomasTensorPtr> tensors_list_;
   std::vector<SomasNodePtr> nodes_list_;
-  std::vector<SomasStreamPtr> streams_list_;
 
+  mindspore::HashMap<size_t, SomasStreamPtr> streams_map_;
   mindspore::HashMap<void *, vector<SomasParameterPtr>> parameters_map_;
-  mindspore::HashMap<size_t, SomasTensorPtr> tensors_map_;
   mindspore::HashMap<void *, std::vector<SomasNodePtr>> nodes_map_;
-  mindspore::HashMap<size_t, SomasNodePtr> nodes_id_map_;
 
   std::vector<vector<size_t>> union_tensors_list_;
   std::vector<vector<size_t>> contiguous_tensors_list_;
