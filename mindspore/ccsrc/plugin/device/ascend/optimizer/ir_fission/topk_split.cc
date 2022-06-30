@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/topk_split.h"
+
 #include <string>
 #include <vector>
 #include <memory>
@@ -27,6 +28,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
+#include "plugin/device/ascend/optimizer/optimizer_factory.h"
 
 namespace mindspore::opt {
 namespace {
@@ -111,7 +113,7 @@ bool CheckOutputShape(const AnfNodePtr &node) {
     return false;
   }
   auto last_dim = shape[shape.size() - 1];
-  const size_t kMaxFloat16 = 65500;
+  const int64_t kMaxFloat16 = 65500;
   if (last_dim > kMaxFloat16) {
     MS_LOG(INFO) << "The last dim is more than " << kMaxFloat16 << ", switch to aicpu ops.";
     return false;
@@ -206,4 +208,6 @@ const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNod
 
   return new_cnode;
 }
+
+MS_PASS_FACTORY_REG(PatternProcessPass, topk_split_fission, TopKSplit, kIRFusionFisionPass);
 }  // namespace mindspore::opt

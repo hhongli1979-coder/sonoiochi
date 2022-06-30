@@ -123,7 +123,7 @@ AnfNodePtr CreateLambApplyOptimizerAssignNode(const FuncGraphPtr &graph, const s
     ori_inputs[kWeightDecayIndex]};
 
   if (is_exist_umonad_node) {
-    new_node_inputs.emplace_back(update_state_node);
+    (void)new_node_inputs.emplace_back(update_state_node);
   }
 
   auto new_node = NewCNode(new_node_inputs, graph);
@@ -163,7 +163,7 @@ AnfNodePtr CreateLayerNormNode(const FuncGraphPtr &graph, const AnfNodePtr &inpu
   square_sum_node->set_abstract(input_node->abstract());
 
   auto types = {common::AnfAlgo::GetOutputInferDataType(input_node, 0)};
-  std::vector<size_t> shape = {1};
+  ShapeVector shape = {1};
   common::AnfAlgo::SetOutputInferTypeAndShape(types, {shape}, square_sum_node.get());
 
   // Calc sqrt of the sum of square
@@ -186,7 +186,7 @@ AnfNodePtr CreateLambApplyWeightAssignNode(const FuncGraphPtr &graph, const AnfN
     NewValueNode(std::make_shared<Primitive>(prim::kLambApplyWeightAssign->name())), w_norm, g_norm, lr, update, param};
 
   if (is_exist_umonad_node) {
-    new_node_inputs.emplace_back(update_state_node);
+    (void)new_node_inputs.emplace_back(update_state_node);
   }
 
   return CreateNodeBase(graph, new_node_inputs, param);

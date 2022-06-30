@@ -30,6 +30,7 @@
 #include "pybind_api/pybind_patch.h"
 #include "pybind11/pybind11.h"
 #include "ir/param_info.h"
+#include "pipeline/jit/action.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
@@ -44,6 +45,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "runtime/device/context_extends.h"
+#include "utils/ms_context.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
@@ -79,6 +81,7 @@
 #include "fl/server/server.h"
 #include "fl/worker/fl_worker.h"
 #include "distributed/cluster/cluster_context.h"
+#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
 
 #ifdef ENABLE_D
@@ -768,7 +771,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
       return ServerPipeline(resource);
     }
     if (ps::PSContext::instance()->is_server()) {
-      resource->SetResult(kBackend, compile::CreateBackend());
+      resource->SetBackendAsync([]() { return compile::CreateBackend(); });
       return PServerPipeline(resource);
     }
     if (ps::PSContext::instance()->is_scheduler()) {
@@ -777,8 +780,8 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
   }
 #endif
 
+  compile::SetMindRTEnable();
   if (use_vm && backend != "ge" && !is_air) {
-    compile::SetMindRTEnable();
     if (IsPhaseLoadFromMindIR(phase)) {
       return MindIRPipeline();
     }
@@ -834,13 +837,15 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(actions, phase));
 
   if (pip->NeedCreateBackend()) {
-    // Create backend.
-    auto backend_ptr = compile::CreateBackend();
+    // Create backend asynchronously.
+    resource->SetBackendAsync([]() {
+      auto backend = compile::CreateBackend();
 #ifdef ENABLE_DEBUGGER
-    // Connect session to debugger
-    backend_ptr->SetDebugger();
+      // Connect session to debugger.
+      backend->SetDebugger();
 #endif
-    resource->SetResult(kBackend, backend_ptr);
+      return backend;
+    });
   }
 
   // Get the parameters items and add the value to args_abs.
@@ -1233,7 +1238,16 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
   MS_EXCEPTION_IF_NULL(ms_context);
 #ifdef ENABLE_D
   if (ms_context->backend_policy() == "ge") {
-    return ExecDFGraph(info_, args, phase);
+    std::string phase_prefix = GetPhasePrefix(phase);
+    if (phase_prefix == "save") {
+      auto pos = phase.find('.');
+      std::string origin_phase = phase.substr(pos + 1);
+      FuncGraphPtr func_graph = info_["train." + origin_phase]->func_graph;
+      MS_EXCEPTION_IF_NULL(func_graph);
+      DoExecNonInputGraph("save." + func_graph->ToString());
+      ConfigManager::GetInstance().ResetConfig();
+      return py::none();
+    }
   }
 #endif
   auto ret_val = std::make_shared<py::object>();
@@ -1242,6 +1256,7 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
       return *ret_val;
     }
   }
+#ifndef ENABLE_D
   if (ms_context->backend_policy() == "ge") {
     // Virtual output constructed for test cases.
     if (!args.empty()) {
@@ -1249,6 +1264,7 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
     }
     return args;
   }
+#endif
   auto iter = info_.find(phase);
   if (iter == info_.end()) {
     MS_LOG(EXCEPTION) << "No executor info. found for phase: " << phase;
@@ -1315,17 +1331,6 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
   }
 }
 
-void GraphExecutorPy::RunInitGraph(const py::dict &init_params, const std::string &phase) const {
-#ifdef ENABLE_D
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto backend = ms_context->backend_policy();
-  if (backend == "ge") {
-    RunGEInitGraph(init_params, phase);
-  }
-#endif
-}
-
 void GraphExecutorPy::PyExePath(const py::object &py_exe_path) {
   if (!py::isinstance<py::str>(py_exe_path)) {
     MS_LOG(EXCEPTION) << "Failed, py_exe_path input is not a str";
@@ -1351,7 +1356,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 #ifndef NO_DLIB
-  if (!context::IsTsdOpened(ms_context) || !context::IsGeInited(ms_context)) {
+  if (!context::IsTsdOpened(ms_context)) {
     InitPipeline();
   }
 #endif
@@ -1431,6 +1436,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
 
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
+    SetRunMode(func_graph, mindrt_backend.get());
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
     VectorRef args;
     if (need_run) {
@@ -1489,6 +1495,11 @@ void InitHccl() {
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
     (void)InitPipeline();
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    device_context->Initialize();
     return;
   }
 #endif
@@ -1572,7 +1583,7 @@ void ExportGraph(const std::string &file_name, const std::string &model_type, co
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode,
                         const py::object decrypt) {
-  FuncGraphPtr func_graph;
+  FuncGraphPtr func_graph = nullptr;
   if (dec_mode == "Customized") {
     py::bytes key_bytes(dec_key);
     py::bytes model_stream = decrypt(file_name, key_bytes);
@@ -1598,7 +1609,6 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_
 void ReleaseGeTsd() {
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr != nullptr) {
-    (void)context::FinalizeGe(context_ptr, true);
     (void)context::CloseTsd(context_ptr, true);
   }
 }
@@ -1610,7 +1620,6 @@ void InitPipeline() {
   // open tsd before ge initialize
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  (void)context::InitGe(ms_context);
   if (!context::OpenTsd(ms_context)) {
     MS_LOG(EXCEPTION) << "Open tsd failed";
   }
@@ -1619,7 +1628,6 @@ void InitPipeline() {
 void FinalizeBackend() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  (void)context::FinalizeGe(context_ptr);
   (void)context::CloseTsd(context_ptr);
 }
 
@@ -1652,9 +1660,8 @@ void ClearResAtexit() {
 
   RecordExitStatus();
 #ifdef WITH_BACKEND
-  if (distributed::cluster::ClusterContext::instance()->initialized()) {
-    (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
-  } else if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
+  if (!distributed::cluster::ClusterContext::instance()->initialized() && ps::PSContext::instance()->is_ps_mode() &&
+      ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
@@ -1666,7 +1673,6 @@ void ClearResAtexit() {
       ps::Worker::GetInstance().Finalize();
     }
   }
-
 #endif
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
@@ -1798,5 +1804,14 @@ py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_
 }
 
 bool PyIsCipherFile(const std::string &file_path) { return mindspore::IsCipherFile(file_path); }
+
+void FinalizeCluster() {
+#ifdef WITH_BACKEND
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    runtime::EmbeddingCacheScheduler::GetInstance().Finalize();
+    (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
+  }
+#endif
+}
 }  // namespace pipeline
 }  // namespace mindspore

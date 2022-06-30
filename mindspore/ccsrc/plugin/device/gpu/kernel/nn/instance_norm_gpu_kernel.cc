@@ -57,20 +57,20 @@ int InstanceNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  auto input_shape = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
+  auto input_shape = inputs.at(kIndex0)->GetShapeVector();
   is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input_x");
   if (is_null_input_) {
     return KRET_OK;
   }
 
-  batch_ = input_shape[kIndex0];
-  channel_ = input_shape[kIndex1];
+  batch_ = LongToSize(input_shape[kIndex0]);
+  channel_ = LongToSize(input_shape[kIndex1]);
 
   CheckTensorSize({input_shape});
   const int batch = 1;
   const int channel = SizeToInt(batch_) * SizeToInt(channel_);
   const int height = 1;
-  const int width = std::accumulate(input_shape.begin() + kNCDims, input_shape.end(), 1, std::multiplies{});
+  const int width = std::accumulate(input_shape.begin() + kNCDims, input_shape.end(), int64_t(1), std::multiplies{});
 
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnSetTensor4dDescriptor(x_desc_, CUDNN_TENSOR_NCHW, cudnn_data_type_, batch, channel, height, width),

@@ -17,14 +17,11 @@
 #ifndef MINDSPORE_CCSRC_DISTRIBUTED_CLUSTER_TOPOLOGY_META_SERVER_NODE_H_
 #define MINDSPORE_CCSRC_DISTRIBUTED_CLUSTER_TOPOLOGY_META_SERVER_NODE_H_
 
-#include <time.h>
 #include <string>
 #include <memory>
 #include <map>
 #include <thread>
-#include <chrono>
 #include <shared_mutex>
-#include "distributed/cluster/topology/common.h"
 #include "distributed/rpc/tcp/tcp_server.h"
 #include "distributed/recovery/configuration.h"
 #include "distributed/cluster/topology/node_base.h"
@@ -33,21 +30,6 @@ namespace mindspore {
 namespace distributed {
 namespace cluster {
 namespace topology {
-// Indicates the state of the cluster physical topology.
-enum class TopoState {
-  // All the nodes of this cluster are in the process of starting up.
-  kInitializing = 0,
-
-  // All the nodes of this cluster has been started and registered to the meta server node successfully.
-  kInitialized,
-
-  // The topo of this cluster failed to construct at specified time.
-  kFailed,
-
-  // All the nodes of this cluster have finished their tasks and unregistered successfully.
-  kFinished
-};
-
 // Indicates the state of compute graph node.
 enum class NodeState {
   // This node is newly created and unauthenticated.
@@ -93,11 +75,10 @@ class MetaServerNode : public NodeBase {
                           uint64_t node_timeout = kDefaultNodeTimeout)
       : NodeBase(node_id, role),
         total_node_num_(node_num),
-        topo_state_(TopoState::kInitializing),
+        abnormal_node_num_(0),
         enable_monitor_(true),
-        next_rank_id_(-1),
         node_timeout_(node_timeout) {}
-  ~MetaServerNode() override = default;
+  ~MetaServerNode() override;
 
   bool Initialize() override;
   bool Initialized() override;
@@ -146,6 +127,9 @@ class MetaServerNode : public NodeBase {
   // Recover metadata from the configuration if recovery is enabled.
   bool Recovery();
 
+  // Allocate a new valid rank id for new registered compute graph node.
+  uint32_t AllocateRankId(const std::string &role);
+
   // Persist the required metadata of cluster into storage through configuration.
   bool Persist();
 
@@ -171,20 +155,14 @@ class MetaServerNode : public NodeBase {
   // The total legal number of compute graph nodes.
   size_t total_node_num_;
 
-  // The state of the topology consisting of compute graph nodes.
-  TopoState topo_state_;
+  // The total number of abnormal(eg. timeout) compute graph nodes.
+  size_t abnormal_node_num_;
 
   // The monitor thread for update the topo state.
   std::thread topo_monitor_;
 
   // The switch for the topo monitor thread.
   std::atomic<bool> enable_monitor_;
-
-  // The start time of this meta server node.
-  std::chrono::high_resolution_clock::time_point start_time_;
-
-  // The next assignable rank id for new registered compute graph node.
-  std::atomic<size_t> next_rank_id_;
 
   // The metadata written and read by users.
   std::map<std::string, std::string> metadata_;
@@ -195,6 +173,11 @@ class MetaServerNode : public NodeBase {
 
   // A key-value pairs metadata config used for failover recovery if enabled.
   std::unique_ptr<recovery::Configuration> configuration_;
+
+  // The next valid rank id for compute graph nodes.
+  // Note that each role(group) has it's own rank id.
+  std::map<std::string, std::atomic<uint32_t>> next_rank_ids_;
+  mutable std::shared_mutex rank_mutex_;
 };
 }  // namespace topology
 }  // namespace cluster

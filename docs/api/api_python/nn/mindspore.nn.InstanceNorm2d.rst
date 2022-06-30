@@ -12,18 +12,18 @@ mindspore.nn.InstanceNorm2d
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
-    其中\gamma和\beta是可学习的参数向量，如果 `affine` 为True，则大小为 `num_features` 。通过偏置估计函数计算标准偏差。
+    其中 :math:`\gamma` 和 :math:`\beta` 是可学习的参数向量，如果 `affine` 为True，则大小为 `num_features` 。通过偏置估计函数计算标准偏差。
 
     此层使用从训练和验证模式的输入数据计算得到的实例数据。
 
-    InstanceNorm2d和BatchNorm2d非常相似，但略有不同。InstanceNorm2d应用于RGB图像等通道数据的每个通道，而BatchNorm2d通常应用于批处理。
+    InstanceNorm2d和BatchNorm2d类似，不同之处在于InstanceNorm2d应用于RGB图像等通道数据的每个通道，而BatchNorm2d通常应用于批处理。
 
     .. note::
         需要注意的是，更新滑动平均和滑动方差的公式为 :math:`\hat{x}_\text{new} = (1 - \text{momentum}) \times x_t + \text{momentum} \times \hat{x}` ,其中 :math:`\hat{x}` 是估计的统计量， :math:`x_t` 是新的观察值。
 
     **参数：**
 
-    - **num_features** (int) - 输入Tensor的通道数量。
+    - **num_features** (int) - 通道数量，输入Tensor shape :math:`(N,C,H,W)` 中的 `C` 。
     - **eps** (float) - 添加到分母中的值，以确保数值稳定。默认值：1e-5。
     - **momentum** (float) - 动态均值和动态方差所使用的动量。默认值：0.1。
     - **affine** (bool) - bool类型。设置为True时，可以学习gamma和beta参数。默认值：True。
@@ -41,11 +41,10 @@ mindspore.nn.InstanceNorm2d
     **异常：**
 
     - **TypeError** - `num_features` 不是整数。
-    - **TypeError** - `eps` 不是float。
-    - **TypeError** - `momentum` 不是float。
+    - **TypeError** - `eps` 的类型不是float。
+    - **TypeError** - `momentum` 的类型不是float。
     - **TypeError** - `affine` 不是bool。
     - **TypeError** - `gamma_init` / `beta_init` 的类型不相同，或者初始化的元素类型不是float32。
     - **ValueError** - `num_features` 小于1。
     - **ValueError** - `momentum` 不在范围[0, 1]内。
     - **KeyError** - `gamma_init` / `beta_init` 中的任何一个是str，并且不存在继承自 `Initializer` 的同义类。
-            

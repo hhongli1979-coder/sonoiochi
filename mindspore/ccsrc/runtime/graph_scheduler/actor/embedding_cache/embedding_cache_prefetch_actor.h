@@ -87,6 +87,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // Increase the global step of compute graph.
   void IncreaseGraphStep(const std::string &channel_name);
 
+  // Sync latest embedding table to remote.
+  void SyncEmbeddingTable();
+
   // Finalize embedding cache prefetch actor and push latest embedding from local cache to remote cache.
   void Finalize();
 
@@ -173,7 +176,8 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // Send content to remote, such as ids or embeddings.
   // The parameter 'cache_operation' is cache operation name such as LookupEmbeddingCache and UpdateEmbeddingCache.
   bool SendToRemote(const std::string &cache_operation, int32_t param_key, size_t server_rank_id, size_t embedding_dim,
-                    const void *keys, size_t keys_len, const void *values = nullptr, size_t values_len = 0);
+                    const void *keys, size_t keys_len, const void *values = nullptr, size_t values_len = 0,
+                    bool finalize_remote = false);
   // Wait response of remote and get return result.
   // The parameter 'cache_operation' is cache operation name such as LookupEmbeddingCache and UpdateEmbeddingCache.
   std::unique_ptr<std::vector<char>> ReceiveFromRemote(const std::string &cache_operation, int32_t param_key,
@@ -182,6 +186,14 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool RetrieveEmbeddings(const int *ids, size_t ids_num, const std::vector<std::vector<int>> &slice_ids_list,
                           const std::vector<std::unique_ptr<std::vector<char>>> &slice_embeddings_list,
                           std::vector<float> *outputs);
+
+  // Send finalize request to remote and finalize it.
+  bool FinalizeRemote();
+
+  // Sync latest local host embedding cache to remote.
+  bool SyncHostEmbeddingTable();
+  // Sync latest device embedding cache to remote.
+  bool SyncDeviceEmbeddingTable();
 
   // The cache prefetch phase may involve RPC communication with the server, implemented through Sender and
   // Receiver.
@@ -224,6 +236,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // the remote side.
   void WaitInitParametersOnRemote();
 
+  // Set current error information before finalizing actor.
+  void SetErrorInfo(const std::string &error_info);
+
   // Record sender and receiver pairs for different cache operation, server and parameter key.
   // key: cache operation(such as LookupEmbeddingCache and UpdateEmbeddingCache)
   // value: sender and receiver pairs for this kind of cache operation.
@@ -239,6 +254,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   CNodePtr embedding_cache_lookup_node_;
   // The embedding cache update kernel node(operator name: 'ScatterUpdate').
   CNodePtr embedding_cache_update_node_;
+
+  // Cache embeding cache ops kernel graphs.
+  std::vector<KernelGraphPtr> embedding_cache_graphs_;
 
   // Full Embedding table row num, not less than the total number of feature ids.
   size_t vocab_size_{0};
@@ -278,6 +296,15 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // The flag which indicates whether this actor is running to prefetch cache.
   std::atomic_bool running_{false};
 
+  // The flag which indicates whether this actor is initialized.
+  bool initialized_{false};
+  // The flag which indicates whether this actor is finalized.
+  bool finalized_{false};
+
+  // The flag which indicates whether finish sync embedding table.
+  bool finish_sync_embedding_table_{false};
+  std::mutex sync_embedding_table_mutex_;
+
   // The current global step of the computed graph.
   std::atomic_ulong graph_step_{0};
   // The computed graph's global step at the time when this actor starts to prefetch cache for a batch ids.
@@ -305,6 +332,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // Whether local host cache prefetching process needs to wait the computed graph finish current step when there is not
   // enough free memory space in the cache.
   bool host_cache_need_wait_graph_{false};
+
+  // Record latest error information user related.
+  std::string error_info_;
 };
 
 // RpcOperator is used to do rpc with other processes in distributed execution.
@@ -339,7 +369,7 @@ class Sender : public RpcOperator {
 
   // Send buffer to peer.
   bool Send(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
-            const AddressPtrList &data_list) const;
+            const AddressPtrList &data_list, bool finalize_remote = false) const;
 
   // Set the receiver paired with the sender to get the 'from url' from the receiver.
   void set_receiver(const ReceiverPtr &receiver) { receiver_ = receiver; }
@@ -355,7 +385,8 @@ class Sender : public RpcOperator {
   // The message.from (from url) must be set.
   std::unique_ptr<MessageBase> BuildRpcMessage(const std::vector<ShapeVector> &shapes,
                                                const std::vector<TypeId> data_types, const AddressPtrList &data_list,
-                                               const std::string &from_url, const std::string &to_url) const;
+                                               const std::string &from_url, const std::string &to_url,
+                                               bool finalize_remote) const;
 
   // The url of the peer receiver's tcp server.
   std::string server_url_;

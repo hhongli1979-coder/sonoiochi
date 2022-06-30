@@ -344,6 +344,9 @@ class Optimizer(Cell):
 
     @staticmethod
     def use_distibuted_optimizer():
+        """
+        Whether use distributed optimizers.
+        """
         return _is_ps_mode() and _enable_distributed_mindrt()
 
     def flatten_gradients(self, gradients):
@@ -480,6 +483,7 @@ class Optimizer(Cell):
             validator.check_non_negative_float(learning_rate, "learning rate", self.cls_name)
             return learning_rate
         if isinstance(learning_rate, Tensor) and learning_rate.ndim == 0:
+            learning_rate = Tensor(learning_rate.asnumpy(), dtype=mstype.float32)
             return learning_rate
 
         self.dynamic_lr = True
@@ -494,6 +498,7 @@ class Optimizer(Cell):
                                "please make sure that the number "
                                "of elements in the tensor is greater than 1, "
                                "but got {}.".format(learning_rate.size))
+            learning_rate = Tensor(learning_rate.asnumpy(), dtype=mstype.float32)
             return learning_rate
         if isinstance(learning_rate, LearningRateSchedule):
             return learning_rate
@@ -686,10 +691,10 @@ class Optimizer(Cell):
             if self.is_group_lr:
                 lr = ()
                 for learning_rate in self.learning_rate:
-                    current_dynamic_lr = learning_rate(self.global_step)
+                    current_dynamic_lr = learning_rate(self.global_step).reshape(())
                     lr += (current_dynamic_lr,)
             else:
-                lr = self.learning_rate(self.global_step)
+                lr = self.learning_rate(self.global_step).reshape(())
         if self.is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         return lr
@@ -804,6 +809,9 @@ class Optimizer(Cell):
         return new_param_group
 
     def get_distributed_optimizer_list(self, optimizer_type, *args, **kwargs):
+        """
+        Get the distributed optimizers list in distributed training mode.
+        """
         return generate_dist_optimizer_list(optimizer_type, self._parameters, *args, **kwargs)
 
     def construct(self, *hyper_params):

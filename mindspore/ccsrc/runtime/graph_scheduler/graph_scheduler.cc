@@ -38,6 +38,7 @@
 #include "utils/profile.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
+#include "distributed/cluster/topology/compute_graph_node.h"
 #endif
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -64,6 +65,12 @@
 #include "utils/numa_interface.h"
 #endif
 
+#ifdef ENABLE_RPC_ACTOR
+#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
+#include "runtime/graph_scheduler/actor/rpc/mux_send_actor.h"
+#include "runtime/graph_scheduler/actor/rpc/mux_recv_actor.h"
+#endif
+
 namespace mindspore {
 namespace runtime {
 using distributed::cluster::ClusterContext;
@@ -72,6 +79,12 @@ using distributed::recovery::RecoveryContext;
 namespace {
 constexpr char kNumaEnableEnv[] = "MS_ENABLE_NUMA";
 constexpr char kNumaEnableEnv2[] = "DATASET_ENABLE_NUMA";
+
+// For the transform state synchronization.
+constexpr char kTransformFinishPrefix[] = "TRANSFORM_FINISH_";
+constexpr char kTransformFinishReady[] = "1";
+static const size_t kRetry = 20;
+static const size_t kInterval = 3;
 
 int64_t GetLoopCount(const GraphCompilerInfo &graph_compiler_info) {
   const auto &graphs = graph_compiler_info.graphs_;
@@ -84,6 +97,12 @@ int64_t GetLoopCount(const GraphCompilerInfo &graph_compiler_info) {
       (graphs.size() == 1 && graphs[0]->is_loop_count_sink()) || graphs[0]->has_flag(kFlagPyNativeRunInGraph)) {
     loop_count = 1;
   }
+
+  // For embedding cache mode, server is long running service.
+  if (is_embedding_cache_server()) {
+    loop_count = LONG_MAX;
+  }
+
   return loop_count;
 }
 
@@ -176,78 +195,50 @@ void IntHandler(int, siginfo_t *, void *) {
 bool SendFinishTransform(const std::string &actor_set_name) {
   auto node = ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
-  if (node->role() != ps::core::NodeRole::WORKER) {
-    return true;
-  }
+  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node);
+  MS_EXCEPTION_IF_NULL(cgn);
 
-  auto abstract_node = std::dynamic_pointer_cast<ps::core::AbstractNode>(ClusterContext::instance()->node());
-  MS_EXCEPTION_IF_NULL(abstract_node);
-
-  ps::core::SendFinishTransformMessage send_ready_to_run_msg;
-  send_ready_to_run_msg.set_node_id(abstract_node->node_id());
-  send_ready_to_run_msg.set_rank_id(abstract_node->rank_id());
-  send_ready_to_run_msg.set_is_ready(true);
-  send_ready_to_run_msg.set_actor_set_name(actor_set_name);
-  std::shared_ptr<std::vector<unsigned char>> output = nullptr;
-  if (!abstract_node->SendToScheduler(send_ready_to_run_msg.SerializeAsString().data(),
-                                      send_ready_to_run_msg.SerializeAsString().size(),
-                                      ps::core::NodeCommand::SEND_FINISH_TRANSFORM, &output)) {
-    MS_LOG(WARNING) << "Failed to send finish transform request to scheduler.";
-    return false;
+  auto key = kTransformFinishPrefix + std::to_string(cgn->rank_id()) + "_" + actor_set_name;
+  size_t retry = kRetry;
+  while (!cgn->PutMetadata(key, kTransformFinishReady)) {
+    if (--retry > 0) {
+      MS_LOG(WARNING) << "Retry to send transform finished state to the meta server node...";
+      sleep(kInterval);
+    } else {
+      MS_LOG(EXCEPTION) << "Failed to send transform finished state to the meta server node.";
+    }
   }
-
-  ps::core::GeneralResponseMsg resp_msg;
-  MS_EXCEPTION_IF_NULL(output);
-  (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
-  if (!resp_msg.is_success()) {
-    MS_LOG(ERROR) << "Send finish transform to scheduler failed, error msg: " << resp_msg.error();
-    return false;
-  }
+  MS_LOG(INFO) << "The transform finish info has been reported to the meta server for rank: " << cgn->rank_id()
+               << " sub graph: " << actor_set_name;
   return true;
 }
 
 bool QueryFinishTransform(const std::string &actor_set_name) {
   auto node = ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
-  if (node->role() != ps::core::NodeRole::WORKER) {
-    return true;
+  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node);
+  MS_EXCEPTION_IF_NULL(cgn);
+
+  size_t retry = kRetry;
+  bool success = true;
+  uint32_t worker_num = ClusterContext::instance()->node_num(distributed::kEnvRoleOfWorker);
+
+  while (--retry > 0) {
+    for (uint32_t i = 0; i < worker_num; ++i) {
+      auto key = kTransformFinishPrefix + std::to_string(cgn->rank_id()) + "_" + actor_set_name;
+      auto value = cgn->GetMetadata(key);
+      if (value != kTransformFinishReady) {
+        MS_LOG(WARNING) << "Waiting for the rank " << i << " to finish the transform stage.";
+        success = false;
+      }
+    }
+    if (!success) {
+      sleep(kInterval);
+    } else {
+      break;
+    }
   }
-
-  auto abstract_node = std::dynamic_pointer_cast<ps::core::AbstractNode>(ClusterContext::instance()->node());
-  MS_EXCEPTION_IF_NULL(abstract_node);
-
-  ps::core::QueryFinishTransformMessage query_msg;
-  query_msg.set_node_id(abstract_node->node_id());
-  query_msg.set_rank_id(abstract_node->rank_id());
-  query_msg.set_actor_set_name(actor_set_name);
-  std::shared_ptr<std::vector<unsigned char>> output = nullptr;
-  bool ret = false;
-  while (!ret) {
-    if (!abstract_node->SendToScheduler(query_msg.SerializeAsString().data(), query_msg.SerializeAsString().size(),
-                                        ps::core::NodeCommand::QUERY_FINISH_TRANSFORM, &output)) {
-      MS_LOG(WARNING) << "Failed to send query finish transform request to scheduler.";
-      ret = false;
-      continue;
-    }
-
-    ps::core::QueryFinishTransformRespMessage resp_msg;
-    MS_EXCEPTION_IF_NULL(output);
-    (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
-    ret = resp_msg.is_ready();
-    if (!ret) {
-      MS_LOG(INFO) << "There is worker which has not finished transform graph";
-    }
-
-    if (resp_msg.is_worker_timeout()) {
-      MS_LOG(WARNING) << "There is worker timeout";
-      return false;
-    }
-    // The time interval for querying the all worker finish transform graphs status to scheduler: 10 seconds.
-    const uint32_t kWaitDuration = 10;
-    std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
-  }
-
-  return ret;
+  return success;
 }
 
 void DoDisasterRecovery(const std::string &actor_set_name) {
@@ -262,7 +253,7 @@ void DoDisasterRecovery(const std::string &actor_set_name) {
 
       RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
 
-      ret = QueryFinishTransform(actor_set_name);
+      ret = (SendFinishTransform(actor_set_name) && QueryFinishTransform(actor_set_name));
       if (!ret) {
         CollectiveManager::instance()->set_need_reinit(true);
         (void)CollectiveManager::instance()->Finalize();
@@ -296,7 +287,9 @@ void GraphScheduler::Clear(const ActorInfo &actor_info, const std::vector<Kernel
     for (auto &base_actor : base_actors) {
       MS_EXCEPTION_IF_NULL(base_actor);
       EraseActor(base_actor->GetAID().Name());
-      actor_manager->Terminate(base_actor->GetAID());
+      if (base_actor->parent_fusion_actor_ == nullptr) {
+        actor_manager->Terminate(base_actor->GetAID());
+      }
     }
   }
 
@@ -413,6 +406,9 @@ void GraphScheduler::Initialize() {
   // Create and initialize RpcNodeScheduler.
   rpc_node_scheduler_ = std::make_unique<RpcNodeScheduler>();
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
+
+  // Initialize EmbeddingCacheScheduler.
+  EmbeddingCacheScheduler::GetInstance().Initialize();
 #endif
 
   BuildAndScheduleGlobalActor();
@@ -431,11 +427,24 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   (void)actor_manager->Spawn(base_actor, false);
 
   // Create and schedule recorder actor.
-  auto recorder_actor = std::make_shared<RecorderActor>();
-  MS_EXCEPTION_IF_NULL(recorder_actor);
-  recorder_aid_ = &(recorder_actor->GetAID());
-  auto base_recorder_actor = static_cast<ActorReference>(recorder_actor);
-  (void)actor_manager->Spawn(base_recorder_actor, true);
+  bool recorder_actor_need = false;
+#ifndef ENABLE_SECURITY
+  if (profiler::ProfilerManager::GetInstance()->GetProfilingEnableFlag()) {
+    recorder_actor_need = true;
+  }
+#endif
+#ifdef ENABLE_DUMP_IR
+  if (mindspore::RecorderManager::Instance().RdrEnable()) {
+    recorder_actor_need = true;
+  }
+#endif
+  if (recorder_actor_need) {
+    auto recorder_actor = std::make_shared<RecorderActor>();
+    MS_EXCEPTION_IF_NULL(recorder_actor);
+    recorder_aid_ = &(recorder_actor->GetAID());
+    auto base_recorder_actor = static_cast<ActorReference>(recorder_actor);
+    (void)actor_manager->Spawn(base_recorder_actor, true);
+  }
 
   // Create and schedule debug actor.
   // debugger_actor_need is true for CPU when e2e dump is enabled and for Ascend and GPU is true when debugger or dump
@@ -513,6 +522,15 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   }
 #endif
 
+#ifdef WITH_BACKEND
+  // Save data channel for this actor set.
+  MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
+  EmbeddingCacheScheduler::GetInstance().SetDataSetChannel(actor_set->data_prepare_actor_->GetAID(),
+                                                           graph_compiler_info.graphs_);
+  // Set rpc actors in order to update rpc actors status.
+  RpcActorStatusUpdater::GetInstance().set_rpc_actors(actor_set->rpc_actors_);
+#endif
+
   return actor_set.get();
 }
 
@@ -536,6 +554,10 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   // Build physical connections in 'RpcNodeScheduler::Schedule()' method. This costs some time.
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Schedule(actor_set);
+
+  // Build network connection between local and remote cache for embedding cache prefetch actor.
+  // Schedule and Run embedding cache prefetch actor.
+  EmbeddingCacheScheduler::GetInstance().Schedule();
 #endif
 }
 
@@ -546,6 +568,22 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceCont
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   SignalGuard sg(IntHandler);
+#endif
+
+  // Create recorder actor in the running to support the profiler in callback scene.
+#ifndef ENABLE_SECURITY
+  if (profiler::ProfilerManager::GetInstance()->GetProfilingEnableFlag() && (recorder_aid_ == nullptr)) {
+    auto recorder_actor = std::make_shared<RecorderActor>();
+    MS_EXCEPTION_IF_NULL(recorder_actor);
+    recorder_aid_ = &(recorder_actor->GetAID());
+    auto base_recorder_actor = static_cast<ActorReference>(recorder_actor);
+    auto actor_manager = ActorMgr::GetActorMgrRef();
+    MS_EXCEPTION_IF_NULL(actor_manager);
+    (void)actor_manager->Spawn(base_recorder_actor, true);
+    if (actor_set->loop_count_actor_ != nullptr) {
+      actor_set->loop_count_actor_->recorder_aid_ = recorder_aid_;
+    }
+  }
 #endif
 
   // Construct OpContext.
@@ -626,6 +664,13 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
       (actor_set->kernel_actors_.size() > ActorDispatcher::kSingleThreadExecutionActorMaxNum)) {
     return;
   }
+#ifdef ENABLE_RPC_ACTOR
+  // If there're rpc actors, do not use single thread execution because the callbacks of recv actors are
+  // multi-thread.
+  if (HaveRpcActors(actor_set)) {
+    return;
+  }
+#endif
 
   if ((actor_set->is_multi_thread_execution_) &&
       (actor_set->execution_count_ >= ActorDispatcher::kMultiThreadExecutionCountBegin) &&
@@ -1076,17 +1121,26 @@ KernelActorPtr GraphScheduler::GenerateRpcActor(const CNodePtr &kernel, const De
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(device_context);
 #ifdef ENABLE_RPC_ACTOR
+  bool generate_mux_rpc_actor = common::AnfAlgo::HasNodeAttr(kAttrIsMuxRpcKernel, kernel) &&
+                                (common::AnfAlgo::GetNodeAttr<bool>(kernel, kAttrIsMuxRpcKernel) == true);
+
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   if (common::AnfAlgo::GetCNodeName(kernel) == kRpcSendOpName) {
-    auto send_actor =
-      std::make_shared<SendActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
-                                  debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
+    SendActorPtr send_actor =
+      generate_mux_rpc_actor
+        ? std::make_shared<MuxSendActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                         debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes)
+        : std::make_shared<SendActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                      debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
     MS_EXCEPTION_IF_NULL(send_actor);
     return send_actor;
   } else if (common::AnfAlgo::GetCNodeName(kernel) == kRpcRecvOpName) {
-    auto recv_actor =
-      std::make_shared<RecvActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
-                                  debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
+    RecvActorPtr recv_actor =
+      generate_mux_rpc_actor
+        ? std::make_shared<MuxRecvActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                         debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes)
+        : std::make_shared<RecvActor>(kernel->fullname_with_scope(), kernel, device_context, memory_manager_aid_,
+                                      debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
     MS_EXCEPTION_IF_NULL(recv_actor);
     return recv_actor;
   } else {
@@ -1396,7 +1450,7 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
   // Link between from actor and copy actor.
   if (copy_actor == nullptr) {
     // Create the copy actor.
-    auto copy_actor_shared_ptr = std::make_shared<CopyActor>(name, memory_manager_aid_);
+    auto copy_actor_shared_ptr = std::make_shared<CopyActor>(name, from_kernel.get(), memory_manager_aid_);
     (void)copy_actors_.emplace_back(copy_actor_shared_ptr);
     copy_actor = copy_actor_shared_ptr.get();
     MS_EXCEPTION_IF_NULL(copy_actor);
@@ -1682,6 +1736,8 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
                                                     const GraphCompilerInfo &graph_compiler_info) {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
+  const auto &parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
   // Link depend(custom, custom) or depend(custom, kernel) or depend(internal parameter, custom).
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
@@ -1712,7 +1768,7 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
 
       AbstractActor *from_actor = nullptr;
       // InternalParameter --> CustomActor.
-      if (IsInternalParameter(from_node, graph)) {
+      if (IsInternalParameter(from_node, graph) && (!parser->IsInited())) {
         auto front_output_with_index = graph->GetFrontNodeByInternalParameter(from_node);
         auto front_output_node = front_output_with_index.first;
         MS_EXCEPTION_IF_NULL(front_output_node);
@@ -1743,8 +1799,6 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
   }
 
   // In control flow, no input actors should be linked to entrance actors.
-  const auto &parser = graph_compiler_info.control_node_parser_;
-  MS_EXCEPTION_IF_NULL(parser);
   if (parser->IsInited()) {
     return;
   }
@@ -2018,7 +2072,13 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
       if (FetchActor(name) != nullptr) {
         continue;
       }
-      auto copy_actor = std::make_shared<CopyActor>(name, memory_manager_aid_);
+      AnfNode *from_kernel = nullptr;
+      if (auto_monad_actor->type() == KernelTransformType::kKernelActor) {
+        auto kernel_actor = dynamic_cast<KernelActor *>(auto_monad_actor);
+        MS_EXCEPTION_IF_NULL(kernel_actor);
+        from_kernel = kernel_actor->kernel().get();
+      }
+      auto copy_actor = std::make_shared<CopyActor>(name, from_kernel, memory_manager_aid_);
       MS_EXCEPTION_IF_NULL(copy_actor);
       (void)copy_actors_.emplace_back(copy_actor);
       InsertActor(copy_actor.get());
@@ -2039,15 +2099,32 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
 
       MS_LOG(INFO) << "The auto monad actor: " << auto_monad_actor->GetAID().Name()
                    << "has control arrows number:" << auto_monad_actor->output_control_arrows_.size();
-      // Link from copy actor to auto monad actor users.
+      std::vector<AbstractActor *> output_contorl_actors;
       for (auto &output_contorl : auto_monad_actor->output_control_arrows_) {
-        (void)copy_actor->output_control_arrows_.emplace_back(output_contorl);
+        MS_EXCEPTION_IF_NULL(output_contorl);
+        (void)output_contorl_actors.emplace_back(FetchActor(output_contorl->to_op_id_.Name()));
       }
       // Move the control arrows from auto monad actor to auto monad actor users.
       auto_monad_actor->output_control_arrows_.clear();
+      for (auto &output_contorl_actor : output_contorl_actors) {
+        MS_EXCEPTION_IF_NULL(output_contorl_actor);
+        for (auto iter = output_contorl_actor->input_control_arrow_aids_.begin();
+             iter != output_contorl_actor->input_control_arrow_aids_.end();) {
+          if ((*iter).first.Name() == auto_monad_actor->GetAID().Name()) {
+            iter = output_contorl_actor->input_control_arrow_aids_.erase(iter);
+            output_contorl_actor->input_controls_num_--;
+          } else {
+            ++iter;
+          }
+        }
+      }
 
       // Link from auto monad actor to copy actor.
       SchedulerHelper::AddControlArrow(auto_monad_actor, copy_actor.get());
+      // Link from copy actor to auto monad actor users.
+      for (auto &output_contorl_actor : output_contorl_actors) {
+        SchedulerHelper::AddControlArrow(copy_actor.get(), output_contorl_actor);
+      }
     }
   }
 }
@@ -2278,5 +2355,16 @@ void GraphScheduler::BindNumaNode() {
   MS_LOG(INFO) << "Numa bind memory and cpu successful.";
 #endif
 }
+
+#ifdef ENABLE_RPC_ACTOR
+bool GraphScheduler::HaveRpcActors(ActorSet *const actor_set) const {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  const auto &rpc_actor_set = actor_set->rpc_actors_;
+  if (rpc_actor_set != nullptr && (!rpc_actor_set->send_actors_.empty() || !rpc_actor_set->recv_actors_.empty())) {
+    return true;
+  }
+  return false;
+}
+#endif
 }  // namespace runtime
 }  // namespace mindspore

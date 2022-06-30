@@ -46,10 +46,10 @@ int EqualTensorRT::IsSupport(const schema::Primitive *primitive, const std::vect
   return RET_OK;
 }
 
-int EqualTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
+int EqualTensorRT::AddInnerOp(TensorRTContext *ctx) {
   nvinfer1::ITensor *inputTensors[] = {tensorrt_in_tensors_[0].trt_tensor_, tensorrt_in_tensors_[1].trt_tensor_};
   auto plugin = std::make_shared<EqualPlugin>(op_name_, device_id_);
-  nvinfer1::IPluginV2Layer *equal_layer = network->addPluginV2(inputTensors, INPUT_SIZE2, *plugin);
+  nvinfer1::IPluginV2Layer *equal_layer = ctx->network()->addPluginV2(inputTensors, INPUT_SIZE2, *plugin);
   if (equal_layer == nullptr) {
     MS_LOG(ERROR) << "create equal layer failed for: " << op_name_;
     return RET_ERROR;
@@ -90,5 +90,7 @@ nvinfer1::IPluginV2DynamicExt *EqualPlugin::clone() const noexcept {
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }
+#if TRT_VERSION_LS(7, 2)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Equal, EqualTensorRT)
+#endif
 }  // namespace mindspore::lite

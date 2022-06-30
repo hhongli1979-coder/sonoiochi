@@ -57,6 +57,7 @@ constexpr size_t kMaxNum1024 = 1024;
 constexpr size_t kPluginPathMaxNum = 10;
 constexpr int kPathLengthUpperLimit = 1024;
 constexpr size_t kEncMaxLen = 16;
+constexpr size_t kFlatbuffersBuilderInitSize = 1024;
 
 FuncGraphPtr ConvertGraph(const api::FuncGraphPtr &func_graph) {
   auto impl = func_graph->impl();
@@ -150,8 +151,8 @@ schema::MetaGraphT *ConverterImpl::Convert(const std::shared_ptr<ConverterPara> 
   param->aclModelOptionCfgParam.om_file_path = param->output_file;
   param->aclModelOptionCfgParam.offline = true;
 
-  if (!param->config_file.empty()) {
-    auto ret = InitConfigFile(param);
+  if (!param->config_file.empty() || !param->config_param.empty()) {
+    auto ret = InitConfigParam(param);
     if (ret != RET_OK) {
       std::cerr << "Init config file failed." << std::endl;
       return nullptr;
@@ -315,11 +316,16 @@ int PreInference(const schema::MetaGraphT &meta_graph, bool train_model) {
   return RET_OK;
 }
 
-int ConverterImpl::InitConfigFile(const std::shared_ptr<ConverterPara> &param) {
+int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param) {
   lite::ConfigFileParser config_parser;
-  auto ret = config_parser.ParseConfigFile(param->config_file);
+  auto ret = RET_OK;
+  if (!param->config_file.empty()) {
+    ret = config_parser.ParseConfigFile(param->config_file);
+  } else {
+    ret = config_parser.ParseConfigParam(&param->config_param);
+  }
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Parse config file failed.";
+    MS_LOG(ERROR) << "Parse config param failed.";
     return ret;
   }
   ret = lite::PreprocessParser::ParsePreprocess(config_parser.GetDataPreProcessString(), &param->dataPreProcessParam);
@@ -355,8 +361,9 @@ int ConverterImpl::InitConfigFile(const std::shared_ptr<ConverterPara> &param) {
     MS_LOG(ERROR) << "Parse acl option param failed.";
     return ret;
   }
-  (void)CheckOfflineParallelConfig(param->config_file, &param->parallel_split_config);
-
+  if (!param->config_file.empty()) {
+    (void)CheckOfflineParallelConfig(param->config_file, &param->parallel_split_config);
+  }
   lite::MicroParamParser micro_param_parser;
   ret = micro_param_parser.ParseMicroParam(config_parser.GetMicroParamString(), &param->microParam);
   if (ret != RET_OK) {
@@ -514,7 +521,7 @@ std::string ConverterImpl::GetStrFromConfigFile(const std::string &file, const s
   return res;
 }
 
-int RunConverter(const std::shared_ptr<ConverterPara> &param) {
+int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size, bool not_save) {
   mindspore::common_log_init();
 
   ConverterImpl converter_impl;
@@ -573,7 +580,12 @@ int RunConverter(const std::shared_ptr<ConverterPara> &param) {
         return RET_INPUT_PARAM_INVALID;
       }
     }
-    status = MetaGraphSerializer::Save(*meta_graph, param->output_file, encKey, keyLen, param->encrypt_mode);
+    if (not_save) {
+      flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
+      *model_data = static_cast<void *>(MetaGraphSerializer::GetMetaGraphPackedBuff(&builder, *meta_graph, data_size));
+    } else {
+      status = MetaGraphSerializer::Save(*meta_graph, param->output_file, encKey, keyLen, param->encrypt_mode);
+    }
     if (memset_s(encKey, kEncMaxLen, 0, kEncMaxLen) != EOK) {
       MS_LOG(ERROR) << "memset failed.";
       delete meta_graph;

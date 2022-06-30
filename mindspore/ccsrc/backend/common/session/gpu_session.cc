@@ -308,11 +308,9 @@ size_t UpdateGraphInputAbstract(const AnfNodePtr input_node, const tensor::Tenso
   auto input_param = input_node->cast<ParameterPtr>();
   if (input_param != nullptr && input_param->has_dynamic_shape()) {
     auto tensor_shape = tensor->shape();
-    std::vector<size_t> shape_tmp;
-    (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), LongToSize);
-    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape_tmp},
-                                                input_node.get());
-    size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(tensor->data_type());
+    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)},
+                                                {tensor_shape}, input_node.get());
+    size = abstract::ShapeSize(tensor_shape) * abstract::TypeIdSize(tensor->data_type());
   }
   return size;
 }
@@ -470,6 +468,9 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
 #ifndef ENABLE_SECURITY
   // GPU old runtime.
   if (json_parser.e2e_dump_enabled()) {
+    if (graph->is_dynamic_shape()) {
+      MS_LOG(EXCEPTION) << "Dump is not supported for dynamic shape!";
+    }
     graph->set_root_graph_id(graph->graph_id());
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
@@ -631,9 +632,7 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
 
         if (common::AnfAlgo::IsDynamicShape(node)) {
           const auto &updated_shape = common::AnfAlgo::GetOutputInferShape(node, output_index);
-          ShapeVector int_shape;
-          std::transform(updated_shape.begin(), updated_shape.end(), std::back_inserter(int_shape), SizeToInt);
-          tensor->set_shape(int_shape);
+          tensor->set_shape(updated_shape);
         }
       }
       if (tensor->NeedSyncDeviceToHostImmediately()) {
@@ -751,7 +750,7 @@ void GPUSession::SyncStream() const {
 }
 
 std::shared_ptr<device::Bucket> GPUSession::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) {
-  auto bucket = std::make_shared<device::gpu::GPUBucket>(bucket_id, bucket_size);
+  auto bucket = std::make_shared<device::gpu::GPUBucket>(bucket_id, bucket_size, device_id_);
 
   auto kernel_runtime = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
   MS_EXCEPTION_IF_NULL(kernel_runtime);

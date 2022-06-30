@@ -242,33 +242,6 @@ def test_fallback_tensor_from_numpy():
     print(foo())
 
 
-# EvalCNode: This may be not defined, or it can't be a operator.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_tensor_add():
-    """
-    Feature: Fallback feature
-    Description: support Tensor add.
-    Expectation: No exception.
-    """
-    @ms_function
-    def np_tensor_add():
-        a = Tensor(np.array(4))
-        b = Tensor(np.array(5))
-        tensor_list = [a, b]
-        for tensor in tensor_list:
-            print(tensor)
-        x = 6
-        np_x = np.array(x)
-        c = Tensor(np_x)
-        d = tensor_list[-1] + c
-        tensor_list.append(d)
-        return tensor_list
-
-    tensor_list = np_tensor_add()
-    print("tensor_list:", tensor_list)
-    assert tensor_list[-1] == 11
-
-
 def test_fallback_tensor_binop():
     """
     Feature: Fallback feature
@@ -464,6 +437,35 @@ def test_fallback_ms_tensor_class():
             x = ms.Tensor(np_array)
             res = x + ms.Tensor(np_array)
             return res
+
+    net = Net()
+    res = net()
+    assert res == 18
+
+
+def test_fallback_ms_tensor_user():
+    """
+    Feature: Fallback feature
+    Description: Test ms.Tensor() and Tensor created by user in graph mode.
+    Expectation: No exception.
+    """
+    class InnerNet(nn.Cell):
+        def Tensor(self):
+            return 10
+
+        def construct(self):
+            return self.Tensor()
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.inner_net = InnerNet()
+
+        def construct(self):
+            np_array = np.array(8)
+            x = ms.Tensor(np_array)
+            y = self.inner_net.Tensor()
+            return x + y
 
     net = Net()
     res = net()

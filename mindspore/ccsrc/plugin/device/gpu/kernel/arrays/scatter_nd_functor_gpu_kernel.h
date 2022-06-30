@@ -58,13 +58,13 @@ class ScatterNdFunctorGPUKernelMod : public NativeGpuKernelMod, public MatchKern
                     const std::vector<AddressPtr> &outputs);
 
   ScatterNdFunctorType scatter_nd_functor_type_;
-  size_t input_size_{0};
 
   size_t unit_size_{0};
   size_t num_units_{0};
   size_t index_depth_{0};
   // The out_strides_ would be int64 or int32
   std::vector<int32_t> out_strides_;
+  std::vector<int32_t> work_shape_;
 
   bool is_null_input_{false};
   BaseOperatorPtr kernel_ptr_{nullptr};

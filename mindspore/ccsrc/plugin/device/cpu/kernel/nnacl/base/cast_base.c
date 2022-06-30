@@ -15,22 +15,7 @@
  */
 
 #include "nnacl/base/cast_base.h"
-#include "nnacl/intrinsics/ms_simd_instructions.h"
-#ifdef ENABLE_AVX512
-#include "nnacl/avx512/cast_base_avx512.h"
-#endif
-
-#ifdef ENABLE_AVX
-#include "nnacl/avx/cast_base_avx.h"
-#endif
-
-#ifdef ENABLE_SSE
-#include "nnacl/sse/cast_base_sse.h"
-#endif
-
-#ifdef ENABLE_ARM
-#include "nnacl/neon/cast_base_neon.h"
-#endif
+#include "nnacl/cast_base_simd.h"
 
 void Int32ToFloat32(const int32_t *input, float *output, int number) {
   int index = 0;

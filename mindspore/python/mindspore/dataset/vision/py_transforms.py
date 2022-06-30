@@ -262,6 +262,11 @@ class Cutout(py_transforms.PyTensorOperation):
                 'img dimension should be 3. Got {}.'.format(np_img.ndim))
 
         _, image_h, image_w = np_img.shape
+        if self.length > image_h or self.length > image_w:
+            raise ValueError(
+                f"Patch length is too large, got patch length: {self.length} and image height: {image_h}, image "
+                f"width: {image_w}")
+
         scale = (self.length * self.length) / (image_h * image_w)
         bounded = False
 
@@ -491,11 +496,12 @@ class HsvToRgb(py_transforms.PyTensorOperation):
 
 class HWC2CHW(py_transforms.PyTensorOperation):
     """
-    Transpose the input numpy.ndarray image of shape (H, W, C) to (C, H, W).
+    Transpose the input numpy.ndarray image from shape (H, W, C) to (C, H, W).
+    If the input image is of shape <H, W>, it will remain unchanged.
 
     Raises:
         TypeError: If the input image is not of type :class:`numpy.ndarray`.
-        TypeError: If dimension of the input image is not 3.
+        TypeError: If shape of the input image is not <H, W> or <H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -519,10 +525,10 @@ class HWC2CHW(py_transforms.PyTensorOperation):
         Call method.
 
         Args:
-            img (numpy.ndarray): numpy.ndarray of shape (H, W, C) to be transposed.
+            img (numpy.ndarray): numpy.ndarray to be transposed.
 
         Returns:
-            numpy.ndarray, transposed numpy.ndarray of shape (C, H, W).
+            numpy.ndarray, transposed numpy.ndarray.
         """
         return util.hwc_to_chw(img)
 
@@ -1564,13 +1570,14 @@ class RandomRotation(py_transforms.PyTensorOperation):
         degrees (Union[float, Sequence[float, float]]): Range of rotation degree to select from.
             If int is provided, the rotation degree will be randomly selected from (-`degrees`, `degrees`).
             If Sequence[float, float] is provided, it should be arranged in order of (min, max).
-        resample (Inter, optional): Method of interpolation. It can be Inter.NEAREST, Inter.ANTIALIAS,
+        resample (Inter, optional): Method of interpolation. It can be Inter.NEAREST,
             Inter.BILINEAR or Inter.BICUBIC. If the input PIL Image is in mode of "1" or "P",
             Inter.NEAREST will be used directly. Default: Inter.NEAREST.
 
             - Inter.NEAREST, nearest-neighbor interpolation.
-            - Inter.ANTIALIAS, antialias interpolation.
+
             - Inter.BILINEAR, bilinear interpolation.
+
             - Inter.BICUBIC, bicubic interpolation.
 
         expand (bool, optional): If True, it will expand the image to make it large enough to hold the entire

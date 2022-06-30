@@ -394,9 +394,12 @@ def load(file_name, **kwargs):
 
         kwargs (dict): Configuration options dictionary.
 
-            - dec_key (bytes): Byte type key used for decryption. The valid length is 16, 24, or 32.
+            - dec_key (bytes): Byte-type key used for decryption. The valid length is 16, 24, or 32.
             - dec_mode (Union[str, function]): Specifies the decryption mode, to take effect when dec_key is set.
-              Option: 'AES-GCM', 'AES-CBC' or customized decryption. Default: 'AES-GCM'.
+
+              - Option: 'AES-GCM', 'AES-CBC' or customized decryption. Default: 'AES-GCM'.
+              - For details of using the customized decryption, please check the `tutorial
+                <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
     Returns:
         GraphCell, a compiled graph that can executed by `GraphCell`.
 
@@ -452,7 +455,7 @@ def load(file_name, **kwargs):
         if _is_cipher_file(file_name):
             raise RuntimeError("Load MindIR failed. The file may be encrypted and decrypt failed, you "
                                "can check whether the values of the arguments 'dec_key' and 'dec_mode'"
-                               " are the same as when exported MindIR file.")
+                               " are the same as when exported MindIR file, or check the file integrity.")
         raise RuntimeError("Load MindIR failed.")
     return graph
 
@@ -610,15 +613,15 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
             if pb_content is None:
                 raise ValueError("For 'load_checkpoint', failed to decrypt the checkpoint file.")
         checkpoint_list.ParseFromString(pb_content)
-    except BaseException as e:
+    except BaseException:
         if _is_cipher_file(ckpt_file_name):
-            logger.critical("Failed to read the checkpoint file '%s'. The file may be encrypted, please pass in the "
-                            "correct 'dec_key'.", ckpt_file_name)
+            err_info = "Failed to read the checkpoint file {}. The file may be encrypted or tempered with, " \
+                     "please pass in the correct 'dec_key' or check the file integrity.".format(ckpt_file_name)
         else:
-            logger.critical("Failed to read the checkpoint file '%s' , may not have permission to read it, please "
-                            "check the correct of the file.", ckpt_file_name)
-        raise ValueError(e.__str__() + "\nFor 'load_checkpoint', failed to read the checkpoint file {}, may not have "
-                                       "permission to read it.".format(ckpt_file_name))
+            err_info = "Failed to read the checkpoint file {}. May not have permission to read it, please check" \
+                     " the correct of the file.".format(ckpt_file_name)
+        logger.error(err_info)
+        raise ValueError(err_info)
     return checkpoint_list
 
 
@@ -871,10 +874,14 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
               Default: 127.5.
             - std_dev (float): The variance of input data after preprocessing,
               used for quantizing the first layer of the network. Default: 127.5.
-            - enc_key (byte): Byte type key used for encryption. The valid length is 16, 24, or 32.
+            - enc_key (byte): Byte-type key used for encryption. The valid length is 16, 24, or 32.
             - enc_mode (Union[str, function]): Specifies the encryption mode, to take effect when enc_key is set.
-              For 'AIR' and 'ONNX' models, only Customized encryption is supported. For 'MINDIR', all options are
-              supported. Option: 'AES-GCM', 'AES-CBC' or Customized encryption by user. Default: 'AES-GCM'.
+
+              - For 'AIR' and 'ONNX' models, only customized encryption is supported.
+              - For 'MINDIR', all options are supported. Option: 'AES-GCM', 'AES-CBC' or Customized encryption.
+                Default: 'AES-GCM'.
+              - For details of using the customized encryption, please check the `tutorial
+                <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
 
     Examples:
         >>> import mindspore as ms
@@ -893,15 +900,15 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
         kwargs['dataset'] = inputs[0]
         only_support_col = "image"
 
-        inputs = list()
+        inputs_col = list()
         for c, s, t in zip(columns, shapes, types):
             if only_support_col != c:
                 continue
-            inputs.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
-        if not inputs:
+            inputs_col.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
+        if not inputs_col:
             raise RuntimeError(f"Only supports parse \"image\" column from dataset now, given dataset has columns: "
                                + str(columns))
-        inputs = tuple(inputs)
+        inputs = tuple(inputs_col)
 
     Validator.check_file_name_by_regular(file_name)
     file_name = os.path.realpath(file_name)

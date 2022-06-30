@@ -280,7 +280,10 @@ void AscendKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr
 }
 
 std::shared_ptr<Bucket> AscendKernelExecutor::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {
-  auto bucket = std::make_shared<AscendBucket>(bucket_id, bucket_size);
+  MS_EXCEPTION_IF_NULL(res_manager_);
+  auto device_context = res_manager_->device_context_;
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto bucket = std::make_shared<AscendBucket>(bucket_id, bucket_size, device_context->device_context_key().device_id_);
   MS_EXCEPTION_IF_NULL(bucket);
 
   // For data-parallel, there is no communication in forward and backward process, the only communication ops arise
@@ -394,11 +397,14 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
 
   bool is_dynamic_shape = common::AnfAlgo::IsDynamicShape(kernel);
   if (!is_dynamic_shape || !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
-    std::lock_guard<std::mutex> locker(launch_mutex_);
-    // launch atomic clean
-    if (!LaunchAtomicClean(kernel, workspace, outputs)) {
-      MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
-      return false;
+    auto iter = node_atomics_persistent_cache_.find(kernel);
+    if (iter != node_atomics_persistent_cache_.end()) {
+      std::lock_guard<std::mutex> locker(launch_mutex_);
+      // launch atomic clean
+      if (!LaunchAtomicClean(kernel, workspace, outputs)) {
+        MS_LOG(ERROR) << "Launch AtomicClean failed, pre kernel full name: " << kernel->fullname_with_scope();
+        return false;
+      }
     }
   }
 

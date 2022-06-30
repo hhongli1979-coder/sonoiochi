@@ -30,6 +30,9 @@ Note: Legacy c_transforms and py_transforms are deprecated but can still be impo
     from mindspore.dataset.transforms import c_transforms
     from mindspore.dataset.transforms import py_transforms
 
+See `Common Data Processing and Augmentation Tutorial
+<https://www.mindspore.cn/tutorials/en/master/advanced/dataset/augment_common_data.html>`_ for more details.
+
 Descriptions of common data processing terms are as follows:
 
 - TensorOperation, the base class of all data processing operations implemented in C++.
@@ -39,5 +42,5 @@ from .. import vision
 from . import c_transforms
 from . import py_transforms
 from . import transforms
-from .transforms import not_random, Relational, Compose, Concatenate, Duplicate, Fill, Mask, OneHot, PadEnd, Plugin, \
-    RandomApply, RandomChoice, RandomOrder, Slice, TypeCast, Unique
+from .transforms import Compose, Concatenate, Duplicate, Fill, Mask, OneHot, PadEnd, Plugin, RandomApply, \
+    RandomChoice, RandomOrder, Relational, Slice, TypeCast, Unique, not_random

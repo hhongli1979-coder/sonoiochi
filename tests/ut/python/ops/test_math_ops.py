@@ -397,6 +397,16 @@ class LdexpFunc(nn.Cell):
         return self.ldexp(x, other)
 
 
+class HypotFunc(nn.Cell):
+    def __init__(self):
+        super(HypotFunc, self).__init__()
+        self.hypot_ = ops.function.hypot
+
+    def construct(self, x1, x2):
+        y = self.hypot_(x1, x2)
+        return y
+
+
 class LogAddExpFunc(nn.Cell):
     def __init__(self):
         super(LogAddExpFunc, self).__init__()
@@ -500,6 +510,33 @@ class BaddbmmNet(nn.Cell):
 
     def construct(self, x, batch1, batch2):
         return self.baddbmm(x, batch1, batch2, self.beta, self.alpha)
+
+
+class Log2Net(nn.Cell):
+    def __init__(self):
+        super(Log2Net, self).__init__()
+        self.log2 = ops.log2
+
+    def construct(self, x):
+        return self.log2(x)
+
+
+class Log10Net(nn.Cell):
+    def __init__(self):
+        super(Log10Net, self).__init__()
+        self.log10 = ops.log10
+
+    def construct(self, x):
+        return self.log10(x)
+
+
+class FracNet(nn.Cell):
+    def __init__(self):
+        super(FracNet, self).__init__()
+        self.frac = ops.frac
+
+    def construct(self, x):
+        return self.frac(x)
 
 
 test_case_math_ops = [
@@ -619,6 +656,19 @@ test_case_math_ops = [
                         Tensor(np.ones([1, 4, 3]).astype(np.float32))],
         'skip': ['backward']
     }),
+    ('Log2', {
+        'block': Log2Net(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))]}),
+    ('Log10', {
+        'block': Log10Net(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))]}),
+    ('Frac', {
+        'block': FracNet(),
+        'desc_inputs': [Tensor(np.array([2, 4.2, -2.5], np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 4.2, -2.5], np.float32))],
+    }),
 ]
 
 test_case_lists = [test_case_math_ops]
@@ -660,6 +710,10 @@ raise_set = [
     ('AssignAdd_Error', {
         'block': (P.AssignAdd(), {'exception': ValueError}),
         'desc_inputs': [[1]]}),
+    ('Hypot', {
+        'block': HypotFunc(),
+        'desc_inputs': [Tensor(np.array([3, 5, 7]).astype(np.float32)),
+                        Tensor(np.array([4, 12, 24]).astype(np.float32))]}),
     ('Trunc', {
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
@@ -719,6 +773,22 @@ raise_set = [
         'desc_inputs': [Tensor(np.ones([1, 3, 3]).astype(np.float32)),
                         Tensor(np.ones([1, 3, 4]).astype(np.float32)),
                         [1, 2]],
+        'skip': ['backward']}),
+    ('Log2_Error_2', {
+        'block': (Log2Net(), {'exception;': TypeError}),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4]], np.int32))],
+        'skip': ['backward']}),
+    ('Log2_Error_1', {
+        'block': (Log2Net(), {'exception;': TypeError}),
+        'desc_inputs': [[1]],
+        'skip': ['backward']}),
+    ('Log10_Error_1', {
+        'block': (Log10Net(), {'exception': TypeError}),
+        'desc_inputs': [[1]],
+        'skip': ['backward']}),
+    ('Log10_Error_2', {
+        'block': (Log10Net(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4]], np.int32))],
         'skip': ['backward']}),
 ]
 

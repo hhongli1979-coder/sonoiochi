@@ -15,7 +15,8 @@
 """comm_helper"""
 
 import os
-from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
+from mindspore import context
+from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _is_ps_mode, _get_ps_context
 from mindspore import log as logger
 from ._hccl_management import load_lib as hccl_load_lib
 from .._c_expression import get_rank_id, get_rank_size, CollectiveManager
@@ -161,14 +162,21 @@ def _check_mpi_envs():
     return False
 
 
+def _use_old_ps():
+    """
+    Whether use old framework to launch Parameter Server training.
+    """
+    return os.getenv("USE_OLD_PS") == "True"
+
+
 def _not_require_collective_comm_lib():
     '''
     Whether collective communication library is required in this training mode.
     For example, scheduler and server do not require actual collective communication in parameter server mode.
     '''
-    # Environment variable PARALLEL_EXCUTE is set by test case and
-    # will be removed after Parameter Server training switches to MindRT.
-    if os.getenv("PARALLEL_EXCUTE") != "ms_ps" and (_is_role_sched() or _is_role_pserver()):
+    # Environment variable USE_OLD_PS is set by user and used to run
+    # parameter server training with old framework.
+    if _use_old_ps() and (_is_role_sched() or _is_role_pserver()):
         return True
     return False
 
@@ -180,7 +188,10 @@ def _check_bypass_rank_id_and_size():
     '''
     if _is_role_sched():
         return True
-    if os.getenv("PARALLEL_EXCUTE") != "ms_ps" and _is_role_pserver():
+    if _use_old_ps() and _is_role_pserver():
+        return True
+    device_target = context.get_context("device_target")
+    if not _use_old_ps() and _is_ps_mode() and _get_ps_context("worker_num") == 1 and device_target == "Ascend":
         return True
     return False
 

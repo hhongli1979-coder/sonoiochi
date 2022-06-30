@@ -16,7 +16,6 @@
 
 #ifndef MINDSPORE_CORE_OPS_OP_NAME_H
 #define MINDSPORE_CORE_OPS_OP_NAME_H
-#include <string>
 
 namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";
@@ -41,10 +40,14 @@ constexpr auto kBeginMask = "begin_mask";
 constexpr auto kBeginNormAxis = "begin_norm_axis";
 constexpr auto kBeginParamsAxis = "begin_params_axis";
 constexpr auto kBeta = "beta";
+constexpr auto kBeta1 = "beta1";
+constexpr auto kBeta2 = "beta2";
 constexpr auto kBias = "bias";
+constexpr auto kBins = "bins";
 constexpr auto kBidirectional = "bidirectional";
 constexpr auto kBlockSize = "block_size";
 constexpr auto kBlockShape = "block_shape";
+constexpr auto kBoundaries = "boundaries";
 constexpr auto kCellClip = "cell_clip";
 constexpr auto kCellDepth = "cell_depth";
 constexpr auto kCenterPointBox = "center_point_box";
@@ -106,6 +109,7 @@ constexpr auto kIsTraining = "is_training";
 constexpr auto kKeepDims = "keep_dims";
 constexpr auto kKeepProb = "keep_prob";
 constexpr auto kPadDimSize = "pad_dim_size";
+constexpr auto kUnbiased = "unbiased";
 constexpr auto kKernelSize = "kernel_size";
 constexpr auto kKSize = "ksize";
 constexpr auto kLimit = "limit";
@@ -163,6 +167,7 @@ constexpr auto kPadList = "pad_list";
 constexpr auto kPadMode = "pad_mode";
 constexpr auto kPads = "pads";
 constexpr auto kPadSize = "pad_size";
+constexpr auto kPeriodic = "periodic";
 constexpr auto kPooledH = "pooled_h";
 constexpr auto kPooledW = "pooled_w";
 constexpr auto kPoolMode = "pool_mode";
@@ -196,12 +201,14 @@ constexpr auto kSrcT = "src_t";
 constexpr auto kStart = "start";
 constexpr auto kStepH = "step_h";
 constexpr auto kStepW = "step_w";
+constexpr auto kSteps = "steps";
 constexpr auto kStride = "stride";
 constexpr auto kStrides = "strides";
 constexpr auto kShapeType = "shape_type";
 constexpr auto kSubGraphIndex = "sub_graph_index";
 constexpr auto kSummarize = "summarize";
 constexpr auto kTimeMajor = "time_major";
+constexpr auto kTolerance = "tolerance";
 constexpr auto kTopK = "top_k";
 constexpr auto kTransposeA = "transpose_a";
 constexpr auto kTransposeB = "transpose_b";
@@ -219,6 +226,13 @@ constexpr auto kVariances = "variances";
 constexpr auto kWeightDecay = "weight_decay";
 constexpr auto kWeightThreshold = "weight_threshold";
 constexpr auto kWindow = "window";
+constexpr auto kNFft = "n_fft";
+constexpr auto kHopLength = "hop_length";
+constexpr auto kWinLength = "win_length";
+constexpr auto kCenter = "center";
+constexpr auto kNormalized = "normalized";
+constexpr auto kOnesided = "onesided";
+constexpr auto kReturnComplex = "return_complex";
 constexpr auto kWindowSize = "window_size";
 constexpr auto kPaddings = "paddings";
 constexpr auto kInput_size = "input_size";
@@ -274,6 +288,8 @@ constexpr auto kSymmetric = "symmetric";
 constexpr auto kDstType = "dst_type";
 constexpr auto kNone = "none";
 constexpr auto kMean = "mean";
+constexpr auto kFormatNCHW = "NCHW";
+constexpr auto kFormatNHWC = "NHWC";
 constexpr auto kBatchMean = "batchmean";
 constexpr auto kSum = "sum";
 constexpr auto kIndices = "indices";
@@ -288,6 +304,15 @@ constexpr auto kModulated = "modulated";
 constexpr auto kAdjoint = "adjoint";
 constexpr auto kInplaceAlgo = "inplace_algo";
 constexpr auto kHalfPixelCenters = "half_pixel_centers";
+constexpr auto kConstant = "constant";
+constexpr auto kReflect = "reflect";
+constexpr auto kEdge = "edge";
+constexpr auto kLr = "lr";
+constexpr auto kL1 = "l1";
+constexpr auto kL2 = "l2";
+constexpr auto kLrPower = "lr_power";
+constexpr auto kArgmaxType = "argmax_type";
+constexpr auto kNumSample = "num_samples";
 
 enum Index : size_t {
   kInputIndex0 = 0,

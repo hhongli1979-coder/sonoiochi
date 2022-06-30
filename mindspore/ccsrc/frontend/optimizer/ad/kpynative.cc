@@ -175,6 +175,7 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out, con
   // Build ones_like(out) as dout, shape is same with out.sens_value its id hold by pynative execute, which can be
   // replace forward, but out is not.
   if (ValueHasDynamicShape(out)) {
+    MS_EXCEPTION_IF_NULL(sens_value);
     auto value_node = NewValueNode(sens_value);
     auto value_node_abs = sens_value->ToAbstract()->Broaden();
     MS_LOG(DEBUG) << "Sens value abstract " << value_node_abs->ToString();
@@ -316,8 +317,7 @@ class KPynativeCellImpl : public KPynativeCell {
   PynativeAdjointPtr ForgeCNodeAdjoint(const CNodePtr &cnode);
   PynativeAdjointPtr ForgeGetItemAdjoint(const CNodePtr &cnode);
   PynativeAdjointPtr ForgeMakeSequenceAdjoint(const CNodePtr &cnode);
-  bool BuildAdjoint(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                    const FuncGraphPtr &bprop_fg,
+  bool BuildAdjoint(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out, const FuncGraphPtr &fg,
                     PynativeAdjoint::FuncGraphType fg_type = PynativeAdjoint::FuncGraphType::kBackwardPropagate);
   void BuildAdjointForInput(const CNodePtr &cnode, const ValuePtrList &op_args);
   void PropagateStopGradient();
@@ -335,7 +335,7 @@ class KPynativeCellImpl : public KPynativeCell {
   AnfNodePtr BuildKNodeForCNodeInput(const PynativeAdjointPtr &cnode_adjoint, const AnfNodePtr &input_node,
                                      size_t input_index);
   const AnfNodePtrList BuildKNodeListFromPrimalCNode(const CNodePtr &cnode, const PynativeAdjointPtr &adjoint);
-  FuncGraphPtr BuildBPropCutFuncGraph(const PrimitivePtr &prim, const CNodePtr &cnode);
+  FuncGraphPtr BuildBPropCutFuncGraph(const PrimitivePtr &prim, const CNodePtr &cnode) const;
   // Back propagate for MakeList or MakeTuple is generated from MetaFuncGraph.
   FuncGraphPtr BuildMakeSequenceBprop(const PrimitivePtr &prim, const CNodePtr &cnode);
   // Replace input or weights parameter from primal funcgraph to parameters of tape_;
@@ -880,6 +880,7 @@ bool KPynativeCellImpl::BackPropagate(bool by_value) {
 
 bool KPynativeCellImpl::AllReferencesStopped(const CNodePtr &curr_cnode) {
   // If all CNode use curr_cnode has stop_gradient_ flag, then curr_cnode also can set that flag.
+  MS_EXCEPTION_IF_NULL(curr_cnode);
   auto iter = anfnode_to_adjoin_.find(curr_cnode);
   if (iter == anfnode_to_adjoin_.end()) {
     MS_LOG(EXCEPTION) << "Cannot find adjoint for cnode: " << curr_cnode->DebugString();
@@ -894,6 +895,9 @@ bool KPynativeCellImpl::AllReferencesStopped(const CNodePtr &curr_cnode) {
     }
     return true;
   });
+  if (curr_cnode == last_node_) {
+    all_users_have_stopped = false;
+  }
   return all_users_have_stopped;
 }
 
@@ -917,7 +921,7 @@ void KPynativeCellImpl::PropagateStopGradient() {
   }
 }
 
-FuncGraphPtr KPynativeCellImpl::BuildBPropCutFuncGraph(const PrimitivePtr &prim, const CNodePtr &cnode) {
+FuncGraphPtr KPynativeCellImpl::BuildBPropCutFuncGraph(const PrimitivePtr &prim, const CNodePtr &cnode) const {
   auto inputs_num = cnode->size() - 1;
 
   auto func_graph = std::make_shared<FuncGraph>();
