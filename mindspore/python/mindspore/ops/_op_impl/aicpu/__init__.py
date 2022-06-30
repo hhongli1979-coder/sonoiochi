@@ -242,3 +242,4 @@ from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
 from .unique_consecutive import _unique_consecutive_aicpu
+from .smooth_l1_loss_grad import _smooth_l1_loss_grad_aicpu
