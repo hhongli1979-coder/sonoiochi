@@ -193,7 +193,7 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   for (size_t idx = 0; idx < segment_size; ++idx) {
     printf("%d\t", static_cast<int>(host_pos_ptr[idx]));
   }
-  printf("\n");  
+  printf("\n");
   const unsigned int max_grid_x = (1u << 31) - 1;
   const unsigned int max_grid_y = (1u << 16) - 1;
   const unsigned int max_block_x = 1024;
