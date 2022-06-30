@@ -63,6 +63,8 @@ class TuneShapeTransform {
   bool Trans5hdToSpecial4d(ShapeTransform *transform_params);
   bool TransNzToNchw(ShapeTransform *transform_params);
 
+  bool Progress(ShapeTransform *transform_params);
+
  private:
   TuneShapeTransform();
   ~TuneShapeTransform();

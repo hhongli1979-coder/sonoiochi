@@ -324,6 +324,29 @@ bool TuneShapeTransform::TransNzToNchw(ShapeTransform *transform_params) {
   return ret;
 }
 
+bool TuneShapeTransform::Progress(ShapeTransform *transform_params) {
+  if (transform_params->dst_format == transform_params->src_format) {
+    transform_params->dst_shape = transform_params->src_shape;
+    return true;
+  }
+
+  const auto &search_key = GenSearchKey(transform_params->src_format, transform_params->src_shape.size(),
+                                        transform_params->dst_format, transform_params->dst_shape.size());
+
+  std::lock_guard<std::mutex> _(mutex_);
+  auto iter_function = shape_conversion_map_.find(search_key);
+  if (iter_function == shape_conversion_map_.end()) {
+    MS_LOG(ERROR) << "Unsupported shape and format transform!";
+    return false;
+  }
+  bool ret = (iter_function->second)(transform_params);
+  if (!ret) {
+    MS_LOG(ERROR) << "Transform failed!";
+    return false;
+  }
+  return true;
+}
+
 bool TuneShapeTransform::CheckParamValid(const QueryParam &param) {
   auto iter = kFormatToIndexMap.find(param);
   if (iter == kFormatToIndexMap.end()) {
