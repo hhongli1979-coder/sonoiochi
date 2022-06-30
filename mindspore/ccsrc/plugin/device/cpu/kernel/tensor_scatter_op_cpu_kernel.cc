@@ -125,8 +125,15 @@ bool TensorScatterOpCpuKernelMode::LaunchKernel(const std::vector<kernel::Addres
 
   // ScatterNd* operations need to write input data and copy into output data,
   // while TensorScatter* operations need to copy input data and write into output data.
-  if (auto ret = memcpy_s(output, outputs[kIndex0]->size, input, inputs[kIndex0]->size); ret != EOK) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it's memcpy_s function run error. Error no: " << ret;
+  // The security memcpy function 'memcpy_s' limits the value of the second parameter 'destMax' not to be greater than
+  // SECUREC_MEM_MAX_LEN. If tensor size(buffer length) is greater than SECUREC_MEM_MAX_LEN, the tensor should be cut
+  // into segments to copy.
+  for (size_t offset = 0; offset < outputs[kIndex0]->size; offset += SECUREC_MEM_MAX_LEN) {
+    size_t copy_len = std::min(outputs[kIndex0]->size - offset, static_cast<size_t>(SECUREC_MEM_MAX_LEN));
+    int ret = memcpy_s(output + offset, copy_len, input + offset, copy_len);
+    if (ret != 0) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it's memcpy_s function run error. Error no: " << ret;
+    }
   }
 
   Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> eigen_update(updates, batch_size_,
