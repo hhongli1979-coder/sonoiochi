@@ -119,7 +119,9 @@ void ParseAttrValue(const std::string &type, const std::string &attr_name, const
     auto attr_value = GetValue<bool>(value);
     (*node_attr)[attr_name].set_b(attr_value);
   } else if (type == "float") {
+    MS_LOG(INFO)<<"got float, "<<attr_name;
     auto attr_value = GetValue<float>(value);
+    MS_LOG(INFO)<<"got float finished";
     (*node_attr)[attr_name].set_f(attr_value);
   } else if (type == "Type") {
     auto attr_value = GetValue<TypePtr>(value);

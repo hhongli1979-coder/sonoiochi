@@ -88,6 +88,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kScatterNd = prim::kPrimScatterNd->name();
   static const auto &kTruncatedNormal = prim::kPrimTruncatedNormal->name();
   static const auto &kRandomGamma = prim::kPrimRandomGamma->name();
+  static const auto &kFills = prim::kPrimFills->name();
   static const auto &kFillV2 = prim::kPrimFillV2->name();
   static const auto &kFractionalAvgPoolGrad = prim::kPrimFractionalAvgPoolGrad->name();
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
@@ -136,6 +137,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kResizeNearestNeighborV2Grad, ShapeSet{1}},
                                          {kScatterNd, ShapeSet{2}},
                                          {kSliceGrad, ShapeSet{2, 3}},
+                                         {kFills, ShapeSet{1}},
                                          {kFillV2, ShapeSet{0}},
                                          {kRandomPoisson, ShapeSet{0}},
                                          {kRandomCategorical, ShapeSet{1}},

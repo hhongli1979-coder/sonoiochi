@@ -33,6 +33,33 @@ abstract::ShapePtr FillsInferShape(const PrimitivePtr &primitive, const std::vec
     auto value_rank = SizeToLong(value_shape.size());
     (void)CheckAndConvertUtils::CheckInteger("rank of 'value'", value_rank, kEqual, 0, primitive->name());
   }
+
+  // getattr, 如果不存在就插一个进去，如果存在，就读值
+  auto infer_count_attr = primitive->GetAttr("infer_count");
+  if (infer_count_attr == nullptr) {
+    MS_LOG(INFO) << "Fills first time infer, set attr: infer_count to 1.";
+    primitive->AddAttr("infer_count", MakeValue(static_cast<int64_t>(1)));
+
+  } else {
+    auto infer_count = GetValue<int64_t>(infer_count_attr);
+    if (infer_count == static_cast<int64_t>(1)) {
+      MS_LOG(INFO) << "Fills second time infer, get value from tensor.";
+      if (!input_args[1]->BuildValue()->isa<AnyValue>() && !input_args[1]->BuildValue()->isa<None>()) {
+        MS_LOG(INFO) << "Fills value is not None or AnyValue.";
+        auto value_build = input_args[1]->BuildValue();
+        auto value_tensor = value_build->cast<tensor::TensorPtr>();
+        auto value_ptr = value_tensor->data_c();
+        float *value_ptr_float = reinterpret_cast<float *>(value_ptr);
+        float raw_value = value_ptr_float[0];
+        primitive->AddAttr("value", MakeValue(raw_value));
+        MS_LOG(INFO) << "Fills add attr value, which is " << raw_value;
+        primitive->DelAttr("infer_count");
+      }
+    } else {
+      MS_EXCEPTION(ValueError) << "Fills infer_count is not 1, which is " << infer_count;
+    }
+  }
+
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto x_shape = x_shape_map[kShape];
   return std::make_shared<abstract::Shape>(x_shape);
