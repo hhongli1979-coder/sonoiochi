@@ -37,3 +37,4 @@ using PrimSegmentMinPtr = std::shared_ptr<SegmentMin>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_OPS_SEGMENT_MIN_H_
+
