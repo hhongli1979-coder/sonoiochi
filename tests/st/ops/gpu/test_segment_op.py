@@ -23,7 +23,8 @@ import mindspore.common.dtype as mstype
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 
-class  Segment_max_net(Cell):
+
+class  SegmentMaxNet(Cell):
     def __init__(self):
         super().__init__()
         self.segmentmax = SegmentMax()
@@ -31,7 +32,8 @@ class  Segment_max_net(Cell):
     def construct(self, x, segment_ids):
         return self.segmentmax(x, segment_ids)
 
-class  Segment_min_net(Cell):
+
+class  SegmentMinNet(Cell):
     def __init__(self):
         super().__init__()
         self.segmentmin = SegmentMin()
@@ -40,7 +42,7 @@ class  Segment_min_net(Cell):
         return self.segmentmin(x, segment_ids)
 
 
-class  Segment_mean_net(Cell):
+class  SegmentMeanNet(Cell):
     def __init__(self):
         super().__init__()
         self.segmentmean = SegmentMean()
@@ -48,7 +50,8 @@ class  Segment_mean_net(Cell):
     def construct(self, x, segment_ids):
         return self.segmentmean(x, segment_ids)
 
-class  Segment_sum_net(Cell):
+
+class  SegmentSumNet(Cell):
     def __init__(self):
         super().__init__()
         self.segmentsum = SegmentSum()
@@ -56,7 +59,8 @@ class  Segment_sum_net(Cell):
     def construct(self, x, segment_ids):
         return self.segmentsum(x, segment_ids)
 
-class  Segment_prod_net(Cell):
+
+class  SegmentProdNet(Cell):
     def __init__(self):
         super().__init__()
         self.segmentprod = SegmentProd()
@@ -77,7 +81,7 @@ def test_segment_max_fp():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net = Segment_max_net()
+    net = SegmentMaxNet()
     expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
@@ -99,7 +103,7 @@ def test_segment_min_fp():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net = Segment_min_net()
+    net = SegmentMinNet()
     expect = np.array([1, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
@@ -121,7 +125,7 @@ def test_segment_sum_fp():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net = Segment_sum_net()
+    net = SegmentSumNet()
     expect = np.array([3, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
@@ -139,7 +143,7 @@ def test_segment_mean_fp():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([2, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net = Segment_mean_net()
+    net = SegmentMeanNet()
     expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)
@@ -162,7 +166,7 @@ def test_segment_prod_fp():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     input_x = Tensor([1, 2, 3, 4], mstype.float32)
     segment_ids = Tensor([0, 0, 1, 2], mstype.int32)
-    net = Segment_prod_net()
+    net = SegmentProdNet()
     expect = np.array([2, 3, 4]).astype(np.float32)
     output_gr = net(input_x, segment_ids).asnumpy()
     np.testing.assert_array_almost_equal(output_gr, expect)

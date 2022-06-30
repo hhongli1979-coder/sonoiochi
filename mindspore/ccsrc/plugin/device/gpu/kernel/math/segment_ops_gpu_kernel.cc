@@ -357,6 +357,5 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, SegmentSum,
                                  []() { return std::make_shared<SegmentOpsGpuKernelMod>(Segment_sum); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, SegmentProd,
                                  []() { return std::make_shared<SegmentOpsGpuKernelMod>(Segment_prod); });
-
 }  // namespace kernel
 }  // namespace mindspore
