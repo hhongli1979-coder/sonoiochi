@@ -187,7 +187,14 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   CalSegmentPos<<<CUDA_BLOCKS(device_id, segment_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     seg_id_ptr, seg_pos_ptr, outer_size);
   // debug info
-
+  printf("outer_size,:%d\n", static_cast<int>(outer_size));
+  size_t *host_pos_ptr = (size_t *)(malloc(segment_size * sizeof(size_t)));
+  cudaMemcpy(host_pos_ptr, seg_pos_ptr, segment_size * sizeof(size_t), cudaMemcpyDeviceToHost);
+  for (size_t idx = 0; idx < segment_size; ++idx){
+    printf("%d\t", static_cast<int>(host_pos_ptr[idx]));
+  }
+  printf("\n");
+  
   const unsigned int max_grid_x = (1u << 31) - 1;
   const unsigned int max_grid_y = (1u << 16) - 1;
   const unsigned int max_block_x = 1024;
