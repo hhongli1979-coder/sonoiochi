@@ -3,11 +3,11 @@ mindspore.dataset.transforms.PadEnd
 
 .. py:class:: mindspore.dataset.transforms.PadEnd(pad_shape, pad_value=None)
 
-    对输入Tensor进行填充，要求 `pad_shape` 与输入Tensor的维度保持一致。
+    根据入参`pad_shape`将输入Tensor填充至指定形状，其中`pad_shape`的阶数（坐标轴数量）需要与输入Tensor的阶数一致。
 
     **参数：**
 
-    - **pad_shape** (list(int)) - 指定填充的shape。维度设置为'None'时将不会被填充，设置为较小的维数时该维度的元素将被截断。
+    - **pad_shape** (list(int)) - 指定填充的shape。形状设置为'None'时将不会被填充，某一维度上设置的数值小于原始值时，该维度上的元素将被截断。
     - **pad_value** (Union[str, bytes, int, float, bool], 可选) - 用于填充的值。默认值：None，表示不指定填充值。
       当指定为默认值，输入Tensor为数值型时默认填充0，输入Tensor为字符型时填充空字符串。
 
