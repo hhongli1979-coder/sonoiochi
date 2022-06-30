@@ -1,4 +1,4 @@
-﻿mindspore.nn.MSSSIM
+mindspore.nn.MSSSIM
 ====================
 
 .. py:class:: mindspore.nn.MSSSIM(max_val=1.0, power_factors=(0.0448, 0.2856, 0.3001, 0.2363, 0.1333), filter_size=11, filter_sigma=1.5, k1=0.01, k2=0.03)
@@ -29,7 +29,7 @@
 
     **输出：**
 
-    Tensor，值在[0, 1]范围内。它是一个shape为N的一维Tensor，其中N是 `img1` 的批次号。
+    Tensor，值在[0, 1]范围内。它是一个shape为N的一维Tensor，其中N是 `img1` 的批次大小。
 
     **异常：**
 
