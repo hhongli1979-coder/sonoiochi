@@ -45,6 +45,7 @@ class NodeSliceInfo {
   ~NodeSliceInfo() = default;
 
   void Init(const CNodePtr &node);
+  void InitStub(const CNodePtr &node);
   void Init(const std::vector<size_t> input_idxs, const std::vector<size_t> output_idxs, const CNodePtr &node);
   void UpdateInputTensorSlices(size_t cut_value, std::vector<ShapeSliceInfo> *shape_slices);
   void UpdateOutputTensorSlices(size_t cut_value, std::vector<ShapeSliceInfo> *shape_slices);
