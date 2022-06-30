@@ -181,6 +181,16 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   }
   auto value_self = GetValueTrack();
   auto value_other = other->GetValueTrack();
+  auto is_plain_scalar_type = [](const TypePtr &type) {
+    if (type->isa<Number>()) {
+      return true;
+    }
+    return false;
+  };
+  if (is_plain_scalar_type(type_self) && (value_self != kAnyValue || value_other != kAnyValue)) {
+    MS_LOG(EXCEPTION) << "Cannot join PLAIN scalar with immediate value, this: " << ToString()
+                      << ", other: " << other->ToString();
+  }
   ValuePtr res_value = ValueJoin(value_self, value_other);
   if (res_value == value_self) {
     return shared_from_base<AbstractBase>();

@@ -127,3 +127,30 @@ def test_single_if_any():
     net = Net(x, y)
     output = net()
     assert output
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_single_if_scalar():
+    """
+    Feature: compile and run control flow with if statement
+    Description: if any branch returns a immediate scalar value, report a join error as it may cause backend failed
+                 with no support of scalar operation such as ScalarAdd, etc.
+    Expectation: raise RuntimeError
+    """
+    class Net(nn.Cell):
+        def construct(self, cond, x):
+            out = x
+            if cond:
+                out += x
+            else:
+                out -= x
+            return out + out
+
+    with pytest.raises(RuntimeError, match="Cannot join PLAIN scalar"):
+        context.set_context(mode=context.GRAPH_MODE)
+        predicate = Tensor(True)
+        x = 1
+        net = Net()
+        net(predicate, x)

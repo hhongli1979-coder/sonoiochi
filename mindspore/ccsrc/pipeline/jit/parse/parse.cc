@@ -328,50 +328,6 @@ bool TransformParallelCallMiddleToLatter(const FuncGraphPtr &middle_call_graph,
   return use_arguments_pack;
 }
 
-bool IsValueContainScalar(const ValuePtr &value) {
-  if (value->isa<Scalar>()) {
-    return true;
-  }
-  return false;
-}
-
-bool IsOutputContainScalar(const CNodePtr &output_cnode) {
-  return std::any_of(output_cnode->inputs().cbegin() + 1, output_cnode->inputs().end(), [](const AnfNodePtr &node) {
-    if (node->isa<ValueNode>()) {
-      auto value_node = node->cast<ValueNodePtr>();
-      return IsValueContainScalar(value_node->value());
-    }
-    return false;
-  });
-}
-
-bool CheckMiddleGraphOutputContainScalar(
-  const std::vector<std::pair<FunctionBlockPtr, FunctionBlockPtr>> &parallel_call_vec) {
-  std::vector<bool> contains_scalar;
-  for (auto &call_graphs_pair : parallel_call_vec) {
-    MS_EXCEPTION_IF_NULL(call_graphs_pair.second);
-    auto middle_call_graph = call_graphs_pair.second->func_graph();
-    constexpr auto recur_2 = 2;
-    const auto &middle_graph_output_pair = GetRealOutputNodes(middle_call_graph);
-    const auto middle_graph_output_cnode = middle_graph_output_pair.first;
-    auto middle_graph_output_cnode_size = middle_graph_output_cnode->inputs().size();
-    if (middle_graph_output_cnode_size <= 1) {
-      MS_LOG(DEBUG) << "CNode's inputs size should exceed 1, " << middle_graph_output_cnode->DebugString(recur_2);
-      return false;
-    }
-
-    static const auto transform_if_const_scalar = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") == "2");
-    if (!transform_if_const_scalar && IsOutputContainScalar(middle_graph_output_cnode)) {
-      MS_LOG(DEBUG) << "CNode's inputs contain const scalar, " << middle_graph_output_cnode->DebugString(recur_2);
-      contains_scalar.push_back(true);
-    } else {
-      contains_scalar.push_back(false);
-    }
-  }
-
-  return std::all_of(contains_scalar.cbegin(), contains_scalar.cend(), [](bool is_scalar) { return is_scalar; });
-}
-
 bool CheckMiddleGraphOutputPyInterpret(
   const std::vector<std::pair<FunctionBlockPtr, FunctionBlockPtr>> &parallel_call_vec) {
   bool contain_py_interpret = false;
@@ -403,11 +359,6 @@ bool CheckMiddleGraphOutputPyInterpret(
 void Parser::TransformParallelCall() {
   std::unordered_set<FuncGraphPtr> latter_call_graphs_set;
   for (auto &parallel_call_vec : parallel_call_graphs_) {
-    bool all_middle_graphs_output_scalar = CheckMiddleGraphOutputContainScalar(parallel_call_vec);
-    if (all_middle_graphs_output_scalar) {
-      MS_LOG(DEBUG) << "All middle func graph's output contain const scalar, cannot transform to Parallel_If.";
-      continue;
-    }
     // After Join, Value in Abstract of PyInterpret CNode will be kAnyValue, it cannot be PyInterpreted again, so
     // ignore the transformation.
     bool is_middle_graphs_output_py_interpret = CheckMiddleGraphOutputPyInterpret(parallel_call_vec);

@@ -783,6 +783,9 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
       MS_EXCEPTION(ValueError) << JoinBranchesFailedInfo(spec, last_spec, node, error_info);
     } catch (const std::exception &ex) {
       auto error_info = ExtractLoggingInfo(ex.what());
+      if (error_info.empty()) {
+        error_info = ex.what();
+      }
       MS_LOG(EXCEPTION) << JoinBranchesFailedInfo(spec, last_spec, node, error_info);
     }
     MS_EXCEPTION_IF_NULL(joined_spec);
