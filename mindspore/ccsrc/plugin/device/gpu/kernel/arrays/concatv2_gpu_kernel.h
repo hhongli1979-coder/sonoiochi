@@ -97,14 +97,14 @@ class ConcatV2FwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       size_t input_size = 1;
       auto input_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, i);
       for (size_t j = 0; j < input_shape.size(); j++) {
-        input_size *= input_shape[j];
+        input_size *= static_cast<size_t>(input_shape[j]);
       }
 
       if (input_size == 0) {
         input_num_--;
       } else {
         input_size_list_.push_back(input_size * sizeof(T));
-        len_axis_[current_dim] = SizeToInt(input_shape[axis_]);
+        len_axis_[current_dim] = LongToInt(input_shape[axis_]);
         current_dim++;
       }
     }
@@ -112,15 +112,14 @@ class ConcatV2FwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     workspace_size_list_.push_back(sizeof(int) * input_num_);
 
     auto output_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-    output_size_ = 1;
+    output_size_ = SizeOf(output_shape);
     for (int i = 0; i < SizeToInt(output_shape.size()); i++) {
-      output_size_ *= output_shape[i];
       if (i > axis_) {
-        all_size_before_axis_ *= output_shape[i];
-        all_size_axis_ *= output_shape[i];
+        all_size_before_axis_ *= LongToInt(output_shape[i]);
+        all_size_axis_ *= LongToInt(output_shape[i]);
       }
       if (i == axis_) {
-        all_size_before_axis_ *= output_shape[i];
+        all_size_before_axis_ *= LongToInt(output_shape[i]);
       }
     }
     output_size_list_.push_back(output_size_ * sizeof(T));

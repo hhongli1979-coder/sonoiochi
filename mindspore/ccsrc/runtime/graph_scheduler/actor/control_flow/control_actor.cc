@@ -404,7 +404,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
       MS_EXCEPTION_IF_NULL(device_context);
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther, 0);
       if ((device_tensor->GetPtr() == nullptr) &&
-          (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), device_tensor->GetSize()))) {
+          (!device_context->device_res_manager_->AllocateMemory(device_tensor.get()))) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                     formal_parameter.first->DebugString(), device_tensor->GetSize());
       }
@@ -458,12 +458,9 @@ void ControlActor::UpdateDynamicShapeInParameter() {
 
     auto node = input_device_tensors_[i]->GetNodeIndex().first;
     MS_EXCEPTION_IF_NULL(node);
-    auto shape = trans::GetRuntimePaddingShape(node, 0);
-    std::vector<size_t> shape_tmp;
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_tmp), IntToSize);
-
+    auto shape = trans::GetRuntimePaddingShape(node, input_device_tensors_[i]->GetNodeIndex().second);
     for (const auto &parameter : backend_parameters_[i]) {
-      common::AnfAlgo::SetOutputInferTypeAndShape({input_device_tensors_[i]->type_id()}, {shape_tmp}, parameter.get());
+      common::AnfAlgo::SetOutputInferTypeAndShape({input_device_tensors_[i]->type_id()}, {shape}, parameter.get());
     }
   }
 }

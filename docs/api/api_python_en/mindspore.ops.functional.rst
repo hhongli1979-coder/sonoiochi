@@ -45,10 +45,13 @@ Neural Network
     :template: classtemplate.rst
 
     mindspore.ops.adaptive_avg_pool2d
+    mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
+    mindspore.ops.deformable_conv2d
+    mindspore.ops.interpolate
+    mindspore.ops.kl_div
     mindspore.ops.pad
     mindspore.ops.pdist
-    mindspore.ops.deformable_conv2d
 
 Activation Functions
 ^^^^^^^^^^^^^^^^^^^^
@@ -58,10 +61,13 @@ Activation Functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.celu
     mindspore.ops.fast_gelu
     mindspore.ops.hardshrink
     mindspore.ops.hardswish
+    mindspore.ops.log_softmax
     mindspore.ops.softsign
+    mindspore.ops.soft_shrink
     mindspore.ops.tanh
 
 Loss Functions
@@ -74,6 +80,7 @@ Loss Functions
 
     mindspore.ops.cross_entropy
     mindspore.ops.nll_loss
+    mindspore.ops.smooth_l1_loss
 
 Mathematical Operators
 ----------------------
@@ -112,6 +119,7 @@ Element-by-Element Operations
     mindspore.ops.bitwise_and
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
+    mindspore.ops.ceil
     mindspore.ops.cos
     mindspore.ops.cosh
     mindspore.ops.div
@@ -189,7 +197,7 @@ Reduction Operators
     :template: classtemplate.rst
 
     mindspore.ops.logsumexp
-    mindspore.ops.lp_norm
+    mindspore.ops.norm
 
 .. list-table::
    :widths: 50 50
@@ -217,6 +225,8 @@ Comparison operators
     :template: classtemplate.rst
 
     mindspore.ops.argmin
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -228,6 +238,7 @@ Comparison operators
     mindspore.ops.less
     mindspore.ops.maximum
     mindspore.ops.minimum
+    mindspore.ops.ne
     mindspore.ops.same_type_shape
 
 .. list-table::
@@ -262,6 +273,7 @@ Linear Algebraic Operators
     :template: classtemplate.rst
 
     mindspore.ops.matmul
+    mindspore.ops.matrix_solve
     mindspore.ops.cdist
     mindspore.ops.ger
     mindspore.ops.renorm
@@ -280,6 +292,7 @@ Tensor Building
     mindspore.ops.eye
     mindspore.ops.fill
     mindspore.ops.fills
+    mindspore.ops.linspace
     mindspore.ops.ones
     mindspore.ops.ones_like
     mindspore.ops.zeros_like
@@ -295,6 +308,7 @@ Randomly Generating Operators
     mindspore.ops.gamma
     mindspore.ops.multinomial
     mindspore.ops.poisson
+    mindspore.ops.standard_laplace
 
 Array Operation
 ^^^^^^^^^^^^^^^
@@ -305,18 +319,23 @@ Array Operation
     :template: classtemplate.rst
 
     mindspore.ops.adaptive_max_pool2d
+    mindspore.ops.batch_to_space_nd
     mindspore.ops.broadcast_to
     mindspore.ops.col2im
+    mindspore.ops.concat
     mindspore.ops.diag
+    mindspore.ops.dyn_shape
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
+    mindspore.ops.gather_elements
     mindspore.ops.gather_nd
     mindspore.ops.intopk
     mindspore.ops.masked_fill
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
+    mindspore.ops.matrix_diag_part
     mindspore.ops.meshgrid
     mindspore.ops.nonzero
     mindspore.ops.one_hot
@@ -329,16 +348,23 @@ Array Operation
     mindspore.ops.select
     mindspore.ops.shape
     mindspore.ops.size
+    mindspore.ops.slice
     mindspore.ops.space_to_batch_nd
+    mindspore.ops.split
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_min
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
+    mindspore.ops.tensor_scatter_elements
     mindspore.ops.tile
     mindspore.ops.transpose
+    mindspore.ops.unsorted_segment_min
+    mindspore.ops.unsorted_segment_max
+    mindspore.ops.unsorted_segment_prod
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
+    mindspore.ops.gumbel_softmax
 
 .. list-table::
    :widths: 50 50
@@ -380,6 +406,18 @@ Type Conversion
     mindspore.ops.scalar_to_tensor
     mindspore.ops.tuple_to_array
 
+Sparse Operation
+^^^^^^^^^^^^^^^^
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.dense_to_sparse_coo
+    mindspore.ops.dense_to_sparse_csr
+    mindspore.ops.csr_to_coo
+
 Parameter Operation Oprators
 ----------------------------
 
@@ -392,11 +430,14 @@ Parameter Operation Oprators
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_add
     mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
     mindspore.ops.scatter_nd_add
+    mindspore.ops.scatter_nd_div
     mindspore.ops.scatter_nd_max
+    mindspore.ops.scatter_nd_min
     mindspore.ops.scatter_nd_mul
     mindspore.ops.scatter_nd_sub
     mindspore.ops.scatter_update
@@ -507,7 +548,6 @@ Other Operators
     mindspore.ops.clip_by_value
     mindspore.ops.core
     mindspore.ops.count_nonzero
-    mindspore.ops.cummin
     mindspore.ops.derivative
     mindspore.ops.dot
     mindspore.ops.grad

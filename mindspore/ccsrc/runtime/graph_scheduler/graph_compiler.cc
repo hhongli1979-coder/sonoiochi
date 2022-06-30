@@ -31,6 +31,9 @@
 #include "ir/tensor.h"
 #include "kernel/common_utils.h"
 #include "backend/common/optimizer/helper.h"
+#ifdef ENABLE_D
+#include "plugin/device/ascend/optimizer/ascend_comm_op_reuse.h"
+#endif
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
 #ifdef ENABLE_DEBUGGER
@@ -41,6 +44,10 @@
 #endif
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
+#endif
+#ifdef WITH_BACKEND
+#include "ps/ps_context.h"
+#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
 
 namespace mindspore {
@@ -451,6 +458,10 @@ std::set<CNodePtr> FetchNopNodeNotSupportEliminate(const KernelGraph *const grap
   MS_EXCEPTION_IF_NULL(graph);
   std::set<CNodePtr> invalid_nopnodes;
 
+  // In the implementation of some cpu operators, shape information is obtained through the input of the kernel
+  // in launchkernel stage. The nopnode input of these operators cannot be eliminated.
+  const std::set<std::string> kCPUOpNoEliminateList = {kConcatOpName};
+
   for (const auto &cnode : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(cnode);
     // If target is not cpu, the total cnode in graph can skip.
@@ -461,7 +472,8 @@ std::set<CNodePtr> FetchNopNodeNotSupportEliminate(const KernelGraph *const grap
 
     // kernel not support multi-thread execute will be inited in launch kernel, so its input cannot be eliminated.
     if (kOpNotSupportMultiThreadExecList.find(common::AnfAlgo::GetCNodeName(cnode)) !=
-        kOpNotSupportMultiThreadExecList.end()) {
+          kOpNotSupportMultiThreadExecList.end() ||
+        (kCPUOpNoEliminateList.find(common::AnfAlgo::GetCNodeName(cnode)) != kCPUOpNoEliminateList.end())) {
       const auto &inputs = cnode->inputs();
       for (const auto &input : inputs) {
         MS_EXCEPTION_IF_NULL(input);
@@ -549,7 +561,8 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   graph->SetOptimizerFlag();
 
   if (run_mode == device::RunMode::kUnknown) {
-    auto run_mode = device_context->GetRunMode(graph);
+    graph->set_run_mode(device_context->GetRunMode(graph));
+  } else {
     graph->set_run_mode(run_mode);
   }
 
@@ -613,9 +626,29 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
     graph->set_root_graph_id(root_graph->graph_id());
   }
 
+  // todo: waiting for GraphExecutor
+  if (MsContext::GetInstance()->backend_policy() == "ge") {
+    auto manager = MakeManager();
+    for (const auto &graph : all_graphs) {
+      MS_EXCEPTION_IF_NULL(graph);
+      manager->AddFuncGraph(graph);
+      graph->set_manager(manager);
+    }
+    MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
+    device_context->graph_executor_->CompileGraph(root_graph, {});
+    root_graph->CacheGraphOutputToFrontNodeWithIndex({root_graph->output()}, {func_graph->output()});
+    return root_graph->graph_id();
+  }
+
   // set executing sink true in graph mode
   root_graph->set_run_mode(device::RunMode::kGraphMode);
   root_graph->set_is_loop_count_sink(true);
+#ifdef WITH_BACKEND
+  // Embedding cache need global step of compute graph, can not enable loop sink, move loop control to loop count actor.
+  if (ps::PSContext::instance()->cache_enable()) {
+    root_graph->set_is_loop_count_sink(false);
+  }
+#endif
 
   // Unify the MindIR, must be before of the graph optimization.
   auto deprecated_kernel_executor =
@@ -663,6 +696,25 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   }
 #endif
 
+#ifdef ENABLE_D
+  // Add comm op reuse for Ascend backend
+  auto max_comm_op_reuse_num_env = common::GetEnv("MS_COMM_COMPILER_OPT");
+  if (device_context->GetDeviceType() == device::DeviceType::kAscend && !max_comm_op_reuse_num_env.empty()) {
+    const uint32_t max_comm_op_reuse_num = IntToUint(std::stoi(max_comm_op_reuse_num_env));
+    MS_LOG(INFO) << "MAX_COMM_OP_REUSE_NUM: " << max_comm_op_reuse_num;
+    opt::ascend::AscendCommOpReuse comm_io_reuse(
+      graph, [this]() { return this->session_->NewKernelGraph(); }, max_comm_op_reuse_num);
+    comm_io_reuse.Run();
+
+#ifdef ENABLE_DUMP_IR
+    if (save_graphs) {
+      std::string file_name = "hwopt_comm_reuse_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
+      DumpIR(file_name, graph);
+    }
+#endif
+  }
+#endif
+
   // Execute optimization pass.
   device_context->kernel_executor_->OptimizeGraph(graph);
 
@@ -677,6 +729,11 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   session_->SetSummaryNodes(graph.get());
   // Update needed dump kernels for mindRT.
   DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
+#endif
+
+#ifdef WITH_BACKEND
+  // Set device address for embedding cache parameter, only enable when enable embedding cache mode.
+  EmbeddingCacheScheduler::GetInstance().SetEmbedCachedParamAddress(device_context, graph);
 #endif
 
   // Adjust kernel graph before run graph.

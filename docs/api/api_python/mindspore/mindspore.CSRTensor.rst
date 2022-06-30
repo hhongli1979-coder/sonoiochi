@@ -22,9 +22,9 @@ mindspore.CSRTensor
 
     - **indptr** (Tensor) - 形状为 `[M]` 的一维整数张量，其中M等于 `shape[0] + 1` , 表示每行非零元素的在 `values` 中存储的起止位置。默认值：None。支持的数据类型为 `int16` ， `int32` 和 `int64` 。
     - **indices** (Tensor) - 形状为 `[N]` 的一维整数张量，其中N等于非零元素数量，表示每个元素的列索引值。默认值：None。支持的数据类型为 `int16` ， `int32` 和 `int64` 。
-    - **values** (Tensor) - 形状为 `[N]` 的一维张量，用来表示索引对应的数值。默认值：None。
-    - **shape** (tuple(int)) - 形状为ndims的整数元组，用来指定稀疏矩阵的稠密形状。目前只支持2维CSRTensor，所以 `shape` 长度只能为2。`shape[0]` 表示行数，因此必须和 `M - 1` 值相等。默认值：None。
-    - **csr_tensor** (CSRTensor) - CSRTensor对象，用来初始化新的CSRTensor。默认值：None。
+    - **values** (Tensor) - 张量，values的0维长度必须与indices的0维长度相等(values.shape[0] == indices.shape[0])。values用来表示索引对应的数值。默认值：None。
+    - **shape** (tuple(int)) - 形状为ndims的整数元组，用来指定稀疏矩阵的稠密形状。`shape[0]` 表示行数，因此必须和 `M - 1` 值相等。默认值：None。
+    - **csr_tensor** (CSRTensor) - CSRTensor对象，用来初始化新的CSRTensor。values的特征维度需要和csr_tensor的特征维度匹配(values.shape[1:] == csr_tensor.shape[2:])。默认值：None。
 
     **输出：**
 
@@ -75,6 +75,9 @@ mindspore.CSRTensor
         返回CSRTensor右乘稠密矩阵的矩阵乘法运算结果。
         形状为 `[M, N]` 的CSRTensor，需要适配形状为 `[N, 1]` 的稠密向量，得到结果为 `[M, 1]` 的稠密向量。
 
+        .. note::
+            如果运行后端是CPU，那么仅支持在安装了LLVM12.0.1的机器运行。
+
         **参数：**
 
         - **dense_vector** (Tensor) - 形状为 `[N，1]` 的二维张量，其中N等于CSRTensor的列数。
@@ -87,6 +90,9 @@ mindspore.CSRTensor
 
         返回CSRTensor右乘稠密矩阵的矩阵乘法运算结果。
         形状为 `[M, N]` 的CSRTensor，需要适配形状为 `[N, K]` 的稠密矩阵，得到结果为 `[M, K]` 的稠密矩阵。
+
+        .. note::
+            如果运行后端是CPU，那么仅支持在安装了LLVM12.0.1的机器运行。
 
         **参数：**
 
@@ -115,6 +121,9 @@ mindspore.CSRTensor
 
         对CSRTensor的某个轴求和。
 
+        .. note::
+            如果运行后端是CPU，那么仅支持在安装了LLVM12.0.1的机器运行。
+
         **参数：**
 
         - **axis** (int) - 求和轴。
@@ -126,6 +135,9 @@ mindspore.CSRTensor
     .. py:method:: to_coo()
 
         将CSRTensor转换为COOTensor。
+
+        .. note::
+            如果运行后端是CPU，那么仅支持在安装了LLVM12.0.1的机器运行。
 
         **返回：**
 

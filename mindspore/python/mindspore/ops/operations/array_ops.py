@@ -26,7 +26,6 @@ from mindspore import log as logger
 from mindspore import context
 from mindspore.common.initializer import Zero
 from .. import signature as sig
-from .._utils import get_concat_offset
 from .._utils import get_broadcast_shape, is_shape_unknown
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
@@ -621,6 +620,7 @@ class Col2Im(Primitive):
         >>> print(y.shape)
         (16, 16, 8, 8)
     """
+
     @prim_attr_register
     def __init__(self, kernel_size, dilation=1, padding=0, stride=1):
         """Initialize Col2Im."""
@@ -776,7 +776,7 @@ class Reshape(PrimitiveWithInfer):
             }
 
         if isinstance(shape_v, Tensor_):
-            validator.check_tensor_dtype_valid("shape", shape['dtype'], [mstype.int64], self.name)
+            validator.check_tensor_dtype_valid("shape", shape['dtype'], [mstype.int32, mstype.int64], self.name)
             shape_v = shape_v.asnumpy().tolist()
         else:
             validator.check_value_type("shape", shape_v, [tuple], self.name)
@@ -951,6 +951,50 @@ class Transpose(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Transpose"""
+        self.init_prim_io_names(inputs=['x', 'perm'], outputs=['output'])
+
+
+class ConjugateTranspose(Primitive):
+    """
+    Permutes the dimensions of the input tensor according to input permutation.
+
+    The type and rank of the output y is the same as the input x. And the shape and value of the input x
+    and the output y satisfy:
+    y.shape[i] == x.shape[perm[i]] for i in [0, 1, ..., rank(x) - 1]
+    y[i,j,k,...,s,t,u] == conj(x[perm[i], perm[j], perm[k],...,perm[s], perm[t], perm[u]])
+
+    Inputs:
+        - x (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - perm (tuple[int]) - The permutation to be converted. The elements in `perm` are composed of
+          the indexes of each dimension of `x`. The length of `perm` and the shape of `x` must be
+          the same. Only constant value is allowed. Must be in the range [0, rank(x)).
+
+    Outputs:
+        Tensor, the type of output tensor is the same as `x` and the shape of output tensor is decided by the
+        shape of `x` and the value of `Conj(perm)`.
+
+    Raises:
+        TypeError: If `perm` is not a tuple.
+        ValueError: If length of shape of `x` is not equal to length of shape of `perm`.
+        ValueError: If the same element exists in `perm`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.operations.array_ops import ConjugateTranspose
+        >>> x = Tensor(np.array([[1 + 1j,2 + 2j], [3 + 3j, 4 + 4j]]), mindspore.complex64)
+        >>> perm = (1, 0)
+        >>> conjugate_transpose = ConjugateTranspose()
+        >>> output = conjugate_transpose(x, perm)
+        >>> print(output)
+            [[1.-1.j 3.-3.j]
+            [2.-2.j 4.-4.j]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ConjugateTranspose"""
         self.init_prim_io_names(inputs=['x', 'perm'], outputs=['output'])
 
 
@@ -1206,7 +1250,7 @@ class Padding(Primitive):
         self.pad_dim_size = pad_dim_size
 
 
-class UniqueWithPad(PrimitiveWithInfer):
+class UniqueWithPad(PrimitiveWithCheck):
     """
     Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
 
@@ -1216,21 +1260,10 @@ class UniqueWithPad(PrimitiveWithInfer):
     the UniqueWithPad operator will fill the `y` Tensor with the `pad_num` specified by the user
     to make it have the same shape as the Tensor `idx`.
 
-    Inputs:
-        - **x** (Tensor) - The tensor need to be unique. Must be 1-D vector with types: int32, int64.
-        - **pad_num** (int) - Pad num. The data type is an int.
-
-    Outputs:
-        tuple(Tensor), tuple of 2 tensors, `y` and `idx`.
-        - y (Tensor) - The unique elements filled with pad_num, the shape and data type same as `x`.
-        - idx (Tensor) - The index of each value of `x` in the unique output `y`, the shape and data type same as `x`.
-
-    Raises:
-        TypeError: If dtype of `x` is neither int32 nor int64.
-        ValueError: If length of shape of `x` is not equal to 1.
+    Refer to :func:`mindspore.ops.unique_with_pad` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([1, 1, 5, 5, 4, 4, 3, 3, 2, 2,]), mindspore.int32)
@@ -1245,16 +1278,11 @@ class UniqueWithPad(PrimitiveWithInfer):
     def __init__(self):
         """init UniqueWithPad"""
 
-    def __infer__(self, x, pad_num):
+    def __check__(self, x, pad_num):
         validator.check_tensor_dtype_valid("x", x['dtype'], [mstype.int32, mstype.int64], self.name)
         validator.check_subclass("pad_num", pad_num['dtype'], [mstype.int32, mstype.int64], self.name)
         x_shape = list(x['shape'])
         validator.check("rank of x", len(x_shape), "expected", 1, Rel.EQ, self.name)
-        out_shape = x_shape
-        out = {'shape': (out_shape, out_shape),
-               'dtype': (x['dtype'], x['dtype']),
-               'value': None}
-        return out
 
 
 class Split(PrimitiveWithCheck):
@@ -1423,46 +1451,12 @@ class MatrixDiagV3(Primitive):
 
 class MatrixDiagPartV3(Primitive):
     r"""
-    Returns the batched diagonal part of a batched tensor.
-    Returns a tensor with the k[0]-th to k[1]-th diagonals of the batched x. Some diagonals are shorter than
-    max_diag_len and need to be padded. Input k and padding_value must be const Tensor when taking Graph mode.
+    Returns the diagonal part of a tensor.
 
-    Args:
-        align (string): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT", "RIGHT_RIGHT". Align
-            is a string specifying how superdiagonals and subdiagonals should be aligned, respectively. "RIGHT_LEFT"
-            aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left (right-pads the row).
-
-    Inputs:
-        - **x** (Tensor) - Rank r, where r >= 2.
-        - **k** (Tensor) - A Tensor of type int32. Diagonal offset(s). Positive value means superdiagonal, 0 refers to
-          the main diagonal, and negative value means subdiagonals. k can be a single integer (for a single diagonal) or
-          a pair of integers specifying the low and high ends of a matrix band. k[0] must not be larger than k[1]. The
-          value of k has restructions, meaning value of k must be in (-x.shape[-2], x.shape[-1]).
-        - **padding_value** (Tensor) - A Tensor. Have the same dtype as x. The number to fill the area outside the
-          specified diagonal band with. There must be only one value.
-
-    Outputs:
-        A Tensor. Has the same type as x.
-        Assume x has r dimensions [I, J, ..., L, M, N]. Let max_diag_len be the maximum length among all
-        diagonals to be extracted, max_diag_len = min(M + min(k[1], 0), N + min(-k[0], 0))
-        Let num_diags be the number of diagonals to extract, num_diags = k[1] - k[0] + 1.
-        If num_diags == 1, the output tensor is of rank r - 1 with shape [I, J, ..., L, max_diag_len]
-        Otherwise, the output tensor has rank r with dimensions [I, J, ..., L, num_diags, max_diag_len]
-
-    Raises:
-        TypeError: If any input is not Tensor.
-        TypeError: If input `x` and `padding_value` are not the same dtype.
-        TypeError: If `k` is not int32 dtype.
-        ValueError: If `align` is not a string or not in the valid range.
-        ValueError: If rank of `k` is not equal to 0 or 1.
-        ValueError: If rank of `padding_value` is not equal to 0.
-        ValueError: If rank of `x` is not greater equal to 2.
-        ValueError: If size of `k` is not equal to 1 or 2.
-        ValueError: If k[1] is not greater equal to k[0] in case the size of `k` is 2.
-        ValueError: If the value of `k` is not in (-x.shape[-2], x.shape[-1]).
+    Refer to :func:`mindspore.ops.matrix_diag_part` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 2, 3, 4],
@@ -1470,7 +1464,7 @@ class MatrixDiagPartV3(Primitive):
         ...                      [9, 8, 7, 6]]), mindspore.float32)
         >>> k =Tensor(np.array([1, 3]), mindspore.int32)
         >>> padding_value = Tensor(np.array(9), mindspore.float32)
-        >>> matrix_diag_part_v3 = ops.MatrixDiagPartV3(align='RIGHT_LEFT')
+        >>> matrix_diag_part_v3 = ops.operations.array_ops.MatrixDiagPartV3(align='RIGHT_LEFT')
         >>> output = matrix_diag_part_v3(x, k, padding_value)
         >>> print(output)
         [[9. 9. 4.]
@@ -2054,7 +2048,7 @@ class Argmax(PrimitiveWithInfer):
         return mstype.tensor_type(self.output_type)
 
 
-class Argmin(PrimitiveWithInfer):
+class Argmin(Primitive):
     """
     Returns the indices of the minimum value of a tensor across the axis.
 
@@ -2095,19 +2089,6 @@ class Argmin(PrimitiveWithInfer):
         validator.check_type_name("output_type", output_type, [mstype.int32, mstype.int64], self.name)
         self.axis = axis
         self.add_prim_attr('output_type', output_type)
-
-    def infer_shape(self, x_shape):
-        axis = self.axis
-        if axis is None:
-            axis = 0
-        x_rank = len(x_shape)
-        axis = axis + x_rank if axis < 0 else axis
-        ouput_shape = [x_shape[i] for i in range(x_rank) if i != axis]
-        return ouput_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
-        return mstype.tensor_type(self.output_type)
 
 
 class ArgminV2(Primitive):
@@ -2168,7 +2149,7 @@ class ArgminV2(Primitive):
         return output
 
 
-class ArgMaxWithValue(PrimitiveWithInfer):
+class ArgMaxWithValue(Primitive):
     """
     Calculates the maximum value with the corresponding index.
 
@@ -2181,6 +2162,8 @@ class ArgMaxWithValue(PrimitiveWithInfer):
     .. warning::
         - If there are multiple maximum values, the index of the first maximum value is used.
         - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
+    Also see: func: `mindspore.ops.max`.
 
     Args:
         axis (int): The dimension to reduce. Default: 0.
@@ -2201,6 +2184,7 @@ class ArgMaxWithValue(PrimitiveWithInfer):
         - output_x (Tensor) - The maximum value of input tensor, with the same shape as index.
 
     Raises:
+        TypeError: If data type `input_x` is not float16, float32 and float64.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `axis` is not an int.
 
@@ -2220,21 +2204,12 @@ class ArgMaxWithValue(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, axis=0, keep_dims=False):
         """Initialize ArgMaxWithValue"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['index', 'output_x'])
+        validator.check_value_type("axis", axis, [int], self.name)
+        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
         self.axis = axis
         self.keep_dims = keep_dims
-        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
-        validator.check_value_type('axis', axis, [int], self.name)
-
-    def infer_shape(self, x_shape):
-        axis = self.axis
-        x_rank = len(x_shape)
-        validator.check_int_range(axis, -x_rank, x_rank, Rel.INC_LEFT, "axis", self.name)
-        ouput_shape = _infer_shape_reduce(x_shape, self.axis, self.keep_dims, self.name)
-        return ouput_shape, ouput_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
-        return mstype.tensor_type(mstype.int32), x_dtype
+        self.add_prim_attr('dimension', self.axis)
 
 
 class ArgMinWithValue(PrimitiveWithInfer):
@@ -2392,7 +2367,8 @@ class Tile(PrimitiveWithInfer):
                     a = a.asnumpy()
                 if isinstance(b, (Tensor_, Tensor)):
                     b = b.asnumpy()
-                x_shp[i] *= a
+                if x_shp[i] >= 0:
+                    x_shp[i] *= a
                 if a != b:
                     x_shp[i] = -1
                 min_shape[i] *= a
@@ -2400,7 +2376,8 @@ class Tile(PrimitiveWithInfer):
                 i += 1
         else:
             for i, a in enumerate(multiples_w):
-                x_shp[i] *= a
+                if x_shp[i] >= 0:
+                    x_shp[i] *= a
                 max_shape[i] *= a
                 min_shape[i] *= a
             if x['value'] is not None:
@@ -2545,6 +2522,9 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
             shp = [num_segments_v]
 
         shp += x_shp[segment_ids_shp_len:]
+        out = {'shape': shp,
+               'dtype': mstype.tensor_type(x_type.element_type()),
+               'value': None}
         if "max_value" in num_segments and "min_value" in num_segments:
             output_max_shape = list(num_segments['max_value'])
             output_min_shape = list(num_segments['min_value'])
@@ -2562,50 +2542,25 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
             min_output_incoming = x_shp
         output_max_shape += max_output_incoming[segment_ids_shp_len:]
         output_min_shape += min_output_incoming[segment_ids_shp_len:]
-        return {'shape': shp,
-                'max_shape': output_max_shape,
-                'min_shape': output_min_shape,
-                'dtype': mstype.tensor_type(x_type.element_type()),
-                'value': None}
+        if len(output_max_shape) == len(shp):
+            out['max_shape'] = output_max_shape
+            out['min_shape'] = output_min_shape
+        return out
 
 
 class UnsortedSegmentMin(PrimitiveWithCheck):
     r"""
     Computes the minimum of a tensor along segments.
 
-    The following figure shows the calculation process of UnsortedSegmentMin:
-
-    .. image:: UnsortedSegmentMin.png
-
-    .. math::
-
-        \text { output }_i=\text{min}_{j \ldots} \text { data }[j \ldots]
-
-    where :math:`min` over tuples :math:`j...` such that :math:`segment_ids[j...] == i`.
-
-    Note:
-        If the segment_id i is absent in the segment_ids, then output[i] will be filled with
-        the maximum value of the input_x's type.
-        The `segment_ids` must be non-negative tensor.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
-          The data type must be float16, float32 or int32.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
-          The data type must be int32.
-        - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
-
-    Outputs:
-        Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `num_segments` is not an int.
-        ValueError: If length of shape of `segment_ids` is not equal to 1.
+    Refer to :func:`mindspore.ops.unsorted_segment_min` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import numpy as np
         >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
         >>> segment_ids = Tensor(np.array([0, 1, 1]).astype(np.int32))
         >>> num_segments = 2
@@ -2627,7 +2582,11 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
         valid_type = [mstype.float16, mstype.float32, mstype.int32]
         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
         validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32], self.name)
-        validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+
+        # support vmap : segment_ids_shape support batch rank
+        if not hasattr(self, 'batch_rank'):
+            validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
         if -1 not in x_shape and -1 not in segment_ids_shape:
@@ -2643,36 +2602,10 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
     r"""
     Computes the maximum along segments of a tensor.
 
-    The following figure shows the calculation process of UnsortedSegmentMax:
-
-    .. image:: UnsortedSegmentMax.png
-
-    .. math::
-
-        \text { output }_i=\text{max}_{j \ldots} \text { data }[j \ldots]
-
-    where :math:`max` over tuples :math:`j...` such that :math:`segment\_ids[j...] == i`.
-
-    Note:
-        If the segment_id i is absent in the segment_ids, then output[i] will be filled with
-        the minimum value of the input_x's type.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
-          The data type must be float16, float32 or int32.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
-          The data type must be int32.
-        - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
-
-    Outputs:
-        Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `num_segments` is not an int.
-        ValueError: If length of shape of `segment_ids` is not equal to 1.
+    Refer to :func:`mindspore.ops.unsorted_segment_max` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1: Only have two num_segments, where is 0 and 1, and segment_ids=[0, 1, 1]
@@ -2757,7 +2690,11 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
         validator.check_tensors_dtypes_same_and_valid({"segment_ids": segment_ids['dtype']},
                                                       [mstype.int32, mstype.int64], self.name)
-        validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+
+        # support vmap : segment_ids_shape support batch rank
+        if not hasattr(self, 'batch_rank'):
+            validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
         if -1 not in x_shape and -1 not in segment_ids_shape:
@@ -2773,29 +2710,15 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
     """
     Computes the product of a tensor along segments.
 
-    The following figure shows the calculation process of UnsortedSegmentProd:
-
-    .. image:: UnsortedSegmentProd.png
-
-    Inputs:
-        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
-          With float16, float32 or int32 data type.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
-          Data type must be int32.
-        - **num_segments** (int) - The value specifies the number of distinct `segment_ids`,
-          must be greater than 0.
-
-    Outputs:
-        Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `num_segments` is not an int.
-        ValueError: If length of shape of `segment_ids` is not equal to 1.
+    Refer to :func:`mindspore.ops.unsorted_segment_prod` for more detail.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import numpy as np
         >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
         >>> segment_ids = Tensor(np.array([0, 1, 0]).astype(np.int32))
         >>> num_segments = 2
@@ -2820,7 +2743,11 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
         valid_type = [mstype.float16, mstype.float32, mstype.int32]
         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
         validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32], self.name)
-        validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+
+        # support vmap : segment_ids_shape support batch rank
+        if not hasattr(self, 'batch_rank'):
+            validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+
         validator.check(f'first shape of input_x', x_shape[0],
                         'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
         num_segments_v = num_segments['value']
@@ -2835,44 +2762,11 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
         return out
 
 
-class Concat(PrimitiveWithInfer):
+class Concat(PrimitiveWithCheck):
     r"""
     Connect tensor in the specified axis.
 
-    Connect input tensors along with the given axis.
-
-    The input data is a tuple of tensors. These tensors have the same rank `R`. Set the given axis as `m`, and
-    :math:`0 \le m < R`. Set the number of input tensors as `N`. For the :math:`i`-th tensor :math:`t_i`, it has
-    the shape of :math:`(x_1, x_2, ..., x_{mi}, ..., x_R)`. :math:`x_{mi}` is the :math:`m`-th dimension of the
-    :math:`i`-th tensor. Then, the shape of the output tensor is
-
-    .. math::
-
-        (x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)
-
-    .. warning::
-        The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
-
-    Args:
-        axis (int): The specified axis. Default: 0.
-
-    Inputs:
-        - **input_x** (tuple, list) - A tuple or a list of input tensors.
-          Suppose there are two tensors in this tuple or list, namely x1 and x2.
-          To perform `Concat` in the axis 0 direction, except for the 0th axis, all other axes should be equal,
-          that is, :math:`x1.shape[1] == x2.shape[1], x1.shape[2] == x2.shape[2], ..., x1.shape[R] == x2.shape[R]`,
-          where the :math:`R` indicates the last axis.
-
-    Outputs:
-        - Tensor, the shape is :math:`(x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)`.
-          The data type is the same with `input_x`.
-
-    Raises:
-        TypeError: If `axis` is not an int.
-        ValueError: If `input_x` have different dimension of tensor.
-        ValueError: If `axis` not in [-dims, dims - 1].
-        RuntimeError: If tensor's shape in `input_x` except for `axis` are different.
-
+    Refer to :func:`mindspore.ops.concat` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2897,36 +2791,14 @@ class Concat(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, axis=0):
         """Initialize Concat"""
+        self.axis = axis
         validator.check_value_type("axis", axis, [int], self.name)
 
-    def __infer__(self, input_x):
-        axis = self.axis
-        x_shp = input_x['shape']
-        x_type = input_x['dtype']
-        _, all_shp, _ = get_concat_offset(x_shp, x_type, axis, self.name)
-        self.add_prim_attr('inputNums', len(x_shp))
-        ret_shp = x_shp[0].copy()
+    def infer_value(self, input_x):
         value = None
-        if input_x['value'] is not None:
-            value = Tensor(np.concatenate([x.asnumpy() for x in input_x['value']], axis=axis))
-        ret_shp[axis] = all_shp
-        out = {'shape': ret_shp,
-               'dtype': x_type[0],
-               'value': value}
-        if 'max_shape' in input_x and 'min_shape' in input_x:
-            x_min_shp = input_x['min_shape']
-            ret_min_shp = x_min_shp[0].copy()
-            ret_min_shp[axis] = 0
-            for all_min_shp in x_min_shp:
-                ret_min_shp[axis] += all_min_shp[axis]
-            out['min_shape'] = ret_min_shp
-            x_max_shp = input_x['max_shape']
-            ret_max_shp = x_max_shp[0].copy()
-            ret_max_shp[axis] = 0
-            for all_max_shp in x_max_shp:
-                ret_max_shp[axis] += all_max_shp[axis]
-            out['max_shape'] = ret_max_shp
-        return out
+        if input_x is not None:
+            value = Tensor(np.concatenate([x.asnumpy() for x in input_x], axis=self.axis))
+        return value
 
 
 class ParallelConcat(PrimitiveWithInfer):
@@ -3126,7 +2998,8 @@ class Stack(PrimitiveWithInfer):
                    'dtype': x_type[0],
                    'value': infered_value}
         else:
-            out = {'shape': all_shape,
+            shape = all_shape.get('shape') if isinstance(all_shape, dict) else all_shape
+            out = {'shape': shape,
                    'dtype': x_type[0],
                    'value': infered_value}
 
@@ -3942,7 +3815,7 @@ class StridedSlice(PrimitiveWithInfer):
         if has_ellipsis:
             # When there is ellipsis, handle the second half of the ellipsis split.
             ellipsis_occupied_dims = x_rank - i - (slice_len - (j + 1)) + \
-                len(tuple(filter(lambda x: x == '1', new_axis_pos[j + 1:slice_len])))
+                                     len(tuple(filter(lambda x: x == '1', new_axis_pos[j + 1:slice_len])))
             ret_shape.extend(x_shape[i:i + ellipsis_occupied_dims])
             j += 1
             i += ellipsis_occupied_dims
@@ -4282,6 +4155,73 @@ class ResizeNearestNeighbor(Primitive):
         self.init_prim_io_names(inputs=['image_in'], outputs=['image_out'])
 
 
+class ResizeNearestNeighborV2(Primitive):
+    r"""
+    Resizes the input tensor to specific size by using the nearest neighbor algorithm.
+
+    Resizes the input tensor to a given size by using the nearest neighbor algorithm. The nearest
+    neighbor algorithm selects the value of the nearest point and does not consider the
+    values of neighboring points at all, yielding a piecewise-constant interpolant.
+
+    Args:
+        align_corners: An optional `bool`. Defaults to `False`.
+            If true, the centers of the 4 corner pixels of the input and output tensors are
+            aligned, preserving the values at the corner pixels.
+        half_pixel_centers: An optional `bool`. Defaults to `False`.
+        data_format: An optional `string` that describes the format of the input `x`. Defaults to `NHWC`.
+
+    Inputs:
+        - **x** (Tensor) - 4-D with shape `[batch, height, width, channels]` or `[batch, channels, height, width]`
+          depending on the attr 'data_format'. Support type [`int8`, `uint8`, `int16`, `uint16`, `int32`, `int64`,
+          `float16`, `float32`, `float64`].
+        - **size** (Tensor) - A 1-D int32 Tensor of 2 elements: [`new_height, new_width`]. The new size for the images.
+
+    Outputs:
+        Tensor `y`, has the same type as input `x` with the shape of `[batch, channels, new_height, new_width]` or
+        `[batch, new_height, new_width, channels]` depending on attr 'data_format'.
+
+    Raises:
+        TypeError: If `x` or `size` is not a Tensor.
+        TypeError: If `x` data type not in support list.
+        TypeError: If `size` data type is not int32.
+        TypeError: If `align_corners` or `half_pixel_centers` is not `bool` value.
+        TypeError: If `data_format` is not `str`.
+        ValueError: If `data_format` not in [`NHWC`, `NCHW`].
+        ValueError: If any value of `size` is non positive.
+        ValueError: If the dimension of `x` is not 4.
+        ValueError: If the dimension of `size` is not 1.
+        ValueError: If the elements number of `size` is not 2.
+        ValueError: If attr `half_pixel_centers` and `align_corners` are True at the same time.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_tensor = Tensor(np.ones((1, 4, 4, 1)), mstype.float32)
+        >>> size = Tensor([2, 2], mstype.int32)
+        >>> resize = ops.ResizeNearestNeighborV2()
+        >>> output = resize(input_tensor, size)
+        >>> print(output)
+        [[[[1.]
+           [1.]]
+          [[1.]
+           [1.]]]]
+        >>> print(output.shape)
+        (1, 2, 2, 1)
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False, data_format='NHWC'):
+        """Initialize ResizeNearestNeighborV2"""
+        self.init_prim_io_names(inputs=['x', 'size'], outputs=['y'])
+
+        validator.check_bool(align_corners, 'align_corners', self.name)
+        validator.check_bool(half_pixel_centers, 'half_pixel_centers', self.name)
+        validator.check_value_type('data_format', data_format, [str], self.name)
+        self.format = validator.check_string(data_format, ['NHWC', 'NCHW'], 'data_format', self.name)
+        self.add_prim_attr('data_format', self.format)
+
+
 class GatherNd(Primitive):
     r"""
     Gathers slices from a tensor by indices.
@@ -4328,7 +4268,7 @@ class ScatterUpdate(Primitive):
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        - **indices** (Tensor) - The index of input tensor. With int32 or int64 data type.
+        - **indices** (Tensor) - The index of input tensor. With int32 data type.
           If there are duplicates in indices, the order for updating is undefined.
         - **updates** (Tensor) - The tensor to update the input tensor, has the same type as input,
           and updates.shape = indices.shape + input_x.shape[1:].
@@ -4338,7 +4278,7 @@ class ScatterUpdate(Primitive):
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32 or an int64.
+        TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
@@ -4477,6 +4417,8 @@ class ScatterMax(_ScatterOpDynamic):
         ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
+        RuntimeError: On the Ascend platform, the input data dimension of `input_x` , `indices`
+                      and `updates` is greater than 8 dimensions.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -4532,6 +4474,8 @@ class ScatterMin(_ScatterOpDynamic):
         ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
+        RuntimeError: On the Ascend platform, the input data dimension of `input_x` , `indices`
+                      and `updates` is greater than 8 dimensions.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4698,7 +4642,7 @@ class ScatterSub(Primitive):
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32 or an int64.
+        TypeError: If `indices` is not an int32.
         ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
@@ -4987,6 +4931,8 @@ class ScatterDiv(_ScatterOpDynamic):
         ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
+        RuntimeError: On the Ascend platform, the input data dimension of `input_x` , `indices`
+                      and `updates` is greater than 8 dimensions.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -5814,7 +5760,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
                              f"while the shape of blocks is {self.block_shape}.")
         for i in range(len(self.block_shape)):
             padded = out_shape[i + offset] + self.paddings[i][0] + \
-                self.paddings[i][1]
+                     self.paddings[i][1]
             if padded % self.block_shape[i] != 0:
                 raise ValueError(f"For '{self.name}', the padded must be divisible by 'block_shape', "
                                  f"where padded = input_x_shape[i + 2] + paddings[i][0] + paddings[i][1], "
@@ -5833,6 +5779,9 @@ class BatchToSpaceND(Primitive):
     Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
 
     Refer to :func:`mindspore.ops.batch_to_space_nd` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
     """
 
     @prim_attr_register
@@ -6281,9 +6230,9 @@ class EmbeddingLookup(PrimitiveWithCheck):
 
 class GatherD(Primitive):
     """
-    Gathers values along an axis specified by dim.
+    Gathers elements along an axis specified by dim.
 
-    Refer to :func:`mindspore.ops.gather_d` for more detail.
+    Refer to :func:`mindspore.ops.gather_elements` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6513,7 +6462,7 @@ class MaskedSelect(PrimitiveWithCheck):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([1, 2, 3, 4]), mindspore.int64)
+        >>> x = Tensor(np.array([1, 2, 3, 4]), mindspore.int32)
         >>> mask = Tensor(np.array([1, 0, 1, 0]), mindspore.bool_)
         >>> output = ops.MaskedSelect()(x, mask)
         >>> print(output)
@@ -6697,6 +6646,8 @@ class TensorScatterUpdate(_TensorScatterOp):
             input_x_value = list(input_x_value)
         if isinstance(input_x_value, (Tensor, Tensor_)):
             input_x_value = input_x_value.asnumpy()
+        if indices_value is None or updates_value is None:
+            return None
         indices = indices_value.asnumpy()
         input_x = np.array(input_x_value)
         updates = np.array(updates_value)
@@ -6955,8 +6906,8 @@ class TensorScatterDiv(_TensorScatterOp):
         >>> #      second_input_x = input_x[0][0] * updates[1] = [[-0.05, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> output = op(input_x, indices, updates)
         >>> print(output)
-        [[-0.05, 0.3, 3.6  ]
-         [ 0.4,  0.5, -3.2 ]]
+        [[-0.05  0.3  3.6  ]
+         [ 0.4   0.5  -3.2 ]]
     """
 
     @prim_attr_register
@@ -7100,33 +7051,21 @@ class SplitV(Primitive):
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
-class ScatterElements(Primitive):
+class TensorScatterElements(Primitive):
     """
-    ScatterElements takes three inputs data, updates, and indices of the same rank r >= 1
-    and an optional attribute axis that identifies an axis of data (default is 0).
-    The output of the operation is produced by creating a copy of the input data, and then updating its value to
-    values specified by updates at specific index positions specified by indices.
+    Updates the value of the output tensor through the reduction operation.
+    Refer to :func:`mindspore.ops.tensor_scatter_elements` for more detail.
 
-    Args:
-        axis (int): which axis to scatter, default is 0.
-
-    Inputs:
-        - **data** (Tensor) - The target tensor. c
-        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
-        - **update** (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and update.shape should be equal to indices.shape.
-
-    Outputs:
-        Tensor, has the same shape and type as `data`.
-
-    Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
+    .. warning::
+        The order in which updates are applied is nondeterministic, meaning that if there
+        are multiple index vectors in `indices` that correspond to the same position, the
+        value of that position in the output will be nondeterministic.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
-        >>> op = ops.ScatterElements(0)
+        >>> op = ops.TensorScatterElements(0, "none")
         >>> data = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
         >>> indices = Tensor(np.array([[1, 0, 2], [0, 2, 1]]), mindspore.int32)
         >>> updates = Tensor(np.array([[0, 0, 0], [0, 0, 0]]), mindspore.float32)
@@ -7135,58 +7074,7 @@ class ScatterElements(Primitive):
         [[ 0.0  0.0  3.0]
          [ 0.0  5.0  0.0]
          [ 7.0  0.0  0.0]]
-        >>> op = ops.ScatterElements(1)
-        >>> data = Tensor(np.array([[1, 2, 3, 4, 5]), mindspore.int32)
-        >>> indices = Tensor(np.array([[2, 4]), mindspore.int32)
-        >>> updates = Tensor(np.array([[8, 8]]), mindspore.int32)
-        >>> output = op(data, indices, updates)
-        >>> print(output)
-        [[ 1  2  8  4  8]]
-    """
-
-    @prim_attr_register
-    def __init__(self, axis=0):
-        """Initialize ScatterElements"""
-        validator.check_value_type("axis", axis, [int], self.name)
-        self.init_prim_io_names(inputs=['data', 'indices', 'updates'], outputs=['y'])
-
-
-class ScatterAddWithAxis(Primitive):
-    """
-    ScatterAddWithAxis takes three inputs data, updates, and indices of the same rank r >= 1
-    and an optional attribute axis that identifies an axis of data (default is 0).
-    The output of the operation is produced by creating a copy of the input data, and then add updating its value to
-    values specified by updates at specific index positions specified by indices.
-
-    Args:
-        axis (int): which axis to scatter, default is 0.
-
-    Inputs:
-        - **data** (Tensor) - The target tensor. c
-        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
-        - **update** (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and update.shape should be equal to indices.shape.
-
-    Outputs:
-        Tensor, has the same shape and type as `data`.
-
-    Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> op = ops.ScatterAddWithAxis(0)
-        >>> data = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
-        >>> indices = Tensor(np.array([[1, 0, 2], [0, 2, 1]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[1, 1, 1], [1, 1, 1]]), mindspore.float32)
-        >>> output = op(data, indices, updates)
-        >>> print(output)
-        [[ 2.0  3.0  3.0]
-         [ 5.0  5.0  7.0]
-         [ 7.0  9.0  10.0]]
-        >>> op = ops.ScatterAddWithAxis(1)
+        >>> op = ops.TensorScatterElements(1, "add")
         >>> data = Tensor(np.array([[1, 2, 3, 4, 5]), mindspore.int32)
         >>> indices = Tensor(np.array([[2, 4]), mindspore.int32)
         >>> updates = Tensor(np.array([[8, 8]]), mindspore.int32)
@@ -7196,9 +7084,11 @@ class ScatterAddWithAxis(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, axis=0):
-        """Initialize ScatterAddWithAxis"""
+    def __init__(self, axis=0, reduction="none"):
+        """Initialize TensorScatterElements"""
         validator.check_value_type("axis", axis, [int], self.name)
+        validator.check_value_type("reduction", reduction, [str], self.name)
+        validator.check_string(reduction, ["none", "add"], "reduction", self.name)
         self.init_prim_io_names(
             inputs=['data', 'indices', 'updates'], outputs=['y'])
 
@@ -7449,31 +7339,9 @@ class UpperBound(Primitive):
 
 class Cummax(Primitive):
     """
-   Computes the cumulative max and indice of input tensor along dim.Returns a tuple (values,indices) where 'values'
-   is the cumulative maximum value of input elements in the dimension 'dim'and 'indices' is the index position for
-   each maximum value.
+    Returns the cumulative maximum of elements and the index.
 
-    .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
-
-    .. math::
-
-        y_i = max(x_1 , x_2 , x_3 ,... ,x_i)
-
-    Args:
-        axis (int): The axis to accumulate the tensor's value. Must be in the range [-rank(input), rank(input)).
-
-    Inputs:
-        - **input** (Tensor) - The input tensor whose dtype is int8, int32, int64, uint8, uint32, float16, float32.
-
-    Outputs:
-        - **values**  (Tensor), the shape of the output tensor is consistent with the input tensor's.
-        - **indices** (Tensor), the shape of the output tensor is consistent with the input tensor's.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `axis` is not an int.
-        ValueError: If `axis` is out of range, `axis` should be [-len(input.shape), len(input.shape)-1].
+    Refer to :func:`mindspore.ops.cummax` for more detail.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -7486,13 +7354,12 @@ class Cummax(Primitive):
         >>> cummax = ops.Cummax(axis=0)
         >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
         >>> output = cummax(x)
-        >>> print(output)
-        values:
+        >>> print(output[0])
         [[ 3.  4.  6. 10.]
          [ 3.  6.  7. 10.]
          [ 4.  6.  8. 10.]
          [ 4.  6.  8. 10.]]
-        indices:
+        >>> print(output[1])
         [[0 0 0 0]
          [0 1 1 0]
          [2 1 2 0]
@@ -7546,6 +7413,66 @@ class RightShift(Primitive):
     def __init__(self):
         """Initialize RightShift."""
         self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
+
+
+class LogSpace(Primitive):
+    r"""
+    Returns a one-dimensional tensor of size steps whose values are evenly spaced from base**start to base**end,
+    inclusive, on a logarithmic scale with base.
+
+    .. math::
+        \begin{aligned}
+        &step = (end - start)/(steps - 1)\\
+        &output = [base^{start}, base^{start + 1 * step}, ... , base^{start + (steps-2) * step}, base^{end}]
+        \end{aligned}
+
+    Args:
+        steps (int): The steps must be a non-negative integer. default: 10
+        base (int): The base must be a non-negative integer. default: 10
+        dtype (mindspore.dtype): The dtype of output,
+          include mindspore.float16, mindspore.float32 or mindspore.float64(for GPU).
+
+
+    Inputs:
+        - **start** (Tensor) - Start value of interval, with shape of 0-D,
+          dtype is float16, float32 or float64(for GPU).
+        - **end** (Tensor) - End value of interval, with shape of 0-D,
+          dtype is float16, float32 or float64(for GPU).
+
+    Outputs:
+        Tensor has the shape as (step, ). Its datatype is set by the attr 'dtype'.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `steps` is not an int.
+        TypeError: If `base` is not an int.
+        TypeError: If `dtype` is not mindspore.float16, mindspore.float32 or mindspore.float64(for GPU).
+        ValueError: If `steps` is not a non-negative integer.
+        ValueError: If `base` is not a non-negative integer.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> logspace = ops.LogSpace(steps = 10, base = 10, dtype=mindspore.float32)
+        >>> start = Tensor(1, mindspore.float32)
+        >>> end = Tensor(10, mindspore.float32)
+        >>> output = logspace(start, end)
+        >>> print(output)
+        [1.e+01 1.e+02 1.e+03 1.e+04 1.e+05 1.e+06 1.e+07 1.e+08 1.e+09 1.e+10]
+    """
+
+    @prim_attr_register
+    def __init__(self, steps=10, base=10, dtype=mstype.float32):
+        """Initialize Logspace."""
+        validator.check_value_type("steps", steps, [int], self.name)
+        validator.check_value_type("base", base, [int], self.name)
+        validator.check_non_negative_int(steps, "steps", self.name)
+        validator.check_non_negative_int(base, "base", self.name)
+        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
+        self.init_prim_io_names(inputs=['start', 'end'], outputs=['y'])
 
 
 class NonZero(Primitive):
@@ -7842,3 +7769,150 @@ class SegmentSum(Primitive):
         """Initialize SegmentSum"""
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
+
+
+class LeftShift(Primitive):
+    r"""
+    Shift the value of each position of the tensor to the left several bits.
+    The inputs are two tensors, dtypes of them must be consistent, and the
+    shapes of them could be broadcast.
+    The output does not support implicit type conversion.
+
+    .. math::
+
+        \begin{aligned}
+        &out_{i} =x_{i} << y_{i}
+        \end{aligned}
+
+    Inputs:
+        - **x1** (Tensor) - The target tensor whose dtype supports int8, int16, int32, int64,
+        uint8, uint16, uint32, uint64, will be shifted to the left by x2 in element-wise.
+        - **x2** (Tensor) - The tensor must have the same dtype as x1. And the tensor must have the same shape as x1
+        or could be broadcast with x1.
+
+    Outputs:
+        - **output** (Tensor) - The output tensor, has the same dtype as x1.
+        And the shape of the output tensor is the same shape as x1, or the same shape
+        as x1 and x2 after broadcasting.
+
+    Raises:
+        TypeError: If `x1` or `x2` has wrong type.
+        TypeError: If `x1` or `x2` is not tensor.
+        TypeError: If `x1` and `x2` could not be broadcast.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> left_shift = ops.LeftShift()
+        >>> x1 = Tensor(np.array([1, 2, 3]).astype(np.uint8))
+        >>> x2 = Tensor(np.array([0, 1, -1]).astype(np.uint8))
+        >>> output = left_shift(x1, x2)
+        >>> print(output)
+        [1 4 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize LeftShift"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
+class FillDiagonal(Primitive):
+    """
+    Fill the main diagonal of a tensor that has at least 2-dimensions.
+    When dims>2, all dimensions of input must be of equal length.
+    This function modifies the input tensor in-place, and returns the input tensor.
+
+    Args:
+        fill_value (float): The fill value.
+        wrap (bool): the diagonal ‘wrapped’ after N columns for tall matrices. Default: False.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        The data type must be float32, int32 or int64.
+
+    Outputs:
+        - **y** (Tensor) - Tensor, has the same shape and data type as the input `x`.
+
+    Raises:
+        TypeError: If data type of `input_x` is not one of the following: float32, int32, int64.
+        ValueError: If the dimension of `input_x` is not greater than 1.
+        ValueError: If the size of each dimension is not equal, when the dimension is greater than 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32))
+        >>> fill_value = 9.9
+        >>> fill_diagonal = FillDiagonal(fill_value)
+        >>> y = fill_diagonal(x)
+        >>> print(y)
+        [[9.9 2.  3. ]
+         [4.  9.9 6. ]
+         [7.  8.  9.9]]
+        >>> x = Tensor(np.array([[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4], [5, 5, 5]]).astype(np.int32))
+        >>> fill_value = 9.0
+        >>> fill_diagonal = FillDiagonal(fill_value)
+        >>> y = fill_diagonal(x)
+        >>> print(y)
+        [[9 0 0]
+         [1 9 1]
+         [2 2 9]
+         [3 3 3]
+         [4 4 4]
+         [5 5 5]]
+        >>> x = Tensor(np.array([[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3],
+        ...                      [4, 4, 4], [5, 5, 5], [6, 6, 6]]).astype(np.int64))
+        >>> fill_value = 9.0
+        >>> wrap = True
+        >>> fill_diagonal = FillDiagonal(fill_value, wrap)
+        >>> y = fill_diagonal(x)
+        >>> print(y)
+        [[9 0 0]
+         [1 9 1]
+         [2 2 9]
+         [3 3 3]
+         [9 4 4]
+         [5 9 5]
+         [6 6 9]]
+    """
+
+    @prim_attr_register
+    def __init__(self, fill_value, wrap=False):
+        """Initialize FillDiagonal"""
+        validator.check_value_type('fill_value', fill_value, [float], self.name)
+        self.fill_value = fill_value
+        validator.check_value_type('wrap', wrap, [bool], self.name)
+        self.init_prim_io_names(inputs=['input_x'], outputs=['y'])
+
+
+class AffineGrid(Primitive):
+    r"""
+    Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
+
+    Refer to :func:`mindspore.ops.affine_grid` for more detail.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> affinegrid = AffineGrid(align_corners=False)
+        >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
+        >>> out_size = Tensor([1, 3, 2, 3], mindspore.int32)
+        >>> output = affinegrid(theta, out_size)
+        >>> print(output)
+        [[[[-0.78333336 -0.06666666]
+        [-0.25       -0.4       ]
+        [ 0.28333336 -0.73333335]]
+        [[-0.28333336  0.73333335]
+        [ 0.25        0.4       ]
+        [ 0.78333336  0.06666666]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False):
+        """Initialize AffineGrid."""
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.init_prim_io_names(inputs=['theta', 'output_size'], outputs=['y'])

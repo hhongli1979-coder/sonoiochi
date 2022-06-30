@@ -48,6 +48,7 @@ ms_compile_cache = set()
 cells_compile_cache = {}
 
 BROADCAST_PHASE = "_broadcast_"
+_PYNATIVE_PARRALLEL_FUNC_NAME = "after_shard"
 
 
 def _convert_python_data(data):
@@ -94,20 +95,6 @@ def _wrap_func(fn):
         return _convert_python_data(results)
 
     return wrapper
-
-
-def _exec_init_graph(obj, init_phase):
-    """Execute the parameter initializer graph."""
-    inst_executor = GraphExecutor_.get_instance()
-    param_dict = OrderedDict()
-    for name, param in obj.parameters_dict().items():
-        if not param.is_init:
-            param_dict[name] = param
-            param.is_init = True
-            param.data.init_flag = True
-
-    if param_dict:
-        inst_executor.run_init_graph(param_dict, init_phase)
 
 
 def _check_all_tensor(sequence):
@@ -222,18 +209,6 @@ class _MindsporeFunctionExecutor:
         self._graph_executor = GraphExecutor_.get_instance()
         self._create_time = ms_create_time
 
-    def build_data_init_graph(self, graph_name):
-        """Build GE data graph and init graph for the given graph name."""
-        if self.obj is None:
-            logger.warning("Make sure parameter should not be used in function")
-            para_dict = OrderedDict()
-            self._graph_executor.build_data_graph(para_dict, graph_name)
-            return
-        self._graph_executor.build_data_graph(self.obj.parameters_dict(), graph_name,
-                                              self.obj.parameters_broadcast_dict())
-        init_phase = "init_subgraph" + graph_name[graph_name.find("."):]
-        _exec_init_graph(self.obj, init_phase)
-
     def _set_compile_cache_dep_files(self):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
@@ -297,7 +272,7 @@ class _MindsporeFunctionExecutor:
         # Add key with obj
         if self.obj is not None:
             if self.obj.__module__ != self.fn.__module__:
-                logger.error(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
+                logger.info(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
             self.obj.__parse_method__ = method_name
             generate_name = generate_name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
         else:
@@ -323,13 +298,11 @@ class _MindsporeFunctionExecutor:
             self._graph_executor.set_weights_values(self.obj.parameters_dict())
             is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
 
-        if is_pynative_parallel():
+        if is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
             self._parallel_process_for_ms_function(phase)
 
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
-        if context.get_context("enable_ge"):
-            self.build_data_init_graph(phase)
         ms_compile_cache.add(phase)
         return phase
 
@@ -339,7 +312,8 @@ class _MindsporeFunctionExecutor:
         if self.obj is not None:
             args_list = args_list[1:]
 
-        if is_pynative_parallel() and not hasattr(self.shard_parent_obj, "keep_input_unchanged"):
+        if is_pynative_parallel() and not hasattr(self.shard_parent_obj, "keep_input_unchanged") and \
+            self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
             device_num = context.get_auto_parallel_context('device_num')
             new_args_list = ()
             for arg in args_list:
@@ -354,16 +328,7 @@ class _MindsporeFunctionExecutor:
 
         if context.get_context("precompile_only"):
             return None
-        new_inputs = []
-        for i in args_list:
-            if isinstance(i, (Tensor, CSRTensor, COOTensor)):
-                new_inputs.append(i)
-            elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
-                new_inputs.append(i)
-            elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
-                new_inputs.append(i)
-            elif self.enable_tuple_broaden and isinstance(i, tuple) and _check_all_tensor(i):
-                new_inputs.append(i)
+        new_inputs = self._generate_run_args(args_list)
         output = self._graph_executor(tuple(new_inputs), phase)
         if context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_executor.set_graph_phase(phase)
@@ -405,6 +370,28 @@ class _MindsporeFunctionExecutor:
                 compile_args = tuple(self.input_signature)
                 _pynative_executor.set_dynamic_input(self.obj, *compile_args)
         return compile_args
+
+    def _generate_run_args(self, args_list):
+        """
+        Generate input args, which are required for running.
+
+        Args:
+            args_list (Tuple): Actual input args.
+
+        Returns:
+            new_inputs, new input args, which are required for running.
+        """
+        new_inputs = []
+        for i in args_list:
+            if isinstance(i, (Tensor, CSRTensor, COOTensor)):
+                new_inputs.append(i)
+            elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
+                new_inputs.append(i)
+            elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
+                new_inputs.append(i)
+            elif self.enable_tuple_broaden and isinstance(i, tuple) and _check_all_tensor(i):
+                new_inputs.append(i)
+        return new_inputs
 
 
 # The attributes used to identify a given object.
@@ -510,7 +497,6 @@ def ms_function(fn=None, input_signature=None, hash_args=None):
             hash_obj = _get_ms_function_hash(hash_args)
         else:
             hash_obj = int(time.time() * 1e9)
-        _pynative_parallel_func_name = "after_shard"
 
         @wraps(func)
         def staging_specialize(*args):
@@ -518,7 +504,7 @@ def ms_function(fn=None, input_signature=None, hash_args=None):
             if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
                 process_obj = args[0]
             # only the function or cell instance wrapped by shard will fall into this branch
-            if is_pynative_parallel() and func.__name__ == _pynative_parallel_func_name:
+            if is_pynative_parallel() and func.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
                 process_obj = args[0]
                 args = args[1:]
             out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj)(*args)
@@ -1103,10 +1089,7 @@ class _CellGraphExecutor:
 
         # the following GE init process is not needed when use vm or ms backend
         if enable_ge:
-            self._build_data_graph(obj, phase)
-            if "export" not in phase:
-                init_phase = "init_subgraph." + str(obj.create_time) + "." + str(id(obj)) + '.' + obj.arguments_key
-                _exec_init_graph(obj, init_phase)
+            pass
         elif "export" in phase:
             self._build_data_graph(obj, phase)
         elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():

@@ -14,6 +14,7 @@
 # ============================================================================
 """FTRL"""
 from mindspore.ops import functional as F, composite as C, operations as P
+from mindspore.common.api import ms_function
 from mindspore.common import Tensor
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
@@ -275,6 +276,7 @@ class FTRL(Optimizer):
 
         self._init_distributed_opts(use_locking, learning_rate, l1, l2, lr_power)
 
+    @ms_function
     def construct(self, grads):
         params = self._parameters
         moments = self.moments
@@ -330,6 +332,9 @@ class FTRL(Optimizer):
 
 
 def create_distributed_ftrl(*args, **kwargs):
+    """
+    Create the distributed ApplyFtrl op.
+    """
     ftrl = P.ApplyFtrl(*args, **kwargs)
     ftrl.add_prim_attr("gradient_type", "dense_gradient")
     ftrl.add_prim_attr("parameter_input_index", 0)
@@ -338,6 +343,9 @@ def create_distributed_ftrl(*args, **kwargs):
 
 
 def create_distributed_fused_sparse_ftrl(*args, **kwargs):
+    """
+    Create the distributed FusedSparseFtrl op.
+    """
     sparse_ftrl = P.FusedSparseFtrl(*args, **kwargs)
     sparse_ftrl.add_prim_attr("gradient_type", "sparse_gradient")
     sparse_ftrl.add_prim_attr("parameter_input_index", 0)

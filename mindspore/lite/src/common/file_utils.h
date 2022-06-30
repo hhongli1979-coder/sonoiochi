@@ -18,7 +18,13 @@
 #define MINDSPORE_LITE_SRC_COMMON_FILE_UTILS_H_
 
 #include <sys/stat.h>
+#if (defined(_WIN32) || defined(_WIN64)) && defined(_MSC_VER)
+#define F_OK 0
+using mode_t = int;
+#include <io.h>
+#else
 #include <unistd.h>
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -47,7 +53,7 @@ char *ReadFile(const char *file, size_t *size);
 
 std::string RealPath(const char *path);
 
-int CreateOutputDir(std::string *dir);
+int CreateOutputDir(std::string *file_path);
 
 template <typename T>
 void WriteToTxt(const std::string &file_path, void *data, size_t element_size) {

@@ -45,9 +45,11 @@ constexpr char kLookupEmbeddingCache[] = "LookupEmbeddingCache";
 // Embedding cache update operation.
 constexpr char kUpdateEmbeddingCache[] = "UpdateEmbeddingCache";
 const std::vector<std::string> kEmbeddingCacheOps = {kLookupEmbeddingCache, kUpdateEmbeddingCache};
+// Message header of finalize mux recv actor.
+constexpr char kFinalizeMuxRecvActor[] = "FINALIZE_MUX_RECV_ACTOR";
 
 // The distributed execution mode enum.
-enum class DistExecutionMode { kPSMode = 0, kInvalidMode };
+enum class DistExecutionMode { kPSMode = 0, kEmbeddingCacheMode, kInvalidMode };
 
 // The operator's label in distributed execution.
 constexpr char kOpLabelRankId[] = "rank_id";

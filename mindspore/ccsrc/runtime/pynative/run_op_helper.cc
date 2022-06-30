@@ -73,10 +73,8 @@ void UpdateParameterShapeFromInputTensor(const AnfNodePtr &input_node, const ten
   }
 
   auto shape = input_tensor->shape();
-  std::vector<size_t> update_shape;
-  std::transform(shape.begin(), shape.end(), std::back_inserter(update_shape), IntToSize);
-  MS_LOG(DEBUG) << "Update input node shape to:" << update_shape;
-  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {update_shape},
+  MS_LOG(DEBUG) << "Update input node shape to:" << shape;
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape},
                                               input_node.get());
 }
 
@@ -141,7 +139,7 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   if ((device_address->GetPtr() == nullptr) &&
-      (!device_context->device_res_manager_->AllocateMemory(device_address.get(), device_address->GetSize()))) {
+      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
   // Copy data from host tensor to device.
@@ -186,7 +184,7 @@ void CopyValueNodeStringToDevice(const ValueNodePtr &node, const device::DeviceC
     return;
   }
 
-  if (!device_context->device_res_manager_->AllocateMemory(node_address.get(), node_address->GetSize())) {
+  if (!device_context->device_res_manager_->AllocateMemory(node_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
 
@@ -251,6 +249,10 @@ void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntim
     auto output_address = runtime_info->GetOutputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(output_address);
     auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(node, i);
+    auto host_shape = output_address->host_shape();
+    if (std::any_of(host_shape.begin(), host_shape.end(), [](int64_t s) { return s < 0; })) {
+      output_address->set_host_shape(trans::GetRuntimePaddingShape(node, 0));
+    }
     if (output_addr_size != output_address->GetSize()) {
       output_address->SetSize(output_addr_size);
     }
@@ -266,7 +268,7 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
     auto input_address = runtime_info->GetInputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(input_address);
     if (input_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(input_address.get(), input_address->GetSize())) {
+        !device_context->device_res_manager_->AllocateMemory(input_address.get())) {
       return false;
     }
   }
@@ -306,7 +308,7 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
       }
     }
     if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get(), device_address->GetSize())) {
+        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(ERROR) << "Allocate output memory failed, node:" << node->fullname_with_scope();
       return false;
     }
@@ -347,7 +349,7 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
                       << " addr:" << device_address;
         AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());  // set to kernel_info
         MS_EXCEPTION_IF_NULL(device_address);
-        add_workspaces.emplace_back(device_address);
+        (void)add_workspaces.emplace_back(device_address);
       }
     }
   }
@@ -364,10 +366,10 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
     auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get(), device_address->GetSize())) {
+        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
     }
-    workspaces.emplace_back(
+    (void)workspaces.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->addr << " size:" << workspaces.back()->size;
   }
@@ -376,7 +378,7 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
     auto device_address = add_workspaces[i];
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get(), device_address->GetSize())) {
+        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
     }
     workspaces.emplace_back(
@@ -439,7 +441,7 @@ void UpdateDynamicShape(const CNodePtr &kernel) {
     kernel::SetArgsToCNode(kernel, update);
   }
   if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
-      kernel::KRET_RESIZE_FAILED) {
+      static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
   }
 }

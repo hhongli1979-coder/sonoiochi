@@ -41,17 +41,20 @@ struct ShapeFusionMatrix {
     }
   }
 
-  void Append(const ShapeFusionMatrix &other) {
-    for (auto row : other.shape_matrix) {
-      shape_matrix.push_back(row);
-    }
-  }
-
-  void Gather(const std::vector<int> &indices) {
+  int Gather(const std::vector<int> &indices) {
     auto src_matrix = shape_matrix;
     shape_matrix.clear();
     for (auto idx : indices) {
+      idx = idx >= 0 ? idx : idx + src_matrix.size();
+      MS_CHECK_TRUE_RET(idx >= 0 && idx < static_cast<int>(src_matrix.size()), RET_ERROR);
       shape_matrix.push_back(src_matrix.at(idx));
+    }
+    return RET_OK;
+  }
+
+  void Append(const ShapeFusionMatrix &other) {
+    for (auto row : other.shape_matrix) {
+      shape_matrix.push_back(row);
     }
   }
 
@@ -102,9 +105,9 @@ class ShapeFusionPass {
       return;
     }
     if (ConvertToShapeFusion(node) != RET_OK) {
-      MS_LOG(WARNING) << "Convert to built-in shape failed: " << node->name_;
+      MS_LOG(INFO) << "Convert to built-in shape failed: " << node->name_;
     } else if (FusePostNodes(node, subgraph_index) != RET_OK) {
-      MS_LOG(WARNING) << "Fused to built-in shape failed: " << node->name_;
+      MS_LOG(INFO) << "Fused to built-in shape failed: " << node->name_;
     }
     std::transform(node->output_indices_.begin(), node->output_indices_.end(),
                    std::back_inserter(shape_fusion_outputs_),

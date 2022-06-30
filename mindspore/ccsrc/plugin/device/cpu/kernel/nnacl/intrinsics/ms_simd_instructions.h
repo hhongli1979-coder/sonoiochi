@@ -49,6 +49,9 @@
 #define SIMD_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_INT)
 #define SIMD_MASK MS_SIMD_INSTRUCTION(MS_MASK, _TYPE)
 
+// read scaler data
+#define SIMD_F32_GETI MS_SIMD_INSTRUCTION(MS, _F32_GETI)
+
 // move (float/int) data
 #define SIMD_MOV_F32 MS_SIMD_INSTRUCTION_F32(MS_MOV)
 #define SIMD_MOV_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_MOV)
@@ -153,6 +156,9 @@
 #define SIMD_MUL_N_F32(val1, val2) MS_EXPAND(SIMD_MUL_F32(val1, SIMD_MOV_F32(val2)))
 #define SIMD_MUL_N_EPI32(val1, val2) MS_EXPAND(SIMD_MUL_EPI32(val1, SIMD_MOV_EPI32(val2)))
 
+// pow (float) op
+#define SIMD_POW_F32 MS_SIMD_INSTRUCTION_F32(MS_POW)
+
 // fma (float/int) op
 #define SIMD_FMADD_F32 MS_SIMD_INSTRUCTION_F32(MS_FMADD)
 
@@ -168,6 +174,7 @@
 #define SIMD_EXP_F32 MS_SIMD_INSTRUCTION(simd_exp, _f32)
 
 // cmp (float/int) op
+#define SIMD_CMPLT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLT)
 #define SIMD_CMPLE_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLE)
 #define SIMD_CMPGT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPGT)
 #define SIMD_BLEND_F32 MS_SIMD_INSTRUCTION_F32(MS_BLEND)
@@ -419,6 +426,7 @@ static inline void simd_exp32(float src, float *dst) {
 #define MS_EXP_ST_F32(bit_num, ...) MS_EXPAND((simd_exp##bit_num(__VA_ARGS__)))
 #define MS_EXP_F32(bit_num, ...) MS_EXPAND((simd_exp##bit_num##_f32(__VA_ARGS__)))
 
+#define MS_CMPLT_F32(bit_num, ...) MS_EXPAND((MS_CMPLT##bit_num##_F32(__VA_ARGS__)))
 #define MS_CMPLE_F32(bit_num, ...) MS_EXPAND((MS_CMPLE##bit_num##_F32(__VA_ARGS__)))
 #define MS_CMPGT_F32(bit_num, ...) MS_EXPAND((MS_CMPGT##bit_num##_F32(__VA_ARGS__)))
 #define MS_BLEND_F32(bit_num, ...) MS_EXPAND((MS_BLEND##bit_num##_F32(__VA_ARGS__)))

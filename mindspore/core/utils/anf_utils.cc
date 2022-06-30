@@ -136,16 +136,10 @@ bool AnfUtils::IsDimUnknown(const abstract::ShapePtr &shape) {
 }
 
 bool AnfUtils::IsShapeDynamic(const abstract::ShapePtr &shape) {
-  MS_EXCEPTION_IF_NULL(shape);
+  if (shape == nullptr) {
+    return false;
+  }
   return std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t s) { return s < 0; });
-}
-
-bool AnfUtils::IsShapeDynamic(const std::vector<size_t> &shape) {
-  return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
-}
-
-bool AnfUtils::IsShapeDynamic(const std::vector<int64_t> &shape) {
-  return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
 }
 
 bool AnfUtils::IsNodeOutputDynamicShape(const CNodePtr &node) {
@@ -265,6 +259,14 @@ std::string AnfUtils::GetCNodeName(const AnfNodePtr &node) {
       }
       return primitive->name();
     }
+
+    // Check whether call node's input is not a value node which contains FuncGraph.
+    auto cnode = dyn_cast<CNode>(node);
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode->size() == 0 || !IsValueNode<FuncGraph>(cnode->input(0))) {
+      return "";
+    }
+
     auto func_graph = GetCNodeFuncGraph(node);
     MS_EXCEPTION_IF_NULL(func_graph);
     if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
@@ -347,6 +349,10 @@ size_t AnfUtils::GetOutputTensorNum(const AnfNodePtr &node) {
     // Currently, CSRTensor only supports 2-D matrix (shape has 2 values). 5 outputs = 3 Tensors + 2 shape values.
     constexpr size_t kCSRTensorOutputNum = 5;
     res = kCSRTensorOutputNum;
+  } else if (type->isa<COOTensorType>()) {
+    // Currently, COOTensor only supports 2-D matrix (shape has 2 values). 4 outputs = 2 Tensors + 2 shape values.
+    constexpr size_t kCOOTensorOutputNum = 4;
+    res = kCOOTensorOutputNum;
   } else {
     res = 1;
   }
@@ -583,22 +589,6 @@ mindspore::HashMap<size_t, std::pair<AnfNodeWeakPtr, size_t>> &AnfUtils::GetReal
     cnode->set_user_data(real_input_info);
   }
   return real_input_info->real_input_nodes;
-}
-
-std::vector<size_t> AnfUtils::TransShapeToSizet(const abstract::ShapePtr &shape) {
-  MS_EXCEPTION_IF_NULL(shape);
-  std::vector<size_t> shape_size_t;
-  if (AnfUtils::IsShapeDynamic(shape)) {
-    if (std::all_of(shape->max_shape().begin(), shape->max_shape().end(), [](int64_t s) { return s >= 0; })) {
-      std::transform(shape->max_shape().begin(), shape->max_shape().end(), std::back_inserter(shape_size_t),
-                     LongToSize);
-    } else {
-      MS_LOG(EXCEPTION) << "Invalid Max Shape";
-    }
-  } else {
-    std::transform(shape->shape().begin(), shape->shape().end(), std::back_inserter(shape_size_t), LongToSize);
-  }
-  return shape_size_t;
 }
 
 void FlatParameterFinder::AddParameter(const ParameterPtr &param) {

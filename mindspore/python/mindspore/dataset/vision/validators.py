@@ -19,11 +19,13 @@ from functools import wraps
 import numpy as np
 
 from mindspore._c_dataengine import TensorOp, TensorOperation
+from mindspore._c_expression import typing
 from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER, \
     check_pos_float32, check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, \
     parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, check_value_normalize_std, \
     check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32, check_non_negative_int32, \
-    check_pos_int32, deprecator_factory
+    check_pos_int32, check_tensor_op, deprecator_factory
+from mindspore.dataset.transforms.validators import check_transform_op_type
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
 
 
@@ -298,14 +300,12 @@ def check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts)
         type_check(ratio, (tuple, list), "ratio")
         if len(ratio) != 2:
             raise TypeError("ratio should be a list/tuple of length 2.")
-        type_check_list(ratio, (float, int), "ratio")
+        check_pos_float32(ratio[0], "ratio[0]")
+        check_pos_float32(ratio[1], "ratio[1]")
         if ratio[0] > ratio[1]:
             raise ValueError("ratio should be in (min,max) format. Got (max,min).")
-        check_range(ratio, [0, FLOAT_MAX_INTEGER])
-        check_positive(ratio[0], "ratio[0]")
-        check_positive(ratio[1], "ratio[1]")
     if max_attempts is not None:
-        check_value(max_attempts, (1, FLOAT_MAX_INTEGER))
+        check_pos_int32(max_attempts, "max_attempts")
 
 
 def check_random_adjust_sharpness(method):
@@ -580,10 +580,10 @@ def check_num_channels(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [num_output_channels], _ = parse_user_args(method, *args, **kwargs)
-        if num_output_channels is not None:
-            if num_output_channels not in (1, 3):
-                raise ValueError("Number of channels of the output grayscale image"
-                                 "should be either 1 or 3. Got {0}.".format(num_output_channels))
+        type_check(num_output_channels, (int,), "num_output_channels")
+        if num_output_channels not in (1, 3):
+            raise ValueError("Number of channels of the output grayscale image"
+                             "should be either 1 or 3. Got {0}.".format(num_output_channels))
 
         return method(self, *args, **kwargs)
 
@@ -805,6 +805,19 @@ def check_cutout(method):
     return new_method
 
 
+def check_decode(method):
+    """Wrapper method to check the parameters of decode operation."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [to_pil], _ = parse_user_args(method, *args, **kwargs)
+        type_check(to_pil, (bool,), "to_pil")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_linear_transform(method):
     """Wrapper method to check the parameters of linear transform."""
 
@@ -885,8 +898,8 @@ def check_rescale(method):
         [rescale, shift], _ = parse_user_args(method, *args, **kwargs)
         type_check(rescale, (numbers.Number,), "rescale")
         type_check(shift, (numbers.Number,), "shift")
-        check_float32(rescale)
-        check_float32(shift)
+        check_float32(rescale, "rescale")
+        check_float32(shift, "shift")
 
         return method(self, *args, **kwargs)
 
@@ -914,6 +927,30 @@ def check_uniform_augment_cpp(method):
         for index, arg in enumerate(parsed_transforms):
             if not isinstance(arg, (TensorOp, TensorOperation)):
                 raise TypeError("Type of Transforms[{0}] must be c_transform, but got {1}".format(index, type(arg)))
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_uniform_augment(method):
+    """Wrapper method to check the parameters of UniformAugment Unified op."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [transforms, num_ops], _ = parse_user_args(method, *args, **kwargs)
+        type_check(num_ops, (int,), "num_ops")
+        check_positive(num_ops, "num_ops")
+
+        if num_ops > len(transforms):
+            raise ValueError("num_ops is greater than transforms list size.")
+
+        type_check(transforms, (list, tuple,), "transforms list")
+        if not transforms:
+            raise ValueError("transforms list can not be empty.")
+        for ind, op in enumerate(transforms):
+            check_tensor_op(op, "transforms[{0}]".format(ind))
+            check_transform_op_type(ind, op)
 
         return method(self, *args, **kwargs)
 
@@ -1107,8 +1144,7 @@ def check_convert_color(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [convert_mode], _ = parse_user_args(method, *args, **kwargs)
-        if convert_mode is not None:
-            type_check(convert_mode, (ConvertMode,), "convert_mode")
+        type_check(convert_mode, (ConvertMode,), "convert_mode")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -1124,6 +1160,34 @@ def check_auto_augment(method):
         type_check(policy, (AutoAugmentPolicy,), "policy")
         type_check(interpolation, (Inter,), "interpolation")
         check_fill_value(fill_value)
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_to_tensor(method):
+    """Wrapper method to check the parameters of ToTensor."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [output_type], _ = parse_user_args(method, *args, **kwargs)
+
+        # Check if output_type is mindspore.dtype
+        if isinstance(output_type, (typing.Type,)):
+            return method(self, *args, **kwargs)
+
+        # Special case: Check if output_type is None (which is invalid)
+        if output_type is None:
+            # Use type_check to raise error with descriptive error message
+            type_check(output_type, (typing.Type, np.dtype,), "output_type")
+
+        try:
+            # Check if output_type can be converted to numpy type
+            _ = np.dtype(output_type)
+        except (TypeError, ValueError):
+            # Use type_check to raise error with descriptive error message
+            type_check(output_type, (typing.Type, np.dtype,), "output_type")
+
         return method(self, *args, **kwargs)
 
     return new_method

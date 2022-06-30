@@ -45,29 +45,40 @@ bool ScatterNdFunctorGPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
   T *updates = GetDeviceAddress<T>(inputs, kIndex2);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
   const size_t indices_len = sizeof(S) * out_strides_.size();
+  const size_t work_shape_len = sizeof(S) * work_shape_.size();
   S *indices_stride = GetDeviceAddress<S>(workspace, kIndex0);
+  S *work_shape = GetDeviceAddress<S>(workspace, kIndex1);
 
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr_);
 
   // The out_strides_ used to be std::vector<S>, use int as default outside
   if constexpr (std::is_same_v<S, int64_t>) {
     std::vector<int64_t> long_out_stride;
+    std::vector<int64_t> long_work_shape;
     std::transform(out_strides_.begin(), out_strides_.end(), std::back_inserter(long_out_stride), IntToLong);
+    std::transform(work_shape_.begin(), work_shape_.end(), std::back_inserter(long_work_shape), IntToLong);
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(indices_stride, long_out_stride.data(), indices_len, cudaMemcpyHostToDevice, cuda_stream),
+      "For 'ScatterNdFunctorGPUKernelMod', cudaMemcpyAsync failed in ScatterNdFunctorGpuFwdKernel::LaunchKernel.")
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(work_shape, long_work_shape.data(), work_shape_len, cudaMemcpyHostToDevice, cuda_stream),
       "For 'ScatterNdFunctorGPUKernelMod', cudaMemcpyAsync failed in ScatterNdFunctorGpuFwdKernel::LaunchKernel.")
   } else {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(indices_stride, out_strides_.data(), indices_len, cudaMemcpyHostToDevice, cuda_stream),
       "For 'ScatterNdFunctorGPUKernelMod', cudaMemcpyAsync failed in ScatterNdFunctorGpuFwdKernel::LaunchKernel.")
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(work_shape, work_shape_.data(), work_shape_len, cudaMemcpyHostToDevice, cuda_stream),
+      "For 'ScatterNdFunctorGPUKernelMod', cudaMemcpyAsync failed in ScatterNdFunctorGpuFwdKernel::LaunchKernel.")
   }
 
+  CalScatterNdFunctor(scatter_nd_functor_type_, unit_size_, num_units_, index_depth_, indices_stride, indices,
+                      work_shape, updates, input, device_id_, cuda_stream);
+
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(&output[0], &input[0], input_size_ * sizeof(T), cudaMemcpyDeviceToDevice, cuda_stream),
+    cudaMemcpyAsync(output, input, inputs[0]->size, cudaMemcpyDeviceToDevice, cuda_stream),
     "For 'ScatterNdFunctorGPUKernelMod', cudaMemcpyAsync output failed")
 
-  CalScatterNdFunctor(scatter_nd_functor_type_, unit_size_, num_units_, index_depth_, indices_stride, indices, updates,
-                      output, device_id_, cuda_stream);
   return true;
 }
 
@@ -85,6 +96,11 @@ bool ScatterNdFunctorGPUKernelMod::Init(const BaseOperatorPtr &base_operator,
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }
+  if (scatter_nd_functor_type_ != SCATTER_ND_FUNC_UPDATE && (inputs[kIndex0]->GetDtype() == kNumberTypeBool)) {
+    const auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
+    return false;
+  }
 
   return true;
 }
@@ -98,13 +114,9 @@ int ScatterNdFunctorGPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
   }
 
   // Shape in new API is std::vector<int64_t>, need to adapt to old api
-  const auto input_shape_64 = inputs.at(kIndex0)->GetShapeVector();
-  const auto indices_shape_64 = inputs.at(kIndex1)->GetShapeVector();
-  const auto updates_shape_64 = inputs.at(kIndex2)->GetShapeVector();
-  std::vector<size_t> input_shape, indices_shape, updates_shape;
-  (void)std::transform(input_shape_64.begin(), input_shape_64.end(), std::back_inserter(input_shape), LongToSize);
-  (void)std::transform(indices_shape_64.begin(), indices_shape_64.end(), std::back_inserter(indices_shape), LongToSize);
-  (void)std::transform(updates_shape_64.begin(), updates_shape_64.end(), std::back_inserter(updates_shape), LongToSize);
+  std::vector<size_t> input_shape = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
+  std::vector<size_t> indices_shape = LongVecToSizeVec(inputs.at(kIndex1)->GetShapeVector());
+  std::vector<size_t> updates_shape = LongVecToSizeVec(inputs.at(kIndex2)->GetShapeVector());
   auto index_depth = indices_shape.back();
 
   is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input") ||
@@ -118,8 +130,6 @@ int ScatterNdFunctorGPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the dimension of 'indices' must be at least 2, but got "
                              << indices_shape.size();
   }
-
-  input_size_ = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies{});
 
   unit_size_ = 1;
   for (size_t i = indices_shape.size() - 1; i < updates_shape.size(); ++i) {
@@ -141,8 +151,14 @@ int ScatterNdFunctorGPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
   }
   reverse(out_strides_.begin(), out_strides_.end());
 
+  work_shape_.clear();
+  work_shape_ = std::vector<int32_t>(input_shape.begin(), input_shape.end());
+
   const auto index_size = abstract::TypeIdSize(inputs.at(kIndex1)->GetDtype());
-  workspace_size_list_ = {out_strides_.size() * index_size};
+  workspace_size_list_ = {
+    out_strides_.size() * index_size,
+    work_shape_.size() * index_size,
+  };
 
   return KRET_OK;
 }
@@ -168,20 +184,26 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &ScatterNdFunctorGPUKern
     DTYPE_REGISTER(kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt64, int64_t, int),
     DTYPE_REGISTER(kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t),
     // Data type: uint64
-    DTYPE_REGISTER(kNumberTypeUInt64, kNumberTypeUInt64, kNumberTypeInt64, kNumberTypeUInt64, uint64_t, int),
-    DTYPE_REGISTER(kNumberTypeUInt64, kNumberTypeUInt64, kNumberTypeInt64, kNumberTypeUInt64, uint64_t, int64_t),
-    // Data type: int
-    DTYPE_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int, int),
-    DTYPE_REGISTER(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt32, int, int64_t),
+    DTYPE_REGISTER(kNumberTypeUInt64, kNumberTypeInt32, kNumberTypeUInt64, kNumberTypeUInt64, uint64_t, int),
+    DTYPE_REGISTER(kNumberTypeUInt64, kNumberTypeInt64, kNumberTypeUInt64, kNumberTypeUInt64, uint64_t, int64_t),
+    // Data type: int32_t
+    DTYPE_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int32_t, int),
+    DTYPE_REGISTER(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt32, int32_t, int64_t),
+    // Data type: uint32_t
+    DTYPE_REGISTER(kNumberTypeUInt32, kNumberTypeInt32, kNumberTypeUInt32, kNumberTypeUInt32, uint32_t, int),
+    DTYPE_REGISTER(kNumberTypeUInt32, kNumberTypeInt64, kNumberTypeUInt32, kNumberTypeUInt32, uint32_t, int64_t),
     // Data type: int16_t
     DTYPE_REGISTER(kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt16, kNumberTypeInt16, int16_t, int),
     DTYPE_REGISTER(kNumberTypeInt16, kNumberTypeInt64, kNumberTypeInt16, kNumberTypeInt16, int16_t, int64_t),
-    // Data type: uint8_t
-    DTYPE_REGISTER(kNumberTypeUInt8, kNumberTypeInt32, kNumberTypeUInt8, kNumberTypeUInt8, uint8_t, int),
-    DTYPE_REGISTER(kNumberTypeUInt8, kNumberTypeInt64, kNumberTypeUInt8, kNumberTypeUInt8, uint8_t, int64_t),
+    // Data type: uint16_t
+    DTYPE_REGISTER(kNumberTypeUInt16, kNumberTypeInt32, kNumberTypeUInt16, kNumberTypeUInt16, uint16_t, int),
+    DTYPE_REGISTER(kNumberTypeUInt16, kNumberTypeInt64, kNumberTypeUInt16, kNumberTypeUInt16, uint16_t, int64_t),
     // Data type: int8_t
     DTYPE_REGISTER(kNumberTypeInt8, kNumberTypeInt32, kNumberTypeInt8, kNumberTypeInt8, int8_t, int),
     DTYPE_REGISTER(kNumberTypeInt8, kNumberTypeInt64, kNumberTypeInt8, kNumberTypeInt8, int8_t, int64_t),
+    // Data type: uint8_t
+    DTYPE_REGISTER(kNumberTypeUInt8, kNumberTypeInt32, kNumberTypeUInt8, kNumberTypeUInt8, uint8_t, int),
+    DTYPE_REGISTER(kNumberTypeUInt8, kNumberTypeInt64, kNumberTypeUInt8, kNumberTypeUInt8, uint8_t, int64_t),
     // Data type: bool, only for scatter_nd_update
     DTYPE_REGISTER(kNumberTypeBool, kNumberTypeInt32, kNumberTypeBool, kNumberTypeBool, bool, int),
     DTYPE_REGISTER(kNumberTypeBool, kNumberTypeInt64, kNumberTypeBool, kNumberTypeBool, bool, int64_t),

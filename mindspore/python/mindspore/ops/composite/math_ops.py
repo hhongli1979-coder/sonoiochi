@@ -17,10 +17,10 @@ import numpy as np
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import Validator as validator
-from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
 from mindspore.ops.operations._inner_ops import DynamicResizeNearestNeighbor
+from ..function.math_func import cummin as cummin_
 from .. import operations as P
 
 
@@ -725,28 +725,10 @@ def matmul(x1, x2, dtype=None):
     return res
 
 
-@constexpr
-def _create_cummin_perm(axis, x_shape):
-    """Insure axis is in [-len(x_shape),len(s_shape)-1]"""
-    len_axis = len(x_shape)
-    if not isinstance(axis, int):
-        raise TypeError(f"The date type of 'axis' must be Int, but got {axis}.")
-    if axis < -len_axis or axis > len_axis:
-        raise ValueError(f"The value of axis must be in [{-len_axis}, {len_axis}], but got {axis}.")
-    prem = [i for i in range(len_axis)]
-    if axis < 0:
-        axis = axis + len_axis
-    prem[0], prem[axis] = axis, 0
-    prem = tuple(prem)
-    return prem
-
-
 def cummin(x, axis):
     r"""
-    Computation of the cumulative minimum of elements of 'x' in the dimension axis,
-    and the index location of each maximum value found in the dimension 'axis'.
-
-    It returns the cumulative minimum of elements and the index.
+    Returns a tuple (values,indices) where 'values' is the cumulative minimum value of input Tensor `x`
+    along the dimension `axis`, and `indices` is the index location of each minimum value.
 
     .. math::
         \begin{array}{ll} \\
@@ -754,20 +736,18 @@ def cummin(x, axis):
         \end{array}
 
     Args:
-        x (Tensor): The input tensor, rank of `input_x` > 0.
-        axis (Int): The dimension to do the operation, The axis is in the range from -len(`input_x`.shape)
-          to len(`input_x`.shape) - 1. When it's in the range from 0 to len(`input_x`.shape) - 1, it means starting
-          from the first dimension and counting forwards, When it's less than 0, it means we're counting backwards
-          from the last dimension. For example, -1 means the last dimension.
+        x (Tensor): The input Tensor, rank of `x` > 0.
+        axis (int): The dimension to do the operation over. The value of `axis` must be in the range
+            `[-x.ndim, x.ndim - 1]`.
 
-    Outputs:
-        - **output** (Tensor) - The output tensor of the cumulative minimum of elements.
-        - **indices** (Tensor) - The result tensor of the index of each minimum value been found.
+    Returns:
+        tuple [Tensor], tuple of 2 Tensors, containing the cumulative minimum of elements and the index,
+        The shape of each output tensor is the same as input `x`.
 
     Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If 'axis' is not an int.
-        ValueError:If 'axis' is out the range of [-len(`input_x`.shape) to len(`input_x`.shape) - 1]
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `axis` is not an int.
+        ValueError: If `axis` is out the range of `[-x.ndim, x.ndim - 1]`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -782,18 +762,7 @@ def cummin(x, axis):
         >>> print(output[1])
         [0 1 1 1 4 4]
     """
-    cummin_op = inner.Cummin(axis=0)
-    if axis == 0:
-        out1, out2 = cummin_op(x)
-    else:
-        transpose = P.Transpose()
-        x_shape = P.Shape()(x)
-        prem = _create_cummin_perm(axis, x_shape)
-        x = transpose(x, prem)
-        out1, out2 = cummin_op(x)
-        out1 = transpose(out1, prem)
-        out2 = transpose(out2, prem)
-    return [out1, out2]
+    return cummin_(x, axis)
 
 
 def resize_nearest_neighbor(input_x, size, align_corners=False):

@@ -19,9 +19,11 @@ import mindspore.numpy as mnp
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import constexpr
+from mindspore.ops.operations import _grad_ops as G
 from .._register_for_op import Registry
 from ..composite import _VmapGeneralPreprocess
 from ..primitive import Primitive
+from ..operations.random_ops import UniformCandidateSampler
 from ...common import Tensor
 
 vmap_rules_getters = Registry()
@@ -107,7 +109,7 @@ def _broadcast_by_axis(x, dst: int, axis_size: int):
         axis_size (int): The size of the destination axis to be broadcast.
 
     Returns:
-        Tensor, array after broadcast along the destination axis.
+        Tensor, array after broadcast along the destination axmapGeneralPreis.
 
     Raises:
         ValueError: If destination axes are out of the range of ``[-ndim, ndim)``, ``ndim = x.ndim + 1``.
@@ -188,6 +190,26 @@ def vmap_monad_rule(prim, axis_size):
     return vmap_rule
 
 
+def _bdim_at_any(x, src, dst, axis_size):
+    """
+    Moves source axes of an array to the dst axis, and other axes remain in their original order. If the source axes
+    is 'None', broadcasts the array at dst axis with axis_size.
+
+    Args:
+        x (Tensor or Scalar): The input tensor or scalar. The data type should be one of the following types: float16,
+            float32, int32, int8, uint8, bool.
+        src (int or None): The source axis needs to be moved.
+        dst (int): The destination axis needs to be moved to.
+        axis_size (int): The size of the dst axis to be broadcast.
+
+    Returns:
+        Tensor, array with moved axes.
+    """
+    if src is None:
+        return _broadcast_by_axis(x, dst, axis_size)
+    return mnp.moveaxis(x, src, dst)
+
+
 def _bdim_at_front(x, src, axis_size):
     """
     Moves source axes of an array to the foremost, and other axes remain in their original order. If the source axes
@@ -202,9 +224,7 @@ def _bdim_at_front(x, src, axis_size):
     Returns:
         Tensor, array with moved axes.
     """
-    if src is None:
-        return _broadcast_by_axis(x, 0, axis_size)
-    return mnp.moveaxis(x, src, 0)
+    return _bdim_at_any(x, src, 0, axis_size)
 
 
 def _bdim_at_back(x, src, axis_size):
@@ -221,9 +241,7 @@ def _bdim_at_back(x, src, axis_size):
     Returns:
         Tensor, array with moved axes.
     """
-    if src is None:
-        return _broadcast_by_axis(x, -1, axis_size)
-    return mnp.moveaxis(x, src, -1)
+    return _bdim_at_any(x, src, -1, axis_size)
 
 
 def get_assign_vmap_rule(prim, axis_size):
@@ -333,6 +351,43 @@ def get_unary_grad_vmap_rule(prim, axis_size):
 
 
 @constexpr
-def _update_prim_attr(prim, attr_name, attr_value):
-    """Set new value for attribute of the primitive."""
+def _vmap_update_prim_attr(prim, attr_name, attr_value):
+    """
+    Set new value for attribute of the primitive.
+    Note: when this function is called, the value of "attr_name" will be modified globally,
+          even the value of the same prim called before. So a new prim should be created before call this function.
+          >>> new_prim = _vmap_clone_prim(prim)
+          >>> _vmap_update_prim_attr(new_prim, "group", 1)
+    """
     prim.add_prim_attr(attr_name, attr_value)
+
+
+def _vmap_clone_prim(prim):
+    """
+    Cloning a new primitive object same as `prim`.
+    """
+    new_ops = _ops_vmap_clone_prim_dict.get(prim.name, None)
+    if new_ops is None:
+        ValueError("Failed to get the primitive object of {} from `_ops_vmap_clone_prim_dict`. Please register "
+                   "the primitive object in the dictionary.".format(prim.name))
+    init_args = prim.init_attrs
+    cloned = new_ops(**init_args)
+
+    for name in prim.attrs:
+        value = prim.attrs[name]
+        cloned.add_attr(name, value)
+
+    if hasattr(prim, 'instance_name'):
+        cloned.set_prim_instance_name(prim.instance_name)
+
+    return cloned
+
+_ops_vmap_clone_prim_dict = {"ApplyAdadelta": P.ApplyAdadelta,
+                             "ApplyFtrl": P.ApplyFtrl,
+                             "ApplyProximalAdagrad": P.ApplyProximalAdagrad,
+                             "ApplyAdamWithAmsgrad": P.ApplyAdamWithAmsgrad,
+                             "ApplyPowerSign": P.ApplyPowerSign,
+                             "ApplyAdagradDA": P.ApplyAdagradDA,
+                             "UniformCandidateSampler": UniformCandidateSampler,
+                             "CdistGrad": G.CdistGrad,
+                             "Cdist": P.Cdist}

@@ -41,6 +41,14 @@ class DropoutFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     T *input = GetDeviceAddress<T>(inputs, 0);
     T *output = GetDeviceAddress<T>(outputs, 0);
     T *mask = GetDeviceAddress<T>(outputs, 1);
+
+    if (use_fused_dropout_) {
+      FusedDropoutForward(input, mask, output, num_count_, keep_prob_, seed_, seed_offset_,
+                          reinterpret_cast<cudaStream_t>(stream_ptr));
+      seed_offset_ += num_count_;
+      return true;
+    }
+
     float *mask_f = GetDeviceAddress<float>(workspace, 0);
 
     CHECK_CURAND_RET_WITH_EXCEPT(curandSetStream(mask_generator_, reinterpret_cast<cudaStream_t>(stream_ptr)),
@@ -65,15 +73,12 @@ class DropoutFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
-    if (is_null_input_) {
+    if (is_null_input_ || IsDynamic(input_shape)) {
       InitSizeLists();
       return true;
     }
 
-    num_count_ = 1;
-    for (size_t x : input_shape) {
-      num_count_ *= x;
-    }
+    num_count_ = SizeOf(input_shape);
     keep_prob_ = GetAttr<float>(kernel_node, "keep_prob");
     if (!states_init_) {
       int64_t seed = GetAttr<int64_t>(kernel_node, "Seed0");
@@ -84,11 +89,16 @@ class DropoutFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         }
       }
       seed_ = static_cast<uint64_t>(seed);
-      CHECK_CURAND_RET_WITH_EXCEPT(curandCreateGenerator(&mask_generator_, CURAND_RNG_PSEUDO_DEFAULT),
-                                   "Failed to create generator");
-      CHECK_CURAND_RET_WITH_EXCEPT(curandSetPseudoRandomGeneratorSeed(mask_generator_, seed_),
-                                   "Failed to SetPseudoRandomGeneratorSeed");
-      MS_EXCEPTION_IF_NULL(mask_generator_);
+
+      if (num_count_ % kDropoutTileSize == 0) {
+        use_fused_dropout_ = true;
+      } else {
+        CHECK_CURAND_RET_WITH_EXCEPT(curandCreateGenerator(&mask_generator_, CURAND_RNG_PSEUDO_DEFAULT),
+                                     "Failed to create generator");
+        CHECK_CURAND_RET_WITH_EXCEPT(curandSetPseudoRandomGeneratorSeed(mask_generator_, seed_),
+                                     "Failed to SetPseudoRandomGeneratorSeed");
+        MS_EXCEPTION_IF_NULL(mask_generator_);
+      }
       states_init_ = true;
     }
 
@@ -126,6 +136,8 @@ class DropoutFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   float keep_prob_;
   bool states_init_{false};
   uint64_t seed_{0};
+  uint64_t seed_offset_{0};
+  bool use_fused_dropout_{false};
   curandGenerator_t mask_generator_{nullptr};
 };
 }  // namespace kernel
