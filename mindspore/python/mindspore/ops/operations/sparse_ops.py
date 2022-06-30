@@ -1575,21 +1575,20 @@ class SparseMatrixSparseMatMul(Primitive):
         ValueError: If rank of `x1_dense_shape` or `x2_dense_shape' is not 2 or 3.
 
     Supported Platforms:
-
+        ``Ascend`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops.operations.sparse_ops import SparseMatrixSparseMatMul
-        >>> x1_dense_shape = Tensor([4, 5], dtype=mindspore.int32)
-        >>> x1_batch_pointers = Tensor([0, 4], dtype=mindspore.int32)
-        >>> x1_row_pointers = Tensor([0, 1, 1, 3, 4], dtype=mindspore.int32)
-        >>> x1_col_indices = Tensor([0, 3, 4, 0], dtype=mindspore.int32)
-        >>> x1_values = Tensor([1.0, 5.0, -1.0, -2.0], dtype=mindspore.float32)
-        >>> x2_dense_shape = Tensor([5, 3], dtype=mindspore.int32)
-        >>> x2_batch_pointers = Tensor([0, 3], dtype=mindspore.int32)
-        >>> x2_row_pointers = Tensor([0, 1, 1, 3, 3, 3], dtype=mindspore.int32)
-        >>> x2_col_indices = Tensor([0, 0, 1], dtype=mindspore.int32)
-        >>> x2_values = Tensor([2.0, 7.0, 8.0], dtype=mindspore.float32)
-        >>> sparse_matrix_sparse_mat_mul = SparseMatrixSparseMatMul()
+        >>> x1_dense_shape = Tensor([4, 5], dtype=ms.int32)
+        >>> x1_batch_pointers = Tensor([0, 4], dtype=ms.int32)
+        >>> x1_row_pointers = Tensor([0, 1, 1, 3, 4], dtype=ms.int32)
+        >>> x1_col_indices = Tensor([0, 3, 4, 0], dtype=ms.int32)
+        >>> x1_values = Tensor([1.0, 5.0, -1.0, -2.0], dtype=ms.float32)
+        >>> x2_dense_shape = Tensor([5, 3], dtype=ms.int32)
+        >>> x2_batch_pointers = Tensor([0, 3], dtype=ms.int32)
+        >>> x2_row_pointers = Tensor([0, 1, 1, 3, 3, 3], dtype=ms.int32)
+        >>> x2_col_indices = Tensor([0, 0, 1], dtype=ms.int32)
+        >>> x2_values = Tensor([2.0, 7.0, 8.0], dtype=ms.float32)
+        >>> sparse_matrix_sparse_mat_mul = ops.SparseMatrixSparseMatMul()
         >>> out_dense_shape, out_batch_pointers, out_row_pointers, out_col_indices, out_values =
         ... sparse_matrix_sparse_mat_mul(x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
         ...                              x2_dense_shape, x2_batch_pointers, x2_row_pointers, x2_col_indices, x2_values)
@@ -1618,6 +1617,7 @@ class SparseMatrixSparseMatMul(Primitive):
             inputs=['x1_dense_shape', 'x1_batch_pointers', 'x1_row_pointers', 'x1_col_indices', 'x1_values',
                     'x2_dense_shape', 'x2_batch_pointers', 'x2_row_pointers', 'x2_col_indices', 'x2_values'],
             outputs=['y_dense_shape', 'y_batch_pointers', 'y_row_pointers', 'y_col_indices', 'y_values'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class SparseMatrixMatMul(Primitive):

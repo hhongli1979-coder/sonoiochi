@@ -148,6 +148,7 @@ constexpr auto kBNTrainingUpdateGradOpName = "BNTrainingUpdateGrad";
 constexpr auto kBNTrainingReduceGradOpName = "BNTrainingReduceGrad";
 constexpr auto kSquareSumV1OpName = "SquareSumV1";
 constexpr auto kSquareSumV2OpName = "SquareSumV2";
+constexpr auto kSparseMatrixSparseMatMulOpName = "SparseMatrixSparseMatMul";
 constexpr auto kClipByNormNoDivSumOpName = "ClipByNormNoDivSum";
 constexpr auto kPReluOpName = "PReLU";
 constexpr auto kGreaterOpName = "Greater";

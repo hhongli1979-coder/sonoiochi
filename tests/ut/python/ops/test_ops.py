@@ -144,6 +144,7 @@ from mindspore.ops.operations.sparse_ops import SparseAddmm
 from mindspore.ops.operations.sparse_ops import SparseConcat
 from mindspore.ops.operations.sparse_ops import SparseTensorToCSRSparseMatrix
 from mindspore.ops.operations.sparse_ops import SparseSparseMinimum
+from mindspore.ops.operations.sparse_ops import SparseMatrixSparseMatMul
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
 from mindspore.ops.operations.other_ops import BlackmanWindow
@@ -3572,6 +3573,19 @@ test_case_array_ops = [
         'block': NetForStackInput(P.Stack()),
         'desc_inputs': [[2, 2]],
         'desc_bprop': [[1, 2, 2]]}),
+    ('SparseMatrixSparseMatMul', {
+        'block': SparseMatrixSparseMatMul(),
+        'desc_inputs': [Tensor(np.array([4, 5]).astype(np.int32)),
+                        Tensor(np.array([0, 4]).astype(np.int32)),
+                        Tensor(np.array([0, 1, 1, 3, 4]).astype(np.int32)),
+                        Tensor(np.array([0, 3, 4, 0]).astype(np.int32)),
+                        Tensor(np.array([1.0, 5.0, -1.0, -2.0]).astype(np.float32)),
+                        Tensor(np.array([5, 3]).astype(np.int32)),
+                        Tensor(np.array([0, 3]).astype(np.int32)),
+                        Tensor(np.array([0, 1, 1, 3, 3, 3]).astype(np.int32)),
+                        Tensor(np.array([0, 0, 1]).astype(np.int32)),
+                        Tensor(np.array([2.0, 7.0, 8.0]).astype(np.float32))],
+        'skip': ['backward']}),
     ('Unpack_0', {
         'block': NetForUnpackInput(P.Unstack(axis=0)),
         'desc_inputs': [[2, 4]],
