@@ -79,7 +79,6 @@ __global__ void CalSegmentPos(const IndexType *segment_ids_ptr, size_t *segment_
     for (IndexType j = begin_pos; j <= end_pos; ++j) {
       segment_pos_ptr[j] = pos;
     }
-    __syncthreads();
   }
 }
 
