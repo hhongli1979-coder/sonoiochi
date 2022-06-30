@@ -50,9 +50,9 @@ enum TensorType {
 
 enum LifeLongType {
   kLifeLongNone,        // life time is from tensor start to tensor end
-  kLifeLongGraphAll,    // life time is  from graph start to graph end
-  kLifeLongGraphStart,  // life time is  from graph start to tensor end
-  kLifeLongGraphEnd     // life time is  from tensor start to graph end
+  kLifeLongGraphAll,    // life time is from graph start to graph end
+  kLifeLongGraphStart,  // life time is from graph start to tensor end
+  kLifeLongGraphEnd     // life time is from tensor start to graph end
 };
 
 class SomasTensor {

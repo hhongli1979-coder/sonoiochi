@@ -57,7 +57,7 @@ class SomasNode {
 
   // Accessors
   const size_t &GetId() const { return id_; }
-  const size_t GetStreamId() const { return stream_id_; }
+  const size_t &GetStreamId() const { return stream_id_; }
   const NodeType &GetType() const { return type_; }
 
  private:
