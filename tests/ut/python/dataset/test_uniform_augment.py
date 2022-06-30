@@ -91,27 +91,6 @@ def test_uniform_augment_callable_pil_pyfunc(num_ops=3):
     assert img.size == (4032, 2268) or img.size == (400, 200)
 
 
-def test_uniform_augment_callable_tuple(num_ops=2):
-    """
-    Feature: UniformAugment
-    Description: Test UniformAugment under execute mode. Use tuple for transforms list argument.
-    Expectation: Output's shape is the same as expected output's shape
-    """
-    logger.info("test_uniform_augment_callable")
-    img = np.fromfile("../data/dataset/apple.jpg", dtype=np.uint8)
-    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
-
-    decode_op = vision.Decode()
-    img = decode_op(img)
-    assert img.shape == (2268, 4032, 3)
-
-    transforms_ua = (vision.RandomCrop(size=[200, 400], padding=[32, 32, 32, 32]),
-                     vision.RandomCrop(size=[200, 400], padding=[32, 32, 32, 32]))
-    uni_aug = vision.UniformAugment(transforms=transforms_ua, num_ops=num_ops)
-    img = uni_aug(img)
-    assert img.shape == (2268, 4032, 3) or img.shape == (200, 400, 3)
-
-
 def test_uniform_augment(plot=False, num_ops=2):
     """
     Feature: UniformAugment
@@ -327,14 +306,27 @@ def test_cpp_uniform_augment_random_crop_badinput(num_ops=1):
     assert "Shape is incorrect. map operation: [UniformAugment] failed." in str(error_info)
 
 
+def test_uniform_augment_exception_tuple():
+    """
+    Feature: UniformAugment
+    Description: Test UniformAugment with transforms argument as tuple
+    Expectation: Exception is raised as expected
+    """
+    transforms_list = (vision.RandomHorizontalFlip(), vision.RandomVerticalFlip())
+    with pytest.raises(TypeError) as error_info:
+        _ = vision.UniformAugment(transforms_list, 1)
+    error_msg = "not of type [<class 'list'>], but got <class 'tuple'>."
+    assert error_msg in str(error_info.value)
+
+
 if __name__ == "__main__":
     test_uniform_augment_callable()
     test_uniform_augment_callable_pil()
     test_uniform_augment_callable_pil_pyfunc()
-    test_uniform_augment_callable_tuple()
     test_uniform_augment(num_ops=6, plot=True)
     test_cpp_uniform_augment(num_ops=1, plot=True)
     test_cpp_uniform_augment_exception_large_numops(num_ops=6)
     test_cpp_uniform_augment_exception_nonpositive_numops(num_ops=0)
     test_cpp_uniform_augment_exception_float_numops(num_ops=2.5)
     test_cpp_uniform_augment_random_crop_badinput(num_ops=1)
+    test_uniform_augment_exception_tuple()
