@@ -1857,15 +1857,28 @@ TensorLayout GetInputLayoutFromCNode(const std::pair<AnfNodePtr, int64_t> &node_
 }
 
 // if reshape's output connect to several primitive, return the first layout found
-std::shared_ptr<TensorLayout> FindNextLayout(const CNodePtr &cnode, bool *next_is_reshape) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(cnode->func_graph());
-  FuncGraphManagerPtr manager = cnode->func_graph()->manager();
+std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &anfnode, bool *next_is_reshape) {
+  MS_EXCEPTION_IF_NULL(anfnode);
+  MS_EXCEPTION_IF_NULL(anfnode->func_graph());
+  FuncGraphManagerPtr manager = anfnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  AnfNodeIndexSet node_set = manager->node_users()[cnode];
+  AnfNodeIndexSet node_set = manager->node_users()[anfnode];
   for (auto &node_pair : node_set) {
     CNodePtr use_apply = node_pair.first->cast<CNodePtr>();
-    if (use_apply == nullptr || !IsValueNode<Primitive>(use_apply->input(0))) {
+    if (use_apply == nullptr) {
+      continue;
+    }
+    if (IsValueNode<FuncGraph>(use_apply->input(0))) {
+      auto fg = GetValueNode<FuncGraphPtr>(use_apply->input(0));
+      MS_EXCEPTION_IF_NULL(fg);
+      auto fg_parameters = fg->parameters();
+      auto param = fg_parameters[node_pair.second - 1];
+      auto next_ptr = FindNextLayout(param, next_is_reshape);
+      if (next_ptr) {
+        return next_ptr;
+      }
+    }
+    if (!IsValueNode<Primitive>(use_apply->input(0))) {
       continue;
     }
     if (IsPrimitiveCNode(use_apply, prim::kPrimReshape)) {
@@ -1894,7 +1907,6 @@ std::shared_ptr<TensorLayout> FindNextLayout(const CNodePtr &cnode, bool *next_i
       return layout_ptr;
     }
   }
-  MS_LOG(WARNING) << "FindNextLayout return nullptr, if reshape is not the last primitive, there must be some error";
   return nullptr;
 }
 
@@ -2193,7 +2205,6 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph, size_t max_depth) {
 
   // return -> make_tuple
   if (current_prim->name() == MAKE_TUPLE) {
-    MS_LOG(WARNING) << "The loss have make_tuple, it is not supported";
     return loss_node_info;
   }
 
@@ -2667,7 +2678,6 @@ std::vector<AnfNodePtr> FindRootForwardCNode(const FuncGraphPtr &graph, const An
   std::vector<AnfNodePtr> root_forward_nodes;
   auto loss_cnode = FindLossCNode(graph, 0).loss_node;
   if (loss_cnode == nullptr) {
-    MS_LOG(WARNING) << "Can not find the loss cnode";
     return root_forward_nodes;
   }
 
