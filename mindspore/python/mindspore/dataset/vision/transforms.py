@@ -3505,19 +3505,19 @@ class ToType(TypeCast):
 
 class UniformAugment(CompoundOperation):
     """
-    Uniformly select a number of transformations from a sequence and apply them
+    Uniformly select a number of transformations from a list and apply them
     sequentially and randomly, which means that there is a chance that a chosen
     transformation will not be applied.
 
-    All transformations in the sequence require the output type to be the same as
+    All transformations in the list require the output type to be the same as
     the input. Thus, the latter one can deal with the output of the previous one.
 
     Args:
-         transforms (sequence): Sequence of transformations to select from.
+         transforms (list): List of transformations to select from.
          num_ops (int, optional): Number of transformations to be sequentially and randomly applied. Default: 2.
 
     Raises:
-        TypeError: If `transforms` is not a sequence of data processing operations.
+        TypeError: If `transforms` is not a list of data processing operations.
         TypeError: If `num_ops` is not of type integer.
         ValueError: If `num_ops` is not positive.
 
