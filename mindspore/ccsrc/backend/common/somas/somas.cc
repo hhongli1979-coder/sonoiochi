@@ -352,46 +352,46 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
     auto life_start = tensor_json[kLifeStart];
     auto life_end = tensor_json[kLifeEnd];
     auto offset = tensor_json[kOffset];
-    auto iter = tensors_map_.find(tensor_id);
-    if (iter != tensors_map_.end()) {
-      MS_EXCEPTION_IF_NULL(iter->second);
-      if (size != iter->second->aligned_size_) {
+    if (tensor_id < tensors_list_.size()) {
+      auto &tensor = tensors_list_[tensor_id];
+      MS_EXCEPTION_IF_NULL(tensor);
+      if (size != tensor->aligned_size_) {
         MS_LOG(WARNING) << "Mismatch size of tensor " << tensor_id << " " << size << " vs "
-                        << iter->second->aligned_size_;
+                        << tensor->aligned_size_;
         ret = false;
         break;
       }
 
-      if (ori_size != iter->second->GetOriginalSize()) {
+      if (ori_size != tensor->GetOriginalSize()) {
         MS_LOG(WARNING) << "Mismatch original size of tensor " << tensor_id << " " << ori_size << " vs "
-                        << iter->second->GetOriginalSize();
+                        << tensor->GetOriginalSize();
         ret = false;
         break;
       }
 
-      if (lifelong_value != iter->second->lifelong_value_) {
+      if (lifelong_value != tensor->lifelong_value_) {
         MS_LOG(WARNING) << "Mismatch lifelong value of tensor " << tensor_id << " " << lifelong_value << " vs "
-                        << iter->second->lifelong_value_;
+                        << tensor->lifelong_value_;
         ret = false;
         break;
       }
 
-      if (life_start != iter->second->lifetime_.start_) {
+      if (life_start != tensor->lifetime_.start_) {
         MS_LOG(WARNING) << "Mismatch life start of tensor " << tensor_id << " " << life_start << " vs "
-                        << iter->second->lifetime_.start_;
+                        << tensor->lifetime_.start_;
         ret = false;
         break;
       }
 
-      if (life_end != iter->second->lifetime_.end_) {
+      if (life_end != tensor->lifetime_.end_) {
         MS_LOG(WARNING) << "Mismatch life start of tensor " << tensor_id << " " << life_end << " vs "
-                        << iter->second->lifetime_.end_;
+                        << tensor->lifetime_.end_;
         ret = false;
         break;
       }
 
       // verify pass, update memory offset
-      iter->second->offset_ = offset;
+      tensor->offset_ = offset;
     } else {
       MS_LOG(WARNING) << "Can't find tensor " << tensor_id;
       ret = false;
