@@ -23,6 +23,7 @@
 #include <map>
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_build.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
@@ -127,6 +128,19 @@ bool IsAtomicNode(const CNodePtr &kernel_node) {
   if (parameters_indexes.empty()) {
     return false;
   }
+
+  /* static graph in dynamic_compile_static mode
+   * ascend atomic optimize make parameter first value be 1
+   * erase here */
+  auto op_name = common::AnfAlgo::GetCNodeName(kernel_node);
+  auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, kernel_node);
+  auto dynamic_compile_static = op_info_ptr->dynamic_compile_static();
+  if (common::AnfAlgo::IsDynamicShape(kernel_node) == false && dynamic_compile_static == true) {
+    if (parameters_indexes.at(0) == 1) {
+      parameters_indexes.at(0) = 1;
+    }
+  }
+
   if (common::AnfAlgo::IsDynamicShape(kernel_node)) {
     if (parameters_indexes.at(0) == 1) {
       (void)parameters_indexes.erase(parameters_indexes.begin());
