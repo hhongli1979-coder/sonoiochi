@@ -168,7 +168,16 @@ class CommonPattern:
         return fused, True
 
 
-class ReshapeElimChecker:
+class OpChecker:
+    """ base op checker """
+
+    def commit(self, res):
+        """ commit fuse result """
+        del res
+        return self  # I'm not static
+
+
+class ReshapeElimChecker(OpChecker):
     """ check reshape elim """
 
     def __init__(self, reshape):
@@ -285,7 +294,7 @@ class ReshapeElimChecker:
             self.exc_bwd = None
 
 
-class ReduceOutFuseChecker:
+class ReduceOutFuseChecker(OpChecker):
     """Reduce output fuse checker """
 
     def __init__(self, red_op):
@@ -309,10 +318,30 @@ class ReduceOutFuseChecker:
                     return False
         return True
 
-    def commit(self, res):
-        """ commit fuse result """
-        del res
-        return self.output_excluded  # I'm not static
+
+class ReduceMultiFilterChecker(OpChecker):
+    """Reject ReduceOp to fuse un-direct parent to avoid multi filter problem of poly"""
+
+    def __init__(self, red_op):
+        self.included = set()
+        stack = [t.op for t in red_op.inputs if t.op]
+        while stack:
+            op = stack.pop()
+            self.included.add(op)
+            for to in op.output.to_ops:
+                if not to.output.to_ops and PrimLib.iter_type(to) == PrimLib.RESHAPE:
+                    self.included.add(to)
+            for t in op.inputs:
+                if t.op:
+                    stack.append(t.op)
+
+    def check(self, ops, is_fwd):
+        """ fuse check """
+        if is_fwd:
+            for op in ops:
+                if op not in self.included:
+                    return False
+        return True
 
 
 class GraphSplitByPattern:
@@ -388,6 +417,7 @@ class GraphSplitByPattern:
                 self.checkers.append(ReshapeElimChecker(init_op))
             elif self.pattern == PrimLib.REDUCE:
                 self.checkers.append(ReduceOutFuseChecker(init_op))
+                self.checkers.append(ReduceMultiFilterChecker(init_op))
 
         def __str__(self):
             return '<' + '-'.join((op.output.name for op in self.ops)) + '>'
