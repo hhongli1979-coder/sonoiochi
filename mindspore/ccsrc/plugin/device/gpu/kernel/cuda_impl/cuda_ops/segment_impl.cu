@@ -112,7 +112,7 @@ __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg
     min_val_init(&init_K);
   } else if (op == 1) {
     max_val_init(&init_K);
-  } else if (op ==4) {
+  } else if (op == 4) {
     init_K = 1;
   } else {
     init_K = 0;
