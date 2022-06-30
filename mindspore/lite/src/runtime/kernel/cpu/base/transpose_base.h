@@ -32,6 +32,7 @@ class TransposeBaseCPUKernel : public LiteKernel {
 
   int Prepare() override;
   int ReSize() override;
+  int SoftCopyInputToOutput();
   int Run() override;
   virtual int DoTransposeMultiThread(int task_id) = 0;
 
@@ -74,6 +75,7 @@ class TransposeBaseCPUKernel : public LiteKernel {
 
   // optimized perm
   std::vector<int> perm_;
+  bool soft_copy_mode_{false};
 };
 }  // namespace mindspore::kernel
 
