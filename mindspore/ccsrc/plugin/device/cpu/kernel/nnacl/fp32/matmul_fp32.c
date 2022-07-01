@@ -400,6 +400,10 @@ void MatMul3x32Kernel(float *dst, const float *src, const float *weight, const f
     "vmovups 0x60(%2), %%ymm11\n"
     "jmp 1f\n"
     "0:\n"
+    "prefetchnta (%0)\n"
+    "prefetchnta (%0, %7)\n"
+    "prefetchnta (%0, %7, 2)\n"
+    "prefetchnta (%1)\n"
     "vxorps %%ymm0, %%ymm0, %%ymm0\n"
     "vxorps %%ymm1, %%ymm1, %%ymm1\n"
     "vxorps %%ymm2, %%ymm2, %%ymm2\n"
@@ -417,6 +421,7 @@ void MatMul3x32Kernel(float *dst, const float *src, const float *weight, const f
     "vbroadcastss (%0), %%ymm12\n"  // src
     "vbroadcastss (%0, %7), %%ymm13\n"
     "vbroadcastss (%0, %7, 2), %%ymm14\n"
+    "prefetchnta 0x40(%1)\n"
     "vmovups (%1), %%ymm15\n"  // weight
     "vfmadd231ps %%ymm15, %%ymm12, %%ymm0\n"
     "vfmadd231ps %%ymm15, %%ymm13, %%ymm4\n"
