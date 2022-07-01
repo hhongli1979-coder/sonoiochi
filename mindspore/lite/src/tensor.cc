@@ -19,7 +19,6 @@
 #include <string>
 #include <utility>
 #include "schema/ops_types_generated.h"
-#include "securec/include/securec.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
@@ -27,7 +26,7 @@ namespace lite {
 namespace {
 static const size_t max_malloc_size_ = GetMaxMallocSize();
 }
-#if ENABLE_HIGH_PERFORMANCE
+#ifdef ENABLE_HIGH_PERFORMANCE
 #define CHECK_INT64_MUL_OVERFLOW(x, y)
 #else
 #define CHECK_INT64_MUL_OVERFLOW(x, y)       \
@@ -44,7 +43,7 @@ static const size_t max_malloc_size_ = GetMaxMallocSize();
                          : (((y) >= 0) ? (INT64_MAX / (x)) > (-1 * (y)) : (INT64_MAX / (x)) > (y))))
 #endif
 
-Tensor::Tensor(const TypeId data_type, std::vector<int> shape, const mindspore::Format &format, Category category)
+Tensor::Tensor(TypeId data_type, std::vector<int> shape, const mindspore::Format &format, Category category)
     : data_type_(data_type), shape_(std::move(shape)), format_(format), category_(category) {}
 
 int Tensor::CopyTensorData(const Tensor &src_tensor, Tensor *dst_tensor) {
@@ -325,7 +324,7 @@ int64_t Tensor::ElementsC8Num() const {
   return result;
 }
 
-int Tensor::DimensionSize(const size_t index) const {
+int Tensor::DimensionSize(size_t index) const {
   int dim_size = -1;
   if (index < shape_.size()) {
     dim_size = shape_[index];
@@ -394,7 +393,7 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
     this->data_ = malloc(data_size);
   } else {
     this->data_ = allocator_->Malloc(data_size);
-    allocator_->SetRefCount(this->data_, 1);
+    (void)allocator_->SetRefCount(this->data_, 1);
   }
   if (this->data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc tensor data failed, size=" << data_size;
@@ -454,7 +453,7 @@ void Tensor::DecRefCount() {
 void Tensor::AddQuantParam(const LiteQuantParam &quant_param) { this->quant_params_.push_back(quant_param); }
 
 void Tensor::ClearQuantParam() {
-  this->quant_params().clear();
+  this->quant_params_.clear();
   std::vector<LiteQuantParam>().swap(quant_params_);
 }
 
@@ -526,7 +525,7 @@ Tensor *Tensor::CreateTensorByDeepCopy(const std::string &name, TypeId type, con
     return nullptr;
   }
 
-  if (data_len < 0 || data_len > MAX_MALLOC_SIZE) {
+  if (data_len > MAX_MALLOC_SIZE) {
     MS_LOG(ERROR) << "data length is invalid.";
     delete tensor;
     return nullptr;
