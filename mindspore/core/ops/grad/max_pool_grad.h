@@ -35,7 +35,7 @@ class MIND_API MaxPoolGrad : public PoolGrad {
 
 abstract::AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const std::vector<abstract::AbstractBasePtr> &input_args);
-using PrimMaxPoolGradPtr = std::shared_ptr<MaxPoolGrad>;
+using kPrimMaxPoolGradPtr = std::shared_ptr<MaxPoolGrad>;
 }  // namespace ops
 }  // namespace mindspore
 
