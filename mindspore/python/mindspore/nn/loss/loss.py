@@ -318,8 +318,8 @@ class MSELoss(LossBase):
 def _check_rmseloss_dtype(param_dtype, not_supported_dtype, cls_name):
     """Check RMSELoss not supported data type"""
     if param_dtype in not_supported_dtype:
-        raise TypeError(f"For {cls_name}, the parameters data type must not be in {not_supported_dtype}, "
-                         f"but got mindspore.{str(param_dtype).lower()}.")
+        raise TypeError(f"For '{cls_name}', the parameters data type must not be in {not_supported_dtype}, "
+                        f"but got mindspore.{str(param_dtype).lower()}.")
 
 
 class RMSELoss(LossBase):
@@ -366,6 +366,7 @@ class RMSELoss(LossBase):
     def __init__(self):
         """Initialize RMSELoss."""
         super(RMSELoss, self).__init__()
+        self.dtype = P.DType()
         self.MSELoss = MSELoss()
 
     def construct(self, logits, label):
