@@ -65,7 +65,10 @@ int FusedBatchnormCPUKernel::InitScaleParam() {
 
   scale_param_->axis_ = kNHWC_C;
   auto in_shape = in_tensors_[0]->shape();
-  CHECK_LESS_RETURN(in_shape.size(), DIMENSION_5D);
+  if (in_shape.size() != DIMENSION_4D) {
+    MS_LOG(WARNING) << "input shape not equal " << DIMENSION_4D;
+    return RET_ERROR;
+  }
   scale_param_->outer_size_ = 1;
   for (auto i = 0; i < scale_param_->axis_; i++) {
     scale_param_->outer_size_ *= in_shape[i];

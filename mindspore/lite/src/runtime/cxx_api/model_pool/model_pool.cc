@@ -566,9 +566,8 @@ std::vector<MSTensor> ModelPool::GetOutputs() {
     return {};
   }
   for (size_t i = 0; i < model_pool_outputs_.size(); i++) {
-    auto tensor =
-      mindspore::MSTensor::CreateTensor(model_pool_outputs_.at(i).Name(), model_pool_outputs_.at(i).DataType(),
-                                        model_pool_outputs_.at(i).Shape(), nullptr, 0);
+    auto tensor = mindspore::MSTensor::CreateTensor(model_pool_outputs_.at(i).Name(),
+                                                    model_pool_outputs_.at(i).DataType(), {}, nullptr, 0);
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "create tensor failed.";
       return {};
