@@ -30,6 +30,7 @@
 #include "pybind_api/pybind_patch.h"
 #include "pybind11/pybind11.h"
 #include "ir/param_info.h"
+#include "pipeline/jit/action.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
@@ -44,6 +45,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "runtime/device/context_extends.h"
+#include "utils/ms_context.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
@@ -769,7 +771,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
       return ServerPipeline(resource);
     }
     if (ps::PSContext::instance()->is_server()) {
-      resource->SetResult(kBackend, compile::CreateBackend());
+      resource->SetBackendAsync([]() { return compile::CreateBackend(); });
       return PServerPipeline(resource);
     }
     if (ps::PSContext::instance()->is_scheduler()) {
@@ -835,13 +837,15 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(actions, phase));
 
   if (pip->NeedCreateBackend()) {
-    // Create backend.
-    auto backend_ptr = compile::CreateBackend();
+    // Create backend asynchronously.
+    resource->SetBackendAsync([]() {
+      auto backend = compile::CreateBackend();
 #ifdef ENABLE_DEBUGGER
-    // Connect session to debugger
-    backend_ptr->SetDebugger();
+      // Connect session to debugger.
+      backend->SetDebugger();
 #endif
-    resource->SetResult(kBackend, backend_ptr);
+      return backend;
+    });
   }
 
   // Get the parameters items and add the value to args_abs.
@@ -1432,6 +1436,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
 
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
+    SetRunMode(func_graph, mindrt_backend.get());
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
     VectorRef args;
     if (need_run) {
@@ -1655,10 +1660,8 @@ void ClearResAtexit() {
 
   RecordExitStatus();
 #ifdef WITH_BACKEND
-  if (distributed::cluster::ClusterContext::instance()->initialized()) {
-    runtime::EmbeddingCacheScheduler::GetInstance().Finalize();
-    (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
-  } else if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
+  if (!distributed::cluster::ClusterContext::instance()->initialized() && ps::PSContext::instance()->is_ps_mode() &&
+      ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
@@ -1670,7 +1673,6 @@ void ClearResAtexit() {
       ps::Worker::GetInstance().Finalize();
     }
   }
-
 #endif
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
@@ -1802,5 +1804,14 @@ py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_
 }
 
 bool PyIsCipherFile(const std::string &file_path) { return mindspore::IsCipherFile(file_path); }
+
+void FinalizeCluster() {
+#ifdef WITH_BACKEND
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    runtime::EmbeddingCacheScheduler::GetInstance().Finalize();
+    (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
+  }
+#endif
+}
 }  // namespace pipeline
 }  // namespace mindspore

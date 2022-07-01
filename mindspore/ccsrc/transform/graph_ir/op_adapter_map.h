@@ -76,6 +76,7 @@ constexpr const char kNameMaxPoolGradWithArgmax[] = "MaxPoolGradWithArgmax";
 constexpr const char kNameApplyMomentum[] = "ApplyMomentum";
 constexpr const char kNameDropoutDoMask[] = "DropoutDoMask";
 constexpr const char kNameResizeBilinear[] = "ResizeBilinear";
+constexpr const char kNameResizeBilinearV2[] = "ResizeBilinearV2";
 constexpr const char kNameResizeBilinearGrad[] = "ResizeBilinearGrad";
 constexpr const char kNameZerosLike[] = "ZerosLike";
 constexpr const char kNameOnesLike[] = "OnesLike";
@@ -99,7 +100,7 @@ constexpr const char kNameSoftplusGrad[] = "SoftplusGrad";
 constexpr const char kNameElu[] = "Elu";
 constexpr const char kNameEluGrad[] = "EluGrad";
 constexpr const char kNameTensorScatterUpdate[] = "TensorScatterUpdate";
-constexpr const char kNameScatterElements[] = "ScatterElements";
+constexpr const char kNameTensorScatterElements[] = "TensorScatterElements";
 constexpr const char kNameNonZero[] = "NonZero";
 constexpr const char kNameNonZeroWithValue[] = "NonZeroWithValue";
 constexpr const char kNameNonZeroWithValueShape[] = "NonZeroWithValueShape";
@@ -357,6 +358,7 @@ constexpr const char kNameIsNan[] = "IsNan";
 constexpr const char kNameKLDiv[] = "KLDivLoss";
 constexpr const char kNameStringLength[] = "StringLength";
 constexpr const char kNameGetShape[] = "GetShape";
+constexpr const char kNameKlDivLossGrad[] = "KLDivLossGrad";
 
 class OpAdapterDesc;
 

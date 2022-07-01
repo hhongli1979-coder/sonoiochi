@@ -1325,7 +1325,7 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &, con
   if (new_node == nullptr) {
     MS_LOG(EXCEPTION) << "Resolve node failed";
   }
-  if (pipeline::GetJitLevel() == "o0" && IsValueNode<FuncGraph>(new_node)) {
+  if (pipeline::GetJitLevel() == "O0" && IsValueNode<FuncGraph>(new_node)) {
     UpdateDebugInfo(GetValueNode<FuncGraphPtr>(new_node), out_node->scope(), out_node->debug_info());
   }
 
@@ -1394,7 +1394,7 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
     // composite registered in standard_method_map go to this branch
     converted_value = prim::GetPythonOps(require.cast<std::string>());
     MS_EXCEPTION_IF_NULL(converted_value);
-    if (pipeline::GetJitLevel() == "o0" && converted_value->isa<FuncGraph>()) {
+    if (pipeline::GetJitLevel() == "O0" && converted_value->isa<FuncGraph>()) {
       UpdateDebugInfo(converted_value->cast<FuncGraphPtr>(), out_conf->node()->scope(), out_conf->node()->debug_info());
     }
     if (!converted_value->isa<Primitive>()) {
@@ -1468,6 +1468,52 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   return GetEvaluatedValueForNameSpaceString(engine, args_spec_list, out_conf);
 }
 }  // namespace
+
+EvalResultPtr MakeTupleEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
+                                           const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
+  if (out_conf != nullptr) {  // 'out_conf' maybe nullptr in PyNative mode.
+    if (args_spec_list.empty()) {
+      MS_LOG(INFO) << "For MakeTuple, the inputs should not be empty. node: " << out_conf->node()->DebugString();
+    }
+    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+    if (enable_eliminate_unused_element) {
+      auto flags = GetSequenceNodeElementsUseFlags(out_conf->node());
+      if (flags == nullptr) {
+        SetSequenceNodeElementsUseFlags(out_conf->node(), std::make_shared<std::vector<bool>>(args_spec_list.size()));
+      }
+
+      (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
+    }
+  }
+  auto abs = std::make_shared<AbstractTuple>(args_spec_list, sequence_nodes);
+  auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
+  evaluator_cache_mgr_->SetValue(args_spec_list, res);
+  return res;
+}
+
+EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
+                                          const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
+  if (out_conf != nullptr) {  // 'out_conf' maybe nullptr in PyNative mode.
+    if (args_spec_list.empty()) {
+      MS_LOG(INFO) << "For MakeList, the inputs should not be empty. node: " << out_conf->node()->DebugString();
+    }
+    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+    if (enable_eliminate_unused_element) {
+      auto flags = GetSequenceNodeElementsUseFlags(out_conf->node());
+      if (flags == nullptr) {
+        SetSequenceNodeElementsUseFlags(out_conf->node(), std::make_shared<std::vector<bool>>(args_spec_list.size()));
+      }
+
+      (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
+    }
+  }
+  auto abs = std::make_shared<AbstractList>(args_spec_list, sequence_nodes);
+  auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
+  evaluator_cache_mgr_->SetValue(args_spec_list, res);
+  return res;
+}
 
 namespace {
 class EmbedEvaluator : public SymbolicPrimEvaluator {
@@ -1848,12 +1894,35 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
       const auto &local_abs_val = local_abs->BuildValue();
       MS_EXCEPTION_IF_NULL(local_abs_val);
       if (local_abs_val == kAnyValue) {
-        MS_EXCEPTION(ValueError) << "For script '" << script << "', variable '" << name << "' is not constant.";
+        MS_EXCEPTION(ValueError) << "When using JIT Fallback to handle script '" << script
+                                 << "', the inputs should be constant, but found variable '" << name
+                                 << "' to be nonconstant.";
       }
       if (local_abs->isa<abstract::AbstractTensor>()) {
-        MS_LOG(WARNING) << "For script '" << script << "', found variable '" << name << "' is a tensor.";
+        MS_LOG(WARNING) << "When using JIT Fallback to handle script '" << script << "', found variable '" << name
+                        << "' to be a tensor.";
       }
     }
+  }
+
+  void AddGlobalPythonFunction(const AbstractDictionaryPtr &global_dict, py::object *global_params_dict) const {
+    const auto &global_dict_elements = global_dict->elements();
+    for (const auto &element : global_dict_elements) {
+      const auto &element_name = element.first;
+      const auto &element_abs = element.second;
+      if (element_abs->isa<abstract::FuncGraphAbstractClosure>()) {
+        const auto &element_abs_fn = element_abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+        const auto &fg = element_abs_fn->func_graph();
+        MS_EXCEPTION_IF_NULL(fg);
+        auto wrapper_obj = fg->python_obj();
+        if (wrapper_obj != nullptr && wrapper_obj->isa<parse::PyObjectWrapper>()) {
+          auto fn_py_obj = wrapper_obj->cast<parse::PyObjectWrapperPtr>()->obj();
+          (*global_params_dict)[py::str(element_name)] = fn_py_obj;
+          MS_LOG(DEBUG) << "Found global python function object for " << element_name << ", add it to global dict.";
+        }
+      }
+    }
+    return;
   }
 
   py::tuple MakeParameters(const AbstractBasePtrList &args_spec_list, const std::string &script) const {
@@ -1875,6 +1944,9 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     py::object global_params_dict = ValueToPyData(global_dict_value);
     MS_LOG(DEBUG) << "arg_1, python global_params_dict: " << global_dict_value->ToString() << " -> "
                   << py::str(global_params_dict);
+
+    // Add global python function to global_params_dict.
+    AddGlobalPythonFunction(global_dict, &global_params_dict);
     params[0] = global_params_dict;
 
     // Make the local parameters.
@@ -1917,64 +1989,6 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
                          return (!item.second->isa<abstract::AbstractFunction>());
                        });
     return std::make_shared<AbstractDictionary>(kv);
-  }
-};
-
-class MakeTupleEvaluator : public TransitionPrimEvaluator {
- public:
-  MakeTupleEvaluator() : TransitionPrimEvaluator("MakeTupleEvaluator") {}
-  ~MakeTupleEvaluator() override = default;
-  MS_DECLARE_PARENT(MakeTupleEvaluator, TransitionPrimEvaluator);
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list, const ConfigPtr &,
-                         const AnfNodeConfigPtr &out_conf) override {
-    if (args_spec_list.empty()) {
-      MS_LOG(INFO) << "For MakeTuple, the inputs should not be empty. node: " << out_conf->node()->DebugString();
-    }
-
-    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
-    if (enable_eliminate_unused_element) {
-      auto flags = GetSequenceNodeElementsUseFlags(out_conf->node());
-      if (flags == nullptr) {
-        SetSequenceNodeElementsUseFlags(out_conf->node(), std::make_shared<std::vector<bool>>(args_spec_list.size()));
-      }
-    }
-    std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
-    if (enable_eliminate_unused_element) {
-      (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
-    }
-    auto abs = std::make_shared<AbstractTuple>(args_spec_list, sequence_nodes);
-    auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
-    evaluator_cache_mgr_->SetValue(args_spec_list, res);
-    return res;
-  }
-};
-
-class MakeListEvaluator : public TransitionPrimEvaluator {
- public:
-  MakeListEvaluator() : TransitionPrimEvaluator("MakeListEvaluator") {}
-  ~MakeListEvaluator() override = default;
-  MS_DECLARE_PARENT(MakeListEvaluator, TransitionPrimEvaluator);
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list, const ConfigPtr &,
-                         const AnfNodeConfigPtr &out_conf) override {
-    if (args_spec_list.empty()) {
-      MS_LOG(INFO) << "For MakeList, the inputs should not be empty. node: " << out_conf->node()->DebugString();
-    }
-
-    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
-    if (enable_eliminate_unused_element) {
-      auto flags = GetSequenceNodeElementsUseFlags(out_conf->node());
-      if (flags == nullptr) {
-        SetSequenceNodeElementsUseFlags(out_conf->node(), std::make_shared<std::vector<bool>>(args_spec_list.size()));
-      }
-    }
-    std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
-    if (enable_eliminate_unused_element) {
-      (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
-    }
-    auto abs = std::make_shared<AbstractList>(args_spec_list, sequence_nodes);
-    auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
-    evaluator_cache_mgr_->SetValue(args_spec_list, res);
-    return res;
   }
 };
 

@@ -198,6 +198,7 @@ tensor::TensorPtr CalcByOperator(const NodePtrList &inputs, const std::string &o
     {"Abs", [](const std::vector<TM> &n) { return n[0] <= TM(0) ? (TM(0) - n[0]) : n[0]; }},
     {"Sqrt", [](const std::vector<TM> &n) { return sqrt(n[0]); }},
     {"Rsqrt", [](const std::vector<TM> &n) { return TM(1) / sqrt(n[0]); }},
+    {"Reshape", [](const std::vector<TM> &n) { return n[0]; }},
   };
   if (func_map.find(op) == func_map.end()) {
     return nullptr;
@@ -347,8 +348,12 @@ std::vector<DShape> ElemwiseOp::InferShape(const NodePtrList &inputs, const DAtt
 }
 
 DFormat ElemwiseOp::InferFormat(const NodePtrList &inputs, const DAttrs &) {
-  auto it = std::find_if(inputs.begin(), inputs.end(), [](const NodePtr &i) { return i->format != kOpFormat_DEFAULT; });
-  return it == inputs.end() ? kOpFormat_DEFAULT : (*it)->format;
+  auto it = std::find_if(inputs.begin(), inputs.end(),
+                         [](const NodePtr &i) { return i->format != kOpFormat_DEFAULT && i->tensor_size() > 1; });
+  if (it == inputs.end()) {
+    return inputs.empty() ? kOpFormat_DEFAULT : inputs[0]->format;
+  }
+  return (*it)->format;
 }
 
 std::vector<DShape> ArgReduceOp::InferShape(const NodePtrList &inputs, const DAttrs &attrs) {

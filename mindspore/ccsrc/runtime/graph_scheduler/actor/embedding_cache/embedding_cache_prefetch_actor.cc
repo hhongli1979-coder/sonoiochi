@@ -407,7 +407,9 @@ bool EmbeddingCachePrefetchActor::UpdateDeviceCache(void *indices, void *update_
 
 void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_name) {
   if (!running_) {
-    MS_LOG(EXCEPTION) << "PS embedding cache data processing thread isn't running.";
+    std::string error_info =
+      !error_info_.empty() ? error_info_ : "Embedding cache prefetch actor is finalized abnormally.";
+    MS_LOG(EXCEPTION) << error_info;
   }
   if (graph_step_ >= UINT64_MAX) {
     MS_LOG(EXCEPTION) << "The graph step(" << graph_step_ << ") will exceed the maximum value of uint64_t.";
@@ -417,7 +419,9 @@ void EmbeddingCachePrefetchActor::IncreaseGraphStep(const std::string &channel_n
     std::unique_lock<std::mutex> locker(data_mutex_);
     data_parser_.wait(locker, [this] { return ((finish_init_parameters_on_remote_ == true) || (running_ == false)); });
     if (!running_) {
-      MS_LOG(EXCEPTION) << "PS embedding cache data processing thread isn't running.";
+      std::string error_info =
+        !error_info_.empty() ? error_info_ : "Embedding cache prefetch actor is finalized abnormally.";
+      MS_LOG(EXCEPTION) << error_info;
     }
     MS_LOG(INFO) << "Graph running waiting embedding table init end.";
   }
@@ -449,6 +453,9 @@ void EmbeddingCachePrefetchActor::Run() {
   while (running_) {
     if (!PrefetchCache()) {
       running_ = false;
+      // If prefetch cache failed, need to finalize data prefetch thread which is executing
+      // PsDataPrefetch::PrefetchData(), so as to the minddata can release resource normally.
+      PsDataPrefetch::GetInstance().NotifyFinalize();
     }
   }
   MS_LOG(INFO) << "End prefetching cache.";
@@ -792,8 +799,11 @@ bool EmbeddingCachePrefetchActor::WaitGraphRun() {
   const int64_t longest_time_to_wait = 120;
   if (!data_parser_.wait_for(locker, std::chrono::seconds(longest_time_to_wait),
                              [this] { return graph_step_ > graph_running_step_; })) {
-    MS_LOG(ERROR) << "Data parse timeout, suggest to enlarge the vocab cache size(graph step:" << graph_step_
-                  << ", graph running step:" << graph_running_step_ << ").";
+    std::string err_info = "Prefetch embedding cache timeout, please enlarge the vocab cache size(graph step:" +
+                           std::to_string(graph_step_) + ", graph running step:" + std::to_string(graph_running_step_) +
+                           ").";
+    SetErrorInfo(err_info);
+    MS_LOG(ERROR) << err_info;
     return false;
   }
   set_current_graph_step();
@@ -1091,7 +1101,7 @@ bool EmbeddingCachePrefetchActor::PullEembeddingsFromRemote(int32_t param_key, c
 
     // 2. Send unique ids to remote to do embedding lookup.
     RETURN_IF_FALSE_WITH_LOG(SendToRemote(distributed::kLookupEmbeddingCache, param_key, i, embedding_dim,
-                                          slice_ids.data(), slice_ids.size() * sizeof(int)),
+                                          slice_ids.data(), slice_ids.size() * sizeof(int), nullptr, 0, false, false),
                              "Send ids to server failed.");
   }
 
@@ -1243,7 +1253,7 @@ bool EmbeddingCachePrefetchActor::PartitionIdsAndEmbeddings(const int *ids, size
 bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operation, int32_t param_key,
                                                size_t server_rank_id, size_t embedding_dim, const void *keys,
                                                size_t keys_len, const void *values, size_t values_len,
-                                               bool finalize_remote) {
+                                               bool finalize_remote, bool sync) {
   MS_ERROR_IF_NULL(keys);
   // Find sender corresponding to cache operation and parameter key.
   auto iter = rpc_operators_.find(cache_operation);
@@ -1283,7 +1293,7 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
                               std::make_shared<Address>(&service_id, sizeof(int32_t))};
 
   // Send data.
-  return sender->Send(shapes, data_types, data_list, finalize_remote);
+  return sender->Send(shapes, data_types, data_list, finalize_remote, sync);
 }
 
 std::unique_ptr<std::vector<char>> EmbeddingCachePrefetchActor::ReceiveFromRemote(const std::string &cache_operation,
@@ -1508,6 +1518,12 @@ void EmbeddingCachePrefetchActor::WaitInitParametersOnRemote() {
   data_parser_.notify_one();
 }
 
+void EmbeddingCachePrefetchActor::SetErrorInfo(const std::string &error_info) {
+  static std::mutex mtx;
+  std::lock_guard<std::mutex> lock(mtx);
+  error_info_ = error_info;
+}
+
 void EmbeddingCachePrefetchActor::BuildRpcOperators() {
   // The cache operation support LookupEmbeddingCache and UpdateEmbeddingCache currently.
   for (const auto &cache_op : distributed::kEmbeddingCacheOps) {
@@ -1571,11 +1587,16 @@ void EmbeddingCachePrefetchActor::LinkRpcOperators() {
 }
 
 bool Sender::Send(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
-                  const AddressPtrList &data_list, bool finalize_remote) const {
+                  const AddressPtrList &data_list, bool finalize_remote, bool sync) const {
   MS_ERROR_IF_NULL(receiver_);
   auto message = BuildRpcMessage(shapes, data_types, data_list, receiver_->get_url(), server_url_, finalize_remote);
   MS_ERROR_IF_NULL(message);
   MS_ERROR_IF_NULL(client_);
+  if (sync) {
+    auto ret = client_->SendSync(std::move(message));
+    return ret > 0;
+  }
+
   client_->SendAsync(std::move(message));
   return true;
 }

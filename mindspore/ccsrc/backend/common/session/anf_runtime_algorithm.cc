@@ -358,12 +358,6 @@ ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, si
     return infer_shape;
   }
 
-  if (IsDynamic(infer_shape)) {
-    auto max_shape = common::AnfAlgo::GetOutputMaxShape(node, output_idx);
-    if (!max_shape.empty()) {
-      infer_shape = max_shape;
-    }
-  }
   // if format is default_format or NC1KHKWHWC0,device shape = original shape
   if (trans::IsNeedPadding(format, infer_shape.size())) {
     infer_shape = trans::PaddingShape(infer_shape, format, GetOutputReshapeType(node, output_idx), node);
@@ -854,12 +848,28 @@ size_t AnfRuntimeAlgorithm::GetRealInputIndex(const mindspore::AnfNodePtr &anf_n
         MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
         return ret;
       }
+      auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE, true);
+      if (op_info != nullptr) {
+        auto real_input_index = op_info->real_input_index();
+        if (!real_input_index.first.empty()) {
+          ret = real_input_index.first[cur_index];
+          return ret;
+        }
+      }
     }
     auto find = spec_node_list.find(node_name);
     if (find != spec_node_list.end()) {
       auto index_converter = find->second;
       ret = index_converter.first[cur_index];
       MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
+    }
+    auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE);
+    if (op_info != nullptr) {
+      auto real_input_index = op_info->real_input_index();
+      if (!real_input_index.first.empty()) {
+        ret = real_input_index.first[cur_index];
+        return ret;
+      }
     }
   }
   return ret;
@@ -878,12 +888,28 @@ size_t AnfRuntimeAlgorithm::GetOriginalInputIndex(const mindspore::AnfNodePtr &a
         MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
         return ret;
       }
+      auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE, true);
+      if (op_info != nullptr) {
+        auto real_input_index = op_info->real_input_index();
+        if (!real_input_index.second.empty()) {
+          ret = real_input_index.second[cur_index];
+          return ret;
+        }
+      }
     }
     auto find = spec_node_list.find(node_name);
     if (find != spec_node_list.end()) {
       auto index_converter = find->second;
       ret = index_converter.second[cur_index];
       MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
+    }
+    auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE);
+    if (op_info != nullptr) {
+      auto real_input_index = op_info->real_input_index();
+      if (!real_input_index.second.empty()) {
+        ret = real_input_index.second[cur_index];
+        return ret;
+      }
     }
   }
   return ret;

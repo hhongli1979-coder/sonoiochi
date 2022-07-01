@@ -14,6 +14,7 @@
 # ============================================================================
 
 """math_ops vmap impl."""
+from __future__ import absolute_import
 
 import mindspore.numpy as mnp
 from mindspore.ops import operations as P
@@ -22,11 +23,12 @@ from mindspore.ops import constexpr
 from mindspore.common import Tensor
 from mindspore.ops.operations import math_ops
 from mindspore.ops.operations import linalg_ops
+from mindspore.ops.operations import _inner_ops
 from mindspore.ops.operations import _grad_ops as G
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
     get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting, \
-    get_unary_grad_vmap_rule, _update_prim_attr
+    get_unary_grad_vmap_rule, _vmap_clone_prim, _bdim_at_any
 from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
                                    BesselK1e)
 
@@ -59,6 +61,8 @@ def _broadcast_shape(nd, x_ndim, x_shape):
 @vmap_rules_getters.register(P.BitwiseAnd)
 @vmap_rules_getters.register(P.BitwiseOr)
 @vmap_rules_getters.register(P.BitwiseXor)
+@vmap_rules_getters.register(P.IsClose)
+@vmap_rules_getters.register(P.Xlogy)
 def get_broadcast_binary_op_vmap_rule(prim, axis_size):
     """VmapRule for binary operations with broadcasting, such as `Add` and `Sub`."""
 
@@ -98,6 +102,9 @@ def get_cdist_vmap_rule(prim, axis_size):
     else:
         batch_rank = 1
 
+    batch_prim = _vmap_clone_prim(prim)
+    batch_prim.add_prim_attr("batch_rank", batch_rank)
+
     def vmap_rule(x_bdim, y_bdim):
         x, x_dim = x_bdim
         y, y_dim = y_bdim
@@ -105,11 +112,10 @@ def get_cdist_vmap_rule(prim, axis_size):
         if x_dim is None and y_dim is None:
             out = prim(x, y)
             return (out, None)
-        _update_prim_attr(prim, 'batch_rank', batch_rank)
         x = _bdim_at_front(x, x_dim, axis_size)
         y = _bdim_at_front(y, y_dim, axis_size)
 
-        out = prim(x, y)
+        out = batch_prim(x, y)
         return (out, 0)
 
     return vmap_rule
@@ -164,55 +170,9 @@ def get_lerp_vamp_rule(prim, axis_size):
 
 
 @vmap_rules_getters.register(G.MaximumGradGrad)
-def get_maximum_grad_grad_vmap_rule(prim, axis_size):
-    """VmapRule for MaximumGradGrad operations with broadcasting."""
-
-    def vmap_rule(x1_bdim, x2_bdim, dx1_bdim, dx2_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, x1_bdim, x2_bdim, dx1_bdim, dx2_bdim)
-        if is_all_none:
-            return result
-
-        x1, x1_dim = x1_bdim
-        x2, x2_dim = x2_bdim
-        dx1, dx1_dim = dx1_bdim
-        dx2, dx2_dim = dx2_bdim
-        x1_shape = F.shape(x1)
-        x2_shape = F.shape(x2)
-        dx1_shape = F.shape(dx1)
-        dx2_shape = F.shape(dx2)
-
-        if x1_dim == x2_dim and x1_shape == x2_shape \
-                and dx1_dim == dx2_dim and dx2_shape == dx1_shape:
-            sopd_x1, sopd_x2, sopd_grad = prim(x1, x2, dx1, dx2)
-            return (sopd_x1, x1_dim), (sopd_x2, x1_dim), (sopd_grad, x1_dim)
-
-        if F.rank(x1):
-            x1 = _bdim_at_front(x1, x1_dim, 1)
-        if F.rank(x2):
-            x2 = _bdim_at_front(x2, x2_dim, 1)
-        if F.rank(dx1):
-            dx1 = _bdim_at_front(dx1, dx2_dim, 1)
-        if F.rank(dx2):
-            dx2 = _bdim_at_front(dx2, dx2_dim, 1)
-        x1_shape = F.shape(x1)
-        x2_shape = F.shape(x2)
-        dx1_shape = F.shape(dx1)
-        dx2_shape = F.shape(dx2)
-        x1 = _handle_broadcasting(x1, x1_shape, x2_shape)
-        x2 = _handle_broadcasting(x2, x2_shape, x1_shape)
-        dx1 = _handle_broadcasting(dx1, dx1_shape, dx2_shape)
-        dx2 = _handle_broadcasting(dx2, dx2_shape, dx1_shape)
-        if F.shape(x1) != F.shape(dx1) or F.shape(x2) != F.shape(dx2):
-            _raise_value_error("The 'x1' 'grad_x1' shape not equal or 'x2' 'grad_x2' shape not equal in vmap case.")
-        sopd_x1, sopd_x2, sopd_grad = prim(x1, x2, dx1, dx2)
-        return (sopd_x1, 0), (sopd_x2, 0), (sopd_grad, 0)
-
-    return vmap_rule
-
-
 @vmap_rules_getters.register(G.MinimumGradGrad)
-def get_minimum_grad_grad_vmap_rule(prim, axis_size):
-    """VmapRule for MinimumGradGrad operations with broadcasting."""
+def get_broadcast_grad_grad_vmap_rule(prim, axis_size):
+    """VmapRule for GradGrad operations with broadcasting."""
 
     def vmap_rule(x1_bdim, x2_bdim, dx1_bdim, dx2_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x1_bdim, x2_bdim, dx1_bdim, dx2_bdim)
@@ -228,8 +188,8 @@ def get_minimum_grad_grad_vmap_rule(prim, axis_size):
         dx1_shape = F.shape(dx1)
         dx2_shape = F.shape(dx2)
 
-        if x1_dim == x2_dim and x1_shape == x2_shape \
-                and dx1_dim == dx2_dim and dx2_shape == dx1_shape:
+        if x1_dim == x2_dim and dx1_dim == dx2_dim and x1_dim == dx1_dim \
+            and x1_shape == x2_shape and dx1_shape == dx2_shape:
             sopd_x1, sopd_x2, sopd_grad = prim(x1, x2, dx1, dx2)
             return (sopd_x1, x1_dim), (sopd_x2, x1_dim), (sopd_grad, x1_dim)
 
@@ -249,8 +209,6 @@ def get_minimum_grad_grad_vmap_rule(prim, axis_size):
         x2 = _handle_broadcasting(x2, x2_shape, x1_shape)
         dx1 = _handle_broadcasting(dx1, dx1_shape, dx2_shape)
         dx2 = _handle_broadcasting(dx2, dx2_shape, dx1_shape)
-        if F.shape(x1) != F.shape(dx1) or F.shape(x2) != F.shape(dx2):
-            _raise_value_error("The 'x1' 'grad_x1' shape not equal or 'x2' 'grad_x2' shape not equal in vmap case.")
         sopd_x1, sopd_x2, sopd_grad = prim(x1, x2, dx1, dx2)
         return (sopd_x1, 0), (sopd_x2, 0), (sopd_grad, 0)
 
@@ -415,12 +373,15 @@ def get_inplace_ops_vmap_rule(prim, axis_size):
 def _get_reduce_batch_axis(axis, x_dim, x_ndim):
     """get batch_axis for reduce* operation."""
     # For axis, it's value in Union[int, list, tuple]
+    logical_x_ndim = x_ndim - 1
     if isinstance(axis, int):
         axis = (axis,)
 
     batch_axis = ()
     if axis:
         for index in axis:
+            if index < 0:
+                index += logical_x_ndim
             if index < x_dim:
                 batch_axis = batch_axis + (index,)
             else:
@@ -452,6 +413,9 @@ def _get_reduce_out_dim(keep_dims, x_dim, x_ndim, batch_axis):
 @vmap_rules_getters.register(P.ReduceSum)
 @vmap_rules_getters.register(P.ReduceMax)
 @vmap_rules_getters.register(P.ReduceMin)
+@vmap_rules_getters.register(P.ReduceMean)
+@vmap_rules_getters.register(P.ReduceProd)
+@vmap_rules_getters.register(math_ops.ReduceStd)
 def get_reducer_vmap_rule(prim, axis_size):
     """VmapRule for reduce operations, such as `ReduceSum`."""
     keep_dims = prim.keep_dims
@@ -622,6 +586,45 @@ def get_renorm_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.LinSpace)
+def get_linspace_rule(prim, axis_size):
+    """VmapRule for `LinSpace` operation."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_linspace = P.LinSpace()
+    batch_linspace.add_prim_attr('batch_rank', batch_rank)
+    prim_name = batch_linspace.name
+
+    def vmap_rule(start_bdim, stop_bdim, num_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, start_bdim, stop_bdim, num_bdim)
+        if is_all_none:
+            return result
+
+        start, start_dim = start_bdim
+        stop, stop_dim = stop_bdim
+        num, num_dim = num_bdim
+
+        if num_dim is not None:
+            _raise_value_error("The source axis of `num` in `{}` must be None, "
+                               "but got {}.".format(prim_name, num_dim))
+
+        out_dim = start_dim
+        if start_dim != stop_dim:
+            if start_dim is None:
+                start = _bdim_at_any(start, start_dim, stop_dim, axis_size)
+                out_dim = stop_dim
+            else:
+                stop = _bdim_at_any(stop, stop_dim, start_dim, axis_size)
+
+        result = batch_linspace(start, stop, num)
+        return result, out_dim
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(math_ops.MatrixDeterminant)
 def get_matrix_determinant_vmap_rule(prim, axis_size):
     """VmapRule for `MatrixDeterminant` operation."""
@@ -662,6 +665,34 @@ def get_log_matrix_determinant_vmap_rule(prim, axis_size):
             return (sign, 0), (determinant, 0)
         sign, determinant = prim(x)
         return (sign, x_dim), (determinant, x_dim)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Cummax)
+@vmap_rules_getters.register(_inner_ops.Cummin)
+def get_cum_min_max_vmap_rule(prim, axis_size):
+    """VmapRule for `Cummax` and `Cummin` operation."""
+
+    cum_fun_map = {
+        "Cummin": _inner_ops.Cummin,
+        "Cummax": P.Cummax,
+    }
+    axis = prim.axis
+    prim_name = prim.name
+    prim_class = cum_fun_map.get(prim_name)
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        old_x_ndim = F.rank(x) - 1
+        old_axis = axis if axis >= 0 else axis + old_x_ndim
+        new_axis = old_axis if old_axis < x_dim else old_axis + 1
+        value, index = prim_class(new_axis)(x)
+        return (value, x_dim), (index, x_dim)
 
     return vmap_rule
 

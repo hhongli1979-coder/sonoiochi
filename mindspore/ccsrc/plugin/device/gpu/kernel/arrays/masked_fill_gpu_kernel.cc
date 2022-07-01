@@ -18,11 +18,15 @@
 #include <functional>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/masked_fill_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "mindspore/core/ops/masked_fill.h"
 #include "abstract/utils.h"
 
 namespace mindspore {
 namespace kernel {
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
+
 constexpr int MAX_DIMS = 8;
 
 template <typename T>
@@ -165,7 +169,7 @@ int MaskedFillGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
   if (!BroadcastShape(input_shape, mask_shape, output_shape)) {
     return KRET_RESIZE_FAILED;
   }
-  size_t rank_size = std::accumulate(value_shape.begin(), value_shape.end(), 1, std::multiplies<size_t>());
+  size_t rank_size = std::accumulate(value_shape.begin(), value_shape.end(), size_t(1), std::multiplies<size_t>());
   inner_size_ = output_num_ / rank_size;
   return ret;
 }
@@ -257,6 +261,18 @@ std::vector<std::pair<KernelAttr, MaskedFillGpuKernelMod::MaskedFillFunc>> Maske
      .AddInputAttr(kNumberTypeBool)
      .AddOutputAttr(kNumberTypeBool),
    &MaskedFillGpuKernelMod::LaunchKernel<bool>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeComplex64)
+     .AddInputAttr(kNumberTypeBool)
+     .AddInputAttr(kNumberTypeComplex64)
+     .AddOutputAttr(kNumberTypeComplex64),
+   &MaskedFillGpuKernelMod::LaunchKernel<Complex<float>>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeComplex128)
+     .AddInputAttr(kNumberTypeBool)
+     .AddInputAttr(kNumberTypeComplex128)
+     .AddOutputAttr(kNumberTypeComplex128),
+   &MaskedFillGpuKernelMod::LaunchKernel<Complex<double>>},
 };
 
 std::vector<KernelAttr> MaskedFillGpuKernelMod::GetOpSupport() {

@@ -179,6 +179,13 @@ uint32_t GetGotoLabelId(const CNodePtr &node) {
 
   return common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
 }
+
+void AssignStreamForPynativeGraph(const KernelGraphPtr &graph) {
+  auto nodes = graph->execution_order();
+  for (auto &node : nodes) {
+    AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+  }
+}
 }  // namespace
 
 uint32_t AscendStreamAssign::GetHcomTaskNum(const CNodePtr &cnode) {
@@ -192,11 +199,6 @@ uint32_t AscendStreamAssign::GetHcomTaskNum(const CNodePtr &cnode) {
                     : std::vector<uint32_t>();
   if (rank_ids.empty()) {
     return kTaskNumPerHcomNode;
-  }
-
-  auto node_name = common::AnfAlgo::GetCNodeName(cnode);
-  if (node_name == kHcomSendOpName || node_name == kReceiveOpName) {
-    return kTaskNumPerHcomSendRecvNode;
   }
 
   uint32_t device_num = 0;
@@ -479,8 +481,12 @@ void AscendStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr>
 }
 
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
+  if (graph_ptr->has_flag(kFlagPyNativeRunInGraph)) {
+    AssignStreamForPynativeGraph(graph_ptr.get());
+    return;
+  }
   if (graph_ptr->is_dynamic_shape()) {
-    MS_LOG(WARNING) << "Dynamic shape do not need to assign stream.";
+    MS_LOG(INFO) << "Dynamic shape do not need to assign stream.";
     return;
   }
 
@@ -505,6 +511,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   GetMaxStreamTaskNum();
   ReorderIndependentOrders(graph_ptr);
   auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
   if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
     TrailingTimeOptimizationByReorder(graph_ptr);
   }
@@ -513,7 +520,9 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   InsertStreamActive(graph_ptr);
   InsertEventForHcomParallel(graph_ptr);
   InsertEventForIndependentParallel(graph_ptr);
-  InsertEventForMicroBatchIndependent(graph_ptr);
+  if (gen_mask_not_fusion) {
+    InsertEventForMicroBatchIndependent(graph_ptr);
+  }
   GetIndependentMaxTarget(graph_ptr);
   InsertCtrlForIndependentParallel(graph_ptr);
   AdjustAtomicAddrCleanOrder(graph_ptr);
@@ -1046,6 +1055,10 @@ void AscendStreamAssign::ClassifyNodeByGraph(const std::vector<CNodePtr> indepen
 }
 
 uint32_t AscendStreamAssign::GetNodeTaskNum(const CNodePtr &cnode) {
+  auto node_name = common::AnfAlgo::GetCNodeName(cnode);
+  if (node_name == kHcomSendOpName || node_name == kReceiveOpName) {
+    return kTaskNumPerHcomSendRecvNode;
+  }
   return IsHcom(cnode) ? GetHcomTaskNum(cnode) : kTaskNumPerCommonNode;
 }
 
@@ -2447,6 +2460,12 @@ void AscendStreamAssign::GetHcomStreams(std::vector<uint32_t> *streams) {
 }
 
 bool AscendStreamAssign::IsHcom(const CNodePtr &apply_kernel) {
+  MS_EXCEPTION_IF_NULL(apply_kernel);
+  auto node_name = common::AnfAlgo::GetCNodeName(apply_kernel);
+  static const auto send_recv_parallel = (common::GetEnv("SEND_RECV_PARALLEL") == "1");
+  if ((node_name == kHcomSendOpName || node_name == kReceiveOpName) && !send_recv_parallel) {
+    return false;
+  }
   MS_EXCEPTION_IF_NULL(apply_kernel);
   return AnfAlgo::GetKernelType(apply_kernel) == HCCL_KERNEL;
 }

@@ -36,7 +36,8 @@ import gc
 import time
 import uuid
 import multiprocessing
-from enum import Enum, IntEnum
+from enum import Enum
+from functools import partial
 from importlib import import_module
 import sys
 import threading
@@ -63,7 +64,7 @@ from mindspore.parallel._utils import _get_device_num
 from . import samplers
 from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterator_cleanup, _set_iterator_cleanup, \
     ITERATORS_LIST, _unset_iterator_cleanup
-
+from .queue import _SharedQueue, _Queue
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_device_send, check_take, check_output_shape, check_project, \
     check_sync_wait, check_zip_dataset, check_add_column, check_concat, check_split, check_bucket_batch_by_length, \
@@ -549,8 +550,9 @@ class Dataset:
                 be dropped and not propagated to the child node.
             num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel
                 (default=None).
-            per_batch_map (callable, optional): Per batch map callable (default=None). A callable which takes
-                (list[numpy.ndarray], list[numpy.ndarray], ..., BatchInfo) as input parameters. Each
+            per_batch_map (Callable[[List[numpy.ndarray], ..., List[numpy.ndarray], BatchInfo], (List[numpy.ndarray],\
+                ..., List[numpy.ndarray])], optional): Per batch map callable (default=None). A callable
+                which takes (list[numpy.ndarray], list[numpy.ndarray], ..., BatchInfo) as input parameters. Each
                 list[numpy.ndarray] represents a batch of numpy.ndarray on a given column. The number of lists should
                 match with the number of entries in input_columns. The last parameter of the callable should always be
                 a BatchInfo object. Per_batch_map should return (list[numpy.ndarray], list[numpy.ndarray], ...). The
@@ -694,12 +696,12 @@ class Dataset:
         """
         Map `func` to each row in dataset and flatten the result.
 
-        The specified `func` is a function that must take one 'Ndarray' as input
-        and return a 'Dataset'.
+        The specified `func` is a function that must take one `numpy.ndarray` as input
+        and return a `Dataset`.
 
         Args:
-            func (function): A function that must take one 'Ndarray' as an argument and
-                return a 'Dataset'.
+            func (function): A function that must take one `numpy.ndarray` as an argument and
+                return a `Dataset`.
 
         Returns:
             Dataset, dataset applied by the function.
@@ -1243,8 +1245,8 @@ class Dataset:
         Apply a function in this dataset.
 
         Args:
-            apply_func (function): A function that must take one 'Dataset' as an argument and
-                                   return a preprocessed 'Dataset'.
+            apply_func (function): A function that must take one `Dataset` as an argument and
+                                   return a preprocessed `Dataset`.
 
         Returns:
             Dataset, dataset applied by the function.
@@ -1318,16 +1320,16 @@ class Dataset:
     def save(self, file_name, num_files=1, file_type='mindrecord'):
         """
         Save the dynamic data processed by the dataset pipeline in common dataset format.
-        Supported dataset formats: 'mindrecord' only
+        Supported dataset formats: `mindrecord` only. And you can use `MindDataset` API to read the saved file(s).
 
-        Implicit type casting exists when saving data as 'mindrecord'. The transform table shows how to do type casting.
+        Implicit type casting exists when saving data as `mindrecord`. The transform table shows how to do type casting.
 
-        .. list-table:: Implicit Type Casting when Saving as 'mindrecord'
+        .. list-table:: Implicit Type Casting when Saving as `mindrecord`
            :widths: 25 25 50
            :header-rows: 1
 
-           * - Type in 'dataset'
-             - Type in 'mindrecord'
+           * - Type in `dataset`
+             - Type in `mindrecord`
              - Details
            * - bool
              - None
@@ -1399,7 +1401,7 @@ class Dataset:
     @check_tuple_iterator
     def create_tuple_iterator(self, columns=None, num_epochs=-1, output_numpy=False, do_copy=True):
         """
-        Create an iterator over the dataset. The datatype retrieved back will be a list of ndarrays.
+        Create an iterator over the dataset. The datatype retrieved back will be a list of `numpy.ndarray`.
 
         To specify which columns to list and the order needed, use columns_list. If columns_list
         is not provided, the order of the columns will remain unchanged.
@@ -1430,7 +1432,7 @@ class Dataset:
             output_numpy = False
 
         if Dataset._noop_mode():
-            return DummyIterator(self, 'tuple')
+            return DummyIterator(self, 'tuple', output_numpy)
         return TupleIterator(self, columns, num_epochs, output_numpy, do_copy)
 
     @check_dict_iterator
@@ -1462,7 +1464,7 @@ class Dataset:
             output_numpy = False
 
         if Dataset._noop_mode():
-            return DummyIterator(self, 'dict')
+            return DummyIterator(self, 'dict', output_numpy)
         return DictIterator(self, num_epochs, output_numpy)
 
     def __iter__(self):
@@ -2694,58 +2696,8 @@ class ShuffleDataset(UnionBaseDataset):
 
 # Pyfunc collection for multiprocess pyfunc
 # This global variable will only be used within subprocesses
-_GLOBAL_PYFUNC_LIST = []
-_ARGS_QUEUE = []
-_RET_QUEUE = []
 _OP_NAME = dict()
 _OP_PROCESS = dict()
-_LOCK = threading.Lock()
-
-
-# Pyfunc worker init function
-# Python multiprocessing library forbid sending lambda function through pipe.
-# This init function allow us to add all Python function to a global collection and then fork afterwards.
-def _pyfunc_worker_init(pyfunc_list, args_queue, ret_queue):
-    # Some threads in multiprocess.pool can't process sigint signal,
-    # and will occur hang problem, so ctrl+c will pass to parent process.
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-    global _GLOBAL_PYFUNC_LIST
-    global _ARGS_QUEUE
-    global _RET_QUEUE
-    _GLOBAL_PYFUNC_LIST = pyfunc_list
-    _ARGS_QUEUE = args_queue
-    _RET_QUEUE = ret_queue
-
-
-# Pyfunc worker execution function
-# All exceptions will be raised to main processes
-def _pyfunc_worker_exec(index, qid, *args):
-    """
-    Internal function for call certain pyfunc in Python process.
-    """
-    # Some threads in multiprocess.pool can't process sigint signal,
-    # and will occur hang problem, so ctrl+c will pass to parent process.
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-
-    if qid != -1:
-        # Pass arguments through the Queue instead of directly to remote process
-        args = _ARGS_QUEUE[qid].get()
-        try:
-            r = _GLOBAL_PYFUNC_LIST[index](*args)
-        except Exception:
-            return ExceptionHandler(where="in map(or batch) worker and execute python function")
-        if isinstance(r, tuple):
-            _RET_QUEUE[qid].put(r)
-        else:
-            _RET_QUEUE[qid].put((r,))
-        return [qid]
-    # not using shared memory for passing arguments, call function directly
-    result = None
-    try:
-        result = _GLOBAL_PYFUNC_LIST[index](*args)
-    except Exception:
-        result = ExceptionHandler(where="in map(or batch) worker and execute python function")
-    return result
 
 
 # PythonCallable wrapper for multiprocess pyfunc
@@ -2759,17 +2711,28 @@ class _PythonCallable:
         self.py_callable = py_callable
         # Process pool created for current iterator.
         self.pool = pool
-        # Python callable index for subprocess _GLOBAL_PYFUNC_LIST
+        # Python callable index
         self.idx = idx
 
     def __call__(self, *args):
+        result = None
         if self.pool.is_running() and check_iterator_cleanup() is False:
             try:
-                return self.pool.execute(self.idx, *args)
+                result = self.pool.execute(self.idx, *args)
             except multiprocessing.TimeoutError:
-                return self.py_callable(*args)
-        # Invoke original Python callable in master process in case the pool is gone.
-        return self.py_callable(*args)
+                pass
+        if result is None:
+            # Invoke original Python callable in master process in case the pool is gone.
+            result = self.py_callable(*args)
+        if isinstance(result, tuple):
+            result_tmp = []
+            for r in result:
+                r = np.array(r) if not isinstance(r, np.ndarray) else r
+                result_tmp.append(r)
+            result = tuple(result_tmp)
+        else:
+            result = np.array(result) if not isinstance(result, np.ndarray) else result
+        return result
 
     def to_json(self):
         return self.py_callable.to_json()
@@ -2780,130 +2743,45 @@ class Pipe:
     Class to handle communication between the master process and the worker processes.
     """
 
-    class Control(IntEnum):
-        DATA = 0
-        SHM = 1
-        ACK = 2
-        TERMINATE = 3
-        ERROR = 4
-
     def __init__(self, shared_memory=False, max_rowsize=16):
-        self.parent_pipe, self.child_pipe = multiprocessing.Pipe()
         self.shared_memory = shared_memory
-
-        # change max_rowsize in MB into bytes
-        self.seg_size = max_rowsize * 1024 * 1024
-        # pipe can hold up to 65,636 bytes at a time
-        self.min_shared_mem = 10000
-        self.print_error = True
+        self.eof = multiprocessing.Event()
+        count = multiprocessing.Value('i', 0)
         if self.shared_memory:
-            try:
-                self.shm = multiprocessing.Array("b", self.seg_size)
-            except Exception:
-                raise RuntimeError(
-                    f"Error allocating {self.seg_size} bytes. This might be caused by insufficient shared memory,"
-                    f" and the recommended size is at least 5 GB.")
-
-    def prepare_data(self, data):
-        """
-        Prepare data to be sent via the pipe. If shared memory is enabled, data will be written to a shared buffer
-        and use the pipe to send the meta data.
-        Args:
-            data: tuple of input data to be sent
-        """
-        if not isinstance(data, tuple):
-            data = (data,)
-        data_list = []
-        start_bytes = 0
-        for d in data:
-            if self.shared_memory and (isinstance(d, np.ndarray) and d.size > self.min_shared_mem
-                                       and start_bytes + d.nbytes < self.seg_size):
-                # need to convert start_bytes to offset in array
-                start_offset = start_bytes
-                dest = np.ndarray(d.shape, d.dtype, buffer=self.shm.get_obj(), offset=start_offset)
-                np.copyto(dest, d)
-                # round to multiples of 8 bytes (8, 16, 24, ...)
-                num_bytes = 8 * ((d.nbytes + 7) // 8)
-                start_bytes += num_bytes
-                data_list.append((Pipe.Control.SHM, num_bytes, d.dtype, d.shape))
-            else:
-                if self.shared_memory and isinstance(d, np.ndarray) and d.size > self.min_shared_mem:
-                    # Only print out error the first time it happens
-                    if self.print_error:
-                        logger.warning(
-                            f"Using shared memory, but rowsize is larger than allocated memory {self.seg_size} bytes,"
-                            f" current rowsize {start_bytes + d.nbytes} bytes.")
-                        self.print_error = False
-                data_list.append((Pipe.Control.DATA, d))
-        return data_list
-
-    def parse_received_data(self, data):
-        """
-        Parse data received data from the pipe.
-        If shared memory is used, data will be copied from the the shared buffer.
-        Args:
-            data: tuple of data
-
-        Returns:
-            tuple of parsed data
-        """
-        row = []
-        start_bytes = 0
-        for x in data:
-            if x[0] == Pipe.Control.SHM:
-                num_bytes = x[1]
-                dtype = x[2]
-                shape = x[3]
-                start_offset = start_bytes
-                data = np.ndarray(shape, dtype, buffer=self.shm.get_obj(), offset=start_offset)
-                start_bytes += num_bytes
-                row.append(data)
-            elif x[0] == Pipe.Control.DATA:
-                row.append(x[1])
-            else:
-                raise RuntimeError(f"Invalid control signal {x[0]}")
-        return row
+            self.in_queue = _SharedQueue(1, count, max_rowsize=max_rowsize)
+            self.res_queue = _SharedQueue(1, count, max_rowsize=max_rowsize)
+        else:
+            self.in_queue = _Queue(1)
+            self.res_queue = _Queue(1)
+        self.in_queue._joincancelled = True  # pylint: disable=W0212
+        self.res_queue._joincancelled = True  # pylint: disable=W0212
 
     def master_send(self, func_index, data):
-        data_list = self.prepare_data(data)
-        self.parent_pipe.send((func_index, tuple(data_list)))
+        self.in_queue.put_nowait((func_index, tuple(data)))
 
     def master_receive(self):
-        result = self.parent_pipe.recv()
-        if isinstance(result, ExceptionHandler):
-            return result
-        row = self.parse_received_data(result)
-        return tuple(row)
+        return self.res_queue.get_until(timeout=1, exit_signal=self.eof)
 
     def master_close(self):
-        self.parent_pipe.send(Pipe.Control.TERMINATE)
-        try:
-            self.parent_pipe.recv()
-        except ConnectionResetError:
-            # Child process is terminated before sending the ack
-            pass
-        self.parent_pipe.close()
+        self.eof.set()
+        self.res_queue.cancel_join_thread()
+        self.in_queue.cancel_join_thread()
 
     def worker_send(self, data):
-        if isinstance(data, ExceptionHandler):
-            self.child_pipe.send(data)
-            return
-        data_list = self.prepare_data(data)
-        self.child_pipe.send(tuple(data_list))
+        self.res_queue.put_until(data, timeout=1, exit_signal=self.eof)
 
     def worker_receive(self):
-        result = self.child_pipe.recv()
-        if result == Pipe.Control.TERMINATE:
-            return None
+        result = self.in_queue.get_until(timeout=1, exit_signal=self.eof)
+        if result is None:
+            return result
         if len(result) != 2:
             raise RuntimeError(f"Corrupted data. Worker received {len(result)} elements, it should be 2.")
         func_index, data = result[0], result[1]
-        row = self.parse_received_data(data)
-        return func_index, tuple(row)
+        return func_index, data
 
     def worker_close(self):
-        self.child_pipe.send(Pipe.Control.ACK)
-        self.child_pipe.close()
+        self.res_queue.cancel_join_thread()
+        self.in_queue.cancel_join_thread()
 
 
 def _main_process_already_exit():
@@ -2929,11 +2807,12 @@ def _worker_loop(operations, pipe):
         """
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
-    # close the parent's end of the pipe
-    pipe.parent_pipe.close()
+    def _subprocess_handle(eof, signum, frame):
+        threading.Thread(target=eof.set()).start()
 
     while not _main_process_already_exit():
         _ignore_sigint()
+        signal.signal(signal.SIGTERM, partial(_subprocess_handle, pipe.eof))
 
         result = pipe.worker_receive()
         if result is None:
@@ -2963,11 +2842,6 @@ class _MPWorker(multiprocessing.Process):
         self.pipe = Pipe(shared_memory=shared_memory, max_rowsize=max_rowsize)
         super().__init__(target=worker_target(operations), args=(self.pipe,), daemon=True)
 
-    def start(self):
-        super().start()
-        # close the child's end of the pipe
-        self.pipe.child_pipe.close()
-
     def execute(self, idx, *args):
         self.pipe.master_send(idx, args)
         res = self.pipe.master_receive()
@@ -2983,6 +2857,7 @@ class _MPWorker(multiprocessing.Process):
                 super().terminate()
                 super().join()
                 super().close()
+
         except ValueError:
             # Process has been closed already
             return
@@ -3094,7 +2969,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
             try:
                 if p.exitcode is None:
                     p.terminate()
-            except ValueError:
+            except Exception:  # pylint: disable=W0703
                 # process has been closed already
                 continue
         for p in processes:
@@ -3990,9 +3865,9 @@ class Schema:
         Args:
             columns (Union[dict, list[dict], tuple[dict]]): Dataset attribute information, decoded from schema file.
 
-                - list[dict], 'name' and 'type' must be in keys, 'shape' optional.
+                - list[dict], `name` and `type` must be in keys, `shape` optional.
 
-                - dict, columns.keys() as name, columns.values() is dict, and 'type' inside, 'shape' optional.
+                - dict, columns.keys() as name, columns.values() is dict, and `type` inside, `shape` optional.
 
         Raises:
             RuntimeError: If failed to parse columns.

@@ -236,16 +236,15 @@ Status Rotate(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, std::vector<float> mean,
                  std::vector<float> std, bool is_hwc);
 
-/// \brief Returns Normalized and paded image
+/// \brief Returns Normalized and padded image
 /// \param input: Tensor of shape <H,W,C> in RGB order and any OpenCv compatible type, see CVTensor.
-/// \param mean: Tensor of shape <3> and type DE_FLOAT32 which are mean of each channel in RGB order
-/// \param std:  Tensor of shape <3> and type DE_FLOAT32 which are std of each channel in RGB order
+/// \param mean: vector of float values which are mean of each channel
+/// \param std:  vector of float values which are std of each channel
 /// \param dtype: output dtype
 /// \param is_hwc: Check if input is HWC/CHW format
 /// \param output: Normalized image Tensor and pad an extra channel, return a dtype Tensor
-Status NormalizePad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
-                    const std::shared_ptr<Tensor> &mean, const std::shared_ptr<Tensor> &std, const std::string &dtype,
-                    bool is_hwc);
+Status NormalizePad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, std::vector<float> mean,
+                    std::vector<float> std, const std::string &dtype, bool is_hwc);
 
 /// \brief Returns image with adjusted brightness.
 /// \param input: Tensor of shape <H,W,3> in RGB order and any OpenCv compatible type, see CVTensor.
@@ -314,13 +313,11 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 /// \param num_patches: number of boxes to cut out from the image
 /// \param bounded: boolean flag to toggle between random erasing and cutout
 /// \param random_color: whether or not random fill value should be used
-/// \param fill_r: red fill value for erase
-/// \param fill_g: green fill value for erase
-/// \param fill_b: blue fill value for erase
+/// \param fill_colors: vector of color fill values for erase
 /// \param is_hwc: Check if input is HWC/CHW format
 Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t box_height,
              int32_t box_width, int32_t num_patches, bool bounded, bool random_color, std::mt19937 *rnd,
-             uint8_t fill_r = 0, uint8_t fill_g = 0, uint8_t fill_b = 0, bool is_hwc = true);
+             std::vector<uint8_t> fill_colors = {}, bool is_hwc = true);
 
 /// \brief Pads the input image and puts the padded image in the output
 /// \param input: input Tensor

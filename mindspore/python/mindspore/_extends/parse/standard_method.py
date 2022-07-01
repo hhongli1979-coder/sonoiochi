@@ -82,6 +82,33 @@ def mean(x, axis=(), keep_dims=False):
     return reduce_mean(x, axis)
 
 
+def prod(x, axis=(), keep_dims=False):
+    """
+    Reduces a dimension of a tensor by product all elements in the dimension.
+
+    Args:
+        x (Tensor): Input Tensor.
+        axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction,
+            when axis is None or empty tuple, reduce all dimensions. Default: ().
+        keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
+
+    Returns:
+        Tensor, has the same data type as input tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+        >>> output = input_x.prod()
+        >>> print(output)
+        6.0
+    """
+    return F.reduce_prod(x, axis, keep_dims)
+
+
 def all_(x, axis=(), keep_dims=False):
     """
     Check all array elements along a given axis evaluate to True.
@@ -556,18 +583,14 @@ def cumsum(x, axis=None, dtype=None):
 
 def cummin(x, axis):
     """
-    Computes the cumulative max and indice of input tensor along dim.Returns a tuple (values,indices) where 'values'
-    is the cumulative maximum value of input elements in the dimension 'dim'and 'indices' is the index position for
-    each maximum value.
+    Returns the cumulative minimum of elements and the index.
     """
     return F.cummin(x, axis)
 
 
 def cummax(x, axis):
     """
-    Computes the cumulative max and indice of input tensor along dim.Returns a tuple (values,indices) where 'values'
-    is the cumulative maximum value of input elements in the dimension 'dim'and 'indices' is the index position for
-    each maximum value.
+    Returns the cumulative maximum of elements and the index.
     """
     return F.cummax(x, axis)
 
@@ -578,7 +601,6 @@ def index_fill(x, dim, index, value):
     by selecting the indices in the order given in index.
     """
     return F.index_fill(x, dim, index, value)
-
 
 
 def copy(x):
@@ -844,8 +866,8 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
             e = P.Concat(0)((e_upper, e_lower)).astype(dtype)
     e = P.BroadcastTo(shape)(e)
 
-    prod = F.tensor_mul(x, e)
-    res = F.reduce_sum(prod.astype(mstype.float32), -1)
+    prod_val = F.tensor_mul(x, e)
+    res = F.reduce_sum(prod_val.astype(mstype.float32), -1)
 
     begin = ()
     for i in range(ndim - 2):
@@ -1359,24 +1381,12 @@ def std(x, axis=None, ddof=0, keepdims=False):
     return F.tensor_pow(x_var, 0.5)
 
 
-def one_hot(self, depth, on_value, off_value, axis=-1):
-    r"""
-    Computes an one-hot tensor.
-    Refer to :func:`mindspore.ops.one_hot` for more detail.
-    """
-    check_is_int(axis, 'axis')
-    return P.OneHot(axis)(self, depth, on_value, off_value)
-
-
 def gather_elements(x, dim, index):
     r"""
     Gathers elements along an axis specified by dim.
 
     Refer to :func:`mindspore.ops.gather_elements` for more detail.
     """
-    check_value_type('x', x, (Tensor,), 'Tensor.gather_elements')
-    check_value_type('dim', dim, (int,), 'Tensor.gather_elements')
-    check_value_type('index', index, (Tensor,), 'Tensor.gather_elements')
     return F.gather_elements(x, dim, index)
 
 
@@ -1914,6 +1924,16 @@ def csr_to_dense(x):
     return coo_tensor.to_dense()
 
 
+def random_categorical_(x, num_sample, seed=0, dtype=mstype.int64):
+    r"""
+    Generates random samples from a given categorical distribution tensor.
+    Refer to :func:`mindspore.ops.random_categorical` for more detail.
+    """
+    validator.check_is_int(num_sample, 'num_sample')
+    validator.check_is_int(seed, 'seed')
+    return F.random_categorical(x, num_sample, seed, dtype)
+
+
 @constexpr
 def empty_tensor(dtype):
     """Return empty tensor"""
@@ -2316,3 +2336,34 @@ def split(input_x, axis=0, output_num=1):
     Refer to :func:`mindspore.ops.split` for more detail.
     """
     return F.split(input_x, axis, output_num)
+
+
+def xlogy(x, y):
+    r"""
+    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
+    Refer to :func:`mindspore.ops.xlogy` for more details.
+    """
+    return F.xlogy(x, y)
+
+
+def erf(x):
+    r"""
+    Computes the Gauss error function of `x` element-wise.
+    Refer to :func:`mindspore.ops.erf` for more detail.
+    """
+    return F.erf(x)
+
+
+def erfc(x):
+    r"""
+    Computes the complementary error function of `x` element-wise.
+    Refer to :func:`mindspore.ops.erfc` for more details.
+    """
+    return F.erfc(x)
+
+
+def standard_laplace(x, seed=0, seed2=0):
+    """
+    Constructs a tensor with random numbers according to the Standard Laplace distribution.
+    """
+    return F.standard_laplace(x.shape, seed=0, seed2=0)

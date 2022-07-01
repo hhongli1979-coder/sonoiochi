@@ -96,13 +96,7 @@ int DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
-      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
-      abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
-    return 0;
-  }
-
-  MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "Update Args: " << cnode->fullname_with_scope();
 
   Init(cnode);
   return 0;
@@ -282,7 +276,7 @@ void CPUKernelUtils::ParallelForAutoSearch(const CTask &task, size_t count, Para
 }
 
 size_t CPUKernelUtils::CalcElementNum(const std::vector<size_t> &shape) {
-  size_t total = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>());
+  size_t total = std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
   return total;
 }
 
@@ -359,10 +353,22 @@ void ParallelLaunch(const std::vector<common::Task> &tasks, Content content, Thr
 
 void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
                               ParallelSearchInfo *parallel_search_info, ThreadPool *pool) {
-  const size_t MAX_POW = 6;
+  if (parallel_search_info->kernel_thread_num_set == false) {
+    auto thread_pool = pool == nullptr ? GetActorMgrInnerThreadPool() : pool;
+    float kernel_thread_float_num = static_cast<float>(thread_pool->GetKernelThreadNum());
+    if (kernel_thread_float_num == 0) {
+      MS_LOG(EXCEPTION) << "Actor inner pool has been init, but kernel thread is 0!";
+    }
+    size_t max_pow_current = parallel_search_info->max_pow - 1;
+    while (std::pow(2.0f, max_pow_current) <= kernel_thread_float_num) {
+      max_pow_current++;
+    }
+    parallel_search_info->max_pow = max_pow_current + 1;
+    parallel_search_info->kernel_thread_num_set = true;
+  }
   const size_t AVG_COUNT = 5;
   size_t current_pow = parallel_search_info->search_count / AVG_COUNT;
-  if (current_pow < MAX_POW) {
+  if (current_pow < parallel_search_info->max_pow) {
     if (parallel_search_info->search_count % AVG_COUNT == 0) {
       parallel_search_info->tmp_sum_cost_time = 0;
     }
@@ -379,7 +385,7 @@ void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
         parallel_search_info->best_block_size = block_size;
         parallel_search_info->best_pow = current_pow;
       } else if (current_pow - parallel_search_info->best_pow >= 2) {
-        parallel_search_info->search_count = AVG_COUNT * MAX_POW;
+        parallel_search_info->search_count = AVG_COUNT * parallel_search_info->max_pow;
       }
     }
   } else {
@@ -458,6 +464,9 @@ void BroadcastIterator::BroadcastShape() {
 }
 
 void BroadcastIterator::InitStrides() {
+  if (output_dimension_ <= 0) {
+    return;
+  }
   input_strides_a_[output_dimension_ - 1] = 1;
   input_strides_b_[output_dimension_ - 1] = 1;
   for (int i = output_dimension_ - 2; i >= 0; --i) {

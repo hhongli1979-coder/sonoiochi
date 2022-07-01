@@ -73,6 +73,8 @@ from .array_func import (
     unique_consecutive,
     tensor_scatter_div,
     tensor_scatter_min,
+    tensor_scatter_elements,
+    scatter_add,
     scatter_max,
     scatter_min,
     scatter_div,
@@ -91,12 +93,14 @@ from .array_func import (
     diag,
     masked_select,
     meshgrid,
+    affine_grid,
     fills,
     broadcast_to,
     adaptive_max_pool2d,
     col2im,
     split,
     index_fill,
+    max,
 )
 from .parameter_func import (
     assign,
@@ -152,6 +156,7 @@ from .math_func import (
     isfinite,
     isnan,
     isclose,
+    hypot,
     same_type_shape,
     gcd,
     log,
@@ -162,6 +167,7 @@ from .math_func import (
     maximum,
     logaddexp,
     logaddexp2,
+    std,
     ldexp,
     mv,
     inplace_add,
@@ -210,6 +216,7 @@ from .math_func import (
     bessel_i1e,
     bessel_k1,
     bessel_k1e,
+    stft,
     exp2,
     deg2rad,
     isreal,
@@ -227,9 +234,15 @@ from .math_func import (
     reduce_prod,
     sparse_segment_mean,
     log2,
+    xlogy,
+    log10,
+    approximate_equal,
+    frac,
+    kron
 )
 from .nn_func import (
     adaptive_avg_pool2d,
+    adaptive_max_pool3d,
     avg_pool2d,
     celu,
     dropout2d,
@@ -239,15 +252,20 @@ from .nn_func import (
     hardshrink,
     soft_shrink,
     intopk,
+    interpolate,
+    kl_div,
     log_softmax,
+    lrn,
+    mish,
     hardswish,
     softsign,
+    selu,
     pdist,
     pad,
     nll_loss,
+    smooth_l1_loss,
     cross_entropy,
     grid_sample,
-    resize_bilinear,
 )
 from .linalg_func import (
     svd,
@@ -255,9 +273,13 @@ from .linalg_func import (
 from .sparse_func import (
     dense_to_sparse_coo,
     dense_to_sparse_csr,
+    csr_to_coo,
+    sparse_concat,
 )
 from .random_func import (
     standard_laplace,
+    random_categorical,
+    uniform,
 )
 
 __all__ = []

@@ -163,6 +163,10 @@ def _dyn_reduced_shape(input_shape, axis):
     """Dynamic reduce shape"""
     input_shape = P.Cast()(input_shape, ms.int32)
     if isinstance(axis, Tensor):
+        if is_shape_unknown(shape_op(axis)):
+            expanded_axis = P.ExpandDims()(axis, 1)
+            update = P.OnesLike()(axis)
+            return P.TensorScatterUpdate()(input_shape, expanded_axis, update)
         input_rank = P.Rank()(input_shape)
         real_axis = (axis + input_rank) % input_rank
         axis_shape = shape_op(real_axis)
@@ -210,13 +214,16 @@ def _min_or_max_grad(x, axis, out, dout):
 def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
     """ArgMinWiwhValue and ArgMaxWithValue grad."""
     expand = P.ExpandDims()
+    squeeze = P.Squeeze()
     x_shape = F.shape(x)
     x_dim = len(x_shape)
     x_axis = axis
     if x_axis < 0:
         x_axis = axis + x_dim
     onehot_axis = x_axis
-    depth = x_shape[x_axis]
+    depth = 1
+    if x_shape:
+        depth = x_shape[axis]
     if keep_dims:
         dout_expand = dout[1]
         out = op(x)
@@ -229,6 +236,8 @@ def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
     on_value = F.cast(F.scalar_to_array(1.0), type_x)
     off_value = F.cast(F.scalar_to_array(0.0), type_x)
     dx = dout_expand * onehot(out[0], depth, on_value, off_value)
+    if not x_shape:
+        dx = squeeze(dx)
     return dx
 
 
@@ -592,6 +601,19 @@ def get_bprop_rsqrt(self):
     def bprop(x, out, dout):
         dx = rsqrt_grad(out, dout)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.RsqrtGrad)
+def get_bprop_rsqrt_grad(self):
+    """Grad definition for `RsqrtGrad` operation."""
+    rsqrt_grad = G.RsqrtGrad()
+
+    def bprop(y, grad, out, dout):
+        dy = -1.5 * grad * y * y * dout
+        dgrad = rsqrt_grad(y, dout)
+        return dy, dgrad
 
     return bprop
 
