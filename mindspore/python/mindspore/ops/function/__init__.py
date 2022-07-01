@@ -169,6 +169,7 @@ from .math_func import (
     logaddexp2,
     std,
     ldexp,
+    matmul,
     mv,
     inplace_add,
     inplace_sub,
