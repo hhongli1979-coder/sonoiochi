@@ -15,9 +15,10 @@
  */
 
 #include "plugin/device/gpu/hal/hardware/gpu_somas.h"
+#include "backend/common/optimizer/helper.h"
+#include "utils/ms_context.h"
 #include <string>
 #include <vector>
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
@@ -42,7 +43,10 @@ bool GPUSomas::GetDependExecOrderFlag(const session::KernelGraph *graph) const {
   }
 }
 
-bool GPUSomas::GetSkipNopNodeFlag(const session::KernelGraph *graph) const { return false; }
+bool GPUSomas::GetSkipNopNodeFlag(const session::KernelGraph *graph) const {
+  bool is_all_nop_node = opt::IsAllNopNode(graph);
+  return !is_all_nop_node;
+}
 
 bool GPUSomas::InitDevSpecControlTensors(const session::KernelGraph *graph) {
   InitEventInfo(graph);
