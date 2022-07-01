@@ -70,6 +70,10 @@ constexpr auto kCachedResultThreshold = 2000;
 
 bool Somas::Assign(session::KernelGraph *graph) {
   MS_LOG(INFO) << "Start Somas Assign for graph " << graph->graph_id();
+  if (graph->is_dynamic_shape()) {
+    MS_LOG(WARNING) << "Somas can't allocate graph with dynamic_shape now.";
+    return false;
+  }
   auto ret = ConfigSomas(graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Config Somas Failed.";
