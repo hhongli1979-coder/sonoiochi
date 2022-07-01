@@ -246,8 +246,8 @@ class FTRL(Optimizer):
 
     @opt_init_args_register
     def __init__(self, params, initial_accum=0.1, learning_rate=0.001, lr_power=-0.5, l1=0.0, l2=0.0,
-                 use_locking=False, loss_scale=1.0, weight_decay=0.0):
-        super(FTRL, self).__init__(learning_rate, params, weight_decay, loss_scale=loss_scale)
+                 use_locking=False, loss_scale=1.0, weight_decay=0.0, clip_type=-1, clip_value=1.0):
+        super(FTRL, self).__init__(learning_rate, params, weight_decay, loss_scale=loss_scale, clip_type=clip_type, clip_value=clip_value)
         if self.dynamic_lr or self.is_group_lr:
             raise ValueError(f"For 'FTRL', dynamic learning rate and group learning rate are currently not supported "
                              f"in FTRL, they should all be false, but got dynamic learning rate {self.dynamic_lr} and"
@@ -283,6 +283,7 @@ class FTRL(Optimizer):
         grads = self.gradients_centralization(grads)
         grads = self.scale_grad(grads)
         grads = self._grad_sparse_indices_deduplicate(grads)
+        grads = self.clip_grad(grads)
         lr = self.get_lr()
 
         if self.use_dist_optimizer:

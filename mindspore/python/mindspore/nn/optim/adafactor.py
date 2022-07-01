@@ -281,7 +281,9 @@ class AdaFactor(Optimizer):
                  relative_step=True,
                  warmup_init=False,
                  compression=False,
-                 loss_scale=1.0):
+                 loss_scale=1.0,
+                 clip_type=-1,
+                 clip_value=1.0):
 
         if learning_rate is not None and relative_step:
             raise ValueError("Cannot combine manual lr and relative_step options", learning_rate)
@@ -299,7 +301,7 @@ class AdaFactor(Optimizer):
             if relative_step or scale_parameter:
                 logging.warning("When learning_rate is learning scheduler, it not support update learning rate!")
 
-        super(AdaFactor, self).__init__(learning_rate, params, weight_decay, loss_scale)
+        super(AdaFactor, self).__init__(learning_rate, params, weight_decay, loss_scale, clip_type=clip_type, clip_value=clip_value)
         validator.check_value_type("eps", eps, [list, tuple], self.cls_name)
         if len(eps) != 2:
             raise ValueError("eps must have 2 value: (eps1, eps2).")
@@ -399,6 +401,7 @@ class AdaFactor(Optimizer):
 
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
+        gradients = self.clip_grad(gradients)
         lr = self.get_lr()
         step = F.assign_add(self.step, 1)
         if self.scale_lr and self.relative_step:

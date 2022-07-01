@@ -241,8 +241,8 @@ class Lamb(Optimizer):
     _support_parallel_optimizer = True
 
     @opt_init_args_register
-    def __init__(self, params, learning_rate, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0):
-        super(Lamb, self).__init__(learning_rate, params, weight_decay)
+    def __init__(self, params, learning_rate, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0, clip_type=-1, clip_value=1.0):
+        super(Lamb, self).__init__(learning_rate, params, weight_decay, clip_type=clip_type, clip_value=clip_value)
         _check_param_value(beta1, beta2, eps, self.cls_name)
 
         # turn them to scalar when me support scalar/tensor mix operations
@@ -262,6 +262,7 @@ class Lamb(Optimizer):
         lamb_opt = _lamb_opt
         gradients = self.flatten_gradients(gradients)
         gradients = self.gradients_centralization(gradients)
+        gradients = self.clip_grad(gradients)
         if self.is_group:
             if self.is_group_lr:
                 optim_result = self.hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps,

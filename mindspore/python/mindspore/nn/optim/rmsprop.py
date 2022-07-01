@@ -197,8 +197,8 @@ class RMSProp(Optimizer):
 
     @opt_init_args_register
     def __init__(self, params, learning_rate=0.1, decay=0.9, momentum=0.0, epsilon=1e-10,
-                 use_locking=False, centered=False, loss_scale=1.0, weight_decay=0.0):
-        super(RMSProp, self).__init__(learning_rate, params, weight_decay, loss_scale)
+                 use_locking=False, centered=False, loss_scale=1.0, weight_decay=0.0, clip_type=-1, clip_value=1.0):
+        super(RMSProp, self).__init__(learning_rate, params, weight_decay, loss_scale, clip_type=clip_type, clip_value=clip_value)
         validator.check_value_type("decay", decay, [float], self.cls_name)
         validator.check_non_negative_float(decay, "decay", self.cls_name)
         validator.check_value_type("momentum", momentum, [float], self.cls_name)
@@ -227,6 +227,7 @@ class RMSProp(Optimizer):
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
+        gradients = self.clip_grad(gradients)
         lr = self.get_lr()
         if self.centered:
             if self.is_group_lr:
