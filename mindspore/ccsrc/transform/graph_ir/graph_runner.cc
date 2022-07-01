@@ -67,25 +67,26 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
   if (options.sess_ptr != nullptr) {
     sess_ = options.sess_ptr;
   } else {
-    sess_ = NewSession(options.options);
-    if (sess_ == nullptr) {
-      MS_LOG(WARNING) << "graph runner sess_ is nullptr!";
-    }
-  }
 #ifdef ENABLE_D
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    // register the callback function
-    if (sess_->RegisterCallBackFunc(callbacks::kCheckPoint, callbacks::CheckpointSaveCallback) != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "register callback failed!";
-    }
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (ms_context->backend_policy() == "ge") {
+      sess_ = NewSession(options.options);
+      if (sess_ == nullptr) {
+        MS_LOG(EXCEPTION) << "graph runner sess_ is nullptr!";
+      }
+      // register the callback function
+      if (sess_->RegisterCallBackFunc(callbacks::kCheckPoint, callbacks::CheckpointSaveCallback) !=
+          ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "register callback failed!";
+      }
 
-    if (sess_->RegisterCallBackFunc(callbacks::kSummary, callbacks::SummarySaveCallback) != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "register summary callback failed!";
+      if (sess_->RegisterCallBackFunc(callbacks::kSummary, callbacks::SummarySaveCallback) != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "register summary callback failed!";
+      }
     }
-  }
 #endif
+  }
   std::vector<DfGraphWrapperPtr> wrappers = graph_manager_.GetAllGraphs();
   if (wrappers.empty()) {
     MS_LOG(INFO) << "The GraphManager is empty!!";
