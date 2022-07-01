@@ -73,11 +73,19 @@ bool MaxPoolGradGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
   MS_ERROR_IF_NULL(param_);
   param_->window_h_ = LongToInt(kernels_[height_index_]);
   param_->window_w_ = LongToInt(kernels_[width_index_]);
+  printf("yangruoqi ****************** param_->window_h_ %d\n", param_->window_h_);
+  printf("yangruoqi ****************** param_->window_w_ %d\n", param_->window_w_);
   param_->stride_h_ = LongToInt(strides_[height_index_]);
   param_->stride_w_ = LongToInt(strides_[width_index_]);
+  printf("yangruoqi ****************** param_->stride_h_ %d\n", param_->stride_h_);
+  printf("yangruoqi ****************** param_->stride_w_ %d\n", param_->stride_w_);
   if (dim_ == kMaxPool3DGradGradDim) {
     reinterpret_cast<Pooling3DParameter *>(param_)->window_d_ = LongToInt(kernels_[depth_index_]);
     reinterpret_cast<Pooling3DParameter *>(param_)->stride_d_ = LongToInt(strides_[depth_index_]);
+    printf("yangruoqi ****************** param_->window_d_ %d\n",
+           reinterpret_cast<Pooling3DParameter *>(param_)->window_d_);
+    printf("yangruoqi ****************** param_->stride_d_ %d\n",
+           reinterpret_cast<Pooling3DParameter *>(param_)->stride_d_);
   }
   return true;
 }
@@ -163,6 +171,12 @@ int MaxPoolGradGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   CheckInputVaild();
   CalPad();
   InitWorkspace();
+
+  if (dim_ == kMaxPool3DGradGradDim) {
+    printf("yangruoqi ****************** param_->pad_f_ %d\n", reinterpret_cast<Pooling3DParameter *>(param_)->pad_f_);
+  }
+  printf("yangruoqi ****************** param_->pad_u_ %d\n", param_->pad_u_);
+  printf("yangruoqi ****************** param_->pad_l_ %d\n", param_->pad_l_);
   return KRET_OK;
 }
 
@@ -172,9 +186,15 @@ bool MaxPoolGradGradCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaxPoolGradGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaxPoolGradGradOutputsNum, kernel_name_);
   CHECK_KERNEL_WORKSPACE_SIZE(workspace.size(), kMaxPoolGradGradWorkSpaceNum, kernel_name_);
-  auto *input_addr = reinterpret_cast<float *>(inputs[0]->addr);
-  auto *output_addr = reinterpret_cast<float *>(workspace[0]->addr);
-  auto *index_addr = reinterpret_cast<int32_t *>(workspace[1]->addr);
+  float *input_addr = reinterpret_cast<float *>(inputs[0]->addr);
+  float *output_addr = reinterpret_cast<float *>(workspace[0]->addr);
+  int32_t *index_addr = reinterpret_cast<int32_t *>(workspace[1]->addr);
+
+  printf("yangruoqi ****************** input_addr\n");
+  for (size_t i = 0; i < in_shapes_[0] * input_batch_stride_; i++) {
+    printf(" %f", input_addr[i]);
+  }
+  printf("\n");
 
   auto task = [input_addr, output_addr, index_addr, this](size_t start, size_t end) {
     auto ret = static_cast<int>(NNACL_OK);
@@ -192,6 +212,18 @@ bool MaxPoolGradGradCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
     return true;
   };
   ParallelLaunchAutoSearch(task, output_elements_, this, &parallel_search_info_, pool_);
+
+  printf("yangruoqi ****************** output_addr\n");
+  for (size_t i = 0; i < output_elements_; i++) {
+    printf(" %f", output_addr[i]);
+  }
+  printf("\n");
+
+  printf("yangruoqi ****************** index_addr\n");
+  for (size_t i = 0; i < output_elements_; i++) {
+    printf(" %d", index_addr[i]);
+  }
+  printf("\n");
 
   int64_t outer_size = 1;
   int64_t inner_size = 1;

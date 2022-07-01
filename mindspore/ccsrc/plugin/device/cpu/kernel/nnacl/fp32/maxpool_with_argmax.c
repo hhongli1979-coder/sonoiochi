@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <stdio.h>
 #include "nnacl/fp32/maxpool_with_argmax.h"
 
 int MaxPoolWithArgmax(const float *input, float *output, int *index, size_t start, size_t end,
@@ -20,31 +21,47 @@ int MaxPoolWithArgmax(const float *input, float *output, int *index, size_t star
   const int channel = param->input_channel_;
   const int input_height = param->input_h_;
   const int input_width = param->input_w_;
+  printf("yangruoqi ------------------------ channel %d \n ", channel);
+  printf("yangruoqi ------------------------ input_height %d \n ", input_height);
+  printf("yangruoqi ------------------------ input_width %d \n ", input_width);
 
   const int window_height = param->window_h_;
   const int window_width = param->window_w_;
+  printf("yangruoqi ------------------------ window_height %d \n ", window_height);
+  printf("yangruoqi ------------------------ window_width %d \n ", window_width);
 
   const int stride_height = param->stride_h_;
   const int stride_width = param->stride_w_;
+  printf("yangruoqi ------------------------ stride_height %d \n ", stride_height);
+  printf("yangruoqi ------------------------ stride_width %d \n ", stride_width);
 
   const int pad_top = param->pad_u_;
   const int pad_left = param->pad_l_;
+  printf("yangruoqi ------------------------ pad_top %d \n ", pad_top);
+  printf("yangruoqi ------------------------ pad_left %d \n ", pad_left);
 
   const int output_height = param->output_h_;
   NNACL_CHECK_ZERO_RETURN_ERR(output_height);
   const int output_width = param->output_w_;
   NNACL_CHECK_ZERO_RETURN_ERR(output_width);
+  printf("yangruoqi ------------------------ output_height %d \n ", output_height);
+  printf("yangruoqi ------------------------ output_width %d \n ", output_width);
 
   const int output_chw = channel * output_height * output_width;
   NNACL_CHECK_ZERO_RETURN_ERR(output_chw);
   const int output_hw = output_height * output_width;
   NNACL_CHECK_ZERO_RETURN_ERR(output_hw);
 
+  printf("yangruoqi ------------------------ output_chw %d \n ", output_chw);
+  printf("yangruoqi ------------------------ output_hw %d \n ", output_hw);
+
   for (size_t pos = start; pos < end; pos++) {
     const int pos_n = pos / output_chw;
     const int pos_c = pos / output_hw % channel;
     const int pos_h = pos / output_width % output_height;
     const int pos_w = pos % output_width;
+
+    printf("yangruoqi ------------------------ pos_n %d pos_c %d pos_h %d pos_w %d \n ", pos_n, pos_c, pos_h, pos_w);
 
     int h_start = pos_h * stride_height - pad_top;
     int w_start = pos_w * stride_width - pad_left;
@@ -61,6 +78,8 @@ int MaxPoolWithArgmax(const float *input, float *output, int *index, size_t star
       for (int w_cur = w_start; w_cur < w_end; ++w_cur) {
         int input_idx = pos_c * input_height * input_width + h_cur * input_width + w_cur;
         float input_data = input[input_start + input_idx];
+        printf("yangruoqi ------------------------ input_idx %d input_data %f \n", input_idx, input_data);
+
         if (input_data > max_data) {
           max_idx = input_idx;
           max_data = input_data;
@@ -69,6 +88,9 @@ int MaxPoolWithArgmax(const float *input, float *output, int *index, size_t star
     }
     output[pos] = max_data;
     index[pos] = max_idx;
+
+    printf("yangruoqi ------------------------ max_idx %d max_data %f \n", max_idx, max_data);
+    printf("yangruoqi ++++++++++++++++++++++++++++++++++++++++ \n");
   }
   return NNACL_OK;
 }
