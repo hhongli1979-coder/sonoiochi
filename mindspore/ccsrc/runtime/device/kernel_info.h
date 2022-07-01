@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <utility>
 #include "ir/kernel_info_dev.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
@@ -57,6 +58,8 @@ class KernelInfo : public KernelInfoDevice {
   DeviceAddressPtr GetMutableWorkspaceAddr(size_t index) const;
   bool WorkspaceAddrExist(size_t index) const;
   bool SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t index);
+  bool SetSomasOutputOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index);
+  bool SetSomasWorkspaceOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index);
   void set_kernel_mod(const kernel::KernelModPtr &kernel_mod);
   kernel::KernelMod *MutableKernelMod() const;
   const kernel::KernelMod *kernel_mod() const;
@@ -70,6 +73,12 @@ class KernelInfo : public KernelInfoDevice {
   uint32_t graph_id() const { return graph_id_; }
   bool operator==(const KernelInfo &other) const;
   bool is_feature_map() const { return is_feature_map_; }
+  const std::vector<std::pair<size_t, size_t>> &somas_output_offset_aligned_size_list() const {
+    return somas_output_offset_aligned_size_list_;
+  }
+  const std::vector<std::pair<size_t, size_t>> &somas_workspace_offset_aligned_size_list() const {
+    return somas_workspace_offset_aligned_size_list_;
+  }
   const std::vector<std::shared_ptr<DeviceAddress>> &output_address_list() const { return output_address_list_; }
   const std::vector<std::shared_ptr<DeviceAddress>> &workspace_address_list() const { return workspace_address_list_; }
 
@@ -83,6 +92,8 @@ class KernelInfo : public KernelInfoDevice {
   kernel::KernelBuildInfoPtr select_kernel_build_info_;
   std::vector<std::shared_ptr<DeviceAddress>> output_address_list_;
   std::vector<std::shared_ptr<DeviceAddress>> workspace_address_list_;
+  std::vector<std::pair<size_t, size_t>> somas_output_offset_aligned_size_list_;
+  std::vector<std::pair<size_t, size_t>> somas_workspace_offset_aligned_size_list_;
   kernel::KernelModPtr kernel_mod_;
   // stream_id_ is the index of stream object vector
   uint32_t stream_id_;
