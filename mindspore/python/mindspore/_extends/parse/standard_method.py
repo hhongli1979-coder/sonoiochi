@@ -2314,6 +2314,27 @@ def bernoulli(x, p=0.5, seed=-1):
     return F.bernoulli(x, p, seed)
 
 
+def uniform_int(x, minval=0, maxval=None, seed=0, seed2=0):
+    """
+    Randomly set the elements of output with values distributed to the interval [minval, maxval).
+    """
+
+    validator.check_non_negative_int(seed, "seed", "uniform_int")
+    validator.check_non_negative_int(seed2, "seed2", "uniform_int")
+    shape = x.shape()
+    return F.uniform_int(shape, minval, maxval, seed, seed2)
+
+
+def uniform_real(x, seed=0, seed2=0):
+    """
+    Randomly set the elements of output with values distributed to the interval [0, 1).
+    """
+    validator.check_non_negative_int(seed, "seed", "uniform_int")
+    validator.check_non_negative_int(seed2, "seed2", "uniform_int")
+    shape = x.shape()
+    return F.uniform_real(shape, seed, seed2)
+
+
 def gather_nd(input_x, indices):
     r"""
     Gathers slices from a tensor by indices.
