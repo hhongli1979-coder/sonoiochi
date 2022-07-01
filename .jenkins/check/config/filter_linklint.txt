@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # akg-third-party
 # file directory: mindspore/akg/third_party/incubator-tvm/
 
@@ -54,3 +55,7 @@ https://ms-release.obs.cn-north-4.myhuaweicloud.com/1.8.0/MindSpore/cpu/x86_64/m
 https://ms-release.obs.cn-north-4.myhuaweicloud.com/1.8.0/Serving/x86_64/mindspore_serving-1.8.0-cp37-cp37m-linux_x86_64.whl
 https://ms-release.obs.cn-north-4.myhuaweicloud.com/1.8.0/MindSpore/gpu/x86_64/cuda-10.1/mindspore_gpu-1.8.0-cp37-cp37m-linux_x86_64.whl
 https://ms-release.obs.cn-north-4.myhuaweicloud.com/1.8.0/MindSpore/gpu/x86_64/cuda-11.1/mindspore_gpu-1.8.0-cp37-cp37m-linux_x86_64.whl
+=======
+http://dl.yf.io/dla/models/imagenet/dla34-ba72cf86.pth
+https://github.com/mcordts/cityscapesScripts/blob/master/cityscapesscripts/helpers/labels.py_key
+>>>>>>> 3f76c152512456ba823d289208863483286e81e2

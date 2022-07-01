@@ -5,11 +5,19 @@
 - [MindSpore contributing guidelines](#mindspore-contributing-guidelines)
     - [Contributor License Agreement](#contributor-license-agreement)
     - [Getting Started](#getting-started)
+<<<<<<< HEAD
     - [Contribution workflow](#contribution-workflow)
+=======
+    - [Contribution Workflow](#contribution-workflow)
+>>>>>>> 3f76c152512456ba823d289208863483286e81e2
         - [Code style](#code-style)
         - [Fork-Pull development model](#fork-pull-development-model)
         - [Report issues](#report-issues)
         - [Propose PRs](#propose-prs)
+<<<<<<< HEAD
+=======
+        - [Contribute models](#contribute-models)
+>>>>>>> 3f76c152512456ba823d289208863483286e81e2
 
 <!-- /TOC -->
 
@@ -123,7 +131,12 @@ When reporting issues, refer to this format:
 - Raise your idea as an *issue* on [GitHub](https://github.com/mindspore-ai/mindspore/issues) or [Gitee](https://gitee.com/mindspore/mindspore/issues)
 - If it is a new feature that needs lots of design details, a design proposal should also be submitted.
 - After reaching consensus in the issue discussions and design proposal reviews, complete the development on the forked repo and submit a PR.
+<<<<<<< HEAD
 - None of PRs is not permitted until it receives **2+ LGTM** from approvers. Please NOTICE that approver is NOT allowed to add *LGTM* on his own PR.
+=======
+- After submitting the PR, you need to sign the CLA, check the code according to the checklist, and comment */retest* to run the code check.
+- None of PRs is permitted until it receives **2+ LGTM** from approvers. Please NOTICE that approver is NOT allowed to add *LGTM* on his own PR.
+>>>>>>> 3f76c152512456ba823d289208863483286e81e2
 - After PR is sufficiently discussed, it will get merged, abandoned or rejected depending on the outcome of the discussion.
 
 **PRs advisory:**
@@ -132,3 +145,10 @@ When reporting issues, refer to this format:
 - Make sure your commit history being ordered.
 - Always keep your branch up with the master branch.
 - For bug-fix PRs, make sure all related issues being linked.
+<<<<<<< HEAD
+=======
+
+### Contribute models
+
+You can follow [how_to_contribute](how_to_contribute) to get more information about how to contribute a model.
+>>>>>>> 3f76c152512456ba823d289208863483286e81e2
