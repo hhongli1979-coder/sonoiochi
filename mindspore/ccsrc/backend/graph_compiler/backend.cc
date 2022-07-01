@@ -591,7 +591,14 @@ void MindRTBackend::AllocateSomasMemory() {
 
   for (auto &iter : context_graphs_map) {
     auto context = iter.first;
-    auto graphs = iter.second;
+    std::vector<KernelGraph *> graphs;
+    for (auto &g : iter.second) {
+      if (!g->is_dynamic_shape()) {
+        graphs.emplace_back(g);
+      } else {
+        MS_LOG(WARNING) << "SOMAS can't allocate dynamic shape graph: " << g->graph_id();
+      }
+    }
     auto graphs_parallel = true;
     if (graphs_parallel) {
       MS_LOG(INFO) << "SOMAS suppose graph will be run parallel, all graphs using separate memory space.";
