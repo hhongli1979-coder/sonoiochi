@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <utility>
-#include <iostream>
 #include "plugin/device/gpu/kernel/math/segment_ops_gpu_kernel.h"
 
 namespace mindspore {

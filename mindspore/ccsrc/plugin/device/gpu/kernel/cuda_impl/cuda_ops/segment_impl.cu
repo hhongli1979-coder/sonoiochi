@@ -191,7 +191,7 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   size_t *host_pos_ptr = reinterpret_cast<size_t *>(malloc(segment_size * sizeof(size_t)));
   cudaMemcpy(host_pos_ptr, seg_pos_ptr, segment_size * sizeof(size_t), cudaMemcpyDeviceToHost);
   for (size_t idx = 0; idx < segment_size; ++idx) {
-    printf("%d\t", static_cast<int>(host_pos_ptr[idx]));
+    printf("(host_pos_ptr[idx]:%d\t", static_cast<int>(host_pos_ptr[idx]));
   }
   printf("\n");
   const unsigned int max_grid_x = (1u << 31) - 1;
@@ -326,7 +326,6 @@ template CUDA_LIB_EXPORT void CalSegmentCombination<int64_t, int64_t>(int64_t *i
                                                                     const size_t inner_size, const size_t outer_size,
                                                                     uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalSegmentCombination<uint8_t, int64_t>(uint8_t *inp_ptr, uint8_t *out_ptr,
-                                                                    int64_t *seg_id_addr, size_t *seg_pos_ptr,
                                                                     int64_t *seg_id_addr, size_t *seg_pos_ptr,
                                                                      size_t op,
                                                                     const size_t inner_size, const size_t outer_size,
