@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,11 +30,8 @@
 #include "minddata/dataset/engine/data_schema.h"
 
 using namespace mindspore::dataset;
-using mindspore::LogStream;
 using mindspore::dataset::CacheClient;
 using mindspore::dataset::TaskGroup;
-using mindspore::ExceptionType::NoExceptionType;
-using mindspore::MsLogLevel::INFO;
 
 // Helper function to get the session id from SESSION_ID env variable
 Status GetSessionFromEnv(session_id_type *session_id) {
@@ -61,6 +58,9 @@ class MindDataTestCacheOp : public UT::DatasetOpTesting {
   }
 };
 
+/// Feature: Cache
+/// Description: Test basic usage of Cache server
+/// Expectation: Runs successfully
 TEST_F(MindDataTestCacheOp, DISABLED_TestCacheServer) {
   Status rc;
   CacheClient::Builder builder;
@@ -144,6 +144,9 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheServer) {
   ASSERT_TRUE(rc.IsOk());
 }
 
+/// Feature: Cache
+/// Description: Test Cache with concurrency request
+/// Expectation: Runs successfully
 TEST_F(MindDataTestCacheOp, DISABLED_TestConcurrencyRequest) {
   // Clear the rc of the master thread if any
   (void)TaskManager::GetMasterThreadRc();
@@ -214,6 +217,9 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestConcurrencyRequest) {
   ASSERT_TRUE(rc.IsOk());
 }
 
+/// Feature: Cache
+/// Description: Test Cache with ImageFolderOp and MergeOp
+/// Expectation: Runs successfully
 TEST_F(MindDataTestCacheOp, DISABLED_TestImageFolderCacheMerge) {
   // Clear the rc of the master thread if any
   (void)TaskManager::GetMasterThreadRc();

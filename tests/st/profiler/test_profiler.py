@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,8 +24,8 @@ from mindspore import dataset as ds
 from mindspore import nn, Tensor, context
 from mindspore.nn.metrics import Accuracy
 from mindspore.nn.optim import Momentum
-from mindspore.dataset.transforms import c_transforms as C
-from mindspore.dataset.vision import c_transforms as CV
+from mindspore.dataset.transforms import transforms as C
+from mindspore.dataset.vision import transforms as CV
 from mindspore.dataset.vision import Inter
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import TruncatedNormal
@@ -173,13 +173,13 @@ class TestProfiler:
 
     def _train_with_profiler(self, device_target, profile_memory):
         context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
-        profiler = Profiler(profile_memory=profile_memory, output_path='data')
-        profiler_name = os.listdir(os.path.join(os.getcwd(), 'data'))[0]
-        self.profiler_path = os.path.join(os.getcwd(), f'data/{profiler_name}/')
         ds_train = create_dataset(os.path.join(self.mnist_path, "train"))
         if ds_train.get_dataset_size() == 0:
             raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
 
+        profiler = Profiler(profile_memory=profile_memory, output_path='data')
+        profiler_name = os.listdir(os.path.join(os.getcwd(), 'data'))[0]
+        self.profiler_path = os.path.join(os.getcwd(), f'data/{profiler_name}/')
         lenet = LeNet5()
         loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
         optim = Momentum(lenet.trainable_params(), learning_rate=0.1, momentum=0.9)
@@ -187,7 +187,8 @@ class TestProfiler:
 
         model.train(1, ds_train, dataset_sink_mode=True)
         profiler.analyse()
-        profiler.op_analyse(op_name="Conv2D")
+        if device_target != 'Ascend':
+            profiler.op_analyse(op_name="Conv2D")
 
     def _check_gpu_profiling_file(self):
         op_detail_file = self.profiler_path + f'gpu_op_detail_info_{self.device_id}.csv'

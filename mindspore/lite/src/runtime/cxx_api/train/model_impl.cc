@@ -43,7 +43,7 @@ Status ModelImpl::PrepareMetrics(Model *model, std::vector<session::Metrics *> *
       MS_LOG(ERROR) << "Null input metrics";
       return kLiteUninitializedObj;
     }
-    if (m->metrics_impl_) {
+    if (m->metrics_impl_ != nullptr) {
       // For off-the-shelf metrics it is guaranteed that we have also an MSLite implementation
       auto internal_m = m->metrics_impl_->GetInternalMetrics();
       if (internal_m == nullptr) {
@@ -68,8 +68,8 @@ Status ModelImpl::PrepareMetrics(Model *model, std::vector<session::Metrics *> *
 }
 
 Status ModelImpl::ConvertCallbacks(Model *model, std::vector<TrainCallBack *> *i_cbs,
-                                   std::vector<session::TrainLoopCallBack *> *o_cbs,
-                                   std::vector<session::TrainLoopCallBack *> *adapter_cbs) {
+                                   std::vector<lite::TrainLoopCallBack *> *o_cbs,
+                                   std::vector<lite::TrainLoopCallBack *> *adapter_cbs) {
   if (i_cbs == nullptr || o_cbs == nullptr || adapter_cbs == nullptr) {
     MS_LOG(ERROR) << "Null input callbacks";
     return kLiteUninitializedObj;
@@ -78,7 +78,7 @@ Status ModelImpl::ConvertCallbacks(Model *model, std::vector<TrainCallBack *> *i
     if (cb == nullptr) {
       return kLiteUninitializedObj;
     }
-    if (cb->callback_impl_) {
+    if (cb->callback_impl_ != nullptr) {
       // For off-the-shelf callback it is guaranteed that we have also an MSLite implementation
       auto internal_cb = cb->callback_impl_->GetInternalCallback();
       if (internal_cb == nullptr) {

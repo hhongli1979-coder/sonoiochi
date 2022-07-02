@@ -48,7 +48,7 @@ class PrimOp : public Node {
   ~PrimOp() = default;
 
   NodeBaseList Infer(const NodePtrList &inputs, const DAttrs &attrs);
-  virtual NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs, const std::string &op);
+  virtual NodePtr InferValue(const NodePtrList &inputs, const DAttrs &, const std::string &op);
 
   std::string ToString() const override;
   NType NodeType() override { return NType::Primitive; }
@@ -99,7 +99,7 @@ class ElemwiseOp : public PrimOp {
 
  protected:
   std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
-  DFormat InferFormat(const NodePtrList &inputs, const DAttrs &attrs) override;
+  DFormat InferFormat(const NodePtrList &inputs, const DAttrs &) override;
 };
 
 class BroadcastOp : public PrimOp {
@@ -115,6 +115,16 @@ class ReduceOp : public PrimOp {
 
  protected:
   DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; };
+};
+
+class ArgReduceOp : public ReduceOp {
+ public:
+  explicit ArgReduceOp(const std::string &op) : ReduceOp(op) {}
+  ~ArgReduceOp() = default;
+
+ protected:
+  std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
+  std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &attrs) override;
 };
 
 class OpaqueOp : public PrimOp {
@@ -140,6 +150,19 @@ class TransposeOp : public OpaqueOp {
 
  protected:
   DFormat InferFormat(const NodePtrList &inputs, const DAttrs &attrs) override;
+};
+
+class LayoutTransformOp : public OpaqueOp {
+ public:
+  explicit LayoutTransformOp(const std::string &op) : OpaqueOp(op) {}
+  ~LayoutTransformOp() = default;
+
+ protected:
+  std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
+  std::vector<TypeId> InferType(const NodePtrList &inputs, const DAttrs &) override { return {inputs[0]->type}; }
+  DFormat InferFormat(const NodePtrList &, const DAttrs &attrs) override {
+    return GetValue<std::string>(attrs.find("dst_format")->second);
+  }
 };
 
 class ElemAnyOp : public OpaqueOp {
@@ -172,6 +195,17 @@ class UnPadAkgOp : public OpaqueOp {
   std::vector<TypeId> InferType(const NodePtrList &inputs, const DAttrs &) override { return {inputs[0]->type}; }
 };
 
+class Conv2dOp : public OpaqueOp {
+ public:
+  explicit Conv2dOp(const std::string &op) : OpaqueOp(op) {}
+  ~Conv2dOp() = default;
+
+ protected:
+  std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
+  std::vector<TypeId> InferType(const NodePtrList &inputs, const DAttrs &attrs) override;
+  DFormat InferFormat(const NodePtrList &inputs, const DAttrs &attrs) override;
+};
+
 class CImagRealOp : public ElemwiseOp {
  public:
   explicit CImagRealOp(const std::string &op) : ElemwiseOp(op) {}
@@ -194,7 +228,7 @@ class ComplexOp : public ElemwiseOp {
   ~ComplexOp() = default;
 
  protected:
-  void Check(const NodePtrList &inputs, const DAttrs &attrs) override;
+  void Check(const NodePtrList &inputs, const DAttrs &) override;
   std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &) override { return {inputs[0]->shape}; }
   std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &) override { return {TypeId::kNumberTypeComplex64}; }
 };
@@ -205,7 +239,7 @@ class StandardNormalOp : public OpaqueOp {
   ~StandardNormalOp() = default;
 
  protected:
-  std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
+  std::vector<DShape> InferShape(const NodePtrList &, const DAttrs &attrs) override;
   std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &) override { return {TypeId::kNumberTypeFloat32}; }
   DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; }
 };

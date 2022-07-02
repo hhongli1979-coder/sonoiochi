@@ -179,6 +179,7 @@ void Iteration::SetIterationRunning() {
   if (instance_name_.empty()) {
     MS_LOG(WARNING) << "instance name is empty";
     instance_name_ = "instance_" + start_time_.time_str_mill;
+    ps::PSContext::instance()->set_instance_name(instance_name_);
   }
   global_iter_timer_->Start(std::chrono::milliseconds(global_iteration_time_window_));
 }
@@ -273,6 +274,12 @@ bool Iteration::EnableServerInstance(std::string *result) {
 
   // End enabling server instance.
   is_instance_being_updated_ = false;
+  if (server_node_->rank_id() == kLeaderServerRank) {
+    MS_ERROR_IF_NULL_W_RET_VAL(server_recovery_, false);
+    if (!server_recovery_->Save(iteration_num_, instance_state_)) {
+      MS_LOG(WARNING) << "Save recovery data failed.";
+    }
+  }
   return true;
 }
 
@@ -327,6 +334,7 @@ void Iteration::StartNewInstance() {
   }
 
   instance_state_ = InstanceState::kRunning;
+  instance_name_ = ps::PSContext::instance()->instance_name();
   MS_LOG(INFO) << "Process iteration new instance successful.";
 }
 
@@ -844,7 +852,7 @@ bool Iteration::SummarizeIteration() {
   return true;
 }
 
-bool Iteration::UpdateHyperParams(const nlohmann::json &json) {
+bool Iteration::UpdateHyperParams(const nlohmann::json &json) const {
   for (const auto &item : json.items()) {
     std::string key = item.key();
     if (key == "start_fl_job_threshold") {
@@ -883,6 +891,10 @@ bool Iteration::UpdateHyperParams(const nlohmann::json &json) {
       ps::PSContext::instance()->set_global_iteration_time_window(item.value().get<uint64_t>());
       continue;
     }
+    if (key == "instance_name") {
+      ps::PSContext::instance()->set_instance_name(item.value().get<std::string>());
+      continue;
+    }
   }
 
   MS_LOG(INFO) << "start_fl_job_threshold: " << ps::PSContext::instance()->start_fl_job_threshold();
@@ -894,6 +906,7 @@ bool Iteration::UpdateHyperParams(const nlohmann::json &json) {
   MS_LOG(INFO) << "client_batch_size: " << ps::PSContext::instance()->client_batch_size();
   MS_LOG(INFO) << "client_learning_rate: " << ps::PSContext::instance()->client_learning_rate();
   MS_LOG(INFO) << "global_iteration_time_window: " << ps::PSContext::instance()->global_iteration_time_window();
+  MS_LOG(INFO) << "instance_name: " << ps::PSContext::instance()->instance_name();
   return true;
 }
 

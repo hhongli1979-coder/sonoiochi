@@ -26,7 +26,7 @@ namespace {
 constexpr size_t kInputSize = 2;
 constexpr size_t kOutputSize = 1;
 template <typename T>
-class ROIAlignCpuKernelFunc : public CpuKernelFunc {
+class ROIAlignCpuKernelFunc : public DeprecatedCpuKernelFunc {
  public:
   ROIAlignCpuKernelFunc() = default;
   ~ROIAlignCpuKernelFunc() override = default;
@@ -75,12 +75,12 @@ void ROIAlignCpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of 'features' must be 4, but got " << x_shape_size;
   }
 
-  channels_ = SizeToInt(x_shape[CHANNEL]);
-  height_ = SizeToInt(x_shape[HEIGHT]);
-  width_ = SizeToInt(x_shape[WIDTH]);
+  channels_ = LongToInt(x_shape[CHANNEL]);
+  height_ = LongToInt(x_shape[HEIGHT]);
+  width_ = LongToInt(x_shape[WIDTH]);
 
-  roi_rows_ = SizeToInt(rois_shape[0]);
-  roi_cols_ = SizeToInt(rois_shape[1]);
+  roi_rows_ = LongToInt(rois_shape[0]);
+  roi_cols_ = LongToInt(rois_shape[1]);
 
   pooled_height_ = static_cast<int>(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "pooled_height"));
   pooled_width_ = static_cast<int>(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "pooled_width"));
@@ -273,10 +273,10 @@ void ROIAlignCpuKernelFunc<T>::bin_box(int thread_idx, const T *roi_boxes, int r
 }
 
 template <typename T>
-std::shared_ptr<CpuKernelFunc> SpecializeROIAlignFunc() {
+std::shared_ptr<DeprecatedCpuKernelFunc> SpecializeROIAlignFunc() {
   return std::make_shared<ROIAlignCpuKernelFunc<T>>();
 }
-using SpecializeROIAlignFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
+using SpecializeROIAlignFuncCreator = std::function<std::shared_ptr<DeprecatedCpuKernelFunc>()>;
 static std::vector<std::pair<KernelAttr, SpecializeROIAlignFuncCreator>> kernel_attr_list = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
    SpecializeROIAlignFunc<float>},

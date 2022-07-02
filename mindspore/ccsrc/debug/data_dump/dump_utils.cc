@@ -28,6 +28,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
+#include "mindspore/core/utils/file_utils.h"
 
 using mindspore::runtime::DeviceTensorStore;
 
@@ -88,9 +89,7 @@ void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *
   if (trans_flag) {
     *int_shapes = trans::GetRuntimePaddingShape(node, index);
   } else {
-    auto shape = AnfAlgo::GetOutputDeviceShape(node, index);
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(*int_shapes),
-                         [](size_t inner_item) { return SizeToInt(inner_item); });
+    *int_shapes = AnfAlgo::GetOutputDeviceShape(node, index);
   }
 }
 
@@ -126,12 +125,6 @@ void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &ad
     MS_LOG(ERROR) << "DumpMemToFile Failed: flag:" << trans_flag << ", path:" << file_path << ", host_format:" << format
                   << ".!";
   }
-}
-
-uint64_t GetTimeStamp() {
-  auto cur_sys_time = std::chrono::system_clock::now();
-  uint64_t timestamp = std::chrono::duration_cast<std::chrono::microseconds>(cur_sys_time.time_since_epoch()).count();
-  return timestamp;
 }
 
 /*

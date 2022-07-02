@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -69,7 +69,7 @@
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "debug/rdr/graph_recorder.h"
 #endif
-#if ENABLE_CPU && ENABLE_D
+#ifdef WITH_BACKEND
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
@@ -247,7 +247,7 @@ bool TensorNeedSync(const std::shared_ptr<KernelGraph> &kernel_graph, const AnfN
       }
       MS_EXCEPTION_IF_NULL(memcpy_nums);
       (*memcpy_nums)++;
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
       const std::string &param_name = parameter->fullname_with_scope();
       if (ps::ps_cache_instance.IsHashTable(param_name)) {
         return false;
@@ -282,6 +282,7 @@ void AddGraphToManager(const NotNull<KernelGraphPtr> graph, NotNull<FuncGraphMan
     AddGraphToManager(NOT_NULL(child_graph.lock()), manager, memo);
   }
 }
+
 void CheckControlFlowDynamicShape(std::vector<KernelGraphPtr> all_graphs) {
   if (all_graphs.size() <= 1) {
     return;
@@ -338,15 +339,13 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
       continue;
     } else if (input_param->has_dynamic_shape()) {
       auto tensor_shape = tensor->shape();
-      std::vector<size_t> shape_tmp;
-      (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), LongToSize);
-      common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape_tmp},
-                                                  input_node.get());
-      size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(tensor->data_type());
+      common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)},
+                                                  {tensor_shape}, input_node.get());
+      size = abstract::ShapeSize(tensor_shape) * abstract::TypeIdSize(tensor->data_type());
     }
     if (AnfAlgo::OutputAddrExist(input_node, 0) &&
         TensorNeedSync(kernel_graph, input_node, tensor, &device_memcpy_nums)) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
       const std::string &param_name = input_node->fullname_with_scope();
       if (ps::ps_cache_instance.IsHashTable(param_name)) {
         continue;
@@ -459,7 +458,7 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
 
   // adjust kernel
   AdjustKernel(root_graph);
-#if ENABLE_CPU && ENABLE_D
+#ifdef WITH_BACKEND
   InitPsWorker(root_graph);
 #endif
   // assign stream
@@ -538,7 +537,7 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
   single_graph->UpdateExecuteKernelStreamLabel();
   // adjust execution order because  merge child graph and other special operations
   AdjustKernel(graph);
-#if ENABLE_CPU && ENABLE_D
+#ifdef WITH_BACKEND
   InitPsWorker(graph);
 #endif
   // Assign streams for control sink and hccl and so on
@@ -616,7 +615,7 @@ void AscendSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_g
     debugger_->PreExecute(kernel_graph);
   }
 #endif
-#if ENABLE_CPU && ENABLE_D
+#ifdef WITH_BACKEND
   // Initialize parameter server
   InitPSParamAndOptim(kernel_graph, inputs);
   std::string channel_name;
@@ -1000,17 +999,19 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
 }
 
 #ifndef ENABLE_SECURITY
-void DumpInit(uint32_t device_id) {
+void DumpInit(const std::string &device_type, uint32_t device_id) {
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
   json_parser.CopyDumpJsonToDir(device_id);
   json_parser.CopyHcclJsonToDir(device_id);
   json_parser.CopyMSCfgJsonToDir(device_id);
   if (json_parser.async_dump_enabled()) {
-#ifdef ENABLE_D
-    // register callback to adx
-    if (json_parser.FileFormatIsNpy()) {
-      AdxRegDumpProcessCallBack(DumpDataCallBack);
+#if !(defined(ENABLE_TEST) || defined(ENABLE_TESTCASES))
+    if (device_type == kAscendDevice) {
+      // register callback to adx
+      if (json_parser.FileFormatIsNpy()) {
+        AdxRegDumpProcessCallBack(DumpDataCallBack);
+      }
     }
 #endif
     if (AdxDataDumpServerInit() != 0) {
@@ -1035,7 +1036,8 @@ void AscendSession::InitRuntimeResource() {
     rank_id_ = GetRankId();
   }
 #ifndef ENABLE_SECURITY
-  DumpInit(rank_id_);
+  auto device_type = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  DumpInit(device_type, rank_id_);
 #endif
   MS_LOG(INFO) << "Status record: end init runtime resource.";
 }
@@ -1660,7 +1662,7 @@ void AscendSession::SyncStream() const {
 }
 
 std::shared_ptr<device::Bucket> AscendSession::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) {
-  auto bucket = std::make_shared<device::ascend::AscendBucket>(bucket_id, bucket_size);
+  auto bucket = std::make_shared<device::ascend::AscendBucket>(bucket_id, bucket_size, device_id_);
 
   auto kernel_runtime = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(kernel_runtime);
@@ -1765,9 +1767,7 @@ void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
 
         if (common::AnfAlgo::IsDynamicShape(node)) {
           const auto &updated_shape = common::AnfAlgo::GetOutputInferShape(node, output_index);
-          ShapeVector int_shape;
-          (void)std::transform(updated_shape.begin(), updated_shape.end(), std::back_inserter(int_shape), SizeToInt);
-          (void)tensor->set_shape(int_shape);
+          (void)tensor->set_shape(updated_shape);
         }
       }
       if (tensor->NeedSyncDeviceToHostImmediately()) {

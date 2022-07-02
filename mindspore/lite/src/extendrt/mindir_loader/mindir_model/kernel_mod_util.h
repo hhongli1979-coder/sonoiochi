@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_
-#define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_
 
 #include <vector>
 #include <memory>
@@ -30,8 +30,8 @@ class KernelModUtil {
  public:
   static std::shared_ptr<mindspore::kernel::InnerKernel> GetInnerKernel(
     const std::vector<mindspore::lite::Tensor *> &in_tensors, const std::vector<mindspore::lite::Tensor *> &out_tensors,
-    const mindspore::lite::Model::Node *node, lite::Context *context);
+    const mindspore::lite::LiteGraph::Node *node, lite::Context *context);
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_

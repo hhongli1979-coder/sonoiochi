@@ -7,8 +7,8 @@ For building predefined building blocks or computational units in neural network
 
 Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.nn` operators in MindSpore, please refer to the link `<https://gitee.com/mindspore/docs/blob/master/resource/api_updates/nn_api_updates.md>`_.
 
-Basic Building Block
---------------------
+Basic Block
+-----------
 
 .. msplatformautosummary::
     :toctree: nn
@@ -31,8 +31,8 @@ Container
     mindspore.nn.CellList
     mindspore.nn.SequentialCell
 
-Encapsulation Layer
--------------------
+Wrapper Layer
+-------------
 
 .. msplatformautosummary::
     :toctree: nn
@@ -84,7 +84,7 @@ Recurrent Neural Network Layer
     mindspore.nn.GRUCell
     mindspore.nn.LSTM
     mindspore.nn.LSTMCell
-    
+
 Embedding Layer
 ---------------
 
@@ -120,11 +120,16 @@ Nonlinear Activation Function Layer
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
+    mindspore.nn.RReLU
+    mindspore.nn.SiLU
     mindspore.nn.Sigmoid
+    mindspore.nn.Softmin
     mindspore.nn.Softmax
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
-    
+    mindspore.nn.Tanhshrink
+    mindspore.nn.Threshold
+
 Linear Layer
 ------------
 
@@ -134,6 +139,7 @@ Linear Layer
     :template: classtemplate.rst
 
     mindspore.nn.Dense
+    mindspore.nn.BiDense
 
 Dropout Layer
 -------------
@@ -158,7 +164,9 @@ Normalization Layer
     mindspore.nn.BatchNorm3d
     mindspore.nn.GlobalBatchNorm
     mindspore.nn.GroupNorm
+    mindspore.nn.InstanceNorm1d
     mindspore.nn.InstanceNorm2d
+    mindspore.nn.InstanceNorm3d
     mindspore.nn.LayerNorm
     mindspore.nn.SyncBatchNorm
 
@@ -170,12 +178,15 @@ Pooling Layer
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.AdaptiveAvgPool1d
+    mindspore.nn.AdaptiveMaxPool1d
+    mindspore.nn.AdaptiveMaxPool2d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d
     mindspore.nn.MaxPool2d
 
-Filling Layer
+Padding Layer
 -------------
 
 .. msplatformautosummary::
@@ -187,6 +198,8 @@ Filling Layer
     mindspore.nn.ConstantPad1d
     mindspore.nn.ConstantPad2d
     mindspore.nn.ConstantPad3d
+    mindspore.nn.ReflectionPad1d
+    mindspore.nn.ReflectionPad2d
     mindspore.nn.ZeroPad2d
 
 Loss Function
@@ -200,12 +213,14 @@ Loss Function
     mindspore.nn.BCELoss
     mindspore.nn.BCEWithLogitsLoss
     mindspore.nn.CosineEmbeddingLoss
+    mindspore.nn.CrossEntropyLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
     mindspore.nn.HuberLoss
     mindspore.nn.L1Loss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
+    mindspore.nn.NLLLoss
     mindspore.nn.RMSELoss
     mindspore.nn.SampledSoftmaxLoss
     mindspore.nn.SmoothL1Loss
@@ -220,8 +235,10 @@ Optimizer
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.Adadelta
     mindspore.nn.Adagrad
     mindspore.nn.Adam
+    mindspore.nn.AdaMax
     mindspore.nn.AdamOffload
     mindspore.nn.AdamWeightDecay
     mindspore.nn.AdaSumByDeltaWeightWrapCell
@@ -287,12 +304,12 @@ as input to get the current learning rate.
 .. code-block::
 
     import mindspore.nn as nn
-    
+
     min_lr = 0.01
     max_lr = 0.1
     decay_steps = 4
     cosine_decay_lr = nn.CosineDecayLR(min_lr, max_lr, decay_steps)
-    
+
     net = Net()
     optim = nn.Momentum(net.trainable_params(), learning_rate=cosine_decay_lr, momentum=0.9)
 
@@ -317,18 +334,18 @@ During the training process, the optimizer takes result[current step] as current
 .. code-block::
 
     import mindspore.nn as nn
-    
+
     min_lr = 0.01
     max_lr = 0.1
     total_step = 6
     step_per_epoch = 1
     decay_epoch = 4
-    
+
     lr= nn.cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch)
-    
+
     net = Net()
     optim = nn.Momentum(net.trainable_params(), learning_rate=lr, momentum=0.9)
-    
+
 .. msplatformautosummary::
     :toctree: nn
     :nosignatures:

@@ -184,7 +184,7 @@ void AscendDeviceAddress::BindDevice() const {
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
     auto ascend_device_context = dynamic_cast<AscendDeviceContext *>(device_context);
     MS_EXCEPTION_IF_NULL(ascend_device_context);
-    ascend_device_context->BindDeviceToCurrentThread();
+    ascend_device_context->device_res_manager_->BindDeviceToCurrentThread();
   } else {
     MS_LOG(WARNING) << "device name is null.";
   }
@@ -283,7 +283,7 @@ ShapeVector AscendDeviceAddress::GetDeviceShape(ShapeVector *host_shape) const {
   return device_shape;
 }
 
-std::shared_ptr<LaunchKernel> AscendDeviceAddress::CreateLaunchTransData(const std::vector<size_t> &host_shape,
+std::shared_ptr<LaunchKernel> AscendDeviceAddress::CreateLaunchTransData(const ShapeVector &host_shape,
                                                                          const std::string &ori_format,
                                                                          const std::string &dst_format) const {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
@@ -300,8 +300,8 @@ std::shared_ptr<LaunchKernel> AscendDeviceAddress::CreateLaunchTransData(const s
   return launch_trans_data;
 }
 
-bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const std::vector<size_t> &host_shape,
-                                                                           size_t size, mindspore::TypeId type,
+bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const ShapeVector &host_shape, size_t size,
+                                                                           mindspore::TypeId type,
                                                                            void *host_ptr) const {
   bool sync_ok = true;
   const std::string dst_format = kOpFormat_NCHW;
@@ -325,7 +325,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
     auto host = std::vector<uint8_t>(size);
     SyncMemory(host.data(), output_addr_vec[0], size, ACL_MEMCPY_DEVICE_TO_HOST);
     auto shape_size = abstract::ShapeSize(host_shape);
-    const trans::TypeIdArgs type_args{host.data(), SizeToLong(shape_size), type_id_, type, size};
+    const trans::TypeIdArgs type_args{host.data(), shape_size, type_id_, type, size};
     sync_ok = trans::TransDataType(type_args, host_ptr);
     if (!sync_ok) {
       MS_LOG(ERROR) << "Trans data type failed.";
@@ -353,9 +353,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
       type_id_name_map.find(type_id_) != type_id_name_map.end()) {
     std::pair<std::string, std::string> type_format = std::make_pair(type_id_name_map.at(type_id_), format_);
     if (use_trans_data.find(type_format) != use_trans_data.end()) {
-      std::vector<size_t> st_shape;
-      (void)std::transform(host_shape.begin(), host_shape.end(), std::back_inserter(st_shape), LongToSize);
-      sync_ok = SyncDeviceToHostAndConvertFormatBasedOnTransData(st_shape, size, type, host_ptr);
+      sync_ok = SyncDeviceToHostAndConvertFormatBasedOnTransData(host_shape, size, type, host_ptr);
       return sync_ok;
     }
   }
@@ -467,9 +465,10 @@ bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync 
   BindDevice();
   auto host_shape = src_device_address->host_shape();
   if (host_shape.empty()) {
-    MS_LOG(ERROR) << "host shape is empty, please check whether the host shape of source device address"
-                  << src_device_address << " is set.";
-    return false;
+    MS_LOG(WARNING) << "Host shape of source device address is empty, emplace back shape [1],  device address size: "
+                    << src_device_address->GetSize()
+                    << ", device address type: " << TypeIdLabel(src_device_address->type_id());
+    host_shape.emplace_back(1);
   }
   auto host_tensor = std::make_shared<tensor::Tensor>(src_device_address->type_id(), host_shape);
   auto host_tensor_size = LongToSize(host_tensor->data().nbytes());
@@ -523,6 +522,34 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector &shape, size_t s
     sync_ok = false;
   }
   return sync_ok;
+}
+
+bool AscendDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
+                                            void *stream) const {
+  MS_ERROR_IF_NULL(host_ptr);
+  MS_ERROR_IF_NULL(ptr_);
+  MS_ERROR_IF_NULL(stream);
+
+  auto ret = aclrtMemcpyAsync(ptr_, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to device failed, the error num[" << ret << "]";
+    return false;
+  }
+  return true;
+}
+
+bool AscendDeviceAddress::AsyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr,
+                                            void *stream) const {
+  MS_ERROR_IF_NULL(host_ptr);
+  MS_ERROR_IF_NULL(ptr_);
+  MS_ERROR_IF_NULL(stream);
+
+  auto ret = aclrtMemcpyAsync(host_ptr, size, ptr_, size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call aclrtMemcpyAsync device to host failed, the error num[" << ret << "]";
+    return false;
+  }
+  return true;
 }
 
 bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size,

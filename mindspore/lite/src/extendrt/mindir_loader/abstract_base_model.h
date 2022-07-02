@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_BASE_MODEL_H_
-#define MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_BASE_MODEL_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_ABSTRACT_BASE_MODEL_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_ABSTRACT_BASE_MODEL_H_
 
 #include <string>
 #include <vector>
@@ -25,6 +25,7 @@
 #include "src/runtime/kernel_exec.h"
 
 using Model = mindspore::lite::Model;
+using LiteGraph = mindspore::lite::LiteGraph;
 
 namespace mindspore::infer {
 class AbstractBaseModel : public Model {
@@ -35,9 +36,9 @@ class AbstractBaseModel : public Model {
   virtual std::string GetModelPath() const = 0;
   virtual mindspore::kernel::KernelExec *FindBackendKernel(const std::vector<mindspore::lite::Tensor *> &in_tensors,
                                                            const std::vector<mindspore::lite::Tensor *> &out_tensors,
-                                                           const Model::Node *node, lite::Context *context,
+                                                           const LiteGraph::Node *node, lite::Context *context,
                                                            TypeId prefer_data_type) = 0;
 };
 }  // namespace mindspore::infer
 
-#endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_BASE_MODEL_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_ABSTRACT_BASE_MODEL_H_

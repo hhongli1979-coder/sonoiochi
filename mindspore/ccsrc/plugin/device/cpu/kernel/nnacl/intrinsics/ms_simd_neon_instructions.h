@@ -22,8 +22,11 @@
 #include <arm_neon.h>
 
 #define MS_F32X4_GETI(src, i) src[i]
+#define MS128_F32_GETI(src, i) src[i]
 #define MS_FLOAT32X4 float32x4_t
+#define MS_FLOAT128_F32 float32x4_t
 #define MS_INT32X4 int32x4_t
+#define MS_INT128_EPI32 int32x4_t
 #define MS_UINT32X4 uint32x4_t
 #define MS_MASK128_TYPE MS_UINT32X4
 #define MS_LDQ_F32 vld1q_f32
@@ -37,6 +40,7 @@
 #define MS_MOVQ_F32 vmovq_n_f32
 #define MS_MOV128_F32 vmovq_n_f32
 #define MS_MOVQ_EPI32 vmovq_n_s32
+#define MS_MOV128_VAL0_F32 vmovq_n_f32(0.0f)
 #define MS_MOV128_EPI32 vmovq_n_s32
 #define MS_SUBQ_F32 vsubq_f32
 #define MS_SUB128_F32 vsubq_f32
@@ -83,6 +87,7 @@ static inline float32x4_t vrecp(float32x4_t v) {
 #define MS_CMPGTQ_F32(src1, src2) vcgtq_f32(src1, src2)
 #define MS_CMPGTQ_EPI32(src1, src2) vcgtq_s32(src1, src2)
 #define MS_CMPLE128_F32(src1, src2) vcleq_f32(src1, src2)
+#define MS_CMPLT128_F32(src1, src2) vcltq_f32(src1, src2)
 #define MS_CMPGT128_F32(src1, src2) vcgtq_f32(src1, src2)
 #define MS_CMPGT128_EPI32(src1, src2) vcgtq_s32(src1, src2)
 // Note: Compared with X86, the vbslq_f32 parameters are the opposite with _mm_blendv_f32
@@ -91,6 +96,7 @@ static inline float32x4_t vrecp(float32x4_t v) {
 #define MS_BLEND128_F32(src1, src2, src3) vbslq_f32(src3, src2, src1)
 #define MS_BLEND128_EPI32(src1, src2, src3) vbslq_s32(src3, src2, src1)
 #define MS_CAST_F32_S32(src) vreinterpretq_f32_s32(src)
+#define MS_AND128_MASK(src1, src2) vandq_u32(src1, src2)
 
 #ifdef ENABLE_ARM64
 #define MS_GET_MAX128_F32 vmaxvq_f32
@@ -124,6 +130,24 @@ static inline int32x4_t MS_DIV128_EPI32(int32x4_t src1, int32x4_t src2) {
 
 #define MS128_INT32_TO_FLOAT32(src) vcvtq_f32_s32(src)
 #define MS128_FLOAT32_TO_INT32(src) vcvtq_s32_f32(src)
+
+static inline MS_FLOAT32X4 MS_POW128_F32(MS_FLOAT32X4 src1, MS_FLOAT32X4 src2) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = powf(MS_F32X4_GETI(src1, 0), MS_F32X4_GETI(src2, 0));
+  MS_F32X4_GETI(dst, 1) = powf(MS_F32X4_GETI(src1, 1), MS_F32X4_GETI(src2, 1));
+  MS_F32X4_GETI(dst, 2) = powf(MS_F32X4_GETI(src1, 2), MS_F32X4_GETI(src2, 2));
+  MS_F32X4_GETI(dst, 3) = powf(MS_F32X4_GETI(src1, 3), MS_F32X4_GETI(src2, 3));
+  return dst;
+}
+
+static inline MS_FLOAT32X4 MS_ABS128_F32(MS_FLOAT32X4 src) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = fabsf(MS_F32X4_GETI(src, 0));
+  MS_F32X4_GETI(dst, 1) = fabsf(MS_F32X4_GETI(src, 1));
+  MS_F32X4_GETI(dst, 2) = fabsf(MS_F32X4_GETI(src, 2));
+  MS_F32X4_GETI(dst, 3) = fabsf(MS_F32X4_GETI(src, 3));
+  return dst;
+}
 
 static inline MS_FLOAT32X4 MS_SQRTFX4_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;
@@ -221,6 +245,8 @@ static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
   res = MS_BLENDQ_F32(res, neg, down_mask);
   return res;
 }
+
+#define MS_TANH128_F32 MS_TANHX4_F32
 
 static inline MS_FLOAT32X4 MS_ERFX4_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;

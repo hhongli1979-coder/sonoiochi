@@ -43,6 +43,7 @@ constexpr auto kSharedName = "shared_name";
 constexpr auto kShapes = "shapes";
 constexpr auto kTypes = "types";
 constexpr auto kQueueName = "queue_name";
+constexpr auto kNameRangeV2 = "RangeV2";
 constexpr auto kSeed = "seed";
 constexpr auto kSeed0 = "Seed0";
 constexpr auto kSeed1 = "Seed1";
@@ -50,14 +51,20 @@ constexpr auto kSeed2 = "seed2";
 constexpr auto kTopK = "TopK";
 constexpr auto kTopKV2 = "TopKV2";
 constexpr auto kStack = "Stack";
+constexpr auto kUnstack = "Unstack";
 constexpr auto kStackInit = "StackInit";
 constexpr auto kStackPush = "StackPush";
 constexpr auto kStackPop = "StackPop";
 constexpr auto kStackDestroy = "StackDestroy";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kGatherD = "GatherD";
+constexpr auto kGather = "Gather";
+constexpr auto kHistogram = "Histogram";
 constexpr auto kIdentity = "Identity";
+constexpr auto kIdentityN = "IdentityN";
 constexpr auto kRandomChoiceWithMask = "RandomChoiceWithMask";
+constexpr auto kResizeNearestNeighborV2 = "ResizeNearestNeighborV2";
+constexpr auto kResizeNearestNeighborV2Grad = "ResizeNearestNeighborV2Grad";
 constexpr auto kUpdateCache = "UpdateCache";
 constexpr auto kCacheSwapTable = "CacheSwapTable";
 constexpr auto kSubAndFilter = "SubAndFilter";
@@ -72,21 +79,29 @@ constexpr auto kDynamicStitch = "DynamicStitch";
 constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
-constexpr auto kScatterElements = "ScatterElements";
+constexpr auto kTensorScatterElements = "TensorScatterElements";
+constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
+constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
+constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
+constexpr auto kReLUV3 = "ReLUV3";
+constexpr auto kNonZero = "NonZero";
 constexpr auto kMaxPoolV1 = "MaxPoolV1";
 constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
+constexpr auto kAvgPoolV1 = "AvgPoolV1";
+constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
                                           kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
                                           kDenseToSparseSetOperation};
+                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kTensorScatterElements};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
@@ -97,12 +112,26 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kPriorityReplayBufferCreate,
                                               kPriorityReplayBufferPush,
                                               kPriorityReplayBufferSample,
-                                              kPriorityReplayBufferUpdate};
+                                              kPriorityReplayBufferUpdate,
+                                              kPriorityReplayBufferDestroy};
 const std::set<std::string> kDynamicInputOps{
   kPrint,           kPack,           kMeshgrid,      kStackInitOpName,          kStackDestroyOpName,
-  kStackPushOpName, kStackPopOpName, kDynamicStitch, kPriorityReplayBufferPush, kPriorityReplayBufferSample};
-const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{{kMaxPoolV1, "MaxPool"},
-                                                                 {kMaxPoolGradV1, "MaxPoolGrad"}};
+  kStackPushOpName, kStackPopOpName, kDynamicStitch, kPriorityReplayBufferPush, kPriorityReplayBufferSample,
+  kIdentityN};
+const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
+  {kHistogram, "HistogramD"},
+  {kMaxPoolV1, "MaxPool"},
+  {kMaxPoolGradV1, "MaxPoolGrad"},
+  {kNameRangeV2, "Range"},
+  {kReLUV3, "Relu"},
+  {kStack, "Pack"},
+  {kUnstack, "Unpack"},
+  {kGather, "GatherV2"},
+  {kSampleDistortedBoundingBoxV2, "SampleDistortedBoundingBoxExt2"},
+  {kAvgPoolV1, "AvgPool"},
+  {kNonZero, "Where"},
+  {kAvgPoolGradV1, "AvgPoolGrad"},
+  {kTensorScatterElements, "ScatterElements"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

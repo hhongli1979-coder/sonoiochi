@@ -16,6 +16,8 @@
 
 """Define the grad rules of neural network related operations."""
 from mindspore import Tensor
+from mindspore.ops.operations.nn_ops import GridSampler2D
+from mindspore.ops.operations.nn_ops import GridSampler3D
 from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
 from .._grad.grad_base import bprop_getters
@@ -31,8 +33,14 @@ from ..operations._grad_ops import FractionalAvgPoolGrad
 from ..operations.nn_ops import NthElement
 from ..operations.nn_ops import PSROIPooling
 from ..operations._grad_ops import PSROIPoolingGrad
+from ..operations.nn_ops import AvgPoolV1
+from ..operations._grad_ops import AvgPoolGradV1
 from ..operations.nn_ops import MaxPoolV1
 from ..operations._grad_ops import MaxPoolGradV1
+from ..operations.nn_ops import ReLUV3
+from ..operations._grad_ops import ReluGrad
+from ..operations.image_ops import ResizeLinear1D
+from ..operations.nn_ops import MaxPool3DWithArgmax
 
 
 @bprop_getters.register(P.CTCLossV2)
@@ -100,7 +108,7 @@ def get_bprop_celu(self):
     return bprop
 
 
-@bprop_getters.register(P.GridSampler3D)
+@bprop_getters.register(GridSampler3D)
 def get_bprop_grid_sampler_3d(self):
     """Grad definition for `GridSampler3D` operation."""
     grad = G.GridSampler3DGrad(self.interpolation_mode, self.padding_mode, self.align_corners)
@@ -108,6 +116,18 @@ def get_bprop_grid_sampler_3d(self):
     def bprop(input_x, grid, out, dout):
         dx, dgrid = grad(dout, input_x, grid)
         return dx, dgrid
+    return bprop
+
+
+@bprop_getters.register(ReLUV3)
+def get_bprop_relu(self):
+    """Grad definition for `ReLUV3` operation."""
+    input_grad = ReluGrad()
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, out)
+        return (dx,)
+
     return bprop
 
 
@@ -185,6 +205,25 @@ def get_bprop_p_s_r_o_i_pooling(self):
     return bprop
 
 
+@bprop_getters.register(AvgPoolV1)
+def get_bprop_avg_pool_v1_grad(self):
+    """Grad definition for `AvgPoolV1` operation."""
+    avgpool_grad_v1 = AvgPoolGradV1(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.format)
+    to_arr = P.TupleToArray()
+    get_shape = P.Shape()
+
+    def bprop(x, out, dout):
+        orig_input_shape = to_arr(get_shape(x))
+        dx = avgpool_grad_v1(orig_input_shape, dout)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(MaxPoolV1)
 def get_bprop_max_pool_v1_grad(self):
     """Grad definition for `MaxPoolV1` operation."""
@@ -196,6 +235,47 @@ def get_bprop_max_pool_v1_grad(self):
 
     def bprop(x, out, dout):
         dx = maxpool_grad_v1(x, out, dout)
+        return (dx,)
+    return bprop
+
+
+@bprop_getters.register(GridSampler2D)
+def get_bprop_grid_sampler_2d(self):
+    """Grad definition for `GridSampler2D` operation."""
+    grad = G.GridSampler2DGrad(self.interpolation_mode, self.padding_mode, self.align_corners)
+
+    def bprop(input_x, grid, out, dout):
+        dx, dgrid = grad(dout, input_x, grid)
+        return dx, dgrid
+
+    return bprop
+
+
+@bprop_getters.register(ResizeLinear1D)
+def get_bprop_resize_bilinear(self):
+    """Grad definition for `ResizeLinear1D` operation."""
+    resize_grad = G.ResizeLinear1DGrad(self.coordinate_transformation_mode)
+
+    def bprop(input_x, size, out, dout):
+        dx = resize_grad(dout, input_x)
+        return (dx, zeros_like(size))
+
+    return bprop
+
+
+@bprop_getters.register(MaxPool3DWithArgmax)
+def get_bprop_maxpool3dwithargmax(self):
+    """Grad definition for `MaxPool3DWithArgmax` operation."""
+    maxpool3dwithargmax_grad = G.MaxPool3DGradWithArgmax(
+        ksize=self.ksize,
+        strides=self.strides,
+        pads=self.pads,
+        dilation=self.dilation,
+        ceil_mode=self.ceil_mode,
+        data_format=self.data_format)
+
+    def bprop(x, out, dout):
+        dx = maxpool3dwithargmax_grad(x, dout[0], out[1])
         return (dx,)
 
     return bprop

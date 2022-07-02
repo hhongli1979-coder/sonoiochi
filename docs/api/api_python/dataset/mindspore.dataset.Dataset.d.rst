@@ -1,7 +1,3 @@
-.. py:method:: close_pool()
-
-    关闭数据集对象中的多进程池。如果您熟悉多进程库，可以将此视为进程池对象的析构函数。
-
 .. py:method:: concat(datasets)
 
     对传入的多个数据集对象进行拼接操作，也可以使用"+"运算符来进行数据集进行拼接。
@@ -177,7 +173,7 @@
     - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/dataset/cache.html>`_ 。默认值：None，不使用缓存。
     - **callbacks** (DSCallback, list[DSCallback], 可选) - 要调用的Dataset回调函数列表。默认值：None。
     - **max_rowsize** (int, 可选) - 指定在多进程之间复制数据时，共享内存分配的最大空间，仅当 `python_multiprocessing` 为True时，该选项有效。默认值：16，单位为MB。
-    - **offload** (bool, 可选) - 是否进行异构硬件加速，详情请阅读 `数据准备异构加速 <https://www.mindspore.cn/docs/zh-CN/master/design/dataset_offload.html>`_ 。默认值：None。
+    - **offload** (bool, 可选) - 是否进行异构硬件加速，详情请阅读 `数据准备异构加速 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/dataset/dataset_offload.html>`_ 。默认值：None。
 
     .. note::
         - `operations` 参数主要接收 `mindspore.dataset` 模块中c_transforms、py_transforms算子，以及用户定义的Python函数(PyFuncs)。
@@ -187,10 +183,6 @@
 
     MapDataset，map操作后的数据集。
 
-.. py:method:: notify_watchdog()
-
-    关闭数据集对象中的watchdog线程。当前GeneratorDataset/map/batch开启多进程时会各自拉起一个watchdog线程来监控多进程的状态，对于get_dataset_size/output_shapes/output_types/get_col_names/num_classes这些接口，其内部默认调用了notify_watchdog。
-
 .. py:method:: num_classes()
 
     获取数据集对象中所有样本的类别数目。
@@ -199,9 +191,14 @@
 
     int，类别的数目。
 
-.. py:method:: output_shapes()
+.. py:method:: output_shapes(estimate=False)
 
     获取数据集对象中每列数据的shape。
+
+    **参数：**
+
+    - **estimate** (bool) - 如果 `estimate` 为 False，将返回数据集第一条数据的shape。
+      否则将遍历整个数据集以获取数据集的真实shape信息，其中动态变化的维度将被标记为-1（可用于动态shape数据集场景），默认值：False。
 
     **返回：**
 
@@ -262,7 +259,7 @@
 
 .. py:method:: save(file_name, num_files=1, file_type='mindrecord')
 
-    将数据处理管道中正处理的数据保存为通用的数据集格式。支持的数据集格式：'mindrecord'。
+    将数据处理管道中正处理的数据保存为通用的数据集格式。支持的数据集格式：'mindrecord'，然后可以使用'MindDataset'类来读取保存的'mindrecord'文件。
 
     将数据保存为'mindrecord'格式时存在隐式类型转换。转换表展示如何执行类型转换。
 

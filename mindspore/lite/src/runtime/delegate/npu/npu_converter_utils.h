@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_CONVERTER_UITLS_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_CONVERTER_UITLS_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_CONVERTER_UTILS_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_CONVERTER_UTILS_H_
 #include <string>
 #include <memory>
 #include <vector>
-#ifdef ENABLE_ARM64
+#ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
 #include "schema/ops_generated.h"
@@ -69,7 +69,7 @@ enum NPU_PAD_MODE {
   PAD_SAME = 6,
 };
 
-#ifdef ENABLE_ARM64
+#ifdef ENABLE_ARM
 void Float32ToFloat16(const float *__restrict input, float16_t *__restrict output, int number);
 
 void Float16ToFloat32(const float16_t *__restrict input, float *__restrict output, int number);
@@ -119,4 +119,4 @@ hiai::op::Const *GetNPUConst(const uint8_t *const_data, const std::vector<int64_
   return const_op;
 }
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_CONVERTER_UITLS_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_NPU_CONVERTER_UTILS_H_

@@ -27,6 +27,7 @@
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "utils/parallel_node_check.h"
 
@@ -316,6 +317,18 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
   }
 }
 
+bool SliceSort(const CNodePtr &cnode1, const CNodePtr &cnode2) {
+  if (IsPrimitiveCNode(cnode1, prim::kPrimStridedSlice) && IsPrimitiveCNode(cnode2, prim::kPrimStridedSlice)) {
+    auto slice_index1 = GetValue<int64_t>(cnode1->GetPrimalAttr(SLICE_INDEX));
+    auto slice_index2 = GetValue<int64_t>(cnode2->GetPrimalAttr(SLICE_INDEX));
+    return slice_index1 < slice_index2;
+  }
+  if (IsPrimitiveCNode(cnode1, prim::kPrimStridedSlice)) {
+    return false;
+  }
+  return true;
+}
+
 bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
   MS_EXCEPTION_IF_NULL(node1);
   MS_EXCEPTION_IF_NULL(node2);
@@ -330,6 +343,9 @@ bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
   auto micro1_value = GetValue<int64_t>(micro1);
   auto micro2_value = GetValue<int64_t>(micro2);
   if (micro1_value == micro2_value) {
+    if (IsPrimitiveCNode(node1, prim::kPrimStridedSlice) || IsPrimitiveCNode(node2, prim::kPrimStridedSlice)) {
+      return SliceSort(cnode1, cnode2);
+    }
     auto prim1 = GetCNodePrimitive(cnode1);
     auto prim2 = GetCNodePrimitive(cnode2);
     MS_EXCEPTION_IF_NULL(prim1);
@@ -439,12 +455,6 @@ void ReorderForParams(const std::vector<AnfNodePtr> &backward_params, const std:
     InsertDepend(prior_node, post_node, manager, root);
   }
   if (!backward_params.empty()) {
-    if (!allreduce_params.empty()) {
-      for (auto &node : allreduce_params) {
-        auto post_node1 = backward_params_pair.first[0];
-        InsertDepend(node, post_node1, manager, root);
-      }
-    }
     auto prior_node2 = backward_end.back();
     auto post_node2 = backward_params[0];
     InsertDepend(prior_node2, post_node2, manager, root);
@@ -505,7 +515,7 @@ void BroadCastMicroBatch(const CNodePtr &node, NodeUsersMap *node_users_map, con
   }
   for (auto &node_pair : node_users) {
     auto user_node = node_pair.first->cast<CNodePtr>();
-    if (user_node->HasPrimalAttr(MICRO)) {
+    if (user_node->HasPrimalAttr(MICRO) || IsPrimitiveCNode(user_node, prim::kPrimUpdateState)) {
       continue;
     }
     user_node->AddPrimalAttr(MICRO, value);
@@ -670,8 +680,9 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
                    std::vector<AnfNodePtr> *forward_params, std::vector<AnfNodePtr> *backward_params,
                    std::vector<AnfNodePtr> *allreduce_params, const FuncGraphPtr &root) {
   std::list<ValuePtr> name_list = {};
-  auto stage_id = g_device_manager->stage_id();
-  for (auto &node : root->nodes()) {
+  int64_t slice_index = 0;
+  auto all_nodes = DeepScopedGraphSearch(root->get_return());
+  for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
       continue;
     }
@@ -703,8 +714,9 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       }
     } else {
       if (cnode->HasPrimalAttr(PIPELINE_BEGIN)) {
-        if (stage_id != 0 && IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
-          continue;
+        if (IsPrimitiveCNode(cnode, prim::kPrimStridedSlice)) {
+          cnode->AddPrimalAttr(SLICE_INDEX, MakeValue(slice_index));
+          slice_index += 1;
         }
         forward_start->push_back(node);
       }
@@ -758,10 +770,14 @@ void Reorder(const FuncGraphPtr &root) {
                 &allreduce_params, root);
   int64_t micro_max = 0;
   if (root->has_flag(kTraining)) {
-    auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
-    auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
-    MS_EXCEPTION_IF_NULL(micro_size);
-    micro_max = GetValue<int64_t>(micro_size);
+    if (forward_end.empty()) {
+      MS_LOG(EXCEPTION) << "can not find the end node of pipeline, you are advised to use 'PipelineCell' to fix it.";
+    } else {
+      auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
+      auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
+      MS_EXCEPTION_IF_NULL(micro_size);
+      micro_max = GetValue<int64_t>(micro_size);
+    }
   }
   auto backward_start_pair = Deduplicate(backward_start, root, micro_max);
   auto backward_end_pair = Deduplicate(backward_end, root, micro_max);

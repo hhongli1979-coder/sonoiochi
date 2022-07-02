@@ -39,11 +39,6 @@ class ParallelInfo {
   ParallelInfo() = default;
   ParallelInfo(const AnfNodePtrList &nodes, const std::vector<DimInfoPtr> &dims, const FusionInfoPtr &fusion_info)
       : nodes_(nodes), dims_(dims), fusion_info_(fusion_info) {}
-  ParallelInfo(const ParallelInfo &obj) {
-    nodes_ = obj.nodes_;
-    dims_ = obj.dims_;
-    fusion_info_ = obj.fusion_info_;
-  }
   ~ParallelInfo() = default;
 
   size_t GetSize() const {
@@ -67,7 +62,6 @@ class ParallelConfig {
  public:
   ParallelConfig() = default;
   explicit ParallelConfig(size_t max_n) : max_num_for_fuse_(max_n) {}
-  explicit ParallelConfig(const ParallelConfig &obj) { max_num_for_fuse_ = obj.max_num_for_fuse_; }
   ~ParallelConfig() = default;
   size_t max_num_for_fuse() const { return max_num_for_fuse_; }
 
@@ -94,7 +88,7 @@ class ParallelOpFusion : public opt::Pass {
   std::tuple<AnfNodePtrList, std::vector<int>> GetAvaliableNodesByOffset(int start, const std::vector<size_t> &offsets,
                                                                          const std::vector<bool> &used,
                                                                          const AnfNodePtrList &nodes,
-                                                                         const std::set<int> &excludes);
+                                                                         const std::set<int> &excludes) const;
 
   std::tuple<std::vector<bool>, std::vector<ParallelInfo>> DoSearchInSortedCandidates(
     size_t origin_size, const AnfNodePtrList &candidates, std::map<AnfNodePtr, int> *origin_indices,

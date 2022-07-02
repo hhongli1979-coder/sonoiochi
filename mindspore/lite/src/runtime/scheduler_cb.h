@@ -14,21 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_SCHEDELER_CB_H_
-#define MINDSPORE_LITE_SRC_SCHEDELER_CB_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_SCHEDULER_CB_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_SCHEDULER_CB_H_
 
 #include <functional>
 #include "include/model.h"
 
 namespace mindspore::lite {
-using SchedCallBack = std::function<bool(const Model::Node *node)>;
+using SchedCallBack = std::function<bool(const LiteGraph::Node *node)>;
 
 class SchedulerCb {
  public:
   explicit SchedulerCb(SchedCallBack fp16_cb) : fp16_cb_(fp16_cb) {}
 
   ~SchedulerCb() = default;
-  bool SchedFp16Kernel(const Model::Node *node) {
+  bool SchedFp16Kernel(const LiteGraph::Node *node) {
     if (fp16_cb_) {
       return fp16_cb_(node);
     }
@@ -40,4 +40,4 @@ class SchedulerCb {
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_LITE_SRC_SCHEDELER_CB_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_SCHEDULER_CB_H_

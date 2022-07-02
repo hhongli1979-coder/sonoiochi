@@ -21,6 +21,8 @@
 #include <string>
 #include <memory>
 #include <algorithm>
+#include <unordered_set>
+#include <queue>
 
 #include "pybind11/pybind11.h"
 #include "pipeline/jit/parse/resolve.h"
@@ -72,11 +74,19 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " write var `" << var_name << "` with node "
                 << node->DebugString();
-
+  constexpr auto kRecursiveLevel = 2;
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
   static const auto use_fallback = (parser_.support_fallback() != "0");
-
+  // a[::][::] = b will be translated to c = a[::] c[::] = b and the c is a no named variable.
+  if (var_name.empty()) {
+    MS_LOG(DEBUG) << "The node is " << node->DebugString(kRecursiveLevel)
+                  << "added in the isolated list.\nBlock: " << this << "/"
+                  << (func_graph_ ? func_graph_->ToString() : "FG(Null)")
+                  << ", Line: " << trace::GetDebugInfo(node->debug_info(), "", kSourceLineTipDiscard);
+    AddIsolatedNode(node);
+    return;
+  }
   auto [iter, is_new_name] = assigned_vars_.emplace(var_name, std::make_pair(node, false));
   if (!is_new_name) {
     // If a cnode variable with same name already existed but not used,
@@ -90,9 +100,10 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     auto is_isolated = CanBeIsolatedNode(var_name, hidden_node);
     if (!is_used && is_isolated) {
       MS_EXCEPTION_IF_NULL(hidden_node);
-      MS_LOG(INFO) << "Isolated node found(Hidden), hidden_node: " << hidden_node->DebugString(2) << " is hidden by "
-                   << node->DebugString(2) << " with the same name, var_name: " << var_name << ", block: " << this
-                   << "/" << (func_graph_ ? func_graph_->ToString() : "FG(Null)")
+      MS_LOG(INFO) << "Isolated node found(Hidden), hidden_node: " << hidden_node->DebugString(kRecursiveLevel)
+                   << " is hidden by " << node->DebugString(kRecursiveLevel)
+                   << " with the same name, var_name: " << var_name << ", block: " << this << "/"
+                   << (func_graph_ ? func_graph_->ToString() : "FG(Null)")
                    << ", Line: " << trace::GetDebugInfo(hidden_node->debug_info(), "", kSourceLineTipDiscard);
       AddIsolatedNode(hidden_node);
     }
@@ -114,6 +125,36 @@ AnfNodePtr FunctionBlock::ReadLocalVariable(const std::string &var_name) {
     return node;
   }
   return nullptr;
+}
+
+std::pair<AnfNodePtr, bool> FunctionBlock::FindPredInterpretNode(const std::string &var_name) {
+  // Search the predecessors of the current block for the local parameter. If one of the local parameter of the
+  // predecessors is interpret node, the phi_param needs to set the interpret true.
+  std::unordered_set<FunctionBlock *> visited_block;
+  std::queue<FunctionBlock *> block_queue;
+  block_queue.push(this);
+  bool has_found = false;
+  while (!block_queue.empty()) {
+    const auto cur_block = block_queue.front();
+    block_queue.pop();
+    visited_block.insert(cur_block);
+    auto pred_node = cur_block->ReadLocalVariable(var_name);
+    if (pred_node != nullptr) {
+      has_found = true;
+      bool interpret_without_internal =
+        IsPrimitiveCNode(pred_node, prim::kPrimPyInterpret) && !pred_node->interpret_internal_type();
+      if (pred_node->interpret() || interpret_without_internal) {
+        return std::make_pair(pred_node, has_found);
+      }
+    } else {
+      for (const auto &cur_pred_block : cur_block->prev_blocks()) {
+        if (visited_block.count(cur_pred_block) == 0) {
+          block_queue.push(cur_pred_block);
+        }
+      }
+    }
+  }
+  return std::make_pair(nullptr, has_found);
 }
 
 // Read variable from predecessors
@@ -166,24 +207,18 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   ParameterPtr phi_param = std::make_shared<Parameter>(func_graph());
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " generate phi node "
                 << phi_param->ToString() << " for " << var_name;
+
   if (use_fallback) {
-    // Check the phi whether need interpret flag.
-    // If has Interpret node which name is var_name in prev_blocks_, means the phi need set interpret true.
-    for (auto &pred : prev_blocks_) {
-      MS_EXCEPTION_IF_NULL(pred);
-      auto iter = pred->local_py_params_values_.find(var_name);
-      if (iter != pred->local_py_params_values_.end()) {
-        auto pred_node = iter->second;
-        if (pred_node->interpret_special_type()) {
-          phi_param->set_interpret_special_type(true);
-        }
-        bool interpret_without_internal =
-          IsPrimitiveCNode(pred_node, prim::kPrimPyInterpret) && !pred_node->interpret_internal_type();
-        if (pred_node->interpret() || interpret_without_internal) {
-          phi_param->set_interpret(true);
-          break;
-        }
-      }
+    auto [pred_node, has_found] = FindPredInterpretNode(var_name);
+    if (pred_node != nullptr) {
+      phi_param->set_interpret(true);
+    } else if (!has_found) {
+      // If the current node is created as a phi node at the first time.(the var_name has not be found in pre blocks)
+      // need resolve to determine whether it needs to be marked with interpret.
+      auto resolve_node = MakeResolveSymbol(var_name);
+      MS_EXCEPTION_IF_NULL(resolve_node);
+      phi_param->set_interpret(resolve_node->interpret());
+      phi_param->set_interpret_internal_type(resolve_node->interpret_internal_type());
     }
   }
 
@@ -283,13 +318,10 @@ AnfNodePtr FunctionBlock::HandleBuiltinNamespaceInfo(const py::tuple &info) {
   // Handle global namespace info.
   auto resolved_node = GetResolveNode(info);
   auto syntax_support = info[flag_index].cast<int32_t>();
-  if (syntax_support != SYNTAX_SUPPORTED) {
+  if (syntax_support != SYNTAX_SUPPORTED && syntax_support != SYNTAX_HYBRID_TYPE) {
     resolved_node->set_interpret(true);
     if (syntax_support == SYNTAX_UNSUPPORTED_INTERNAL_TYPE) {
       resolved_node->set_interpret_internal_type(true);
-    }
-    if (syntax_support == SYNTAX_UNSUPPORTED_SPECIAL_TYPE) {
-      resolved_node->set_interpret_special_type(true);
     }
   }
   SymbolPtr symbol = std::make_shared<Symbol>(info[symbol_index].cast<std::string>());
@@ -454,9 +486,6 @@ bool FunctionBlock::CollectRemovablePhi(const ParameterPtr &phi) {
         if (arg_node->interpret_internal_type()) {
           phi->set_interpret_internal_type(true);
         }
-      }
-      if (arg_node->interpret_special_type()) {
-        phi->set_interpret_special_type(true);
       }
     }
     // The following equal to statement "The φ-function defining v1, which now reads φ(v2, v1), is optimized

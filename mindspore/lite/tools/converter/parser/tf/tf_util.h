@@ -14,16 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_UTIL_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_UTIL_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_UTIL_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_UTIL_H_
 
 #include <string>
 #include <string_view>
-#ifdef ENABLE_CLOUD_AND_LITE
-#include "proto/lite/node_def.pb.h"
-#else
 #include "proto/node_def.pb.h"
-#endif
 #include "ir/dtype/type_id.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
@@ -44,4 +40,4 @@ class TensorFlowUtils {
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_UTIL_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_UTIL_H_

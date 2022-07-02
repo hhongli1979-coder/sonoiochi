@@ -455,7 +455,7 @@ class FusedCastAdamWeightDecay(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import set_context, GRAPH_MODE
+        >>> import mindspore as ms
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
         >>> from mindspore import Tensor, Parameter
@@ -470,7 +470,7 @@ class FusedCastAdamWeightDecay(PrimitiveWithInfer):
         ...     def construct(self, lr, beta1, beta2, epsilon, decay, grad):
         ...         out = self.opt(self.var, self.m, self.v, lr, beta1, beta2, epsilon, decay, grad)
         ...         return out
-        >>> set_context(mode=GRAPH_MODE, device_target="CPU")
+        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="CPU")
         >>> net = Net()
         >>> gradient = Tensor(np.ones([2, 2]), mstype.float16)
         >>> output = net(0.001, 0.9, 0.999, 1e-8, 0.0, gradient)
@@ -584,7 +584,7 @@ class FusedAdaFactor(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import set_context, GRAPH_MODE
+        >>> import mindspore as ms
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
         >>> from mindspore import Tensor, Parameter
@@ -604,7 +604,7 @@ class FusedAdaFactor(PrimitiveWithInfer):
         ...         out = self.opt(epsilon, clip_threshold, beta1, beta2, weight_decay, lr, grad, self.param,
         ...                        self.exp_avg, self.exp_avg_sq_row, self.exp_avg_sq_col, self.exp_avg_sq)
         ...         return out
-        >>> set_context(mode=GRAPH_MODE, device_target="CPU")
+        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="CPU")
         >>> net = Net()
         >>> gradient = Tensor(np.ones(param_shape), mstype.float32)
         >>> net((1e-30, 1e-3), 1.0, 0.9, 0.8, 1e-2, 0.03, gradient)
@@ -649,3 +649,22 @@ class FusedAdaFactorWithGlobalNorm(FusedAdaFactor):
                     learning_rate_type, grad_type, param_type, exp_avg_type, exp_avg_sq_row_type,
                     exp_avg_sq_col_type, exp_avg_sq_type, global_norm_type):
         return param_type
+
+
+class ScaleGrad(PrimitiveWithInfer):
+    """
+    Scale the input grad according to the loss scale.
+
+    Inputs:
+        - **gradients** (list of Tensor or tupe of Tensor).
+
+    Outputs:
+        tuple[Tensor], the shape of each output tensor is the same to the input gradient.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ScaleGrad"""

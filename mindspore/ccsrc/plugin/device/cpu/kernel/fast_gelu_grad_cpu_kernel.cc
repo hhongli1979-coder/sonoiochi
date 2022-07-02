@@ -22,12 +22,15 @@
 #include "utils/ms_utils.h"
 
 namespace mindspore::kernel {
+namespace {
 constexpr auto kFastGeLUGrad = "FastGeLUGrad";
 constexpr const size_t kFastGeluGradInputsNum = 2;
 constexpr const size_t kFastGeluGradOutputsNum = 1;
-
+using KernelRunFunc = FastGeLUGradCpuKernelMod::KernelRunFunc;
+}  // namespace
 template <typename T>
 bool FastGeLUGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                            const std::vector<AddressPtr> &,
                                             const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kFastGeluGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kFastGeluGradOutputsNum, kernel_name_);
@@ -44,8 +47,7 @@ bool FastGeLUGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
       T x = input2[i];
       double double_x = static_cast<double>(x);
       T res_e = static_cast<T>(std::exp(-1.702 * double_x));
-      T res_e_two = static_cast<T>(std::exp(1.702 * (double_x - std::abs(double_x))));
-      T div_up = res_e + static_cast<T>(1.702) * x * res_e + res_e_two;
+      T div_up = res_e + static_cast<T>(1.702) * x * res_e + static_cast<T>(1);
       T div_down = (res_e + static_cast<T>(1)) * (res_e + static_cast<T>(1));
       T y_res = div_up / div_down;
       output[i] = input1[i] * y_res;
@@ -55,18 +57,14 @@ bool FastGeLUGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   return true;
 }
 
-std::vector<std::pair<KernelAttr, FastGeLUGradCpuKernelMod::FastGeluGradLaunchFunc>>
-  FastGeLUGradCpuKernelMod::func_list_ = {
+const std::vector<std::pair<KernelAttr, KernelRunFunc>> &FastGeLUGradCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      &FastGeLUGradCpuKernelMod::LaunchKernel<float16>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     &FastGeLUGradCpuKernelMod::LaunchKernel<float>}};
-
-std::vector<KernelAttr> FastGeLUGradCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, FastGeluGradLaunchFunc> &pair) { return pair.first; });
-  return support_list;
+     &FastGeLUGradCpuKernelMod::LaunchKernel<float>},
+  };
+  return func_list;
 }
 
 bool FastGeLUGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -81,14 +79,10 @@ bool FastGeLUGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const 
     return false;
   }
 
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  auto pair = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!pair.first) {
-    MS_LOG(ERROR) << "'" << kernel_name_ << "' does not support this kernel data type: " << kernel_attr;
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }
 
-  kernel_func_ = func_list_[pair.second].second;
   return true;
 }
 
@@ -96,20 +90,27 @@ int FastGeLUGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
                                      const std::vector<KernelTensorPtr> &outputs,
                                      const std::map<uint32_t, tensor::TensorPtr> &) {
   int ret = KRET_OK;
-  if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs)) != 0) {
-    MS_LOG(ERROR) << kernel_name_ << " reinit failed.";
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs)) != 0) {
     return ret;
   }
-  std::vector<int64_t> input_shape = inputs[0]->GetShapeVector();
-  std::vector<int64_t> output_shape = outputs[0]->GetShapeVector();
-  auto in_shape_size = input_shape.size();
-  auto output_shape_size = output_shape.size();
-  if (in_shape_size != output_shape_size) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input shape size should be the same as output shape size, but got"
-                  << " input shape size " << in_shape_size << " output shape size" << output_shape_size;
+  std::vector<int64_t> input_shape = inputs[kIndex0]->GetShapeVector();
+  std::vector<int64_t> input_shape_2 = inputs[kIndex1]->GetShapeVector();
+  std::vector<int64_t> output_shape = outputs[kIndex0]->GetShapeVector();
+  auto in_shape_size_1 = input_shape.size();
+  if (in_shape_size_1 > max_dims_) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dimension of input should be less than or equal to max_dims 7, but got "
+                      << in_shape_size_1 << ".";
     return KRET_RESIZE_FAILED;
   }
-
+  auto in_shape_size_2 = input_shape_2.size();
+  auto output_shape_size = output_shape.size();
+  if (in_shape_size_1 != output_shape_size || in_shape_size_1 != in_shape_size_2) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input one shape size should be the same as input two shape size and"
+                  << " output shape size, but got input one shape size " << in_shape_size_1 << " input two shape size "
+                  << in_shape_size_2 << " output shape size" << output_shape_size;
+    return KRET_RESIZE_FAILED;
+  }
   return KRET_OK;
 }
 

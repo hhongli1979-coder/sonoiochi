@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "src/runtime/pack_weight_manager.h"
+#include <vector>
+#include "src/common/graph_util.h"
 namespace mindspore::lite {
 namespace {
 #ifndef __ANDROID__
@@ -25,7 +27,33 @@ PackWeightManager *PackWeightManager::GetInstance() {
   return &instance;
 }
 
-STATUS PackWeightManager::InitByBuf(const char *model_buf, size_t model_size, int numa_id) {
+bool PackWeightManager::IsCopyTensor(int op_type) {
+#ifdef SHARING_MODEL_WEIGHT
+  if (is_parallel_) {
+    return true;
+  }
+#endif
+  if (IsPackedOp(op_type)) {
+    return true;
+  }
+  return false;
+}
+
+STATUS PackWeightManager::InitPackWeightByBuf(const char *model_buf, size_t model_size) {
+  if (is_parallel_) {
+    return RET_OK;
+  }
+#ifdef SHARING_MODEL_WEIGHT
+  if (pack_weight_ == nullptr) {
+    pack_weight_ = std::make_shared<PackWeight>();
+    MS_CHECK_FALSE_MSG(pack_weight_ == nullptr, kLiteError, "pack_weight_ is nullptr.");
+  }
+  return pack_weight_->InitWeightManagerByBuf(model_buf, model_size, -1, false);
+#endif
+  return RET_OK;
+}
+
+STATUS PackWeightManager::InitPackWeight(const char *model_buf, size_t model_size, int numa_id) {
 #ifdef SHARING_MODEL_WEIGHT
   if (pack_weight_ == nullptr) {
     pack_weight_ = std::make_shared<PackWeight>();
@@ -34,12 +62,13 @@ STATUS PackWeightManager::InitByBuf(const char *model_buf, size_t model_size, in
       return RET_ERROR;
     }
   }
-  auto status = pack_weight_->InitWeightManagerByBuf(model_buf, model_size, numa_id);
+  auto status = pack_weight_->InitWeightManagerByBuf(model_buf, model_size, numa_id, true);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "InitWeightManagerByBuf failed.";
     return RET_ERROR;
   }
 #endif
+  is_parallel_ = true;
   return RET_OK;
 }
 
@@ -50,7 +79,7 @@ char *PackWeightManager::GetNumaModelBuf(const char *model_buf, int numa_id) {
   return nullptr;
 }
 
-STATUS PackWeightManager::StoreOriginTensorData(Model *model) {
+STATUS PackWeightManager::StoreOriginTensorData(Model *model, std::vector<Tensor *> *all_tensors) {
 #ifdef SHARING_MODEL_WEIGHT
   MS_CHECK_TRUE_MSG(model != nullptr, RET_ERROR, "model is nullptr in pack weight manager.");
   if (pack_weight_ == nullptr) {
@@ -58,9 +87,9 @@ STATUS PackWeightManager::StoreOriginTensorData(Model *model) {
     return RET_OK;
   }
   auto lite_model = reinterpret_cast<LiteModel *>(model);
-  auto kernel_num = model->all_nodes_.size();
+  auto kernel_num = model->graph_.all_nodes_.size();
   for (size_t i = 0; i < kernel_num; i++) {
-    auto node = model->all_nodes_[i];
+    auto node = model->graph_.all_nodes_[i];
     for (size_t j = 0; j < node->input_indices_.size(); j++) {
       auto tensor_index = node->input_indices_[j];
       auto src_tensor = lite_model->GetSchemaTensor(tensor_index);
@@ -68,7 +97,14 @@ STATUS PackWeightManager::StoreOriginTensorData(Model *model) {
           src_tensor->length() == 0) {
         continue;
       }
-      auto status = pack_weight_->StoreOriginTensorData(lite_model->buf, src_tensor->data());
+      if (all_tensors->at(tensor_index)->own_data()) {
+        auto status = pack_weight_->ReplaceOriginTensorData(lite_model->buf, all_tensors, tensor_index);
+        if (status != RET_OK) {
+          MS_LOG(DEBUG) << "ReplaceOriginTensorData failed.";
+          return RET_ERROR;
+        }
+      }
+      auto status = pack_weight_->StoreOriginTensorData(lite_model->buf, all_tensors->at(tensor_index)->data());
       if (status != RET_OK) {
         MS_LOG(DEBUG) << "data not packed.";
         return RET_ERROR;
@@ -77,6 +113,15 @@ STATUS PackWeightManager::StoreOriginTensorData(Model *model) {
   }
 #endif
   return RET_OK;
+}
+
+void *PackWeightManager::ReplaceFp16Data(void *origin_fp16_data, size_t size, bool *replace) {
+#ifdef SHARING_MODEL_WEIGHT
+  *replace = true;
+  return pack_weight_->ReplaceFp16Data(origin_fp16_data, size);
+#endif
+  *replace = false;
+  return nullptr;
 }
 
 void *PackWeightManager::MallocData(size_t size) {

@@ -36,15 +36,15 @@ abstract::TupleShapePtr GridSampler3DGradInferShape(const PrimitivePtr &primitiv
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kOne]->BuildShape())[kShape];
   auto grid_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kTwo]->BuildShape())[kShape];
   if (grad_shape.size() != kFive) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', grad must be a 5-D tensor, but got a "
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'grad' must be a 5-D tensor, but got a "
                              << std::to_string(grad_shape.size()) << "-D tensor.";
   }
   if (input_x_shape.size() != kFive) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', input_x must be a 5-D tensor, but got a "
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'input_x' must be a 5-D tensor, but got a "
                              << std::to_string(input_x_shape.size()) << "-D tensor.";
   }
   if (grid_shape.size() != kFive) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', grid must be a 5-D tensor, but got a "
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'grid' must be a 5-D tensor, but got a "
                              << std::to_string(grid_shape.size()) << "-D tensor.";
   }
   if (input_x_shape[kZero] != grid_shape[kZero]) {
@@ -55,7 +55,7 @@ abstract::TupleShapePtr GridSampler3DGradInferShape(const PrimitivePtr &primitiv
       << ", the shape of 'input_x': " << input_args[kOne]->BuildShape()->ToString() << ".";
   }
   if (grid_shape[kFour] != kThree) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the last dimension of grid must be 3, but got "
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the last dimension of 'grid' must be 3, but got "
                              << std::to_string(grid_shape[kFour]) << ".";
   }
   std::vector<int64_t> out_shape = {input_x_shape[kZero], input_x_shape[kOne], grid_shape[kOne], grid_shape[kTwo],
@@ -69,7 +69,7 @@ abstract::TupleShapePtr GridSampler3DGradInferShape(const PrimitivePtr &primitiv
   }
   if (shape_error) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', the shape of grad must be the same as that of output, but got grad shape: "
+                             << "', the shape of 'grad' must be the same as that of output, but got 'grad' shape: "
                              << input_args[kZero]->BuildShape()->ToString() << ", output shape: ("
                              << std::to_string(out_shape[kZero]) << ", " << std::to_string(out_shape[kOne]) << ", "
                              << std::to_string(out_shape[kTwo]) << ", " << std::to_string(out_shape[kThree]) << ", "
@@ -82,7 +82,7 @@ abstract::TupleShapePtr GridSampler3DGradInferShape(const PrimitivePtr &primitiv
 
 TuplePtr GridSampler3DGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   std::map<std::string, TypePtr> types;
-  std::set<TypePtr> valid_types = {kFloat32, kFloat64};
+  std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   TypePtr grad_type = input_args[kZero]->BuildType();
   TypePtr input_x_type = input_args[kOne]->BuildType();
   TypePtr grid_type = input_args[kTwo]->BuildType();
@@ -103,6 +103,21 @@ AbstractBasePtr GridSampler3DGradInfer(const abstract::AnalysisEnginePtr &, cons
   auto infer_types = GridSampler3DGradInferType(primitive, input_args);
   auto infer_shapes = GridSampler3DGradInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shapes, infer_types);
+}
+
+std::string GridSampler3DGrad::get_interpolation_mode() const {
+  auto value_ptr = this->GetAttr("interpolation_mode");
+  return GetValue<std::string>(value_ptr);
+}
+
+std::string GridSampler3DGrad::get_padding_mode() const {
+  auto value_ptr = this->GetAttr("padding_mode");
+  return GetValue<std::string>(value_ptr);
+}
+
+bool GridSampler3DGrad::get_align_corners() const {
+  auto value_ptr = this->GetAttr("align_corners");
+  return GetValue<bool>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(GridSampler3DGrad, prim::kPrimGridSampler3DGrad, GridSampler3DGradInfer, nullptr, true);

@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_LAMB_GPU_KERNEL_H_
 
 #include <vector>
+#include <map>
 #include <string>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
@@ -27,7 +28,7 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t INPUT_NUM = 11;
+constexpr size_t INPUT_NUM = 10;
 constexpr size_t kArgMaxDim = 7;
 constexpr float ten = 10;
 
@@ -42,7 +43,6 @@ constexpr size_t kEpsilonIndex = 6;
 constexpr size_t kWeightDecayIndex = 7;
 constexpr size_t kGlobalStepIndex = 8;
 constexpr size_t kGradIndex = 9;
-constexpr size_t kDecayFlagIndex = 10;
 
 // workspaces param index
 constexpr size_t kUpdateIndex = 0;
@@ -71,21 +71,20 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     T *variable = GetDeviceAddress<T>(inputs, kVarIndex);
     T *m = GetDeviceAddress<T>(inputs, kMIndex);
     T *v = GetDeviceAddress<T>(inputs, kVIndex);
-    T *learning_rate = GetDeviceAddress<T>(inputs, kLearningRateIndex);
+    float *learning_rate = GetDeviceAddress<float>(inputs, kLearningRateIndex);
     float *beta1 = GetDeviceAddress<float>(inputs, kBeta1Index);
     float *beta2 = GetDeviceAddress<float>(inputs, kBeta2Index);
     float *epsilon = GetDeviceAddress<float>(inputs, kEpsilonIndex);
-    T *decay = GetDeviceAddress<T>(inputs, kWeightDecayIndex);
+    float *decay = GetDeviceAddress<float>(inputs, kWeightDecayIndex);
     int32_t *global_step = GetDeviceAddress<int32_t>(inputs, kGlobalStepIndex);
     T *gradient = GetDeviceAddress<T>(inputs, kGradIndex);
-    bool *decay_flag = GetDeviceAddress<bool>(inputs, kDecayFlagIndex);
     float *update = GetDeviceAddress<float>(workspaces, kUpdateIndex);
     float *var_float = GetDeviceAddress<float>(workspaces, kVarFloatIndex);
     float *grad_float = GetDeviceAddress<float>(workspaces, kGradFloatIndex);
     float *g_hat_var = GetDeviceAddress<float>(workspaces, kGHatValIndex);
 
     ApplyLambEraly(inputs[0]->size / sizeof(T), variable, m, v, beta1, beta2, epsilon, decay, global_step, gradient,
-                   decay_flag, update, var_float, grad_float, g_hat_var, reinterpret_cast<cudaStream_t>(stream_ptr));
+                   update, var_float, grad_float, g_hat_var, reinterpret_cast<cudaStream_t>(stream_ptr));
 
     float trust_ratio{0};
     CalcTrustRatio(workspaces, var_float, grad_float, g_hat_var, stream_ptr, &trust_ratio);
@@ -104,51 +103,46 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override {
+    auto kernel_ptr = std::dynamic_pointer_cast<ops::Lamb>(base_operator);
+    kernel_name_ = kernel_ptr->name();
+    return true;
+  }
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
     if (inputs.size() != INPUT_NUM) {
       MS_LOG(EXCEPTION) << "For 'Lamb', the number of inputs should be " << INPUT_NUM << ", but got " << inputs.size();
     }
 
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::Lamb>(base_operator);
-    kernel_name_ = kernel_ptr->name();
-
     InitResource();
     InitParamSizeByType();
-
-    auto covert_int64_shape_to_sizet_shape = [=](std::vector<int64_t> int64_shape) -> std::vector<size_t> {
-      std::vector<size_t> size_t_shape;
-      (void)std::transform(int64_shape.begin(), int64_shape.end(), std::back_inserter(size_t_shape), LongToSize);
-      return size_t_shape;
-    };
 
     auto variable_int64_shape = inputs[kVarIndex]->GetShapeVector();
     auto m_int64_shape = inputs[kMIndex]->GetShapeVector();
     auto v_int64_shape = inputs[kVIndex]->GetShapeVector();
     auto gradient_int64_shape = inputs[kGradIndex]->GetShapeVector();
+    if (AnfAlgo::IsShapesDynamic({variable_int64_shape, m_int64_shape, v_int64_shape, gradient_int64_shape})) {
+      return true;
+    }
 
-    std::vector<size_t> variable_shape = covert_int64_shape_to_sizet_shape(variable_int64_shape);
-    std::vector<size_t> m_shape = covert_int64_shape_to_sizet_shape(m_int64_shape);
-    std::vector<size_t> v_shape = covert_int64_shape_to_sizet_shape(v_int64_shape);
-    std::vector<size_t> gradient_shape = covert_int64_shape_to_sizet_shape(gradient_int64_shape);
-
-    is_null_input_ = CHECK_SHAPE_NULL(variable_shape, kernel_name_, "var") ||
-                     CHECK_SHAPE_NULL(m_shape, kernel_name_, "m") || CHECK_SHAPE_NULL(v_shape, kernel_name_, "v") ||
-                     CHECK_SHAPE_NULL(gradient_shape, kernel_name_, "gradient");
+    is_null_input_ = CHECK_SHAPE_NULL(variable_int64_shape, kernel_name_, "var") ||
+                     CHECK_SHAPE_NULL(m_int64_shape, kernel_name_, "m") ||
+                     CHECK_SHAPE_NULL(v_int64_shape, kernel_name_, "v") ||
+                     CHECK_SHAPE_NULL(gradient_int64_shape, kernel_name_, "gradient");
     if (is_null_input_) {
       InitSizeLists();
-      return true;
+      return 0;
     }
 
-    InitParamSizeByShape(variable_shape, m_shape, v_shape, gradient_shape);
+    InitParamSizeByShape(variable_int64_shape, m_int64_shape, v_int64_shape, gradient_int64_shape);
 
     auto output_int64_shape = outputs[0]->GetShapeVector();
-    std::vector<size_t> output_shape = covert_int64_shape_to_sizet_shape(output_int64_shape);
-
-    size_t input_dim = variable_shape.size();
-    if (!CheckValidShape(variable_shape, output_shape, input_dim)) {
-      return true;
+    size_t input_dim = variable_int64_shape.size();
+    if (!CheckValidShape(variable_int64_shape, output_int64_shape, input_dim)) {
+      return 0;
     }
 
-    InitShapeInfo(variable_shape, output_shape);
+    InitShapeInfo(variable_int64_shape, output_int64_shape);
     // Determine the reduce operation.
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnSetReduceTensorDescriptor(reduce_tensor_descriptor_, CUDNN_REDUCE_TENSOR_NORM2, CUDNN_DATA_FLOAT, nan_prop_,
@@ -156,7 +150,7 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
       "For " + kernel_name_ + " cudnnSetReduceTensorDescriptor failed");
 
     InitSizeLists();
-    return true;
+    return 0;
   }
 
  protected:
@@ -171,7 +165,6 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     input_size_list_.push_back(decay_size_);
     input_size_list_.push_back(global_step_size_);
     input_size_list_.push_back(gradient_size_);
-    input_size_list_.push_back(decay_flag_size_);
     workspace_size_list_.push_back(update_size_);
     workspace_size_list_.push_back(var_float_size_);
     workspace_size_list_.push_back(grad_float_size_);
@@ -196,8 +189,6 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     workspace_size_list_.emplace_back(reduce_output_size_);
 
     output_size_list_.push_back(0);
-    output_size_list_.push_back(0);
-    output_size_list_.push_back(0);
   }
 
   void InitResource() override {
@@ -220,8 +211,7 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
                                         "For " + kernel_name_ + " cudnnDestroyTensorDescriptor failed.");
   }
 
-  bool CheckValidShape(const std::vector<size_t> &input_shape, const std::vector<size_t> &output_shape,
-                       size_t input_dim) {
+  bool CheckValidShape(const ShapeVector &input_shape, const ShapeVector &output_shape, size_t input_dim) {
     is_null_input_ = CHECK_NULL_INPUT(input_shape) || CHECK_NULL_INPUT(output_shape);
     if (is_null_input_) {
       MS_LOG(WARNING) << "For 'LambGpuKernelMod', input or output is null.";
@@ -250,7 +240,6 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     decay_size_ = sizeof(T);
     global_step_size_ = sizeof(int32_t);
     gradient_size_ = sizeof(T);
-    decay_flag_size_ = sizeof(bool);
     update_size_ = sizeof(float);
     var_float_size_ = sizeof(float);
     grad_float_size_ = sizeof(float);
@@ -258,8 +247,8 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     trust_ratio_size_ = sizeof(float);
   }
 
-  void InitParamSizeByShape(const std::vector<size_t> &variable_shape, const std::vector<size_t> &m_shape,
-                            const std::vector<size_t> &v_shape, const std::vector<size_t> &gradient_shape) {
+  void InitParamSizeByShape(const ShapeVector &variable_shape, const ShapeVector &m_shape, const ShapeVector &v_shape,
+                            const ShapeVector &gradient_shape) {
     for (size_t i = 0; i < variable_shape.size(); i++) {
       variable_size_ *= variable_shape[i];
       // save intermediate value
@@ -336,21 +325,21 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
     }
   }
 
-  void InitShapeInfo(const std::vector<size_t> &input_shape, const std::vector<size_t> &output_shape) {
+  void InitShapeInfo(const ShapeVector &input_shape, const ShapeVector &output_shape) {
     // Determine which dimension will be reduced.
-    std::vector<size_t> reduce_output_shape = output_shape;
+    ShapeVector reduce_output_shape = output_shape;
     std::fill(reduce_output_shape.begin(), reduce_output_shape.end(), 1);
 
     // Infer input and output descriptor.
     InferInAndOutDesc(input_shape, reduce_output_shape);
   }
 
-  void InferInAndOutDesc(const std::vector<size_t> &input_shape, const std::vector<size_t> &reduce_output_shape) {
+  void InferInAndOutDesc(const ShapeVector &input_shape, const ShapeVector &reduce_output_shape) {
     constexpr size_t split_dim = 4;
     constexpr size_t dim_idx_two = 2;
     constexpr size_t dim_idx_three = 3;
     if (input_shape.size() <= split_dim) {
-      std::vector<size_t> new_input_shape;
+      ShapeVector new_input_shape;
       ShapeNdTo4d(input_shape, &new_input_shape);
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
         cudnnSetTensor4dDescriptor(input_descriptor_, CUDNN_TENSOR_NCHW, data_type_, new_input_shape[0],
@@ -360,7 +349,7 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
       CudnnSetTensorNdDescriptor(input_shape, input_descriptor_, data_type_, kernel_name_);
     }
     if (reduce_output_shape.size() <= split_dim) {
-      std::vector<size_t> new_reduce_output_shape;
+      ShapeVector new_reduce_output_shape;
       ShapeNdTo4d(reduce_output_shape, &new_reduce_output_shape);
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
 
@@ -383,7 +372,6 @@ class LambGpuKernelMod : public NativeGpuKernelMod {
   size_t decay_size_{0};
   size_t global_step_size_{0};
   size_t gradient_size_{0};
-  size_t decay_flag_size_{0};
   size_t update_size_{0};
   size_t var_float_size_{0};
   size_t grad_float_size_{0};

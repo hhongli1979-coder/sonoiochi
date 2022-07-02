@@ -44,6 +44,7 @@ from mindspore.common.api import _cell_graph_executor as _executor
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.common.initializer import One
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.compression.export import quant_export
 from mindspore.parallel._cell_wrapper import get_allgather_cell
@@ -51,16 +52,22 @@ from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_
 from mindspore.parallel._tensor import _reshape_param_data
 from mindspore.parallel._tensor import _reshape_param_data_with_weight
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
+from mindspore.train._utils import read_proto
 from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
+
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
                      "Float16": mstype.float16, "Float32": mstype.float32, "Float64": mstype.float64,
-                     "Bool": mstype.bool_}
+                     "Bool": mstype.bool_, "str": mstype.string}
 
 tensor_to_np_type = {"Int8": np.int8, "UInt8": np.uint8, "Int16": np.int16, "UInt16": np.uint16,
                      "Int32": np.int32, "UInt32": np.uint32, "Int64": np.int64, "UInt64": np.uint64,
-                     "Float16": np.float16, "Float32": np.float32, "Float64": np.float64, "Bool": np.bool_}
+                     "Float16": np.float16, "Float32": np.float32, "Float64": np.float64, "Bool": np.bool_, "str": "U"}
+
+mindir_to_tensor_type = {1: mstype.float32, 2: mstype.uint8, 3: mstype.int8, 4: mstype.uint16,
+                         5: mstype.int16, 6: mstype.int32, 7: mstype.int64, 10: mstype.float16,
+                         11: mstype.float64, 12: mstype.uint32, 13: mstype.uint64}
 
 _ckpt_mutex = Lock()
 
@@ -162,7 +169,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
     exist_ckpt_file_list = []
     if os.path.exists(checkpoint_dir):
         for exist_ckpt_name in os.listdir(checkpoint_dir):
-            file_prefix = model_name + "_iteration_"
+            file_prefix = os.path.join(model_name, "_iteration_")
             if exist_ckpt_name.startswith(file_prefix):
                 exist_ckpt_file_list.append(exist_ckpt_name)
 
@@ -188,6 +195,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
         logger.info(f"Save weight to checkpoint file path '{ckpt_file_save_path}' success.")
     else:
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
+
 
 def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
     """Execute the process of saving checkpoint into file."""
@@ -234,12 +242,30 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                         cipher_data += _encrypt(plain_data, len(plain_data), enc_key, len(enc_key), enc_mode)
                     f.write(cipher_data)
 
-        os.chmod(ckpt_file_name, stat.S_IRUSR)
+                os.chmod(ckpt_file_name, stat.S_IRUSR)
 
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
                         "or the disk space is insufficient and so on.", ckpt_file_name)
         raise e
+
+
+def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name):
+    """Check save_obj and ckpt_file_name for save_checkpoint."""
+    if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
+        raise TypeError("For 'save_checkpoint', the parameter 'save_obj' must be nn.Cell or list, "
+                        "but got {}.".format(type(save_obj)))
+    if not isinstance(ckpt_file_name, str):
+        raise TypeError("For 'save_checkpoint', the parameter {} for checkpoint file name is invalid,"
+                        "'ckpt_file_name' must be "
+                        "string, but got {}.".format(ckpt_file_name, type(ckpt_file_name)))
+    ckpt_file_name = os.path.realpath(ckpt_file_name)
+    if os.path.isdir(ckpt_file_name):
+        raise IsADirectoryError("For 'save_checkpoint', the parameter `ckpt_file_name`: {} is a directory, "
+                                "it must be a file name.".format(ckpt_file_name))
+    if not ckpt_file_name.endswith('.ckpt'):
+        ckpt_file_name += ".ckpt"
+    return ckpt_file_name
 
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
@@ -255,8 +281,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
         integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
         async_save (bool): Whether to open an independent thread to save the checkpoint file. Default: False
-        append_dict (dict): Additional information that needs to be saved.  The key of dict must be str,
-            the value of dict must be one of int, float or bool. Default: None
+        append_dict (dict): Additional information that needs to be saved. The key of dict must be str, the value
+                            of dict must be one of int, float, bool, string, Parameter or Tensor. Default: None.
         enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is None, the encryption
                                       is not required. Default: None.
         enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
@@ -267,24 +293,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                    and `async_save` are not bool type. If the parameter ckpt_file_name is not string type.
 
     Examples:
-        >>> from mindspore import save_checkpoint
+        >>> import mindspore as ms
         >>>
         >>> net = Net()
-        >>> save_checkpoint(net, "lenet.ckpt")
+        >>> ms.save_checkpoint(net, "lenet.ckpt")
     """
-    if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
-        raise TypeError("For 'save_checkpoint', the argument 'save_obj' should be nn.Cell or list, "
-                        "but got {}.".format(type(save_obj)))
-    if not isinstance(ckpt_file_name, str):
-        raise TypeError("For 'save_checkpoint', the argument {} for checkpoint file name is invalid,"
-                        "'ckpt_file_name' must be "
-                        "string, but got {}.".format(ckpt_file_name, type(ckpt_file_name)))
-    ckpt_file_name = os.path.realpath(ckpt_file_name)
-    if os.path.isdir(ckpt_file_name):
-        raise IsADirectoryError("For 'save_checkpoint', the argument `ckpt_file_name`: {} is a directory, "
-                                "it should be a file name.".format(ckpt_file_name))
-    if not ckpt_file_name.endswith('.ckpt'):
-        ckpt_file_name += ".ckpt"
+    ckpt_file_name = _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name)
     integrated_save = Validator.check_bool(integrated_save)
     async_save = Validator.check_bool(async_save)
     append_dict = _check_append_dict(append_dict)
@@ -315,7 +329,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     if append_dict:
         append_info_list = []
         for k_name, value in append_dict.items():
-            append_info_list.append({"name": k_name, "data": Tensor(value)})
+            if not isinstance(value, str):
+                value = Tensor(value)
+            append_info_list.append({"name": k_name, "data": value})
             save_obj.extend(append_info_list)
 
     data_list = OrderedDict()
@@ -323,19 +339,25 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         for param in save_obj:
             key = param["name"]
             data_list[key] = []
-            if isinstance(param["data"], Parameter):
-                param["data"].init_data()
-            dims = []
-            if param['data'].shape == ():
-                dims.append(0)
+            if isinstance(param["data"], str):
+                data_list[key].append([0])
+                data_list[key].append('str')
+                data = np.array(param["data"])
+                data_list[key].append(data)
             else:
-                for dim in param['data'].shape:
-                    dims.append(dim)
-            data_list[key].append(dims)
-            tensor_type = str(param["data"].dtype)
-            data_list[key].append(tensor_type)
-            data = param["data"].asnumpy().reshape(-1)
-            data_list[key].append(data)
+                if isinstance(param["data"], Parameter):
+                    param["data"].init_data()
+                dims = []
+                if param['data'].shape == ():
+                    dims.append(0)
+                else:
+                    for dim in param['data'].shape:
+                        dims.append(dim)
+                data_list[key].append(dims)
+                tensor_type = str(param["data"].dtype)
+                data_list[key].append(tensor_type)
+                data = param["data"].asnumpy().reshape(-1)
+                data_list[key].append(data)
 
     if async_save:
         data_copy = copy.deepcopy(data_list)
@@ -355,7 +377,7 @@ def _check_append_dict(append_dict):
         raise TypeError("For 'save_checkpoint', the argument 'append_dict' must be dict, but got "
                         "{}.".format(type(append_dict)))
     for key, value in append_dict.items():
-        if not isinstance(key, str) or not isinstance(value, (int, float, bool)):
+        if not isinstance(key, str) or not isinstance(value, (int, float, bool, str, Parameter, Tensor)):
             raise TypeError(f"For 'save_checkpoint', the type of dict 'append_info' must be key: string, "
                             f"value: int, float or bool, but got key: {type(key)}, value: {type(value)}")
     return append_dict
@@ -372,9 +394,12 @@ def load(file_name, **kwargs):
 
         kwargs (dict): Configuration options dictionary.
 
-            - dec_key (bytes): Byte type key used for decryption. The valid length is 16, 24, or 32.
-            - dec_mode (str): Specifies the decryption mode, to take effect when dec_key is set.
-              Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
+            - dec_key (bytes): Byte-type key used for decryption. The valid length is 16, 24, or 32.
+            - dec_mode (Union[str, function]): Specifies the decryption mode, to take effect when dec_key is set.
+
+              - Option: 'AES-GCM', 'AES-CBC' or customized decryption. Default: 'AES-GCM'.
+              - For details of using the customized decryption, please check the `tutorial
+                <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
     Returns:
         GraphCell, a compiled graph that can executed by `GraphCell`.
 
@@ -384,13 +409,14 @@ def load(file_name, **kwargs):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor, export, load
+        >>> from mindspore import Tensor
         >>>
         >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input_tensor = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
-        >>> export(net, input_tensor, file_name="net", file_format="MINDIR")
-        >>> graph = load("net.mindir")
+        >>> ms.export(net, input_tensor, file_name="net", file_format="MINDIR")
+        >>> graph = ms.load("net.mindir")
         >>> net = nn.GraphCell(graph)
         >>> output = net(input_tensor)
         >>> print(output)
@@ -411,11 +437,17 @@ def load(file_name, **kwargs):
 
     logger.info("Execute the process of loading mindir.")
     if 'dec_key' in kwargs.keys():
-        dec_key = Validator.check_isinstance('dec_key', kwargs['dec_key'], bytes)
-        dec_mode = 'AES-GCM'
+        dec_key = Validator.check_isinstance('dec_key', kwargs.get('dec_key'), bytes)
+        dec_mode = "AES-GCM"
+        dec_func = None
         if 'dec_mode' in kwargs.keys():
-            dec_mode = Validator.check_isinstance('dec_mode', kwargs.get('dec_mode'), str)
-        graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode)
+            if callable(kwargs.get('dec_mode')):
+                dec_mode = "Customized"
+                dec_func = kwargs.get('dec_mode')
+            else:
+                dec_mode = Validator.check_isinstance('dec_mode', kwargs.get('dec_mode'), str)
+        graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode,
+                            decrypt=dec_func)
     else:
         graph = load_mindir(file_name)
 
@@ -423,7 +455,7 @@ def load(file_name, **kwargs):
         if _is_cipher_file(file_name):
             raise RuntimeError("Load MindIR failed. The file may be encrypted and decrypt failed, you "
                                "can check whether the values of the arguments 'dec_key' and 'dec_mode'"
-                               " are the same as when exported MindIR file.")
+                               " are the same as when exported MindIR file, or check the file integrity.")
         raise RuntimeError("Load MindIR failed.")
     return graph
 
@@ -454,18 +486,21 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
             will be loaded. Default: None.
 
     Returns:
-        Dict, key is parameter name, value is a Parameter.
+        Dict, key is parameter name, value is a Parameter or string. When the `append_dict` parameter of
+            :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
+            save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
+            return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
 
     Raises:
         ValueError: Checkpoint file's format is incorrect.
         ValueError: Parameter's dict is None after load checkpoint file.
-        ValueError: The type of `specify_prefix` or `filter_prefix` is incorrect.
+        TypeError: The type of `specify_prefix` or `filter_prefix` is incorrect.
 
     Examples:
-        >>> from mindspore import load_checkpoint
+        >>> import mindspore as ms
         >>>
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
-        >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1", specify_prefix="conv", )
+        >>> param_dict = ms.load_checkpoint(ckpt_file_name, filter_prefix="conv1", specify_prefix="conv", )
         >>> print(param_dict["conv2.weight"])
         Parameter (name=conv2.weight, shape=(16, 6, 5, 5), dtype=Float32, requires_grad=True)
     """
@@ -487,6 +522,9 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
             data_type = element.tensor.tensor_type
             np_type = tensor_to_np_type.get(data_type)
             ms_type = tensor_to_ms_type[data_type]
+            if data_type == 'str':
+                str_length = int(len(data)/4)
+                np_type = np_type + str(str_length)
             element_data = np.frombuffer(data, np_type)
             param_data_list.append(element_data)
             if (element_id == len(checkpoint_list.value) - 1) or \
@@ -494,15 +532,16 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                 param_data = np.concatenate((param_data_list), axis=0)
                 param_data_list.clear()
                 dims = element.tensor.dims
-                if dims == [0]:
-                    if 'Float' in data_type:
+                if dims == [0] and data_type == 'str':
+                    parameter_dict[element.tag] = str(element_data[0])
+                else:
+                    if dims == [0] and 'Float' in data_type:
                         param_data = float(param_data[0])
-                    elif 'Int' in data_type:
+                    if dims == [0] and 'Int' in data_type:
                         param_data = int(param_data[0])
-                elif dims != [1]:
-                    param_data = param_data.reshape(list(dims))
-
-                parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
+                    if dims not in ([0], [1]):
+                        param_data = param_data.reshape(list(dims))
+                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
 
         logger.info("Loading checkpoint files process is finished.")
 
@@ -512,8 +551,8 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                          "failed to load the checkpoint file {}.".format(ckpt_file_name))
 
     if not parameter_dict:
-        raise ValueError(f"The loaded parameter dict is empty after filtering, please check whether "
-                         f"'filter_prefix' was set to filter out all parameters.")
+        raise ValueError(f"The loaded parameter dict is empty after filter or specify, please check whether "
+                         f"'filter_prefix' or 'specify_prefix' are set correctly.")
 
     if net is not None:
         load_param_into_net(net, parameter_dict, strict_load)
@@ -550,7 +589,7 @@ def _check_prefix(prefix):
         prefix = (prefix,)
     if not prefix:
         raise ValueError("For 'load_checkpoint', the argument 'specify_prefix' or 'filter_prefix' can't be empty when"
-                         " 'filter_prefix' is list or tuple.")
+                         " 'specify_prefix' or 'filter_prefix' is list or tuple.")
     for index, pre in enumerate(prefix):
         if not isinstance(pre, str):
             raise TypeError("For 'load_checkpoint', when 'specify_prefix' or 'filter_prefix' is list or tuple, "
@@ -574,15 +613,15 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
             if pb_content is None:
                 raise ValueError("For 'load_checkpoint', failed to decrypt the checkpoint file.")
         checkpoint_list.ParseFromString(pb_content)
-    except BaseException as e:
+    except BaseException:
         if _is_cipher_file(ckpt_file_name):
-            logger.critical("Failed to read the checkpoint file '%s'. The file may be encrypted, please pass in the "
-                            "correct 'dec_key'.", ckpt_file_name)
+            err_info = "Failed to read the checkpoint file {}. The file may be encrypted or tempered with, " \
+                     "please pass in the correct 'dec_key' or check the file integrity.".format(ckpt_file_name)
         else:
-            logger.critical("Failed to read the checkpoint file '%s' , may not have permission to read it, please "
-                            "check the correct of the file.", ckpt_file_name)
-        raise ValueError(e.__str__() + "\nFor 'load_checkpoint', failed to read the checkpoint file {}, may not have "
-                                       "permission to read it.".format(ckpt_file_name))
+            err_info = "Failed to read the checkpoint file {}. May not have permission to read it, please check" \
+                     " the correct of the file.".format(ckpt_file_name)
+        logger.error(err_info)
+        raise ValueError(err_info)
     return checkpoint_list
 
 
@@ -623,12 +662,12 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
 
     Examples:
-        >>> from mindspore import load_checkpoint, load_param_into_net
+        >>> import mindspore as ms
         >>>
         >>> net = Net()
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
-        >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
-        >>> param_not_load = load_param_into_net(net, param_dict)
+        >>> param_dict = ms.load_checkpoint(ckpt_file_name, filter_prefix="conv1")
+        >>> param_not_load = ms.load_param_into_net(net, param_dict)
         >>> print(param_not_load)
         ['conv1.weight']
     """
@@ -643,7 +682,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
                "but got {}.".format(type(parameter_dict)))
         raise TypeError(msg)
     for key, value in parameter_dict.items():
-        if not isinstance(key, str) or not isinstance(value, Parameter):
+        if not isinstance(key, str) or not isinstance(value, (Parameter, str)):
             logger.critical("Load parameters into net failed.")
             msg = ("For 'parameter_dict', the element in the argument 'parameter_dict' should be a "
                    "'str' and 'Parameter' , but got {} and {}.".format(type(key), type(value)))
@@ -681,8 +720,6 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
 def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
     """When some net parameter did not load, try to continue loading."""
     prefix_name = ""
-    dict_param_name = ""
-    not_load_param_name = ""
     longest_name = param_not_load[0]
     while prefix_name != longest_name and param_not_load:
         logger.debug("Count: {} parameters has not been loaded, try to continue loading.".format(len(param_not_load)))
@@ -691,15 +728,13 @@ def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_loa
             for dict_name in parameter_dict:
                 if dict_name.endswith(net_param_name):
                     prefix_name = dict_name[:-len(net_param_name)]
-                    dict_param_name = dict_name
-                    not_load_param_name = net_param_name
                     break
             if prefix_name != longest_name:
                 break
 
         if prefix_name != longest_name:
-            logger.warning(f"For 'load_param_into_net', remove parameter {dict_param_name}'s prefix name: "
-                           f"{prefix_name}, continue to load it to net parameter {not_load_param_name}.")
+            logger.warning(f"For 'load_param_into_net', remove parameter prefix name: {prefix_name},"
+                           f" continue to load.")
             for _, param in net.parameters_and_names():
                 new_param_name = prefix_name + param.name
                 if param.name in param_not_load and new_param_name in parameter_dict:
@@ -839,17 +874,23 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
               Default: 127.5.
             - std_dev (float): The variance of input data after preprocessing,
               used for quantizing the first layer of the network. Default: 127.5.
-            - enc_key (byte): Byte type key used for encryption. The valid length is 16, 24, or 32.
-            - enc_mode (str): Specifies the encryption mode, to take effect when enc_key is set.
-              Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
+            - enc_key (byte): Byte-type key used for encryption. The valid length is 16, 24, or 32.
+            - enc_mode (Union[str, function]): Specifies the encryption mode, to take effect when enc_key is set.
+
+              - For 'AIR' and 'ONNX' models, only customized encryption is supported.
+              - For 'MINDIR', all options are supported. Option: 'AES-GCM', 'AES-CBC' or Customized encryption.
+                Default: 'AES-GCM'.
+              - For details of using the customized encryption, please check the `tutorial
+                <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
 
     Examples:
+        >>> import mindspore as ms
         >>> import numpy as np
-        >>> from mindspore import export, Tensor
+        >>> from mindspore import Tensor
         >>>
         >>> net = LeNet()
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
-        >>> export(net, Tensor(input_tensor), file_name='lenet', file_format='MINDIR')
+        >>> ms.export(net, input_tensor, file_name='lenet', file_format='MINDIR')
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     if check_input_dataset(*inputs, dataset_type=mindspore.dataset.Dataset):
@@ -859,29 +900,22 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
         kwargs['dataset'] = inputs[0]
         only_support_col = "image"
 
-        inputs = list()
+        inputs_col = list()
         for c, s, t in zip(columns, shapes, types):
             if only_support_col != c:
                 continue
-            inputs.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
-        if not inputs:
+            inputs_col.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
+        if not inputs_col:
             raise RuntimeError(f"Only supports parse \"image\" column from dataset now, given dataset has columns: "
                                + str(columns))
-        inputs = tuple(inputs)
+        inputs = tuple(inputs_col)
 
     Validator.check_file_name_by_regular(file_name)
     file_name = os.path.realpath(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
-        if file_format != 'MINDIR':
-            raise ValueError(f"For 'export', 'enc_key' can be passed in only when 'file_format' == 'MINDIR',"
-                             f" but got 'file_format' {file_format}.")
-
-        enc_key = Validator.check_isinstance('enc_key', kwargs['enc_key'], bytes)
-        enc_mode = 'AES-GCM'
-        if 'enc_mode' in kwargs.keys():
-            enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
-        dataset = kwargs['dataset'] if 'dataset' in kwargs.keys() else None
+        enc_key, enc_mode = _check_key_mode_type(file_format, **kwargs)
+        dataset = kwargs.get('dataset')
         _export(net, file_name, file_format, *inputs, enc_key=enc_key, enc_mode=enc_mode, dataset=dataset)
     else:
         _export(net, file_name, file_format, *inputs, **kwargs)
@@ -907,37 +941,73 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
         net.set_train(mode=False)
 
     if file_format == 'AIR':
-        phase_name = 'export.air'
-        graph_id, _ = _executor.compile(net, *inputs, phase=phase_name)
-        if not file_name.endswith('.air'):
-            file_name += ".air"
-        if os.path.exists(file_name):
-            os.chmod(file_name, stat.S_IWUSR)
-        if "/" in file_name:
-            real_path = os.path.realpath(file_name[:file_name.rfind("/")])
-            os.makedirs(real_path, exist_ok=True)
-        _executor.export(file_name, graph_id)
-        os.chmod(file_name, stat.S_IRUSR)
+        _save_air(net, file_name, *inputs, **kwargs)
     elif file_format == 'ONNX':
-        total_size = _calculation_net_size(net)
-        if total_size > PROTO_LIMIT_SIZE:
-            raise RuntimeError('Export onnx model failed. Network size is: {}G, it exceeded the protobuf: {}G limit.'
-                               .format(total_size / 1024 / 1024, PROTO_LIMIT_SIZE / 1024 / 1024))
-        phase_name = 'export.onnx'
-        graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
-        onnx_stream = _executor._get_func_graph_proto(net, graph_id)
-        if not file_name.endswith('.onnx'):
-            file_name += ".onnx"
-        if os.path.exists(file_name):
-            os.chmod(file_name, stat.S_IWUSR)
-        with open(file_name, 'wb') as f:
-            f.write(onnx_stream)
-            os.chmod(file_name, stat.S_IRUSR)
+        _save_onnx(net, file_name, *inputs, **kwargs)
     elif file_format == 'MINDIR':
         _save_mindir(net, file_name, *inputs, **kwargs)
 
     if is_dump_onnx_in_training:
         net.set_train(mode=True)
+
+
+def _check_key_mode_type(file_format, **kwargs):
+    """check enc_key and enc_mode are valid"""
+    enc_key = Validator.check_isinstance('enc_key', kwargs.get('enc_key'), bytes)
+    enc_mode = kwargs.get('enc_mode')
+
+    if callable(enc_mode):
+        return enc_key, enc_mode
+
+    enc_mode = 'AES-GCM'
+    if 'enc_mode' in kwargs.keys():
+        enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
+
+    if file_format in ('AIR', 'ONNX'):
+        raise RuntimeError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
+
+    if enc_mode in ('AES-CBC', 'AES-GCM'):
+        return enc_key, enc_mode
+    raise RuntimeError(f"MindIR only support AES-GCM/AES-CBC encryption, but got {enc_mode}")
+
+
+def _save_air(net, file_name, *inputs, **kwargs):
+    """Save AIR format file."""
+    phase_name = 'export.air'
+    graph_id, _ = _executor.compile(net, *inputs, phase=phase_name)
+    if not file_name.endswith('.air'):
+        file_name += ".air"
+    if os.path.exists(file_name):
+        os.chmod(file_name, stat.S_IWUSR)
+    if "/" in file_name:
+        real_path = os.path.realpath(file_name[:file_name.rfind("/")])
+        os.makedirs(real_path, exist_ok=True)
+    if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
+        _executor.export(file_name, graph_id, enc_key=kwargs.get('enc_key'), encrypt_func=kwargs.get('enc_mode'))
+    else:
+        _executor.export(file_name, graph_id)
+    os.chmod(file_name, stat.S_IRUSR)
+
+
+def _save_onnx(net, file_name, *inputs, **kwargs):
+    """Save ONNX format file."""
+    total_size = _calculation_net_size(net)
+    if total_size > PROTO_LIMIT_SIZE:
+        raise RuntimeError('Export onnx model failed. Network size is: {}G, it exceeded the protobuf: {}G limit.'
+                           .format(total_size / 1024 / 1024, PROTO_LIMIT_SIZE / 1024 / 1024))
+    phase_name = 'export.onnx'
+    graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
+    onnx_stream = _executor._get_func_graph_proto(net, graph_id)
+    if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
+        enc_mode = kwargs.get('enc_mode')
+        onnx_stream = enc_mode(onnx_stream, kwargs.get('enc_key'))
+    if not file_name.endswith('.onnx'):
+        file_name += ".onnx"
+    if os.path.exists(file_name):
+        os.chmod(file_name, stat.S_IWUSR)
+    with open(file_name, 'wb') as f:
+        f.write(onnx_stream)
+        os.chmod(file_name, stat.S_IRUSR)
 
 
 def _generate_front_info_for_param_data_file(is_encrypt, kwargs):
@@ -946,8 +1016,8 @@ def _generate_front_info_for_param_data_file(is_encrypt, kwargs):
     front_info += check_code.to_bytes(1, byteorder=sys.byteorder)
     front_info += bytes(63)
     if is_encrypt():
-        front_info = _encrypt(front_info, len(front_info), kwargs['enc_key'],
-                              len(kwargs['enc_key']), kwargs['enc_mode'])
+        front_info = _encrypt(front_info, len(front_info), kwargs.get('enc_key'),
+                              len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
     return front_info
 
 
@@ -1026,11 +1096,14 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
             write_data = raw_data + bytes(append_size)
             offset += (data_length + append_size)
             if is_encrypt():
-                write_data = _encrypt(write_data, len(write_data), kwargs.get('enc_key'),
-                                      len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
+                if callable(kwargs.get('enc_mode')):
+                    enc_func = kwargs.get('enc_mode')
+                    write_data = enc_func(write_data, kwargs.get('enc_key'))
+                else:
+                    write_data = _encrypt(write_data, len(write_data), kwargs.get('enc_key'),
+                                          len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
             f.write(write_data)
 
-        # save graph
         graph_file_name = os.path.join(dirname, file_prefix + "_graph.mindir")
         if os.path.exists(graph_file_name):
             os.chmod(graph_file_name, stat.S_IWUSR)
@@ -1039,8 +1112,7 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
             model_string = model.SerializeToString()
             if is_encrypt():
                 model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
-                                        len(kwargs.get('enc_key')),
-                                        kwargs.get('enc_mode'))
+                                        len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
             model_file.write(model_string)
             os.chmod(graph_file_name, stat.S_IRUSR)
 
@@ -1060,13 +1132,14 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
 
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name,
                                     do_convert=False, auto_parallel_mode=net._auto_parallel_mode)
+    # pylint: disable=protected-access
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
 
     net_dict = net.parameters_dict()
     model.ParseFromString(mindir_stream)
 
-    if 'dataset' in kwargs.keys() and kwargs.get('dataset') is not None:
-        check_input_data(kwargs['dataset'], data_class=mindspore.dataset.Dataset)
+    if kwargs.get('dataset'):
+        check_input_data(kwargs.get('dataset'), data_class=mindspore.dataset.Dataset)
         dataset = kwargs.get('dataset')
         _save_dataset_to_mindir(model, dataset)
 
@@ -1100,8 +1173,12 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
         os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
         model_string = model.SerializeToString()
         if is_encrypt():
-            model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'), len(kwargs.get('enc_key')),
-                                    kwargs.get('enc_mode'))
+            if callable(kwargs.get('enc_mode')):
+                enc_func = kwargs.get('enc_mode')
+                model_string = enc_func(model_string, kwargs.get('enc_key'))
+            else:
+                model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
+                                        len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
         f.write(model_string)
         os.chmod(file_name, stat.S_IRUSR)
 
@@ -1148,7 +1225,7 @@ def quant_mode_manage(func):
     def warpper(network, *inputs, file_format, **kwargs):
         if 'quant_mode' not in kwargs:
             return network
-        quant_mode = kwargs['quant_mode']
+        quant_mode = kwargs.get('quant_mode')
         if not isinstance(quant_mode, str):
             raise TypeError("For 'export', the type of 'quant_mode' should be string, "
                             "but got {}.".format(type(quant_mode)))
@@ -1213,10 +1290,11 @@ def parse_print(print_file_name):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.ops as ops
         >>> from mindspore import nn
-        >>> from mindspore import Tensor, set_context, GRAPH_MODE
-        >>> set_context(mode=GRAPH_MODE, print_file_path='log.data')
+        >>> from mindspore import Tensor
+        >>> ms.set_context(mode=ms.GRAPH_MODE, print_file_path='log.data')
         >>> class PrintInputTensor(nn.Cell):
         ...         def __init__(self):
         ...             super().__init__()
@@ -1490,7 +1568,8 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, merge_sliced_parameter, Parameter
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor, Parameter
         >>>
         >>> sliced_parameters = [
         ...                      Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])),
@@ -1501,7 +1580,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
         ...                                "network.embedding_table"),
         ...                      Parameter(Tensor(np.array([0.00084451, 0.00089960, -0.00010431])),
         ...                                "network.embedding_table")]
-        >>> merged_parameter = merge_sliced_parameter(sliced_parameters)
+        >>> merged_parameter = ms.merge_sliced_parameter(sliced_parameters)
         >>> print(merged_parameter)
         Parameter (name=network.embedding_table, shape=(12,), dtype=Float64, requires_grad=True)
     """
@@ -1822,3 +1901,85 @@ def _calculation_net_size(net):
         data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
 
     return data_total
+
+
+def _get_mindir_inputs(file_name):
+    """
+    Get MindIR file's inputs.
+
+    Note:
+        1. Parsing encrypted MindIR file is not supported.
+        2. Parsing dynamic shape MindIR file is not supported.
+
+    Args:
+        file_name (str): MindIR file name.
+
+    Returns:
+        Tensor, list(Tensor), the input of MindIR file.
+
+    Raises:
+        TypeError: If the parameter file_name is not `str`.
+        RuntimeError: MindIR's input is not tensor type or has no dims.
+
+    Examples:
+        >>> input_tensor = get_mindir_inputs("lenet.mindir")
+    """
+    Validator.check_file_name_by_regular(file_name)
+    file_name = os.path.realpath(file_name)
+    model = read_proto(file_name)
+    input_tensor = []
+
+    for ele_input in model.graph.input:
+        input_shape = []
+        if not hasattr(ele_input, "tensor") or not hasattr(ele_input.tensor[0], "dims"):
+            raise RuntimeError("MindIR's inputs has no tensor or tensor has no dims, please check MindIR file.")
+
+        for ele_shape in ele_input.tensor[0].dims:
+            input_shape.append(ele_shape)
+        if -1 in input_shape:
+            raise RuntimeError(f"MindIR input's shape is: {input_shape}, dynamic shape is not supported.")
+
+        mindir_type = ele_input.tensor[0].data_type
+        if mindir_type not in mindir_to_tensor_type:
+            raise RuntimeError(f"MindIR input's type: {mindir_type} is not supported.")
+
+        input_type = mindir_to_tensor_type.get(mindir_type)
+        input_tensor.append(Tensor(shape=input_shape, dtype=input_type, init=One()))
+
+    if not input_tensor:
+        logger.warning("The MindIR model has no input, return None.")
+        return None
+    return input_tensor[0] if len(input_tensor) == 1 else input_tensor
+
+
+def convert_model(mindir_file, convert_file, file_format):
+    """
+    Convert mindir model to other format model. Current version only support convert to "ONNX" format.
+
+    Note:
+        This is an experimental function that is subject to change or deletion.
+
+    Args:
+        mindir_file (str): MindIR file name.
+        convert_file (str): Convert model file name.
+        file_format (str): Convert model's format, current version only supports "ONNX".
+
+    Raises:
+        TypeError: If the parameter `mindir_file` is not `str`.
+        TypeError: If the parameter `convert_file` is not `str`.
+        ValueError: If the parameter `file_format` is not "ONNX".
+
+    Examples:
+        >>> convert_model("lenet.mindir", "lenet.onnx", "ONNX")
+    """
+    Validator.check_file_name_by_regular(mindir_file)
+    Validator.check_file_name_by_regular(convert_file)
+    if file_format != "ONNX":
+        raise ValueError(f"For 'convert_model', 'file_format' must be 'ONNX', but got {file_format}.")
+    net_input = _get_mindir_inputs(mindir_file)
+    graph = load(mindir_file)
+    net = nn.GraphCell(graph)
+    if isinstance(net_input, Tensor):
+        export(net, net_input, file_name=convert_file, file_format=file_format)
+    else:
+        export(net, *net_input, file_name=convert_file, file_format=file_format)

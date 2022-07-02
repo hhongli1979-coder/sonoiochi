@@ -14,6 +14,7 @@
 # ============================================================================
 """ test Activations """
 import numpy as np
+import pytest
 
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -40,6 +41,42 @@ def test_compile():
 @non_graph_engine
 def test_compile_axis():
     net = SoftmaxNet(-1)
+    prob = 355
+    input_data = np.random.randn(4, 16, 1, 1).astype(np.float32) * prob
+    input_tensor = Tensor(input_data)
+    net(input_tensor)
+
+
+class SoftminNet(nn.Cell):
+    """Softmin."""
+    def __init__(self, dim):
+        super(SoftminNet, self).__init__()
+        self.softmin = nn.Softmin(dim)
+
+    def construct(self, x):
+        return self.softmin(x)
+
+
+@non_graph_engine
+def test_compile_softmin():
+    """
+    Feature: Test Softmin.
+    Description: Test Softmin functional.
+    Expectation: Success.
+    """
+    net = SoftminNet(0)
+    input_tensor = Tensor(np.array([[1.2, 2.1], [2.2, 3.2]], dtype=np.float32))
+    net(input_tensor)
+
+
+@non_graph_engine
+def test_compile_axis_softmin():
+    """
+    Feature: Test Softmin.
+    Description: Test Softmin functional.
+    Expectation: Success.
+    """
+    net = SoftminNet(-1)
     prob = 355
     input_data = np.random.randn(4, 16, 1, 1).astype(np.float32) * prob
     input_tensor = Tensor(input_data)
@@ -75,6 +112,63 @@ def test_compile_relu():
     net = Net1()
     input_data = Tensor(np.array([[1.2, 2.1], [2.2, 3.2]], dtype=np.float32))
     _cell_graph_executor.compile(net, input_data)
+
+
+class NetSiLU(nn.Cell):
+    """SiLU."""
+    def __init__(self):
+        super(NetSiLU, self).__init__()
+        self.silu = nn.SiLU()
+
+    def construct(self, x):
+        return self.silu(x)
+
+
+def test_compile_silu():
+    """
+    Feature: Test SiLU.
+    Description: Test SiLU functional.
+    Expectation: Success.
+    """
+    net = NetSiLU()
+    input_data = Tensor(np.array([[1.2, 2.1], [2.2, 3.2]], dtype=np.float32))
+    _cell_graph_executor.compile(net, input_data)
+
+
+class NetRReLU(nn.Cell):
+    """RReLU"""
+    def __init__(self, lower, upper):
+        super(NetRReLU, self).__init__()
+        self.rrelu = nn.RReLU(lower, upper)
+
+    def construct(self, x):
+        return self.rrelu(x)
+
+
+def test_compile_rrelu():
+    """
+    Feature: Test RReLU.
+    Description: Test the functionality of RReLU.
+    Expectation: Success.
+    """
+    net = NetRReLU(0.1, 0.5)
+    input_data = Tensor(np.array([[-1.2, 2.1], [-2.2, 3.2]], dtype=np.float32))
+    _cell_graph_executor.compile(net, input_data)
+
+
+def test_invalid_inputs_rrelu():
+    """
+    Feature: Test RReLU.
+    Description: Test the functionality of RReLU.
+    Expectation: Success.
+    """
+    # case 1: lower/upper is not int or float
+    with pytest.raises(TypeError):
+        NetRReLU('-1', '-1')
+
+    # case 2: lower > upper
+    with pytest.raises(ValueError):
+        NetRReLU(lower=0.9, upper=0.1)
 
 
 class Net_gelu(nn.Cell):
@@ -146,4 +240,47 @@ def test_hard_tanh():
     """
     net = Hardtanh(-1.0, 1.0)
     input_data = Tensor(np.array([[1.6, 0, 0.6], [6, 0, -6]], dtype=np.float32))
+    _cell_graph_executor.compile(net, input_data)
+
+
+class NetThreshold(nn.Cell):
+    """Threshold."""
+    def __init__(self, threshold, value):
+        super(NetThreshold, self).__init__()
+        self.threshold = nn.Threshold(threshold, value)
+
+    def construct(self, x):
+        return self.threshold(x)
+
+
+def test_compile_threshold():
+    """
+    Feature: Test Threshold.
+    Description: Test Threshold functional.
+    Expectation: Success.
+    """
+    net = NetThreshold(threshold=0.1, value=1.0)
+    input_data = Tensor(np.array([[0.1, 0.2, 0.3], [0.0, 0.1, 0.2]], dtype=np.float32))
+    _cell_graph_executor.compile(net, input_data)
+
+
+class NetTanhshrink(nn.Cell):
+    """Tanhshrink"""
+
+    def __init__(self):
+        super(NetTanhshrink, self).__init__()
+        self.tanhshrink = nn.Tanhshrink()
+
+    def construct(self, x):
+        return self.tanhshrink(x)
+
+
+def test_compile_tanhshrink():
+    """
+    Feature: Test Tanhshrink
+    Description: Test the functionality of tanhshrink
+    Expectation: success
+    """
+    net = NetTanhshrink()
+    input_data = Tensor(np.array([1, 2, 3, 2, 1]).astype(np.float16))
     _cell_graph_executor.compile(net, input_data)

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H_
 #include <vector>
 #include <set>
 #include <string>
@@ -43,7 +43,7 @@ class InsertQuantNodeManager {
 
   int InsertCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, size_t input_index, bool is_graph_input);
 
-  int CheckDataType(const AnfNodePtr &input_node, TypeId check_type_id);
+  int CheckDataType(const AnfNodePtr &input_node, TypeId check_type_id) const;
 
   int NewDynamicQuantNode(const FuncGraphPtr &graph, const CNodePtr &cnode);
 
@@ -56,4 +56,4 @@ class InsertQuantNodeManager {
   bool symmetric_ = false;
 };
 }  // namespace mindspore::lite::quant
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_INSERT_QUANT_NODE_MANAGER_H_

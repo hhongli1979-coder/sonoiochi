@@ -14,11 +14,35 @@
  * limitations under the License.
  */
 
+#include <unordered_map>
+#include <unordered_set>
 #include "src/extendrt/delegate/tensorrt/op/elementwise_tensorrt.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/extendrt/delegate/tensorrt/op/activation_tensorrt.h"
 
 namespace mindspore::lite {
+namespace {
+std::unordered_map<schema::PrimitiveType, nvinfer1::ElementWiseOperation> NOT_BOOL_PRIM2NV_ELEM_OP = {
+#if TRT_VERSION_GE(7, 2)
+  {schema::PrimitiveType_Less, nvinfer1::ElementWiseOperation::kLESS},
+  {schema::PrimitiveType_Greater, nvinfer1::ElementWiseOperation::kGREATER},
+#endif
+  {schema::PrimitiveType_AddFusion, nvinfer1::ElementWiseOperation::kSUM},
+  {schema::PrimitiveType_PowFusion, nvinfer1::ElementWiseOperation::kPOW},
+  {schema::PrimitiveType_DivFusion, nvinfer1::ElementWiseOperation::kDIV},
+  {schema::PrimitiveType_RealDiv, nvinfer1::ElementWiseOperation::kDIV},
+  {schema::PrimitiveType_FloorDiv, nvinfer1::ElementWiseOperation::kFLOOR_DIV},
+  {schema::PrimitiveType_SubFusion, nvinfer1::ElementWiseOperation::kSUB},
+  {schema::PrimitiveType_MulFusion, nvinfer1::ElementWiseOperation::kPROD},
+  {schema::PrimitiveType_Minimum, nvinfer1::ElementWiseOperation::kMIN},
+  {schema::PrimitiveType_Maximum, nvinfer1::ElementWiseOperation::kMAX},
+  {schema::PrimitiveType_BiasAdd, nvinfer1::ElementWiseOperation::kSUM},
+#if TRT_VERSION_GE(7, 2)
+  {schema::PrimitiveType_Equal, nvinfer1::ElementWiseOperation::kEQUAL},
+#endif
+};
+}  // namespace
+
 int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive,
                                    const std::vector<mindspore::MSTensor> &in_tensors,
                                    const std::vector<mindspore::MSTensor> &out_tensors) {
@@ -26,20 +50,32 @@ int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive,
     MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
     return RET_ERROR;
   }
-  std::map<schema::PrimitiveType, nvinfer1::ElementWiseOperation> element_wise_ops = {
-    {schema::PrimitiveType_AddFusion, nvinfer1::ElementWiseOperation::kSUM},
-    {schema::PrimitiveType_PowFusion, nvinfer1::ElementWiseOperation::kPOW},
-    {schema::PrimitiveType_DivFusion, nvinfer1::ElementWiseOperation::kDIV},
-    {schema::PrimitiveType_RealDiv, nvinfer1::ElementWiseOperation::kDIV},
-    {schema::PrimitiveType_SubFusion, nvinfer1::ElementWiseOperation::kSUB},
-    {schema::PrimitiveType_MulFusion, nvinfer1::ElementWiseOperation::kPROD},
-    {schema::PrimitiveType_Minimum, nvinfer1::ElementWiseOperation::kMIN},
-    {schema::PrimitiveType_Maximum, nvinfer1::ElementWiseOperation::kMAX},
-    {schema::PrimitiveType_BiasAdd, nvinfer1::ElementWiseOperation::kSUM}};
-  auto iter_op = element_wise_ops.find(this->type_);
-  if (iter_op != element_wise_ops.end()) {
-    element_wise_op_ = iter_op->second;
-  } else {
+  if (in_tensors.size() != INPUT_SIZE2) {
+    MS_LOG(ERROR) << "invalid input tensort size: " << in_tensors.size();
+    return RET_ERROR;
+  }
+  if (out_tensors.size() != 1) {
+    MS_LOG(ERROR) << "invalid output tensort size: " << out_tensors.size();
+    return RET_ERROR;
+  }
+
+  // if constant tensor is scalar, it needs to know another input tensor's shape to broadcast
+  if ((in_tensors[0].Shape().size() > 0 && in_tensors[0].Shape()[0] == -1 && in_tensors[1].Shape().size() == 0) ||
+      (in_tensors[1].Shape().size() > 0 && in_tensors[1].Shape()[0] == -1 && in_tensors[0].Shape().size() == 0)) {
+    MS_LOG(ERROR) << "invalid all input tensor shape unknown for: " << op_name_;
+    return RET_ERROR;
+  }
+
+  bool is_not_bool_arith = NOT_BOOL_PRIM2NV_ELEM_OP.find(type_) != NOT_BOOL_PRIM2NV_ELEM_OP.end();
+  if (is_not_bool_arith) {
+    if (std::any_of(in_tensors.begin(), in_tensors.end(),
+                    [](const mindspore::MSTensor &tensor) { return tensor.DataType() == DataType::kNumberTypeBool; })) {
+      MS_LOG(ERROR) << "invalid input type for : " << op_name_;
+      return RET_ERROR;
+    }
+    element_wise_op_ = NOT_BOOL_PRIM2NV_ELEM_OP[type_];
+  }
+  if (!is_not_bool_arith) {
     // PrimitiveType_Eltwise
     auto eltwise_op = op_primitive_->value_as_Eltwise();
     if (eltwise_op == nullptr) {
@@ -60,39 +96,23 @@ int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive,
       return RET_ERROR;
     }
   }
-
-  if (in_tensors.size() != INPUT_SIZE2) {
-    MS_LOG(ERROR) << "invalid input tensort size: " << in_tensors.size();
-    return RET_ERROR;
-  }
-  if (out_tensors.size() != 1) {
-    MS_LOG(ERROR) << "invalid output tensort size: " << out_tensors.size();
-    return RET_ERROR;
-  }
-
-  // if constant tensor is scalar, it needs to know another input tensor's shape to broadcast
-  if ((in_tensors[0].Shape().size() > 0 && in_tensors[0].Shape()[0] == -1 && in_tensors[1].Shape().size() == 0) ||
-      (in_tensors[1].Shape().size() > 0 && in_tensors[1].Shape()[0] == -1 && in_tensors[0].Shape().size() == 0)) {
-    MS_LOG(ERROR) << "invalid all input tensor shape unknown for: " << op_name_;
-    return RET_ERROR;
-  }
   return RET_OK;
 }
 
-int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
-  if (network == nullptr) {
+int ElementWiseTensorRT::AddInnerOp(TensorRTContext *ctx) {
+  if (ctx == nullptr || ctx->network() == nullptr) {
     MS_LOG(ERROR) << "network or input tensor size is invalid";
     return RET_ERROR;
   }
   ITensorHelper x_input;
   ITensorHelper y_input;
-  int ret = PreprocessInputTensors(network, &x_input, &y_input);
+  int ret = PreprocessInputTensors(ctx, &x_input, &y_input);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PreprocessInputTensors failed.";
     return RET_ERROR;
   }
   nvinfer1::IElementWiseLayer *cal_layer =
-    network->addElementWise(*x_input.trt_tensor_, *y_input.trt_tensor_, element_wise_op_);
+    ctx->network()->addElementWise(*x_input.trt_tensor_, *y_input.trt_tensor_, element_wise_op_);
 
   if (cal_layer == nullptr) {
     MS_LOG(ERROR) << "addElementWise failed for TensorRT.";
@@ -107,7 +127,7 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   // add activation
-  nvinfer1::ITensor *activation_out_tensor = AddActivation(network, op_out_tensor);
+  nvinfer1::ITensor *activation_out_tensor = AddActivation(ctx, op_out_tensor);
   op_out_tensor = (activation_out_tensor == nullptr) ? op_out_tensor : activation_out_tensor;
 
   // scale and shift
@@ -123,18 +143,34 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       MS_LOG(WARNING) << "deal with scale and shift for pow op";
     }
   }
+#if TRT_VERSION_GE(7, 2)
+  std::unordered_set<schema::PrimitiveType> bool_producer_ops = {
+    schema::PrimitiveType_Equal, schema::PrimitiveType_Greater, schema::PrimitiveType_Less};
+  if (bool_producer_ops.find(type_) != bool_producer_ops.end()) {
+    auto cast_layer = ctx->network()->addIdentity(*op_out_tensor);
+    if (cast_layer == nullptr) {
+      MS_LOG(ERROR) << "create cast layer failed for: " << op_name_;
+      return RET_ERROR;
+    }
+    cast_layer->setOutputType(0, nvinfer1::DataType::kINT32);
+    op_out_tensor = cast_layer->getOutput(0);
+    MS_LOG(INFO) << "bool result cast to int32" << op_name_;
+  }
+#endif
   op_out_tensor->setName((op_name_ + "_output").c_str());
   this->AddInnerOutTensors(ITensorHelper{op_out_tensor, x_input.format_, x_input.same_format_});
   MS_LOG(DEBUG) << "output " << GetTensorFormat(tensorrt_out_tensors_[0]);
   return RET_OK;
 }
 
-int ElementWiseTensorRT::PreprocessInputTensors(nvinfer1::INetworkDefinition *network, ITensorHelper *x_input,
-                                                ITensorHelper *y_input) {
+int ElementWiseTensorRT::PreprocessInputTensors(TensorRTContext *ctx, ITensorHelper *x_input, ITensorHelper *y_input) {
   int input_x_index = SameTensor(tensorrt_in_tensors_[0].trt_tensor_, &in_tensors_[0]) ? 0 : 1;
+  if (in_tensors_[0].Shape() == in_tensors_[1].Shape() && in_tensors_[0].IsConst()) {
+    input_x_index = 1;
+  }
 
   if (this->tensorrt_in_tensors_.size() != INPUT_SIZE2) {
-    int ret = AddConstTensor(network);
+    int ret = AddConstTensor(ctx);
     if (ret != RET_OK) {
       return ret;
     }
@@ -147,7 +183,7 @@ int ElementWiseTensorRT::PreprocessInputTensors(nvinfer1::INetworkDefinition *ne
   if (x_input->trt_tensor_->getDimensions().nbDims == DIMENSION_4D && x_input->format_ != y_input->format_) {
     // when inputs format are different, change to NHWC
     auto need_trans = x_input->format_ == Format::NCHW ? x_input : y_input;
-    nvinfer1::IShuffleLayer *transpose_layer = NCHW2NHWC(network, *need_trans->trt_tensor_);
+    nvinfer1::IShuffleLayer *transpose_layer = NCHW2NHWC(ctx, *need_trans->trt_tensor_);
     if (transpose_layer == nullptr) {
       MS_LOG(ERROR) << "op action convert failed";
       return RET_ERROR;
@@ -164,7 +200,7 @@ int ElementWiseTensorRT::PreprocessInputTensors(nvinfer1::INetworkDefinition *ne
     bool x_large = x_input->trt_tensor_->getDimensions().nbDims > y_input->trt_tensor_->getDimensions().nbDims;
     auto input_tensor = x_large ? y_input : x_input;
     auto output_dim = x_large ? x_input->trt_tensor_->getDimensions() : y_input->trt_tensor_->getDimensions();
-    auto reshape_layer = network->addShuffle(*input_tensor->trt_tensor_);
+    auto reshape_layer = ctx->network()->addShuffle(*input_tensor->trt_tensor_);
     if (reshape_layer == nullptr) {
       MS_LOG(ERROR) << "add reshape failed for " << op_name_;
       return RET_ERROR;
@@ -175,8 +211,7 @@ int ElementWiseTensorRT::PreprocessInputTensors(nvinfer1::INetworkDefinition *ne
   return RET_OK;
 }
 
-nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(nvinfer1::INetworkDefinition *network,
-                                                      nvinfer1::ITensor *in_tensor) {
+nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(TensorRTContext *ctx, nvinfer1::ITensor *in_tensor) {
   schema::ActivationType activation = schema::ActivationType::ActivationType_NO_ACTIVATION;
   switch (type_) {
     case schema::PrimitiveType_AddFusion: {
@@ -220,7 +255,7 @@ nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(nvinfer1::INetworkDefiniti
   }
   nvinfer1::ITensor *activation_out_tensor = nullptr;
   if (activation != schema::ActivationType::ActivationType_NO_ACTIVATION) {
-    auto activation_layer = ActivationTensorRT::AddActivation(network, activation, 0, 0, 0, in_tensor);
+    auto activation_layer = ActivationTensorRT::AddActivation(ctx, activation, 0, 0, 0, in_tensor, device_id_);
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for element wise failed";
       return nullptr;
@@ -230,38 +265,12 @@ nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(nvinfer1::INetworkDefiniti
   }
   return activation_out_tensor;
 }
-int ElementWiseTensorRT::AddConstTensor(nvinfer1::INetworkDefinition *network) {
-  nvinfer1::ITensor *constant_input = nullptr;
+int ElementWiseTensorRT::AddConstTensor(TensorRTContext *ctx) {
   int const_tensor_index = (in_tensors_[0].Data() != nullptr && in_tensors_[0].IsConst()) ? 0 : 1;
-  if (this->in_tensors_[const_tensor_index].Shape().size() == 0 ||
-      this->in_tensors_[const_tensor_index].ElementNum() == 1) {
-    constant_input = lite::ConvertScalarToITensor(network, this->in_tensors_[1 - const_tensor_index].Shape().size(),
-                                                  in_tensors_[const_tensor_index].Data().get(),
-                                                  in_tensors_[const_tensor_index].DataType(), op_name_);
-    if (constant_input == nullptr) {
-      MS_LOG(ERROR) << "create Itensor from scalar tensor failed: " << op_name_;
-      return RET_ERROR;
-    }
-    this->AddInnerInTensors(ITensorHelper{constant_input, tensorrt_in_tensors_[0].format_, true});
-  } else if (this->in_tensors_[const_tensor_index].Shape().size() ==
-             this->in_tensors_[1 - const_tensor_index].Shape().size()) {
-    constant_input = lite::ConvertConstantTensor(network, in_tensors_[const_tensor_index], op_name_);
-    if (constant_input == nullptr) {
-      MS_LOG(ERROR) << "create Itensor from constant tensor failed: " << op_name_;
-      return RET_ERROR;
-    }
-    this->AddInnerInTensors(ITensorHelper{constant_input, Format::NHWC, true});
-  } else if (this->in_tensors_[const_tensor_index].ElementNum() >= 1) {
-    constant_input = ConvertTensorWithExpandDims(network, in_tensors_[const_tensor_index],
-                                                 in_tensors_[1 - const_tensor_index].Shape().size(), op_name_);
-    if (constant_input == nullptr) {
-      MS_LOG(ERROR) << "create Itensor from ConvertTensorWithExpandDims failed: " << op_name_;
-      return RET_ERROR;
-    }
-    this->AddInnerInTensors(ITensorHelper{constant_input, Format::NHWC, true});
-  } else {
-    MS_LOG(ERROR) << "const tensor value needs check: " << op_name_;
-  }
+  nvinfer1::ITensor *constant_input = ConvertConstantTensorWithDims(
+    ctx, in_tensors_[const_tensor_index], in_tensors_[1 - const_tensor_index].Shape(), op_name_);
+  CHECK_NULL_RETURN(constant_input);
+  AddInnerInTensors(ITensorHelper{constant_input, tensorrt_in_tensors_[0].format_, true});
   return RET_OK;
 }
 bool ElementWiseTensorRT::SameTensor(nvinfer1::ITensor *trt_tensor, mindspore::MSTensor *ms_tensor) {
@@ -295,4 +304,9 @@ REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Eltwise, ElementWiseTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Minimum, ElementWiseTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Maximum, ElementWiseTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_BiasAdd, ElementWiseTensorRT)
+#if TRT_VERSION_GE(7, 2)
+REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Equal, ElementWiseTensorRT)
+REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Less, ElementWiseTensorRT)
+REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Greater, ElementWiseTensorRT)
+#endif
 }  // namespace mindspore::lite

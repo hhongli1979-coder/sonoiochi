@@ -17,17 +17,13 @@
 #include <cmath>
 #include <memory>
 #include "schema/inner/model_generated.h"
-#include "mindspore/lite/include/model.h"
 #include "common/common_test.h"
-#include "include/lite_session.h"
 #include "include/context.h"
-#include "include/model.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/common/file_utils.h"
 #include "src/runtime/lite_session.h"
 #include "tools/common/meta_graph_serializer.h"
-#include "include/version.h"
 
 namespace mindspore {
 class SubGraphTest : public mindspore::CommonTest {
@@ -312,7 +308,7 @@ TEST_F(SubGraphTest, RecursiveSubGraphTest) {
     meta_graph->subGraph.emplace_back(std::move(sub_graph_2));
   }
   meta_graph->name = "graph";
-  meta_graph->version = lite::Version();
+  meta_graph->version = Version();
   //  -----------------------------------------------------------------------
   lite::MetaGraphSerializer::Save(
     *meta_graph, "/mnt/data/workspace/OpenAI/Huawei/mindspore/mindspore/lite/my_test/models/recursive_subgraph");
@@ -329,7 +325,7 @@ TEST_F(SubGraphTest, RecursiveSubGraphTest) {
   auto &cpu_device_ctx = context.device_list_[0];
   cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = lite::MID_CPU;
   context.thread_num_ = 2;
-  auto session = std::shared_ptr<session::LiteSession>(session::LiteSession::CreateSession(&context));
+  auto session = std::shared_ptr<lite::LiteSession>(lite::LiteSession::CreateSession(&context));
   ASSERT_NE(session, nullptr);
   auto ret = session->CompileGraph(model.get());
   ASSERT_EQ(ret, lite::RET_OK);

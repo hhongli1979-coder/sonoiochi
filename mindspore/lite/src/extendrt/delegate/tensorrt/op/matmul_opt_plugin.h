@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_MATMUL_OPT_PLUGIN_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_MATMUL_OPT_PLUGIN_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_MATMUL_OPT_PLUGIN_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_MATMUL_OPT_PLUGIN_H_
 #include <string>
 #include <vector>
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
@@ -25,8 +25,8 @@ namespace mindspore::lite {
 constexpr char *MATMUL_OPT_PLUGIN_NAME{"MatmulOptPlugin"};
 class MatmulOptPlugin : public TensorRTPlugin {
  public:
-  MatmulOptPlugin(const std::string name, bool a_trans, bool b_trans)
-      : TensorRTPlugin(name, std::string(MATMUL_OPT_PLUGIN_NAME)), a_trans_(a_trans), b_trans_(b_trans) {}
+  MatmulOptPlugin(const std::string name, bool a_trans, bool b_trans, uint32_t device_id)
+      : TensorRTPlugin(name, std::string(MATMUL_OPT_PLUGIN_NAME), device_id), a_trans_(a_trans), b_trans_(b_trans) {}
 
   MatmulOptPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(MATMUL_OPT_PLUGIN_NAME)) {
@@ -77,4 +77,4 @@ class MatmulOptPluginCreater : public TensorRTPluginCreater<MatmulOptPlugin> {
   MatmulOptPluginCreater() : TensorRTPluginCreater(std::string(MATMUL_OPT_PLUGIN_NAME)) {}
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_MATMUL_OPT_PLUGIN_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_MATMUL_OPT_PLUGIN_H_

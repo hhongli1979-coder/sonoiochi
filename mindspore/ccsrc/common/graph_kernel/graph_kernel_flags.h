@@ -50,6 +50,7 @@ class GraphKernelFlags {
   GraphKernelFlags(const GraphKernelFlags &flags) = delete;
   GraphKernelFlags(GraphKernelFlags &&flags) = delete;
   GraphKernelFlags &operator=(const GraphKernelFlags &flags) = delete;
+  GraphKernelFlags &operator=(GraphKernelFlags &&flags) = delete;
   ~GraphKernelFlags() = default;
 
   /**
@@ -78,16 +79,21 @@ class GraphKernelFlags {
   bool enable_parallel_fusion{false};
 
   /**
-   * Enable horizontal fusion in graph kernel fusion strategy, default is false.
-   */
-  bool enable_horizontal_fusion{false};
-
-  /**
    * Parallel AKG's operators by level.
    * 0: Parallel operators by local data relation analyzation with less memory influence.
    * 1: Parallel operators with global analyzation with more memory influence.
    */
   unsigned int parallel_ops_level{OpLevel_0};
+
+  /**
+   * Enable horizontal fusion in graph kernel fusion strategy, default is false.
+   */
+  bool enable_horizontal_fusion{false};
+
+  /**
+   * Enable auto tensor inplace in graph kernel, default is false.
+   */
+  bool enable_auto_tensor_inplace{false};
 
   /**
    * Enable low precision in data transferring between graph kernel and computing in graph kernel
@@ -102,11 +108,9 @@ class GraphKernelFlags {
   unsigned int fusion_ops_level{OpLevel_0};
 
   /**
-   * Enable optimization for transform operators (Transpose/TransData)
-   *
-   * Experimental feature, enabled by default when opt_level=3.
+   * Enable recompute fusion for CSR operations.
    */
-  bool enable_trans_op_optimize{false};
+  bool enable_csr_fusion{false};
 
   /**
    * Optimization level, value from 0 to 3.

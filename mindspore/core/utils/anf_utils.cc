@@ -18,6 +18,7 @@
 #include <memory>
 #include <string>
 #include <list>
+#include <algorithm>
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/trace_base.h"
 #include "utils/hash_map.h"
@@ -135,16 +136,10 @@ bool AnfUtils::IsDimUnknown(const abstract::ShapePtr &shape) {
 }
 
 bool AnfUtils::IsShapeDynamic(const abstract::ShapePtr &shape) {
-  MS_EXCEPTION_IF_NULL(shape);
+  if (shape == nullptr) {
+    return false;
+  }
   return std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t s) { return s < 0; });
-}
-
-bool AnfUtils::IsShapeDynamic(const std::vector<size_t> &shape) {
-  return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
-}
-
-bool AnfUtils::IsShapeDynamic(const std::vector<int64_t> &shape) {
-  return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
 }
 
 bool AnfUtils::IsNodeOutputDynamicShape(const CNodePtr &node) {
@@ -222,8 +217,8 @@ bool AnfUtils::IsRealKernel(const AnfNodePtr &node) {
   auto kernel_info = cnode->kernel_info();
   if (kernel_info) {
     auto runtime_cache = kernel_info->runtime_cache();
-    if (runtime_cache.runtime_cache().is_real_kernel() != CacheBool::UNCACHED) {
-      return (runtime_cache.runtime_cache().is_real_kernel() == CacheBool::TRUE);
+    if (runtime_cache.runtime_cache().is_real_kernel() != Uncached) {
+      return (runtime_cache.runtime_cache().is_real_kernel() == True);
     }
   }
   bool res = !IsOneOfPrimitive(cnode->input(kAnfPrimitiveIndex), virtual_prims);
@@ -231,9 +226,9 @@ bool AnfUtils::IsRealKernel(const AnfNodePtr &node) {
   if (kernel_info) {
     auto runtime_cache = kernel_info->runtime_cache();
     if (res) {
-      runtime_cache.runtime_cache().set_real_kernel(CacheBool::TRUE);
+      runtime_cache.runtime_cache().set_real_kernel(True);
     } else {
-      runtime_cache.runtime_cache().set_real_kernel(CacheBool::FALSE);
+      runtime_cache.runtime_cache().set_real_kernel(False);
     }
   }
 
@@ -264,6 +259,14 @@ std::string AnfUtils::GetCNodeName(const AnfNodePtr &node) {
       }
       return primitive->name();
     }
+
+    // Check whether call node's input is not a value node which contains FuncGraph.
+    auto cnode = dyn_cast<CNode>(node);
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode->size() == 0 || !IsValueNode<FuncGraph>(cnode->input(0))) {
+      return "";
+    }
+
     auto func_graph = GetCNodeFuncGraph(node);
     MS_EXCEPTION_IF_NULL(func_graph);
     if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
@@ -346,6 +349,10 @@ size_t AnfUtils::GetOutputTensorNum(const AnfNodePtr &node) {
     // Currently, CSRTensor only supports 2-D matrix (shape has 2 values). 5 outputs = 3 Tensors + 2 shape values.
     constexpr size_t kCSRTensorOutputNum = 5;
     res = kCSRTensorOutputNum;
+  } else if (type->isa<COOTensorType>()) {
+    // Currently, COOTensor only supports 2-D matrix (shape has 2 values). 4 outputs = 2 Tensors + 2 shape values.
+    constexpr size_t kCOOTensorOutputNum = 4;
+    res = kCOOTensorOutputNum;
   } else {
     res = 1;
   }

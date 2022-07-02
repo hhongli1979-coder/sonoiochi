@@ -46,20 +46,25 @@ class MoEConfig:
                 router) to be added to the entire model loss, which is < 1.0. Default: 0.05.
             num_experts_chosen (int): The number of experts is chosen by each token and it should not be larger
                 than expert_num. Default: 1.
+            expert_group_size (int): The number of tokens in each data parallel group. Default: None. This parameter is
+                effective only when in AUTO_PARALLEL mode, and NOT SHARDING_PROPAGATION.
         Supported Platforms:
             ``Ascend``
 
         Examples:
             >>> from mindspore.nn.transformer import MoEConfig
-            >>> moe_config = MoEConfig(expert_num=4, capacity_factor=5.0, aux_loss_factor=0.05, num_experts_chosen=1)
+            >>> moe_config = MoEConfig(expert_num=4, capacity_factor=5.0, aux_loss_factor=0.05, num_experts_chosen=1,
+            >>> expert_group_size=64)
     """
 
     def __init__(self, expert_num=1, capacity_factor=1.1, aux_loss_factor=0.05,
-                 num_experts_chosen=1):
+                 num_experts_chosen=1, expert_group_size=None):
         Validator.check_positive_int(expert_num, "expert_num")
         Validator.check_positive_float(capacity_factor, "capacity_factor")
         Validator.check_positive_float(aux_loss_factor, "aux_loss_factor")
         Validator.check_positive_int(num_experts_chosen, "num_experts_chosen")
+        if expert_group_size is not None:
+            Validator.check_positive_int(expert_group_size, "expert_group_size")
         if capacity_factor < 1.0:
             raise ValueError(f"'capacity_factor' must be equal to or greater than 1.0, "
                              f"but got {capacity_factor}.")
@@ -73,6 +78,7 @@ class MoEConfig:
         self.capacity_factor = capacity_factor
         self.aux_loss_factor = aux_loss_factor
         self.num_experts_chosen = num_experts_chosen
+        self.expert_group_size = expert_group_size
 
 
 default_moe_config = MoEConfig()
@@ -151,6 +157,7 @@ class MoE(Cell):
             self.capacity_factor = moe_config.capacity_factor
             self.aux_loss_factor = moe_config.aux_loss_factor
             self.num_experts_chosen = moe_config.num_experts_chosen
+            self.expert_group_size = moe_config.expert_group_size
             self.dp_group = parallel_config.data_parallel
             self.dp = parallel_config.data_parallel
             self.ep = parallel_config.expert_parallel
@@ -161,6 +168,7 @@ class MoE(Cell):
                                    dropout_rate=dropout_rate,
                                    hidden_act=hidden_act,
                                    expert_num=self.expert_dim,
+                                   expert_group_size=self.expert_group_size,
                                    param_init_type=param_init_type,
                                    parallel_config=parallel_config)
             self.reshape = P.Reshape()
@@ -303,6 +311,7 @@ class Router(Cell):
                  parallel_config=None):
         super(Router, self).__init__()
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
+            dp = parallel_config.data_parallel
             self.d_model = d_model
             self.expert_dim = moe_config.expert_num
             self.capacity_factor = moe_config.capacity_factor
@@ -314,6 +323,7 @@ class Router(Cell):
             self.noise = Tensor(np.random.uniform(1 - self.noisy_epsilon, 1 + self.noisy_epsilon, (d_model,)))
 
             self.dense = Dense(in_channels=self.d_model, out_channels=self.expert_dim, has_bias=False)
+            self.dense.matmul.shard(((dp, 1), (1, 1)))
             self.mul = P.Mul()
             self.cast = P.Cast()
 
@@ -430,6 +440,8 @@ class TopkRouter(Cell):
             self.reduce_sum_keep2 = P.ReduceSum(keep_dims=True)
             self.expand = P.ExpandDims()
             self.expand2 = P.ExpandDims()
+            self.add_scala = P.Add()
+            self.init_loss = Tensor(0.0, mstype.float32)
         else:
             dp = parallel_config.data_parallel
             self.d_model = d_model
@@ -479,6 +491,8 @@ class TopkRouter(Cell):
             self.reduce_sum_keep2 = P.ReduceSum(keep_dims=True).shard(((dp, 1, 1, 1),))
             self.expand = P.ExpandDims().shard(((dp, 1),))
             self.expand2 = P.ExpandDims().shard(((dp, 1, 1),))
+            self.add_scala = P.Add().shard(((), ()))
+            self.init_loss = Tensor(0.0, mstype.float32)
 
     def _auxiliary_loss(self, expert_mask, router_prob):
         """
@@ -525,7 +539,7 @@ class TopkRouter(Cell):
 
         accum_expert_mask = 0
         accum_expert_gate = 0
-        loss = 0
+        loss = self.init_loss
         mask_count = 0
         accum_combine_tensor = 0
         # Probabilities for each token of what expert is should be sent to
@@ -542,7 +556,7 @@ class TopkRouter(Cell):
             router_prob_normal = self.div1(router_prob, self.add1(self.reduce_sum_keep(router_prob, -1), 1e-9))
 
             # the balance loss is computed at each routing step
-            loss += self._auxiliary_loss(expert_mask, router_prob_normal)
+            loss = self.add_scala(loss, self._auxiliary_loss(expert_mask, router_prob_normal))
 
             output = self._maskout_overflowed_tokens(expert_mask, expert_capacity, expert_gate,
                                                      mask_count, expert_chosen_index)

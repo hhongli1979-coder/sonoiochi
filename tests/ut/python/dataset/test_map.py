@@ -19,16 +19,16 @@ import pytest
 import mindspore.dataset as ds
 import mindspore.dataset.text as text
 from mindspore.dataset.transforms import transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.vision as vision
 
 DATA_DIR = "../data/dataset/testPK/data"
 
 
 def test_map_c_transform_exception():
     """
-    Feature: test c error op def
-    Description: op defined like vision.HWC2CHW
-    Expectation: success
+    Feature: Test Cpp error op def
+    Description: Op defined like vision.HWC2CHW
+    Expectation: Success
     """
     data_set = ds.ImageFolderDataset(DATA_DIR, num_parallel_workers=1, shuffle=True)
 
@@ -81,9 +81,9 @@ def test_map_c_transform_exception():
 
 def test_map_py_transform_exception():
     """
-    Feature: test python error op def
-    Description: op defined like vision.RandomHorizontalFlip
-    Expectation: success
+    Feature: Test Python error op def
+    Description: Op defined like vision.RandomHorizontalFlip
+    Expectation: Success
     """
     data_set = ds.ImageFolderDataset(DATA_DIR, num_parallel_workers=1, shuffle=True)
 
@@ -145,7 +145,32 @@ def test_map_text_and_data_transforms():
     assert res == [4, 5, 3, 6, 7, 2], res
 
 
+def test_map_operations1():
+    """
+    Feature: Map op
+    Description: Test Map op with operations in multiple formats
+    Expectation: Dataset pipeline runs successfully and results are verified
+    """
+
+    class RandomHorizontal(vision.RandomHorizontalFlip):
+        def __init__(self, p):
+            self.p = p
+            super().__init__(p)
+
+    data1 = ds.ImageFolderDataset(DATA_DIR, num_samples=5)
+    # Use 2 different formats to list ops for map operations
+    data1 = data1.map(operations=[vision.Decode(to_pil=True),
+                                  vision.RandomCrop(512),
+                                  RandomHorizontal(0.5)], input_columns=["image"])
+
+    num_iter = 0
+    for _ in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
+        num_iter += 1
+    assert num_iter == 5
+
+
 if __name__ == '__main__':
     test_map_c_transform_exception()
     test_map_py_transform_exception()
     test_map_text_and_data_transforms()
+    test_map_operations1()

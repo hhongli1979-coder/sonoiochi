@@ -15,10 +15,11 @@
  */
 
 #include "runtime/hardware/device_context.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
-bool DeviceContext::CreateStream(size_t *stream_id) {
+bool DeviceResManager::CreateStream(size_t *stream_id) {
   MS_EXCEPTION_IF_NULL(stream_id);
   std::lock_guard<std::mutex> locker(stream_mutex_);
   void *stream = nullptr;
@@ -38,7 +39,7 @@ bool DeviceContext::CreateStream(size_t *stream_id) {
   return true;
 }
 
-bool DeviceContext::DestroyAllStreams() {
+bool DeviceResManager::DestroyAllStreams() {
   for (auto &item : stream_ids_) {
     if (item.second != nullptr) {
       if (!DestroyStream(item.second)) {
@@ -53,38 +54,36 @@ bool DeviceContext::DestroyAllStreams() {
   return true;
 }
 
-bool DeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size) const {
-  MS_EXCEPTION_IF_NULL(address);
-  auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
-  if (device_name_in_address != device_context_key_.device_name_) {
-    MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
-                      << ", type name in context:" << device_context_key_.device_name_;
+void *DeviceResManager::GetStream(size_t stream_id) const {
+  auto iter = stream_ids_.find(stream_id);
+  if (iter == stream_ids_.end()) {
+    MS_LOG(ERROR) << "Can not find stream for stream id[" << stream_id << "]";
+    return nullptr;
   }
 
+  return iter->second;
+}
+
+bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
+  MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() != nullptr) {
     MS_LOG(EXCEPTION) << "Memory leak detected!";
   }
 
-  auto device_ptr = AllocateMemory(size);
+  auto device_ptr = AllocateMemory(address->GetSize());
   if (!device_ptr) {
+    MS_LOG(WARNING) << "Allocate Memory failed for size: " << address->GetSize();
     return false;
   }
   address->set_ptr(device_ptr);
-  address->SetSize(size);
   address->set_from_mem_pool(true);
   return true;
 }
 
-void DeviceContext::FreeMemory(DeviceAddress *const &address) const {
+void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() == nullptr) {
     MS_LOG(EXCEPTION) << "Device ptr is null in device address to release!";
-  }
-
-  auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
-  if (device_name_in_address != device_context_key_.device_name_) {
-    MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
-                      << ", type name in context:" << device_context_key_.device_name_;
   }
 
   if (!address->from_mem_pool()) {

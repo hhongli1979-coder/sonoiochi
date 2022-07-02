@@ -83,7 +83,7 @@ static std::map<std::string, std::pair<std::map<size_t, size_t>, std::map<size_t
   {prim::kPrimStridedSliceGrad->name(),
    {{{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 0}}, {{1, 0}, {2, 1}, {3, 2}, {4, 3}, {0, 4}}}}};
 
-std::string PrintKernelFormatAndType(const std::string &fmt, const TypeId &type, const std::vector<size_t> &shape) {
+std::string PrintKernelFormatAndType(const std::string &fmt, const TypeId &type, const std::vector<int64_t> &shape) {
   std::ostringstream buffer;
   buffer << "<" << TypeIdLabel(type);
   if (!fmt.empty()) {
@@ -170,7 +170,17 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_
     output_type_id = common::AnfAlgo::GetOutputInferDataType(node, output_index);
   }
   size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
-  std::vector<size_t> shape = AnfAlgo::GetOutputDeviceShape(node, output_index);
+  auto shape = AnfAlgo::GetOutputDeviceShape(node, output_index);
+  if (IsDynamic(shape)) {
+    auto max_shape = common::AnfAlgo::GetOutputMaxShape(node, output_index);
+    if (!max_shape.empty()) {
+      shape = max_shape;
+      MS_LOG(DEBUG) << "shape[" << shape << "] is dynamic, using max_shape[" << max_shape << "] instead.";
+    } else {
+      shape = {1};
+      MS_LOG(DEBUG) << "shape[" << shape << "] is dynamic, set default to {1}";
+    }
+  }
   auto format = AnfAlgo::GetOutputFormat(node, output_index);
   auto dtype = AnfAlgo::GetOutputDeviceDataType(node, output_index);
   if (shape.empty() && format != kOpFormat_DEFAULT) {
@@ -178,7 +188,7 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_
     shape = trans::TransShapeToDevice(shape, format, node, output_index, dtype);
   }
   // scalar's output shape is a empty vector
-  size_t tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+  size_t tensor_size = type_size * SizeOf(shape);
   return tensor_size;
 }
 
@@ -259,6 +269,9 @@ std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t 
                       << " is out of the node output range :" << common::AnfAlgo::GetOutputTensorNum(node) << " #node ["
                       << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
+  if (common::AnfAlgo::CheckAbsSparseTensor(node)) {
+    return kOpFormat_DEFAULT;
+  }
   if (!AnfUtils::IsRealKernel(node)) {
     return AnfAlgo::GetPrevNodeOutputFormat(node, output_idx);
   }
@@ -328,12 +341,23 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputDeviceShapeForTbeBuild(const 
   return trans::TransShapeToDevice(infer_shape, format, node, output_idx, dtype);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx) {
+bool AnfRuntimeAlgorithm::IsShapesDynamic(const std::vector<ShapeVector> &shapes) {
+  for (const auto &shape : shapes) {
+    if (IsDynamic(shape)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx) {
   auto format = GetOutputFormat(node, output_idx);
   auto infer_shape = common::AnfAlgo::GetOutputInferShape(node, output_idx);
   if (infer_shape.empty()) {
     return infer_shape;
   }
+
   // if format is default_format or NC1KHKWHWC0,device shape = original shape
   if (trans::IsNeedPadding(format, infer_shape.size())) {
     infer_shape = trans::PaddingShape(infer_shape, format, GetOutputReshapeType(node, output_idx), node);
@@ -363,7 +387,7 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetInputDeviceShapeForTbeBuild(const A
   return trans::TransShapeToDevice(infer_shape, format, node, input_idx, dtype, false);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx) {
+std::vector<int64_t> AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx) {
   auto format = GetInputFormat(node, input_idx);
   auto infer_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, input_idx);
   if (infer_shape.empty()) {
@@ -421,6 +445,9 @@ TypeId AnfRuntimeAlgorithm::GetOutputDeviceDataType(const AnfNodePtr &node, size
     MS_LOG(EXCEPTION) << "The index [" << output_idx << "] is out of range of the node's output size [ "
                       << common::AnfAlgo::GetOutputTensorNum(node) << "#node [ " << node->DebugString() << "]"
                       << trace::DumpSourceLines(node);
+  }
+  if (common::AnfAlgo::CheckAbsSparseTensor(node)) {
+    return common::AnfAlgo::GetSparseTypeIdAt(node, output_idx);
   }
   if (!AnfUtils::IsRealKernel(node)) {
     return GetPrevNodeOutputDeviceDataType(node, output_idx);
@@ -809,12 +836,28 @@ size_t AnfRuntimeAlgorithm::GetRealInputIndex(const mindspore::AnfNodePtr &anf_n
         MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
         return ret;
       }
+      auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE, true);
+      if (op_info != nullptr) {
+        auto real_input_index = op_info->real_input_index();
+        if (!real_input_index.first.empty()) {
+          ret = real_input_index.first[cur_index];
+          return ret;
+        }
+      }
     }
     auto find = spec_node_list.find(node_name);
     if (find != spec_node_list.end()) {
       auto index_converter = find->second;
       ret = index_converter.first[cur_index];
       MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
+    }
+    auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE);
+    if (op_info != nullptr) {
+      auto real_input_index = op_info->real_input_index();
+      if (!real_input_index.first.empty()) {
+        ret = real_input_index.first[cur_index];
+        return ret;
+      }
     }
   }
   return ret;
@@ -833,12 +876,28 @@ size_t AnfRuntimeAlgorithm::GetOriginalInputIndex(const mindspore::AnfNodePtr &a
         MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
         return ret;
       }
+      auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE, true);
+      if (op_info != nullptr) {
+        auto real_input_index = op_info->real_input_index();
+        if (!real_input_index.second.empty()) {
+          ret = real_input_index.second[cur_index];
+          return ret;
+        }
+      }
     }
     auto find = spec_node_list.find(node_name);
     if (find != spec_node_list.end()) {
       auto index_converter = find->second;
       ret = index_converter.second[cur_index];
       MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
+    }
+    auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE);
+    if (op_info != nullptr) {
+      auto real_input_index = op_info->real_input_index();
+      if (!real_input_index.second.empty()) {
+        ret = real_input_index.second[cur_index];
+        return ret;
+      }
     }
   }
   return ret;
@@ -924,9 +983,9 @@ bool AnfRuntimeAlgorithm::IsIndependentNode(const CNodePtr &node) {
   return true;
 }
 
-static inline void GetMaxOrDefaultShape(const std::vector<int64_t> &max_shape, std::vector<size_t> *device_shape) {
-  constexpr size_t kDefaultValueForDynamicDim = 16;
-  auto ConvertNegOneToDefault = [&kDefaultValueForDynamicDim](size_t size) {
+static inline void GetMaxOrDefaultShape(const std::vector<int64_t> &max_shape, ShapeVector *device_shape) {
+  constexpr int64_t kDefaultValueForDynamicDim = 16;
+  auto ConvertNegOneToDefault = [&kDefaultValueForDynamicDim](int64_t size) {
     return static_cast<int64_t>(size) < 0 ? kDefaultValueForDynamicDim : size;
   };
   if (!max_shape.empty()) {
@@ -934,7 +993,7 @@ static inline void GetMaxOrDefaultShape(const std::vector<int64_t> &max_shape, s
       (void)std::transform(max_shape.begin(), max_shape.end(), std::back_inserter(*device_shape),
                            ConvertNegOneToDefault);
     } else {
-      (void)std::transform(max_shape.begin(), max_shape.end(), device_shape->begin(), IntToSize);
+      *device_shape = max_shape;
     }
   } else {
     auto tmp_shape = *device_shape;
@@ -948,30 +1007,61 @@ static inline void GetMaxOrDefaultShape(const std::vector<int64_t> &max_shape, s
 // why do we do this? Because in dynamic shape case, the input shape is unknown when the `init`
 // function executes at the very first time, but we still need to  some helpful shape to make
 // sure the `init` executes correctly.
-std::vector<size_t> AnfRuntimeAlgorithm::GetInputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index) {
+ShapeVector AnfRuntimeAlgorithm::GetInputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index) {
   auto device_shape = GetInputDeviceShape(anf_node, index);
   // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
-  if (AnfUtils::IsShapeDynamic(device_shape) || device_shape.empty()) {
+  if (IsDynamic(device_shape) || device_shape.empty()) {
     auto max_shape = common::AnfAlgo::GetInputMaxShape(anf_node, index);
     GetMaxOrDefaultShape(max_shape, &device_shape);
     auto format = GetInputFormat(anf_node, index);
     auto dtype = GetInputDeviceDataType(anf_node, index);
     (void)trans::TransShapeToDevice(device_shape, format, anf_node, index, dtype, false);
   }
+
+  if (device_shape.empty()) {
+    KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(anf_node, index);
+    auto shape = common::AnfAlgo::GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
+    ShapeVector ret_shape;
+    constexpr int64_t kDefaultValueForDynamicDim = 1;
+    auto ConvertNegOneToDefault = [&kDefaultValueForDynamicDim](int64_t size) {
+      return size < 0 ? kDefaultValueForDynamicDim : size;
+    };
+    std::transform(shape.begin(), shape.end(), std::back_inserter(ret_shape), ConvertNegOneToDefault);
+    auto format = GetInputFormat(anf_node, index);
+    auto dtype = GetInputDeviceDataType(anf_node, index);
+    (void)trans::TransShapeToDevice(ret_shape, format, anf_node, index, dtype, false);
+    return ret_shape;
+  }
+
   return device_shape;
 }
 
 // The same to GetInputDeviceShapeAdaptively
-std::vector<size_t> AnfRuntimeAlgorithm::GetOutputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index) {
+ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index) {
   auto device_shape = GetOutputDeviceShape(anf_node, index);
   // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
-  if (AnfUtils::IsShapeDynamic(device_shape) || device_shape.empty()) {
+  if (IsDynamic(device_shape) || device_shape.empty()) {
     auto max_shape = common::AnfAlgo::GetOutputMaxShape(anf_node, index);
     GetMaxOrDefaultShape(max_shape, &device_shape);
     auto format = GetOutputFormat(anf_node, index);
     auto dtype = GetOutputDeviceDataType(anf_node, index);
     (void)trans::TransShapeToDevice(device_shape, format, anf_node, index, dtype);
   }
+
+  if (device_shape.empty()) {
+    auto shape = common::AnfAlgo::GetOutputInferShapeSigned(anf_node, index);
+    ShapeVector ret_shape;
+    constexpr int64_t kDefaultValueForDynamicDim = 1;
+    auto ConvertNegOneToOne = [&kDefaultValueForDynamicDim](int64_t size) {
+      return size < 0 ? kDefaultValueForDynamicDim : size;
+    };
+    std::transform(shape.begin(), shape.end(), std::back_inserter(ret_shape), ConvertNegOneToOne);
+    auto format = GetOutputFormat(anf_node, index);
+    auto dtype = GetOutputDeviceDataType(anf_node, index);
+    (void)trans::TransShapeToDevice(ret_shape, format, anf_node, index, dtype, false);
+    return ret_shape;
+  }
+
   return device_shape;
 }
 
@@ -1248,7 +1338,7 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(axes_abs);
   auto axes_shape = AnfAlgo::GetInputDeviceShape(cnode, axes_index);
   if (axes_abs->isa<abstract::AbstractTensor>()) {
-    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](ssize_t shape) { return shape == 0; })) {
+    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](int64_t shape) { return shape == 0; })) {
       return true;
     }
   }
@@ -1275,15 +1365,17 @@ void AnfRuntimeAlgorithm::UpdateOutputAddrSize(device::KernelInfo *kernel_info, 
   }
 }
 
-void AnfRuntimeAlgorithm::UpdateInternalParameterShape(const std::map<size_t, AnfNodeWeakPtr> &internal_parameters,
-                                                       const CNodePtr &cnode) {
+void AnfRuntimeAlgorithm::UpdateInternalParameterShape(
+  const std::map<size_t, std::vector<AnfNodeWeakPtr>> &internal_parameters, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   for (auto &internal_parameter_iter : internal_parameters) {
-    auto internal_parameter = internal_parameter_iter.second.lock();
-    MS_EXCEPTION_IF_NULL(internal_parameter);
-    common::AnfAlgo::SetOutputInferTypeAndShape(
-      {common::AnfAlgo::GetOutputInferDataType(cnode, internal_parameter_iter.first)},
-      {common::AnfAlgo::GetOutputInferShape(cnode, internal_parameter_iter.first)}, internal_parameter.get());
+    for (auto &internal_parameter_weakptr : internal_parameter_iter.second) {
+      auto internal_parameter = internal_parameter_weakptr.lock();
+      MS_EXCEPTION_IF_NULL(internal_parameter);
+      common::AnfAlgo::SetOutputInferTypeAndShape(
+        {common::AnfAlgo::GetOutputInferDataType(cnode, internal_parameter_iter.first)},
+        {common::AnfAlgo::GetOutputInferShape(cnode, internal_parameter_iter.first)}, internal_parameter.get());
+    }
   }
 }
 }  // namespace session

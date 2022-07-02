@@ -84,7 +84,7 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.GRUCell
     mindspore.nn.LSTM
     mindspore.nn.LSTMCell
-    
+
 嵌入层
 -----------------
 
@@ -120,11 +120,16 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
+    mindspore.nn.RReLU
+    mindspore.nn.SiLU
     mindspore.nn.Sigmoid
+    mindspore.nn.Softmin
     mindspore.nn.Softmax
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
-    
+    mindspore.nn.Tanhshrink
+    mindspore.nn.Threshold
+
 线性层
 -----------------
 
@@ -134,6 +139,7 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     :template: classtemplate.rst
 
     mindspore.nn.Dense
+    mindspore.nn.BiDense
 
 Dropout层
 -----------------
@@ -158,7 +164,9 @@ Dropout层
     mindspore.nn.BatchNorm3d
     mindspore.nn.GlobalBatchNorm
     mindspore.nn.GroupNorm
+    mindspore.nn.InstanceNorm1d
     mindspore.nn.InstanceNorm2d
+    mindspore.nn.InstanceNorm3d
     mindspore.nn.LayerNorm
     mindspore.nn.SyncBatchNorm
 
@@ -170,6 +178,9 @@ Dropout层
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.AdaptiveAvgPool1d
+    mindspore.nn.AdaptiveMaxPool1d
+    mindspore.nn.AdaptiveMaxPool2d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d
@@ -187,6 +198,8 @@ Dropout层
     mindspore.nn.ConstantPad1d
     mindspore.nn.ConstantPad2d
     mindspore.nn.ConstantPad3d
+    mindspore.nn.ReflectionPad1d
+    mindspore.nn.ReflectionPad2d
     mindspore.nn.ZeroPad2d
 
 损失函数
@@ -200,12 +213,14 @@ Dropout层
     mindspore.nn.BCELoss
     mindspore.nn.BCEWithLogitsLoss
     mindspore.nn.CosineEmbeddingLoss
+    mindspore.nn.CrossEntropyLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
     mindspore.nn.HuberLoss
     mindspore.nn.L1Loss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
+    mindspore.nn.NLLLoss
     mindspore.nn.RMSELoss
     mindspore.nn.SampledSoftmaxLoss
     mindspore.nn.SmoothL1Loss
@@ -220,8 +235,10 @@ Dropout层
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.Adadelta
     mindspore.nn.Adagrad
     mindspore.nn.Adam
+    mindspore.nn.AdaMax
     mindspore.nn.AdamOffload
     mindspore.nn.AdamWeightDecay
     mindspore.nn.AdaSumByDeltaWeightWrapCell
@@ -285,12 +302,12 @@ LearningRateSchedule类
 .. code-block::
 
     import mindspore.nn as nn
-    
+
     min_lr = 0.01
     max_lr = 0.1
     decay_steps = 4
     cosine_decay_lr = nn.CosineDecayLR(min_lr, max_lr, decay_steps)
-    
+
     net = Net()
     optim = nn.Momentum(net.trainable_params(), learning_rate=cosine_decay_lr, momentum=0.9)
 
@@ -314,18 +331,18 @@ Dynamic LR函数
 .. code-block::
 
     import mindspore.nn as nn
-    
+
     min_lr = 0.01
     max_lr = 0.1
     total_step = 6
     step_per_epoch = 1
     decay_epoch = 4
-    
+
     lr= nn.cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch)
-    
+
     net = Net()
     optim = nn.Momentum(net.trainable_params(), learning_rate=lr, momentum=0.9)
-    
+
 .. mscnplatformautosummary::
     :toctree: nn
     :nosignatures:

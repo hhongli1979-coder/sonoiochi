@@ -134,14 +134,19 @@ class mkl_threadpool : public dnnl::threadpool_interop::threadpool_iface {
  private:
   ThreadPool *tp_;
   int thread_num_{8};
+  bool first_parallel{true};
 
  public:
   explicit mkl_threadpool(ThreadPool *tp) { tp_ = tp; }
   void set_num_threads(int num) { thread_num_ = num; }
   int get_num_threads() const override { return std::min(SizeToInt(tp_->GetKernelThreadNum()), thread_num_); }
-  bool get_in_parallel() const override { return false; }
+  bool get_in_parallel() const override { return !first_parallel; }
   uint64_t get_flags() const override { return 0; }
   void parallel_for(int n, const std::function<void(int, int)> &fn) override {
+    bool need_change_flag = first_parallel ? true : false;
+    if (need_change_flag) {
+      first_parallel = false;
+    }
     int nthr = get_num_threads();
     int n_jobs = std::min(n, nthr);
     auto func = [&, n_jobs](void *, int i, float, float) {
@@ -149,6 +154,9 @@ class mkl_threadpool : public dnnl::threadpool_interop::threadpool_iface {
       return 0;
     };
     (void)tp_->ParallelLaunch(func, nullptr, n_jobs);
+    if (need_change_flag) {
+      first_parallel = true;
+    }
   }
 };
 #endif
@@ -182,12 +190,12 @@ class DeprecatedMKLCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  protected:
   bool BinaryBroadCast(std::vector<size_t> *src0_shape, std::vector<size_t> *src1_shape,
                        std::vector<size_t> *dst_shape) const;
-  void GetPadding(const CNodePtr &kernel_node, const std::vector<size_t> &src_shape,
+  void GetPadding(const CNodePtr &kernel_node, const std::vector<int64_t> &src_shape,
                   const PaddingInfo &padding_info) const;
   void AddArgument(int arg_key, const dnnl::memory::desc &mem_desc, bool alloc = false);
   void SetArgumentHandle(int arg_key, void *ptr);
   dnnl::memory::format_tag GetDefaultFormatTag(const dnnl::memory::dims &dims) const;
-  dnnl::memory::desc GetDefaultMemDesc(const std::vector<size_t> &shape) const;
+  dnnl::memory::desc GetDefaultMemDesc(const std::vector<int64_t> &shape) const;
   void ExecutePrimitive();
   inline dnnl::memory::desc formatted_md(const dnnl::memory::dims &dimensions, dnnl::memory::format_tag layout) const {
     MS_LOG(DEBUG) << "begin to invoke constructor of dnnl::memory::desc";
@@ -228,14 +236,24 @@ class MKLCpuKernelMod : public NativeCpuKernelMod {
  protected:
   bool BinaryBroadCast(std::vector<size_t> *src0_shape, std::vector<size_t> *src1_shape,
                        std::vector<size_t> *dst_shape) const;
-  void GetPadding(const BaseOperatorPtr &base_operator, const std::vector<size_t> &src_shape,
+  void GetPadding(const BaseOperatorPtr &base_operator, const std::vector<int64_t> &src_shape,
                   const PaddingInfo &padding_info) const;
   void AddArgument(int arg_key, const dnnl::memory::desc &mem_desc, bool alloc = false);
   void SetArgumentHandle(int arg_key, void *ptr);
   dnnl::memory::format_tag GetDefaultFormatTag(const dnnl::memory::dims &dims) const;
-  dnnl::memory::desc GetDefaultMemDesc(const std::vector<size_t> &shape) const;
+
   dnnl::memory::desc GetExactMemDesc(const std::vector<size_t> &shape,
                                      dnnl::memory::data_type type = dnnl::memory::data_type::f32) const;
+  dnnl::memory::desc GetExactMemDesc(const std::vector<int64_t> &shape,
+                                     dnnl::memory::data_type type = dnnl::memory::data_type::f32) const {
+    return GetExactMemDesc(LongVecToSizeVec(shape), type);
+  }
+  dnnl::memory::desc GetDefaultMemDesc(const std::vector<size_t> &shape) const {
+    return GetExactMemDesc(shape, dnnl::memory::data_type::f32);
+  }
+  dnnl::memory::desc GetDefaultMemDesc(const std::vector<int64_t> &shape) const {
+    return GetExactMemDesc(LongVecToSizeVec(shape), dnnl::memory::data_type::f32);
+  }
   void ExecutePrimitive();
   inline dnnl::memory::desc formatted_md(const dnnl::memory::dims &dimensions, dnnl::memory::format_tag layout) const {
     MS_LOG(DEBUG) << "begin to invoke constructor of dnnl::memory::desc";
@@ -244,8 +262,8 @@ class MKLCpuKernelMod : public NativeCpuKernelMod {
     return desc;
   }
   void Reorder(dnnl::memory *src_mem, dnnl::memory *dst_mem);
-
   size_t GetSize(const dnnl::memory::desc &desc) const;
+  dnnl::memory::data_type GetDnnlDataType(TypeId ms_type_id);
   void SetDataHandle(dnnl::memory mem, void *ptr);
   void *GetDataHandle(const dnnl::memory &mem) const;
   std::unordered_map<int, dnnl::memory> arguments_;

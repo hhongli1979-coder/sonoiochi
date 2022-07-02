@@ -20,6 +20,7 @@ import numpy as np
 import mindspore as ms
 import mindspore.context as context
 import mindspore.nn as nn
+from mindspore import ops
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import composite as C
@@ -28,6 +29,7 @@ from mindspore.ops import functional as F
 from mindspore.ops.operations._grad_ops import IgammaGradA
 from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from mindspore.ops.operations.math_ops import Zeta, Igamma, Igammac
+from mindspore.ops.operations.sparse_ops import DenseToDenseSetOperation
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
@@ -386,6 +388,166 @@ class ErfcNet(nn.Cell):
         return self.erfc(x)
 
 
+class LdexpFunc(nn.Cell):
+    def __init__(self):
+        super(LdexpFunc, self).__init__()
+        self.ldexp = ops.ldexp
+
+    def construct(self, x, other):
+        return self.ldexp(x, other)
+
+
+class HypotFunc(nn.Cell):
+    def __init__(self):
+        super(HypotFunc, self).__init__()
+        self.hypot_ = ops.function.hypot
+
+    def construct(self, x1, x2):
+        y = self.hypot_(x1, x2)
+        return y
+
+
+class LogAddExpFunc(nn.Cell):
+    def __init__(self):
+        super(LogAddExpFunc, self).__init__()
+        self.logaddexp = ops.logaddexp
+
+    def construct(self, x1, x2):
+        y = self.logaddexp(x1, x2)
+        return y
+
+
+class LogAddExp2Func(nn.Cell):
+    def __init__(self):
+        super(LogAddExp2Func, self).__init__()
+        self.logaddexp2 = ops.logaddexp2
+
+    def construct(self, x1, x2):
+        y = self.logaddexp2(x1, x2)
+        return y
+
+
+class MvFunc(nn.Cell):
+    def __init__(self):
+        super(MvFunc, self).__init__()
+        self.mv = ops.mv
+
+    def construct(self, mat, vec):
+        return self.mv(mat, vec)
+
+
+class OuterFunc(nn.Cell):
+    def __init__(self):
+        super(OuterFunc, self).__init__()
+        self.outer = ops.outer
+
+    def construct(self, x1, x2):
+        return self.outer(x1, x2)
+
+
+class Exp2Func(nn.Cell):
+    def __init__(self):
+        super(Exp2Func, self).__init__()
+        self.exp2 = ops.exp2
+
+    def construct(self, x):
+        y = self.exp2(x)
+        return y
+
+
+class Deg2radNet(nn.Cell):
+    def __init__(self):
+        super(Deg2radNet, self).__init__()
+        self.deg2rad = ops.deg2rad
+
+    def construct(self, x):
+        return self.deg2rad(x)
+
+
+class IsRealFunc(nn.Cell):
+    def __init__(self):
+        super(IsRealFunc, self).__init__()
+        self.isreal = ops.isreal
+
+    def construct(self, x):
+        y = self.isreal(x)
+        return y
+
+
+class LcmFunc(nn.Cell):
+    def __init__(self):
+        super(LcmFunc, self).__init__()
+        self.lcm = ops.function.lcm
+
+    def construct(self, x1, x2):
+        return self.lcm(x1, x2)
+
+
+class GcdFunc(nn.Cell):
+    def __init__(self):
+        super(GcdFunc, self).__init__()
+        self.gcd = ops.function.gcd
+
+    def construct(self, x1, x2):
+        return self.gcd(x1, x2)
+
+
+class Rad2degNet(nn.Cell):
+    def __init__(self):
+        super(Rad2degNet, self).__init__()
+        self.rad2deg = ops.rad2deg
+
+    def construct(self, x):
+        return self.rad2deg(x)
+
+
+class BaddbmmNet(nn.Cell):
+    def __init__(self, beta=1, alpha=1):
+        super(BaddbmmNet, self).__init__()
+        self.beta = beta
+        self.alpha = alpha
+        self.baddbmm = ops.baddbmm
+
+    def construct(self, x, batch1, batch2):
+        return self.baddbmm(x, batch1, batch2, self.beta, self.alpha)
+
+
+class Log2Net(nn.Cell):
+    def __init__(self):
+        super(Log2Net, self).__init__()
+        self.log2 = ops.log2
+
+    def construct(self, x):
+        return self.log2(x)
+
+
+class Log10Net(nn.Cell):
+    def __init__(self):
+        super(Log10Net, self).__init__()
+        self.log10 = ops.log10
+
+    def construct(self, x):
+        return self.log10(x)
+
+
+class FracNet(nn.Cell):
+    def __init__(self):
+        super(FracNet, self).__init__()
+        self.frac = ops.frac
+
+    def construct(self, x):
+        return self.frac(x)
+
+
+class KronFunc(nn.Cell):
+    def __init__(self):
+        super(KronFunc, self).__init__()
+        self.kron = ops.kron
+
+    def construct(self, x, y):
+        return self.kron(x, y)
+
+
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -453,6 +615,86 @@ test_case_math_ops = [
                         Tensor(np.array([2, 3], np.int64))],
         'skip': ['backward']
     }),
+    ('Ldexp', {
+        'block': LdexpFunc(),
+        'desc_inputs': [Tensor(np.array([1.]), dtype=ms.float32),
+                        Tensor(np.array([1, 2, 3, 4]), dtype=ms.int32)],
+        'skip': ['backward']
+    }),
+    ('LogAddExp2', {
+        'block': LogAddExp2Func(),
+        'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float16)), Tensor(np.array([2.0], np.float16))],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0], np.float16)), Tensor(np.array([2.0], np.float16))],
+    }),
+    ('LogAddExp', {
+        'block': LogAddExpFunc(),
+        'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float16)), Tensor(np.array([2.0], np.float16))],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0], np.float16)), Tensor(np.array([2.0], np.float16))],
+    }),
+    ('Mv', {
+        'block': MvFunc(),
+        'desc_inputs': [Tensor(np.array([[3., 4.], [1., 6.], [1., 3.]])),
+                        Tensor(np.array([1., 2.]))],
+        'desc_bprop': [Tensor(np.array([[3., 4.], [1., 6.], [1., 3.]])),
+                       Tensor(np.array([1., 2.]))],
+    }),
+    ('Outer', {
+        'block': OuterFunc(),
+        'desc_inputs': [Tensor(np.array([1., 2., 3.])),
+                        Tensor(np.array([1., 2., 3.]))],
+        'desc_bprop': [Tensor(np.array([1., 2., 3.])),
+                       Tensor(np.array([1., 2., 3.]))],
+        'skip': ['backward']
+    }),
+    ('Exp2', {
+        'block': Exp2Func(),
+        'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float16))],
+    }),
+    ('DenseToDenseSetOperation', {
+        'block': DenseToDenseSetOperation(set_operation="a-b", validate_indices=True),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [3, 4, 5]], np.int32)),
+                        Tensor(np.array([[3, 2, 5], [1, 4, 7]], np.int32))],
+        'skip': ['backward']
+    }),
+    ('Deg2rad', {
+        'block': Deg2radNet(),
+        'desc_inputs': [Tensor(np.array([[90.0, -90.0], [180.0, -180.0], [270.0, -270.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[90.0, -90.0], [180.0, -180.0], [270.0, -270.0]], np.float32))],
+    }),
+    ('IsReal', {
+        'block': IsRealFunc(),
+        'desc_inputs': [Tensor([1, 1+1j, 2+0j])],
+    }),
+    ('Rad2deg', {
+        'block': Rad2degNet(),
+        'desc_inputs': [Tensor(np.array([[3.142, -3.142], [6.283, -6.283], [1.570, -1.570]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[3.142, -3.142], [6.283, -6.283], [1.570, -1.570]], np.float32))],
+    }),
+    ('Baddbmm', {
+        'block': BaddbmmNet(),
+        'desc_inputs': [Tensor(np.ones([1, 3, 3]).astype(np.float32)),
+                        Tensor(np.ones([1, 3, 4]).astype(np.float32)),
+                        Tensor(np.ones([1, 4, 3]).astype(np.float32))],
+        'skip': ['backward']
+    }),
+    ('Log2', {
+        'block': Log2Net(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))]}),
+    ('Log10', {
+        'block': Log10Net(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))]}),
+    ('Frac', {
+        'block': FracNet(),
+        'desc_inputs': [Tensor(np.array([2, 4.2, -2.5], np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 4.2, -2.5], np.float32))],
+    }),
+    ('Kron', {
+        'block': KronFunc(),
+        'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5]]).astype(np.float32)),
+                        Tensor(np.array([[-1, -2, -3], [-4, -6, -8]]).astype(np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_lists = [test_case_math_ops]
@@ -469,6 +711,16 @@ def test_exec():
 
 
 raise_set = [
+    ('Ldexp_Error1', {
+        'block': (LdexpFunc(), {'exception': ValueError}),
+        'desc_inputs': [Tensor(np.array([[1., 1.], [1., 2.], [1., 3.]]), dtype=ms.float32),
+                        Tensor(np.array([1, 2, 3]), dtype=ms.int32)],
+        'skip': ['backward']}),
+    ('Ldexp_Error2', {
+        'block': (LdexpFunc(), {'exception': ValueError}),
+        'desc_inputs': [Tensor(np.random.randn(5, 2), dtype=mstype.float16),
+                        Tensor(np.random.randn(5), dtype=mstype.float16)],
+        'skip': ['backward']}),
     ('StridedSlice_1_Error', {
         'block': (lambda x: P.StridedSlice(begin_mask="1"), {'exception': TypeError}),
         'desc_inputs': [0]}),
@@ -484,14 +736,28 @@ raise_set = [
     ('AssignAdd_Error', {
         'block': (P.AssignAdd(), {'exception': ValueError}),
         'desc_inputs': [[1]]}),
+    ('Hypot', {
+        'block': HypotFunc(),
+        'desc_inputs': [Tensor(np.array([3, 5, 7]).astype(np.float32)),
+                        Tensor(np.array([4, 12, 24]).astype(np.float32))]}),
     ('Trunc', {
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
+        'skip': ['backward']}),
+    ('Gcd', {
+        'block': GcdFunc(),
+        'desc_inputs': [Tensor(np.array([2, 5, 8]).astype(np.int32)),
+                        Tensor(np.array([4, 3, 12]).astype(np.int32))],
         'skip': ['backward']}),
     ('Zeta', {
         'block': Zeta(),
         'desc_inputs': [Tensor(np.array([1, 1, 1, 1], np.float32)),
                         Tensor([0.5, 0.5, 0.5, 0.5], mstype.float32)]}),
+    ('Lcm', {
+        'block': LcmFunc(),
+        'desc_inputs': [Tensor(np.array([2, 5, 8]).astype(np.int32)),
+                        Tensor(np.array([4, 3, 12]).astype(np.int32))],
+        'skip': ['backward']}),
     ('Igamma', {
         'block': Igamma(),
         'desc_inputs': [Tensor(np.array([1.1, 2.2, -4.1], np.float32)),
@@ -510,6 +776,59 @@ raise_set = [
         'block': IgammaGradA(),
         'desc_inputs': [Tensor(np.array([1.1, 2.2, 8.1, 2.1], np.float32)),
                         Tensor(np.array([0.2, 1.2, 2.1, 3.4], np.float32))],
+        'skip': ['backward']}),
+    ('Outer_Error', {
+        'block': (OuterFunc(), {'exception': ValueError}),
+        'desc_inputs': [Tensor(np.array([[1., 1.], [1., 2.], [1., 3.]]), dtype=ms.float32),
+                        Tensor(np.array([1, 2, 3]), dtype=ms.int32)],
+        'skip': ['backward']}),
+    ('Deg2rad_1_Error', {
+        'block': (lambda x: Deg2radNet(), {'exception': TypeError}),
+        'desc_inputs': [0]}),
+    ('Deg2rad_2_Error', {
+        'block': (lambda x: Deg2radNet(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.array([[90, -90], [180, -180], [270, -270]], np.int32))]}),
+    ('Rad2deg_1_Error', {
+        'block': (lambda x: Rad2degNet(), {'exception': TypeError}),
+        'desc_inputs': [0]}),
+    ('Rad2deg_2_Error', {
+        'block': (lambda x: Rad2degNet(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.array([[3, -3], [6, -6], [1, -1]], np.int32))]}),
+    ('Baddbmm_Error', {
+        'block': (BaddbmmNet(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.ones([1, 3, 3]).astype(np.float32)),
+                        Tensor(np.ones([1, 3, 4]).astype(np.float32)),
+                        [1, 2]],
+        'skip': ['backward']}),
+    ('Log2_Error_2', {
+        'block': (Log2Net(), {'exception;': TypeError}),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4]], np.int32))],
+        'skip': ['backward']}),
+    ('Log2_Error_1', {
+        'block': (Log2Net(), {'exception;': TypeError}),
+        'desc_inputs': [[1]],
+        'skip': ['backward']}),
+    ('Log10_Error_1', {
+        'block': (Log10Net(), {'exception': TypeError}),
+        'desc_inputs': [[1]],
+        'skip': ['backward']}),
+    ('Log10_Error_2', {
+        'block': (Log10Net(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4]], np.int32))],
+        'skip': ['backward']}),
+    ('Kron_1_Error', {
+        'block': (KronFunc(), {'exception': TypeError}),
+        'desc_inputs': [[-5, -3, -1, 1, 3, 5], [-5, -3, -1, 1, 3, 5]],
+        'skip': ['backward']}),
+    ('Kron_2_Error', {
+        'block': (KronFunc(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.random.randn(2, 5), dtype=mstype.float64),
+                        Tensor(np.random.randn(2, 5), dtype=mstype.float64)],
+        'skip': ['backward']}),
+    ('Kron_3_Error', {
+        'block': (KronFunc(), {'exception': RuntimeError}),
+        'desc_inputs': [Tensor(np.random.randn(2, 2, 3, 2, 3), dtype=mstype.float16),
+                        Tensor(np.random.randn(3, 2), dtype=mstype.float16)],
         'skip': ['backward']}),
 ]
 

@@ -23,7 +23,7 @@
 #include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/math/unary_op_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_class/unary_helper.h"
 
 namespace mindspore {
 namespace kernel {
@@ -87,8 +87,8 @@ class UnaryOpComplexGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       return true;
     }
     for (size_t i = 0; i < input_shape.size(); i++) {
-      input_size_ *= input_shape[i];
-      output_size_ *= input_shape[i];
+      input_size_ *= static_cast<size_t>(input_shape[i]);
+      output_size_ *= static_cast<size_t>(input_shape[i]);
     }
     InitSizeLists();
     return true;

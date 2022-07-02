@@ -37,10 +37,6 @@ const int32_t DEFAULT_NUM_WIDTH = 1;
 
 namespace mindspore {
 namespace dataset {
-constexpr size_t kIndexZero = 0;
-constexpr size_t kIndexOne = 1;
-constexpr size_t kIndexTwo = 2;
-
 int GetCVInterpolationMode(InterpolationMode mode) {
   switch (mode) {
     case InterpolationMode::kLinear:
@@ -97,11 +93,11 @@ Status GetConvertShape(ConvertMode convert_mode, const std::shared_ptr<CVTensor>
 }
 
 Status ImageNumChannels(const std::shared_ptr<Tensor> &image, int *channels) {
-  if (image->Rank() < MIN_IMAGE_DIMENSION) {
+  if (image->Rank() < kMinImageRank) {
     RETURN_STATUS_UNEXPECTED(
       "GetImageNumChannels: invalid parameter, image should have at least two dimensions, but got: " +
       std::to_string(image->Rank()));
-  } else if (image->Rank() == MIN_IMAGE_DIMENSION) {
+  } else if (image->Rank() == kMinImageRank) {
     *channels = 1;
   } else {
     *channels = image->shape()[-1];
@@ -109,19 +105,46 @@ Status ImageNumChannels(const std::shared_ptr<Tensor> &image, int *channels) {
   return Status::OK();
 }
 
-Status ImageSize(const std::shared_ptr<Tensor> &image, std::vector<uint32_t> &size) {  // NOLINT
-  size = std::vector<uint32_t>(2);
-  if (image->Rank() < MIN_IMAGE_DIMENSION) {
+Status ImageSize(const std::shared_ptr<Tensor> &image, std::vector<dsize_t> *size) {
+  RETURN_UNEXPECTED_IF_NULL(size);
+  *size = std::vector<dsize_t>(kMinImageRank);
+  if (image->Rank() < kMinImageRank) {
     RETURN_STATUS_UNEXPECTED("GetImageSize: invalid parameter, image should have at least two dimensions, but got: " +
                              std::to_string(image->Rank()));
-  } else if (image->Rank() == MIN_IMAGE_DIMENSION) {
-    size[0] = image->shape()[0];
-    size[1] = image->shape()[1];
+  } else if (image->Rank() == kMinImageRank) {
+    (*size)[0] = image->shape()[0];
+    (*size)[1] = image->shape()[1];
   } else {
     const int32_t kHeightIndex = -3;
     const int32_t kWidthIndex = -2;
-    size[0] = image->shape()[kHeightIndex];
-    size[1] = image->shape()[kWidthIndex];
+    (*size)[0] = image->shape()[kHeightIndex];
+    (*size)[1] = image->shape()[kWidthIndex];
+  }
+  return Status::OK();
+}
+
+Status ValidateImageDtype(const std::string &op_name, DataType dtype) {
+  uint8_t type = dtype.AsCVType();
+  if (type == kCVInvalidType) {
+    std::string type_name = "unknown";
+    if (type < DataType::NUM_OF_TYPES) {
+      type_name = std::string(DataType::kTypeInfo[type].name_);
+    }
+    std::string err_msg = op_name + ": Cannot convert [" + type_name + "] to OpenCV type." +
+                          " Currently unsupported data type: [uint32, int64, uint64, string]";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  return Status::OK();
+}
+
+Status ValidateImageRank(const std::string &op_name, int32_t rank) {
+  if (rank != kMinImageRank && rank != kDefaultImageRank) {
+    std::string err_msg =
+      op_name + ": input tensor is not in shape of <H,W> or <H,W,C>, but got rank: " + std::to_string(rank);
+    if (rank == 1) {
+      err_msg = err_msg + ". You may need to perform Decode first.";
+    }
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -134,8 +157,8 @@ bool CheckTensorShape(const std::shared_ptr<Tensor> &tensor, const int &channel)
   if (tensor->shape().Size() <= channel) {
     return false;
   }
-  if (tensor->Rank() != DEFAULT_IMAGE_RANK ||
-      (tensor->shape()[channel] != 1 && tensor->shape()[channel] != DEFAULT_IMAGE_CHANNELS)) {
+  if (tensor->Rank() != kDefaultImageRank ||
+      (tensor->shape()[channel] != 1 && tensor->shape()[channel] != kDefaultImageChannel)) {
     rc = true;
   }
   return rc;
@@ -143,30 +166,20 @@ bool CheckTensorShape(const std::shared_ptr<Tensor> &tensor, const int &channel)
 
 Status Flip(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, int flip_code) {
   std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(std::move(input));
-
-  if (input_cv->Rank() == 1 || input_cv->mat().dims > 2) {
-    std::string err_msg =
-      "Flip: shape of input is not <H,W,C> or <H,W>, but got rank:" + std::to_string(input_cv->Rank());
-    if (input_cv->Rank() == 1) {
-      err_msg = err_msg + ", may need to do Decode first.";
-    }
-    RETURN_STATUS_UNEXPECTED(err_msg);
+  if (!input_cv->mat().data) {
+    RETURN_STATUS_UNEXPECTED("[Internal ERROR] Flip: load image failed.");
   }
 
   std::shared_ptr<CVTensor> output_cv;
   RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), input_cv->type(), &output_cv));
 
-  if (input_cv->mat().data) {
-    try {
-      cv::flip(input_cv->mat(), output_cv->mat(), flip_code);
-      *output = std::static_pointer_cast<Tensor>(output_cv);
-      return Status::OK();
-    } catch (const cv::Exception &e) {
-      RETURN_STATUS_UNEXPECTED("Flip: " + std::string(e.what()));
-    }
-  } else {
-    RETURN_STATUS_UNEXPECTED("[Internal ERROR] Flip: allocate memory failed.");
+  try {
+    cv::flip(input_cv->mat(), output_cv->mat(), flip_code);
+    *output = std::static_pointer_cast<Tensor>(output_cv);
+  } catch (const cv::Exception &e) {
+    RETURN_STATUS_UNEXPECTED("Flip: " + std::string(e.what()));
   }
+  return Status::OK();
 }
 
 Status HorizontalFlip(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output) {
@@ -206,8 +219,8 @@ Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
   }
 
   if (mode == InterpolationMode::kCubicPil) {
-    if (input_cv->shape().Size() != DEFAULT_IMAGE_CHANNELS ||
-        input_cv->shape()[CHANNEL_INDEX_HWC] != DEFAULT_IMAGE_CHANNELS) {
+    if (input_cv->shape().Size() != kDefaultImageChannel ||
+        input_cv->shape()[kChannelIndexHWC] != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("Resize: Interpolation mode PILCUBIC only supports image with 3 channels, but got: " +
                                input_cv->shape().ToString());
     }
@@ -217,8 +230,10 @@ Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     TensorShape new_shape = TensorShape({output_height, output_width, 3});
     RETURN_IF_NOT_OK(Tensor::CreateEmpty(new_shape, input_cv->type(), &output_tensor));
     uint8_t *buffer = reinterpret_cast<uint8_t *>(&(*output_tensor->begin<uint8_t>()));
-    imOut.Init(output_width, output_height, input_cv->shape()[2], reinterpret_cast<void *>(buffer), LDataType::UINT8);
-    imIn.Init(input_cv->shape()[1], input_cv->shape()[0], input_cv->shape()[2], input_cv->mat().data, LDataType::UINT8);
+    imOut.Init(output_width, output_height, input_cv->shape()[kChannelIndexHWC], reinterpret_cast<void *>(buffer),
+               LDataType::UINT8);
+    imIn.Init(input_cv->shape()[1], input_cv->shape()[0], input_cv->shape()[kChannelIndexHWC], input_cv->mat().data,
+              LDataType::UINT8);
     if (ResizeCubic(imIn, imOut, output_width, output_height) == false) {
       RETURN_STATUS_UNEXPECTED("Resize: failed to do resize, please check the error msg.");
     }
@@ -227,8 +242,8 @@ Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
   }
   try {
     TensorShape shape{output_height, output_width};
-    if (input_cv->Rank() == DEFAULT_IMAGE_RANK) {
-      int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
+    if (input_cv->Rank() == kDefaultImageRank) {
+      int num_channels = input_cv->shape()[kChannelIndexHWC];
       shape = shape.AppendDim(num_channels);
     }
     std::shared_ptr<CVTensor> output_cv;
@@ -244,13 +259,13 @@ Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 }
 
 bool IsNonEmptyJPEG(const std::shared_ptr<Tensor> &input) {
-  const unsigned char *kJpegMagic = (unsigned char *)"\xFF\xD8\xFF";
+  const unsigned char kJpegMagic[] = "\xFF\xD8\xFF";
   constexpr dsize_t kJpegMagicLen = 3;
   return input->SizeInBytes() > kJpegMagicLen && memcmp(input->GetBuffer(), kJpegMagic, kJpegMagicLen) == 0;
 }
 
 bool IsNonEmptyPNG(const std::shared_ptr<Tensor> &input) {
-  const unsigned char *kPngMagic = (unsigned char *)"\x89\x50\x4E\x47";
+  const unsigned char kPngMagic[] = "\x89\x50\x4E\x47";
   constexpr dsize_t kPngMagicLen = 4;
   return input->SizeInBytes() > kPngMagicLen && memcmp(input->GetBuffer(), kPngMagic, kPngMagicLen) == 0;
 }
@@ -356,17 +371,17 @@ static Status JpegReadScanlines(jpeg_decompress_struct *const cinfo, int max_sca
         const int k = scanline_ptr[cmyk_pixel + 3];
         int r, g, b;
         if (cinfo->saw_Adobe_marker) {
-          r = (k * c) / 255;
-          g = (k * m) / 255;
-          b = (k * y) / 255;
+          r = (k * c) / kMaxBitValue;
+          g = (k * m) / kMaxBitValue;
+          b = (k * y) / kMaxBitValue;
         } else {
-          r = (255 - c) * (255 - k) / 255;
-          g = (255 - m) * (255 - k) / 255;
-          b = (255 - y) * (255 - k) / 255;
+          r = (kMaxBitValue - c) * (kMaxBitValue - k) / kMaxBitValue;
+          g = (kMaxBitValue - m) * (kMaxBitValue - k) / kMaxBitValue;
+          b = (kMaxBitValue - y) * (kMaxBitValue - k) / kMaxBitValue;
         }
-        buffer[3 * i + 0] = r;
-        buffer[3 * i + 1] = g;
-        buffer[3 * i + 2] = b;
+        buffer[kDefaultImageChannel * i + kRIndex] = r;
+        buffer[kDefaultImageChannel * i + kGIndex] = g;
+        buffer[kDefaultImageChannel * i + kBIndex] = b;
       }
     } else if (num_lines_read > 0) {
       int copy_status = memcpy_s(buffer, buffer_size, scanline_ptr + offset, stride);
@@ -451,7 +466,8 @@ Status JpegCropAndDecode(const std::shared_ptr<Tensor> &input, std::shared_ptr<T
   unsigned int crop_x_aligned = (crop_x / mcu_size) * mcu_size;
   unsigned int crop_w_aligned = crop_w + crop_x - crop_x_aligned;
   try {
-    (void)jpeg_start_decompress(&cinfo);
+    bool status = jpeg_start_decompress(&cinfo);
+    CHECK_FAIL_RETURN_UNEXPECTED(status, "JpegCropAndDecode: fail to decode multiscan jpeg image.");
     jpeg_crop_scanline(&cinfo, &crop_x_aligned, &crop_w_aligned);
   } catch (std::runtime_error &e) {
     return DestroyDecompressAndReturnError(e.what());
@@ -526,8 +542,8 @@ Status Crop(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
   }
   try {
     TensorShape shape{h, w};
-    if (input_cv->Rank() == DEFAULT_IMAGE_RANK) {
-      int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
+    if (input_cv->Rank() == kDefaultImageRank) {
+      int num_channels = input_cv->shape()[kChannelIndexHWC];
       shape = shape.AppendDim(num_channels);
     }
     std::shared_ptr<CVTensor> output_cv;
@@ -548,10 +564,11 @@ Status ConvertColor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] ConvertColor: load image failed.");
     }
-    if (input_cv->Rank() == DEFAULT_IMAGE_RANK) {
-      int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
-      if (num_channels != DEFAULT_IMAGE_CHANNELS && num_channels != MAX_IMAGE_CHANNELS) {
-        RETURN_STATUS_UNEXPECTED("ConvertColor: number of channels of image should be 3 or 4, but got:" +
+    if (input_cv->Rank() == kDefaultImageRank) {
+      int num_channels = input_cv->shape()[kChannelIndexHWC];
+      if (num_channels != kMinImageChannel && num_channels != kDefaultImageChannel &&
+          num_channels != kMaxImageChannel) {
+        RETURN_STATUS_UNEXPECTED("ConvertColor: number of channels of image should be 1, 3, 4, but got:" +
                                  std::to_string(num_channels));
       }
     }
@@ -575,28 +592,24 @@ Status ConvertColor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
 
 Status HwcToChw(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output) {
   try {
-    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
-    if (!input_cv->mat().data) {
-      RETURN_STATUS_UNEXPECTED("[Internal ERROR] HWC2CHW: load image failed.");
-    }
-    if (input_cv->Rank() == 2) {
+    if (input->Rank() == kMinImageRank) {
       // If input tensor is 2D, we assume we have hw dimensions
       *output = input;
       return Status::OK();
     }
-    CHECK_FAIL_RETURN_UNEXPECTED(
-      input_cv->shape().Size() > CHANNEL_INDEX_HWC,
-      "HWC2CHW: rank of input data should be greater than:" + std::to_string(CHANNEL_INDEX_HWC) +
-        ", but got:" + std::to_string(input_cv->shape().Size()));
-    int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
-    if (input_cv->shape().Size() != DEFAULT_IMAGE_RANK) {
-      RETURN_STATUS_UNEXPECTED("HWC2CHW: image shape should be <H,W,C>, but got rank: " +
-                               std::to_string(input_cv->shape().Size()));
+    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+    if (!input_cv->mat().data) {
+      RETURN_STATUS_UNEXPECTED("[Internal ERROR] HWC2CHW: load image failed.");
+    }
+    if (input_cv->Rank() != kDefaultImageRank) {
+      RETURN_STATUS_UNEXPECTED("HWC2CHW: image shape should be <H,W> or <H,W,C>, but got rank: " +
+                               std::to_string(input_cv->Rank()));
     }
     cv::Mat output_img;
 
     int height = input_cv->shape()[0];
     int width = input_cv->shape()[1];
+    int num_channels = input_cv->shape()[kChannelIndexHWC];
 
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateEmpty(TensorShape{num_channels, height, width}, input_cv->type(), &output_cv));
@@ -628,7 +641,7 @@ Status MaskWithTensor(const std::shared_ptr<Tensor> &sub_mat, std::shared_ptr<Te
         "sub_mat shape doesn't match <H,W,C> format, got shape:" +
         (*input)->shape().ToString());
     }
-    int number_of_channels = (*input)->shape()[CHANNEL_INDEX_HWC];
+    int number_of_channels = (*input)->shape()[kChannelIndexHWC];
     for (int i = 0; i < crop_width; i++) {
       for (int j = 0; j < crop_height; j++) {
         for (int c = 0; c < number_of_channels; c++) {
@@ -658,13 +671,13 @@ Status MaskWithTensor(const std::shared_ptr<Tensor> &sub_mat, std::shared_ptr<Te
       }
     }
   } else if (image_format == ImageFormat::HW) {
-    if ((*input)->Rank() != MIN_IMAGE_DIMENSION) {
+    if ((*input)->Rank() != kMinImageRank) {
       RETURN_STATUS_UNEXPECTED(
         "CutMixBatch: MaskWithTensor failed: "
         "input shape doesn't match <H,W> format, got shape:" +
         (*input)->shape().ToString());
     }
-    if (sub_mat->Rank() != MIN_IMAGE_DIMENSION) {
+    if (sub_mat->Rank() != kMinImageRank) {
       RETURN_STATUS_UNEXPECTED(
         "CutMixBatch: MaskWithTensor failed: "
         "sub_mat shape doesn't match <H,W> format, got shape:" +
@@ -710,11 +723,11 @@ Status SwapRedAndBlue(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *ou
   try {
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(std::move(input));
     CHECK_FAIL_RETURN_UNEXPECTED(
-      input_cv->shape().Size() > CHANNEL_INDEX_HWC,
-      "SwapRedAndBlue: rank of input data should be greater than:" + std::to_string(CHANNEL_INDEX_HWC) +
+      input_cv->shape().Size() > kChannelIndexHWC,
+      "SwapRedAndBlue: rank of input data should be greater than:" + std::to_string(kChannelIndexHWC) +
         ", but got:" + std::to_string(input_cv->shape().Size()));
-    int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
-    if (input_cv->shape().Size() != 3 || num_channels != DEFAULT_IMAGE_CHANNELS) {
+    int num_channels = input_cv->shape()[kChannelIndexHWC];
+    if (input_cv->shape().Size() != kDefaultImageRank || num_channels != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("SwapRedBlue: image shape should be in <H,W,C> format, but got:" +
                                input_cv->shape().ToString());
     }
@@ -757,8 +770,8 @@ Status CropAndResize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
     cv::Mat cv_in = input_cv->mat();
 
     if (mode == InterpolationMode::kCubicPil) {
-      if (input_cv->shape().Size() != DEFAULT_IMAGE_CHANNELS ||
-          input_cv->shape()[CHANNEL_INDEX_HWC] != DEFAULT_IMAGE_CHANNELS) {
+      if (input_cv->shape().Size() != kDefaultImageChannel ||
+          input_cv->shape()[kChannelIndexHWC] != kDefaultImageChannel) {
         RETURN_STATUS_UNEXPECTED(
           "CropAndResize: Interpolation mode PILCUBIC only supports image with 3 channels, but got: " +
           input_cv->shape().ToString());
@@ -772,9 +785,10 @@ Status CropAndResize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
       TensorShape new_shape = TensorShape({target_height, target_width, 3});
       RETURN_IF_NOT_OK(Tensor::CreateEmpty(new_shape, input_cv->type(), &output_tensor));
       uint8_t *buffer = reinterpret_cast<uint8_t *>(&(*output_tensor->begin<uint8_t>()));
-      imOut.Init(target_width, target_height, input_cv->shape()[2], reinterpret_cast<void *>(buffer), LDataType::UINT8);
-      imIn.Init(input_image->shape()[1], input_image->shape()[0], input_image->shape()[2], input_image->mat().data,
-                LDataType::UINT8);
+      imOut.Init(target_width, target_height, input_cv->shape()[kChannelIndexHWC], reinterpret_cast<void *>(buffer),
+                 LDataType::UINT8);
+      imIn.Init(input_image->shape()[1], input_image->shape()[0], input_image->shape()[kChannelIndexHWC],
+                input_image->mat().data, LDataType::UINT8);
       if (ResizeCubic(imIn, imOut, target_width, target_height) == false) {
         RETURN_STATUS_UNEXPECTED("Resize: failed to do resize, please check the error msg.");
       }
@@ -783,8 +797,8 @@ Status CropAndResize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
     }
 
     TensorShape shape{target_height, target_width};
-    if (input_cv->Rank() == DEFAULT_IMAGE_RANK) {
-      int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
+    if (input_cv->Rank() == kDefaultImageRank) {
+      int num_channels = input_cv->shape()[kChannelIndexHWC];
       shape = shape.AppendDim(num_channels);
     }
     std::shared_ptr<CVTensor> cvt_out;
@@ -817,8 +831,8 @@ Status Rotate(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     float fx = 0, fy = 0;
     if (center.empty()) {
       // default to center of image
-      fx = (input_img.cols - 1) / 2.0;
-      fy = (input_img.rows - 1) / 2.0;
+      fx = (input_img.cols - 1) * kHalf;
+      fy = (input_img.rows - 1) * kHalf;
     } else {
       fx = center[0];
       fy = center[1];
@@ -864,7 +878,7 @@ void Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   auto end = input->end<T1>();
   int64_t num_channels;
   if (is_hwc) {
-    num_channels = (*output)->shape()[CHANNEL_INDEX_HWC];
+    num_channels = (*output)->shape()[kChannelIndexHWC];
     while (itr != end) {
       for (int64_t i = 0; i < num_channels - static_cast<int>(pad); i++) {
         *itr_out = static_cast<T2>((static_cast<float>(*itr) - mean[i]) / std[i]);
@@ -873,7 +887,7 @@ void Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
       }
     }
   } else {
-    num_channels = (*output)->shape()[CHANNEL_INDEX_CHW];
+    num_channels = (*output)->shape()[kChannelIndexCHW];
     int64_t height_index = 1;
     int64_t width_index = 2;
     int64_t channel_len = (*output)->shape()[height_index] * (*output)->shape()[width_index];
@@ -941,21 +955,21 @@ Status Normalize_caller(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
 Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, std::vector<float> mean,
                  std::vector<float> std, bool is_hwc) {
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), DataType(DataType::DE_FLOAT32), output));
-  if (input->Rank() == MIN_IMAGE_DIMENSION) {
-    RETURN_IF_NOT_OK((*output)->ExpandDim(MIN_IMAGE_DIMENSION));
+  if (input->Rank() == kMinImageRank) {
+    RETURN_IF_NOT_OK((*output)->ExpandDim(kMinImageRank));
   }
 
-  CHECK_FAIL_RETURN_UNEXPECTED((*output)->Rank() == DEFAULT_IMAGE_RANK,
-                               "Normalize: output image rank should be: " + std::to_string(DEFAULT_IMAGE_RANK) +
+  CHECK_FAIL_RETURN_UNEXPECTED((*output)->Rank() == kDefaultImageRank,
+                               "Normalize: output image rank should be: " + std::to_string(kDefaultImageRank) +
                                  ", but got: " + std::to_string((*output)->Rank()));
   CHECK_FAIL_RETURN_UNEXPECTED(std.size() == mean.size(),
                                "Normalize: mean and std vectors are not of same size, got size of std: " +
                                  std::to_string(std.size()) + ", and mean size: " + std::to_string(mean.size()));
   int64_t channel_index;
   if (is_hwc) {
-    channel_index = CHANNEL_INDEX_HWC;
+    channel_index = kChannelIndexHWC;
   } else {
-    channel_index = CHANNEL_INDEX_CHW;
+    channel_index = kChannelIndexCHW;
   }
   // caller provided 1 mean/std value and there is more than one channel --> duplicate mean/std value
   if (mean.size() == 1 && (*output)->shape()[channel_index] != 1) {
@@ -971,39 +985,23 @@ Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
                                  ", size of mean: " + std::to_string(mean.size()));
   RETURN_IF_NOT_OK(Normalize_caller<float>(input, output, mean, std, is_hwc, false));
 
-  if (input->Rank() == MIN_IMAGE_DIMENSION) {
+  if (input->Rank() == kMinImageRank) {
     (*output)->Squeeze();
   }
   return Status::OK();
 }
 
-Status NormalizePad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
-                    const std::shared_ptr<Tensor> &mean, const std::shared_ptr<Tensor> &std, const std::string &dtype,
-                    bool is_hwc) {
-  mean->Squeeze();
-  std->Squeeze();
-  std::vector<float> mean_v;
-  std::vector<float> std_v;
-  for (int j = 0; j < DEFAULT_IMAGE_CHANNELS; j++) {
-    float mean_c, std_c;
-    RETURN_IF_NOT_OK(mean->GetItemAt<float>(&mean_c, {j}));
-    RETURN_IF_NOT_OK(std->GetItemAt<float>(&std_c, {j}));
-    if (std_c <= 0.0) {
-      RETURN_STATUS_UNEXPECTED("NormalizePad: std vector element must be greater than 0.0, got: " +
-                               std::to_string(std_c));
-    }
-    mean_v.push_back(mean_c);
-    std_v.push_back(std_c);
-  }
-
-  int64_t channel_index = CHANNEL_INDEX_CHW;
+Status NormalizePad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, std::vector<float> mean,
+                    std::vector<float> std, const std::string &dtype, bool is_hwc) {
+  int64_t channel_index = kChannelIndexCHW;
   if (is_hwc) {
-    channel_index = CHANNEL_INDEX_HWC;
+    channel_index = kChannelIndexHWC;
   }
   int32_t channels = 1;
-  if (input->Rank() == DEFAULT_IMAGE_RANK) {
+  if (input->Rank() == kDefaultImageRank) {
     channels = input->shape()[channel_index];
   }
+
   if (is_hwc) {
     TensorShape new_shape = TensorShape({input->shape()[0], input->shape()[1], channels + 1});
     Tensor::CreateEmpty(new_shape, DataType(dtype), output);
@@ -1015,23 +1013,23 @@ Status NormalizePad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   }
 
   // caller provided 1 mean/std value and there are more than one channel --> duplicate mean/std value
-  if (mean_v.size() == 1 && (*output)->shape()[channel_index] != 1) {
-    for (int64_t i = 0; i < (*output)->shape()[channel_index] - 1; i++) {
-      mean_v.push_back(mean_v[0]);
-      std_v.push_back(std_v[0]);
+  if (mean.size() == 1 && channels > 1) {
+    while (mean.size() < channels) {
+      mean.push_back(mean[0]);
+      std.push_back(std[0]);
     }
   }
-  CHECK_FAIL_RETURN_UNEXPECTED((*output)->shape()[channel_index] == mean_v.size() + 1,
+  CHECK_FAIL_RETURN_UNEXPECTED((*output)->shape()[channel_index] == mean.size() + 1,
                                "NormalizePad: number of channels does not match the size of mean and std vectors, got "
                                "channels: " +
                                  std::to_string((*output)->shape()[channel_index]) +
-                                 ", size of mean: " + std::to_string(mean_v.size()));
+                                 ", size of mean: " + std::to_string(mean.size()));
   if (dtype == "float16") {
-    RETURN_IF_NOT_OK(Normalize_caller<float16>(input, output, mean_v, std_v, is_hwc, true));
+    RETURN_IF_NOT_OK(Normalize_caller<float16>(input, output, mean, std, is_hwc, true));
   } else {
-    RETURN_IF_NOT_OK(Normalize_caller<float>(input, output, mean_v, std_v, is_hwc, true));
+    RETURN_IF_NOT_OK(Normalize_caller<float>(input, output, mean, std, is_hwc, true));
   }
-  if (input->Rank() == MIN_IMAGE_DIMENSION) {
+  if (input->Rank() == kMinImageRank) {
     (*output)->Squeeze();
   }
   return Status::OK();
@@ -1045,12 +1043,12 @@ Status AdjustBrightness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustBrightness: load image failed.");
     }
     CHECK_FAIL_RETURN_UNEXPECTED(
-      input_cv->shape().Size() > CHANNEL_INDEX_HWC,
-      "AdjustBrightness: image rank should not bigger than: " + std::to_string(CHANNEL_INDEX_HWC) +
+      input_cv->shape().Size() > kChannelIndexHWC,
+      "AdjustBrightness: image rank should be greater than: " + std::to_string(kChannelIndexHWC) +
         ", but got: " + std::to_string(input_cv->shape().Size()));
-    int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
+    int num_channels = input_cv->shape()[kChannelIndexHWC];
     // Rank of the image represents how many dimensions, image is expected to be HWC
-    if (input_cv->Rank() != DEFAULT_IMAGE_RANK || num_channels != DEFAULT_IMAGE_CHANNELS) {
+    if (input_cv->Rank() != kDefaultImageRank || num_channels != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("AdjustBrightness: image shape is not <H,W,C> or channel is not 3, got image rank: " +
                                std::to_string(input_cv->Rank()) + ", and channel:" + std::to_string(num_channels));
     }
@@ -1071,11 +1069,12 @@ Status AdjustContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustContrast: load image failed.");
     }
-    CHECK_FAIL_RETURN_UNEXPECTED(input_cv->shape().Size() > CHANNEL_INDEX_HWC,
-                                 "AdjustContrast: image rank should bigger than:" + std::to_string(CHANNEL_INDEX_HWC) +
-                                   ", but got: " + std::to_string(input_cv->shape().Size()));
-    int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
-    if (input_cv->Rank() != DEFAULT_IMAGE_CHANNELS || num_channels != DEFAULT_IMAGE_CHANNELS) {
+    CHECK_FAIL_RETURN_UNEXPECTED(
+      input_cv->shape().Size() > kChannelIndexHWC,
+      "AdjustContrast: image rank should be greater than: " + std::to_string(kChannelIndexHWC) +
+        ", but got: " + std::to_string(input_cv->shape().Size()));
+    int num_channels = input_cv->shape()[kChannelIndexHWC];
+    if (input_cv->Rank() != kDefaultImageChannel || num_channels != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("AdjustContrast: image shape is not <H,W,C> or channel is not 3, got image rank: " +
                                std::to_string(input_cv->Rank()) + ", and channel:" + std::to_string(num_channels));
     }
@@ -1099,7 +1098,7 @@ Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
                    const float &gain) {
   try {
     int num_channels = 1;
-    if (input->Rank() < MIN_IMAGE_DIMENSION) {
+    if (input->Rank() < kMinImageRank) {
       RETURN_STATUS_UNEXPECTED("AdjustGamma: input tensor is not in shape of <...,H,W,C> or <H,W>, got shape:" +
                                input->shape().ToString());
     }
@@ -1125,10 +1124,12 @@ Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
       std::shared_ptr<CVTensor> output_cv;
       RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), input_cv->type(), &output_cv));
       uchar LUT[256] = {};
+      auto kMaxPixelValueFloat = static_cast<float>(kMaxBitValue);
       for (int i = 0; i < 256; i++) {
-        float f = i / 255.0;
+        float f = i / kMaxPixelValueFloat;
         f = pow(f, gamma);
-        LUT[i] = static_cast<uchar>(floor(std::min(f * (255.0 + 1 - 1e-3) * gain, 255.0)));
+        LUT[i] =
+          static_cast<uchar>(floor(std::min(f * (kMaxPixelValueFloat + 1.f - 1e-3f) * gain, kMaxPixelValueFloat)));
       }
       if (input_img.channels() == 1) {
         cv::MatIterator_<uchar> it = input_img.begin<uchar>();
@@ -1161,7 +1162,7 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AutoContrast: load image failed.");
     }
-    if (input_cv->Rank() != DEFAULT_IMAGE_RANK && input_cv->Rank() != MIN_IMAGE_DIMENSION) {
+    if (input_cv->Rank() != kDefaultImageRank && input_cv->Rank() != kMinImageRank) {
       std::string err_msg = "AutoContrast: image rank should be 2 or 3,  but got: " + std::to_string(input_cv->Rank());
       if (input_cv->Rank() == 1) {
         err_msg = err_msg + ", may need to do Decode operation first.";
@@ -1170,12 +1171,12 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
                                std::to_string(input_cv->Rank()));
     }
     // Reshape to extend dimension if rank is 2 for algorithm to work. then reshape output to be of rank 2 like input
-    if (input_cv->Rank() == MIN_IMAGE_DIMENSION) {
-      RETURN_IF_NOT_OK(input_cv->ExpandDim(MIN_IMAGE_DIMENSION));
+    if (input_cv->Rank() == kMinImageRank) {
+      RETURN_IF_NOT_OK(input_cv->ExpandDim(kMinImageRank));
     }
     // Get number of channels and image matrix
-    std::size_t num_of_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
-    if (num_of_channels != MIN_IMAGE_CHANNELS && num_of_channels != DEFAULT_IMAGE_CHANNELS) {
+    std::size_t num_of_channels = input_cv->shape()[kChannelIndexHWC];
+    if (num_of_channels != kMinImageChannel && num_of_channels != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("AutoContrast: channel of input image should be 1 or 3, but got: " +
                                std::to_string(num_of_channels));
     }
@@ -1204,7 +1205,7 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
       hist.col(0).copyTo(hist_vec);
       // Ignore values in ignore
       for (const auto &item : ignore) hist_vec[item] = 0;
-      int32_t hi = 255;
+      int32_t hi = kMaxBitValue;
       int32_t lo = 0;
       RETURN_IF_NOT_OK(ComputeUpperAndLowerPercentiles(&hist_vec, cutoff, cutoff, &hi, &lo));
       if (hi <= lo) {
@@ -1212,12 +1213,12 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
           table.push_back(i);
         }
       } else {
-        const float scale = 255.0 / (hi - lo);
+        const float scale = static_cast<float>(kMaxBitValue) / (hi - lo);
         const float offset = -1 * lo * scale;
         for (int32_t i = 0; i < 256; i++) {
           int32_t ix = static_cast<int32_t>(i * scale + offset);
           ix = std::max(ix, 0);
-          ix = std::min(ix, MAX_BIT_VALUE);
+          ix = std::min(ix, kMaxBitValue);
           table.push_back(ix);
         }
       }
@@ -1246,11 +1247,11 @@ Status AdjustSaturation(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustSaturation: load image failed.");
     }
     CHECK_FAIL_RETURN_UNEXPECTED(
-      input_cv->shape().Size() > CHANNEL_INDEX_HWC,
-      "AdjustSaturation: image rank should not bigger than: " + std::to_string(CHANNEL_INDEX_HWC) +
+      input_cv->shape().Size() > kChannelIndexHWC,
+      "AdjustSaturation: image rank should be greater than: " + std::to_string(kChannelIndexHWC) +
         ", but got: " + std::to_string(input_cv->shape().Size()));
-    int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
-    if (input_cv->Rank() != DEFAULT_IMAGE_RANK || num_channels != DEFAULT_IMAGE_CHANNELS) {
+    int num_channels = input_cv->shape()[kChannelIndexHWC];
+    if (input_cv->Rank() != kDefaultImageRank || num_channels != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("AdjustSaturation: image shape is not <H,W,C> or channel is not 3, but got rank: " +
                                std::to_string(input_cv->Rank()) + ", and channel: " + std::to_string(num_channels));
     }
@@ -1279,11 +1280,11 @@ Status AdjustHue(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustHue: load image failed.");
     }
-    CHECK_FAIL_RETURN_UNEXPECTED(input_cv->shape().Size() > 2,
-                                 "AdjustHue: image rank should not bigger than:" + std::to_string(2) +
+    CHECK_FAIL_RETURN_UNEXPECTED(input_cv->shape().Size() > kMinImageRank,
+                                 "AdjustHue: image rank should be greater than: " + std::to_string(kMinImageRank) +
                                    ", but got: " + std::to_string(input_cv->shape().Size()));
     int num_channels = input_cv->shape()[2];
-    if (input_cv->Rank() != DEFAULT_IMAGE_RANK || num_channels != DEFAULT_IMAGE_CHANNELS) {
+    if (input_cv->Rank() != kDefaultImageRank || num_channels != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("AdjustHue: image shape is not <H,W,C> or channel is not 3, but got rank: " +
                                std::to_string(input_cv->Rank()) + ", and channel: " + std::to_string(num_channels));
     }
@@ -1295,7 +1296,7 @@ Status AdjustHue(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
       for (int x = 0; x < output_img.rows; x++) {
         uint8_t cur1 = output_img.at<cv::Vec3b>(cv::Point(y, x))[0];
         uint8_t h_hue = 0;
-        h_hue = static_cast<uint8_t>(hue * MAX_BIT_VALUE);
+        h_hue = static_cast<uint8_t>(hue * kMaxBitValue);
         cur1 += h_hue;
         output_img.at<cv::Vec3b>(cv::Point(y, x))[0] = cur1;
       }
@@ -1314,16 +1315,16 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] Equalize: load image failed.");
     }
-    if (input_cv->Rank() != DEFAULT_IMAGE_RANK && input_cv->Rank() != MIN_IMAGE_DIMENSION) {
+    if (input_cv->Rank() != kDefaultImageRank && input_cv->Rank() != kMinImageRank) {
       RETURN_STATUS_UNEXPECTED("Equalize: image rank should be 2 or 3,  but got: " + std::to_string(input_cv->Rank()));
     }
     // For greyscale images, extend dimension if rank is 2 and reshape output to be of rank 2.
-    if (input_cv->Rank() == MIN_IMAGE_DIMENSION) {
-      RETURN_IF_NOT_OK(input_cv->ExpandDim(MIN_IMAGE_DIMENSION));
+    if (input_cv->Rank() == kMinImageRank) {
+      RETURN_IF_NOT_OK(input_cv->ExpandDim(kMinImageRank));
     }
     // Get number of channels and image matrix
-    std::size_t num_of_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
-    if (num_of_channels != MIN_IMAGE_CHANNELS && num_of_channels != DEFAULT_IMAGE_CHANNELS) {
+    std::size_t num_of_channels = input_cv->shape()[kChannelIndexHWC];
+    if (num_of_channels != kMinImageChannel && num_of_channels != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("Equalize: channel of input image should be 1 or 3, but got: " +
                                std::to_string(num_of_channels));
     }
@@ -1351,20 +1352,18 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 }
 
 Status ValidateCutOutImage(const std::shared_ptr<Tensor> &input, bool is_hwc, int32_t box_height, int32_t box_width) {
-  uint32_t channel_index = is_hwc ? CHANNEL_INDEX_HWC : CHANNEL_INDEX_CHW;
+  uint32_t channel_index = is_hwc ? kChannelIndexHWC : kChannelIndexCHW;
   uint32_t height_index = is_hwc ? 0 : 1;
   uint32_t width_index = is_hwc ? 1 : 2;
   std::string right_shape = is_hwc ? "<H,W,C>" : "<C,H,W>";
-  uint64_t num_channels = input->shape()[channel_index];
   int64_t image_h = input->shape()[height_index];
   int64_t image_w = input->shape()[width_index];
 
   CHECK_FAIL_RETURN_UNEXPECTED(input->shape().Size() > channel_index, "CutOut: shape is invalid.");
 
-  if (input->Rank() != DEFAULT_IMAGE_RANK || num_channels > DEFAULT_IMAGE_CHANNELS) {
+  if (input->Rank() != kDefaultImageRank) {
     RETURN_STATUS_UNEXPECTED("CutOut: image shape is not " + right_shape +
-                             " or channel is larger than 3, but got rank: " + std::to_string(input->Rank()) +
-                             ", and channel: " + std::to_string(num_channels));
+                             ", but got rank: " + std::to_string(input->Rank()));
   }
 
   if (box_height > image_h || box_width > image_w) {
@@ -1377,12 +1376,12 @@ Status ValidateCutOutImage(const std::shared_ptr<Tensor> &input, bool is_hwc, in
 }
 
 Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t box_height,
-             int32_t box_width, int32_t num_patches, bool bounded, bool random_color, std::mt19937 *rnd, uint8_t fill_r,
-             uint8_t fill_g, uint8_t fill_b, bool is_hwc) {
+             int32_t box_width, int32_t num_patches, bool bounded, bool random_color, std::mt19937 *rnd,
+             std::vector<uint8_t> fill_colors, bool is_hwc) {
   try {
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
     RETURN_IF_NOT_OK(ValidateCutOutImage(input_cv, is_hwc, box_height, box_width));
-    uint32_t channel_index = is_hwc ? CHANNEL_INDEX_HWC : CHANNEL_INDEX_CHW;
+    uint32_t channel_index = is_hwc ? kChannelIndexHWC : kChannelIndexCHW;
     uint32_t height_index = is_hwc ? 0 : 1;
     uint32_t width_index = is_hwc ? 1 : 2;
     uint64_t num_channels = input_cv->shape()[channel_index];
@@ -1394,6 +1393,13 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
     std::uniform_int_distribution<int> width_distribution_bound(0, image_w - box_width);
     std::uniform_int_distribution<int> height_distribution_unbound(0, image_h + box_height);
     std::uniform_int_distribution<int> width_distribution_unbound(0, image_w + box_width);
+
+    if (fill_colors.empty()) {
+      fill_colors = std::vector<uint8_t>(num_channels, 0);
+    }
+    CHECK_FAIL_RETURN_UNEXPECTED(fill_colors.size() == num_channels,
+                                 "Number of fill colors (" + std::to_string(fill_colors.size()) +
+                                   ") does not match the number of channels (" + std::to_string(num_channels) + ").");
     // core logic
     // update values based on random erasing or cutout
     for (int32_t i = 0; i < num_patches; i++) {
@@ -1412,28 +1418,18 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
 
       for (int x = h_start; x < max_height; x++) {
         for (int y = w_start; y < max_width; y++) {
-          uint8_t fill_value_r = fill_r;
-          uint8_t fill_value_g = fill_g;
-          uint8_t fill_value_b = fill_b;
-          if (random_color) {
-            // fill each box with a random value
-            fill_value_r = static_cast<int32_t>(normal_distribution(*rnd));
-            fill_value_g = static_cast<int32_t>(normal_distribution(*rnd));
-            fill_value_b = static_cast<int32_t>(normal_distribution(*rnd));
-          }
-
-          if (num_channels == 1) {
-            input_cv->SetItemAt<uint8_t>({x, y}, fill_value_r);
-          } else {
-            std::vector<dsize_t> index_r =
-              is_hwc ? std::vector<dsize_t>{x, y, kIndexZero} : std::vector<dsize_t>{kIndexZero, x, y};
-            std::vector<dsize_t> index_g =
-              is_hwc ? std::vector<dsize_t>{x, y, kIndexOne} : std::vector<dsize_t>{kIndexOne, x, y};
-            std::vector<dsize_t> index_b =
-              is_hwc ? std::vector<dsize_t>{x, y, kIndexTwo} : std::vector<dsize_t>{kIndexTwo, x, y};
-            input_cv->SetItemAt<uint8_t>(index_r, fill_value_r);
-            input_cv->SetItemAt<uint8_t>(index_g, fill_value_g);
-            input_cv->SetItemAt<uint8_t>(index_b, fill_value_b);
+          for (int c = 0; c < num_channels; c++) {
+            uint8_t fill_value = fill_colors[c];
+            if (random_color) {
+              // fill each box with a random value
+              fill_value = static_cast<int32_t>(normal_distribution(*rnd));
+            }
+            if (num_channels == 1) {
+              input_cv->SetItemAt<uint8_t>({x, y}, fill_value);
+            } else {
+              std::vector<dsize_t> index = is_hwc ? std::vector<dsize_t>{x, y, c} : std::vector<dsize_t>{c, x, y};
+              input_cv->SetItemAt<uint8_t>(index, fill_value);
+            }
           }
         }
       }
@@ -1455,13 +1451,18 @@ Status Pad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
     // input image
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
 
-    // validate rank
-    if (input_cv->Rank() == 1 || input_cv->mat().dims > MIN_IMAGE_DIMENSION) {
-      std::string err_msg = "Pad: input shape is not <H,W,C> or <H, W>, got rank: " + std::to_string(input_cv->Rank());
-      if (input_cv->Rank() == 1) {
-        err_msg = err_msg + ", may need to do Decode operation first.";
+    if (!input_cv->mat().data) {
+      RETURN_STATUS_UNEXPECTED("[Internal ERROR] Pad: load image failed.");
+    }
+
+    // validate rank and number channels
+    RETURN_IF_NOT_OK(ValidateImageRank("Pad", input_cv->Rank()));
+    if (input_cv->Rank() == kDefaultImageRank) {
+      if (input_cv->shape()[kChannelIndexHWC] != kDefaultImageChannel &&
+          input_cv->shape()[kChannelIndexHWC] != kMinImageChannel) {
+        RETURN_STATUS_UNEXPECTED("Pad: number of channels for input tensor can only be 1 or 3, got channel: " +
+                                 std::to_string(input_cv->shape()[kChannelIndexHWC]));
       }
-      RETURN_STATUS_UNEXPECTED(err_msg);
     }
 
     // get the border type in openCV
@@ -1469,7 +1470,7 @@ Status Pad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
     // output image
     cv::Mat out_image;
     if (b_type == cv::BORDER_CONSTANT) {
-      cv::Scalar fill_color = cv::Scalar(fill_b, fill_g, fill_r);
+      cv::Scalar fill_color = cv::Scalar(fill_r, fill_g, fill_b);
       cv::copyMakeBorder(input_cv->mat(), out_image, pad_top, pad_bottom, pad_left, pad_right, b_type, fill_color);
     } else {
       cv::copyMakeBorder(input_cv->mat(), out_image, pad_top, pad_bottom, pad_left, pad_right, b_type);
@@ -1477,9 +1478,9 @@ Status Pad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateFromMat(out_image, input_cv->Rank(), &output_cv));
     // pad the dimension if shape information is only 2 dimensional, this is grayscale
-    if (input_cv->Rank() == DEFAULT_IMAGE_RANK && input_cv->shape()[CHANNEL_INDEX_HWC] == MIN_IMAGE_CHANNELS &&
-        output_cv->Rank() == MIN_IMAGE_DIMENSION)
-      RETURN_IF_NOT_OK(output_cv->ExpandDim(CHANNEL_INDEX_HWC));
+    if (input_cv->Rank() == kDefaultImageRank && input_cv->shape()[kChannelIndexHWC] == kMinImageChannel &&
+        output_cv->Rank() == kMinImageRank)
+      RETURN_IF_NOT_OK(output_cv->ExpandDim(kChannelIndexHWC));
     *output = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
@@ -1494,13 +1495,16 @@ Status RandomLighting(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
     cv::Mat input_img = input_cv->mat();
 
     if (!input_cv->mat().data) {
-      RETURN_STATUS_UNEXPECTED("[Internal ERROR] RandomLighting: load image failed.");
+      RETURN_STATUS_UNEXPECTED(
+        "RandomLighting: Cannot convert from OpenCV type, unknown "
+        "CV type. Currently supported data type: [int8, uint8, int16, uint16, "
+        "int32, float16, float32, float64].");
     }
 
-    if (input_cv->Rank() != DEFAULT_IMAGE_RANK || input_cv->shape()[CHANNEL_INDEX_HWC] != DEFAULT_IMAGE_CHANNELS) {
+    if (input_cv->Rank() != kDefaultImageRank || input_cv->shape()[kChannelIndexHWC] != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED(
         "RandomLighting: input tensor is not in shape of <H,W,C> or channel is not 3, got rank: " +
-        std::to_string(input_cv->Rank()) + ", and channel: " + std::to_string(input_cv->shape()[CHANNEL_INDEX_HWC]));
+        std::to_string(input_cv->Rank()) + ", and channel: " + std::to_string(input_cv->shape()[kChannelIndexHWC]));
     }
     auto input_type = input->type();
     CHECK_FAIL_RETURN_UNEXPECTED(input_type != DataType::DE_UINT32 && input_type != DataType::DE_UINT64 &&
@@ -1538,11 +1542,11 @@ Status RandomLighting(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
 Status RgbaToRgb(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   try {
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(std::move(input));
-    if (input_cv->shape().Size() != DEFAULT_IMAGE_CHANNELS || input_cv->shape()[CHANNEL_INDEX_HWC] != 4) {
+    if (input_cv->shape().Size() != kDefaultImageChannel || input_cv->shape()[kChannelIndexHWC] != kMaxImageChannel) {
       std::string err_msg =
-        "RgbaToRgb: rank of image is not: " + std::to_string(DEFAULT_IMAGE_CHANNELS) +
+        "RgbaToRgb: rank of image is not: " + std::to_string(kDefaultImageChannel) +
         ", but got: " + std::to_string(input_cv->shape().Size()) +
-        ", or channels of image should be 4, but got: " + std::to_string(input_cv->shape()[CHANNEL_INDEX_HWC]);
+        ", or channels of image should be 4, but got: " + std::to_string(input_cv->shape()[kChannelIndexHWC]);
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
     TensorShape out_shape = TensorShape({input_cv->shape()[0], input_cv->shape()[1], 3});
@@ -1559,12 +1563,11 @@ Status RgbaToRgb(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 Status RgbaToBgr(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   try {
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(std::move(input));
-    if (input_cv->shape().Size() != DEFAULT_IMAGE_CHANNELS ||
-        input_cv->shape()[CHANNEL_INDEX_HWC] != MAX_IMAGE_CHANNELS) {
+    if (input_cv->shape().Size() != kDefaultImageChannel || input_cv->shape()[kChannelIndexHWC] != kMaxImageChannel) {
       std::string err_msg =
-        "RgbaToBgr: rank of image is not: " + std::to_string(DEFAULT_IMAGE_CHANNELS) +
+        "RgbaToBgr: rank of image is not: " + std::to_string(kDefaultImageChannel) +
         ", but got: " + std::to_string(input_cv->shape().Size()) +
-        ", or channels of image should be 4, but got: " + std::to_string(input_cv->shape()[CHANNEL_INDEX_HWC]);
+        ", or channels of image should be 4, but got: " + std::to_string(input_cv->shape()[kChannelIndexHWC]);
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
     TensorShape out_shape = TensorShape({input_cv->shape()[0], input_cv->shape()[1], 3});
@@ -1585,7 +1588,7 @@ Status RgbToBgr(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] RgbToBgr: load image failed.");
     }
-    if (input_cv->Rank() != DEFAULT_IMAGE_RANK || input_cv->shape()[2] != DEFAULT_IMAGE_CHANNELS) {
+    if (input_cv->Rank() != kDefaultImageRank || input_cv->shape()[kChannelIndexHWC] != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("RgbToBgr: input tensor is not in shape of <H,W,C> or channel is not 3, got rank: " +
                                std::to_string(input_cv->Rank()) +
                                ", and channel: " + std::to_string(input_cv->shape()[2]));
@@ -1639,7 +1642,7 @@ Status RgbToBgr(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 Status RgbToGray(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   try {
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(std::move(input));
-    if (input_cv->Rank() != DEFAULT_IMAGE_RANK || input_cv->shape()[CHANNEL_INDEX_HWC] != DEFAULT_IMAGE_CHANNELS) {
+    if (input_cv->Rank() != kDefaultImageRank || input_cv->shape()[kChannelIndexHWC] != kDefaultImageChannel) {
       RETURN_STATUS_UNEXPECTED("RgbToGray: image shape is not <H,W,C> or channel is not 3, got rank: " +
                                std::to_string(input_cv->Rank()) + ", and shape: " + input_cv->shape().ToString());
     }
@@ -1793,33 +1796,22 @@ Status SlicePatches(const std::shared_ptr<Tensor> &input, std::vector<std::share
   }
 }
 
-Status ValidateImageRank(const std::string &op_name, int32_t rank) {
-  if (rank != 2 && rank != 3) {
-    std::string err_msg = op_name + ": image shape is not <H,W,C> or <H, W>, but got rank:" + std::to_string(rank);
-    if (rank == 1) {
-      err_msg = err_msg + ", may need to do Decode operation first.";
-    }
-    RETURN_STATUS_UNEXPECTED(err_msg);
-  }
-  return Status::OK();
-}
-
 Status ToTensor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const DataType &data_type) {
   try {
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] ToTensor: load image failed.");
     }
-    if (input_cv->Rank() == MIN_IMAGE_DIMENSION) {
+    if (input_cv->Rank() == kMinImageRank) {
       // If input tensor is 2D, we assume we have HW dimensions
-      RETURN_IF_NOT_OK(input_cv->ExpandDim(MIN_IMAGE_DIMENSION));
+      RETURN_IF_NOT_OK(input_cv->ExpandDim(kMinImageRank));
     }
     CHECK_FAIL_RETURN_UNEXPECTED(
-      input_cv->shape().Size() > CHANNEL_INDEX_HWC,
-      "ToTensor: rank of input data should be greater than: " + std::to_string(CHANNEL_INDEX_HWC) +
+      input_cv->shape().Size() > kChannelIndexHWC,
+      "ToTensor: rank of input data should be greater than: " + std::to_string(kChannelIndexHWC) +
         ", but got:" + std::to_string(input_cv->shape().Size()));
-    int num_channels = input_cv->shape()[CHANNEL_INDEX_HWC];
-    if (input_cv->shape().Size() != DEFAULT_IMAGE_RANK) {
+    int num_channels = input_cv->shape()[kChannelIndexHWC];
+    if (input_cv->shape().Size() != kDefaultImageRank) {
       RETURN_STATUS_UNEXPECTED("ToTensor: image shape should be <H,W,C>, but got rank: " +
                                std::to_string(input_cv->shape().Size()));
     }
@@ -1827,12 +1819,19 @@ Status ToTensor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     int height = input_cv->shape()[0];
     int width = input_cv->shape()[1];
 
+    // OpenCv has a bug in extractChannel when the type is float16.
+    // To avoid the segfault, we cast to float32 first.
+    if (input_cv->type() == DataType(DataType::DE_FLOAT16)) {
+      RETURN_IF_NOT_OK(TypeCast(input_cv, output, DataType(DataType::DE_FLOAT32)));
+      input_cv = CVTensor::AsCVTensor(*output);
+    }
+
     std::shared_ptr<CVTensor> output_cv;
     // Reshape from HCW to CHW
     RETURN_IF_NOT_OK(
       CVTensor::CreateEmpty(TensorShape{num_channels, height, width}, DataType(DataType::DE_FLOAT32), &output_cv));
     // Rescale tensor by dividing by 255
-    const float kMaxBitValueinFloat = 255.;
+    const float kMaxBitValueinFloat = static_cast<float>(kMaxBitValue);
     for (int i = 0; i < num_channels; ++i) {
       cv::Mat mat_t;
       cv::extractChannel(input_cv->mat(), mat_t, i);

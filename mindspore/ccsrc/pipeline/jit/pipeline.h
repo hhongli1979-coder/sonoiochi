@@ -101,7 +101,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
                           const py::object &broadcast_params = {}) const;
   void UpdataParamNodeDefaultInput(const std::string &phase,
                                    const std::unordered_map<std::string, tensor::TensorPtr> &params);
-  void RunInitGraph(const py::dict &init_params, const std::string &phase) const;
   void PyExePath(const py::object &py_exe_path);
   void KernelBuildServerDir(const py::object &kernel_build_server_dir);
   py::dict GetParameterLayout(const std::string &phase);
@@ -169,6 +168,7 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 bool InitDistribute(const std::map<std::string, std::string> &options);
 
 void ResetOpId();
+void ResetOpIdWithOffset();
 void InitHccl();
 void FinalizeHccl();
 uint32_t GetHcclRankId();
@@ -179,8 +179,11 @@ void ClearResAtexit();
 void ReleaseGeTsd();
 void MemoryRecycle();
 
-void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase);
-FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode);
+void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
+                 const py::object encrypt = py::none(), char *key = nullptr);
+
+FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode,
+                        const py::object decrypt = py::none());
 
 // init and exec dataset sub graph
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
@@ -197,6 +200,7 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode);
 py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_len, const std::string &dec_mode);
 bool PyIsCipherFile(const std::string &file_path);
+void FinalizeCluster();
 }  // namespace pipeline
 }  // namespace mindspore
 

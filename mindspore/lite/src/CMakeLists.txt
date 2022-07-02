@@ -108,7 +108,6 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/log.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/common/lite_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
@@ -122,7 +121,6 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensorlist.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/tensor_category.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/inner_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/lite_model.cc
@@ -140,44 +138,58 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/control_flow/control_subgraph_creator.cc
         )
 
-set(MODEL_LOADER_FRAMEWORK_SRC
-        ${MODEL_LOADER_FRAMEWORK_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/model_loader.cc
-)
+# set(MODEL_LOADER_FRAMEWORK_SRC
+#         ${MODEL_LOADER_FRAMEWORK_SRC}
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/model_loader.cc
+# )
 
-if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
-remove_definitions(-DBUILD_LITE_INFERENCE)
+# if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+# add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
+# remove_definitions(-DBUILD_LITE_INFERENCE)
 
-# string(REPLACE "-Werror" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
-# string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
-# set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -Wno-error=return-type")
-# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -Wno-error=return-type")
+# # include(${LITE_DIR}/cmake/ccsrc_module.cmake)
+# # string(REPLACE "-Werror" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+# # string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+# # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -Wno-error=return-type")
+# # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -Wno-error=return-type")
 
-set(MINDIR_MODEL_SRC
-        ${MINDIR_MODEL_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/mindir_model.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_util.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_convertor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_loader.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_util.cc
-        )
+# set(MINDIR_MODEL_SRC
+#         ${MINDIR_MODEL_SRC}
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/mindir_model.cc
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_util.cc
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_convertor.cc
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_loader.cc
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_util.cc
+#         )
 
-set(MINDIR_KERNEL_SRC
-        ${MINDIR_KERNEL_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/inner_kernel.cc)
+# set(MINDIR_KERNEL_SRC
+#         ${MINDIR_KERNEL_SRC}
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/inner_kernel.cc)
+
+# set(LITE_SRC
+#         ${LITE_SRC}
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/less_test_kernel_mod.cc
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_mock.cc)
+
+# set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
+#         ${MINDIR_MODEL_SRC}
+#         ${MINDIR_KERNEL_SRC}
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/less_test_kernel_mod.cc
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_mock.cc)
+
+add_subdirectory(extendrt)
+# else()
+# set(MODEL_LOADER_FRAMEWORK_SRC
+#         ${MODEL_LOADER_FRAMEWORK_SRC}
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/model_loader.cc
+# )
+# endif()
 
 set(LITE_SRC
         ${LITE_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/less_test_kernel_mod.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_mock.cc)
-endif()
-
-set(LITE_SRC
-        ${LITE_SRC}
         ${MODEL_LOADER_FRAMEWORK_SRC}
-        ${MINDIR_MODEL_SRC}
-        ${MINDIR_KERNEL_SRC}
+        # ${MINDIR_MODEL_SRC}
+        # ${MINDIR_KERNEL_SRC}
         )
 
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
@@ -347,6 +359,7 @@ set(TRAIN_SRC
         ${TRAIN_SRC_WITH_MD}
         ${EXPRESSION_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_api/metrics/accuracy.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_api/train/model_build.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_api/train/model_build_impl.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_api/train/converters.cc
@@ -376,9 +389,7 @@ set(TRAIN_SRC
         )
 
 if(MSLITE_ENABLE_MINDRT)
-    if(NOT ENABLE_CLOUD_AND_LITE)
-        add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
-    endif()
+    add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
     set(LITE_SRC ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/mindrt_executor.cc
@@ -410,10 +421,10 @@ add_subdirectory(runtime/kernel/cpu)
 add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid fbs_src)
 
-if(MSLITE_ENABLE_ACL)
+if(MSLITE_ENABLE_ACL AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     include_directories(${TOP_DIR}/graphengine/inc/external)
     add_subdirectory(extendrt/kernel/ascend)
-    link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_CANN_RUNTIME_PATH})
+    link_directories(${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
 
 add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
@@ -435,6 +446,10 @@ if(APPLE)
             ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS}
             ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
             )
+    if(MSLITE_ENABLE_COREML)
+        add_subdirectory(runtime/delegate/coreml)
+        target_link_libraries(mindspore-lite_static coreml_proto_mid coreml_kernel_mid)
+    endif()
     add_dependencies(mindspore-lite_static fbs_inner_src)
 else()
     add_library(mindspore-lite_static STATIC $<TARGET_OBJECTS:lite_src_mid>)
@@ -453,13 +468,16 @@ if(MSVC)
     set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
 endif()
 
-if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
-target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
-else()
+# if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+# target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
+# target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
+# else()
 target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
 target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
-endif()
+# endif()
+
+target_link_libraries(mindspore-lite mindspore-extendrt)
+target_link_libraries(mindspore-lite_static mindspore-extendrt)
 
 if(SUPPORT_TRAIN)
     target_link_libraries(mindspore-lite train_cpu_kernel_mid)
@@ -472,21 +490,25 @@ if(MSLITE_ENABLE_MINDRT)
 endif()
 
 if(SUPPORT_TENSORRT)
-    add_compile_definitions(GPU_TENSORRT)
-    set(TENSORRT_PATH $ENV{TENSORRT_PATH})
-    set(CUDA_PATH $ENV{CUDA_HOME})
-    set(TENSORRT_LIB_PATH ${TENSORRT_PATH}/lib)
-    set(CUDA_LIB_PATH ${CUDA_PATH}/lib64)
-    include_directories(${TENSORRT_PATH}/include)
-    include_directories(${CUDA_PATH}/include)
-    add_subdirectory(extendrt/delegate/tensorrt)
+    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+        add_compile_definitions(GPU_TENSORRT)
+        set(TENSORRT_PATH $ENV{TENSORRT_PATH})
+        set(CUDA_PATH $ENV{CUDA_HOME})
+        set(TENSORRT_LIB_PATH ${TENSORRT_PATH}/lib)
+        set(CUDA_LIB_PATH ${CUDA_PATH}/lib64)
+        include_directories(${TENSORRT_PATH}/include)
+        include_directories(${CUDA_PATH}/include)
+        add_subdirectory(extendrt/delegate/tensorrt)
+    endif()
     target_link_libraries(mindspore-lite tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
     target_link_libraries(mindspore-lite_static tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
 else()
-    set(TENSORRT_STUB
-        ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
-    )
-    add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
+    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+        set(TENSORRT_STUB
+            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
+        )
+        add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
+    endif()
     target_link_libraries(mindspore-lite tensorrt_stub)
     target_link_libraries(mindspore-lite_static tensorrt_stub)
 endif()
@@ -541,7 +563,7 @@ endif()
 
 ########################## build optimize and float16 library #################################
 if(PLATFORM_ARM)
-    if(PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT MACHINE_LINUX_ARM64)
+    if(PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT TARGET_MIX210 AND NOT MACHINE_LINUX_ARM64)
         target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
         target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
     endif()
@@ -562,12 +584,10 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
             config_parser_mid mslite_converter_plugin mindspore_core coder_mid
             mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
-    if(NOT ENABLE_CLOUD_AND_LITE)
-        target_link_libraries(mindspore-lite
-                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
-        target_link_libraries(mindspore-lite_static
-                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
-    endif()
+    target_link_libraries(mindspore-lite
+            ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+    target_link_libraries(mindspore-lite_static
+            ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
     if(MSLITE_ENABLE_ACL)
         target_link_libraries(mindspore-lite lite_acl_mid
                 mindspore_shared_lib)
@@ -576,7 +596,7 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
     endif()
 endif()
 
-if(SUPPORT_CUDA)
+if(SUPPORT_CUDA AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     set(CUDA_PATH $ENV{CUDA_HOME})
     include_directories(${CCSRC_DIR}/plugin/device/gpu/kernel)
     set(ENABLE_GPU on)
@@ -585,7 +605,7 @@ if(SUPPORT_CUDA)
     include_directories(${CUDA_PATH})
     include_directories(${CUDA_PATH}/include)
     find_package(CUDA)
-    add_subdirectory(runtime/kernel/cuda)
+    add_subdirectory(extendrt/kernel/cuda)
     list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
     add_subdirectory(${CCSRC_DIR}/plugin/device/gpu/kernel/cuda_impl/cuda_ops cuda_ops)
     target_link_libraries(mindspore-lite cuda_lite_kernel_mid cuda_ops mindspore_core)
@@ -628,8 +648,4 @@ endif()
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(mindspore-lite ascend_kernel_mid)
     target_link_libraries(mindspore-lite_static ascend_kernel_mid)
-endif()
-
-if(ENABLE_CLOUD_AND_LITE)
-    set_target_properties(mindspore-lite PROPERTIES INSTALL_RPATH $ORIGIN)
 endif()

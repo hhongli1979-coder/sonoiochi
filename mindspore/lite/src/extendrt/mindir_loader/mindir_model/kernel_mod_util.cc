@@ -26,7 +26,7 @@
 namespace mindspore::kernel {
 std::shared_ptr<mindspore::kernel::InnerKernel> KernelModUtil::GetInnerKernel(
   const std::vector<mindspore::lite::Tensor *> &in_tensors, const std::vector<mindspore::lite::Tensor *> &out_tensors,
-  const mindspore::lite::Model::Node *node, lite::Context *context) {
+  const mindspore::lite::LiteGraph::Node *node, lite::Context *context) {
   auto op_type = node->op_type_;
   std::shared_ptr<kernel::KernelMod> kernel_mod = nullptr;
   if (kernel::Factory<kernel::CpuKernelMod>::Instance().IsRegistered(op_type)) {
@@ -35,10 +35,7 @@ std::shared_ptr<mindspore::kernel::InnerKernel> KernelModUtil::GetInnerKernel(
   if (kernel_mod == nullptr) {
     return nullptr;
   }
-  // auto base_operator = reinterpret_cast<std::shared_ptr<ops::BaseOperator> *>(const_cast<void *>(node->primitive_));
-  // auto base_operator = reinterpret_cast<ops::BaseOperator *>(const_cast<void *>(node->primitive_));
-  auto base_operator = std::any_cast<std::shared_ptr<ops::BaseOperator>>(node->base_operators_);
-  // std::shared_ptr<ops::BaseOperator> base_operator_shared_ptr(base_operator);
+  auto base_operator = std::reinterpret_pointer_cast<ops::BaseOperator>(node->base_operator_);
   return std::make_shared<kernel::InnerKernel>(kernel_mod, base_operator, in_tensors, out_tensors, context);
 }
 }  // namespace mindspore::kernel

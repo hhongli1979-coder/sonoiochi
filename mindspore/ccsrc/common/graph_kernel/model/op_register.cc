@@ -35,7 +35,7 @@ class OpRegister {
 #define OP_REGISTER(name, cls)                                                     \
   static_assert(std::is_base_of<PrimOp, cls>::value, " should be base of PrimOp"); \
   static const OpRegister UNIQUE_NAME(g_graphkernel_op, __COUNTER__)(              \
-    name, [](const std::string &op) -> PrimOpPtr { return std::make_shared<cls>(op); })
+    name, [](const std::string &op) noexcept -> PrimOpPtr { return std::make_shared<cls>(op); })
 }  // namespace
 
 /* All nodes supported by GraphKernel are listed below. */
@@ -100,11 +100,12 @@ OP_REGISTER("Tile", BroadcastOp);
 OP_REGISTER("ReduceSum", ReduceOp);
 OP_REGISTER("ReduceMax", ReduceOp);
 OP_REGISTER("ReduceMin", ReduceOp);
-OP_REGISTER("Argmax", ReduceOp);
-OP_REGISTER("Argmin", ReduceOp);
+OP_REGISTER("Argmax", ArgReduceOp);
+OP_REGISTER("Argmin", ArgReduceOp);
 // opaque ops
 OP_REGISTER("_opaque", OpaqueOp);  // default opaque node
 OP_REGISTER("Transpose", TransposeOp);
+OP_REGISTER("LayoutTransform", LayoutTransformOp);
 OP_REGISTER("MatMul", OpaqueOp);
 OP_REGISTER("PadAkg", PadAkgOp);
 OP_REGISTER("UnPadAkg", UnPadAkgOp);
@@ -116,7 +117,7 @@ OP_REGISTER("TensorScatterAdd", OpaqueOp);
 OP_REGISTER("Gather", OpaqueOp);
 OP_REGISTER("GatherNd", OpaqueOp);
 OP_REGISTER("UnsortedSegmentSum", OpaqueOp);
-OP_REGISTER("Conv2D", OpaqueOp);
+OP_REGISTER("Conv2D", Conv2dOp);
 OP_REGISTER("TransData", OpaqueOp);
 OP_REGISTER("ElemAny", ElemAnyOp);
 // virtual ops

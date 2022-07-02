@@ -14,17 +14,18 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/kernel/roi_align_grad_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
 #include <memory>
+#include "plugin/device/cpu/kernel/roi_align_grad_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/atomic_add.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
 template <typename T>
-class ROIAlignGradCpuKernelFunc : public CpuKernelFunc {
+class ROIAlignGradCpuKernelFunc : public DeprecatedCpuKernelFunc {
  public:
   ROIAlignGradCpuKernelFunc() = default;
   ~ROIAlignGradCpuKernelFunc() override = default;
@@ -133,8 +134,8 @@ void ROIAlignGradCpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
   CheckParam(kernel_node);
 
   auto rois_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-  roi_rows_ = SizeToInt(rois_shape[0]);
-  roi_cols_ = SizeToInt(rois_shape[1]);
+  roi_rows_ = LongToInt(rois_shape[0]);
+  roi_cols_ = LongToInt(rois_shape[1]);
 
   std::vector<int64_t> xdiff_shape_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "xdiff_shape");
   (void)std::transform(xdiff_shape_me.begin(), xdiff_shape_me.end(), std::back_inserter(xdiff_shape_),
@@ -334,10 +335,10 @@ void ROIAlignGradCpuKernelFunc<T>::bin_box(int thread_idx, const T *roi_boxes, i
 }
 
 template <typename T>
-std::shared_ptr<CpuKernelFunc> SpecializeROIAlignGradFunc() {
+std::shared_ptr<DeprecatedCpuKernelFunc> SpecializeROIAlignGradFunc() {
   return std::make_shared<ROIAlignGradCpuKernelFunc<T>>();
 }
-using SpecializeROIAlignGradFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
+using SpecializeROIAlignGradFuncCreator = std::function<std::shared_ptr<DeprecatedCpuKernelFunc>()>;
 static std::vector<std::pair<KernelAttr, SpecializeROIAlignGradFuncCreator>> kernel_attr_list = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
    SpecializeROIAlignGradFunc<float>},

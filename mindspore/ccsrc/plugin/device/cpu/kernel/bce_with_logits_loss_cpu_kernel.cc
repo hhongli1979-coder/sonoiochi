@@ -26,16 +26,19 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+using KernelRunFunc = BCEWithLogitsLossCpuKernelMod::KernelRunFunc;
+}  // namespace
 bool BCEWithLogitsLossCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                          const std::vector<KernelTensorPtr> &inputs,
                                          const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
   if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
   }
   if (kernel_name_ != prim::kPrimBCEWithLogitsLoss->name()) {
-    MS_LOG(ERROR) << "For 'BCEWithLogitsLoss', kernl name invalid, got" << kernel_name_;
+    MS_LOG(ERROR) << "For 'BCEWithLogitsLoss', it's kernel name invalid, got " << kernel_name_;
     return false;
   }
   auto kernel_ptr = std::make_shared<ops::BCEWithLogitsLoss>(base_operator->GetPrim());
@@ -51,42 +54,24 @@ bool BCEWithLogitsLossCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                   << reduction;
     return false;
   }
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
-    return false;
-  }
-  kernel_func_ = func_list_[index].second;
-  return true;
+  return MatchKernelFunc(base_operator, inputs, outputs);
 }
 
 int BCEWithLogitsLossCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                           const std::vector<KernelTensorPtr> &inputs,
                                           const std::vector<KernelTensorPtr> &outputs,
                                           const std::map<uint32_t, tensor::TensorPtr> &) {
-  ResetResource();
-  int ret = KRET_OK;
-  if ((ret = KernelMod::Resize(base_operator, inputs, outputs)) != KRET_OK) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
 
-  auto input_logits_shape = inputs.at(kIndex0)->GetShapeVector();
-  (void)std::transform(input_logits_shape.begin(), input_logits_shape.end(), std::back_inserter(input_logits_shape_),
-                       LongToSize);
-  input_size_ = std::accumulate(input_logits_shape_.begin(), input_logits_shape_.end(), 1, std::multiplies<size_t>());
+  input_logits_shape_ = inputs.at(kIndex0)->GetShapeVector();
+  input_size_ = SizeOf(input_logits_shape_);
+  input_label_shape_ = inputs.at(kIndex1)->GetShapeVector();
+  input_weight_shape_ = inputs.at(kIndex2)->GetShapeVector();
+  input_post_weight_shape_ = inputs.at(kIndex3)->GetShapeVector();
 
-  auto input_label_shape = inputs.at(kIndex1)->GetShapeVector();
-  (void)std::transform(input_label_shape.begin(), input_label_shape.end(), std::back_inserter(input_label_shape_),
-                       LongToSize);
-  auto input_weight_shape = inputs.at(kIndex2)->GetShapeVector();
-  (void)std::transform(input_weight_shape.begin(), input_weight_shape.end(), std::back_inserter(input_weight_shape_),
-                       LongToSize);
-  auto input_post_weight_shape = inputs.at(kIndex3)->GetShapeVector();
-  (void)std::transform(input_post_weight_shape.begin(), input_post_weight_shape.end(),
-                       std::back_inserter(input_post_weight_shape_), LongToSize);
-
-  // output_size_list_ should be clear and reset.
+  // The output_size_list_ should be clear and reset.
   output_size_list_.clear();
   size_t unit_byte_size = GetTypeByte(TypeIdToType(outputs.at(kIndex0)->GetDtype()));
   size_t input_byte_size = input_size_ * unit_byte_size;
@@ -97,7 +82,7 @@ int BCEWithLogitsLossCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     // The output is a scalar in ReductionType mean or sum.
     output_size_list_.emplace_back(unit_byte_size);
   }
-  return ret;
+  return KRET_OK;
 }
 
 template <typename T>
@@ -110,8 +95,7 @@ bool BCEWithLogitsLossCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
   const auto input_pos_weight = GetDeviceAddress<T>(inputs, kIndex3);
   auto output = GetDeviceAddress<T>(outputs, kIndex0);
   ReductionType reduction = reduction_;
-  // High precision.
-  float middle_output[1] = {};
+  T middle_output[1] = {};
   if (input_post_weight_shape_ == input_label_shape_ && input_weight_shape_ == input_label_shape_) {
     auto task = [&input_logits, &input_label, &input_weight, &input_pos_weight, &output, &reduction, &middle_output](
                   size_t start, size_t end) {
@@ -125,13 +109,12 @@ bool BCEWithLogitsLossCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
         T max_value = -logits_value;
         max_value = max_value > template_zero ? max_value : template_zero;
         const auto log_weight = (post_weight_value - template_one) * label_value + template_one;
-        const auto log_exp_value = static_cast<T>(
-          std::log(std::exp(static_cast<float>(-max_value)) + std::exp(static_cast<float>(-logits_value - max_value))));
+        const auto log_exp_value = std::log(std::exp(-max_value) + std::exp(-logits_value - max_value));
         T loss = (template_one - label_value) * logits_value + log_weight * (log_exp_value + max_value);
         if (reduction == kNone) {
           output[i] = loss * weight_value;
         } else {
-          middle_output[0] += static_cast<float>(loss * weight_value);
+          middle_output[0] += loss * weight_value;
         }
       }
     };
@@ -153,13 +136,12 @@ bool BCEWithLogitsLossCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
         T max_value = -logits_value;
         max_value = max_value > template_zero ? max_value : template_zero;
         const auto log_weight = (post_weight_value - template_one) * label_value + template_one;
-        const auto log_exp_value = static_cast<T>(
-          std::log(std::exp(static_cast<float>(-max_value)) + std::exp(static_cast<float>(-logits_value - max_value))));
+        const auto log_exp_value = std::log(std::exp(-max_value) + std::exp(-logits_value - max_value));
         T loss = (template_one - label_value) * logits_value + log_weight * (log_exp_value + max_value);
         if (reduction == kNone) {
           output[i] = loss * weight_value;
         } else {
-          middle_output[0] += static_cast<float>(loss * weight_value);
+          middle_output[0] += loss * weight_value;
         }
         iter.GenNextPos();
       }
@@ -167,43 +149,24 @@ bool BCEWithLogitsLossCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
     ParallelLaunchAutoSearch(task, input_size_, this, &parallel_search_info_, pool_);
   }
   if (reduction == kMean) {
-    output[0] = static_cast<T>(middle_output[0] / static_cast<double>(input_size_));
+    output[0] = middle_output[0] / static_cast<T>(input_size_);
   } else if (reduction == kSum) {
-    output[0] = static_cast<T>(middle_output[0]);
+    output[0] = middle_output[0];
   }
   return true;
 }
 
-void BCEWithLogitsLossCpuKernelMod::ResetResource() noexcept {
-  input_label_shape_.clear();
-  input_logits_shape_.clear();
-  input_weight_shape_.clear();
-  input_post_weight_shape_.clear();
-  input_size_list_.clear();
-  output_size_list_.clear();
-  workspace_size_list_.clear();
-}
-
-std::vector<std::pair<KernelAttr, BCEWithLogitsLossCpuKernelMod::BceFunc>> BCEWithLogitsLossCpuKernelMod::func_list_ = {
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddOutputAttr(kNumberTypeFloat16),
-   &BCEWithLogitsLossCpuKernelMod::LaunchKernel<float16>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &BCEWithLogitsLossCpuKernelMod::LaunchKernel<float>}};
-std::vector<KernelAttr> BCEWithLogitsLossCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, BceFunc> &pair) { return pair.first; });
-  return support_list;
+const std::vector<std::pair<KernelAttr, KernelRunFunc>> &BCEWithLogitsLossCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32),
+     &BCEWithLogitsLossCpuKernelMod::LaunchKernel<float>},
+  };
+  return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, BCEWithLogitsLoss, BCEWithLogitsLossCpuKernelMod);
 }  // namespace kernel

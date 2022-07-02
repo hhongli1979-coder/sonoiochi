@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_MICRO_CODER_RELUX_INT8_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_RELUX_INT8_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_RELUX_INT8_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_RELUX_INT8_CODER_H_
 
 #include <string>
 #include <memory>
@@ -29,7 +29,7 @@ namespace mindspore::lite::micro::nnacl {
 class ReluxInt8Coder : public OperatorCoder {
  public:
   ReluxInt8Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                 const Model::Node *node, size_t node_index, Target target)
+                 const LiteGraph::Node *node, size_t node_index, Target target)
       : OperatorCoder(in_tensors, out_tensors, node, node_index, target) {}
 
   ~ReluxInt8Coder() override = default;
@@ -48,7 +48,7 @@ class ReluxInt8Coder : public OperatorCoder {
 class ReluInt8Coder final : public ReluxInt8Coder {
  public:
   ReluInt8Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                const Model::Node *node, size_t node_index, Target target)
+                const LiteGraph::Node *node, size_t node_index, Target target)
       : ReluxInt8Coder(in_tensors, out_tensors, node, node_index, target) {}
 
   ~ReluInt8Coder() override = default;
@@ -64,7 +64,7 @@ class ReluInt8Coder final : public ReluxInt8Coder {
 class Relu6Int8Coder final : public ReluxInt8Coder {
  public:
   Relu6Int8Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                 const Model::Node *node, size_t node_index, Target target)
+                 const LiteGraph::Node *node, size_t node_index, Target target)
       : ReluxInt8Coder(in_tensors, out_tensors, node, node_index, target) {}
 
   ~Relu6Int8Coder() override = default;
@@ -77,4 +77,4 @@ class Relu6Int8Coder final : public ReluxInt8Coder {
   };
 };
 }  // namespace mindspore::lite::micro::nnacl
-#endif  // MINDSPORE_LITE_MICRO_CODER_RELUX_INT8_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_RELUX_INT8_CODER_H_

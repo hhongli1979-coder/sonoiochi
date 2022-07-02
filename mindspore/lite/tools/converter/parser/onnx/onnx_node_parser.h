@@ -14,18 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ONNX_NODE_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ONNX_NODE_PARSER_H_
 
 #include <string>
 #include <utility>
 #include <vector>
 #include "google/protobuf/message.h"
-#ifdef ENABLE_CLOUD_AND_LITE
-#include "proto/lite/onnx.pb.h"
-#else
 #include "proto/onnx.pb.h"
-#endif
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
@@ -39,12 +35,13 @@ namespace mindspore {
 namespace lite {
 class ExternalDataInfo {
  public:
-  const std::string GetRelPath() const { return rel_path_; }
-  static STATUS Create(const google::protobuf::RepeatedPtrField<onnx::StringStringEntryProto> &externalData,
-                       ExternalDataInfo *externalDataInfo);
+  const std::string GetRelativePath() const { return relative_path_; }
+  static STATUS Create(const google::protobuf::RepeatedPtrField<onnx::StringStringEntryProto> &external_data,
+                       ExternalDataInfo *external_data_info);
 
  private:
-  std::string rel_path_;
+  static bool StringMapKeyIs(const std::string &key, const onnx::StringStringEntryProto &string_map);
+  std::string relative_path_;
   off_t offset_ = 0;
   size_t length_ = 0;
   std::string checksum_;
@@ -91,8 +88,7 @@ class OnnxNodeParser {
 
  private:
   static int64_t opset_version_;
-  static void *buffer_;
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ONNX_NODE_PARSER_H_

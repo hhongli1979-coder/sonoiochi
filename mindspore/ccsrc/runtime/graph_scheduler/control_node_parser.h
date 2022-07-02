@@ -121,6 +121,8 @@ KernelWithIndex FetchRealNodeByGetItem(const KernelWithIndex &node_with_index);
 // Check if the partial node is valid.
 // Invalid partial nodes are those partial cnodes whose funcgraph is deadnode.
 bool IsInvalidPartial(const AnfNodePtr &node);
+// Check whether the switch node abstract is functional.
+bool IsPartialInput(const AnfNodePtr &node);
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:
@@ -151,7 +153,7 @@ class ControlNodeParser {
   bool IsSameKernelGraphGroup(const AnfNodePtr &node, const KernelGraphPtr &graph);
   bool IsInputInSameLevel(const AnfNodePtr &node);
 
-  const std::vector<AnfNodePtr> &control_node_parameters() const { return control_node_parameters_; }
+  const std::vector<KernelWithIndex> &control_node_parameters() const { return control_node_parameters_; }
   const FrontToBackendNodeWithContext &front_to_backend_parameters() const { return front_to_backend_parameters_; }
   const NodeWithDeviceContext &front_value_nodes() const { return front_value_nodes_; }
 
@@ -175,6 +177,7 @@ class ControlNodeParser {
   // them separately during initialization.
   // The interface is initialized by finding the backend node in the kernel graph that the front node finally sends to.
   void FetchFrontValueNode(const std::vector<AnfNodePtr> &control_nodes, const DeviceContext *const default_context);
+  void CreateDeviceTensors(const std::vector<AnfNodePtr> &control_nodes, const DeviceContext *const default_context);
   // Create branch id for all call node in the control flow.
   void CreateBranchIDForCallNode(const std::vector<AnfNodePtr> &control_nodes);
 
@@ -277,7 +280,7 @@ class ControlNodeParser {
   NodeWithDeviceContext front_value_nodes_;
 
   // Parameters of control node which come from the host actor.
-  std::vector<AnfNodePtr> control_node_parameters_;
+  std::vector<KernelWithIndex> control_node_parameters_;
   // The kernel graph of call exists in the front input node.
   // In the scene of funcgrarph recursive call, general input and call input are passed recursively, so a stack actor
   // is created for kernel graph which has a call input.

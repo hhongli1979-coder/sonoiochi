@@ -67,7 +67,8 @@ int ShuffleTensorRT::IsSupport(const schema::Primitive *primitive, const std::ve
       break;
     }
     case schema::PrimitiveType_Transpose:
-    case schema::PrimitiveType_ExpandDims: {
+    case schema::PrimitiveType_ExpandDims:
+    case schema::PrimitiveType_BroadcastTo: {
       if (in_tensors.size() != INPUT_SIZE2) {
         MS_LOG(ERROR) << "PrimitiveType_Transpose Unsupported in_tensors size: " << in_tensors.size();
         return RET_ERROR;
@@ -90,12 +91,12 @@ int ShuffleTensorRT::IsSupport(const schema::Primitive *primitive, const std::ve
   return RET_OK;
 }
 
-int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
-  if (network == nullptr) {
-    MS_LOG(ERROR) << "network is invalid";
+int ShuffleTensorRT::AddInnerOp(TensorRTContext *ctx) {
+  if (ctx == nullptr || ctx->network() == nullptr) {
+    MS_LOG(ERROR) << "context or network is invalid";
     return RET_ERROR;
   }
-  network_ = network;
+  ctx_ = ctx;
 
   int ret = InputTensorPreprocess();
   if (ret != RET_OK || shuffler_input_ == nullptr) {
@@ -103,7 +104,7 @@ int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
 
-  nvinfer1::IShuffleLayer *shuffle_layer = network->addShuffle(*shuffler_input_);
+  nvinfer1::IShuffleLayer *shuffle_layer = ctx->network()->addShuffle(*shuffler_input_);
   if (shuffle_layer == nullptr) {
     MS_LOG(ERROR) << "add Shuffle op failed for TensorRT.";
     return RET_ERROR;
@@ -137,6 +138,10 @@ int ShuffleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       ret = AddExpandDimsOp(shuffle_layer);
       break;
     }
+    case schema::PrimitiveType_BroadcastTo: {
+      ret = AddBroadcastToOp(shuffle_layer);
+      break;
+    }
     default:
       MS_LOG(ERROR) << "Unsupported op type for " << op_name_;
       return RET_ERROR;
@@ -164,7 +169,7 @@ int ShuffleTensorRT::InputTensorPreprocess() {
     // input tensor support NCHW format input
     if (tensorrt_in_tensors_[0].format_ == Format::NCHW) {
       // for transpose op, if tensor has same dim with ms tensor, keep origin dims
-      nvinfer1::IShuffleLayer *transpose_layer = NCHW2NHWC(network_, *shuffler_input_);
+      nvinfer1::IShuffleLayer *transpose_layer = NCHW2NHWC(ctx_, *shuffler_input_);
       if (transpose_layer == nullptr) {
         MS_LOG(ERROR) << "create transpose layer failed for " << op_name_;
         return RET_ERROR;
@@ -174,7 +179,7 @@ int ShuffleTensorRT::InputTensorPreprocess() {
       out_format_ = Format::NHWC;
     } else if (tensorrt_in_tensors_[0].format_ == Format::NHWC) {
       // infer format may error, correct here
-      nvinfer1::IShuffleLayer *transpose_layer = NHWC2NCHW(network_, *shuffler_input_);
+      nvinfer1::IShuffleLayer *transpose_layer = NHWC2NCHW(ctx_, *shuffler_input_);
       if (transpose_layer == nullptr) {
         MS_LOG(ERROR) << "create transpose layer failed for " << op_name_;
         return RET_ERROR;
@@ -320,6 +325,26 @@ int ShuffleTensorRT::AddExpandDimsOp(nvinfer1::IShuffleLayer *shuffle_layer) {
   return shuffler_output_ == nullptr ? RET_ERROR : RET_OK;
 }
 
+int ShuffleTensorRT::AddBroadcastToOp(nvinfer1::IShuffleLayer *shuffle_layer) {
+  if (out_tensors_[0].ElementNum() != in_tensors_[0].ElementNum() &&
+      out_tensors_[0].Shape().size() == in_tensors_[0].Shape().size()) {
+    MS_LOG(WARNING) << "broadcast element cnt changes, ignore broadcast for " << op_name_;
+    shuffle_layer->setReshapeDimensions(shuffler_input_->getDimensions());
+  } else if (out_tensors_[0].ElementNum() == in_tensors_[0].ElementNum()) {
+    nvinfer1::Dims new_dims = ConvertCudaDims(out_tensors_[0].Shape());
+    if (new_dims.nbDims == -1) {
+      MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+      return RET_ERROR;
+    }
+    new_dims.d[0] = shuffler_input_->getDimensions().d[0];
+    shuffle_layer->setReshapeDimensions(new_dims);
+  } else {
+    MS_LOG(ERROR) << "broadcast needs check for " << op_name_;
+  }
+  shuffler_output_ = shuffle_layer->getOutput(0);
+  return shuffler_output_ == nullptr ? RET_ERROR : RET_OK;
+}
+
 nvinfer1::ITensor *ShuffleTensorRT::ExpandDim(nvinfer1::IShuffleLayer *shuffle_layer, nvinfer1::ITensor *input_tensor,
                                               int axis) {
   auto input_dims = input_tensor->getDimensions();
@@ -353,7 +378,7 @@ nvinfer1::ITensor *ShuffleTensorRT::ExpandDim(nvinfer1::IShuffleLayer *shuffle_l
         perm.order[i] = i - 1;
       }
     }
-    nvinfer1::IShuffleLayer *trans_layer = network_->addShuffle(*shuffle_layer->getOutput(0));
+    nvinfer1::IShuffleLayer *trans_layer = ctx_->network()->addShuffle(*shuffle_layer->getOutput(0));
     if (trans_layer == nullptr) {
       MS_LOG(ERROR) << "add transpose layer failed for special expand dims op " << op_name_;
       return nullptr;
@@ -408,4 +433,5 @@ REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Reshape, ShuffleTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Transpose, ShuffleTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Flatten, ShuffleTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_ExpandDims, ShuffleTensorRT)
+REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_BroadcastTo, ShuffleTensorRT)
 }  // namespace mindspore::lite

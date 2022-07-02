@@ -20,8 +20,47 @@ from mindspore.ops import operations as P
 import mindspore.nn as nn
 import mindspore.ops as ops
 import mindspore.context as context
+from mindspore.ops.functional import vmap
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+
+
+class ConcatConstFold(nn.Cell):
+    def __init__(self):
+        super(ConcatConstFold, self).__init__()
+        self.cat = P.Concat(axis=0)
+        self.mul = P.Mul()
+        self.input_x1 = Tensor(np.array([[0, 1, 2, 1], [1, 1, 3, 5]]).astype(np.float32))
+        self.input_x2 = Tensor(np.array([[4, 6, 2, 2], [0, 6, 2, 6]]).astype(np.float32))
+
+    def construct(self, input_y):
+        x = self.cat((self.input_x1, self.input_x2))
+        x = self.mul(x, input_y)
+        x = 2*x
+        return x
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_concat_constant_folding_float32():
+    """
+    Feature: concat testcase about constant fold
+    Description: all inputs of concat is constant.
+    Expectation: success
+    """
+    mul_x1 = Tensor(np.array([[0, 0, 1, 1],
+                              [1, 2, 3, 1],
+                              [2, 4, 5, 5],
+                              [3, 6, 7, 6]]).astype(np.float32))
+    cat0 = ConcatConstFold()
+    output = cat0(mul_x1)
+    expect = np.array([[0, 0, 4, 2],
+                       [2, 4, 18, 10],
+                       [16, 48, 20, 20],
+                       [0, 72, 28, 72]]).astype(np.float32)
+    assert (output.asnumpy() == expect).all()
+
 
 class ConcatV10(nn.Cell):
     def __init__(self, nptype):
@@ -52,18 +91,35 @@ def axis10(nptype):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis10_float32():
+    """
+    Feature: concat with one input
+    Description: Concat with one input of float32 dtype
+    Expectation: success
+    """
     axis10(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis10_int32():
+    """
+    Feature: concat with one input
+    Description: Concat with one input of int32 dtype
+    Expectation: success
+    """
     axis10(np.int32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis10_bool():
+    """
+    Feature: concat with one input
+    Description: Concat with one input of bool dtype
+    Expectation: success
+    """
     axis10(np.bool)
 
 
@@ -89,22 +145,40 @@ def axis32(nptype):
     print(output)
     assert (output.asnumpy() == expect).all()
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis32_float32():
+    """
+    Feature: concat in axis-2
+    Description: Concat in axis 2 and float32 dtype inputs
+    Expectation: success
+    """
     axis32(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis32_int32():
+    """
+    Feature: concat in axis-2
+    Description: Concat in axis 2 and int32 dtype inputs
+    Expectation: success
+    """
     axis32(np.int32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis32_bool():
+    """
+    Feature: concat in axis-2
+    Description: Concat in axis 2 and bool dtype inputs
+    Expectation: success
+    """
     axis32(np.bool)
 
 
@@ -138,10 +212,16 @@ class GradConcat(nn.Cell):
         gout = self.grad(self.network)(x, y)
         return gout
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_list_grad():
+    """
+    Feature: concat grad
+    Description: ConcatGrad with list input
+    Expectation: success
+    """
     x1 = Tensor(np.arange(2 * 2 * 1).reshape(2, 2, 1).astype(np.float32))
     x2 = Tensor(np.arange(2 * 2 * 2).reshape(2, 2, 2).astype(np.float32))
     concat = ConcatWithList()
@@ -158,6 +238,11 @@ def test_concat_list_grad():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_tuple_grad():
+    """
+    Feature: concat grad
+    Description: ConcatGrad with tuple input
+    Expectation: success
+    """
     x1 = Tensor(np.arange(2 * 2 * 1).reshape(2, 2, 1).astype(np.float32))
     x2 = Tensor(np.arange(2 * 2 * 2).reshape(2, 2, 2).astype(np.float32))
     concat = ConcatWithTuple()
@@ -201,18 +286,35 @@ def axis43(nptype):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis43_float32():
+    """
+    Feature: concat in axis-3
+    Description: Concat in axis 3 and float32 dtype inputs
+    Expectation: success
+    """
     axis43(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis43_int32():
+    """
+    Feature: concat in axis-3
+    Description: Concat in axis 3 and int32 dtype inputs
+    Expectation: success
+    """
     axis43(np.int32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis43_bool():
+    """
+    Feature: concat in axis-3
+    Description: Concat in axis 3 and bool dtype inputs
+    Expectation: success
+    """
     axis43(np.bool)
 
 
@@ -241,18 +343,35 @@ def axis21(nptype):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis21_float32():
+    """
+    Feature: concat with 2 inputs
+    Description: Concat with 2 inputs of float32 dtype, asix = 1
+    Expectation: success
+    """
     axis21(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis21_int32():
+    """
+    Feature: concat with 2 inputs
+    Description: Concat with 2 inputs of int32 dtype, asix = 1
+    Expectation: success
+    """
     axis21(np.int32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_axis21_bool():
+    """
+    Feature: concat with 2 inputs
+    Description: Concat with 2 inputs of bool dtype, asix = 1
+    Expectation: success
+    """
     axis21(np.bool)
 
 
@@ -282,22 +401,40 @@ def concat_3i(nptype):
     diff = output_ms.asnumpy() - output_np
     assert np.all(diff < error)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_3i_float32():
+    """
+    Feature: concat with 3 inputs
+    Description: Concat with 3 inputs of float32 dtype
+    Expectation: success
+    """
     concat_3i(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_3i_int32():
+    """
+    Feature: concat with 3 inputs
+    Description: Concat with 3 inputs of int32 dtype
+    Expectation: success
+    """
     concat_3i(np.int32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_3i_bool():
+    """
+    Feature: concat with 3 inputs
+    Description: Concat with 3 inputs of bool dtype
+    Expectation: success
+    """
     cat = Concat3INet()
 
     x1_np = np.random.choice([True, False], (32, 4, 224, 224)).astype(np.bool)
@@ -341,34 +478,64 @@ def concat_4i(nptype):
     diff = output_ms.asnumpy() - output_np
     assert np.all(diff < error)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_4i_float32():
+    """
+    Feature: concat with 4 inputs
+    Description: Concat with 4 inputs of float32 dtype
+    Expectation: success
+    """
     concat_4i(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_4i_int32():
+    """
+    Feature: concat with 4 inputs
+    Description: Concat with 4 inputs of int32 dtype
+    Expectation: success
+    """
     concat_4i(np.int32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_4i_int8():
+    """
+    Feature: concat with 4 inputs
+    Description: Concat with 4 inputs of int8 dtype
+    Expectation: success
+    """
     concat_4i(np.int8)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_4i_uint64():
+    """
+    Feature: concat with 4 inputs
+    Description: Concat with 4 inputs of uint64 dtype
+    Expectation: success
+    """
     concat_4i(np.uint64)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_concat_4i_bool():
+    """
+    Feature: concat with 4 inputs
+    Description: Concat with 4 inputs of bool dtype
+    Expectation: success
+    """
     cat = Concat4INet()
 
     x1_np = np.random.choice([True, False], (32, 4, 224, 224)).astype(np.bool)
@@ -384,3 +551,91 @@ def test_concat_4i_bool():
     output_ms = cat(x1_ms, x2_ms, x3_ms, x4_ms)
 
     assert (output_ms.asnumpy() == output_np).all()
+
+
+def vmap_basic():
+    def cal(a, b, axis):
+        return P.Concat(axis)((a, b))
+
+    def vmap_cal(a, b, axis):
+        result = vmap(cal, in_axes=(0, 0, None))(a, b, axis)
+        return result
+
+    def naive_cal(a, b, axis):
+        result = []
+        for i in range(a.shape[0]):
+            result.append(np.concatenate((a[i], b[i]), axis=axis))
+        return np.stack(result)
+
+    input1 = np.arange(2*3*4).reshape(2, 3, 4).astype(np.float32)
+    input2 = np.arange(2*3*4).reshape(2, 3, 4).astype(np.float32)
+    axis = 0
+    output = vmap_cal(Tensor(input1), Tensor(input2), axis).asnumpy()
+    expect = naive_cal(input1, input2, axis)
+    assert np.allclose(output, expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_concat_vmap():
+    """
+    Feature: vmap for concat
+    Description: vmap rule for Concat
+    Expectation: success
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    vmap_basic()
+
+
+class ConcatFunctional(nn.Cell):
+    def __init__(self):
+        super(ConcatFunctional, self).__init__()
+        self.axis = 2
+        self.x1 = Tensor(np.arange(2 * 2 * 1).reshape(2, 2, 1).astype(np.float32))
+        self.x2 = Tensor(np.arange(2 * 2 * 2).reshape(2, 2, 2).astype(np.float32))
+
+    def construct(self):
+        return ops.concat((self.x1, self.x2), self.axis)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_concat_functional():
+    """
+    Feature: Op Concat
+    Description: Concat function interface on graph mode
+    Expectation: success
+    """
+    cat = ConcatFunctional()
+    output = cat()
+    expect = np.array([[[0., 0., 1.],
+                        [1., 2., 3.]],
+                       [[2., 4., 5.],
+                        [3., 6., 7.]]]).astype(np.float32)
+    assert (output.asnumpy() == expect).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_concat_functional_pynative():
+    """
+    Feature: Op Concat
+    Description: Concat function interface on pynative mode
+    Expectation: success
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    x1 = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
+    x2 = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
+    output0 = ops.concat((x1, x2))
+    expect0 = np.array([[0, 1],
+                        [2, 1],
+                        [0, 1],
+                        [2, 1]]).astype(np.float32)
+    assert (output0.asnumpy() == expect0).all()
+    output1 = ops.concat((x1, x2), 1)
+    expect1 = np.array([[0, 1, 0, 1],
+                        [2, 1, 2, 1]]).astype(np.float32)
+    assert (output1.asnumpy() == expect1).all()

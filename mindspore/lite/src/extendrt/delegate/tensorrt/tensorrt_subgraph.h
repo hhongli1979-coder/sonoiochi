@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_SUBGTAPH_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_SUBGTAPH_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
 #include <utility>
 #include <set>
 #include <map>
@@ -25,6 +25,7 @@
 #include "src/extendrt/delegate/tensorrt/tensorrt_runtime.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_serializer.h"
+#include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
 #include "src/extendrt/delegate/parameter_cache/embedding_cache_manager.h"
 #include "include/api/context.h"
 
@@ -47,15 +48,17 @@ class TensorRTSubGraph : public kernel::Kernel {
         device_info_(device_info),
         runtime_(runtime) {
     trt_specific_weight_nodes_ = {
-      schema::PrimitiveType_Conv2DFusion, schema::PrimitiveType_ReduceFusion,   schema::PrimitiveType_Transpose,
-      schema::PrimitiveType_Gather,       schema::PrimitiveType_Reshape,        schema::PrimitiveType_PowFusion,
-      schema::PrimitiveType_AddFusion,    schema::PrimitiveType_DivFusion,      schema::PrimitiveType_SubFusion,
-      schema::PrimitiveType_MatMulFusion, schema::PrimitiveType_PowFusion,      schema::PrimitiveType_Eltwise,
-      schema::PrimitiveType_ScaleFusion,  schema::PrimitiveType_MulFusion,      schema::PrimitiveType_Minimum,
-      schema::PrimitiveType_StridedSlice, schema::PrimitiveType_PadFusion,      schema::PrimitiveType_FullConnection,
-      schema::PrimitiveType_Cast,         schema::PrimitiveType_ExpandDims,     schema::PrimitiveType_Resize,
-      schema::PrimitiveType_Maximum,      schema::PrimitiveType_BiasAdd,        schema::PrimitiveType_LSTM,
-      schema::PrimitiveType_RealDiv,      schema::PrimitiveType_LayerNormFusion};
+      schema::PrimitiveType_Conv2DFusion, schema::PrimitiveType_ReduceFusion,    schema::PrimitiveType_Transpose,
+      schema::PrimitiveType_Gather,       schema::PrimitiveType_Reshape,         schema::PrimitiveType_PowFusion,
+      schema::PrimitiveType_AddFusion,    schema::PrimitiveType_DivFusion,       schema::PrimitiveType_SubFusion,
+      schema::PrimitiveType_MatMulFusion, schema::PrimitiveType_PowFusion,       schema::PrimitiveType_Eltwise,
+      schema::PrimitiveType_ScaleFusion,  schema::PrimitiveType_MulFusion,       schema::PrimitiveType_Minimum,
+      schema::PrimitiveType_StridedSlice, schema::PrimitiveType_PadFusion,       schema::PrimitiveType_FullConnection,
+      schema::PrimitiveType_Cast,         schema::PrimitiveType_ExpandDims,      schema::PrimitiveType_Resize,
+      schema::PrimitiveType_Maximum,      schema::PrimitiveType_BiasAdd,         schema::PrimitiveType_LSTM,
+      schema::PrimitiveType_RealDiv,      schema::PrimitiveType_LayerNormFusion, schema::PrimitiveType_Greater,
+      schema::PrimitiveType_Less,         schema::PrimitiveType_TopKFusion,      schema::PrimitiveType_TileFusion,
+      schema::PrimitiveType_Equal};
     if (!support_resize) {
       input_batchsize_index_ = -1;
       input_hw_index_ = -1;
@@ -105,6 +108,7 @@ class TensorRTSubGraph : public kernel::Kernel {
   int HandleCacheTensor(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
 
   nvinfer1::Dims ParseInputDimsProfile(const mindspore::MSTensor &in_tensor);
+  int ParseInputsProfile();
 
   bool ValidInputResizeDims(const nvinfer1::Dims &construct_dims, const std::vector<int64_t> &resize_input_shape);
 
@@ -135,6 +139,8 @@ class TensorRTSubGraph : public kernel::Kernel {
   nvinfer1::IExecutionContext *trt_context_{nullptr};
   nvinfer1::IOptimizationProfile *profile_{nullptr};
 
+  TensorRTContext *ctx_;
+
   // -1 means don't support resize
   int input_batchsize_index_{0};
   int output_batchsize_index_{0};
@@ -150,4 +156,4 @@ class TensorRTSubGraph : public kernel::Kernel {
   cudaStream_t stream_{nullptr};
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_SUBGTAPH_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_

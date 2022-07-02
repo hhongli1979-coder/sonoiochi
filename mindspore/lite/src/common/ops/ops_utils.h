@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_OPS_MS_OPS_UTILS_H_
-#define MINDSPORE_LITE_SRC_OPS_MS_OPS_UTILS_H_
+#ifndef MINDSPORE_LITE_SRC_COMMON_OPS_OPS_UTILS_H_
+#define MINDSPORE_LITE_SRC_COMMON_OPS_OPS_UTILS_H_
 
 #include <map>
 #include <string>
@@ -58,7 +58,7 @@ class MSOpsRegistry {
 
 class RegistryMSOps {
  public:
-  RegistryMSOps(const std::string &name, PrimitiveTCreator creator) {
+  RegistryMSOps(const std::string &name, PrimitiveTCreator creator) noexcept {
     MSOpsRegistry::GetInstance()->InsertPrimitiveTMap(name, creator);
   }
   ~RegistryMSOps() = default;
@@ -70,4 +70,4 @@ class RegistryMSOps {
 }  // namespace mindspore
 #endif
 
-#endif  // MINDSPORE_LITE_SRC_OPS_MS_OPS_UTILS_H_
+#endif  // MINDSPORE_LITE_SRC_COMMON_OPS_OPS_UTILS_H_

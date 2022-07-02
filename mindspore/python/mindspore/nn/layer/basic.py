@@ -17,13 +17,13 @@
 import math
 import numpy as np
 import mindspore.common.dtype as mstype
+from mindspore import context
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops.functional import identity
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
@@ -33,8 +33,8 @@ from ..cell import Cell
 from .activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
-           'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Roll',
-           'Identity']
+           'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout2d',
+           'Dropout3d', 'Roll', 'Identity']
 
 
 class L1Regularizer(Cell):
@@ -174,6 +174,148 @@ class Dropout(Cell):
 
     def extend_repr(self):
         return 'keep_prob={}'.format(self.keep_prob)
+
+
+class Dropout2d(Cell):
+    """
+    During training, randomly zeroes some channels of the input tensor with probability `p`
+    from a Bernoulli distribution(For a 4-dimensional tensor with a shape of :math: `NCHW`,
+    the channel feature map refers
+    to a 2-dimensional feature map with the shape of :math: `HW`).
+
+    For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a to-be-processed
+    `2D` tensor input[i,j].
+    Each channel will be zeroed out independently on every forward call with probability `p` using samples
+    from a Bernoulli distribution.
+
+    `Dropout2d` can improve the independence between channel feature maps.
+
+    Note:
+        Each channel will be zeroed out independently on every construct call.
+
+    Args:
+        p (float): The keeping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
+            which means dropping out 80% of channels. Default: 0.5.
+
+    Inputs:
+        - **x** (Tensor) - A `4D` tensor with shape :math:`(N, C, H, W)`, where `N` is the batch size,
+          `C` is the number of channels, `H` is the feature height, and `W` is the feature width.
+          The data type must be int8, int16, int32,int64, float16 or float32.
+
+    Outputs:
+        - **output** (Tensor) - With the same shape and data type as `x`.
+        - **mask (Tensor)** - With the same shape as `x` and the data type is bool.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
+        TypeError: If the data type of `p` is not float.
+        ValueError: If `p` is out of the range `[0.0, 1.0]`.
+        ValueError: If `x` shape is not 4D.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> dropout = nn.Dropout2d(p=0.5)
+        >>> x = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
+        >>> output, mask = dropout(x)
+        >>> print(output.shape)
+        (2, 1, 2, 3)
+    """
+
+    def __init__(self, p=0.5):
+        """Initialize Dropout2d."""
+        super(Dropout2d, self).__init__()
+        Validator.check_value_type('p', p, [float], self.cls_name)
+        if p < 0 or p > 1:
+            raise ValueError(f"For '{self.cls_name}', the 'p' must be a number in range [0, 1], "
+                             f"but got {p}.")
+        self.keep_prob = 1.0 - p
+        self.dropout2d = P.Dropout2D(self.keep_prob)
+
+    def construct(self, x):
+        if not self.training:
+            return x
+
+        if self.keep_prob == 1:
+            return x
+
+        out, mask = self.dropout2d(x)
+        return out, mask
+
+    def extend_repr(self):
+        return 'p={}'.format(self.keep_prob)
+
+
+class Dropout3d(Cell):
+    """
+    During training, randomly zeroes some channels of the input tensor
+    with probability `p` from a Bernoulli distribution(For a 5-dimensional tensor with
+    a shape of :math: `NCDHW`,
+    the channel feature map refers to a 3-dimensional feature map with a shape of :math: 'DHW').
+
+    For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a to-be-processed
+    `3D` tensor input[i,j].
+    Each channel will be zeroed out independently on every forward call which based on Bernoulli distribution
+    probability `p`.
+
+    `Dropout3d` can improve the independence between channel feature maps.
+
+    Args:
+        p (float): The keeping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
+            which means dropping out 80% of channels. Default: 0.5.
+
+    Inputs:
+        - **x** (Tensor) - A `5D` tensor with shape :math:`(N, C, D, H, W)`, where `N` is the batch size,
+          `C` is the number of channels, `D` is the feature depth, `H` is the feature height,
+          and `W` is the feature width.
+          The data type must be int8, int16, int32, int64, float16 or float32.
+
+    Outputs:
+        - **output** (Tensor) - With the same shape and data type as `x`.
+        - **mask** (Tensor) - With the same shape as `x` and the data type is bool.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
+        TypeError: If the data type of `p` is not float.
+        ValueError: If `p` is out of the range `[0.0, 1.0]`.
+        ValueError: If `x` shape is not `5D`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> dropout = nn.Dropout3d(p=0.5)
+        >>> x = Tensor(np.ones([2, 1, 2, 1, 2]), mindspore.float32)
+        >>> output, mask = dropout(x)
+        >>> print(output.shape)
+        (2, 1, 2, 1, 2)
+    """
+
+    def __init__(self, p=0.5):
+        """Initialize Dropout3d."""
+        super(Dropout3d, self).__init__()
+        Validator.check_value_type('p', p, [float], self.cls_name)
+        if p < 0 or p > 1:
+            raise ValueError(f"For '{self.cls_name}', the 'p' must be a number in range [0, 1], "
+                             f"but got {p}.")
+        self.keep_prob = 1.0 - p
+        self.dropout3d = P.Dropout3D(self.keep_prob)
+
+    def construct(self, x):
+        if not self.training:
+            return x
+
+        if self.keep_prob == 1:
+            return x
+
+        out, mask = self.dropout3d(x)
+        return out, mask
+
+    def extend_repr(self):
+        return 'p={}'.format(self.keep_prob)
 
 
 class Flatten(Cell):
@@ -339,7 +481,7 @@ class Dense(Cell):
         if self.has_bias:
             if isinstance(bias_init, Tensor):
                 if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
-                    raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' should "
+                    raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' must "
                                      f"be equal to 1, and the first dim must be equal to 'out_channels'. But got "
                                      f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
             self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
@@ -448,44 +590,10 @@ class ClipByNorm(Cell):
     def __init__(self, axis=None):
         """Initialize ClipByNorm."""
         super(ClipByNorm, self).__init__()
-        if axis is None:
-            axis = ()
-        if isinstance(axis, tuple):
-            for idx, item in enumerate(axis):
-                Validator.check_value_type("axis[%d]" % idx, item, [int], self.cls_name)
-        self.axis = Validator.check_value_type('axis', axis, [int, tuple], self.cls_name)
-        self.reduce_sum = P.ReduceSum(keep_dims=True)
-        self.select_ = P.Select()
-        self.greater_ = P.Greater()
-        self.cast = P.Cast()
-        self.sqrt = P.Sqrt()
-        self.max_op = P.Maximum()
-        self.shape = P.Shape()
-        self.reshape = P.Reshape()
-        self.fill = P.Fill()
-        self.expand_dims = P.ExpandDims()
-        self.dtype = P.DType()
+        self.clip_by_norm = inner.ClipByNorm(axis)
 
     def construct(self, x, clip_norm):
-        mul_x = F.square(x)
-        l2sum = self.cast(self.reduce_sum(mul_x, self.axis), mstype.float32)
-        cond = self.greater_(l2sum, 0)
-        ones_ = self.fill(self.dtype(cond), self.shape(cond), 1.0)
-        l2sum_safe = self.select_(cond, l2sum, self.cast(ones_, self.dtype(l2sum)))
-        l2norm = self.select_(cond, self.sqrt(l2sum_safe), l2sum)
-
-        _dtype_check(self.dtype(x), self.cls_name)
-        if _is_equal_one(clip_norm):
-            intermediate = x
-        else:
-            intermediate = x * clip_norm
-
-        max_norm = self.max_op(l2norm, clip_norm)
-        if _need_reduce_all(self.axis):
-            max_norm = self.expand_dims(max_norm, -1)
-        values_clip = self.cast(intermediate, mstype.float32) / max_norm
-        values_clip = self.reshape(values_clip, self.shape(x))
-        values_clip = identity(values_clip)
+        values_clip = self.clip_by_norm(x, clip_norm)
         return values_clip
 
 
@@ -1475,7 +1583,7 @@ class Roll(Cell):
         ValueError: If length of shape of `shift` is not equal to length of shape of `axis`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([0, 1, 2, 3, 4]).astype(np.float32))
@@ -1500,29 +1608,52 @@ class Roll(Cell):
         self.shift = shift
         self.axis = axis
         self.op_list = []
+        self.gpu = False
 
         if not isinstance(self.axis, (list, tuple)):
-            self.op_list.append((inner.Roll(shift=self.shift, axis=0), self.axis))
-        else:
+            self.axis = [self.axis]
+        if not isinstance(self.shift, (list, tuple)):
+            self.shift = [self.shift]
+        if context.get_context("device_target") == "GPU":
+            Validator.check_int(len(self.shift), 1, Rel.GE, "shift", "Roll")
+            Validator.check_int(len(self.axis), 1, Rel.GE, "axis", "Roll")
+            for s_axis in self.axis:
+                Validator.check_is_int(s_axis, "axis", "Roll")
+            for s_shift in self.shift:
+                Validator.check_is_int(s_shift, "shift", "Roll")
+            self.roll = inner.Roll(self.shift, self.axis)
+            self.gpu = True
             if len(self.shift) != len(self.axis):
                 raise ValueError(f"For '{self.cls_name}', the shape of 'shift' and the shape of 'axis' must be "
-                                 f"the same, but got the length of 'shift' {len(self.shift)} and the length of 'axis'"
-                                 f" {len(self.axis)}.")
-            for idx, _ in enumerate(self.axis):
-                self.op_list.append((inner.Roll(shift=self.shift[idx], axis=0), self.axis[idx]))
+                                 f"the same, but got the length of 'shift' {len(self.shift)} "
+                                 f"and the length of 'axis' {len(self.axis)}.")
+        else:
+            if not isinstance(self.axis, (list, tuple)):
+                self.op_list.append((inner.Roll(shift=self.shift, axis=0), self.axis))
+            else:
+                if len(self.shift) != len(self.axis):
+                    raise ValueError(f"For '{self.cls_name}', the shape of 'shift' and the shape of 'axis' must be "
+                                     f"the same, but got the length of 'shift' {len(self.shift)} "
+                                     f"and the length of 'axis' {len(self.axis)}.")
+                for idx, _ in enumerate(self.axis):
+                    self.op_list.append((inner.Roll(shift=self.shift[idx], axis=0), self.axis[idx]))
 
     def construct(self, input_x):
         dim = len(self.shape_op(input_x))
-        for single_op_roll, single_axis in self.op_list:
-            _check_input_dim(single_axis, dim, self.cls_name)
-            if single_axis < 0:
-                single_axis += dim
-            transpose_perm = []
-            for i in range(dim):
-                transpose_perm.append(i)
-            transpose_perm[0], transpose_perm[single_axis] = single_axis, 0
+        if self.gpu:
+            output = self.roll(input_x)
+        else:
+            for single_op_roll, single_axis in self.op_list:
+                _check_input_dim(single_axis, dim, self.cls_name)
+                if single_axis < 0:
+                    single_axis += dim
+                transpose_perm = []
+                for i in range(dim):
+                    transpose_perm.append(i)
+                transpose_perm[0], transpose_perm[single_axis] = single_axis, 0
 
-            input_x = input_x.transpose(transpose_perm)
-            input_x = single_op_roll(input_x)
-            input_x = input_x.transpose(transpose_perm)
-        return input_x
+                input_x = input_x.transpose(transpose_perm)
+                input_x = single_op_roll(input_x)
+                input_x = input_x.transpose(transpose_perm)
+            output = input_x
+        return output

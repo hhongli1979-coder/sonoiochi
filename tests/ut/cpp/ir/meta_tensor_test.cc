@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 #include <iostream>
 #include <memory>
 #include <vector>
+#include <string>
 
 #include "common/common_test.h"
 #include "common/py_func_graph_fetcher.h"
@@ -28,7 +29,6 @@ using mindspore::tensor::TensorPy;
 
 namespace mindspore {
 namespace tensor {
-
 class TestMetaTensor : public UT::Common {
  public:
   TestMetaTensor() {}
@@ -374,5 +374,96 @@ TEST_F(TestTensor, TensorPyCast) {
   ASSERT_EQ(shape, shape3);
 }
 
+/// Feature: Tensor
+/// Description: Test user data for Tensor.
+/// Expectation: user data works as expected.
+TEST_F(TestTensor, TensorWithUserData) {
+  auto tensor = std::make_shared<Tensor>(3.14f);
+  auto mydata = std::make_shared<std::string>("mydata");
+
+  // Set user data.
+  tensor->set_user_data("mykey", mydata);
+  ASSERT_TRUE(tensor->has_user_data("mykey"));
+  ASSERT_EQ(tensor->user_data<std::string>("mykey"), mydata);
+
+  // Copy with user data.
+  auto tensor1 = std::make_shared<Tensor>(*tensor);
+  ASSERT_TRUE(tensor1->has_user_data("mykey"));
+  ASSERT_EQ(tensor1->user_data<std::string>("mykey"), mydata);
+
+  // Erase user data.
+  tensor->set_user_data<std::string>("mykey", nullptr);
+  ASSERT_FALSE(tensor->has_user_data("mykey"));
+  ASSERT_EQ(tensor->user_data<std::string>("mykey"), nullptr);
+
+  // user data in tensor1 is not removed.
+  ASSERT_TRUE(tensor1->has_user_data("mykey"));
+  ASSERT_EQ(tensor1->user_data<std::string>("mykey"), mydata);
+}
+
+/// Feature: Tensor
+/// Description: Test set new shape for tensor.
+/// Expectation: Tensor's shape will be changed and data will be reinitialized.
+TEST_F(TestTensor, TensorSetShapeDataTest) {
+  // Create a Tensor with wanted data type and shape
+  std::vector<int64_t> old_shape({2, 3});
+  Tensor tensor(TypeId::kNumberTypeInt64, std::vector<int64_t>(old_shape));
+  tensor.set_shape(old_shape);
+  ASSERT_EQ(6, tensor.DataSize());
+  ASSERT_EQ(nullptr, tensor.data().const_data());
+
+  // Init a data buffer
+  int64_t ge_tensor_data[] = {1, 2, 3, 4, 5, 6};
+  // Get the writable data pointer from the tensor
+  int64_t *tensor_data = reinterpret_cast<int64_t *>(tensor.data_c());
+  // Copy data from buffer to tensor's data
+  errno_t ret = memcpy_s(tensor_data, tensor.data().nbytes(), ge_tensor_data, sizeof(ge_tensor_data));
+  ASSERT_EQ(0, ret);
+  ASSERT_NE(nullptr, tensor.data().const_data());
+
+  // Shape change larger
+  std::vector<int64_t> large_shape({3, 4});
+  tensor.set_shape(large_shape);
+  ASSERT_EQ(12, tensor.DataSize());
+  ASSERT_EQ(nullptr, tensor.data().const_data());
+
+  // Shape change litter
+  std::vector<int64_t> little_shape({1, 2});
+  tensor.set_shape(little_shape);
+  ASSERT_EQ(2, tensor.DataSize());
+  ASSERT_EQ(nullptr, tensor.data().const_data());
+}
+
+/// Feature: SparseTensor
+/// Description: test AbstractSparseTensor/SparseTensorType API.
+/// Expectation: AbstractSparseTensor/SparseTensorType work as expected.
+TEST_F(TestTensor, SparseTensor) {
+  AbstractBasePtrList abs_list;
+  ShapeVector indices_shape{4, 2};
+  ShapeVector values_shape{4};
+  abs_list.emplace_back(std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeInt32), indices_shape));
+  abs_list.emplace_back(std::make_shared<abstract::AbstractTensor>(TypeIdToType(kNumberTypeFloat32), values_shape));
+  AbstractBasePtrList shape_list;
+  shape_list.emplace_back(std::make_shared<abstract::AbstractScalar>(5));
+  shape_list.emplace_back(std::make_shared<abstract::AbstractScalar>(5));
+  abs_list.emplace_back(std::make_shared<abstract::AbstractTuple>(shape_list));
+  auto abs_sparse_tensor = std::make_shared<abstract::AbstractSparseTensor>(abs_list);
+  ASSERT_EQ(abs_sparse_tensor->elements().size(), abs_list.size());
+  ASSERT_TRUE(abs_sparse_tensor->BuildType()->isa<SparseTensorType>());
+  ASSERT_TRUE(abs_sparse_tensor->shape()->isa<abstract::AbstractTuple>());
+  ASSERT_TRUE(abs_sparse_tensor->elements()[0]->isa<abstract::AbstractTensor>());
+  ASSERT_TRUE(abs_sparse_tensor->elements()[1]->isa<abstract::AbstractTensor>());
+
+  // SparseTensorType
+  TypePtrList elements{TypeIdToType(kNumberTypeInt32), TypeIdToType(kNumberTypeInt32), TypeIdToType(kNumberTypeFloat32),
+                       TypeIdToType(kNumberTypeInt64), TypeIdToType(kNumberTypeInt64)};
+  TypePtr sparse_tensor_type = std::make_shared<SparseTensorType>(elements);
+  ASSERT_TRUE(sparse_tensor_type->isa<SparseTensorType>());
+  ASSERT_EQ(sparse_tensor_type->cast<SparseTensorTypePtr>()->elements()[0]->type_id(), kNumberTypeInt32);
+  ASSERT_EQ(sparse_tensor_type->cast<SparseTensorTypePtr>()->elements()[1]->type_id(), kNumberTypeInt32);
+  ASSERT_EQ(sparse_tensor_type->cast<SparseTensorTypePtr>()->elements()[2]->type_id(), kNumberTypeFloat32);
+  ASSERT_EQ(sparse_tensor_type->cast<SparseTensorTypePtr>()->elements()[3]->type_id(), kNumberTypeInt64);
+  ASSERT_EQ(sparse_tensor_type->cast<SparseTensorTypePtr>()->elements()[4]->type_id(), kNumberTypeInt64);
+}
 }  // namespace tensor
 }  // namespace mindspore

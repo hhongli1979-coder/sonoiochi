@@ -18,9 +18,7 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_
 
 #ifndef _MSC_VER
-
 #include <dirent.h>
-
 #endif
 
 #include <sys/stat.h>
@@ -54,6 +52,8 @@
 #include "src/common/file_utils.h"
 #include "src/common/quant_utils.h"
 #include "include/api/model.h"
+#include "tools/converter/cxx_api/converter_para.h"
+#include "tools/common/string_util.h"
 
 namespace mindspore::lite::quant {
 enum WeightQuantType {
@@ -67,14 +67,10 @@ constexpr size_t k10Bit = 10;
 constexpr size_t k16Bit = 16;
 constexpr size_t k32Bit = 32;
 constexpr size_t kMaxNum1024 = 1024;
-constexpr float kPercentBase = 100.0;
 constexpr size_t kMillisecondsBase = 10;
 constexpr float kDelta = 0.1;
 constexpr float kRatio = 10.0;
-constexpr int kPercent = 10;
 constexpr int kCpuBindMode = 1;
-constexpr int kAnfWeightIndex = 2;
-constexpr int kAnfBiasIndex = 3;
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
@@ -100,7 +96,7 @@ std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
 int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive);
 
-int DeQuantData(mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
+int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
 
 int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input);
 
@@ -188,10 +184,7 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
 std::string NodePrimitiveType(const CNodePtr &cnode);
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const converter::Flags &flags);
-
-Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const converter::Flags &flags, int *size);
+                             const std::shared_ptr<mindspore::ConverterPara> &param, size_t *size);
 
 mindspore::lite::Tensor *MSTensorToLiteTensor(const mindspore::MSTensor &tensor);
 
@@ -222,9 +215,9 @@ bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_
     bits[index++] = (unique_value_cnt >> (bit_num - i - 1)) & (0x1);
   }
   // write the unique value set: each value has bit_num bit signed
-  for (auto unique_value : quant_data_set) {
+  for (auto iter = quant_data_set.cbegin(); iter != quant_data_set.cend(); ++iter) {
     for (size_t i = 0; i < bit_num; i++) {
-      bits[index++] = ((unique_value + (1 << (bit_num - 1))) >> (bit_num - i - 1)) & (0x1);
+      bits[index++] = ((*iter + (1 << (bit_num - 1))) >> (bit_num - i - 1)) & (0x1);
     }
   }
   // write the index: each index has unique_value_bit unsigned
@@ -382,8 +375,8 @@ bool PackRepetition(size_t bit_num, schema::TensorT *tensor) {
   }
   std::map<T, size_t> unique_value_index_map;
   auto index = 0;
-  for (auto value : quant_data_set) {
-    unique_value_index_map[value] = index++;
+  for (auto iter = quant_data_set.cbegin(); iter != quant_data_set.cend(); ++iter) {
+    unique_value_index_map[*iter] = index++;
   }
 
   auto unique_value_cnt = quant_data_set.size();

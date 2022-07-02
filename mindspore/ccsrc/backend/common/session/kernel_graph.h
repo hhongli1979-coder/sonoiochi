@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -115,6 +115,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     first_step_ = graph.first_step_;
     has_optimizer_ = graph.has_optimizer_;
     is_dynamic_shape_ = graph.is_dynamic_shape_;
+    front_outputs_ = graph.front_outputs_;
   }
 
   ~KernelGraph() override;
@@ -252,7 +253,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, size_t src_output_idx,
                              size_t dst_output_idx);
   void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node);
-  AnfNodePtr GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const;
+  AnfWithOutIndex GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const;
   bool IsInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
   bool IsInternalOutput(const AnfNodePtr &node) const;
   bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
@@ -429,8 +430,10 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   bool IsDatasetGraph() const;
 
-  bool is_executing_sink() const { return is_executing_sink_; }
-  void set_is_executing_sink(bool is_executing_sink) { is_executing_sink_ = is_executing_sink; }
+  void set_is_from_single_op(bool is_from_single_op) { is_from_single_op_ = is_from_single_op; }
+  bool is_from_single_op() const { return is_from_single_op_; }
+  void set_run_mode(device::RunMode run_mode) { run_mode_ = run_mode; }
+  bool is_graph_run_mode() const { return run_mode_ == device::RunMode::kGraphMode; }
   bool is_loop_count_sink() const { return is_loop_count_sink_; }
   void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }
   const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &front_backend_anf_map() const { return front_backend_anf_map_; }
@@ -442,6 +445,11 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     }
     return iter->second;
   }
+
+  AnfNodePtrList front_outputs() const { return front_outputs_; }
+  void set_front_outputs(const AnfNodePtrList &outputs) { front_outputs_ = outputs; }
+  bool IsCommSubGraph(uint32_t id) const { return comm_sub_graph_ids_.find(id) != comm_sub_graph_ids_.end(); }
+  void RecordNewCommSubGraphId(uint32_t id) { comm_sub_graph_ids_.insert(id); }
 
  private:
   // remove value node form graph
@@ -492,6 +500,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::map<std::string, std::pair<AnfNodePtr, int>> summary_nodes_;
   // parameters that will be updated when graph is executed
   mindspore::HashSet<ParameterPtr> updated_parameters_;
+
   // graph needn't execute
   bool executable_{false};
   // exist summary node in graph
@@ -513,6 +522,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   CNodePtr start_label_;
   CNodePtr end_goto_;
 
+  AnfNodePtrList front_outputs_;
   // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
   // related to the input of this kernel graph. The first of unordered map is the input of this kernel graph, the second
   // of unordered map is front node corresponding to the output of previous kernel graph.
@@ -522,7 +532,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::map<AnfWithOutIndex, AnfWithOutIndex> graph_output_to_front_node_map_;
   std::map<AnfWithOutIndex, AnfWithOutIndex> front_node_to_graph_output_map_;
 
-  mindspore::HashMap<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
+  mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> front_to_internal_outputs_map_;
   mindspore::HashMap<AnfNodePtr, mindspore::HashMap<size_t, std::pair<AnfNodePtr, bool>>>
     internal_outputs_to_front_map_;
   mindspore::HashMap<AnfNodePtr, mindspore::HashMap<size_t, tensor::TensorPtr>> internal_outputs_tensor_map_;
@@ -562,10 +572,16 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // Indicate whether the kernels in the graphs acquire Python GIL.
   bool is_need_gil_{false};
 
-  // Indicate whether the kernel graph sink to the device executing.
-  bool is_executing_sink_{false};
+  // Indicate whether the kernel graph is constructed from single op in function graph
+  bool is_from_single_op_{false};
+
+  // Indicate whether the kernel graph sink will run on graph executor or kernel executor
+  device::RunMode run_mode_{device::RunMode::kUnknown};
+
   // Indicate whether the kernel graph loop sink to the device executing.
   bool is_loop_count_sink_{false};
+  // save the communication sub-graph id for comm op reuse
+  std::set<uint32_t> comm_sub_graph_ids_{};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

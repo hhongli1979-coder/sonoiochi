@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_H_
-#define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_MINDIR_MODEL_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_MINDIR_MODEL_H_
 
 #include <vector>
 #include <string>
@@ -51,7 +51,7 @@ class MindirModel : public AbstractBaseModel {
   std::string GetModelPath() const override;
   virtual mindspore::kernel::KernelExec *FindBackendKernel(const std::vector<mindspore::lite::Tensor *> &in_tensors,
                                                            const std::vector<mindspore::lite::Tensor *> &out_tensors,
-                                                           const Model::Node *node, lite::Context *context,
+                                                           const LiteGraph::Node *node, lite::Context *context,
                                                            TypeId prefer_data_type);
 
   void Free() override;
@@ -73,4 +73,4 @@ class MindirModel : public AbstractBaseModel {
 };
 }  // namespace mindspore::infer::mindir
 
-#endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_MINDIR_MODEL_MINDIR_MODEL_H_

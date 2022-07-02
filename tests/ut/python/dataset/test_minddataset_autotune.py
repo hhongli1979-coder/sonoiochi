@@ -18,7 +18,7 @@ Testing Autotune support in DE for MindDataset
 import os
 import pytest
 import mindspore.dataset as ds
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.vision as vision
 from mindspore.dataset.vision import Inter
 from util_minddataset import add_and_remove_cv_file
 
@@ -28,8 +28,8 @@ from util_minddataset import add_and_remove_cv_file
 def test_autotune_simple_pipeline_mindrecord(add_and_remove_cv_file):
     """
     Feature: Autotuning
-    Description: test simple pipeline of autotune - MindDataset -> Map -> Batch -> Repeat
-    Expectation: pipeline runs successfully
+    Description: Test simple pipeline of autotune - MindDataset -> Map -> Batch -> Repeat
+    Expectation: Pipeline runs successfully
     """
     ds.config.set_enable_autotune(True)
 

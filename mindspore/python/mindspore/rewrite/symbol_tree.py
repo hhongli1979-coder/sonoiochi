@@ -13,7 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree class define of Rewrite according to forward function of a network."""
-from typing import Optional, Union, Tuple
+import stat
+from typing import Optional, Union, Tuple, Any
 import os
 import sys
 import ast
@@ -22,9 +23,9 @@ import astunparse
 
 from mindspore.nn import Cell
 from mindspore import log as logger
-from .node import Node, TreeNode
+from .node import Node, TreeNode, PASS_THROUGH_METHOD
 from .api.node_type import NodeType
-from .ast_helpers import AstModifier, AstReplacer, StrChecker
+from .ast_helpers import AstModifier, AstReplacer, StrChecker, AstFinder
 from .api.scoped_value import ScopedValue, ValueType
 from .symbol_tree_dumper import SymbolTreeDumper
 from .topological_manager import TopoManager
@@ -68,6 +69,64 @@ class Position:
         if symbol_tree is None or node is None:
             return None
         return Position(symbol_tree, node, before_node)
+
+
+class FieldFinder(AstFinder):
+    """
+    Check whether field exist in specific scope.
+
+    Args:
+        scope (ast.AST): An instance of ast node as search scope.
+    """
+    def __init__(self, scope: ast.AST):
+        super().__init__(scope)
+        self._result = False
+        self._field_name = ""
+
+    def visit_Attribute(self, node: ast.Attribute) -> Any:
+        value = node.value
+        if not isinstance(value, ast.Name):
+            return super(FieldFinder, self).generic_visit(node)
+        if value.id != "self":
+            return super(FieldFinder, self).generic_visit(node)
+        if node.attr == self._field_name:
+            self._result = True
+        return super(FieldFinder, self).generic_visit(node)
+
+    def check(self, field) -> bool:
+        """
+        Check whether `field` exist in scope.
+
+        Args:
+            field (str): A string indicates target field name.
+
+        Returns:
+            A bool indicate whether `field` exist in scope.
+        """
+        self._result = False
+        self._field_name = field
+        self.visit(self._scope)
+        return self._result
+
+
+class IfFixer(ast.NodeTransformer):
+    """
+    Fix ast.If if body is empty while orelse is not empty.
+    """
+
+    def visit_If(self, node: ast.If) -> Any:
+        if not node.body and node.orelse:
+            node.body.append(ast.Pass())
+        return super().generic_visit(node)
+
+    def fix(self, node):
+        """
+        Fix ast.If node in `node` if whose body is empty while whose orelse is not empty.
+
+        Args:
+            node (ast.AST): An ast node to be fixed.
+        """
+        self.generic_visit(node)
 
 
 class SymbolTree(Observer, Observable):
@@ -116,7 +175,37 @@ class SymbolTree(Observer, Observable):
         self._modified = False
         self._node_visitor = None
 
-        self._tmp_file = None
+        self._tmp_file_limits = 20
+        self._tmp_files = []
+        self._saved_file_name = "./network_define.py"
+
+    def __del__(self):
+        for tmp_file in self._tmp_files:
+            tmp_file.close()
+
+    @staticmethod
+    def _find_consumers_and_providers(nodes: [Node]):
+        """
+        Find consumers and providers for all nodes according to their targets and arguments.
+        """
+        consumers: {ScopedValue: [Node]} = {}
+        providers: {ScopedValue: Node} = {}
+        for node in nodes:
+            for arg in node.get_args():
+                if consumers.get(arg):
+                    consumers[arg].append(node)
+                else:
+                    consumers[arg] = [node]
+            for _, arg in node.get_kwargs():
+                if consumers.get(arg):
+                    consumers[arg].append(node)
+                else:
+                    consumers[arg] = [node]
+            for target in node.get_targets():
+                if providers.get(target) is not None:
+                    raise RuntimeError(f"Target({target}) of node duplicated")
+                providers[target] = node
+        return consumers, providers
 
     @staticmethod
     def _link_nodes_and_find_root(nodes: [Node]) -> Node:
@@ -131,36 +220,32 @@ class SymbolTree(Observer, Observable):
         Returns:
             An instance of Node represents root of input nodes.
         """
-        consumers: [ScopedValue] = []
-        target_dict: {ScopedValue: Node} = {}
-        for node in nodes:
-            consumers.extend(node.get_args())
-            for _, arg in node.get_kwargs():
-                consumers.append(arg)
-            for target in node.get_targets():
-                if target_dict.get(target) is not None:
-                    raise RuntimeError("Target of node duplicated")
-                target_dict[target] = node
+        consumers, providers = SymbolTree._find_consumers_and_providers(nodes)
         # find root node
         root = None
         for node in nodes:
             used = 0
             for target in node.get_targets():
-                if target in consumers:
-                    used += 1
-                    break
+                cur_consumers = consumers.get(target)
+                if not cur_consumers:
+                    continue
+                for cur_consumer in cur_consumers:
+                    if id(cur_consumer) != id(node):
+                        used += 1
+                        break
             if used == 0:
                 if root is not None:
-                    raise RuntimeError("Replacement should only has one root")
+                    raise RuntimeError("Replacement should only has one root, found multi-root")
                 root = node
         if root is None:
-            raise RuntimeError("No root node found in replacement nodes")
+            raise RuntimeError("Replacement should only has one root, found no root")
         # link node's input
         for node in nodes:
             inputs = []
             for _, arg in node.get_normalized_args().items():
-                node_input: Node = target_dict.get(arg)
-                inputs.append(node_input)
+                node_input: Node = providers.get(arg)
+                if id(node_input) != id(node):
+                    inputs.append(node_input)
             node.set_inputs(inputs)
         return root
 
@@ -314,7 +399,8 @@ class SymbolTree(Observer, Observable):
 
     def add_global_vars(self, key: str, value):
         if self._global_vars.get(key) is not None:
-            raise RuntimeError("Key of global_vars duplicated:", key)
+            logger.info(f"The key '{key}' is duplicated")
+            return
         self._global_vars[key] = value
 
     def get_nodes_dict(self):
@@ -682,8 +768,6 @@ class SymbolTree(Observer, Observable):
                 value.isolate()
                 break
         self._topo_mgr.on_erase_node(node)
-        if self._node_visitor:
-            self._node_visitor.remove_node(node)
         return node
 
     def replace(self, old_node: Node, new_nodes: [Node]) -> Node:
@@ -716,10 +800,10 @@ class SymbolTree(Observer, Observable):
         prev_node: Node = old_node.get_prev()
         if prev_node is None and next_node is None:
             raise RuntimeError("Try replacing a isolated node: ", old_node)
-        if next_node is None:
-            position = self.after(prev_node)
-        else:
+        if prev_node is None:
             position = self.before(next_node)
+        else:
+            position = self.after(prev_node)
         # insert node first, because targets of new_node is determined after insert
         new_tree_root = SymbolTree._link_nodes_and_find_root(new_nodes)
         new_node = self._insert_tree(position, new_tree_root)
@@ -802,6 +886,9 @@ class SymbolTree(Observer, Observable):
             A str represents source code of modified network.
         """
         self._remove_unused_import()
+        if self._init_func_ast:
+            self._remove_unused_field()
+        self._remove_duplicated_import()
         ast.fix_missing_locations(self._module_ast)
         # Find all ast.ClassDef which can be export to code
         # Replace duplicated ast.ClassDef reference in main-ClassDef
@@ -820,6 +907,8 @@ class SymbolTree(Observer, Observable):
             if body.name in allow_class_name:
                 bodies.append(body)
         gencode_module = ast.Module(body=bodies)
+        if_fixer = IfFixer()
+        if_fixer.fix(gencode_module)
         code = astunparse.unparse(gencode_module)
         # Restore main-ClassDef
         for replacer in replacers:
@@ -836,12 +925,36 @@ class SymbolTree(Observer, Observable):
         cls = self._get_cls_through_file()
         return cls(self._global_vars)
 
+    def set_saved_file_name(self, file_name: str):
+        """Sets the filename used to save the network."""
+        if file_name.endswith(".py"):
+            self._saved_file_name = file_name
+        else:
+            self._saved_file_name = file_name + ".py"
+
+    def get_saved_file_name(self):
+        """Gets the filename used to save the network."""
+        return self._saved_file_name
+
+    def save_network_to_file(self):
+        """Save the modified network to a file."""
+        abs_path = os.path.abspath(self._saved_file_name)
+        if os.path.isfile(abs_path):
+            os.remove(abs_path)
+        with os.fdopen(os.open(self._saved_file_name, os.O_WRONLY | os.O_CREAT, stat.S_IRWXU), 'wb') as f:
+            source = self.get_code()
+            f.write(source.encode('utf-8'))
+            f.flush()
+
     def _remove_unused_import(self):
         """remove unused import in self._module_ast"""
         str_checker = StrChecker(self._module_ast)
         for i in range(len(self._module_ast.body) - 1, -1, -1):
             body = self._module_ast.body[i]
             if not isinstance(body, (ast.Import, ast.ImportFrom)):
+                continue
+            if isinstance(body, ast.ImportFrom) and body.module == "cell":
+                self._module_ast.body.remove(body)
                 continue
             for alias in body.names:
                 name = alias.asname if alias.asname else alias.name
@@ -851,6 +964,68 @@ class SymbolTree(Observer, Observable):
                         i += 1
                     else:
                         body.names.remove(alias)
+
+    def _filter_out_to_delete_field(self, to_delete_field):
+        """filter out used field from `to_delete_field`"""
+
+        # filter _handler field
+        if to_delete_field.get("_handler"):
+            to_delete_field.pop("_handler")
+        # filter field used in node of construct
+        for node in self._nodes.values():
+            if node.get_node_type() in (NodeType.CallCell, NodeType.CallPrimitive, NodeType.Tree):
+                func: ScopedValue = node.get_func()
+                if func.scope == "self" and to_delete_field.get(func.value):
+                    to_delete_field.pop(func.value)
+            if node.get_node_type() == NodeType.CallMethod and node.get_func() == PASS_THROUGH_METHOD:
+                var_name = node.get_args()[0].value
+                if to_delete_field.get(var_name):
+                    to_delete_field.pop(var_name)
+        # filter field used in test-of-if
+        for body in self._root_ast.body:
+            if not isinstance(body, ast.If):
+                continue
+            test = body.test
+            field_finder = FieldFinder(test)
+            to_delete_to_delete_keys = []
+            for key, _ in to_delete_field.items():
+                if field_finder.check(key):
+                    to_delete_to_delete_keys.append(key)
+            for key in to_delete_to_delete_keys:
+                to_delete_field.pop(key)
+
+    def _remove_unused_field(self):
+        """remove unused field in __init__ function"""
+        to_delete_field = {}
+        multi_targets = []
+        for index, body in enumerate(self._init_func_ast.body):
+            if not isinstance(body, ast.Assign):
+                continue
+            targets = body.targets
+            for target in targets:
+                if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) \
+                        and target.value.id == "self":
+                    to_delete_field[target.attr] = index
+                    if len(targets) > 1:
+                        multi_targets.append(index)
+        self._filter_out_to_delete_field(to_delete_field)
+        for i in range(len(self._init_func_ast.body) - 1, -1, -1):
+            if i in to_delete_field.values():
+                if i in multi_targets:
+                    raise RuntimeError("Can not erase field ast node in __init__ function because of multi-targets")
+                AstModifier.erase_ast_from_function(self._init_func_ast, self._init_func_ast.body[i])
+        ast.fix_missing_locations(self._init_func_ast)
+
+    def _remove_duplicated_import(self):
+        """Remove duplicated import of 'net'."""
+        imports = []
+        for body in self._module_ast.body:
+            if isinstance(body, (ast.ImportFrom, ast.Import)):
+                import_str = astunparse.unparse(body)
+                if import_str not in imports:
+                    imports.append(import_str)
+                else:
+                    self._module_ast.body.remove(body)
 
     def _get_real_node(self, node_or_name: Union[Node, str]) -> Optional[Node]:
         if isinstance(node_or_name, Node):
@@ -1026,12 +1201,14 @@ class SymbolTree(Observer, Observable):
             A class handle.
         """
         source = self.get_code()
-        if self._tmp_file:
-            self._tmp_file.close()
-        self._tmp_file = tempfile.NamedTemporaryFile(suffix='.py')
-        self._tmp_file.write(source.encode('utf8'))
-        self._tmp_file.flush()
-        tmp_file_name = self._tmp_file.name
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.py')
+        tmp_file.write(source.encode('utf8'))
+        tmp_file.flush()
+        tmp_file_name = tmp_file.name
+        if len(self._tmp_files) >= self._tmp_file_limits:
+            raise RuntimeError(f"Too many tmp file generated, it may caused by calling get_network method too much "
+                               f"times. Only support open {self._tmp_file_limits} tmp file at most now!")
+        self._tmp_files.append(tmp_file)
         tmp_module_path, tmp_module_file = os.path.split(tmp_file_name)
         tmp_module_name = tmp_module_file[:-3]
         sys.path.append(tmp_module_path)

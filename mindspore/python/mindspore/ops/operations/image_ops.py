@@ -21,16 +21,111 @@ from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
 
+class AdjustSaturation(Primitive):
+    """
+    Adjust saturation of RGB images.
+
+    Note:
+        This is a convenience method that converts RGB images to float representation, converts them to HSV,
+        adds an offset to the saturation channel, converts back to RGB and then back to the original data type.
+        If several adjustments are chained it is advisable to minimize the number of redundant conversions.
+
+    inputs:
+        - **image** (Tensor): Images to adjust. Must be one of the following types: float16, float32.
+           At least 3-D.The last dimension is interpreted as channels, and must be three.
+        - **scale** (Tensor): A float scale to add to the saturation. A Tensor of type float32. Must be 0-D.
+
+    Output:
+        Adjusted image(s), same shape and dtype as `image`.
+
+    Raises:
+        TypeError: If any iput is not Tensor.
+        TypeError: If the type of `image` is not one of the following dtype: float16, float32.
+        TypeError: If the type of `scale` is not float32.
+        ValueError: If the dimension of the 'image' is less than 3, or the last dimension of the 'image' is not 3.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+      >>> x = Tensor([[[1.0, 2.0, 3.0],
+      ...       [4.0, 5.0, 6.0]],
+      ...     [[7.0, 8.0, 9.0],
+      ...       [10.0, 11.0, 12.0]]])
+      >>> scale = Tensor(float(0.5))
+      >>> adjustsaturation = AdjustSaturation()
+      >>> output = adjustsaturation(x, scale)
+      >>> print(output)
+             [[[ 2.         2.4999998  3.       ]
+          [ 5.         5.5        6.       ]]
+         [[ 8.         8.5        9.       ]
+          [11.        11.5       12.       ]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdjustSaturation"""
+        self.init_prim_io_names(inputs=['images', 'scale'], outputs=['y'])
+
+
+class AdjustContrastv2(Primitive):
+    """
+    Adjust contrastv2 of images.
+
+    Note:
+        images is a tensor of at least 3 dimensions.
+        The last 3 dimensions are interpreted as [height, width, channels].
+        The other dimensions only represent a collection of images, such as [batch, height, width, channels].
+        Contrast is adjusted independently for each channel of each image.
+
+    inputs:
+        -**images**(tensor): Images to adjust. Must be one of the following types: float16, float32.
+          At least 3-D.The last dimension is interpreted as channels, and must be three.
+        -**contrast_factor**(tensor): A float multiplier for adjusting contrast. A Tensor of type float32. Must be 0-D.
+
+    Output:
+        Adjusted image(s), same shape and dtype as `images`.
+
+    Raises:
+        TypeError: If any input is not Tensor.
+        TypeError: If the type of `images` is not one of the following dtype: float16, float32.
+        TypeError: If the type of `contrast_factor` is not float32.
+        ValueError: If the dimension of the 'images' is less than 3, or the last dimension of the 'images' is not 3.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+    >>> images = Tensor([[[1.0, 2.0, 3.0],
+    ...       [4.0, 5.0, 6.0]],
+    ...     [[7.0, 8.0, 9.0],
+    ...       [10.0, 11.0, 12.0]]], mstype.float32)
+    >>> contrast_factor = Tensor(2., mstype.float32)
+    >>> adjustcontrastv2 = AdjustContrastv2()
+    >>> output = adjustcontrastv2(images, contrast_factor)
+    >>> print(output)
+    [[[-3.5 -2.5 -1.5]
+      [ 2.5  3.5  4.5]]
+    <BLANKLINE>
+     [[ 8.5  9.5 10.5]
+      [14.5 15.5 16.5]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdjustContrastv2"""
+        self.init_prim_io_names(inputs=['images', 'contrast_factor'], outputs=['y'])
+
+
 class AdjustHue(Primitive):
     """
     Adjust hue of RGB images.
 
     Note:
-        This is a convenience method that converts an RGB image to float
-        representation, converts it to HSV, adds an offset to the
-        hue channel, converts back to RGB and then back to the original
-        data type. If several adjustments are chained it is advisable to minimize
-        the number of redundant conversions.
+        A convenience method that transform an RGB image to float representation.
+        The image is adjusted by transforming the image to HSV and shifting the intensities in the hue channel,
+        then transform back to original data mode.
+        It is recommended to minimize the number of redundant transformations when several adjustments are chained.
 
     Inputs:
         - **image** (Tensor): RGB image or images. The size of the last dimension must be 3.
@@ -76,6 +171,99 @@ class AdjustHue(Primitive):
     def __init__(self):
         """Initialize AdjustHue"""
         self.init_prim_io_names(inputs=['images', 'delta'], outputs=['y'])
+
+
+class ExtractGlimpse(Primitive):
+    """
+    Extracts glimpse from the input image tensor and return a window.
+
+    Note:
+        If the window and input image tensor not overlap, random noise is filled.
+
+    Args:
+        centered (bool): An optional `bool`. Defaults to `True`. Indicates if the offset coordinates
+            are centered relative to the image, in which case the (0, 0) offset is relative to the center of
+            the center of the input images. If false, the (0, 0) offset corresponds to the upper left corner
+            of the input images.
+        normalized (bool): An optional `bool`. Defaults to `True`. indicates if the offset
+            coordinates are normalized.
+        uniform_noise (bool): An optional `bool`. Defaults to `True`. indicates if the noise should be
+            generated using a uniform distribution or a Gaussian distribution.
+        noise (str): An optional string that defaults to `uniform`. The value can be 'uniform', 'gaussian'
+            and 'zero'. The window is determined by size and offsets.
+            When the window and input image tensor not overlap, random noise is filled.
+            The result is variable when noise is equal to 'uniform' and 'gaussian'.
+            When noise is equal to 'zero', the value of uniform_noise must be 'False' and the
+            filling noise will be zero so that the result is fixed.
+            When uniform_noise is 'True', the value of noise only can be 'uniform'.
+            When uniform_noise is 'False', the value of noise can be 'uniform', 'gaussian' and 'zero'.
+
+    Inputs:
+        - **x** (Tensor) - A 4-D float tensor of shape [batch_size, height, width, channels].
+          Types allowed: float32.
+        - **size** (Tensor) - A 1-D tensor of 2 elements containing the size of the glimpses to extract.
+          The glimpse height must be specified first, following by the glimpse width. Types allowed: int32.
+          The value of size must be greater than zero.
+        - **offsets** (Tensor) - A 2-D integer tensor of shape [batch_size, 2] containing the y, x locations
+          of the center of each window. Types allowed: float32.
+
+    Outputs:
+        A 4-D tensor of shape [batch_size, glimpse_height, glimpse_width, channels] with type: float32.
+
+    Raises:
+        TypeError: If `centered` is not a bool.
+        TypeError: If `normalize` is not a bool.
+        TypeError: If `uniform_noise` is not a bool.
+        ValueError: If `noise` is not `uniform`, `gaussian` or `zero`.
+        ValueError: If the value of `size` is not constant value.
+        ValueError: If the batch_size of input is inconsistent with the batch_size of offsets.
+        ValueError: If the value of offsets[1] is not 2.
+        ValueError: If the input is not Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> class ExtractGlimpse(nn.Cell):
+        ...         def __init__(self, size, centered, normalized, uniform_noise, noise):
+        ...             super(ExtractGlimpse, self).__init__()
+        ...             self.size = size
+        ...             self.attribute = P.ExtractGlimpse(centered = centered, normalized = normalized,
+        ...             uniform_noise = uniform_noise, noise = noise)
+        ...         def construct(self, x, offsets):
+        ...             return self.attribute(x, self.size, offsets);
+        >>> x = Tensor(np.random.randn(1, 4, 2, 3).astype(np.float32))
+        >>> size = Tensor(np.array([2, 2]).astype("int32"))
+        >>> offsets = Tensor(np.array([[0, 0]]).astype("float32"))
+        >>> attribute = ExtractGlimpse(size, True, True, True, "uniform")
+        >>> output = attribute(x, offsets)
+        >>> print(output)
+        [[[[ 0.95008844 -0.1513572  -0.10321885]
+           [ 0.41059852  0.14404356  1.4542735 ]]
+
+          [[ 0.7610377   0.12167501  0.44386324]
+           [ 0.33367434  1.4940791  -0.20515826]]]]
+    """
+    @prim_attr_register
+    def __init__(self, centered=True, normalized=True, uniform_noise=True, noise="uniform"):
+        self.add_prim_attr("max_length", 1000000)
+        self.init_prim_io_names(inputs=['x', 'size', 'offsets'], outputs=['output'])
+        self.centered = centered
+        self.normalized = normalized
+        self.uniform_noise = uniform_noise
+        self.noise = noise
+        self.add_prim_attr('centered', self.centered)
+        self.add_prim_attr('normalized', self.normalized)
+        self.add_prim_attr('noise', self.noise)
+        self.add_prim_attr('uniform_noise', self.uniform_noise)
+        validator.check_value_type("centered", centered, [bool], self.name)
+        validator.check_value_type("normalized", normalized, [bool], self.name)
+        validator.check_value_type("noise", noise, [str], self.name)
+        validator.check_string(noise, ["uniform", "gaussian", "zero"], "noise", self.name)
+        validator.check_value_type("uniform_noise", uniform_noise, [bool], self.name)
+        if uniform_noise and noise != "uniform":
+            raise ValueError(f"For '{self.name}', the value of 'noise' must be uniform "
+                             f"when uniform_noise is True, but got {noise}.")
 
 
 class CropAndResize(PrimitiveWithInfer):
@@ -266,6 +454,77 @@ class NonMaxSuppressionV3(Primitive):
         """Initialize NonMaxSuppressionV3"""
 
 
+class NonMaxSuppressionWithOverlaps(Primitive):
+    """
+    Greedily selects a subset of bounding boxes in descending order of score.
+
+    Note:
+        This algorithm is agnostic to where the origin is in the coordinate system.
+        This algorithm is invariant to orthogonal transformations and translations of the coordinate system;
+        thus translating or reflections of the coordinate system result in the same boxes being
+        selected by the algorithm.
+
+    Inputs:
+        - **overlaps** (Tensor) - A 2-D Tensor of shape [num_boxes, num_boxes].
+          Types allowed:float32.
+        - **scores** (Tensor) - A 1-D Tensor of shape [num_boxes] representing a single score
+          corresponding to each box (each row of boxes),the num_boxes of "scores" must be equal to
+          the num_boxes of "overlaps".
+          Types allowed:float32.
+        - **max_output_size** (Tensor) - A scalar integer Tensor representing the maximum
+          number of boxes to be selected by non max suppression, and max_output_size must be equal to or greater
+          than 0.
+          Types allowed:int32.
+        - **overlap_threshold** (Tensor) - A 0-D float tensor representing the threshold for deciding
+          whether boxes overlap too much.
+          Types allowed:float32.
+        - **score_threshold** (Tensor) - A 0-D float tensor representing the threshold for
+          deciding when to remove boxes based on score.
+          Types allowed:float32.
+
+    Outputs:
+        An int32 tensor. A 1-D integer Tensor of shape [M] representing the selected indices from the boxes tensor,
+        where M <= max_output_size.
+
+    Raises:
+        TypeError: If the dtype of `overlaps` and `scores` is not float32.
+        TypeError: If the dtype of `overlap_threshold` and `score_threshold` is not float32.
+        TypeError: If `overlaps` is not tensor or its dtype is not float32.
+        TypeError: If `scores` is not tensor or its dtype is not float32.
+        TypeError: If `max_output_size` is not tensor or scalar.If `max_output_size` is not int32.
+        TypeError: If `overlap_threshold` is not tensor or scalar. If its type is not float32.
+        TypeError: If `score_threshold` is not tensor or scalar. If its type is not float32.
+        ValueError: If the size of shape of `overlaps` is not 2 or the second value of its shape
+                    is not equal to the first value of its shape.
+        ValueError: If the size of shape of `scores` is not 1.
+        ValueError: If each of the size of shape of `max_output_size`, `overlap_threshold`, `score_threshold` is not 0.
+        ValueError: If `max_output_size` is negative.
+        ValueError: If the shape of `scores` is not equal to the shape of the dim0 or dim1 of `overlaps`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> overlaps = Tensor(np.array([[0.6964692, 0.28613934, 0.22685145, 0.5513148],
+                                [0.71946895, 0.42310646, 0.9807642, 0.6848297],
+                                [0.4809319, 0.39211753, 0.343178, 0.7290497],
+                                [0.43857226, 0.059677895, 0.39804426, 0.7379954]
+                                ]), mstype.float32)
+        >>> scores = Tensor(np.array([0.18249173, 0.17545176, 0.53155136, 0.53182757]), mstype.float32)
+        >>> max_output_size = Tensor(4, mstype.int32)
+        >>> overlap_threshold = Tensor(0.1, mstype.float32)
+        >>> score_threshold = Tensor(0.2, mstype.float32)
+        >>> nonmaxsuppression = ops.NonMaxSuppressionWithOverlaps()
+        >>> output = nonmaxsuppression(overlaps, scores, max_output_size, overlap_threshold, score_threshold)
+        >>> print(output)
+        [3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize NonMaxSuppressionWithOverlaps"""
+
+
 class HSVToRGB(Primitive):
     """
     Convert one or more images from HSV to RGB. The format of the image(s) should be NHWC.
@@ -368,3 +627,212 @@ class CropAndResizeGradBoxes(Primitive):
         validator.check_value_type("method", method, [str], self.name)
         validator.check_string(method, ["bilinear"], "method", self.name)
         self.method = method
+
+
+class ResizeLinear1D(Primitive):
+    r"""
+    Using the linear interpolate method resize the input tensor 'x'.
+
+    For general resize, refer to :func:`mindspore.ops.interpolate` for more detail.
+
+    .. warning::
+        This is an experimental feature and is subjected to change.
+
+    Args:
+        coordinate_transformation_mode (string): Default is 'align_corners'. Describes how to transform the coordinate
+            in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel', 'asymmetric'.
+
+    Inputs:
+        - **x** (Tensor) - A 3-D tensor which to resize, with shape [batch, channel, width]. Must be one of the
+            following types: uint8, int8, int16, int32, int64, float16, float32, double.
+        - **size** (Tensor) - A 1-D int64 Tensor, describes the size of the output tensor.
+
+    Outputs:
+        A 3-D tensor which shape is [batch, channel, new_width] with the same type as `x`.
+
+    Raises:
+        TypeError: If dtype of `x` is not in the support list.
+        TypeError: If `size` is not a 1-D int64_t tensor.
+        TypeError: If `coordinate_transformation_mode` is not a string.
+        TypeError: If `coordinate_transformation_mode` is not in the support list.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> input = Tensor([[[1, 2, 3], [4, 5, 6]]], mindspore.float32)
+        >>> size = Tensor([6], mindspore.int32)
+        >>> resize_linear_1d = ops.ResizeLinear1D(coordinate_transformation_mode="align_corners")
+        >>> output = resize_linear_1d(x=input, size=size)
+        >>> print(output)
+        [[[1. 1.4 1.8 2.2 2.6 3.]
+          [4. 4.4 4.8 5.2 5.6 6.]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, coordinate_transformation_mode="align_corners"):
+        """Initialize ResizeLinear1D."""
+        self.init_prim_io_names(inputs=["x", "sizes"], outputs=["output"])
+        validator.check_value_type(
+            "coordinate_transformation_mode", coordinate_transformation_mode, [str], self.name)
+        validator.check_string(coordinate_transformation_mode, ["align_corners", "half_pixel", "asymmetric"],
+                               "coordinate_transformation_mode", self.name)
+
+
+class ResizeBilinearV2(Primitive):
+    r"""
+    Resizes an image to a certain size using the bilinear interpolation.
+
+    The resizing only affects the lower two dimensions which represent the height and width.
+
+    Args:
+        align_corners (bool): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`,
+                       which exactly aligns the 4 corners of images and resized images. If false,
+                       rescale by :math:`new\_height / height`. Default: False.
+        half_pixel_centers (bool): Whether half pixel center. If set to True, `align_corners` should be False.
+                           Default: False.
+
+    Inputs:
+        - **x** (Tensor): Image to be resized. Input images must be a 4-D tensor with shape
+            :math:`(batch, channels, height, width)`, with data type of float32 or float16.
+        - **size** (Union[tuple[int], list[int], Tensor]): The new size of the images.
+            A tuple or list or Tensor of 2 int elements :math:`(new\_height, new\_width)`.
+
+    Outputs:
+        Tensor, resized image. 4-D with shape :math:`(batch, channels, new\_height, new\_width)`,
+        with the same data type as input `x`.
+
+    Raises:
+        TypeError: If `align_corners` is not a bool.
+        TypeError: If `half_pixel_centers` is not a bool.
+        TypeError: If `align_corners` and `half_pixel_centers` are all True.
+        ValueError: If `half_pixel_centers` is True and device_target is CPU.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
+        >>> output = ResizeBilinearV2(x, (5, 5))
+        >>> print(output)
+        [[[[1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False):
+        """Initialize ResizeBilinear."""
+        self.init_prim_io_names(inputs=['x', 'size'], outputs=['y'])
+        self.align_corners = validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.half_pixel_centers = validator.check_value_type("half_pixel_centers",
+                                                             half_pixel_centers, [bool], self.name)
+        if half_pixel_centers and align_corners:
+            raise ValueError(f"If half_pixel_centers is True, align_corners must be False, but got {align_corners}")
+        target = context.get_context("device_target")
+        if half_pixel_centers and target == "CPU":
+            raise ValueError(f"Currently `half_pixel_centers`=True is not supported in CPU device_target")
+
+
+class ResizeBicubic(Primitive):
+    """
+    Resize images to size using bicubic interpolation.
+
+    .. warning::
+        The max output length is 1000000.
+
+    Args:
+        align_corners (bool):If true, the centers of the 4 corner pixels of the input
+            and output tensors are aligned, preserving the values at the corner pixels.Default: False.
+        half_pixel_centers (bool): An optional bool. Default: False.
+
+    Inputs:
+        - **images** (Tensor) - The input image must be a 4-D tensor of shape [batch, height, width, channels].
+          The format must be NHWC.
+          Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
+        - **size** (Tensor) - A 1-D tensor of shape [2], with 2 elements: new_height, new_width.
+          Types allowed: int32.
+    Outputs:
+        A 4-D tensor of shape [batch, new_height, new_width, channels] with type: float32.
+
+    Raises:
+        TypeError: If `images` type is not allowed.
+        TypeError: If `size` type is not allowed.
+        TypeError: If `align_corners` type is not allowed.
+        TypeError: If `half_pixel_centers` type is not allowed.
+        ValueError: If `images` dim is not 4.
+        ValueError: If `size` dim is not 1.
+        ValueError: If `size` size is not 2.
+        ValueError: If `size` value is not positive.
+        ValueError: If `align_corners` and `half_pixel_centers` value are both true.
+
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> class NetResizeBicubic(nn.Cell):
+        ...     def __init__(self):
+        ...         super(NetResizeBicubic, self).__init__()
+        ...         align_corners = False
+        ...         half_pixel_centers = False
+        ...         self.resize = P.ResizeBicubic(align_corners, half_pixel_centers)
+        ...
+        ...     def construct(self, images, size):
+        ...         return self.resize(images, size)
+        ...
+        >>> images = Tensor(np.array([1, 2, 3, 4]).reshape(1, 2, 2, 1).astype(np.float32))
+        >>> size = Tensor([1, 4], mindspore.int32)
+        >>> resizebicubic = NetResizeBicubic()
+        >>> output = resizebicubic(images, size)
+        >>> print(output)
+            [[[[1.     ]
+            [1.5    ]
+            [2.     ]
+            [2.09375]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False):
+        """Initialize"""
+        self.add_prim_attr("max_length", 1000000)
+        validator.check_value_type('align_corners', align_corners, bool, self.name)
+        validator.check_value_type('half_pixel_centers', half_pixel_centers, bool, self.name)
+        self.init_prim_io_names(inputs=['images', 'size'], outputs=['y'])
+
+    def __infer__(self, images, size):
+        # get shape
+        images_shape = list(images['shape'])
+        size_shape = list(size['shape'])
+        # get value
+        if images['value'] is None:
+            raise ValueError(f"For '{self.name}', the 'images' cannot be None, but got {images['value']}.")
+        if size['value'] is None:
+            raise ValueError(f"For '{self.name}', the 'size' cannot be None, but got {size['value']}.")
+        size_value = size['value']
+        # get dtype
+        images_dtype = images['dtype']
+        size_dtype = size['dtype']
+        # check dytpe
+        validator.check_tensor_dtype_valid("images", images_dtype,
+                                           [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16,
+                                            mstype.float32, mstype.uint8, mstype.uint16, mstype.double], self.name)
+        validator.check_tensor_dtype_valid("size", size_dtype, [mstype.int32], self.name)
+        # check input shape rank
+        validator.check("images rank", len(images_shape), "expected", 4, Rel.EQ, self.name)
+        validator.check("size rank", len(size_shape), "expected", 1, Rel.EQ, self.name)
+        validator.check("size dim_0", size_shape[0], "expected", 2, Rel.EQ, self.name)
+        # check size_value
+        validator.check("size[0]", size_value[0], "minimum", 0, Rel.GT, self.name)
+        validator.check("size[1]", size_value[1], "minimum", 0, Rel.GT, self.name)
+
+        batch_size = images_shape[0]
+        height = size_value[0]
+        width = size_value[1]
+        channel = images_shape[3]
+        out_shape = (batch_size, height, width, channel)
+        return {'shape': out_shape,
+                'dtype': mstype.float32,
+                'value': None}

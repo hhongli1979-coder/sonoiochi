@@ -1,7 +1,7 @@
 mindspore.nn.SGD
 ================
 
-.. py:class:: mindspore.nn.SGD(*args, **kwargs)
+.. py:class:: mindspore.nn.SGD(params, learning_rate=0.1, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 
     随机梯度下降的实现。动量可选。
 
@@ -48,7 +48,7 @@ mindspore.nn.SGD
     - **dampening** (float): 浮点动量阻尼值，必须大于等于0.0。默认值：0.0。
     - **weight_decay** (float): 权重衰减（L2 penalty），必须大于等于0。默认值：0.0。
     - **nesterov** (bool): 启用Nesterov动量。如果使用Nesterov，动量必须为正，阻尼必须等于0.0。默认值：False。
-    
+
     .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
     **输入：**
@@ -61,4 +61,4 @@ mindspore.nn.SGD
 
     **异常：**
 
-    **ValueError：** 动量、阻尼或重量衰减值小于0.0。
+    - **ValueError** - 动量、阻尼或重量衰减值小于0.0。

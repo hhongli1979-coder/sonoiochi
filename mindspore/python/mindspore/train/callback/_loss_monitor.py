@@ -23,7 +23,7 @@ from ._callback import Callback
 
 class LossMonitor(Callback):
     """
-    Monitor the loss in training.
+    Monitor the loss in train or monitor the loss and eval metrics in fit.
 
     If the loss is NAN or INF, it will terminate training.
 
@@ -38,12 +38,13 @@ class LossMonitor(Callback):
         ValueError: If per_print_times is not an integer or less than zero.
 
     Examples:
-        >>> from mindspore import Model, nn
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
         >>> data_path = './MNIST_Data'
         >>> dataset = create_dataset(data_path)
         >>> loss_monitor = LossMonitor()
@@ -61,9 +62,13 @@ class LossMonitor(Callback):
         Print training loss at the end of step.
 
         Args:
-            run_context (RunContext): Include some information of the model.
+            run_context (RunContext): Include some information of the model.  For more details,
+                    please refer to :class:`mindspore.RunContext`.
         """
         cb_params = run_context.original_args()
+
+
+        cur_epoch_num = cb_params.get("cur_epoch_num", 1)
         loss = cb_params.net_outputs
 
         if isinstance(loss, (tuple, list)):
@@ -76,10 +81,10 @@ class LossMonitor(Callback):
         cur_step_in_epoch = (cb_params.cur_step_num - 1) % cb_params.batch_num + 1
 
         if isinstance(loss, float) and (np.isnan(loss) or np.isinf(loss)):
-            raise ValueError("epoch: {} step: {}. Invalid loss, terminating training.".format(
-                cb_params.cur_epoch_num, cur_step_in_epoch))
+            raise ValueError("In epoch: {} step: {}, loss is NAN or INF, training process cannot continue, "
+                             "terminating training.".format(cur_epoch_num, cur_step_in_epoch))
 
-        #In disaster recovery scenario, the cb_params.cur_step_num may be rollback to previous step
+        # In disaster recovery scenario, the cb_params.cur_step_num may be rollback to previous step
         # and be less than self._last_print_time, so self._last_print_time need to be updated.
         if self._per_print_times != 0 and (cb_params.cur_step_num <= self._last_print_time):
             while cb_params.cur_step_num <= self._last_print_time:
@@ -88,4 +93,18 @@ class LossMonitor(Callback):
 
         if self._per_print_times != 0 and (cb_params.cur_step_num - self._last_print_time) >= self._per_print_times:
             self._last_print_time = cb_params.cur_step_num
-            print("epoch: %s step: %s, loss is %s" % (cb_params.cur_epoch_num, cur_step_in_epoch, loss), flush=True)
+            print("epoch: %s step: %s, loss is %s" % (cur_epoch_num, cur_step_in_epoch, loss), flush=True)
+
+    def on_train_epoch_end(self, run_context):
+        """
+        When LossMoniter used in `model.fit`, print eval metrics at the end of epoch if current epoch
+        should do evaluation.
+
+        Args:
+            run_context (RunContext): Include some information of the model. For more details,
+                    please refer to :class:`mindspore.RunContext`.
+        """
+        cb_params = run_context.original_args()
+        metrics = cb_params.get("metrics")
+        if metrics:
+            print("Eval result: epoch %d, metrics: %s" % (cb_params.cur_epoch_num, metrics))

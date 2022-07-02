@@ -35,6 +35,25 @@
 namespace mindspore {
 namespace ops {
 namespace {
+bool CheckShape(const std::vector<int64_t> &updates_shape, const std::vector<int64_t> &check_shape) {
+  if (std::find(updates_shape.begin(), updates_shape.end(), -2) != updates_shape.end() ||
+      std::find(check_shape.begin(), check_shape.end(), -2) != check_shape.end()) {
+    return true;
+  }
+  if (updates_shape.size() != check_shape.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < updates_shape.size(); ++i) {
+    if (updates_shape[i] == -1 || check_shape[i] == -1) {
+      continue;
+    }
+    if (updates_shape[i] != check_shape[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 abstract::ShapePtr TensorScatterArithmeticInferShape(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
@@ -51,12 +70,12 @@ abstract::ShapePtr TensorScatterArithmeticInferShape(const PrimitivePtr &primiti
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto updates_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
-  auto last_dim = indices_shape.back();
   const size_t kMinIndicesRank = 2;
   if (indices_shape.size() < kMinIndicesRank) {
     MS_EXCEPTION(ValueError) << "For " << prim_name << ", the dimension of 'indices' cannot be less than 2,  but got "
                              << indices_shape.size();
   }
+  auto last_dim = indices_shape.back();
   indices_shape.pop_back();
   if (last_dim > SizeToLong(input_x_shape.size())) {
     MS_EXCEPTION(ValueError) << "For " << prim_name << ", the last dimension of 'indices' must be less than or equal "
@@ -64,7 +83,7 @@ abstract::ShapePtr TensorScatterArithmeticInferShape(const PrimitivePtr &primiti
                              << " and the dimension of 'input_x': " << input_x_shape.size();
   }
   indices_shape.insert(indices_shape.end(), input_x_shape.begin() + last_dim, input_x_shape.end());
-  if (updates_shape != indices_shape) {
+  if (CheckShape(updates_shape, indices_shape) == false) {
     MS_EXCEPTION(ValueError) << "For " << prim_name << ", "
                              << "updates_shape = indices_shape[:-1] + x_shape[indices_shape[-1]:], but got x_shape: "
                              << input_x_shape_ptr->ToString() << ", indices_shape: " << indices_shape_ptr->ToString()
@@ -83,6 +102,9 @@ TypePtr TensorScatterArithmeticInferType(const PrimitivePtr &primitive,
   std::map<std::string, TypePtr> type_dict;
   type_dict.emplace("input_x", input_args[kInputIndex0]->BuildType());
   type_dict.emplace("updates", input_args[kInputIndex2]->BuildType());
+  if (prim_name == prim::kPrimTensorScatterUpdate->name()) {
+    return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, common_valid_types_with_bool, prim_name);
+  }
   return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, common_valid_types, prim_name);
 }
 }  // namespace
@@ -117,7 +139,7 @@ REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterDiv, prim::kPrimTensorScatterDiv, Tens
                              true);
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMul, prim::kPrimTensorScatterMul, TensorScatterArithmeticInfer, nullptr,
                              true);
-REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterUpdate, prim::kPrimTensorScatterUpdate, TensorScatterArithmeticInfer, nullptr,
-                             true);
+// REGISTER_PRIMITIVE_EVAL_IMPL can be used after min/max shape removed
+REGISTER_PRIMITIVE_C(kNameTensorScatterUpdate, TensorScatterUpdate);
 }  // namespace ops
 }  // namespace mindspore

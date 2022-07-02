@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_STATISTIC_UTILS_H_
-#define MINDSPORE_LITE_TOOLS_CONVERTER_STATISTIC_UTILS_H_
+#ifndef MINDSPORE_LITE_TOOLS_COMMON_STATISTIC_UTILS_H_
+#define MINDSPORE_LITE_TOOLS_COMMON_STATISTIC_UTILS_H_
 
 #include <vector>
 #include <algorithm>
@@ -26,8 +26,11 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "nnacl/op_base.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore::lite {
+std::pair<float, float> GetFloatMinMaxValue(const float *data, int size);
+
 template <typename T>
 std::pair<T, T> GetMinMaxValue(const T *data, size_t data_size) {
   MS_ASSERT(data != nullptr);
@@ -200,4 +203,4 @@ float KLDivergence(std::vector<T> p, std::vector<T> q) {
   return result;
 }
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_STATISTIC_UTILS_H_
+#endif  // MINDSPORE_LITE_TOOLS_COMMON_STATISTIC_UTILS_H_

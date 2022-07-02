@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_CDUA_IMPL_CUDA_HELPER_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_CDUA_IMPL_CUDA_HELPER_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_CUDA_IMPL_CUDA_HELPER_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_CUDA_IMPL_CUDA_HELPER_H_
 
 #include <cuda_runtime.h>
 #include <algorithm>
@@ -23,7 +23,9 @@
 class CudaHelper {
  public:
   int GetThreadNum() const;
+  int GetThreadNum(const int block_size) const;
   int GetBlocksNum(const int total_threads) const;
+  int GetBlocksNum(const int total_threads, const int block_size) const;
   static CudaHelper &GetInstance();
 
  private:
@@ -35,8 +37,12 @@ class CudaHelper {
   int max_blocks_;
   int threads_per_block_;
 };
+
 #define GET_BLOCKS(total_threads) CudaHelper::GetInstance().GetBlocksNum(total_threads)
+#define GET_BLOCKS_CAL(total_threads, block_size) CudaHelper::GetInstance().GetBlocksNum(total_threads, block_size)
+
 #define GET_THREADS CudaHelper::GetInstance().GetThreadNum()
+#define GET_THREADS_CAL(block_size) CudaHelper::GetInstance().GetThreadNum(block_size)
 
 #define CUDA_CHECK(ret)              \
   do {                               \
@@ -54,4 +60,4 @@ class CudaHelper {
     }                                \
   } while (0)
 
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_CDUA_IMPL_CUDA_HELPER_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_CUDA_IMPL_CUDA_HELPER_H_

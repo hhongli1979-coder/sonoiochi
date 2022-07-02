@@ -7,6 +7,7 @@
 "mindspore/mindspore/core/abstract/ops/prim_nn.cc"                                                    "zerodivcond"
 "mindspore/mindspore/ccsrc/frontend/operator/ops_front_infer_function.cc"                             "zerodivcond"
 "mindspore/mindspore/ccsrc/pipeline/jit/pipeline_split.cc"                                            "zerodivcond"
+"mindspore/mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/adaptive_max_pool2d_fusion.cc"    "zerodivcond"
 "mindspore/mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_stream_assign.cc"                   "useStlAlgorithm"
 "mindspore/mindspore/ccsrc/frontend/operator/ops_front_infer_function.cc"                             "uninitvar"
 "mindspore/mindspore/ccsrc/pipeline/jit/action.cc"                                                    "constVariable"
@@ -27,6 +28,12 @@
 "mindspore/mindspore/ccsrc/pipeline/jit/static_analysis/auto_monad.cc"                                "containerOutOfBounds"
 "mindspore/mindspore/core/load_mindir/anf_model_parser.cc"                                            "stlIfStrFind"
 "mindspore/mindspore/ccsrc/frontend/optimizer/ad/kpynative.cc"                                        "containerOutOfBounds"
+"mindspore/mindspore/ccsrc/pipeline/jit/action.cc"                                                    "unreadVariable"
+"mindspore/mindspore/ccsrc/plugin/device/gpu/hal/hardware/gpu_device_context.c"                       "unreadVariable"
+"mindspore/mindspore/ccsrc/frontend/parallel/graph_util/graph_splitter.cc"                            "knownConditionTrueFalse"
+"mindspore/mindspore/ccsrc/backend/graph_compiler/backend.cc"                                         "knownConditionTrueFalse"
+"mindspore/mindspore/ccsrc/backend/graph_compiler/backend.cc"                                         "variableScope"
+"mindspore/mindspore/core/ops/max_pool.cc"                                                            "zerodivcond"
 
 # MindData
 "mindspore/mindspore/ccsrc/minddata/dataset/engine/dataset_iterator.cc"                               "useStlAlgorithm"

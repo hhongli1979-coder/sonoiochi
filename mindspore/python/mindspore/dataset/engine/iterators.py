@@ -165,7 +165,7 @@ class Iterator:
         Get names of the columns in the dataset
         """
         if self._col_names is None:
-            self._getters()
+            self._col_names = self.__ori_dataset.get_col_names()
         return self._col_names
 
     def _reset(self, step):
@@ -183,9 +183,7 @@ class Iterator:
         return self._transform_md_to_tensor(t)
 
     def _transform_md_to_tensor(self, t):
-        array = t.as_array()
-        if array.dtype.type is np.bytes_:
-            array = np.char.decode(array)
+        array = t.as_decoded_array()
         if self._do_copy:
             return Tensor(array)
         return Tensor.from_numpy(array)
@@ -263,26 +261,33 @@ class DummyIterator:
     A DummyIterator only work when env MS_ROLE="MS_PSERVER" or MS_ROLE="MS_SCHED"
     """
 
-    def __init__(self, dataset, mode):
+    def __init__(self, dataset, mode, output_numpy=False):
         self.mode = mode
         self.shapes = dataset.output_shapes()
         self.types = dataset.output_types()
+        self.col_names = dataset.get_col_names()
         self.fetched_first = False
+        self.output_numpy = output_numpy
 
     def __get_tensor(self):
+        """Get a next tensor."""
         tensor_row = []
         for np_shape, np_type in zip(self.shapes, self.types):
             input_np = np.zeros(np_shape, np_type)
             tensor = Tensor(input_np)
-            tensor_row.append(tensor)
+            if self.output_numpy:
+                tensor_row.append(tensor.asnumpy())
+            else:
+                tensor_row.append(tensor)
+        if self.mode == "dict":
+            tensor_row = {col_name: tensor for col_name, tensor in zip(self.col_names, tensor_row)}
         return tensor_row
 
     def __iter__(self):
         return self
 
     def __next__(self):
-        if self.mode == "tuple":
-            if not self.fetched_first:
-                self.fetched_first = True
-                return self.__get_tensor()
+        if not self.fetched_first:
+            self.fetched_first = True
+            return self.__get_tensor()
         raise StopIteration()

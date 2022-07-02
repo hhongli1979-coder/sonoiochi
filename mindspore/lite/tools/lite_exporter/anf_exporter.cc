@@ -22,14 +22,12 @@
 #include <functional>
 #include <utility>
 #include <vector>
-#include "tools/converter/converter_flags.h"
 #include "abstract/abstract_value.h"
 #include "mindspore/core/ir/primitive.h"
 #include "mindspore/core/ops/op_name.h"
 #include "mindspore/core/ops/op_utils.h"
 #include "ops/fusion/partial_fusion.h"
 #include "ops/call.h"
-#include "ops/control_depend.h"
 #include "ops/depend.h"
 #include "ops/quant_dtype_cast.h"
 #include "ops/make_tuple.h"

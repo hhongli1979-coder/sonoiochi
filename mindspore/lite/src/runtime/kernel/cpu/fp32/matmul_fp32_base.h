@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_MATMUL_FP32_BASE_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_MATMUL_FP32_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_MATMUL_FP32_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_MATMUL_FP32_BASE_H_
 
 #include <vector>
 #include "src/runtime/lite_kernel.h"
@@ -42,7 +42,11 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   }
   ~MatmulFp32BaseCPUKernel() override;
   int Prepare() override;
+  int FullConnectionPrepare();
+  int MatmulPrepare();
   int ReSize() override;
+  int FullConnectionReSize();
+  int MatmulReSize();
   int Run() override;
 
   using ParallelRun = int (MatmulFp32BaseCPUKernel::*)(int task_id) const;
@@ -58,25 +62,28 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
     float *pack_ptr{nullptr};
   };
 
-  int ParallelRunByRow(int task_id) const;
-  int ParallelRunByOC(int task_id) const;
-  int ParallelRunByBatch(int task_id) const;
+  virtual int ParallelRunByRow(int task_id) const;
+  virtual int ParallelRunByOC(int task_id) const;
+  virtual int ParallelRunByBatch(int task_id) const;
   int ParallelRunIsNotPackByBatch(int task_id) const;
   int BackupConstMatrix(MatrixInfo *matrix_info, int index);
-  void InitGlobalVariable();
+  virtual void InitGlobalVariable();
   int PackMatrixA();
   int PackMatrixB();
   int PackMatrixAImpl();
   int PackMatrixBImpl();
-  int PackMatrixAImplOpt();
+  virtual int PackMatrixAImplOpt();
   int PackBiasMatrix();
   void FreePackedMatrixA();
   void FreePackedMatrixB();
   int InitParameter();
   int InitTmpOutBuffer();
   int GetThreadCuttingPolicy();
-  bool CheckThreadCuttingByRow();
+  virtual bool CheckThreadCuttingByRow();
   void GetThreadCuttingInfoByRow();
+  void InitShapeA();
+  void InitShapeB();
+  int InitBroadcastParams();
 
  protected:
   MatMulParameter *params_ = nullptr;
@@ -86,7 +93,6 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   std::vector<int> a_offset_;
   std::vector<int> b_offset_;
 
- private:
   int col_tile_ = 0;
   int row_tile_ = 0;
   int batch_stride_ = 0;
@@ -106,4 +112,4 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   MatrixPackFun matrix_b_pack_fun_ = nullptr;
 };
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_MATMUL_FP32_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_MATMUL_FP32_BASE_H_

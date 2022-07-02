@@ -55,6 +55,8 @@ class AkgKernel : public LiteKernel {
   void *kernel_func_{nullptr};
   std::string kernel_name_;
   int nthread_{0};
+  std::vector<std::vector<int8_t>> const_data_align_cache_;
+  std::vector<void *> const_inputs_;
   AkgParallelLambda cached_akg_lambda_ = nullptr;
   void *cached_runtimeargs_ = nullptr;
 };

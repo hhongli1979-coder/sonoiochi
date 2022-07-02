@@ -29,6 +29,9 @@ namespace mindspore::ops {
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
                                               kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
 
+const std::set<TypePtr> common_valid_types_with_bool = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,   kUInt16,
+                                                        kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kBool};
+
 const std::set<TypePtr> common_valid_types_with_complex = {kInt8,    kInt16,     kInt32,     kInt64,   kUInt8,
                                                            kUInt16,  kUInt32,    kUInt64,    kFloat16, kFloat32,
                                                            kFloat64, kComplex64, kComplex128};
@@ -46,6 +49,11 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
                                        const std::string &op_y_name = "input2");
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);
+
+abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
+                                        const std::vector<abstract::AbstractBasePtr> &input_args,
+                                        const std::string &prim_name);
+TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract::AbstractBasePtr> &input_args);
 
 template <typename T>
 api::SharedPtr<T> GetOperator(const AnfNodePtr &node) {

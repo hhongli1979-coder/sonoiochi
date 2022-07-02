@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -245,12 +245,15 @@ bool AscendKernelRuntime::NeedDestroyHccl() {
 #ifndef ENABLE_SECURITY
 void AsyncDataDumpUninit() {
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
-#if ENABLE_D
-    // When it is A+M dump mode, wait until file save is finished.
-    if (DumpJsonParser::GetInstance().FileFormatIsNpy()) {
-      Debugger::GetInstance()->WaitForWriteFileFinished();
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_type = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    if (device_type == kAscendDevice) {
+      // When it is A+M dump mode, wait until file save is finished.
+      if (DumpJsonParser::GetInstance().FileFormatIsNpy()) {
+        Debugger::GetInstance()->WaitForWriteFileFinished();
+      }
     }
-#endif
     if (AdxDataDumpServerUnInit() != 0) {
       MS_LOG(ERROR) << "Adx data dump server uninit failed";
     }
@@ -296,9 +299,6 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
 
   (void)ResetDevice(device_id);
   current_graph_ = nullptr;
-  if (common::UseMPI()) {
-    HcclCollectiveGroup::instance().FinalizeCollective();
-  }
   initialized_ = false;
   MS_LOG(INFO) << "Ascend finalize end";
 }
@@ -540,13 +540,21 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
   if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
     auto task_ids = ModelRunner::Instance().GetTaskIdList(model_iter->first);
     auto stream_ids = ModelRunner::Instance().GetStreamIdList(model_iter->first);
+    uint32_t rt_model_id = 0;
+    rtModel_t rt_model_handle = ModelRunner::Instance().GetModelHandle(model_iter->first);
+    rtError_t rt_model_ret = rtModelGetId(rt_model_handle, &rt_model_id);
+    if (rt_model_ret != RT_ERROR_NONE) {
+      MS_LOG(WARNING) << "[profiler] Call rt api rtModelGetId failed, ret: " << rt_model_ret;
+    } else {
+      MS_LOG(INFO) << "[profiler] Call rt api rtModelGetId success, rt_model_id: " << rt_model_id;
+    }
     // Report data directly if profiling is start
     if (ProfilingUtils::ValidComputeGraph(graph)) {
       if (ProfilingManager::GetInstance().IsProfilingStart()) {
-        ProfilingUtils::ReportProfilingData(task_ids, stream_ids, graph.graph_id());
+        ProfilingUtils::ReportProfilingData(task_ids, stream_ids, graph.graph_id(), rt_model_id);
       } else {
         // Cache data and save when profiling is start
-        ProfilingUtils::SetReportProfilingData(task_ids, stream_ids, graph.graph_id());
+        ProfilingUtils::SetReportProfilingData(task_ids, stream_ids, graph.graph_id(), rt_model_id);
       }
     }
   }
@@ -1033,6 +1041,25 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
   try {
     ModelRunner::Instance().RunModel(graph.graph_id());
   } catch (const std::exception &) {
+    const auto &exec_order = graph.execution_order();
+    for (const auto &node : exec_order) {
+      if (!IsPrimitiveCNode(node, prim::kPrimLabelSwitch)) {
+        continue;
+      }
+
+      size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+      for (size_t i = 0; i < input_num; ++i) {
+        auto real_input_index = AnfAlgo::GetRealInputIndex(node, i);
+        auto device_address = AnfAlgo::GetPrevNodeOutputAddr(node, real_input_index);
+        MS_LOG(INFO) << "Input idx " << i << " size " << device_address->size_ << " addr " << device_address->ptr_;
+        int32_t value = 0;
+        auto ret =
+          rtMemcpy(&value, sizeof(int32_t), device_address->ptr_, device_address->size_, RT_MEMCPY_DEVICE_TO_HOST);
+        if (ret == RT_ERROR_NONE) {
+          MS_LOG(INFO) << "Value = " << value;
+        }
+      }
+    }
 #ifndef ENABLE_SECURITY
     DumpTaskExceptionInfo(graph);
 #endif
@@ -1067,6 +1094,10 @@ bool AscendKernelRuntime::SyncStream() {
 
 bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) {
   SetCurrentContext();
+  if (size == 0) {
+    MS_LOG(DEBUG) << "rtMemcpyAsync size is 0, copy kind:" << kind;
+    return true;
+  }
   if (stream_ == nullptr) {
     MS_LOG(ERROR) << "MemcpyAsync failed. stream_ is nullptr";
     return false;
@@ -1082,10 +1113,6 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
   }
   if (src == nullptr) {
     MS_LOG(ERROR) << "rtMemcpyAsync src ptr is null, copy kind:" << kind;
-    return false;
-  }
-  if (size == 0) {
-    MS_LOG(ERROR) << "rtMemcpyAsync size is 0, copy kind:" << kind;
     return false;
   }
   // cppcheck-suppress unreadVariable

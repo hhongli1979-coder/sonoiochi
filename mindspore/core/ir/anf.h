@@ -341,18 +341,6 @@ class MS_CORE_API AnfNode : public Base {
     interpret_flags_[kInterpretInternalType] = interpret_internal_type;
   }
 
-  /// \brief Check if there is an interpret node related to the unsupported special type.
-  ///
-  /// \return True if there is an interpret node related to the unsupported special type, otherwise false.
-  bool interpret_special_type() { return interpret_flags_[kInterpretSpecialType]; }
-
-  /// \brief Whether there is an interpret node with unsupported internal type.
-  ///
-  /// \param[in] interpret_special_type Boolean.
-  void set_interpret_special_type(const bool &interpret_special_type) {
-    interpret_flags_[kInterpretSpecialType] = interpret_special_type;
-  }
-
   SeenNum seen_{0};
   SeenNum extra_seen_{0};
 
@@ -367,8 +355,7 @@ class MS_CORE_API AnfNode : public Base {
  private:
   static constexpr size_t kInterpret = 0;
   static constexpr size_t kInterpretInternalType = 1;
-  static constexpr size_t kInterpretSpecialType = 2;
-  static constexpr size_t kNumInterpretFlags = 3;
+  static constexpr size_t kNumInterpretFlags = 2;
   static constexpr auto kKernelInfoKey = "kernel_info";
 
   ScopePtr scope_;
@@ -833,14 +820,14 @@ class MS_CORE_API Parameter final : public ANode {
   /// \return True if this Parameter has a dynamic shape, otherwise false.
   bool has_dynamic_shape() const { return has_dynamic_shape_; }
 
-  /// \brief Set groups attr in FracZ format.
+  /// \brief Set groups attr in FRACTAL_Z format.
   ///
-  /// \param[in] fracz_group Groups attr in FracZ format.
+  /// \param[in] fracz_group Groups attr in FRACTAL_Z format.
   void set_fracz_group(int64_t fracz_group) { format_attrs_.fracz_group = fracz_group; }
 
-  /// \brief Get groups attr in FracZ format.
+  /// \brief Get groups attr in FRACTAL_Z format.
   ///
-  /// \return Groups attr in FracZ format.
+  /// \return Groups attr in FRACTAL_Z format.
   int64_t fracz_group() const { return format_attrs_.fracz_group; }
 
   /// \brief Set input_size attr in FracNZ_RNN or ND_RNN_Bias format.
@@ -992,9 +979,9 @@ class MS_CORE_API ValueNode final : public ANode {
   /// \param[in] group The count of groups using this ValueNode.
   void set_fracz_group(int64_t group) { format_attr_.fracz_group = group; }
 
-  /// \brief Get groups attr in FracZ format.
+  /// \brief Get groups attr in FRACTAL_Z format.
   ///
-  /// \return Groups attr in FracZ format.
+  /// \return Groups attr in FRACTAL_Z format.
   int64_t fracz_group() const { return format_attr_.fracz_group; }
 
   /// \brief Set the count of graphs using this ValueNode.
@@ -1071,14 +1058,33 @@ static S GetValue(const ValuePtr &value) {
 
 MS_CORE_API std::string GetCNodeFuncName(CNodePtr cnode);
 
-// used to get FuncGraphPtr from a cnode first input
+// Used to get FuncGraphPtr from a cnode first input
 MS_CORE_API FuncGraphPtr GetCNodeFuncGraph(const AnfNodePtr &node);
 
-// used to check whether an AnfNode is a cnode with a kind of Primitive as first input
+// Used to check whether an AnfNode is a cnode with a kind of Primitive as first input
 MS_CORE_API bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value = nullptr);
 
-// used to get PrimitivePtr from a cnode first input
+// Used to get PrimitivePtr from a cnode first input
 MS_CORE_API PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
+
+// Return the function Primitive if DoSignaturePrimitive,
+// otherwise return the Primitive directly.
+MS_CORE_API PrimitivePtr GetPrimitiveWithoutDoSignature(const AnfNodePtr &node);
+// Check the first input of CNode.
+// Return the function Primitive if DoSignaturePrimitive,
+// otherwise return the Primitive directly.
+MS_CORE_API PrimitivePtr GetCNodePrimitiveWithoutDoSignature(const AnfNodePtr &node);
+
+// Return the function value if DoSignaturePrimitive,
+// otherwise return the value directly.
+MS_CORE_API ValuePtr GetValueWithoutDoSignature(const ValuePtr &value);
+// Return the function value if DoSignaturePrimitive,
+// otherwise return the value directly.
+MS_CORE_API ValuePtr GetValueWithoutDoSignature(const AnfNodePtr &node);
+// Check the first input of CNode.
+// Return the function value if DoSignaturePrimitive,
+// otherwise return the value directly.
+MS_CORE_API ValuePtr GetCNodeValueWithoutDoSignature(const AnfNodePtr &node);
 
 /// \brief Used to check whether the given node is a ValueNode with some Primitive value.
 ///
@@ -1161,10 +1167,13 @@ MS_CORE_API SeenNum NewSeenGeneration();
 namespace id_generator {
 MS_CORE_API std::string get_id(const AnfNodePtr &node);
 MS_CORE_API void reset_id();
+MS_CORE_API void reset_id_with_offset();
 }  // namespace id_generator
 using TaggedNodeMap = mindspore::HashMap<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 MS_CORE_API std::string GetCNodeTarget(const AnfNodePtr &node);
+// mark Cnode as not support for specify device
+MS_CORE_API void SetCNodeNotSupported(const CNodePtr &node, std::string device_name);
 std::string GetOriginNodeTarget(const AnfNodePtr &node);
 MS_CORE_API bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes);
 struct GraphSegment {

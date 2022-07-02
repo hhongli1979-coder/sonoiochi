@@ -31,7 +31,7 @@ Decorators
 
     mindspore.ops.constexpr
     mindspore.ops.custom_info_register
-    mindspore.ops.ms_hybrid
+    mindspore.ops.ms_kernel
     mindspore.ops.op_info_register
     mindspore.ops.prim_attr_register
 
@@ -77,6 +77,7 @@ Neural Network
     mindspore.ops.Padding
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeBilinear
+    mindspore.ops.ResizeLinear1D
 
 Loss Function
 ^^^^^^^^^^^^^
@@ -220,8 +221,8 @@ Text Processing
 Mathematical Operators
 ----------------------
 
-Element-by-Element Operation
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Element-wise Operator
+^^^^^^^^^^^^^^^^^^^^^
 
 .. msplatformautosummary::
     :toctree: ops
@@ -460,6 +461,7 @@ Array Operation
     mindspore.ops.TensorScatterMin
     mindspore.ops.TensorScatterSub
     mindspore.ops.TensorScatterUpdate
+    mindspore.ops.TensorScatterElements
     mindspore.ops.TensorShape
     mindspore.ops.Tile
     mindspore.ops.Transpose

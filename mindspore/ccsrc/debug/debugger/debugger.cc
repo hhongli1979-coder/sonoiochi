@@ -475,7 +475,12 @@ uint32_t Debugger::GetRankID() {
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
-  uint32_t rank_id = device_context->GetRankID();
+  uint32_t rank_id = 0;
+  auto deprecated_kernel_executor =
+    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+  if (deprecated_kernel_executor != nullptr) {
+    rank_id = deprecated_kernel_executor->GetRankID();
+  }
   return rank_id;
 }
 
@@ -1342,6 +1347,10 @@ void Debugger::SendWatchpoints(const std::list<WatchpointHit> &points) {
 }
 
 bool Debugger::DumpTensorToFile(const std::string &filepath, const std::string &tensor_name, size_t slot) const {
+  if (debug_services_ == nullptr) {
+    MS_LOG(INFO) << "The debug_services_ is nullptr.";
+    return false;
+  }
   return debug_services_.get()->DumpTensorToFile(filepath, tensor_name, slot);
 }
 
@@ -1562,7 +1571,7 @@ void Debugger::LoadSingleParameterMindRT(const AnfNodePtr &node) {
   TypeId device_type;
   ShapeVector int_shapes;
   auto device_addr = GetParameterInfo(node, NOT_NULL(&int_shapes), NOT_NULL(&type), NOT_NULL(&device_type));
-  if (device_addr == nullptr) {
+  if (device_addr == nullptr || device_addr->GetPtr() == nullptr) {
     MS_LOG(DEBUG) << "Skip node: " << node_name << ". Parameter data is not available for mindRT.";
     return;
   }
@@ -1755,7 +1764,7 @@ void Debugger::ClearCurrentData() {
     if (debug_services_) {
       debug_services_->EmptyCurrentTensor();
     } else {
-      MS_LOG(ERROR) << "debug_services_ is nullptr";
+      MS_LOG(WARNING) << "debug_services_ is nullptr";
     }
   }
 }
@@ -1767,7 +1776,6 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
   return false;
 }
 
-#ifdef ENABLE_D
 /*
  * Feature group: Dump.
  * Target device group: Ascend.
@@ -1805,6 +1813,5 @@ void Debugger::WaitForWriteFileFinished() {
     recheck_cnt++;
   }
 }
-#endif
 
 }  // namespace mindspore

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,13 +17,14 @@ Testing Normalize op in DE
 """
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import diff_mse, visualize_image
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
+MNIST_DATA_DIR = "../data/dataset/testMnistData"
 
 GENERATE_GOLDEN = False
 
@@ -92,7 +93,7 @@ def test_normalizepad_op_chw(plot=False):
         vision.Decode(True),
         vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     normalizepad_op = vision.NormalizePad(mean, std, is_hwc=False)
 
     #  First dataset
@@ -104,7 +105,7 @@ def test_normalizepad_op_chw(plot=False):
         vision.Decode(True),
         vision.ToTensor()
     ]
-    transform2 = mindspore.dataset.transforms.transforms.Compose(transforms2)
+    transform2 = mindspore.dataset.transforms.Compose(transforms2)
 
     #  Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -139,7 +140,7 @@ def test_normalizepad_op_comp_chw():
         vision.Decode(True),
         vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
     normalizepad_op = vision.NormalizePad(mean, std, is_hwc=False)
 
     #  First dataset
@@ -165,7 +166,9 @@ def test_normalizepad_op_comp_chw():
 
 def test_decode_normalizepad_op():
     """
-    Test Decode op followed by NormalizePad op
+    Feature: NormalizePad op
+    Description: Test Decode op followed by NormalizePad op
+    Expectation: Passes the md5 check test
     """
     logger.info("Test [Decode, Normalize] in one Map")
 
@@ -186,10 +189,66 @@ def test_decode_normalizepad_op():
         num_iter += 1
 
 
+def test_multi_channel_normalizepad_chw():
+    """
+    Feature: NormalizePad op
+    Description: Test NormalizePad Op with multi-channel CHW input
+    Expectation: Test succeeds.
+    """
+    mean = [0.475, 0.45, 0.392, 0.5]
+    std = [0.275, 0.267, 0.278, 0.3]
+    image = np.random.randn(4, 1024, 856).astype(np.uint8)
+    op = vision.NormalizePad(mean, std, is_hwc=False)
+    op(image)
+
+
+def test_multi_channel_normalizepad_hwc():
+    """
+    Feature: NormalizePad op
+    Description: Test NormalizePad Op with multi-channel HWC input
+    Expectation: Test succeeds.
+    """
+    mean = [0.475, 0.45, 0.392, 0.5]
+    std = [0.275, 0.267, 0.278, 0.3]
+    image = np.random.randn(1024, 856, 4).astype(np.uint8)
+    op = vision.NormalizePad(mean, std, is_hwc=True)
+    op(image)
+
+
+def test_normalizepad_op_1channel(plot=False):
+    """
+    Feature: NormalizePad op
+    Description: Test NormalizePad Op with single channel input
+    Expectation: Test succeeds. MSE difference is negligible.
+    """
+    logger.info("Test NormalizePad Single Channel with HWC")
+    mean = [121.0]
+    std = [70.0]
+    normalizepad_op = vision.NormalizePad(mean, std, is_hwc=True)
+
+    #  First dataset
+    data2 = ds.MnistDataset(MNIST_DATA_DIR, shuffle=False)
+    data1 = data2.map(operations=normalizepad_op, input_columns=["image"])
+
+    num_iter = 0
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+        image_de_normalized = item1["image"]
+        image_original = item2["image"]
+        image_np_normalized = normalizepad_np(image_original, mean, std)
+        mse = diff_mse(image_de_normalized, image_np_normalized)
+        logger.info("image_{}, mse: {}".format(num_iter + 1, mse))
+        assert mse < 0.01
+        if plot:
+            visualize_image(image_original, image_de_normalized, mse, image_np_normalized)
+        num_iter += 1
+    assert num_iter == 10000
+
+
 def test_normalizepad_exception_unequal_size_1():
     """
-    Feature: Normalize op
-    Description: Test Normalize with error input: len(mean) != len(std)
+    Feature: NormalizePad op
+    Description: Test NormalizePad with error input: len(mean) != len(std)
     Expectation: ValueError raised
     """
     logger.info("test_normalizepad_exception_unequal_size_1")
@@ -214,8 +273,8 @@ def test_normalizepad_exception_unequal_size_1():
 
 def test_normalizepad_exception_unequal_size_2():
     """
-    Feature: Normalize op
-    Description: Test Normalize with error input: len(mean) != len(std)
+    Feature: NormalizePad op
+    Description: Test NormalizePad with error input: len(mean) != len(std)
     Expectation: ValueError raised
     """
     logger.info("test_normalizepad_exception_unequal_size_2")
@@ -240,8 +299,8 @@ def test_normalizepad_exception_unequal_size_2():
 
 def test_normalizepad_exception_invalid_range():
     """
-    Feature: Normalize op
-    Description: Test Normalize with error input: value is not in range [0,1]
+    Feature: NormalizePad op
+    Description: Test NormalizePad with error input: value is not in range [0,1]
     Expectation: ValueError raised
     """
     logger.info("test_normalizepad_exception_invalid_range")
@@ -257,6 +316,9 @@ if __name__ == "__main__":
     test_normalizepad_op_chw(plot=True)
     test_normalizepad_op_comp_chw()
     test_decode_normalizepad_op()
+    test_multi_channel_normalizepad_chw()
+    test_multi_channel_normalizepad_hwc()
     test_normalizepad_exception_unequal_size_1()
     test_normalizepad_exception_unequal_size_2()
     test_normalizepad_exception_invalid_range()
+    test_normalizepad_op_1channel()

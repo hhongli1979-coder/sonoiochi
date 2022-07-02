@@ -1,12 +1,9 @@
 mindspore.ops.cdist
 ===================
 
-.. py:function:: mindspore.ops.cdist(x, y, p)
+.. py:function:: mindspore.ops.cdist(x, y, p=2.0)
 
     计算两个tensor的p-范数距离。
-
-    .. note::
-        结合ReverseV2算子可以得到一个反对角线为1的Tensor，但是目前ReverseV2算子只支持Ascend和GPU平台。
 
     **参数：**
 
@@ -25,4 +22,4 @@ mindspore.ops.cdist
     - **TypeError** - `p` 不是float32。
     - **ValueError** - `p` 是负数。
     - **ValueError** - `input_x` 与 `input_y` 维度不同。
-    - **ValueError** - `input_x` 与 `input_y` 不是2，，也不是3。
+    - **ValueError** - `input_x` 与 `input_y` 的维度不是2，也不是3。

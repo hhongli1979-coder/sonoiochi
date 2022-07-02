@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_AFFINE_INT8_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_AFFINE_INT8_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_AFFINE_INT8_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_AFFINE_INT8_CODER_H_
 
 #include <vector>
 #include <string>
@@ -27,7 +27,7 @@ namespace mindspore::lite::micro::nnacl {
 class AffineInt8Coder final : public OperatorCoder {
  public:
   AffineInt8Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                  const Model::Node *node, size_t node_index, Target target)
+                  const LiteGraph::Node *node, size_t node_index, Target target)
       : OperatorCoder(in_tensors, out_tensors, node, node_index, target) {}
 
   ~AffineInt8Coder() override {
@@ -60,7 +60,7 @@ class AffineInt8Coder final : public OperatorCoder {
   lite::Tensor *splice_output_{nullptr};
   int8_t *previous_output_{nullptr};
   std::vector<void *> allocated_;
-  lite::Model::Node *matmul_node_{nullptr};
+  lite::LiteGraph::Node *matmul_node_{nullptr};
 
   std::unique_ptr<OperatorCoder> full_matmul_coder_{nullptr};
   std::unique_ptr<OperatorCoder> increment_matmul_coder_{nullptr};
@@ -69,4 +69,4 @@ class AffineInt8Coder final : public OperatorCoder {
   int matmul_row_{0};
 };
 }  // namespace mindspore::lite::micro::nnacl
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_AFFINE_INT8_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_AFFINE_INT8_CODER_H_

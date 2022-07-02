@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast, Im2Col, NewIm2Col,
                         LoadIm2Col, UpdateThorGradient, Cholesky, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
-from ._ms_hybrid import (ms_hybrid)
+from ._ms_kernel import (ms_kernel, ms_hybrid)
 from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unstack,
                         Diag, DiagPart, DType, ExpandDims, Eye,
                         Fill, Ones, Zeros, GatherNd, GatherV2, Gather, SparseGatherV2, InvertPermutation,
@@ -38,16 +38,16 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         SameTypeShape, ScatterAdd, ScatterSub, ScatterMul, ScatterDiv, ScatterMax, ScatterMin,
                         ScatterUpdate, ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select,
                         Shape, DynamicShape, TensorShape, Size, Slice, Split, SplitV, TransShape, ParallelConcat,
-                        Padding, UniqueWithPad, ScatterNdMax, ScatterNdMin,
-                        ScatterNdAdd, ScatterNdSub, ScatterNdMul, ScatterNdDiv, ScatterNonAliasingAdd, ReverseV2, Rint,
+                        Padding, UniqueWithPad, ScatterNdMin, ScatterNdMax,
+                        ScatterNdAdd, ScatterNdSub, ScatterNdDiv, ScatterNonAliasingAdd, ReverseV2, Rint,
                         Squeeze, StridedSlice, Tile, EditDistance, Sort, Transpose, TupleToArray,
                         UnsortedSegmentMin, UnsortedSegmentMax,
                         UnsortedSegmentProd, UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch,
-                        BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
+                        BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, ReverseSequence,
                         EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedFill, MaskedSelect, SearchSorted,
                         TensorScatterUpdate, TensorScatterMax, TensorScatterMin, TensorScatterAdd, TensorScatterSub,
-                        TensorScatterMul, TensorScatterDiv,
-                        ScatterElements, ScatterAddWithAxis, ExtractVolumePatches, LowerBound, UpperBound, Cummax)
+                        TensorScatterMul, TensorScatterDiv, ExtractVolumePatches, LowerBound,
+                        UpperBound, Cummax)
 from .comm_ops import (AllGather, AllReduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap, ReduceScatter,
                        Broadcast,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
@@ -63,19 +63,19 @@ from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerA
                         FusedAdaFactorWithGlobalNorm)
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
                        BitwiseAnd, BitwiseOr, Ger,
-                       BitwiseXor, Inv, Invert, ApproximateEqual, InplaceAdd, InplaceSub,
+                       BitwiseXor, Inv, Invert, ApproximateEqual, InplaceAdd, InplaceSub, InplaceUpdate,
                        ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd, Cdist, ReduceAny,
                        Cos, Cross, Div, DivNoNan, Equal, EqualCount, Exp, Expm1, Erf, Erfc, Floor, FloorDiv, FloorMod,
                        Ceil, Acosh, Greater, GreaterEqual, Lerp, Less, LessEqual, Log, Log1p, LogicalAnd, Mod,
                        LogicalNot, LogicalOr, LogicalXor, LpNorm, MatMul, Maximum, MulNoNan,
                        MatrixDeterminant, LogMatrixDeterminant, Minimum, Mul, Neg, NMSWithMask, NotEqual,
-                       NPUAllocFloatStatus, NPUClearFloatStatus, LinSpace, Einsum,
+                       NPUAllocFloatStatus, NPUClearFloatStatus, LinSpace, Einsum, Renorm,
                        NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
                        Reciprocal, CumSum, HistogramFixedWidth, SquaredDifference, Xdivy, Xlogy,
                        Sin, Sqrt, Rsqrt, BesselI0, BesselI1, BesselI0e, BesselI1e, TruncateDiv, TruncateMod, Addcdiv,
                        Addcmul, Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps,
                        Tan, MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, IsClose, LuSolve,
-                       CholeskyInverse, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1)
+                       CholeskyInverse)
 from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
                      ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
                      DepthwiseConv2dNative,
@@ -98,13 +98,13 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      ApplyAdaMax, ApplyAdadelta, ApplyAdagrad, ApplyAdagradV2, ApplyAdagradDA,
                      ApplyAddSign, ApplyPowerSign, ApplyGradientDescent, ApplyProximalGradientDescent,
                      ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink,
-                     ApplyAdamWithAmsgrad, GridSampler3D)
-from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
+                     ApplyAdamWithAmsgrad)
+from .other_ops import (Assign, IOU, BartlettWindow, BlackmanWindow, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, PopulationCount, UpdateState, Load,
                         CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
                         PushMetrics, StartFLJob, UpdateModel, GetModel, PyFunc, ExchangeKeys, GetKeys,
                         _DynamicLossScale)
-from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, UniformInt, UniformReal,
+from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, RandomGamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
                          LogUniformCandidateSampler)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
@@ -131,7 +131,6 @@ __all__ = [
     'HSVToRGB',
     'CeLU',
     'Ger',
-    'GridSampler3D',
     'Unique',
     'ReverseSequence',
     'Sort',
@@ -203,6 +202,7 @@ __all__ = [
     'FusedWeightScaleApplyMomentum',
     'ExpandDims',
     'Einsum',
+    'Renorm',
     'Cast',
     'IsSubClass',
     'IsInstance',
@@ -274,6 +274,7 @@ __all__ = [
     'StandardNormal',
     'Multinomial',
     'Gamma',
+    'RandomGamma',
     'Poisson',
     'UniformInt',
     'UniformReal',
@@ -328,6 +329,8 @@ __all__ = [
     'SameTypeShape',
     'CheckBprop',
     'CheckValid',
+    'BartlettWindow',
+    'BlackmanWindow',
     'BoundingBoxEncode',
     'BoundingBoxDecode',
     'L2Normalize',
@@ -341,9 +344,8 @@ __all__ = [
     'ScatterNdAdd',
     'ScatterNdSub',
     'ScatterNdDiv',
-    'ScatterNdMul',
-    'ScatterNdMax',
     'ScatterNdMin',
+    'ScatterNdMax',
     'ScatterNonAliasingAdd',
     'ReverseV2',
     'Rint',
@@ -463,8 +465,6 @@ __all__ = [
     "BesselI1",
     "BesselI0e",
     "BesselI1e",
-    "BesselJ0",
-    "BesselJ1",
     "Atan",
     "Atanh",
     "Tan",
@@ -503,8 +503,6 @@ __all__ = [
     "TensorScatterSub",
     "TensorScatterMul",
     "TensorScatterDiv",
-    "ScatterElements",
-    "ScatterAddWithAxis",
     "SoftShrink",
     "FFT3D",
     "IFFT3D",
@@ -596,6 +594,7 @@ __sponge__ = [
 ]
 
 __custom__ = [
+    "ms_kernel",
     "ms_hybrid",
 ]
 

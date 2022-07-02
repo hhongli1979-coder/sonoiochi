@@ -15,6 +15,7 @@
 
 """Inner operators."""
 from types import FunctionType, MethodType
+from collections.abc import Iterable
 import numpy as np
 
 from mindspore.common import Tensor
@@ -273,6 +274,62 @@ class Quant(PrimitiveWithInfer):
         validator.check_subclass("input_x", x_type, mstype.tensor, self.name)
         validator.check_type_name("input_x", x_type, [mstype.float16, mstype.float32], self.name)
         return mstype.int8
+
+
+class Lamb(PrimitiveWithInfer):
+    r"""
+    LAMB optimizer algorithm.
+
+    The Lamb optimizer is proposed in `Large Batch Optimization for Deep Learning: Training BERT in 76 minutes
+    <https://arxiv.org/abs/1904.00962>`_.
+
+    Inputs:
+        - **var** (Tensor) - Weights to be updated. The shape is :math:`(N, *)` where :math:`*` means,
+          any number of additional dimensions. The data type can be float16 or float32.
+        - **m** (Tensor) - The 1st moment vector in the updating formula,
+          the shape and data type value should be the same as `var`.
+        - **v** (Tensor) - the 2nd moment vector in the updating formula,
+          the shape and data type value should be the same as `var`. Mean square gradients with the same type as `var`.
+        - **lr** (float) - :math:`l` in the updating formula. The paper suggested value is :math:`10^{-8}`,
+          the data type value should be the same as `var`.
+        - **beta1** (float) - The exponential decay rate for the 1st moment estimations,
+          the data type value should be the same as `var`. The paper suggested value is :math:`0.9`
+        - **beta2** (float) - The exponential decay rate for the 2nd moment estimations,
+          the data type value should be the same as `var`. The paper suggested value is :math:`0.999`
+        - **epsilon** (float) - Term added to the denominator to improve numerical stability.
+        - **decay** (float) - The weight decay value, must be a scalar tensor with float data type.
+          Default: 0.0.
+        - **global_step** (Tensor) - Tensor to record current global step.
+        - **gradient** (Tensor) - Gradient, has the same shape and data type as `var`.
+    Outputs:
+        Tensor, the updated parameters.
+        - **var** (Tensor) - The same shape and data type as `var`.
+
+    Supported Platforms:
+        ``GPU`` ``Ascend``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Lamb."""
+        self.add_prim_attr('side_effect_mem', True)
+
+    def infer_shape(self, var_shape, m_shape, v_shape, lr_shape, beta1_shape, beta2_shape,
+                    epsilon_shape, decay_shape, global_step_shape, gradient_shape):
+        validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "gradient_shape", gradient_shape, Rel.EQ, self.name)
+        return var_shape
+
+    def infer_dtype(self, var_dtype, m_dtype, v_dtype, lr_dtype, beta1_dtype, beta2_dtype,
+                    epsilon_dtype, decay_dtype, global_step_dtype, gradient_dtype):
+        args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": gradient_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
+
+        args = {"lr": lr_dtype, "decay": decay_dtype, "beta1": beta1_dtype, "beta2": beta2_dtype,
+                "epsilon": epsilon_dtype}
+        validator.check_scalar_or_tensor_types_same(args, [mstype.float32], self.name, True)
+        return var_dtype
 
 
 class Dequant(PrimitiveWithInfer):
@@ -662,8 +719,8 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
+          >>> import mindspore as ms
           >>> import mindspore.nn as nn
-          >>> from mindspore import set_context, GRAPH_MODE
           >>> from mindspore.ops.operations import _inner_ops as inner
           >>> from mindspore.ops import operations as P
           >>> class TestDynamicShapeReshapeNet(nn.Cell):
@@ -677,7 +734,7 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         reshaped_input = self.reshape(input, new_shape)
           >>>
-          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicShapeReshapeNet()
@@ -710,10 +767,10 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
+          >>> import mindspore as ms
           >>> import mindspore.nn as nn
           >>> from mindspore.ops.operations import _inner_ops as inner
           >>> from mindspore.ops import operations as P
-          >>> from mindspore import set_context, GRAPH_MODE
           >>> class AssertDynamicShapeNet(nn.Cell):
           >>>     def __init__(self):
           >>>         super(AssertDynamicShapeNet, self).__init__()
@@ -724,7 +781,7 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         self.error_on_dynamic_shape_input(dynamic_shape_input)
           >>>
-          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0])
           >>> net = TestDynamicShapeReshapeNet()
           >>> output = net(input, new_shape)
@@ -1286,14 +1343,9 @@ class Roll(Primitive):
     Raises:
         TypeError: If `shift` is not an int, a tuple or a list.
         TypeError: If `axis` is not an int, a tuple or a list.
-        TypeError: If element of `shift` is not an int.
-        TypeError: If element of `axis` is not an int.
-        ValueError: If axis is not equal to 0.
-        ValueError: If shape of `shift` is not equal to 1.
-        ValueError: If shape of `axis` is not equal to 1.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> from mindspore.ops.operations import _inner_ops as inner
@@ -1313,14 +1365,16 @@ class Roll(Primitive):
     @prim_attr_register
     def __init__(self, shift, axis):
         """Initialize Roll"""
-        validator.check_value_type("shift", shift, [int, tuple, list], self.name)
-        validator.check_value_type("axis", axis, [int, tuple, list], self.name)
-        if isinstance(shift, (tuple, list)) and isinstance(axis, (tuple, list)):
-            validator.check_equal_int(len(shift), 1, "shift size", self.name)
-            validator.check_equal_int(len(axis), 1, "shift size", self.name)
-            validator.check_equal_int(axis[0], 0, "axis", self.name)
-        elif isinstance(shift, int) and isinstance(axis, int):
-            validator.check_equal_int(axis, 0, "axis", self.name)
+        if context.get_context("device_target") == "GPU":
+            validator.check_value_type("shift", shift, [int, tuple, list], self.name)
+            validator.check_value_type("axis", axis, [int, tuple, list], self.name)
+        else:
+            if isinstance(shift, (tuple, list)) and isinstance(axis, (tuple, list)):
+                validator.check_equal_int(len(shift), 1, "shift size", self.name)
+                validator.check_equal_int(len(axis), 1, "shift size", self.name)
+                validator.check_equal_int(axis[0], 0, "axis", self.name)
+            elif isinstance(shift, int) and isinstance(axis, int):
+                validator.check_equal_int(axis, 0, "axis", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
@@ -1514,131 +1568,18 @@ class DynamicBroadcastTo(Primitive):
 
 class Cummin(Primitive):
     r"""
-    Computation of the cumulative minimum of elements of 'input' in the dimension dim,
-    and the index location of each maximum value found in the dimension 'dim'.
+    Returns the cumulative minimum of elements and the index.
 
-    It returns the cumulative minimum of elements and the index.
-
-    .. math::
-        \begin{array}{ll} \\
-            y{i} = min(x{1}, x{2}, ... , x{i})
-        \end{array}
-
-    Args:
-        - **axis** (int) - The dimension to do the operation, The axis is in the range from -len(`input_x`.shape)
-          to len(`input_x`.shape) - 1. When it's in the range from 0 to len(`input_x`.shape) - 1, it means starting
-          from the first dimension and counting forwards, When it's less than 0, it means we're counting backwards
-          from the last dimension. For example, -1 means the last dimension.
-    Inputs:
-        - **input_x** (Tensor) - The input tensor, rank of `input_x` > 0.
-
-    Outputs:
-        - **output** (Tensor) - The output tensor of the cumulative minimum of elements.
-        - **indices** (Tensor) - The result tensor of the index of each minimum value been found.
-
-    Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If 'axis' is not an int.
-        ValueError:If 'axis' is out the range from -len(`input_x`.shape) to len(`input_x`.shape) - 1
+    Refer to :func:`mindspore.ops.cummin` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> from mindspore import Tensor, ops
-        >>> import mindspore
-        >>> a = Tensor([-0.2284, -0.6628,  0.0975,  0.2680, -1.3298, -0.4220], mindspore.float32)
-        >>> output = ops.cummin(a, axis=0)
-        >>> print(output[0])
-        [-0.2284 -0.6628 -0.6628 -0.6628 -1.3298 -1.3298]
-        >>> print(output[1])
-        [0 1 1 1 4 4]
     """
 
     @prim_attr_register
     def __init__(self, axis):
         """Initialize Cummin"""
         validator.check_value_type('axis', axis, [int], self.name)
-
-
-class ClipGradNorm(PrimitiveWithInfer):
-    r"""
-    Clips gradient tensor to a maximum :math:`L_2`-norm.
-
-    First, the input gradient tensor will be scaled as:
-
-    .. math::
-        \text{output}(x) = x * \frac{1}{\text{scaling_factor}},
-
-    Then, the output gradient tensor remains the same if the :math:`L_2`-norm of the input gradient tensor
-    is not greater than the argument clip_norm. Otherwise the input gradient tensor will be normalized as:
-
-    .. math::
-        \text{output}(x) = \frac{x * \text{clip_norm}}{L_2(x)},
-
-    where :math:`L_2(x)` is the :math:`L_2`-norm of :math:`x`.
-
-    Args:
-        axis (Union[None, int, tuple(int)]): Computes the L2-norm along the specific dimension.
-            Default: None, all dimensions to calculate.
-
-    Inputs:
-        - **x** (Tensor) - The gradient tensor of shape N-D. The type must be float32 or float16.
-        - **clip_norm** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`. The type keeps same with 'x'
-        - **scaling_factor** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`, whose type is float32.
-
-    Outputs:
-        Tensor, clipped gradient tensor with the same shape as the `x`, whose type is float32.
-
-    Raises:
-        TypeError: If `axis` is not one of None, int, and tuple(int).
-        TypeError: If dtype of `x` is neither float16 nor float32.
-        TypeError: If shape of 'clip_norm' is neither '()' nor '(1)'.
-        TypeError: If shape of 'scaling_factor' is neither '()' nor '(1)'.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> clip_grad_norm = ops.ClipGradNorm()
-        >>> x = Tensor(np.random.randint(0, 10, [4, 16]), mindspore.float32)
-        >>> clip_norm = Tensor(np.array([100]).astype(np.float32))
-        >>> scaling_factor = Tensor(np.array([2]).astype(np.float32))
-        >>> output = clip_grad_norm(x, clip_norm, scaling_factor)
-        >>> print(output.shape)
-        (4, 16)
-    """
-
-    @prim_attr_register
-    def __init__(self, axis=None):
-        """Initialize ClipGradNorm"""
-        if axis is None:
-            axis = ()
-        axis = (axis,) if isinstance(axis, int) else axis
-        validator.check_value_type('axis', axis, [tuple], self.name)
-        if axis:
-            raise TypeError(f"For '{self.name}', the length of 'axis' only supports 0 now, but got {len(axis)}, "
-                            f"It will be supported later!")
-        self.add_prim_attr('axis', axis)
-        self.init_attrs['axis'] = axis
-        self.axis = axis
-
-    def infer_shape(self, x_shape, clip_norm_shape, scaling_factor_shape):
-        x_dim = len(x_shape)
-        for _, value in enumerate(self.axis):
-            validator.check_int_range(value, -x_dim, x_dim, Rel.INC_LEFT, 'axis value', self.name)
-        clip_norm_dim = len(clip_norm_shape)
-        validator.check_int_range(clip_norm_dim, 0, 1, Rel.INC_BOTH, 'clip norm dim', self.name)
-        scaling_factor_dim = len(scaling_factor_shape)
-        validator.check_int_range(scaling_factor_dim, 0, 1, Rel.INC_BOTH, 'scaling factor dim', self.name)
-        return x_shape
-
-    def infer_dtype(self, x_type, clip_norm_type, scaling_factor_type):
-        validator.check_tensor_dtype_valid("x_type", x_type, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid("clip_norm_type", clip_norm_type,
-                                           [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid("scaling_factor_type", scaling_factor_type, [mstype.float32], self.name)
-        return mstype.float32
 
 
 class DynamicResizeNearestNeighbor(Primitive):
@@ -1719,7 +1660,6 @@ class PsROIPooling(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, pooled_height, pooled_width, num_rois, spatial_scale, out_dim, group_size):
-
         """Initialize PsROIPooling"""
         validator.check_value_type("pooled_height", pooled_height, [int], self.name)
         validator.check_value_type("pooled_width", pooled_width, [int], self.name)
@@ -1804,12 +1744,11 @@ class CellBackwardHook(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore
+        >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> from mindspore import set_context, PYNATIVE_MODE
         >>> from mindspore.ops import GradOperation
         >>> from mindspore.ops.operations import _inner_ops as inner
-        >>> set_context(mode=PYNATIVE_MODE)
+        >>> ms.set_context(mode=ms.PYNATIVE_MODE)
         >>> def hook_fn(grad):
         ...     print(grad)
         ...
@@ -1950,6 +1889,9 @@ class FlattenConcat(Primitive):
     """
     Flatten input tensors and concatenate them into several chunk tensors grouped by data types.
 
+    Args:
+        fusion_size (int): Maximum memory chunk size in bytes, 0 for unlimited. Default: 0.
+
     Inputs:
         - **tensors** (tuple[Tensor], list[Tensor]) - The input Tensors to be flattened and concatenated.
 
@@ -1974,5 +1916,164 @@ class FlattenConcat(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, fusion_size=0):
         """Initialize FlattenConcat"""
+        validator.check_non_negative_int(fusion_size, 'fusion_size', self.name)
+        self.fusion_size = fusion_size
+        self.add_prim_attr('fusion_size', fusion_size)
+
+
+class KMeansCentroids(PrimitiveWithInfer):
+    """
+    Calculate the segment_sum, segment_count, kmean_total_sum that are clustering results
+
+    Args:
+        use_actual_distance (bool): A bool value to decide whether do complete calculation of distance.
+
+    Inputs:
+        - **x** (Tensor(float32)) - Input data used for clustering
+        - **y** (Tensor(float32)) - Initial centroids of clutering
+        - **sum_square_y** (Tensor(float32)) - The result of preprocessing such as square, reduce and transpose of y
+        - **sum_square_x** (Tensor(float32)) - The result of preprocessing such as square and reduce of x
+
+    Outputs:
+        - **segment_sum** (Tensor(float32)) - Clustering result w.r.t. each centroid
+        - **segment_count** (Tensor(float32)) - Clustering count w.r.t. each centroid
+        - **kmean_total_sum** (Tensor(float32)) - The sum of the distances from all vectors to ther nearest centroid
+
+    Supported Platforms:
+        ''Ascend''
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> import mindspore.common.dtype as mstype
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
+
+        >>> class Net(nn.Cell):
+        >>>    def __init__(self):
+        >>>        super(Net, self).__init__()
+        >>>        self.reduce_sum = P.ReduceSUm(keep_dims=True)
+        >>>        self.square = P.Square()
+        >>>        self.transpose = P.Transpose()
+        >>>        self.k_means_centroids = P.KMeansCentroids(True)
+
+        >>>    def construct(self, x, y):
+        >>>        p1 = self.reduce_sum(self.square(x), -1)
+        >>>        p2 = self.transpose(self.reduce_sum(self.square(y), -1), (1, 0))
+        >>>        return self.k_means_centroids(x, y, p2, p1)
+
+        >>> def test_net():
+        >>>    data_type = np.float32
+        >>>    x = Tensor(np.random.uniform(-10, 10, (65536, 128)).astype(data_type))
+        >>>    y = P.Ones()((1048576, 128), mstype.float32)
+        >>>    net = Net()
+        >>>    local_sum, local_count, local_avg_distance = net(x, y)
+    """
+
+    @prim_attr_register
+    def __init__(self, use_actual_distance):
+        validator.check_value_type('use_actual_distance', use_actual_distance, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'y', 'sum_square_y', 'sum_square_x'],
+                                outputs=['segment_sum', 'segment_count', 'kmean_total_sum'])
+
+    def infer_shape(self, x_shape, y_shape, sum_square_y_shape, sum_square_x_shape):
+        """infer shape of primitive"""
+        expected_shape_size = 2
+        validator.check_int(len(x_shape), expected_shape_size, Rel.EQ, "dims of x", self.name)
+        validator.check_int(len(y_shape), expected_shape_size, Rel.EQ, "dims of y", self.name)
+        validator.check_int(len(sum_square_y_shape), expected_shape_size, Rel.EQ, "dims of sum_square_y", self.name)
+        validator.check_int(len(sum_square_x_shape), expected_shape_size, Rel.EQ, "dims of sum_square_x", self.name)
+
+        validator.check_int(x_shape[1], y_shape[1], Rel.EQ,
+                            "the second dim of x and the second dim of y", self.name)
+        validator.check_int(y_shape[0], sum_square_y_shape[1], Rel.EQ,
+                            "the first dim of y and the second dim of sum_square_y", self.name)
+        validator.check_int(x_shape[0], sum_square_x_shape[0], Rel.EQ,
+                            "the first dim of x and the first dim of sum_square_x", self.name)
+        validator.check_int(sum_square_y_shape[0], sum_square_x_shape[1], Rel.EQ,
+                            "the first dim of sum_square_y and the first dim of sum_square_x",
+                            self.name)
+        validator.check_int(sum_square_y_shape[0], 1, Rel.EQ,
+                            "the first dim of sum_square_y", self.name)
+
+        k = y_shape[0]
+        em_size = x_shape[1]
+        return (k, em_size), (k, 1), (1)
+
+
+class ClipByNorm(PrimitiveWithInfer):
+    r"""
+    Clips tensor values to a maximum :math:`L_2`-norm.
+
+    Note:
+        The output tensor of this operator remains the same with input tensor if the :math:`L_2`-norm of the input
+        tensor is not greater than the argument `clip_norm`. Otherwise the output tensor will be normalized as:
+
+        .. math::
+            \text{output}(X) = \frac{\text{clip_norm} * X}{L_2(X)},
+
+        where :math:`L_2(X)` is the :math:`L_2`-norm of :math:`X`.
+
+    Args:
+        axis (Union[None, int, tuple(int), list(int)]): Compute the `L_2`-norm along the specific dimension.
+                                                       Default: None, all dimensions to calculate.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape N-D. The type must be float16 or float32.
+        - **clip_norm** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`.
+          Or a Tensor which shape can be broadcast to the shape of `x`. The type must be float16 or float32.
+
+    Outputs:
+        Tensor, clipped Tensor with the same shape as the `x`, whose type is float32.
+
+    Raises:
+        TypeError: If `axis` is not one of None, int, tuple(int) and list(int).
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `clip_norm` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations import _inner_ops as inner
+        >>> clip_by_norm = inner.ClipByNorm()
+        >>> x = Tensor(np.random.randint(0, 10, [4, 16]), mindspore.float32)
+        >>> clip_norm = Tensor(np.array([100]).astype(np.float32))
+        >>> output = clip_by_norm(x, clip_norm)
+        >>> print(output.shape)
+        (4, 16)
+    """
+
+    @prim_attr_register
+    def __init__(self, axis=None):
+        """Initialize ClipByNorm"""
+        self.axis = () if axis is None else axis
+        validator.check_value_type('axis', self.axis, [int, tuple, list], self.name)
+        axis_check = self.axis if isinstance(self.axis, Iterable) else (self.axis,)
+        for i, value in enumerate(axis_check):
+            validator.check_value_type('axis[%d]' % i, value, [int], self.name)
+        self.init_attrs['axis'] = self.axis
+        self.add_prim_attr('axis', self.axis)
+        self.init_prim_io_names(inputs=['x', 'clip_norm'], outputs=['output'])
+
+    def infer_shape(self, x_shape, clip_norm_shape):
+        """Infer shape for ClipByNorm"""
+        x_dim = len(x_shape)
+        axis = self.axis if isinstance(self.axis, Iterable) else (self.axis,)
+        for _, value in enumerate(axis):
+            validator.check_int_range(value, -x_dim, x_dim, Rel.INC_LEFT, 'axis', self.name)
+        return x_shape
+
+    def infer_dtype(self, x_type, clip_norm_type):
+        """Infer data type for ClipByNorm"""
+        validator.check_tensor_dtype_valid("x_type", x_type, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("clip_norm_type", clip_norm_type,
+                                           [mstype.float16, mstype.float32], self.name)
+        return mstype.float32

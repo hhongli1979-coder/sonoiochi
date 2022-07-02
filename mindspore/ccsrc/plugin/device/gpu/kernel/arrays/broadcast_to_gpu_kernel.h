@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t SHAPE_SIZE = 4;
+constexpr size_t SHAPE_SIZE = 8;
 template <typename T>
 class BroadcastToGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
@@ -40,16 +40,21 @@ class BroadcastToGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     T *input_addr = GetDeviceAddress<T>(inputs, 0);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
 
-    BroadcastTo(input_shape_[0], input_shape_[1], input_shape_[2], input_shape_[3], output_shape_[0], output_shape_[1],
-                output_shape_[2], output_shape_[3], input_addr, output_addr,
-                reinterpret_cast<cudaStream_t>(stream_ptr));
+    BroadcastTo(input_shape_[0], input_shape_[1], input_shape_[2], input_shape_[3], input_shape_[4], input_shape_[5],
+                input_shape_[6], input_shape_[7], output_shape_[0], output_shape_[1], output_shape_[2],
+                output_shape_[3], output_shape_[4], output_shape_[5], output_shape_[6], output_shape_[7], input_addr,
+                output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
     kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    auto input_shapes = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
-    auto output_shapes = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
+    auto input_shapes = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    auto output_shapes = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
     kernel_node_ = kernel_node;
+    if (AnfAlgo::IsShapesDynamic({input_shapes, output_shapes})) {
+      return true;
+    }
+
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shapes, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shapes, kernel_name_, "output");
     if (is_null_input_) {
@@ -71,11 +76,11 @@ class BroadcastToGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     size_t offset = output_shapes.size() - input_shapes.size();
     for (size_t i = 0; i < input_shapes.size(); i++) {
-      input_shape_[i + offset] = input_shapes[i];
+      input_shape_[i + offset] = LongToSizeClipNeg(input_shapes[i]);
     }
 
     for (size_t j = 0; j < output_shapes.size(); j++) {
-      output_shape_[j] = output_shapes[j];
+      output_shape_[j] = LongToSizeClipNeg(output_shapes[j]);
     }
 
     InitSizeLists();
@@ -93,13 +98,15 @@ class BroadcastToGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
  protected:
   void InitSizeLists() override {
-    input_size_list_.push_back(input_shape_[0] * input_shape_[1] * input_shape_[2] * input_shape_[3] * sizeof(T));
-    output_size_list_.push_back(output_shape_[0] * output_shape_[1] * output_shape_[2] * output_shape_[3] * sizeof(T));
+    input_size_list_.push_back(input_shape_[0] * input_shape_[1] * input_shape_[2] * input_shape_[3] * input_shape_[4] *
+                               input_shape_[5] * input_shape_[6] * input_shape_[7] * sizeof(T));
+    output_size_list_.push_back(output_shape_[0] * output_shape_[1] * output_shape_[2] * output_shape_[3] *
+                                output_shape_[4] * output_shape_[5] * output_shape_[6] * output_shape_[7] * sizeof(T));
   }
 
  private:
-  size_t input_shape_[SHAPE_SIZE] = {1, 1, 1, 1};
-  size_t output_shape_[SHAPE_SIZE] = {1, 1, 1, 1};
+  size_t input_shape_[SHAPE_SIZE] = {1, 1, 1, 1, 1, 1, 1, 1};
+  size_t output_shape_[SHAPE_SIZE] = {1, 1, 1, 1, 1, 1, 1, 1};
   bool is_null_input_ = false;
   std::string kernel_name_;
 };

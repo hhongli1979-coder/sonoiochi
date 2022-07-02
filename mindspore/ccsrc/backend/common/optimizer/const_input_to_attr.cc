@@ -40,6 +40,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimReduceMax->name(), {1});
   Register(prim::kPrimReduceMin->name(), {1});
   Register(prim::kPrimReduceSum->name(), {1});
+  Register(prim::kPrimArgminV2->name(), {1});
   Register(prim::kPrimReduceMean->name(), {1});
   Register(prim::kPrimCentralization->name(), {1});
   Register(prim::kPrimGather->name(), {2});
@@ -57,10 +58,15 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimReduceAny->name(), {1});
   Register(prim::kPrimUnsortedSegmentMin->name(), {2});
   Register(prim::kPrimUnsortedSegmentMax->name(), {2});
-  Register(prim::kPrimCSRReduceSum->name(), {1});
+  Register(prim::kPrimCSRReduceSum->name(), {3, 4});
+  Register(prim::kPrimCSRMV->name(), {3});
+  Register(prim::kPrimCSRMM->name(), {3});
+  Register(prim::kPrimCSRMul->name(), {3});
+  Register(prim::kPrimCSRDiv->name(), {3});
   Register(prim::kPrimCSRGather->name(), {3});
   Register(prim::kPrimCSR2COO->name(), {1});
   Register(prim::kPrimCOO2CSR->name(), {1});
+  Register(prim::kPrimInplaceUpdateV2->name(), {1});
   Register(kSparseGatherV2OpName, {2});
   Register(kUnsortedSegmentProdOpName, {2});
   Register(kSimpleMeanGradOpName, {1});
@@ -71,6 +77,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kScatterNdOpName, {2});
   Register(kStridedSliceAssignOpName, {1, 2, 3});
   Register(kStridedSliceOpName, {1, 2, 3});
+  Register(kEyeOpName, {0, 1, 2});
   Register(kStridedSliceGradOpName, {1, 2, 3, 4});
   Register(kTensorCopySlicesOpName, {2, 3, 4});
   Register(kFlattenGradOpName, {1});
@@ -79,8 +86,6 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kErfOpName, {1});
   Register(kSparseApplyAdagradOpName, {2});
   Register(kResizeNearestNeighborGradOpName, {1});
-  Register(kResizeNearestNeighborV2OpName, {1});
-  Register(kResizeNearestNeighborV2GradOpName, {1});
   Register(kApplyRMSPropOpname, {5, 6, 7});
   Register(kResizeBilinearV2OpName, {1});
   Register(kReduceProdOpName, {1});

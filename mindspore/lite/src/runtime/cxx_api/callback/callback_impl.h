@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_CXX_API_CALLBACK_CALLBACK_IMPL_H_
-#define MINDSPORE_LITE_SRC_CXX_API_CALLBACK_CALLBACK_IMPL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_CXX_API_CALLBACK_CALLBACK_IMPL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_CXX_API_CALLBACK_CALLBACK_IMPL_H_
 
 #include "include/train/train_loop_callback.h"
 
@@ -24,12 +24,12 @@ namespace mindspore {
 class CallbackImpl {
  public:
   CallbackImpl() = delete;
-  explicit CallbackImpl(session::TrainLoopCallBack *cb) : internal_call_back_(cb) {}
-  session::TrainLoopCallBack *GetInternalCallback() { return internal_call_back_; }
+  explicit CallbackImpl(lite::TrainLoopCallBack *cb) : internal_call_back_(cb) {}
+  lite::TrainLoopCallBack *GetInternalCallback() { return internal_call_back_; }
 
  protected:
-  session::TrainLoopCallBack *internal_call_back_ = nullptr;
+  lite::TrainLoopCallBack *internal_call_back_ = nullptr;
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_CXX_API_CALLBACK_CALLBACK_IMPL_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_CXX_API_CALLBACK_CALLBACK_IMPL_H_

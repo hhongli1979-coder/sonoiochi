@@ -20,11 +20,12 @@
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/expanders/op_desc_registry.h"
+#include "backend/common/optimizer/const_input_to_attr.h"
 
 namespace mindspore::graphkernel {
 ExpanderPtr WrapExpander(const ExpanderPtr &base, const ExpanderCreatorFuncList &deco_creators) {
   ExpanderPtr result = base;
-  for (auto it = deco_creators.rbegin(); it != deco_creators.rend(); it++) {
+  for (auto it = deco_creators.rbegin(); it != deco_creators.rend(); ++it) {
     result = (*it)(result);
   }
   return result;
@@ -42,6 +43,12 @@ CNodePtr ExpanderDecorator::QuickCloneCNode(const AnfNodePtr &node) const {
   return new_node;
 }
 
+AnfNodePtr InputToAttrDeco::Run(const AnfNodePtr &node) {
+  auto cnode = QuickCloneCNode(node);
+  opt::ConstInputToAttr(cnode, input_idx_);
+  return decorated_->Run(cnode);
+}
+
 AnfNodePtr DefaultExpander::Run(const AnfNodePtr &node) {
   MS_LOG(DEBUG) << "Expanding node: " << node->fullname_with_scope();
   auto cnode = node->cast<CNodePtr>();
@@ -49,9 +56,11 @@ AnfNodePtr DefaultExpander::Run(const AnfNodePtr &node) {
   auto new_fg = ExpandToGraph(cnode);
   auto res = new_fg ? "success" : "failed";
   MS_LOG(DEBUG) << "Expanding node " << res << " : " << node->fullname_with_scope();
-  if (new_fg == nullptr) return nullptr;
+  if (new_fg == nullptr) {
+    return nullptr;
+  }
   AnfNodePtrList inputs = {NewValueNode(new_fg)};
-  inputs.insert(inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
+  (void)inputs.insert(inputs.end(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
   return node->func_graph()->NewCNode(inputs);
 }
 

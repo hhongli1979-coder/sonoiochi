@@ -40,7 +40,8 @@ CollectiveManager::CollectiveManager()
       global_rank_id_(0),
       local_rank_id_(0),
       global_rank_size_(0),
-      global_group_ranks_({}) {}
+      global_group_ranks_({}),
+      device_lib_supported_(true) {}
 
 CollectiveManager::~CollectiveManager() {
   if (!finalized_) {
@@ -141,6 +142,12 @@ bool CollectiveManager::Initialize() {
   device_type_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type_ << "...";
 
+  if (device_type_ == kAscendDevice) {
+    MS_LOG(WARNING) << "The Ascend backend is not supported by CollectiveManager for now. So the collcetive "
+                       "communication lib will be replaced by library on host side.";
+    device_lib_supported_ = false;
+  }
+
   // Step 1: Initialize host side collective communication.
   if (!InitHostCommlib()) {
     MS_LOG(ERROR) << "Failed to initialize host communication library.";
@@ -227,8 +234,8 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   };
   MS_LOG(INFO) << "Begin initialize communication group on the device side.";
 
-  // Timeout limit 180 seconds to wait finish initializing device communication group.
-  const int64_t kTimeToWait = 180;
+  // Timeout limit 600 seconds to wait finish initializing device communication group.
+  const int64_t kTimeToWait = 600;
   // Initialize communication group on the device side in thread with timeout limit.
   ret = ExecuteFuncInThread(init_device_comm_group_func, kTimeToWait);
 
@@ -303,11 +310,11 @@ bool CollectiveManager::InitHostCommlib() {
   device::DeviceContextKey host_key = {"CPU", 0};
   host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_ctx_);
-  if (!host_ctx_->LoadCollectiveCommLib()) {
+  if (!host_ctx_->device_res_manager_->LoadCollectiveCommLib()) {
     MS_LOG(ERROR) << "Failed to load communication library on the host side.";
     return false;
   }
-  host_comm_lib_instance_ = host_ctx_->collective_comm_lib();
+  host_comm_lib_instance_ = host_ctx_->device_res_manager_->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
 
   // For some communication libraries, global_rank_id_', 'global_rank_size_' should be set by caller, e.g., when using
@@ -343,17 +350,21 @@ bool CollectiveManager::InitHostCommlib() {
 }
 
 bool CollectiveManager::InitDeviceCommLib() {
+  // If library on device side is not supported, replace it with host library.
+  if (!device_lib_supported_) {
+    device_type_ = kCPUDevice;
+  }
   device::DeviceContextKey device_key = {device_type_, local_rank_id_};
   device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   MS_EXCEPTION_IF_NULL(device_ctx_);
   // We can initialize device context now because device id(local_rank_id_) is already assigned.
   device_ctx_->Initialize();
 
-  if (!device_ctx_->LoadCollectiveCommLib()) {
+  if (!device_ctx_->device_res_manager_->LoadCollectiveCommLib()) {
     MS_LOG(ERROR) << "Failed to load communication library on the device side.";
     return false;
   }
-  device_comm_lib_instance_ = device_ctx_->collective_comm_lib();
+  device_comm_lib_instance_ = device_ctx_->device_res_manager_->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
 
   MS_LOG(INFO) << "Start initializing communication library on device side...";
@@ -406,9 +417,13 @@ bool CollectiveManager::AssignLocalRank() {
     }
   }
 
-  MsContext::GetInstance()->set_param<uint32_t>(MS_CTX_DEVICE_ID, local_rank_id_);
-  MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_
-               << ". device_id of ms_context is set.";
+  // No need to reset device_id if library on device side is not supported, e.g., ascend.
+  if (device_lib_supported_) {
+    MsContext::GetInstance()->set_param<uint32_t>(MS_CTX_DEVICE_ID, local_rank_id_);
+    MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_
+                 << ". device_id of ms_context is set.";
+  }
+
   return true;
 }
 }  // namespace collective

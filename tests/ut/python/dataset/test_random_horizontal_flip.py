@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,10 +16,12 @@
 Testing the random horizontal flip op in DE
 """
 import numpy as np
-import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms as ops
-import mindspore.dataset.vision.transforms as vision
+import pytest
+
 from mindspore import log as logger
+import mindspore.dataset as ds
+import mindspore.dataset.transforms as ops
+import mindspore.dataset.vision as vision
 from util import save_and_check_md5, visualize_list, visualize_image, diff_mse, \
     config_get_set_seed, config_get_set_num_parallel_workers
 
@@ -42,7 +44,9 @@ def h_flip(image):
 
 def test_random_horizontal_op(plot=False):
     """
-    Test RandomHorizontalFlip op
+    Feature: RandomHorizontalFlip op
+    Description: Test RandomHorizontalFlip with default probability
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_horizontal_op")
 
@@ -81,7 +85,9 @@ def test_random_horizontal_op(plot=False):
 
 def test_random_horizontal_valid_prob_c():
     """
-    Test RandomHorizontalFlip op with C implementation: valid non-default input, expect to pass
+    Feature: RandomHorizontalFlip op
+    Description: Test RandomHorizontalFlip with Cpp implementation using valid non-default input
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_horizontal_valid_prob_c")
     original_seed = config_get_set_seed(0)
@@ -105,7 +111,9 @@ def test_random_horizontal_valid_prob_c():
 
 def test_random_horizontal_valid_prob_py():
     """
-    Test RandomHorizontalFlip op with transforms: valid non-default input, expect to pass
+    Feature: RandomHorizontalFlip op
+    Description: Test RandomHorizontalFlip with Python implementation using valid non-default input
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_horizontal_valid_prob_py")
     original_seed = config_get_set_seed(0)
@@ -132,7 +140,9 @@ def test_random_horizontal_valid_prob_py():
 
 def test_random_horizontal_invalid_prob_c():
     """
-    Test RandomHorizontalFlip op in C implementation: invalid input, expect to raise error
+    Feature: RandomHorizontalFlip op
+    Description: Test RandomHorizontalFlip with Cpp implementation using invalid input
+    Expectation: Error is raised as expected
     """
     logger.info("test_random_horizontal_invalid_prob_c")
 
@@ -154,7 +164,9 @@ def test_random_horizontal_invalid_prob_c():
 
 def test_random_horizontal_invalid_prob_py():
     """
-    Test RandomHorizontalFlip op in transforms: invalid input, expect to raise error
+    Feature: RandomHorizontalFlip op
+    Description: Test RandomHorizontalFlip with Python implementation using invalid input
+    Expectation: Error is raised as expected
     """
     logger.info("test_random_horizontal_invalid_prob_py")
 
@@ -179,7 +191,9 @@ def test_random_horizontal_invalid_prob_py():
 
 def test_random_horizontal_comp(plot=False):
     """
-    Test test_random_horizontal_flip and compare between python and c image augmentation ops
+    Feature: RandomHorizontalFlip op
+    Description: Test RandomHorizontalFlip op and compare between Python and Cpp image augmentation ops
+    Expectation: Resulting datasets from the ops are expected to be the same
     """
     logger.info("test_random_horizontal_comp")
     # First dataset
@@ -221,7 +235,9 @@ def test_random_horizontal_comp(plot=False):
 
 def test_random_horizontal_op_1():
     """
-    Test RandomHorizontalFlip with different fields.
+    Feature: RandomHorizontalFlip op
+    Description: Test RandomHorizontalFlip with different fields
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test RandomHorizontalFlip with different fields.")
 
@@ -247,6 +263,26 @@ def test_random_horizontal_op_1():
         num_iter += 1
 
 
+def test_random_horizontal_flip_invalid_data():
+    """
+    Feature: RandomHorizontalFlip
+    Description: Test RandomHorizontalFlip with invalid data
+    Expectation: Error is raised as expected
+    """
+
+    invalid_type_img = np.random.random((32, 32, 3)).astype(np.str_)
+    invalid_shape_img = np.random.random(32).astype(np.float32)
+    random_horizontal_flip = vision.RandomHorizontalFlip(0.1)
+
+    with pytest.raises(RuntimeError) as error_info:
+        random_horizontal_flip(invalid_type_img)
+    assert "Currently unsupported data type: [uint32, int64, uint64, string]" in str(error_info.value)
+
+    with pytest.raises(RuntimeError) as error_info:
+        random_horizontal_flip(invalid_shape_img)
+    assert "input tensor is not in shape of <H,W> or <H,W,C>" in str(error_info.value)
+
+
 if __name__ == "__main__":
     test_random_horizontal_op(plot=True)
     test_random_horizontal_valid_prob_c()
@@ -255,3 +291,4 @@ if __name__ == "__main__":
     test_random_horizontal_invalid_prob_py()
     test_random_horizontal_comp(plot=True)
     test_random_horizontal_op_1()
+    test_random_horizontal_flip_invalid_data()

@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_OPENCL_EXECUTOR_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_OPENCL_EXECUTOR_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_GPU_OPENCL_OPENCL_EXECUTOR_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_GPU_OPENCL_OPENCL_EXECUTOR_H_
 
 #include <vector>
 #include "src/runtime/kernel/gpu/opencl/opencl_runtime.h"
 #include "src/runtime/inner_allocator.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 #include "src/runtime/executor.h"
-#include "include/lite_session.h"
 
 namespace mindspore::lite::opencl {
 class OpenCLExecutor : public Executor {

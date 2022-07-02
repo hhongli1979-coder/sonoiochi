@@ -15,12 +15,14 @@
  */
 
 #include "plugin/device/cpu/kernel/reduce_cpu_kernel.h"
+#include <complex>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include <utility>
 #include <map>
 #include "nnacl/fp32/reduce_fp32.h"
+#include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -28,16 +30,12 @@ namespace {
 constexpr size_t kReduceSmallVectorSize = 200000;
 constexpr size_t kReduceInputsNum = 1;
 constexpr size_t kReduceOutputsNum = 1;
-constexpr auto kReduceMeanName = "ReduceMean";
-constexpr auto kReduceMaxName = "ReduceMax";
-constexpr auto kReduceSumName = "ReduceSum";
-constexpr auto kReduceMinName = "ReduceMin";
-constexpr auto kReduceProdName = "ReduceProd";
-constexpr auto kReduceAllName = "ReduceAll";
-constexpr auto kReduceAnyName = "ReduceAny";
+
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 
 template <typename T>
-class ReduceCpuKernelFunc : public CpuKernelFunc {
+class ReduceCpuKernelFunc : public DeprecatedCpuKernelFunc {
  public:
   ReduceCpuKernelFunc() = default;
   ~ReduceCpuKernelFunc() override = default;
@@ -47,6 +45,7 @@ class ReduceCpuKernelFunc : public CpuKernelFunc {
 
  private:
   void AccelerateLongVector(T *input_addr, T *output_addr, size_t input_size);
+  void ChooseFunc(const std::string &kernel_name_);
 
   enum class ReduceFuncType {
     kReduceAllType,
@@ -57,7 +56,7 @@ class ReduceCpuKernelFunc : public CpuKernelFunc {
     kReduceMeanType,
     kReduceProdType
   };
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   std::vector<int64_t> axis_;
   ReduceFuncType reduce_type_{ReduceFuncType::kReduceAllType};
   std::function<void(const T *, size_t, T *)> reduce_func_;
@@ -85,23 +84,7 @@ void UpdateAxis(const PrimitivePtr &prim, const CNodePtr &kernel_node, const std
 }
 
 template <typename T>
-void ReduceCpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  axis_.clear();
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-  MS_EXCEPTION_IF_NULL(prim);
-  UpdateAxis(prim, kernel_node, kernel_name_, &axis_);
-  size_t dimension = input_shape_.size();
-  (void)std::transform(axis_.begin(), axis_.end(), axis_.begin(),
-                       [dimension](const auto &a) { return a < 0 ? dimension + a : a; });
-  sort(axis_.begin(), axis_.end());
-  // Delete the duplicate axis.
-  auto last = std::unique(axis_.begin(), axis_.end());
-  axis_.erase(last, axis_.end());
-  auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-
+void ReduceCpuKernelFunc<T>::ChooseFunc(const std::string &kernel_name_) {
   if constexpr (std::is_same<T, bool>::value) {
     if (kernel_name_ == prim::kPrimReduceAll->name()) {
       reduce_type_ = ReduceFuncType::kReduceAllType;
@@ -111,6 +94,16 @@ void ReduceCpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
       reduce_func_ = [](const T *input, size_t pos, T *out) { *out |= input[pos]; };
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation for bool.";
+    }
+  } else if constexpr (((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {  // NOLINT
+    if (kernel_name_ == prim::kPrimReduceProd->name()) {
+      reduce_type_ = ReduceFuncType::kReduceProdType;
+      reduce_func_ = [](const T *input, size_t pos, T *out) { *out *= input[pos]; };
+    } else if (kernel_name_ == prim::kPrimReduceMean->name()) {
+      reduce_type_ = ReduceFuncType::kReduceMeanType;
+      reduce_func_ = [](const T *input, size_t pos, T *out) { *out += input[pos]; };
+    } else {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation for complex.";
     }
   } else {
     if (kernel_name_ == prim::kPrimReduceMax->name()) {
@@ -125,13 +118,38 @@ void ReduceCpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
     } else if (kernel_name_ == prim::kPrimReduceMean->name()) {
       reduce_type_ = ReduceFuncType::kReduceMeanType;
       reduce_func_ = [](const T *input, size_t pos, T *out) { *out += input[pos]; };
-    } else if (kernel_name == "ReduceProd") {
+    } else if (kernel_name_ == prim::kPrimReduceProd->name()) {
       reduce_type_ = ReduceFuncType::kReduceProdType;
       reduce_func_ = [](const T *input, size_t pos, T *out) { *out *= input[pos]; };
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation.";
     }
   }
+}
+
+template <typename T>
+void ReduceCpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  axis_.clear();
+  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
+  MS_EXCEPTION_IF_NULL(prim);
+  UpdateAxis(prim, kernel_node, kernel_name_, &axis_);
+  int64_t dimension = SizeToLong(input_shape_.size());
+  (void)std::for_each(axis_.begin(), axis_.end(), [dimension](auto &a) {
+    if (a < -dimension || a >= dimension) {
+      MS_LOG(EXCEPTION) << "For reduce, the each axis element should be in [" << -dimension << ", " << dimension
+                        << "), but got " << a;
+    }
+    a = a < 0 ? dimension + a : a;
+  });
+  // Delete the duplicate axis.
+  sort(axis_.begin(), axis_.end());
+  auto last = std::unique(axis_.begin(), axis_.end());
+  axis_.erase(last, axis_.end());
+
+  ChooseFunc(kernel_name_);
 
   // special accelerate for axis = 1 and input has 2 dims
   if constexpr (std::is_same<T, float>::value) {
@@ -159,7 +177,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
         reduce_func_(input_addr, i, output_addr);
       }
       if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-        *output_addr /= input_size;
+        *output_addr /= static_cast<float>(input_size);
       }
     } else {
       AccelerateLongVector(input_addr, output_addr, input_size);
@@ -176,7 +194,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
         axes[k] = i;
         ++k;
       } else {
-        stride *= input_shape_[i];
+        stride *= static_cast<size_t>(input_shape_[i]);
         ++j;
       }
     }
@@ -192,7 +210,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
           for (size_t i = start; i < end; ++i) {
             (void)ReduceSumDim2Axis1(stride, input_addr + i * stride, output_addr + i);
             if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-              output_addr[i] /= stride;
+              output_addr[i] /= static_cast<float>(stride);
             }
           }
         };
@@ -201,7 +219,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
       }
     }
     // Calculate transpose shape
-    std::vector<size_t> transpose_shape(input_shape_.size());
+    std::vector<int64_t> transpose_shape(input_shape_.size());
     for (int i = 0; i < dimension; ++i) {
       transpose_shape[i] = input_shape_[axes[i]];
     }
@@ -217,7 +235,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
           iter.GenNextPos();
         }
         if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-          output_addr[i] /= stride;
+          output_addr[i] /= static_cast<float>(stride);
         }
       }
     };
@@ -251,44 +269,64 @@ void ReduceCpuKernelFunc<T>::AccelerateLongVector(T *input_addr, T *output_addr,
   };
   ParallelLaunchAutoSearch(task, input_size, this, &parallel_search_info_);
   if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-    *output_addr /= input_size;
+    *output_addr /= static_cast<float>(input_size);
   }
 }
 template <typename T>
-std::shared_ptr<CpuKernelFunc> SpecializeReduceFunc() {
+std::shared_ptr<DeprecatedCpuKernelFunc> SpecializeReduceFunc() {
   return std::make_shared<ReduceCpuKernelFunc<T>>();
 }
-using SpecializeReduceFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
+using SpecializeReduceFuncCreator = std::function<std::shared_ptr<DeprecatedCpuKernelFunc>()>;
 static std::map<std::string, std::vector<std::pair<KernelAttr, SpecializeReduceFuncCreator>>> kernel_attr_list = {
-  {kReduceMeanName,
+  {prim::kPrimReduceMean->name(),
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), SpecializeReduceFunc<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), SpecializeReduceFunc<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), SpecializeReduceFunc<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), SpecializeReduceFunc<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), SpecializeReduceFunc<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), SpecializeReduceFunc<uint64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+     SpecializeReduceFunc<complex64>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+     SpecializeReduceFunc<complex128>}}},
+  {prim::kPrimReduceMax->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>}}},
-  {kReduceMaxName,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>}}},
-  {kReduceSumName,
+  {prim::kPrimReduceSum->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
     {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeReduceFunc<bool>}}},
-  {kReduceMinName,
+  {prim::kPrimReduceMin->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>}}},
-  {kReduceProdName,
+  {prim::kPrimReduceProd->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), SpecializeReduceFunc<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), SpecializeReduceFunc<int16_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>}}},
-  {kReduceAllName,
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), SpecializeReduceFunc<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), SpecializeReduceFunc<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), SpecializeReduceFunc<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), SpecializeReduceFunc<uint64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+     SpecializeReduceFunc<complex64>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+     SpecializeReduceFunc<complex128>}}},
+  {prim::kPrimReduceAll->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeReduceFunc<bool>}}},
-  {kReduceAnyName,
+  {prim::kPrimReduceAny->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeReduceFunc<bool>}}}};
 }  // namespace
 
@@ -318,18 +356,18 @@ void ReduceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 }
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReduceMean,
-                                 []() { return std::make_shared<ReduceCpuKernelMod>(kReduceMeanName); });
+                                 []() { return std::make_shared<ReduceCpuKernelMod>(prim::kPrimReduceMean->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReduceMax,
-                                 []() { return std::make_shared<ReduceCpuKernelMod>(kReduceMaxName); });
+                                 []() { return std::make_shared<ReduceCpuKernelMod>(prim::kPrimReduceMax->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReduceSum,
-                                 []() { return std::make_shared<ReduceCpuKernelMod>(kReduceSumName); });
+                                 []() { return std::make_shared<ReduceCpuKernelMod>(prim::kPrimReduceSum->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReduceMin,
-                                 []() { return std::make_shared<ReduceCpuKernelMod>(kReduceMinName); });
+                                 []() { return std::make_shared<ReduceCpuKernelMod>(prim::kPrimReduceMin->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReduceProd,
-                                 []() { return std::make_shared<ReduceCpuKernelMod>(kReduceProdName); });
+                                 []() { return std::make_shared<ReduceCpuKernelMod>(prim::kPrimReduceProd->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReduceAll,
-                                 []() { return std::make_shared<ReduceCpuKernelMod>(kReduceAllName); });
+                                 []() { return std::make_shared<ReduceCpuKernelMod>(prim::kPrimReduceAll->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReduceAny,
-                                 []() { return std::make_shared<ReduceCpuKernelMod>(kReduceAnyName); });
+                                 []() { return std::make_shared<ReduceCpuKernelMod>(prim::kPrimReduceAny->name()); });
 }  // namespace kernel
 }  // namespace mindspore

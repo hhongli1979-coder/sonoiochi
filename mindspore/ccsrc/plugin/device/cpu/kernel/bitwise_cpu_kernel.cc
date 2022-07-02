@@ -31,6 +31,22 @@ namespace kernel {
 namespace {
 const size_t kBitwiseInputsNum = 2;
 const size_t kBitwiseOutputsNum = 1;
+const size_t kMinThreadNum = 1;
+
+template <class T>
+struct BitwiseAndFunc {
+  T operator()(const T a, const T b) const { return a & b; }
+};
+
+template <class T>
+struct BitwiseOrFunc {
+  T operator()(const T a, const T b) const { return a | b; }
+};
+
+template <class T>
+struct BitwiseXorFunc {
+  T operator()(const T a, const T b) const { return a ^ b; }
+};
 }  // namespace
 
 bool BitwiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -53,110 +69,179 @@ bool BitwiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
     return false;
   }
 
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(ERROR) << kernel_name_ << " does not support this kernel data type: " << kernel_attr;
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }
-  kernel_func_ = func_list_[index].second;
   return true;
 }
 
 int BitwiseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs,
                                 const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  int ret = KRET_OK;
-  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != 0) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != 0) {
     return ret;
   }
-  std::vector<int64_t> input_shape_1 = inputs[0]->GetShapeVector();
-  std::vector<int64_t> input_shape_2 = inputs[1]->GetShapeVector();
-  std::vector<int64_t> output_shape = outputs[0]->GetShapeVector();
-
-  if (output_shape.size() > max_dims_) {
+  input_shape_1_ = inputs[kIndex0]->GetShapeVector();
+  input_shape_2_ = inputs[kIndex1]->GetShapeVector();
+  output_shape_ = outputs[kIndex0]->GetShapeVector();
+  if (output_shape_.size() > max_dims_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of output should be less than or equal to 7, but got " << output_shape.size()
-                      << ".";
+                      << "', the dimension of output should be less than or equal to max_dims 7, but got "
+                      << output_shape_.size() << ".";
     return KRET_RESIZE_FAILED;
   }
-  input_shape_1_.resize(input_shape_1.size(), 1);
-  input_shape_2_.resize(input_shape_2.size(), 1);
-  output_shape_.resize(output_shape.size(), 1);
-  for (size_t i = 0; i < input_shape_1.size(); i++) {
-    input_shape_1_[i] = static_cast<size_t>(input_shape_1[i]);
+
+  if (input_shape_1_ == input_shape_2_) {
+    broadcast_ = false;
+  } else {
+    broadcast_ = true;
   }
-  for (size_t i = 0; i < input_shape_2.size(); i++) {
-    input_shape_2_[i] = static_cast<size_t>(input_shape_2[i]);
+
+  switch (input_type_1_) {
+    case kNumberTypeInt8:
+      InitFunc<int8_t>();
+      break;
+    case kNumberTypeInt16:
+      InitFunc<int16_t>();
+      break;
+    case kNumberTypeInt32:
+      InitFunc<int32_t>();
+      break;
+    case kNumberTypeInt64:
+      InitFunc<int64_t>();
+      break;
+    case kNumberTypeUInt8:
+      InitFunc<uint8_t>();
+      break;
+    case kNumberTypeUInt16:
+      InitFunc<uint16_t>();
+      break;
+    case kNumberTypeUInt32:
+      InitFunc<uint32_t>();
+      break;
+    case kNumberTypeUInt64:
+      InitFunc<uint64_t>();
+      break;
+    default:
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', does not support " << TypeIdToString(input_type_1_);
+      return false;
   }
-  for (size_t i = 0; i < output_shape.size(); i++) {
-    output_shape_[i] = static_cast<size_t>(output_shape[i]);
+
+  if (output_shape_.size() == 0) {
+    (void)output_shape_.insert(output_shape_.begin(), 1);
   }
+  for (size_t i = 0; i < output_shape_.size(); ++i) {
+    output_size_ *= output_shape_[i];
+  }
+
+  if (output_size_ > kBitwiseBigShapeNum) {
+    bitwise_parallel_func_ = &BitwiseCpuKernelMod::BitwiseParallelMaxThread;
+  } else {
+    bitwise_parallel_func_ = &BitwiseCpuKernelMod::BitwiseParallelSearch;
+  }
+
+  thread_num_ = std::min(static_cast<size_t>(output_size_), pool_->GetKernelThreadNum());
+  if (thread_num_ == 0) {
+    thread_num_ = kMinThreadNum;
+  }
+  block_size_ = static_cast<float>(output_size_) / thread_num_;
 
   return KRET_OK;
 }
 
 template <typename T>
-bool BitwiseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBitwiseInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBitwiseOutputsNum, kernel_name_);
-  T *input1 = reinterpret_cast<T *>(inputs[0]->addr);
-  T *input2 = reinterpret_cast<T *>(inputs[1]->addr);
-  T *output = reinterpret_cast<T *>(outputs[0]->addr);
-  if (output_shape_.size() == 0) {
-    (void)output_shape_.insert(output_shape_.begin(), 1);
+void BitwiseCpuKernelMod::InitFunc() {
+  if (broadcast_ == false) {
+    if (kernel_name_ == prim::kPrimBitwiseAnd->name()) {
+      bitwise_launch_func_ = &BitwiseCpuKernelMod::LaunchNoBroadcast<T, BitwiseAndFunc<T>>;
+    } else if (kernel_name_ == prim::kPrimBitwiseOr->name()) {
+      bitwise_launch_func_ = &BitwiseCpuKernelMod::LaunchNoBroadcast<T, BitwiseOrFunc<T>>;
+    } else if (kernel_name_ == prim::kPrimBitwiseXor->name()) {
+      bitwise_launch_func_ = &BitwiseCpuKernelMod::LaunchNoBroadcast<T, BitwiseXorFunc<T>>;
+    } else {
+      MS_LOG(ERROR) << "For Bitwise, kernel name should be BitwiseAnd, BitwiseOr or BitwiseXor, but got "
+                    << kernel_name_;
+    }
+  } else {
+    if (kernel_name_ == prim::kPrimBitwiseAnd->name()) {
+      bitwise_launch_func_ = &BitwiseCpuKernelMod::LaunchBroadcast<T, BitwiseAndFunc<T>>;
+    } else if (kernel_name_ == prim::kPrimBitwiseOr->name()) {
+      bitwise_launch_func_ = &BitwiseCpuKernelMod::LaunchBroadcast<T, BitwiseOrFunc<T>>;
+    } else if (kernel_name_ == prim::kPrimBitwiseXor->name()) {
+      bitwise_launch_func_ = &BitwiseCpuKernelMod::LaunchBroadcast<T, BitwiseXorFunc<T>>;
+    } else {
+      MS_LOG(ERROR) << "For Bitwise, kernel name should be BitwiseAnd, BitwiseOr or BitwiseXor, but got "
+                    << kernel_name_;
+    }
   }
-  size_t output_size_ = 1;
-  for (size_t i = 0; i < output_shape_.size(); ++i) {
-    output_size_ *= output_shape_[i];
-  }
+}
+
+void BitwiseCpuKernelMod::BitwiseParallelSearch(const CTask &task) {
+  ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+}
+
+void BitwiseCpuKernelMod::BitwiseParallelMaxThread(const CTask &task) {
+  ParallelLaunch(task, output_size_, block_size_, this, pool_);
+}
+
+template <typename T, typename BitwiseFunT>
+bool BitwiseCpuKernelMod::LaunchBroadcast(const std::vector<kernel::AddressPtr> &inputs,
+                                          const std::vector<kernel::AddressPtr> &outputs) {
+  const auto *input1 = reinterpret_cast<T *>(inputs[kIndex0]->addr);
+  const auto *input2 = reinterpret_cast<T *>(inputs[kIndex1]->addr);
+  auto *output = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+
+  BitwiseFunT bitwise_func;
   BroadcastIterator base_iter(input_shape_1_, input_shape_2_, output_shape_);
-  auto task = [this, &input1, &input2, &output, &base_iter](size_t start, size_t end) {
+  auto task = [this, &input1, &input2, &output, &base_iter, bitwise_func](size_t start, size_t end) {
     auto iter = base_iter;
     iter.SetPos(start);
     for (size_t i = start; i < end; i++) {
-      if (this->kernel_name_.compare(prim::kPrimBitwiseAnd->name()) == 0) {
-        output[i] = static_cast<T>(input1[iter.GetInputPosA()] & input2[iter.GetInputPosB()]);
-      } else if (this->kernel_name_.compare(prim::kPrimBitwiseOr->name()) == 0) {
-        output[i] = static_cast<T>(input1[iter.GetInputPosA()] | input2[iter.GetInputPosB()]);
-      } else if (this->kernel_name_.compare(prim::kPrimBitwiseXor->name()) == 0) {
-        output[i] = static_cast<T>(input1[iter.GetInputPosA()] ^ input2[iter.GetInputPosB()]);
-      } else {
-        MS_LOG(EXCEPTION) << "For '" << this->kernel_name_ << "', kernel name should be '" << this->kernel_name_
-                          << "', but got " << this->kernel_name_;
-      }
+      output[i] = bitwise_func(input1[iter.GetInputPosA()], input2[iter.GetInputPosB()]);
       iter.GenNextPos();
     }
   };
-  ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+  bitwise_parallel_func_(this, task);
   return true;
 }
 
-std::vector<std::pair<KernelAttr, BitwiseCpuKernelMod::BitwiseLaunchFunc>> BitwiseCpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
-   &BitwiseCpuKernelMod::LaunchKernel<int8_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-   &BitwiseCpuKernelMod::LaunchKernel<int16_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-   &BitwiseCpuKernelMod::LaunchKernel<int32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-   &BitwiseCpuKernelMod::LaunchKernel<int64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
-   &BitwiseCpuKernelMod::LaunchKernel<uint8_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
-   &BitwiseCpuKernelMod::LaunchKernel<uint16_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
-   &BitwiseCpuKernelMod::LaunchKernel<uint32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   &BitwiseCpuKernelMod::LaunchKernel<uint64_t>}};
+template <typename T, typename BitwiseFunT>
+bool BitwiseCpuKernelMod::LaunchNoBroadcast(const std::vector<kernel::AddressPtr> &inputs,
+                                            const std::vector<kernel::AddressPtr> &outputs) {
+  const auto *input1 = reinterpret_cast<T *>(inputs[kIndex0]->addr);
+  const auto *input2 = reinterpret_cast<T *>(inputs[kIndex1]->addr);
+  auto *output = reinterpret_cast<T *>(outputs[kIndex0]->addr);
 
-std::vector<KernelAttr> BitwiseCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, BitwiseLaunchFunc> &pair) { return pair.first; });
+  BitwiseFunT bitwise_func;
+  auto task = [&input1, &input2, &output, bitwise_func](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      output[i] = bitwise_func(input1[i], input2[i]);
+    }
+  };
+  bitwise_parallel_func_(this, task);
+  return true;
+}
 
-  return support_list;
+template <typename T>
+bool BitwiseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                       const std::vector<kernel::AddressPtr> &,
+                                       const std::vector<kernel::AddressPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBitwiseInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBitwiseOutputsNum, kernel_name_);
+  return bitwise_launch_func_(this, inputs, outputs);
+}
+
+#define BITWISE_CPU_KERNEL_MATCH(MS_T, T) \
+  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_T).AddOutputAttr(MS_T), &BitwiseCpuKernelMod::LaunchKernel<T>
+
+const std::vector<std::pair<KernelAttr, BitwiseCpuKernelMod::KernelRunFunc>> &BitwiseCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, BitwiseCpuKernelMod::KernelRunFunc>> func_list = {
+    {BITWISE_CPU_KERNEL_MATCH(kNumberTypeInt8, int8_t)},     {BITWISE_CPU_KERNEL_MATCH(kNumberTypeInt16, int16_t)},
+    {BITWISE_CPU_KERNEL_MATCH(kNumberTypeInt32, int32_t)},   {BITWISE_CPU_KERNEL_MATCH(kNumberTypeInt64, int64_t)},
+    {BITWISE_CPU_KERNEL_MATCH(kNumberTypeUInt8, uint8_t)},   {BITWISE_CPU_KERNEL_MATCH(kNumberTypeUInt16, uint16_t)},
+    {BITWISE_CPU_KERNEL_MATCH(kNumberTypeUInt32, uint32_t)}, {BITWISE_CPU_KERNEL_MATCH(kNumberTypeUInt64, uint64_t)},
+  };
+  return func_list;
 }
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, BitwiseAnd,

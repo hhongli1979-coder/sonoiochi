@@ -51,10 +51,11 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
   }
   NodePtr Reshape(const NodePtr &input, const ShapeVector &shape) const;
   NodePtr BroadcastTo(const NodePtr &input, const ShapeVector &shape) const;
-  NodePtr Transpose(const NodePtr &input, const ShapeVector &shape) const;
+  NodePtr Transpose(const NodePtr &input, const ShapeVector &perm) const;
 
   NodePtr ReduceSum(const NodePtr &input, const std::vector<int64_t> &axis, const bool &keep_dims = false) const;
   NodePtr ReduceMax(const NodePtr &input, const std::vector<int64_t> &axis, const bool &keep_dims = false) const;
+  NodePtr ReduceMin(const NodePtr &input, const std::vector<int64_t> &axis, const bool &keep_dims = false) const;
 
   template <typename T>
   NodePtr Const(T input, const TypeId &type_id) const {
@@ -75,7 +76,6 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
       default:
         MS_LOG(EXCEPTION) << "The input data type should be int, uint, float or bool, But Get :"
                           << TypeIdToString(type_id);
-        break;
     }
     return Value(const_input);
   }

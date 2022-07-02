@@ -19,7 +19,6 @@
 
 #include <memory>
 #include <vector>
-#include "include/ms_tensor.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "schema/model_generated.h"
@@ -84,7 +83,7 @@ class TensorList : public Tensor {
 
   int FreeTensorListData();
 
-  void FreeData(bool is_force = true) override;
+  void FreeData() override;
 
   int SetTensor(int index, const Tensor *src_tensor);
 

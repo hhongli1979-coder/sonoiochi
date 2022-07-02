@@ -15,7 +15,6 @@
  */
 #ifndef MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_ADAPTER_EXPANDER_H_
 #define MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_ADAPTER_EXPANDER_H_
-#include <vector>
 #include <memory>
 #include "common/graph_kernel/core/expander.h"
 #include "ir/func_graph.h"
@@ -44,10 +43,40 @@ class ComplexOpDecorator : public ExpanderDecorator {
   AnfNodePtr Run(const AnfNodePtr &node) override;
 };
 
+class ArgWithValueDeco : public ExpanderDecorator {
+ public:
+  explicit ArgWithValueDeco(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
+  ~ArgWithValueDeco() override = default;
+  static ExpanderPtr Creator(const ExpanderPtr &decorated) {
+    return std::static_pointer_cast<Expander>(std::make_shared<ArgWithValueDeco>(decorated));
+  }
+  AnfNodePtr Run(const AnfNodePtr &node) override;
+};
+
+class SetDynamicShapeAttrDeco : public ExpanderDecorator {
+ public:
+  explicit SetDynamicShapeAttrDeco(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
+  ~SetDynamicShapeAttrDeco() override = default;
+  static ExpanderPtr Creator(const ExpanderPtr &decorated) {
+    return std::static_pointer_cast<Expander>(std::make_shared<SetDynamicShapeAttrDeco>(decorated));
+  }
+  AnfNodePtr Run(const AnfNodePtr &node) override;
+};
+
+class COMMON_EXPORT AttrToInputDeco : public ExpanderDecorator {
+ public:
+  explicit AttrToInputDeco(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
+  ~AttrToInputDeco() override = default;
+  static ExpanderPtr Creator(const ExpanderPtr &decorated) {
+    return std::static_pointer_cast<Expander>(std::make_shared<AttrToInputDeco>(decorated));
+  }
+  AnfNodePtr Run(const AnfNodePtr &node) override;
+};
+
 /**
  * Get the Expander which is used to expand a cnode to a funcgraph which composite same function with core ops.
  */
-COMMON_EXPORT ExpanderPtr GetExpander(const AnfNodePtr &, bool abstract = true);
+COMMON_EXPORT ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract = true);
 
 /**
  * Inline the expanded func graph to main graph.
@@ -57,8 +86,13 @@ COMMON_EXPORT void InlineExpandFuncGraph(const AnfNodePtr &expanding_node, const
 /**
  * Try Expand cnode with check func.
  */
-COMMON_EXPORT FuncGraphPtr TryExpandCNode(const AnfNodePtr &node,
-                                          const std::function<bool(const CNodePtr &kernel_node)> &func);
+COMMON_EXPORT AnfNodePtr TryExpandCNode(const AnfNodePtr &node,
+                                        const std::function<bool(const CNodePtr &kernel_node)> &func);
+
+/**
+ * Check if node can be expanded fallback.
+ */
+COMMON_EXPORT bool CanExpandFallback(const AnfNodePtr &node);
 
 bool IsComplexOp(const AnfNodePtr &node);
 }  // namespace mindspore::graphkernel

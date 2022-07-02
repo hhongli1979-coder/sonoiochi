@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,8 +17,8 @@ Testing RandomSharpness op in DE
 """
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import visualize_list, visualize_one_channel_dataset, diff_mse, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -31,16 +31,18 @@ GENERATE_GOLDEN = False
 
 def test_random_sharpness_py(degrees=(0.7, 0.7), plot=False):
     """
-    Test RandomSharpness Python implementation
+    Feature: RandomSharpness op
+    Description: Test RandomSharpness with Python implementation
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test RandomSharpness Python implementation")
 
     # Original Images
     data = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_original = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                           vision.Resize((224, 224)),
-                                                                           vision.ToTensor()])
+    transforms_original = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                                vision.Resize((224, 224)),
+                                                                vision.ToTensor()])
 
     ds_original = data.map(operations=transforms_original, input_columns="image")
 
@@ -61,10 +63,10 @@ def test_random_sharpness_py(degrees=(0.7, 0.7), plot=False):
     if degrees is not None:
         py_op = vision.RandomSharpness(degrees)
 
-    transforms_random_sharpness = mindspore.dataset.transforms.transforms.Compose([vision.Decode(True),
-                                                                                   vision.Resize((224, 224)),
-                                                                                   py_op,
-                                                                                   vision.ToTensor()])
+    transforms_random_sharpness = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                                        vision.Resize((224, 224)),
+                                                                        py_op,
+                                                                        vision.ToTensor()])
 
     ds_random_sharpness = data.map(operations=transforms_random_sharpness, input_columns="image")
 
@@ -91,7 +93,9 @@ def test_random_sharpness_py(degrees=(0.7, 0.7), plot=False):
 
 def test_random_sharpness_py_md5():
     """
-    Test RandomSharpness Python implementation with md5 comparison
+    Feature: RandomSharpness op
+    Description: Test RandomSharpness with Python implementation with md5 comparison
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test RandomSharpness Python implementation with md5 comparison")
     original_seed = config_get_set_seed(5)
@@ -103,7 +107,7 @@ def test_random_sharpness_py_md5():
         vision.RandomSharpness((20.0, 25.0)),
         vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
 
     #  Generate dataset
     data = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
@@ -120,7 +124,9 @@ def test_random_sharpness_py_md5():
 
 def test_random_sharpness_c(degrees=(1.6, 1.6), plot=False):
     """
-    Test RandomSharpness cpp op
+    Feature: RandomSharpness op
+    Description: Test RandomSharpness with cpp op
+    Expectation: The dataset is processed as expected
     """
     print(degrees)
     logger.info("Test RandomSharpness cpp op")
@@ -179,7 +185,9 @@ def test_random_sharpness_c(degrees=(1.6, 1.6), plot=False):
 
 def test_random_sharpness_c_md5():
     """
-    Test RandomSharpness cpp op with md5 comparison
+    Feature: RandomSharpness op
+    Description: Test RandomSharpness with cpp op with md5 comparison
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test RandomSharpness cpp op with md5 comparison")
     original_seed = config_get_set_seed(200)
@@ -206,7 +214,9 @@ def test_random_sharpness_c_md5():
 
 def test_random_sharpness_c_py(degrees=(1.0, 1.0), plot=False):
     """
-    Test Random Sharpness C and python Op
+    Feature: RandomSharpness op
+    Description: Test RandomSharpness with C and python Op
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test RandomSharpness C and python Op")
 
@@ -217,9 +227,9 @@ def test_random_sharpness_c_py(degrees=(1.0, 1.0), plot=False):
     python_op = vision.RandomSharpness(degrees)
     c_op = vision.RandomSharpness(degrees)
 
-    transforms_op = mindspore.dataset.transforms.transforms.Compose([lambda img: vision.ToPIL()(img.astype(np.uint8)),
-                                                                     python_op,
-                                                                     np.array])
+    transforms_op = mindspore.dataset.transforms.Compose([lambda img: vision.ToPIL()(img.astype(np.uint8)),
+                                                          python_op,
+                                                          np.array])
 
     ds_random_sharpness_py = data.map(operations=transforms_op, input_columns="image")
 
@@ -264,7 +274,9 @@ def test_random_sharpness_c_py(degrees=(1.0, 1.0), plot=False):
 
 def test_random_sharpness_one_channel_c(degrees=(1.4, 1.4), plot=False):
     """
-    Test Random Sharpness cpp op with one channel
+    Feature: RandomSharpness op
+    Description: Test RandomSharpness with cpp op with one channel on MnistDataset (grayscale images)
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test RandomSharpness C Op With MNIST Dataset (Grayscale images)")
 
@@ -293,7 +305,9 @@ def test_random_sharpness_one_channel_c(degrees=(1.4, 1.4), plot=False):
 
 def test_random_sharpness_invalid_params():
     """
-    Test RandomSharpness with invalid input parameters.
+    Feature: RandomSharpness op
+    Description: Test RandomSharpness with invalid input parameters
+    Expectation: Correct error is thrown as expected
     """
     logger.info("Test RandomSharpness with invalid input parameters.")
     try:

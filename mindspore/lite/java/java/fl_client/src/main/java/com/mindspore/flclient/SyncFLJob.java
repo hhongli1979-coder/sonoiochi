@@ -19,28 +19,15 @@ package com.mindspore.flclient;
 import static com.mindspore.flclient.FLParameter.MAX_WAIT_TRY_TIME;
 import static com.mindspore.flclient.FLParameter.RESTART_TIME_PER_ITER;
 import static com.mindspore.flclient.FLParameter.SLEEP_TIME;
-import static com.mindspore.flclient.LocalFLParameter.ALBERT;
 import static com.mindspore.flclient.LocalFLParameter.ANDROID;
-import static com.mindspore.flclient.LocalFLParameter.LENET;
 
 import com.mindspore.flclient.common.FLLoggerGenerater;
-import com.mindspore.flclient.model.AlInferBert;
-import com.mindspore.flclient.model.AlTrainBert;
 import com.mindspore.flclient.model.Client;
 import com.mindspore.flclient.model.ClientManager;
 import com.mindspore.flclient.model.RunType;
-import com.mindspore.flclient.model.SessionUtil;
 import com.mindspore.flclient.model.Status;
-import com.mindspore.flclient.model.TrainLenet;
 import com.mindspore.flclient.pki.PkiUtil;
-import com.mindspore.lite.config.CpuBindMode;
-import mindspore.schema.ResponseGetModel;
-
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.ByteBuffer;
 import java.security.SecureRandom;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -82,16 +69,14 @@ public class SyncFLJob {
     }
 
     public SyncFLJob() {
-        if (!Common.checkFLName(flParameter.getFlName())) {
-            try {
-                LOGGER.info("the flName: " + flParameter.getFlName());
-                Class.forName(flParameter.getFlName());
-            } catch (ClassNotFoundException e) {
-                LOGGER.severe("catch ClassNotFoundException error, the set flName does not exist, " +
-                        "please " +
-                        "check: " + e.getMessage());
-                throw new IllegalArgumentException();
-            }
+        try {
+            LOGGER.info("the flName: " + flParameter.getFlName());
+            Class.forName(flParameter.getFlName());
+        } catch (ClassNotFoundException e) {
+            LOGGER.severe("catch ClassNotFoundException error, the set flName does not exist, " +
+                    "please " +
+                    "check: " + e.getMessage());
+            throw new IllegalArgumentException();
         }
     }
 
@@ -102,22 +87,33 @@ public class SyncFLJob {
      */
     public FLClientStatus flJobRun() {
         flJobResultCallback = flParameter.getIflJobResultCallback();
-        if (!Common.checkFLName(flParameter.getFlName()) && ANDROID.equals(flParameter.getDeployEnv())) {
+        if (ANDROID.equals(flParameter.getDeployEnv())) {
             Common.setSecureRandom(Common.getFastSecureRandom());
         } else {
             Common.setSecureRandom(new SecureRandom());
         }
         initFlIDForPkiVerify();
         localFLParameter.setMsConfig(0, flParameter.getThreadNum(), flParameter.getCpuBindMode(), false);
+        Client client = ClientManager.getClient(flParameter.getFlName());
+        Status modelInitRet = client.initModel(flParameter);
+        if (modelInitRet != Status.SUCCESS) {
+            LOGGER.severe("initModel failed");
+            client.free();
+            return FLClientStatus.FAILED;
+        }
         FLLiteClient flLiteClient = new FLLiteClient();
         LOGGER.info("recovery StopJobFlag to false in the start of fl job");
         localFLParameter.setStopJobFlag(false);
         InitialParameters();
         LOGGER.info("flJobRun start");
         flRunLoop(flLiteClient);
+        if (curStatus == FLClientStatus.SUCCESS) {
+            client.saveModel(flParameter, localFLParameter);
+        }
         LOGGER.info("flJobRun finish");
         flJobResultCallback.onFlJobFinished(flParameter.getFlName(), flLiteClient.getIterations(),
                 flLiteClient.getRetCode());
+        client.free();
         return curStatus;
     }
 
@@ -150,9 +146,8 @@ public class SyncFLJob {
             updateTryTimePerIter(flLiteClient);
 
             // Copy weights before training.
-            Map<String, float[]> oldFeatureMap = flLiteClient.getFeatureMap();
-            localFLParameter.setOldFeatureMap(oldFeatureMap);
-
+            Client client = ClientManager.getClient(flParameter.getFlName());
+            client.EnableTrain(true);
             // create mask
             curStatus = flLiteClient.getFeatureMask();
             if (curStatus == FLClientStatus.RESTART) {
@@ -221,7 +216,6 @@ public class SyncFLJob {
                     "======================================================================");
             flJobResultCallback.onFlJobIterationFinished(flParameter.getFlName(), flLiteClient.getIteration(),
                     flLiteClient.getRetCode());
-            Common.freeSession();
             tryTimePerIter = 0;
         } while (flLiteClient.getIteration() < flLiteClient.getIterations());
     }
@@ -284,12 +278,6 @@ public class SyncFLJob {
 
     private boolean checkEvalPath() {
         boolean tag = true;
-        if (Common.checkFLName(flParameter.getFlName())) {
-            if ("null".equals(flParameter.getTestDataset())) {
-                tag = false;
-            }
-            return tag;
-        }
         if (!flParameter.getDataMap().containsKey(RunType.EVALMODE)) {
             LOGGER.info("[evaluate] the data map set by user do not contain evaluation dataset, " +
                     "don't evaluate the model after getting model from server");
@@ -307,20 +295,6 @@ public class SyncFLJob {
         } else {
             return false;
         }
-    }
-
-
-    /**
-     * Starts an inference task on the device.
-     *
-     * @return the status code corresponding to the response message.
-     */
-    public int[] modelInference() {
-        if (Common.checkFLName(flParameter.getFlName())) {
-            LOGGER.warning(Common.LOG_DEPRECATED);
-            return deprecatedModelInference();
-        }
-        return new int[0];
     }
 
     /**
@@ -341,11 +315,13 @@ public class SyncFLJob {
             client.free();
             return null;
         }
-        Status tag = client.initSessionAndInputs(flParameter.getInferModelPath(), localFLParameter.getMsConfig(),
-                flParameter.getInputShape());
-        if (!Status.SUCCESS.equals(tag)) {
-            LOGGER.severe("[model inference] unsolved error code in <initSessionAndInputs>: the return " +
-                    " status is: " + tag);
+        Status modelInitRet = client.initModel(flParameter);
+        if(modelInitRet != Status.SUCCESS){
+            LOGGER.severe("initModel failed");
+            return null;
+        }
+        if (!client.EnableTrain(false)) {
+            LOGGER.severe("[model inference] call EnableTrain failed");
             client.free();
             return null;
         }
@@ -370,20 +346,26 @@ public class SyncFLJob {
      * @return the status code corresponding to the response message.
      */
     public FLClientStatus getModel() {
-        if (!Common.checkFLName(flParameter.getFlName()) && ANDROID.equals(flParameter.getDeployEnv())) {
+        if (ANDROID.equals(flParameter.getDeployEnv())) {
             Common.setSecureRandom(Common.getFastSecureRandom());
         } else {
             Common.setSecureRandom(new SecureRandom());
         }
-        if (Common.checkFLName(flParameter.getFlName())) {
-            return deprecatedGetModel();
-        }
         localFLParameter.setServerMod(flParameter.getServerMod().toString());
         localFLParameter.setMsConfig(0, 1, 0, false);
-        FLClientStatus status;
+        Client client = ClientManager.getClient(flParameter.getFlName());
+        Status modelInitRet = client.initModel(flParameter);
+        if (modelInitRet != Status.SUCCESS) {
+            LOGGER.severe("initModel failed");
+            client.free();
+            return null;
+        }
         FLLiteClient flLiteClient = new FLLiteClient();
-        status = flLiteClient.getModel();
-        Common.freeSession();
+        FLClientStatus status = flLiteClient.getModel();
+        if (status == FLClientStatus.SUCCESS) {
+            client.saveModel(flParameter, localFLParameter);
+        }
+        client.free();
         return status;
     }
 
@@ -412,7 +394,6 @@ public class SyncFLJob {
     private void resetContext(String tag, String nextReqTime, FLLiteClient flLiteClient) {
         LOGGER.info(tag + " out of time: need wait and request startFLJob again");
         waitNextReqTime(nextReqTime);
-        Common.freeSession();
         flJobResultCallback.onFlJobIterationFinished(flParameter.getFlName(), flLiteClient.getIteration(),
                 flLiteClient.getRetCode());
     }
@@ -421,7 +402,6 @@ public class SyncFLJob {
         LOGGER.info(tag + " failed");
         LOGGER.info("=========================================the total response of " +
                 flLiteClient.getIteration() + ": " + curStatus + "=========================================");
-        Common.freeSession();
         flJobResultCallback.onFlJobIterationFinished(flParameter.getFlName(), flLiteClient.getIteration(),
                 flLiteClient.getRetCode());
     }
@@ -570,118 +550,11 @@ public class SyncFLJob {
         }
     }
 
-
-    private static void deprecatedTask(String[] args) {
-        String trainDataset = args[0];
-        String vocabFile = args[1];
-        String idsFile = args[2];
-        String testDataset = args[3];
-        String flName = args[4];
-        String trainModelPath = args[5];
-        String inferModelPath = args[6];
-        boolean useSSL = Boolean.parseBoolean(args[7]);
-        String domainName = args[8];
-        boolean useElb = Boolean.parseBoolean(args[9]);
-        int serverNum = Integer.parseInt(args[10]);
-        String certPath = args[11];
-        String task = args[12];
-
-        FLParameter flParameter = FLParameter.getInstance();
-        flParameter.setFlName(flName);
-        SyncFLJob syncFLJob = new SyncFLJob();
-        switch (task) {
-            case "train":
-                LOGGER.info("start syncFLJob.flJobRun()");
-                flParameter.setTrainDataset(trainDataset);
-                flParameter.setTrainModelPath(trainModelPath);
-                flParameter.setTestDataset(testDataset);
-                flParameter.setInferModelPath(inferModelPath);
-                flParameter.setDomainName(domainName);
-                if (Common.isHttps()) {
-                    flParameter.setCertPath(certPath);
-                }
-                flParameter.setUseElb(useElb);
-                flParameter.setServerNum(serverNum);
-                if (ALBERT.equals(flName)) {
-                    flParameter.setVocabFile(vocabFile);
-                    flParameter.setIdsFile(idsFile);
-                }
-                syncFLJob.flJobRun();
-                break;
-            case "inference":
-                LOGGER.info("start syncFLJob.modelInference()");
-                flParameter.setTestDataset(testDataset);
-                flParameter.setInferModelPath(inferModelPath);
-                if (ALBERT.equals(flName)) {
-                    flParameter.setVocabFile(vocabFile);
-                    flParameter.setIdsFile(idsFile);
-                }
-                syncFLJob.modelInference();
-                break;
-            case "getModel":
-                LOGGER.info("start syncFLJob.getModel()");
-                flParameter.setTrainModelPath(trainModelPath);
-                flParameter.setInferModelPath(inferModelPath);
-                flParameter.setDomainName(domainName);
-                if (Common.isHttps()) {
-                    flParameter.setCertPath(certPath);
-                }
-                flParameter.setUseElb(useElb);
-                flParameter.setServerNum(serverNum);
-                syncFLJob.getModel();
-                break;
-            default:
-                LOGGER.info("do not do any thing!");
-        }
-    }
-
-    private int[] deprecatedModelInference() {
-        int[] labels = new int[0];
-        if (flParameter.getFlName().equals(ALBERT)) {
-            AlInferBert alInferBert = AlInferBert.getInstance();
-            LOGGER.info("===========model inference=============");
-            labels = alInferBert.inferModel(flParameter.getInferModelPath(), flParameter.getTestDataset(),
-                    flParameter.getVocabFile(), flParameter.getIdsFile());
-            if (labels == null || labels.length == 0) {
-                LOGGER.severe("[model inference] the returned label from adInferBert.inferModel() is null, please " +
-                        "check");
-            }
-            LOGGER.info("[model inference] the predicted labels: " + Arrays.toString(labels));
-            SessionUtil.free(alInferBert.getTrainSession());
-            LOGGER.info("[model inference] inference finish");
-        } else if (flParameter.getFlName().equals(LENET)) {
-            TrainLenet trainLenet = TrainLenet.getInstance();
-            LOGGER.info("===========model inference=============");
-            labels = trainLenet.inferModel(flParameter.getInferModelPath(), flParameter.getTestDataset().split(",")[0]);
-            if (labels == null || labels.length == 0) {
-                LOGGER.severe("[model inference] the return labels is null.");
-            }
-            LOGGER.info("[model inference] the predicted labels: " + Arrays.toString(labels));
-            SessionUtil.free(trainLenet.getTrainSession());
-            LOGGER.info("[model inference] inference finish");
-        }
-        return labels;
-
-    }
-
-    private FLClientStatus deprecatedGetModel() {
-        localFLParameter.setServerMod(ServerMod.FEDERATED_LEARNING.toString());
-        FLClientStatus status;
-        FLLiteClient flLiteClient = new FLLiteClient();
-        status = flLiteClient.getModel();
-        return status;
-    }
-
     public static void main(String[] args) {
         if (args[4] == null || args[4].isEmpty()) {
             LOGGER.severe("the parameter of <args[4]> is null, please check");
             throw new IllegalArgumentException();
         }
-        if (Common.checkFLName(args[4])) {
-            deprecatedTask(args);
-        } else {
-            task(args);
-        }
-
+        task(args);
     }
 }

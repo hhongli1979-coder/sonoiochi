@@ -49,7 +49,7 @@ class SelectGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     (void)CheckParam(kernel_node);
-    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
     is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
@@ -63,6 +63,16 @@ class SelectGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     InitSizeLists();
     return true;
+  }
+
+  void ResetResource() noexcept override {
+    input_size_ = 0;
+    output_size_ = 0;
+    is_null_input_ = false;
+    kernel_name_ = "Select";
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
   }
 
  protected:

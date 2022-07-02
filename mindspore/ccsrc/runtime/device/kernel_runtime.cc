@@ -15,10 +15,12 @@
  */
 
 #include "runtime/device/kernel_runtime.h"
+#include <algorithm>
 #include <functional>
 #include <utility>
 #include <vector>
 #include <set>
+#include <shared_mutex>
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
@@ -37,7 +39,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/common/debug/env_config_parser.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 #include "kernel/common_utils.h"
@@ -69,6 +71,35 @@ std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph &graph) {
   }
   return result;
 }
+
+// Check whether mutex exists for a stream.
+std::pair<bool, std::mutex *> CheckStreamMutexExist(
+  const void *stream, const mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> &mtxs_for_streams,
+  std::shared_mutex *shd_mtx) {
+  MS_EXCEPTION_IF_NULL(stream);
+  MS_EXCEPTION_IF_NULL(shd_mtx);
+  std::shared_lock<std::shared_mutex> shd_lock(*shd_mtx);
+  auto iter = mtxs_for_streams.find(stream);
+  if (iter != mtxs_for_streams.end()) {
+    MS_EXCEPTION_IF_NULL(iter->second);
+    return std::make_pair(true, iter->second.get());
+  }
+  return std::make_pair(false, nullptr);
+}
+
+// Create a mutex for stream.
+std::mutex *CreateStreamMutex(const void *stream, std::shared_mutex *shd_mtx,
+                              mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> *mtxs_for_streams) {
+  MS_EXCEPTION_IF_NULL(stream);
+  MS_EXCEPTION_IF_NULL(shd_mtx);
+  MS_EXCEPTION_IF_NULL(mtxs_for_streams);
+
+  std::unique_lock<std::shared_mutex> unq_lock(*shd_mtx);
+  auto ret_pair = mtxs_for_streams->emplace(stream, std::make_shared<std::mutex>());
+
+  MS_EXCEPTION_IF_NULL(ret_pair.first->second);
+  return ret_pair.first->second.get();
+}
 }  // namespace
 constexpr size_t kMinInputSize = 2;
 KernelRuntime::~KernelRuntime() {
@@ -78,10 +109,24 @@ KernelRuntime::~KernelRuntime() {
 }
 
 std::lock_guard<std::mutex> KernelRuntime::LockRuntime(const void *stream) {
-  static std::mutex mu_;
-  static mindspore::HashMap<const void *, std::mutex> mu_for_streams_;
-  std::lock_guard<std::mutex> lock(mu_);
-  return std::lock_guard<std::mutex>(mu_for_streams_[stream]);
+  MS_EXCEPTION_IF_NULL(stream);
+  // Read-write lock for accessing mtxs_for_streams map.
+  // When the lock of each stream is created, mtxs_for_streams can be accessed concurrently to improve performance.
+  static std::shared_mutex shd_mtx;
+  static mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> mtxs_for_streams;
+
+  std::mutex *stream_mtx = nullptr;
+  // Check whether mutex exists for a stream.
+  std::pair<bool, std::mutex *> ret_pair = CheckStreamMutexExist(stream, mtxs_for_streams, &shd_mtx);
+  if (ret_pair.first) {
+    stream_mtx = ret_pair.second;
+  } else {
+    // Create a mutex for stream.
+    stream_mtx = CreateStreamMutex(stream, &shd_mtx, &mtxs_for_streams);
+  }
+
+  MS_EXCEPTION_IF_NULL(stream_mtx);
+  return std::lock_guard<std::mutex>(*stream_mtx);
 }
 
 bool KernelRuntime::Load(const session::KernelGraph &, bool) {
@@ -110,7 +155,7 @@ void KernelRuntime::AssignMemory(const session::KernelGraph &graph) {
   if (UseMemScheduler()) {
     AssignStaticMemoryValueNode(graph);
     ResetNodeAddress(graph);
-    AssignCommunicationMem(graph);
+    AddCommunicationMemInfo(graph);
   } else {
     MS_EXCEPTION_IF_NULL(mem_manager_);
     mem_manager_->ResetDynamicMemory();
@@ -599,7 +644,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
     }
     add_need_alloc_nodes(input_node);
   }
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
   bool ps_cache_check = false;
 #endif
   std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map;
@@ -615,9 +660,9 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
         continue;
       }
       DeviceAddressPtr device_address = GetInternalDeviceAddress(graph, item);
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
       const std::string &param_name = item->fullname_with_scope();
-      if (ps::ps_cache_instance.IsHashTable(param_name)) {
+      if (ps::ps_cache_instance.IsHashTable(param_name) && !ps::PSContext::instance()->enable_distributed_mindrt()) {
         MS_LOG(INFO) << "Parameter(" << param_name << ")"
                      << " enables the embeddingLookup cache in parameter server training mode.";
         // PS embeddingLookup cache check.
@@ -664,7 +709,7 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
     auto tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
     (*device_address)->set_host_shape(trans::GetRuntimePaddingShape(item, index));
     MS_LOG(INFO) << "Assign Static Memory for Input node, size:" << tensor_size
-                 << " node:" << item->fullname_with_scope() << " index: " << index;
+                 << " node:" << item->fullname_with_scope() << " debug:" << item->DebugString() << " index: " << index;
     if (mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph_id) == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
     }
@@ -1088,6 +1133,54 @@ DeviceAddressPtr KernelRuntime::CreateDeviceAddressForStringValue(const ValuePtr
   return address;
 }
 
+bool KernelRuntime::MemSchedulerPreCompute(const AnfNodePtr &kernel, const std::shared_ptr<MemScheduler> &mem_scheduler,
+                                           void *stream, bool mock, KernelLaunchInfo *kernel_launch_info) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(mem_scheduler);
+  MS_EXCEPTION_IF_NULL(stream);
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (!mock && common::AnfAlgo::IsCommunicationOp(kernel) && !SyncStream()) {
+    MS_LOG(ERROR) << "SyncStream failed";
+    return false;
+  }
+  bool ret = mem_scheduler->PreCompute(stream);
+  if (!ret) {
+    return ret;
+  }
+  AssignKernelAddress(mem_scheduler, kernel, kernel_launch_info);
+  auto cnode = kernel->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (mock && common::AnfAlgo::HasNodeAttr(kAttrOffload, cnode) &&
+      common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrOffload)) {
+    for (size_t i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
+      auto device_address = AnfAlgo::GetOutputAddr(kernel, i, true);
+      mem_scheduler->SetOffload(device_address);
+    }
+  }
+  return true;
+}
+
+bool KernelRuntime::MemSchedulerPostCompute(const session::KernelGraph &graph, const AnfNodePtr &kernel,
+                                            const std::shared_ptr<MemScheduler> &mem_scheduler, void *stream,
+                                            bool mock) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(mem_scheduler);
+  MS_EXCEPTION_IF_NULL(stream);
+  if (!mock) {
+    SyncNodeOutputTensors(mem_scheduler, graph, kernel);
+  }
+  bool ret = mem_scheduler->PostCompute(stream);
+  if (!ret) {
+    return ret;
+  }
+  if (!mock && common::AnfAlgo::IsCommunicationOp(kernel) && !SyncStream()) {
+    MS_LOG(ERROR) << "SyncStream failed";
+    return false;
+  }
+  return true;
+}
+
 void KernelRuntime::AssignDynamicMemory(const session::KernelGraph &graph) {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   auto context_ptr = MsContext::GetInstance();
@@ -1096,6 +1189,9 @@ void KernelRuntime::AssignDynamicMemory(const session::KernelGraph &graph) {
   auto mem_type = kDynamicMem;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (dump_json_parser.e2e_dump_enabled() && dump_json_parser.dump_mode() == 0) {
+    if (graph.is_dynamic_shape()) {
+      MS_LOG(EXCEPTION) << "Dump is not supported for dynamic shape!";
+    }
     mindspore::EnvConfigParser::GetInstance().SetSysMemreuse(false);
     is_enable_mem_reuse = false;
     MS_LOG(INFO) << "Disable Memory Reuse when e2e dump is enable and dump mode is set to dump all kernels";
@@ -1405,7 +1501,7 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
       auto param = input_node->cast<ParameterPtr>();
       auto abstract = param->abstract();
       MS_EXCEPTION_IF_NULL(abstract);
-      if (abstract->isa<abstract::AbstractRef>()) {
+      if (abstract->isa<abstract::AbstractRefTensor>()) {
         mem_scheduler->UpdateHighPriorityMem(device_address);
       }
     }
@@ -1524,13 +1620,37 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
   }
 }
 
-void KernelRuntime::AssignCommunicationMem(const session::KernelGraph &graph) {
-  for (const auto &kernel : graph.execution_order()) {
+void KernelRuntime::AddCommunicationMemInfo(const session::KernelGraph &graph) {
+  const auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
+  for (size_t compute_index = 0; compute_index < graph.execution_order().size(); ++compute_index) {
+    const auto &kernel = graph.execution_order()[compute_index];
+    MS_EXCEPTION_IF_NULL(kernel);
     if (!common::AnfAlgo::IsCommunicationOp(kernel)) {
       continue;
     }
-    AssignCommunicationInputFromMemoryPool(kernel);
-    AssignCommunicationOutputFromMemoryPool(kernel);
+    auto device_address_to_key = [](const DeviceAddressPtr &device_address) -> void * { return device_address.get(); };
+    size_t input_total_size = 0;
+    DeviceAddressPtrList input_address_list;
+    std::vector<size_t> input_align_size_list;
+    GetCommunicationInputInfo(kernel, &input_total_size, &input_address_list, &input_align_size_list);
+    if (input_address_list.size() > 1) {
+      std::vector<const void *> input_address_key_list;
+      std::transform(input_address_list.begin(), input_address_list.end(), std::back_inserter(input_address_key_list),
+                     device_address_to_key);
+      mem_scheduler->AddContinuousMemInfo(true, compute_index, input_total_size, input_align_size_list,
+                                          input_address_key_list);
+    }
+    size_t output_total_size = 0;
+    DeviceAddressPtrList output_address_list;
+    std::vector<size_t> output_align_size_list;
+    GetCommunicationOutputInfo(kernel, &output_total_size, &output_address_list, &output_align_size_list);
+    if (output_address_list.size() > 1) {
+      std::vector<const void *> output_address_key_list;
+      std::transform(output_address_list.begin(), output_address_list.end(),
+                     std::back_inserter(output_address_key_list), device_address_to_key);
+      mem_scheduler->AddContinuousMemInfo(false, compute_index, output_total_size, output_align_size_list,
+                                          output_address_key_list);
+    }
   }
 }
 
@@ -1550,18 +1670,9 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
   }
   bool ret = true;
   if (mem_scheduler != nullptr) {
-    ret = mem_scheduler->PreCompute(stream);
+    ret = MemSchedulerPreCompute(kernel, mem_scheduler, stream, mock, &kernel_launch_info);
     if (!ret) {
       return ret;
-    }
-    AssignKernelAddress(mem_scheduler, kernel, &kernel_launch_info);
-    auto cnode = kernel->cast<CNodePtr>();
-    if (mock && common::AnfAlgo::HasNodeAttr(kAttrOffload, cnode) &&
-        common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrOffload)) {
-      for (size_t i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
-        auto device_address = AnfAlgo::GetOutputAddr(kernel, i, true);
-        mem_scheduler->SetOffload(device_address);
-      }
     }
   } else if (!kernel_mod->GetInputsAddr().empty() || !kernel_mod->GetOutputsAddr().empty()) {
     kernel_launch_info.inputs_ = kernel_mod->GetInputsAddr();
@@ -1581,10 +1692,7 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
     }
   }
   if (mem_scheduler != nullptr) {
-    if (!mock) {
-      SyncNodeOutputTensors(mem_scheduler, graph, kernel);
-    }
-    ret = mem_scheduler->PostCompute(stream);
+    ret = MemSchedulerPostCompute(graph, kernel, mem_scheduler, stream, mock);
   }
   return ret;
 }
@@ -1739,7 +1847,7 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
   if (mem_scheduler->optimized()) {
     return;
   }
-  mem_scheduler->SetMemHandler(mem_manager_);
+  mem_scheduler->SetMemHandler(std::make_shared<MemHandler>(mem_manager_));
   mem_scheduler->SetTotalStep(graph.execution_order().size());
 
   if (mem_scheduler->need_record_event()) {
@@ -1773,7 +1881,7 @@ void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " runtime resource";
 }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
 namespace {
 // Finalize ps cache module before throw an exception.
 void FinalizePsCache(const std::string &exception) {
@@ -1909,9 +2017,7 @@ void KernelRuntime::CheckIfSupportPSEmbeddingCache(const session::KernelGraph &g
     } else if (cnode->isa<CNode>() && (common::AnfAlgo::GetCNodeName(cnode) == kGetNextOpName)) {
       MS_LOG(ERROR) << "The EmbeddingLookup kernel(" << kernel->fullname_with_scope() << ") doesn't enable cache.";
       FinalizePsCache(
-        "All EmbeddingLookup kernels whose input indices are from dataset must enable cache at "
-        "the same time and parameter 'sparse' must be equal to the value of 'enable_sparse' in "
-        "context setting in parameter server training mode.");
+        "All EmbeddingLookup kernels whose input indices are from dataset must enable cache at the same time.");
     }
   }
 }

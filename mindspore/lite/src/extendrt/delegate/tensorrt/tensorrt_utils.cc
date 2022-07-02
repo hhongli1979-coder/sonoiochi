@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include <cuda_runtime_api.h>
 #include <map>
+#include <unordered_set>
 #include <numeric>
 #include <functional>
+#include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
+#include "src/extendrt/delegate/tensorrt/op/cast_plugin.h"
 #include "src/extendrt/delegate/tensorrt/distribution/distribution_collective.h"
 
 namespace mindspore::lite {
@@ -87,9 +89,9 @@ std::vector<int64_t> NHWC2NCHW(std::vector<int64_t> nhwc_shape) {
   return nchw_shape;
 }
 
-nvinfer1::IShuffleLayer *SetTranspose(nvinfer1::INetworkDefinition *network, const nvinfer1::ITensor &input,
+nvinfer1::IShuffleLayer *SetTranspose(TensorRTContext *ctx, const nvinfer1::ITensor &input,
                                       nvinfer1::Permutation permutation) {
-  nvinfer1::IShuffleLayer *layer = network->addShuffle(const_cast<nvinfer1::ITensor &>(input));
+  nvinfer1::IShuffleLayer *layer = ctx->network()->addShuffle(const_cast<nvinfer1::ITensor &>(input));
   if (layer == nullptr) {
     MS_LOG(ERROR) << "failed to create ShuffleLayer when create transpose op.";
     return nullptr;
@@ -100,6 +102,9 @@ nvinfer1::IShuffleLayer *SetTranspose(nvinfer1::INetworkDefinition *network, con
 
 nvinfer1::DataType ConvertDataType(DataType type_id) {
   std::map<DataType, nvinfer1::DataType> data_type_map = {
+#if TRT_VERSION_GE(7, 2)
+    {DataType::kNumberTypeBool, nvinfer1::DataType::kBOOL},
+#endif
     {DataType::kNumberTypeInt8, nvinfer1::DataType::kINT8},
     {DataType::kNumberTypeInt32, nvinfer1::DataType::kINT32},
     {DataType::kNumberTypeFloat32, nvinfer1::DataType::kFLOAT},
@@ -134,22 +139,22 @@ cudaDataType ConvertDataType(nvinfer1::DataType type_id) {
   return data_type;
 }
 
-nvinfer1::IShuffleLayer *NHWC2NCHW(nvinfer1::INetworkDefinition *network, const nvinfer1::ITensor &input) {
+nvinfer1::IShuffleLayer *NHWC2NCHW(TensorRTContext *ctx, const nvinfer1::ITensor &input) {
   // NHWC 0123 NCHW 0312
   nvinfer1::Permutation perm{{0, 3, 1, 2}};
-  return SetTranspose(network, input, perm);
+  return SetTranspose(ctx, input, perm);
 }
 
-nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, const nvinfer1::ITensor &input) {
+nvinfer1::IShuffleLayer *NCHW2NHWC(TensorRTContext *ctx, const nvinfer1::ITensor &input) {
   // NCHW 0123 NHWC 0231
   nvinfer1::Permutation perm{{0, 2, 3, 1}};
-  return SetTranspose(network, input, perm);
+  return SetTranspose(ctx, input, perm);
 }
 
-nvinfer1::ITensor *ConvertConstantTensor(nvinfer1::INetworkDefinition *network, const mindspore::MSTensor &ms_tensor,
+nvinfer1::ITensor *ConvertConstantTensor(TensorRTContext *ctx, const mindspore::MSTensor &ms_tensor,
                                          const std::string &op_name) {
-  if (network == nullptr) {
-    MS_LOG(ERROR) << "network is null for ConvertConstantTensor";
+  if (ctx == nullptr || ctx->network() == nullptr) {
+    MS_LOG(ERROR) << "context or network is null for ConvertConstantTensor";
     return nullptr;
   }
   nvinfer1::Dims dims = ConvertCudaDims(ms_tensor.Shape());
@@ -164,17 +169,16 @@ nvinfer1::ITensor *ConvertConstantTensor(nvinfer1::INetworkDefinition *network, 
     return nullptr;
   }
   nvinfer1::Weights weights{data_type, ms_tensor.Data().get(), ms_tensor.ElementNum()};
-  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
+  nvinfer1::IConstantLayer *constant_tensor = ctx->network()->addConstant(dims, weights);
   if (constant_tensor == nullptr) {
     MS_LOG(ERROR) << "create constant_tensor failed.";
     return nullptr;
   }
-  auto name = ms_tensor.Name() + "_" + op_name;
-  constant_tensor->setName(name.c_str());
+  ctx->RegisterLayer(constant_tensor, ms_tensor.Name() + "_" + op_name);
   return constant_tensor->getOutput(0);
 }
 
-nvinfer1::ITensor *ConvertScalarToITensor(nvinfer1::INetworkDefinition *network, size_t shape_size, const void *value,
+nvinfer1::ITensor *ConvertScalarToITensor(TensorRTContext *ctx, size_t shape_size, const void *value,
                                           const DataType data_type, const std::string &op_name) {
   nvinfer1::Dims dims = ConvertCudaDims(1, shape_size);
   if (dims.nbDims == -1) {
@@ -182,17 +186,16 @@ nvinfer1::ITensor *ConvertScalarToITensor(nvinfer1::INetworkDefinition *network,
     return nullptr;
   }
   nvinfer1::Weights weights{ConvertDataType(data_type), value, 1};
-  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
+  nvinfer1::IConstantLayer *constant_tensor = ctx->network()->addConstant(dims, weights);
   if (constant_tensor == nullptr) {
     MS_LOG(ERROR) << "create constant_tensor failed.";
     return nullptr;
   }
-  auto name = op_name + "_constant";
-  constant_tensor->setName(name.c_str());
+  ctx->RegisterLayer(constant_tensor, op_name + "_constant");
   return constant_tensor->getOutput(0);
 }
 
-ActivationParams ConvertActivationType(schema::ActivationType activation_type) {
+std::experimental::optional<ActivationParams> TryConvertActivationType(schema::ActivationType activation_type) {
   std::map<schema::ActivationType, ActivationParams> action_map = {
     {schema::ActivationType_RELU, ActivationParams{nvinfer1::ActivationType::kRELU, false, 0, false, 0}},
     {schema::ActivationType_SIGMOID, ActivationParams{nvinfer1::ActivationType::kSIGMOID, false, 0, false, 0}},
@@ -208,35 +211,55 @@ ActivationParams ConvertActivationType(schema::ActivationType activation_type) {
     {schema::ActivationType_RELU1, ActivationParams{nvinfer1::ActivationType::kCLIP, true, 0, true, 1}},
     {schema::ActivationType_HARD_TANH, ActivationParams{nvinfer1::ActivationType::kCLIP, true, -1, true, 1}},
     // using plugin
-    {schema::ActivationType_GELU, ActivationParams{nvinfer1::ActivationType::kTHRESHOLDED_RELU, false, 0, false, 0}}};
-  auto iter = action_map.find(activation_type);
-  ActivationParams action_param = ActivationParams{nvinfer1::ActivationType::kRELU, false, 0, false, 0};
-  if (iter != action_map.end()) {
-    action_param = iter->second;
-  } else {
-    MS_LOG(WARNING) << "Unsupported op action type for TensorRT: " << activation_type;
-  }
-  return action_param;
+    {schema::ActivationType_GELU, ActivationParams{nvinfer1::ActivationType::kTHRESHOLDED_RELU, false, 0, false, 0}},
+    {schema::ActivationType_SWISH, ActivationParams{nvinfer1::ActivationType::kTHRESHOLDED_RELU, false, 0, false, 0}}};
+  return action_map.find(activation_type) != action_map.end()
+           ? std::experimental::optional<ActivationParams>(action_map[activation_type])
+           : std::experimental::nullopt;
 }
 
-nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *network,
-                                               const mindspore::MSTensor &ms_tensor, size_t expand_shape_size,
-                                               const std::string &op_name) {
-  if (network == nullptr) {
+void AlignShapeRank(std::vector<int64_t> *in_shape_ptr, const std::vector<int64_t> &out_shape) {
+  const size_t last_dim = in_shape_ptr->size() - 1;
+  const int in_rank = in_shape_ptr->size();
+  int index = out_shape.size() - 1;
+  for (; index >= 0; index--) {
+    if (out_shape[index] == in_shape_ptr->at(last_dim)) {
+      break;
+    }
+  }
+  const int align_rank = index + 1;
+  if (index <= 0 || align_rank == in_rank) return;
+  for (int i = 0; i < index + 1 - in_rank; i++) {
+    in_shape_ptr->insert(in_shape_ptr->begin(), 1);
+  }
+}
+
+nvinfer1::ITensor *ConvertTensorWithExpandDims(TensorRTContext *ctx, const mindspore::MSTensor &ms_tensor,
+                                               const std::vector<int64_t> &expect_shape, const std::string &op_name) {
+  if (ctx == nullptr || ctx->network() == nullptr) {
     MS_LOG(ERROR) << "network is null for ConvertTensorWithExpandDims";
     return nullptr;
   }
-  std::vector<int64_t> shape(expand_shape_size);
-  size_t shape_size = ms_tensor.Shape().size();
-  size_t expand_size = expand_shape_size - shape_size;
-  for (size_t i = 0; i < expand_shape_size; ++i) {
-    if (i < expand_size) {
-      shape[i] = 1;
-    } else {
-      shape[i] = ms_tensor.Shape()[i - expand_size];
+  auto origin_shape = ms_tensor.Shape();
+  std::vector<int64_t> convert_shape(expect_shape);
+  AlignShapeRank(&origin_shape, convert_shape);
+  size_t origin_index = 0;
+  for (size_t i = 0; i < convert_shape.size(); ++i) {
+    if (origin_index >= origin_shape.size()) {
+      convert_shape[i] = 1;
+      continue;
     }
+    if (origin_shape[origin_index] != convert_shape[i]) {
+      convert_shape[i] = origin_shape[origin_index];
+    }
+    origin_index++;
   }
-  nvinfer1::Dims dims = ConvertCudaDims(shape);
+  if (ms_tensor.ElementNum() !=
+      std::accumulate(convert_shape.begin(), convert_shape.end(), 1, std::multiplies<int64_t>())) {
+    MS_LOG(ERROR) << "ExpandDims failed for " << op_name;
+    return nullptr;
+  }
+  nvinfer1::Dims dims = ConvertCudaDims(convert_shape);
   if (dims.nbDims == -1) {
     MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name;
     return nullptr;
@@ -247,14 +270,42 @@ nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *net
     return nullptr;
   }
   nvinfer1::Weights weights{data_type, ms_tensor.Data().get(), ms_tensor.ElementNum()};
-  nvinfer1::IConstantLayer *constant_tensor = network->addConstant(dims, weights);
+  nvinfer1::IConstantLayer *constant_tensor = ctx->network()->addConstant(dims, weights);
   if (constant_tensor == nullptr) {
     MS_LOG(ERROR) << "create constant_tensor failed.";
     return nullptr;
   }
-  auto name = ms_tensor.Name() + "_" + op_name;
-  constant_tensor->setName(name.c_str());
+  ctx->RegisterLayer(constant_tensor, ms_tensor.Name() + "_" + op_name);
   return constant_tensor->getOutput(0);
+}
+
+nvinfer1::ITensor *ConvertConstantTensorWithDims(TensorRTContext *ctx, const mindspore::MSTensor &ms_tensor,
+                                                 const std::vector<int64_t> &expect_shape, const std::string &op_name) {
+  nvinfer1::ITensor *constant_input{nullptr};
+  std::string tensor_name = op_name + "_" + ms_tensor.Name();
+  if (ms_tensor.Shape().size() == 0 || ms_tensor.ElementNum() == 1) {
+    constant_input =
+      lite::ConvertScalarToITensor(ctx, expect_shape.size(), ms_tensor.Data().get(), ms_tensor.DataType(), tensor_name);
+    if (constant_input == nullptr) {
+      MS_LOG(ERROR) << "create Itensor from scalar tensor failed: " << tensor_name;
+      return nullptr;
+    }
+  } else if (ms_tensor.Shape().size() == expect_shape.size()) {
+    constant_input = lite::ConvertConstantTensor(ctx, ms_tensor, tensor_name);
+    if (constant_input == nullptr) {
+      MS_LOG(ERROR) << "create Itensor from constant tensor failed: " << tensor_name;
+      return nullptr;
+    }
+  } else if (ms_tensor.ElementNum() >= 1) {
+    constant_input = ConvertTensorWithExpandDims(ctx, ms_tensor, expect_shape, tensor_name);
+    if (constant_input == nullptr) {
+      MS_LOG(ERROR) << "create Itensor from ConvertTensorWithExpandDims failed: " << tensor_name;
+      return nullptr;
+    }
+  } else {
+    MS_LOG(ERROR) << "const tensor value needs check: " << tensor_name;
+  }
+  return constant_input;
 }
 
 nvinfer1::Weights TransposeWeight4D(const mindspore::MSTensor &ms_tensor, void **pack_weight) {
@@ -365,6 +416,29 @@ nvinfer1::Weights ConvertWeight(const mindspore::MSTensor &ms_tensor) {
   return weights;
 }
 
+nvinfer1::ITensor *TRTTensorCast(TensorRTContext *ctx, nvinfer1::ITensor *trt_tensor, nvinfer1::DataType data_type,
+                                 const std::string &name) {
+#if TRT_VERSION_GE(7, 2)
+  data_type == nvinfer1::DataType::kBOOL ? nvinfer1::DataType::kINT32 : data_type;
+  auto cast_layer = ctx->network()->addIdentity(*trt_tensor);
+#else
+  auto plugin = std::make_shared<CastPlugin>(name, trt_tensor->getType(), data_type);
+  nvinfer1::ITensor *inputTensors[] = {trt_tensor};
+  nvinfer1::IPluginV2Layer *cast_layer = ctx->network()->addPluginV2(inputTensors, 1, *plugin);
+#endif
+  if (cast_layer == nullptr) {
+    MS_LOG(ERROR) << "create cast layer failed for: " << name;
+    return nullptr;
+  }
+#if TRT_VERSION_GE(7, 2)
+  cast_layer->setOutputType(0, data_type);
+#endif
+  cast_layer->setName(name.c_str());
+  nvinfer1::ITensor *cast_out = cast_layer->getOutput(0);
+  cast_out->setName((name + "_output").c_str());
+  return cast_out;
+}
+
 int SetCudaDevice(std::shared_ptr<GPUDeviceInfo> device_info_) {
   return SetCudaDevice(static_cast<int>(device_info_->GetDeviceID()));
 }
@@ -406,11 +480,13 @@ int SetCudaDevice(int device_id) {
 
 Format GetOutputFormat(Format input_format, nvinfer1::Permutation perm) {
   if (input_format == Format::NHWC) {
-    if (perm.order[0] == 0 && perm.order[1] == 3 && perm.order[2] == 2 && perm.order[3] == 1) {
+    if (perm.order[kNHWC_N] == kNHWC_N && perm.order[kNHWC_H] == kNHWC_C && perm.order[kNHWC_W] == kNHWC_W &&
+        perm.order[kNHWC_C] == kNHWC_H) {
       return Format::NCHW;
     }
   } else if (input_format == Format::NCHW) {
-    if (perm.order[0] == 0 && perm.order[1] == 2 && perm.order[2] == 3 && perm.order[3] == 1) {
+    if (perm.order[kNCHW_N] == kNCHW_N && perm.order[kNCHW_C] == kNCHW_H && perm.order[kNCHW_H] == kNCHW_W &&
+        perm.order[kNCHW_W] == kNCHW_C) {
       return Format::NHWC;
     }
   }
@@ -511,25 +587,20 @@ std::string GetTensorFormat(ITensorHelper tensor_helper) {
 
 std::string GetTensorFormat(nvinfer1::ITensor *trt_tensor) { return GetTensorFormat(trt_tensor, Format::NHWC, true); }
 
-nvinfer1::ReduceOperation ConvertTRTReduceMode(schema::ReduceMode mode) {
+std::experimental::optional<nvinfer1::ReduceOperation> TryConvertTRTReduceMode(schema::ReduceMode mode) {
   std::map<schema::ReduceMode, nvinfer1::ReduceOperation> reduce_ops_ = {
     {schema::ReduceMode::ReduceMode_ReduceMean, nvinfer1::ReduceOperation::kAVG},
     {schema::ReduceMode::ReduceMode_ReduceMax, nvinfer1::ReduceOperation::kMAX},
     {schema::ReduceMode::ReduceMode_ReduceMin, nvinfer1::ReduceOperation::kMIN},
     {schema::ReduceMode::ReduceMode_ReduceProd, nvinfer1::ReduceOperation::kPROD},
+    {schema::ReduceMode::ReduceMode_ReduceL2, nvinfer1::ReduceOperation::kSUM},
     {schema::ReduceMode::ReduceMode_ReduceSum, nvinfer1::ReduceOperation::kSUM},
   };
-  auto iter = reduce_ops_.find(mode);
-  nvinfer1::ReduceOperation trt_mode;
-  if (iter != reduce_ops_.end()) {
-    trt_mode = iter->second;
-  } else {
-    trt_mode = nvinfer1::ReduceOperation::kAVG;
-    MS_LOG(WARNING) << "invalid reduce for TensorRT, need check: " << static_cast<int>(mode);
-  }
-  return trt_mode;
+  return reduce_ops_.find(mode) != reduce_ops_.end()
+           ? std::experimental::optional<nvinfer1::ReduceOperation>(reduce_ops_[mode])
+           : std::experimental::nullopt;
 }
-int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITensorHelper &input_tensor_helper,
+int PreprocessInputs2SameDim(TensorRTContext *ctx, const ITensorHelper &input_tensor_helper,
                              ITensorHelper *out_tensor_helper) {
   out_tensor_helper->trt_tensor_ = input_tensor_helper.trt_tensor_;
   out_tensor_helper->format_ = input_tensor_helper.format_;
@@ -537,7 +608,7 @@ int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITenso
   if (input_tensor_helper.trt_tensor_->getDimensions().nbDims == DIMENSION_4D && !input_tensor_helper.same_format_) {
     if (input_tensor_helper.format_ == Format::NCHW) {
       // transpose: NCHW->NHWC
-      nvinfer1::IShuffleLayer *transpose_layer_in = NCHW2NHWC(network, *input_tensor_helper.trt_tensor_);
+      nvinfer1::IShuffleLayer *transpose_layer_in = NCHW2NHWC(ctx, *input_tensor_helper.trt_tensor_);
       if (transpose_layer_in == nullptr) {
         MS_LOG(ERROR) << "op action convert failed";
         return RET_ERROR;
@@ -548,7 +619,7 @@ int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITenso
       out_tensor_helper->format_ = Format::NHWC;
     } else {
       // transpose: NHWC->NCHW
-      nvinfer1::IShuffleLayer *transpose_layer_in = NHWC2NCHW(network, *input_tensor_helper.trt_tensor_);
+      nvinfer1::IShuffleLayer *transpose_layer_in = NHWC2NCHW(ctx, *input_tensor_helper.trt_tensor_);
       if (transpose_layer_in == nullptr) {
         MS_LOG(ERROR) << "op action convert failed";
         return RET_ERROR;
@@ -563,7 +634,7 @@ int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITenso
 }
 
 int GetDimsVolume(const nvinfer1::Dims &dims) {
-  if (dims.nbDims == 0) {
+  if (dims.nbDims <= 0) {
     return 0;
   }
   return std::accumulate(dims.d, dims.d + dims.nbDims, 1, std::multiplies<int64_t>());
@@ -576,29 +647,70 @@ int GetDimsVolume(const std::vector<int64_t> &shape) {
   return std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
 }
 
-void SerializeValue(void **buffer, const void *value, size_t cpy_size) {
-  std::memcpy(*buffer, value, cpy_size);
-  *buffer = static_cast<char *>(*buffer) + cpy_size;
-}
-
-void DeserializeValue(void const **buffer, size_t *buffer_size, void *value, size_t cpy_size) {
-  if (cpy_size > *buffer_size) {
-    MS_LOG(ERROR) << "invalid desirialize size, buffer size: " << *buffer_size << ", value size: " << cpy_size;
-    return;
+std::experimental::optional<nvinfer1::Dims> SqueezeDims(const nvinfer1::Dims &in_dims, int pos) {
+  if (in_dims.nbDims <= 1) {
+    MS_LOG(ERROR) << "invalid shape size: " << in_dims.nbDims << "for squeeze.";
+    return {};
   }
-  std::memcpy(value, *buffer, cpy_size);
-  *buffer = static_cast<const char *>(*buffer) + cpy_size;
-  *buffer_size -= cpy_size;
+  nvinfer1::Dims out_dims;
+  int i = 0;
+  for (int j = 0; j <= in_dims.nbDims; ++j) {
+    if (j != pos) {
+      out_dims.d[i++] = in_dims.d[j];
+    }
+  }
+  out_dims.nbDims = in_dims.nbDims - 1;
+  return std::experimental::optional<nvinfer1::Dims>(out_dims);
 }
 
-nvinfer1::ITensor *Reshape(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor *input,
-                           const std::vector<int64_t> &shape) {
-  return Reshape(network, input, ConvertCudaDims(shape));
+std::experimental::optional<nvinfer1::Dims> UnsqueezeDims(const nvinfer1::Dims &in_dims, int pos, int val) {
+  if (in_dims.nbDims >= static_cast<size_t>(in_dims.MAX_DIMS)) {
+    MS_LOG(ERROR) << "invalid shape size: " << in_dims.nbDims << "for unsqueeze.";
+    return {};
+  }
+  nvinfer1::Dims out_dims;
+  int i = 0;
+  for (int j = 0; j <= in_dims.nbDims; ++j) {
+    if (j == pos) {
+      out_dims.d[j] = val;
+    } else {
+      out_dims.d[j] = in_dims.d[i++];
+    }
+  }
+  out_dims.nbDims = in_dims.nbDims + 1;
+  return std::experimental::optional<nvinfer1::Dims>(out_dims);
 }
 
-nvinfer1::ITensor *Reshape(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor *input,
-                           const nvinfer1::Dims &shape) {
-  auto reshape_layer = network->addShuffle(*input);
+int ParseData2Vector(const mindspore::MSTensor &ms_tensor, std::vector<float> *dst) {
+  if (ms_tensor.Data() == nullptr) {
+    MS_LOG(ERROR) << "ignore tensor: " << ms_tensor.Name();
+    return RET_ERROR;
+  }
+  dst->clear();
+  dst->resize(ms_tensor.ElementNum());
+  switch (ms_tensor.DataType()) {
+    case DataType::kNumberTypeInt64: {
+      Data2Vector<int64_t>(dst, ms_tensor.Data().get());
+      break;
+    }
+    case DataType::kNumberTypeInt32: {
+      Data2Vector<int>(dst, ms_tensor.Data().get());
+      break;
+    }
+    default: {
+      MS_LOG(ERROR) << ms_tensor.Name() << " has more datatype to parse";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+nvinfer1::ITensor *Reshape(TensorRTContext *ctx, nvinfer1::ITensor *input, const std::vector<int64_t> &shape) {
+  return Reshape(ctx, input, ConvertCudaDims(shape));
+}
+
+nvinfer1::ITensor *Reshape(TensorRTContext *ctx, nvinfer1::ITensor *input, const nvinfer1::Dims &shape) {
+  auto reshape_layer = ctx->network()->addShuffle(*input);
   if (reshape_layer == nullptr) {
     MS_LOG(ERROR) << "add reshape_layer failed";
     return nullptr;

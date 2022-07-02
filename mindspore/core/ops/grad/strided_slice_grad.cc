@@ -77,8 +77,10 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
   auto shape_min_value = abstract_tensor->get_min_value();
   auto shape_max_value = abstract_tensor->get_max_value();
   if (shape_min_value == nullptr || shape_max_value == nullptr) {
-    MS_LOG(EXCEPTION) << "For '" << prim_name
-                      << "', max value or min value of 'shapex' can not be empty when 'shapex' is not a constant.";
+    for (size_t i = 0; i < shapex_len; i++) {
+      out_shape.push_back(abstract::Shape::SHP_ANY);
+    }
+    return std::make_shared<abstract::Shape>(out_shape);
   }
 
   auto shape_max = GetValue<std::vector<int64_t>>(shape_max_value);
@@ -86,8 +88,8 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
   if (shape_max.size() != shapex_len || shape_min.size() != shapex_len) {
     MS_LOG(EXCEPTION)
       << "For '" << prim_name
-      << "', shapex's min value size and max value size must match with shapex size. But got min value size: "
-      << shape_min.size() << ",  max value size: " << shape_max.size() << ", shapex size: " << shapex_len << ".";
+      << "', 'shapex' min value size and max value size must match with 'shapex' size. But got min value size: "
+      << shape_min.size() << ",  max value size: " << shape_max.size() << ", 'shapex' size: " << shapex_len << ".";
   }
   for (size_t i = 0; i < shapex_len; i++) {
     if (shape_min[i] == shape_max[i]) {

@@ -24,6 +24,7 @@
 #include <thread>
 #include <algorithm>
 #include <map>
+#include <memory>
 #include "utils/hash_map.h"
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/device/device_address.h"
@@ -67,6 +68,7 @@ const char kOutputActorNameSuffix[] = "_OutputActor";
 const char kEntranceActorNameSuffix[] = "_EntranceActor";
 const char kExitActorNameSuffix[] = "_ExitActor";
 const char kStackActorNameSuffix[] = "_StackActor";
+const char kFusionActorNameSuffix[] = "_FusionActor";
 
 enum class KernelTransformType {
   kUnknown,
@@ -91,8 +93,14 @@ enum class KernelTransformType {
   kStackActor,
   // RPC actor type.
   kSendActor,
-  kRecvActor
+  kRecvActor,
+  // Fusion actor type.
+  kFusionActor
 };
+
+#define SET_FLAG(value, flag) ((value) = ((value) | (flag)))
+#define TEST_FLAG(value, flag) (((value) & (flag)) == (flag))
+#define CLEAR_FLAG(value, flag) ((value) = ((value) & (~flag)))
 
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
   {                                                            \
@@ -170,9 +178,44 @@ class ActorDispatcher {
     }
   }
 
-  static void is_multi_thread_execution(bool is_multi_thread_execution) {
+  template <typename T, typename Arg0, typename Arg1>
+  static void SendSync(const AID &aid, void (T::*method)(Arg0), Arg1 &&arg) {
+    auto actor_manager = ActorMgr::GetActorMgrRef();
+    MS_EXCEPTION_IF_NULL(actor_manager);
+    auto base_actor = actor_manager->GetActor(aid);
+    T *actor = static_cast<T *>(base_actor.get());
+    MS_EXCEPTION_IF_NULL(actor);
+    (actor->*method)(arg);
+  }
+
+  template <typename T, typename... Args0, typename... Args1>
+  static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+    auto actor_manager = ActorMgr::GetActorMgrRef();
+    MS_EXCEPTION_IF_NULL(actor_manager);
+    auto base_actor = actor_manager->GetActor(aid);
+    T *actor = static_cast<T *>(base_actor.get());
+    MS_EXCEPTION_IF_NULL(actor);
+    (actor->*method)(std::forward<Args1>(args)...);
+  }
+
+  template <typename T, typename... Args0, typename... Args1>
+  static void SendSync(OpActor<DeviceTensor> *to_actor, void (T::*method)(Args0...), Args1 &&... args) {
+    T *actor = static_cast<T *>(to_actor);
+    MS_EXCEPTION_IF_NULL(actor);
+    (actor->*method)(std::forward<Args1>(args)...);
+  }
+
+  static void set_is_multi_thread_execution(bool is_multi_thread_execution) {
     is_multi_thread_execution_ = is_multi_thread_execution;
   }
+
+  static bool is_memory_allocation_sync() { return is_memory_allocation_sync_; }
+  static void set_is_memory_allocation_sync(bool is_memory_allocation_sync) {
+    is_memory_allocation_sync_ = is_memory_allocation_sync;
+  }
+
+  static bool is_memory_free_sync() { return is_memory_free_sync_; }
+  static void set_is_memory_free_sync(bool is_memory_free_sync) { is_memory_free_sync_ = is_memory_free_sync; }
 
   // The first five executions are for warm-up, the next five executions are statistics of multi thread execution time,
   // and the next next five executions are statistics of single thread execution time. The first 30 step which do search
@@ -193,7 +236,14 @@ class ActorDispatcher {
   // There are scenarios with small network and data, and the performance of multi thread execution is not as good as
   // that of single thread, so single thread execution is required at this time.
   static bool is_multi_thread_execution_;
+
+  // Decide whether alloc and free memory synchronously.
+  // The memory manager actor will not send and recv message if true.
+  static bool is_memory_allocation_sync_;
+  static bool is_memory_free_sync_;
 };
+
+bool IsRunningFailed(const OpContext<DeviceTensor> *context);
 
 void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num);
 
@@ -231,9 +281,10 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
 void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = false);
 // Update the reference count of device tensor by the output index of node.
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count = false);
-void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
-                          const std::string &op_name);
-void FreeMemory(DeviceTensor *const device_tensor, const DeviceContext *device_context);
+
+void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context);
+// The memory free for the pynative bprop graph which is managed by the value node.
+void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_nodes, DeviceTensor *device_tensor);
 
 KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const KernelGraphPtr &graph,
                                              const std::vector<AnfNodePtr> &host_parameters = {},
@@ -245,6 +296,9 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
 std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &node);
 // Fetch the output indexes which may be modified that exist in the ref node.
 std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &node, const KernelGraphPtr &graph);
+
+// Check whether this process is parameter server and enable embedding cache.
+bool is_embedding_cache_server();
 }  // namespace runtime
 }  // namespace mindspore
 

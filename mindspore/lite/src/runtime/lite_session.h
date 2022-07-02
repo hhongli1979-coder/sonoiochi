@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_LITE_SESSION_H_
-#define MINDSPORE_LITE_SRC_LITE_SESSION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_LITE_SESSION_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_LITE_SESSION_H_
 
 #include <memory>
 #include <vector>
@@ -24,8 +24,6 @@
 #include <map>
 #include <atomic>
 #include "src/runtime/kernel_exec.h"
-#include "include/ms_tensor.h"
-#include "include/lite_session.h"
 #include "src/runtime/lite_model.h"
 #include "src/runtime/inner_context.h"
 #include "src/runtime/runtime_allocator.h"
@@ -41,11 +39,13 @@
 
 namespace mindspore {
 namespace lite {
-class LiteSession : public session::LiteSession {
+class LiteSession {
  public:
   LiteSession();
-  ~LiteSession() override;
-  static session::LiteSession *CreateSession(const std::string &model_path, const lite::Context *context);
+  virtual ~LiteSession();
+  static LiteSession *CreateSession(const lite::Context *context);
+  static LiteSession *CreateSession(const char *model_buf, size_t size, const lite::Context *context);
+  static LiteSession *CreateSession(const std::string &model_path, const lite::Context *context);
   int LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type, const size_t &buf_size);
   int LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type, const size_t &buf_size,
                                const std::shared_ptr<mindspore::Context> &ms_context);
@@ -62,19 +62,18 @@ class LiteSession : public session::LiteSession {
   static const char *LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size,
                                      const std::shared_ptr<mindspore::Context> &ms_context);
   virtual int Init(InnerContext *context);
-  void BindThread(bool if_bind) override;
-  int CompileGraph(Model *model) override;
-  std::vector<mindspore::tensor::MSTensor *> GetInputs() const override;
-  mindspore::tensor::MSTensor *GetInputsByTensorName(const std::string &name) const override;
-  int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
-  std::vector<mindspore::tensor::MSTensor *> GetOutputsByNodeName(const std::string &node_name) const override;
-  std::vector<std::string> GetOutputTensorNames() const override;
-  mindspore::tensor::MSTensor *GetOutputByTensorName(const std::string &tensor_name) const override;
-  std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetOutputs() const override;
-  int BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
-                            std::map<std::string, unsigned int> *outputGLTexture) override;
-  int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
-             const std::vector<std::vector<int>> &dims) override;
+  virtual void BindThread(bool if_bind);
+  virtual int CompileGraph(Model *model);
+  virtual std::vector<mindspore::lite::Tensor *> GetInputs() const;
+  virtual mindspore::lite::Tensor *GetInputsByTensorName(const std::string &name) const;
+  virtual int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr);
+  virtual std::vector<mindspore::lite::Tensor *> GetOutputsByNodeName(const std::string &node_name) const;
+  virtual std::vector<std::string> GetOutputTensorNames() const;
+  virtual mindspore::lite::Tensor *GetOutputByTensorName(const std::string &tensor_name) const;
+  virtual std::unordered_map<std::string, mindspore::lite::Tensor *> GetOutputs() const;
+  virtual int BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
+                                    std::map<std::string, unsigned int> *outputGLTexture);
+  virtual int Resize(const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims);
   void InitExecutionConfig(std::map<std::string, TypeId> *config) { execution_plan_ = config; }
   void set_model(Model *model) { this->model_ = model; }
   const std::vector<kernel::KernelExec *> &get_kernels() const { return this->kernels_; }
@@ -83,6 +82,41 @@ class LiteSession : public session::LiteSession {
     config_info_ = config_info;
   }
   const std::vector<Tensor *> &GetTensors() const { return this->tensors_; }
+
+  virtual int Train() { return mindspore::lite::RET_ERROR; }
+  virtual bool IsTrain() { return false; }
+  virtual int Eval() { return mindspore::lite::RET_OK; }
+  virtual bool IsEval() { return true; }
+  virtual int SetLearningRate(float learning_rate) { return mindspore::lite::RET_ERROR; }
+  virtual float GetLearningRate() { return 0.0; }
+  virtual int SetupVirtualBatch(int virtual_batch_multiplier, float lr = -1.0f, float momentum = -1.0f) {
+    return mindspore::lite::RET_ERROR;
+  }
+  virtual std::vector<lite::Tensor *> GetPredictions() const {
+    std::vector<lite::Tensor *> outputs;
+    return outputs;
+  }
+  virtual int Export(const std::string &file_name, lite::ModelType model_type = lite::MT_TRAIN,
+                     lite::QuantizationType quant_type = lite::QT_DEFAULT, lite::FormatType = lite::FT_FLATBUFFERS,
+                     std::vector<std::string> out_put_tensor_name = {}) {
+    return mindspore::lite::RET_ERROR;
+  }
+  virtual int UpdateWeights(std::vector<lite::Tensor *> new_weights) { return mindspore::lite::RET_ERROR; }
+  virtual std::vector<lite::Tensor *> GetFeatureMaps() const {
+    std::vector<lite::Tensor *> features;
+    return features;
+  }
+  virtual int UpdateFeatureMaps(const std::vector<lite::Tensor *> &features) { return mindspore::lite::RET_ERROR; }
+  virtual std::vector<lite::Tensor *> GetGradients() const {
+    std::vector<lite::Tensor *> gradients;
+    return gradients;
+  }
+  virtual int ApplyGradients(const std::vector<lite::Tensor *> &gradients) { return mindspore::lite::RET_ERROR; }
+  virtual std::vector<lite::Tensor *> GetOptimizerParams() const {
+    std::vector<lite::Tensor *> params;
+    return params;
+  }
+  virtual int SetOptimizerParams(const std::vector<lite::Tensor *> &params) { return mindspore::lite::RET_ERROR; }
 
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
@@ -98,7 +132,7 @@ class LiteSession : public session::LiteSession {
   void InitGraphOutputNodeMap(const lite::Model *model);
   void InitGraphOutputTensorMap(const lite::Model *model);
   int UpdateInputShapeMap();
-  int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
+  int ResizeInputs(const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims);
   int SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel);
   int PrepareKernels(const Model *model);
   int SetTensorInitRefCount(const Model *model);
@@ -107,6 +141,7 @@ class LiteSession : public session::LiteSession {
     const std::vector<kernel::KernelExec *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> &isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
   static void FreePackOpWeight(const std::vector<kernel::KernelExec *> &kernels);
+  std::string ParseWeightPath();
 
  private:
   int PreCheck(Model *model);
@@ -115,6 +150,7 @@ class LiteSession : public session::LiteSession {
   int ContextInit(InnerContext *context);
   int CreateTensorRTDelegate();
   int CreateNPUDelegate();
+  int CreateCoreMLDelegate();
   int DelegateInit();
   int InitGPURuntime();
 
@@ -145,17 +181,17 @@ class LiteSession : public session::LiteSession {
   // graph output tensors
   std::vector<Tensor *> outputs_;
   // graph input MSTensors
-  std::vector<mindspore::tensor::MSTensor *> input_vec_;
+  std::vector<mindspore::lite::Tensor *> input_vec_;
   // graph input tensor name -- input tensors
-  std::unordered_map<std::string, mindspore::tensor::MSTensor *> input_map_;
+  std::unordered_map<std::string, mindspore::lite::Tensor *> input_map_;
   // graph input tensor -- input tensor shape
   std::unordered_map<Tensor *, std::vector<int>> input_shape_map_;
   // graph output node name -- output tensors
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> output_node_map_;
+  std::unordered_map<std::string, std::vector<mindspore::lite::Tensor *>> output_node_map_;
 
   std::vector<std::string> output_tensor_names_;
   // graph output tensor name -- output tensor
-  std::unordered_map<std::string, mindspore::tensor::MSTensor *> output_tensor_map_;
+  std::unordered_map<std::string, mindspore::lite::Tensor *> output_tensor_map_;
 
   Executor *executor_ = nullptr;
   Model *model_ = nullptr;
@@ -176,4 +212,4 @@ class LiteSession : public session::LiteSession {
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_LITE_SESSION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_LITE_SESSION_H_

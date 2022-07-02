@@ -14,179 +14,158 @@
  * limitations under the License.
  */
 
-#include "cum_minmax_impl.cuh"
-#include <thrust/transform.h>
-#include <thrust/functional.h>
-#include <thrust/device_ptr.h>
-#include <thrust/execution_policy.h>
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cum_minmax_impl.cuh"
 #include <algorithm>
 #include "include/cuda_fp16.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 
-template <typename T>
-__device__ bool IsNan(const T &x) {
+template <typename DataType>
+__device__ bool IsNan(const DataType &x) {
   return isnan(x);
 }
 
 __device__ bool IsNan(const half &x) { return __hisnan(x); }
 
-template <typename T, typename OP>
-struct binary_op {
-  const T *input_ptr_;
-  size_t axis_inner_size_;
-  size_t axis_size_;
-  size_t inner_size_;
-  OP op;
-
-  __device__ size_t operator()(const size_t &lhs, const size_t &rhs) const {
-    if (rhs % axis_size_) {
-      size_t batch_idx = rhs / axis_size_;
-      size_t axis_idx = rhs - batch_idx * axis_size_;
-      size_t outer_idx = batch_idx / inner_size_;
-      size_t inner_idx = batch_idx - outer_idx * inner_size_;
-      size_t fix_part = outer_idx * axis_inner_size_ + inner_idx;
-      size_t lhs_idx = fix_part + lhs * inner_size_;
-      size_t rhs_idx = fix_part + axis_idx * inner_size_;
-      return IsNan(input_ptr_[lhs_idx]) || op(input_ptr_[lhs_idx], input_ptr_[rhs_idx]) ? lhs : axis_idx;
-    } else {
-      return 0;
+template <typename DataType, typename IndexType, typename BinaryOp>
+__global__ void CumMinMaxKernel(BinaryOp op, const DataType *input_ptr, DataType *value_ptr, IndexType *index_ptr,
+                                int axis_size, int inner_size, int axis_inner_size, int outer_inner_size) {
+  int idx = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  int step = static_cast<int>(blockDim.x * gridDim.x);
+  for (int tid = idx; tid < outer_inner_size; tid += step) {
+    int outer_idx = (tid / inner_size) * axis_inner_size;
+    int inner_idx = tid % inner_size;
+    int offset = (outer_idx + inner_idx);
+    auto cur_input_ptr = input_ptr + offset;
+    auto cur_value_ptr = value_ptr + offset;
+    auto cur_index_ptr = index_ptr + offset;
+    DataType out_val = *cur_value_ptr = *cur_input_ptr;
+    IndexType out_idx = *cur_index_ptr = 0;
+    for (int j = 1; j < axis_size; j++) {
+      cur_input_ptr += inner_size;
+      cur_value_ptr += inner_size;
+      cur_index_ptr += inner_size;
+      DataType cur_val = *cur_input_ptr;
+      if (IsNan(cur_val) || (!IsNan(out_val) && op(cur_val, out_val))) {
+        out_val = cur_val;
+        out_idx = static_cast<IndexType>(j);
+      }
+      *cur_value_ptr = out_val;
+      *cur_index_ptr = out_idx;
     }
-  }
-};
-
-template <typename T, typename S>
-__global__ void DecodeKernel(const T *input_ptr, const size_t *workspace_ptr, T *value_ptr, S *index_ptr,
-                             size_t element_size, size_t axis_inner_size, size_t axis_size, size_t inner_size) {
-  for (size_t tid = blockIdx.x * blockDim.x + threadIdx.x; tid < element_size; tid += blockDim.x * gridDim.x) {
-    size_t batch_idx = tid / axis_size;
-    size_t axis_idx = tid - batch_idx * axis_size;
-    size_t outer_idx = batch_idx / inner_size;
-    size_t inner_idx = batch_idx - outer_idx * inner_size;
-    size_t fix_part = outer_idx * axis_inner_size + inner_idx;
-    size_t real_idx = fix_part + axis_idx * inner_size;
-    size_t cum_idx = fix_part + workspace_ptr[tid] * inner_size;
-    value_ptr[real_idx] = input_ptr[cum_idx];
-    index_ptr[real_idx] = static_cast<S>(workspace_ptr[tid]);
   }
 }
 
-template <typename T, typename S>
-void CumMinMax(enum CumOpType op_type, const T *input_ptr, size_t *workspace_ptr, T *value_ptr, S *index_ptr,
-               size_t element_size, size_t axis_size, size_t inner_size, cudaStream_t cuda_stream) {
-  // Cummin/Cummax cuda algorithm:
-  // 1. Generate a sequence from 0 to element_size-1;
-  // 2. Using thrust:inclusive_scan to get the cumulative maximum/minimum result of transposed array.
-  //    Note that 1. Segmentation of array is done within binary_op of inclusive_scan;
-  //              2. it's not necessary to directly transpose the original array, but using the mapping rule;
-  // 3. Restore the transposed array using DecodeKernel, and also with the help of mapping rule.
-  auto device = thrust::cuda::par.on(cuda_stream);
-  auto thrust_ptr = thrust::device_pointer_cast(workspace_ptr);
-  thrust::sequence(device, thrust_ptr, thrust_ptr + element_size);
+template <typename DataType, typename IndexType>
+void CumMinMax(CumOpType cum_op_type, const DataType *input_ptr, DataType *value_ptr, IndexType *index_ptr,
+               size_t outer_size_st, size_t axis_size_st, size_t inner_size_st, const uint32_t &device_id,
+               cudaStream_t cuda_stream) {
+  auto outer_size = static_cast<int>(outer_size_st);
+  auto inner_size = static_cast<int>(inner_size_st);
+  auto axis_size = static_cast<int>(axis_size_st);
+  auto outer_inner_size = outer_size * inner_size;
   auto axis_inner_size = axis_size * inner_size;
-  switch (op_type) {
+  switch (cum_op_type) {
     case CUMMIN: {
-      binary_op<T, thrust::less<T>> op{input_ptr, axis_inner_size, axis_size, inner_size};
-      thrust::inclusive_scan(device, thrust_ptr, thrust_ptr + element_size, thrust_ptr, op);
+      CumMinMaxKernel<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
+        thrust::less_equal<DataType>(), input_ptr, value_ptr, index_ptr, axis_size, inner_size, axis_inner_size,
+        outer_inner_size);
       break;
     }
     case CUMMAX: {
-      binary_op<T, thrust::greater<T>> op{input_ptr, axis_inner_size, axis_size, inner_size};
-      thrust::inclusive_scan(device, thrust_ptr, thrust_ptr + element_size, thrust_ptr, op);
+      CumMinMaxKernel<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
+        thrust::greater_equal<DataType>(), input_ptr, value_ptr, index_ptr, axis_size, inner_size, axis_inner_size,
+        outer_inner_size);
       break;
     }
     default:
       break;
   }
-
-  DecodeKernel<<<GET_BLOCKS(element_size), GET_THREADS, 0, cuda_stream>>>(
-    input_ptr, workspace_ptr, value_ptr, index_ptr, element_size, axis_inner_size, axis_size, inner_size);
 }
 
-template CUDA_LIB_EXPORT void CumMinMax<int8_t, int32_t>(enum CumOpType op_type, const int8_t *input_ptr,
-                                                         size_t *workspace_ptr, int8_t *value_ptr, int32_t *index_ptr,
-                                                         size_t element_size, size_t axis_size, size_t inner_size,
+template CUDA_LIB_EXPORT void CumMinMax<int8_t, int32_t>(CumOpType cum_op_type, const int8_t *input_ptr,
+                                                         int8_t *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                         size_t axis_size, size_t inner_size, const uint32_t &device_id,
                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<int16_t, int32_t>(enum CumOpType op_type, const int16_t *input_ptr,
-                                                          size_t *workspace_ptr, int16_t *value_ptr, int32_t *index_ptr,
-                                                          size_t element_size, size_t axis_size, size_t inner_size,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<int32_t, int32_t>(enum CumOpType op_type, const int32_t *input_ptr,
-                                                          size_t *workspace_ptr, int32_t *value_ptr, int32_t *index_ptr,
-                                                          size_t element_size, size_t axis_size, size_t inner_size,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<int64_t, int32_t>(enum CumOpType op_type, const int64_t *input_ptr,
-                                                          size_t *workspace_ptr, int64_t *value_ptr, int32_t *index_ptr,
-                                                          size_t element_size, size_t axis_size, size_t inner_size,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<uint8_t, int32_t>(enum CumOpType op_type, const uint8_t *input_ptr,
-                                                          size_t *workspace_ptr, uint8_t *value_ptr, int32_t *index_ptr,
-                                                          size_t element_size, size_t axis_size, size_t inner_size,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<uint16_t, int32_t>(enum CumOpType op_type, const uint16_t *input_ptr,
-                                                           size_t *workspace_ptr, uint16_t *value_ptr,
-                                                           int32_t *index_ptr, size_t element_size, size_t axis_size,
-                                                           size_t inner_size, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<uint32_t, int32_t>(enum CumOpType op_type, const uint32_t *input_ptr,
-                                                           size_t *workspace_ptr, uint32_t *value_ptr,
-                                                           int32_t *index_ptr, size_t element_size, size_t axis_size,
-                                                           size_t inner_size, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<uint64_t, int32_t>(enum CumOpType op_type, const uint64_t *input_ptr,
-                                                           size_t *workspace_ptr, uint64_t *value_ptr,
-                                                           int32_t *index_ptr, size_t element_size, size_t axis_size,
-                                                           size_t inner_size, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<half, int32_t>(enum CumOpType op_type, const half *input_ptr,
-                                                       size_t *workspace_ptr, half *value_ptr, int32_t *index_ptr,
-                                                       size_t element_size, size_t axis_size, size_t inner_size,
+template CUDA_LIB_EXPORT void CumMinMax<int16_t, int32_t>(CumOpType cum_op_type, const int16_t *input_ptr,
+                                                          int16_t *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                          size_t axis_size, size_t inner_size,
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<int32_t, int32_t>(CumOpType cum_op_type, const int32_t *input_ptr,
+                                                          int32_t *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                          size_t axis_size, size_t inner_size,
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<int64_t, int32_t>(CumOpType cum_op_type, const int64_t *input_ptr,
+                                                          int64_t *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                          size_t axis_size, size_t inner_size,
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<uint8_t, int32_t>(CumOpType cum_op_type, const uint8_t *input_ptr,
+                                                          uint8_t *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                          size_t axis_size, size_t inner_size,
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<uint16_t, int32_t>(CumOpType cum_op_type, const uint16_t *input_ptr,
+                                                           uint16_t *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                           size_t axis_size, size_t inner_size,
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<uint32_t, int32_t>(CumOpType cum_op_type, const uint32_t *input_ptr,
+                                                           uint32_t *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                           size_t axis_size, size_t inner_size,
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<uint64_t, int32_t>(CumOpType cum_op_type, const uint64_t *input_ptr,
+                                                           uint64_t *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                           size_t axis_size, size_t inner_size,
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<half, int32_t>(CumOpType cum_op_type, const half *input_ptr, half *value_ptr,
+                                                       int32_t *index_ptr, size_t outer_size, size_t axis_size,
+                                                       size_t inner_size, const uint32_t &device_id,
                                                        cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<float, int32_t>(enum CumOpType op_type, const float *input_ptr,
-                                                        size_t *workspace_ptr, float *value_ptr, int32_t *index_ptr,
-                                                        size_t element_size, size_t axis_size, size_t inner_size,
+template CUDA_LIB_EXPORT void CumMinMax<float, int32_t>(CumOpType cum_op_type, const float *input_ptr, float *value_ptr,
+                                                        int32_t *index_ptr, size_t outer_size, size_t axis_size,
+                                                        size_t inner_size, const uint32_t &device_id,
                                                         cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<double, int32_t>(enum CumOpType op_type, const double *input_ptr,
-                                                         size_t *workspace_ptr, double *value_ptr, int32_t *index_ptr,
-                                                         size_t element_size, size_t axis_size, size_t inner_size,
+template CUDA_LIB_EXPORT void CumMinMax<double, int32_t>(CumOpType cum_op_type, const double *input_ptr,
+                                                         double *value_ptr, int32_t *index_ptr, size_t outer_size,
+                                                         size_t axis_size, size_t inner_size, const uint32_t &device_id,
                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<int8_t, int64_t>(enum CumOpType op_type, const int8_t *input_ptr,
-                                                         size_t *workspace_ptr, int8_t *value_ptr, int64_t *index_ptr,
-                                                         size_t element_size, size_t axis_size, size_t inner_size,
+template CUDA_LIB_EXPORT void CumMinMax<int8_t, int64_t>(CumOpType cum_op_type, const int8_t *input_ptr,
+                                                         int8_t *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                         size_t axis_size, size_t inner_size, const uint32_t &device_id,
                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<int16_t, int64_t>(enum CumOpType op_type, const int16_t *input_ptr,
-                                                          size_t *workspace_ptr, int16_t *value_ptr, int64_t *index_ptr,
-                                                          size_t element_size, size_t axis_size, size_t inner_size,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<int32_t, int64_t>(enum CumOpType op_type, const int32_t *input_ptr,
-                                                          size_t *workspace_ptr, int32_t *value_ptr, int64_t *index_ptr,
-                                                          size_t element_size, size_t axis_size, size_t inner_size,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<int64_t, int64_t>(enum CumOpType op_type, const int64_t *input_ptr,
-                                                          size_t *workspace_ptr, int64_t *value_ptr, int64_t *index_ptr,
-                                                          size_t element_size, size_t axis_size, size_t inner_size,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<uint8_t, int64_t>(enum CumOpType op_type, const uint8_t *input_ptr,
-                                                          size_t *workspace_ptr, uint8_t *value_ptr, int64_t *index_ptr,
-                                                          size_t element_size, size_t axis_size, size_t inner_size,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<uint16_t, int64_t>(enum CumOpType op_type, const uint16_t *input_ptr,
-                                                           size_t *workspace_ptr, uint16_t *value_ptr,
-                                                           int64_t *index_ptr, size_t element_size, size_t axis_size,
-                                                           size_t inner_size, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<uint32_t, int64_t>(enum CumOpType op_type, const uint32_t *input_ptr,
-                                                           size_t *workspace_ptr, uint32_t *value_ptr,
-                                                           int64_t *index_ptr, size_t element_size, size_t axis_size,
-                                                           size_t inner_size, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<uint64_t, int64_t>(enum CumOpType op_type, const uint64_t *input_ptr,
-                                                           size_t *workspace_ptr, uint64_t *value_ptr,
-                                                           int64_t *index_ptr, size_t element_size, size_t axis_size,
-                                                           size_t inner_size, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<half, int64_t>(enum CumOpType op_type, const half *input_ptr,
-                                                       size_t *workspace_ptr, half *value_ptr, int64_t *index_ptr,
-                                                       size_t element_size, size_t axis_size, size_t inner_size,
+template CUDA_LIB_EXPORT void CumMinMax<int16_t, int64_t>(CumOpType cum_op_type, const int16_t *input_ptr,
+                                                          int16_t *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                          size_t axis_size, size_t inner_size,
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<int32_t, int64_t>(CumOpType cum_op_type, const int32_t *input_ptr,
+                                                          int32_t *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                          size_t axis_size, size_t inner_size,
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<int64_t, int64_t>(CumOpType cum_op_type, const int64_t *input_ptr,
+                                                          int64_t *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                          size_t axis_size, size_t inner_size,
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<uint8_t, int64_t>(CumOpType cum_op_type, const uint8_t *input_ptr,
+                                                          uint8_t *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                          size_t axis_size, size_t inner_size,
+                                                          const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<uint16_t, int64_t>(CumOpType cum_op_type, const uint16_t *input_ptr,
+                                                           uint16_t *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                           size_t axis_size, size_t inner_size,
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<uint32_t, int64_t>(CumOpType cum_op_type, const uint32_t *input_ptr,
+                                                           uint32_t *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                           size_t axis_size, size_t inner_size,
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<uint64_t, int64_t>(CumOpType cum_op_type, const uint64_t *input_ptr,
+                                                           uint64_t *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                           size_t axis_size, size_t inner_size,
+                                                           const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CumMinMax<half, int64_t>(CumOpType cum_op_type, const half *input_ptr, half *value_ptr,
+                                                       int64_t *index_ptr, size_t outer_size, size_t axis_size,
+                                                       size_t inner_size, const uint32_t &device_id,
                                                        cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<float, int64_t>(enum CumOpType op_type, const float *input_ptr,
-                                                        size_t *workspace_ptr, float *value_ptr, int64_t *index_ptr,
-                                                        size_t element_size, size_t axis_size, size_t inner_size,
+template CUDA_LIB_EXPORT void CumMinMax<float, int64_t>(CumOpType cum_op_type, const float *input_ptr, float *value_ptr,
+                                                        int64_t *index_ptr, size_t outer_size, size_t axis_size,
+                                                        size_t inner_size, const uint32_t &device_id,
                                                         cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CumMinMax<double, int64_t>(enum CumOpType op_type, const double *input_ptr,
-                                                         size_t *workspace_ptr, double *value_ptr, int64_t *index_ptr,
-                                                         size_t element_size, size_t axis_size, size_t inner_size,
+template CUDA_LIB_EXPORT void CumMinMax<double, int64_t>(CumOpType cum_op_type, const double *input_ptr,
+                                                         double *value_ptr, int64_t *index_ptr, size_t outer_size,
+                                                         size_t axis_size, size_t inner_size, const uint32_t &device_id,
                                                          cudaStream_t cuda_stream);

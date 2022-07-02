@@ -378,7 +378,11 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool disable_convert = real_input_node->isa<Parameter>() || real_input_node->isa<ValueNode>();
-  if (disable_convert && context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK)) {
+  // In PyNative mode, the weight data will be copied to the device in the first step,
+  // and there will be no HostToDeviceCopy in the follow-up. If host format conversion is disabled,
+  // the TransData operator will be executed in each subsequent step, resulting in poor performance.
+  if (disable_convert && (context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK) ||
+                          context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode)) {
     disable_convert = trans::kFormatWithTransFunc.find(output_format[0]) == trans::kFormatWithTransFunc.end();
   }
   // if not find in host convert format map means the host has not registered the convert function of this format
@@ -394,23 +398,22 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
   }
   auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   MS_EXCEPTION_IF_NULL(selected_kernel_info);
-  if (IsValueNode<tensor::Tensor>(real_input_node) &&
-      AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown) {
-    auto host_tensor_ptr = GetValueNode<tensor::TensorPtr>(real_input_node);
-    MS_EXCEPTION_IF_NULL(host_tensor_ptr);
-    std::vector<string> format = {host_tensor_ptr->device_info().host_format_};
-    output_format = format[0] == kOpFormat_DEFAULT ? output_format : format;
-    builder->SetOutputsFormat(output_format);
-    std::vector<TypeId> output_type = {selected_kernel_info->GetInputDeviceType(input_index)};
-    builder->SetOutputsDeviceType(output_type);
-    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
-    return;
-  }
   if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || force_fresh) {
-    builder->SetOutputsFormat(output_format);
-    std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
-    builder->SetOutputsDeviceType(output_type);
-    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
+    if (IsValueNode<tensor::Tensor>(real_input_node)) {
+      auto host_tensor_ptr = GetValueNode<tensor::TensorPtr>(real_input_node);
+      MS_EXCEPTION_IF_NULL(host_tensor_ptr);
+      std::vector<string> format = {host_tensor_ptr->device_info().host_format_};
+      output_format = format[0] == kOpFormat_DEFAULT ? output_format : format;
+      builder->SetOutputsFormat(output_format);
+      std::vector<TypeId> output_type = {selected_kernel_info->GetInputDeviceType(input_index)};
+      builder->SetOutputsDeviceType(output_type);
+      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
+    } else {
+      builder->SetOutputsFormat(output_format);
+      std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
+      builder->SetOutputsDeviceType(output_type);
+      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
+    }
   }
 }
 
@@ -847,6 +850,9 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     // Set format and data type for input tensor.
     SetTensorDeviceInfo(kernel_node);
     select_status = kStatusAllMatched;
+  }
+  if (IsPrimitiveCNode(kernel_node, prim::kPrimGetNext) && !common::AnfAlgo::IsDynamicShape(kernel_node)) {
+    select_status = kNoMatched;
   }
   // If node can't find valid ai_core kernel info, re-find in ai_cpu kernel info
   if (select_status == kNoMatched) {

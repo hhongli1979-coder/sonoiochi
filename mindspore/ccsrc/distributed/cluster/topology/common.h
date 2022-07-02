@@ -24,6 +24,21 @@ namespace mindspore {
 namespace distributed {
 namespace cluster {
 namespace topology {
+// Indicates the state of the cluster physical topology.
+enum class TopoState {
+  // All the nodes of this cluster are in the process of starting up.
+  kInitializing = 0,
+
+  // All the nodes of this cluster has been started and registered to the meta server node successfully.
+  kInitialized,
+
+  // The topo of this cluster failed to construct at specified time.
+  kFailed,
+
+  // All the nodes of this cluster have finished their tasks and unregistered successfully.
+  kFinished
+};
+
 // The address of meta server node used by compute graph nodes to register and get addresses of other compute graph
 // nodes dynamically.
 struct MetaServerAddress {
@@ -39,8 +54,14 @@ constexpr char kEnvMetaServerPort[] = "MS_SCHED_PORT";
 
 constexpr char kEnvNodeId[] = "MS_NODE_ID";
 
+// The key of compute graph node's hostname metadata stored in meta server.
+constexpr char kHostNames[] = "hostnames";
+
 // For port number conversion.
 static const int kDecimal = 10;
+
+// The timeout(second) for heartbeat from compute graph node to meta server.
+static const uint64_t kDefaultNodeTimeout = 30;
 
 // The timeout for initializing the cluster topology.
 static const std::chrono::milliseconds kTopoInitTimeout = std::chrono::milliseconds(1000 * 60 * 10);
@@ -55,29 +76,31 @@ enum class MessageName {
   kUninitTopo,
   kWriteMetadata,
   kReadMetadata,
+  kGetHostNames,
   kValidMetadata,
   kInvalidMetadata
 };
 
 // The retry and interval configuration used for the macro `EXECUTE_WITH_RETRY`.
-static const size_t kExecuteRetryNum = 30;
-static const uint32_t kExecuteInterval = 10;
+static const size_t kExecuteRetryNum = 210;
+static const size_t kNoRetry = 1;
+static const uint32_t kExecuteInterval = 3;
 
-#define EXECUTE_WITH_RETRY(func, retry, interval, err_msg)                   \
-  do {                                                                       \
-    bool success = false;                                                    \
-    for (size_t i = 1; i <= retry; ++i) {                                    \
-      success = func();                                                      \
-      if (!success) {                                                        \
-        MS_LOG(ERROR) << err_msg << ", retry(" << i << "/" << retry << ")."; \
-        sleep(interval);                                                     \
-      } else {                                                               \
-        break;                                                               \
-      }                                                                      \
-    }                                                                        \
-    if (!success) {                                                          \
-      return false;                                                          \
-    }                                                                        \
+#define EXECUTE_WITH_RETRY(func, retry, interval, err_msg)                     \
+  do {                                                                         \
+    bool success = false;                                                      \
+    for (size_t i = 1; i <= retry; ++i) {                                      \
+      success = func();                                                        \
+      if (!success) {                                                          \
+        MS_LOG(WARNING) << err_msg << ", retry(" << i << "/" << retry << ")."; \
+        sleep(interval);                                                       \
+      } else {                                                                 \
+        break;                                                                 \
+      }                                                                        \
+    }                                                                          \
+    if (!success) {                                                            \
+      return false;                                                            \
+    }                                                                          \
   } while (false)
 }  // namespace topology
 }  // namespace cluster

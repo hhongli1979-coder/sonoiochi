@@ -1,10 +1,14 @@
-.. py:class:: mindspore.nn.AdaMax(*args, **kwargs)
+mindspore.nn.AdaMax
+===================
+
+.. py:class:: mindspore.nn.AdaMax(params, learning_rate=0.001, beta1=0.9, beta2=0.999, eps=1e-08, weight_decay=0.0, loss_scale=1.0)
 
     AdaMax算法是基于无穷范数的Adam的一种变体。
 
     AdaMax算法详情请参阅论文 `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_。
 
     公式如下：
+    
     .. math::
         \begin{array}{ll} \\
             m_{t+1} = \beta_1 * m_{t} + (1 - \beta_1) * g \\

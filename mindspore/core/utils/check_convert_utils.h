@@ -110,6 +110,23 @@ class MS_CORE_API CheckAndConvertUtils {
                               int64_t match_value, const std::string &prim_name = "");
 
   template <typename T>
+  static std::vector<T> CheckPositiveVectorExcludeZero(const std::string &arg_name, const std::vector<T> &arg_value,
+                                                       const std::string &prim_name) {
+    std::ostringstream buffer;
+    buffer << "For primitive[" << prim_name << "], the attribute[" << arg_name
+           << "] should be a vector with all positive item. but got [";
+    if (std::any_of(arg_value.begin(), arg_value.end(), [](T item) { return item <= T(0); })) {
+      for (auto item : arg_value) {
+        buffer << item << ", ";
+      }
+      buffer << "].";
+      MS_EXCEPTION(ValueError) << buffer.str();
+    }
+
+    return arg_value;
+  }
+
+  template <typename T>
   static T CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator, T match_value,
                       const std::string &prim_name) {
     auto iter = kCompareMap<T>.find(compare_operator);
@@ -131,6 +148,31 @@ class MS_CORE_API CheckAndConvertUtils {
                                    << " cannot find in the compare string map";
     }
     buffer << iter_to_string->second << match_value << " , but got " << arg_value << ".";
+    MS_EXCEPTION(ValueError) << buffer.str();
+  }
+
+  template <typename T>
+  static T CheckValue(const std::string &arg_name, T arg_value, CompareEnum compare_operator,
+                      const std::string &match_name, T match_value, const std::string &prim_name) {
+    auto iter = kCompareMap<T>.find(compare_operator);
+    if (iter == kCompareMap<T>.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
+    }
+    if (iter->second(arg_value, match_value)) {
+      return arg_value;
+    }
+    std::ostringstream buffer;
+    if (prim_name.empty()) {
+      buffer << "The attribute[" << arg_name << "] must ";
+    } else {
+      buffer << "For primitive[" << prim_name << "], the " << arg_name << " must ";
+    }
+    auto iter_to_string = kCompareToString.find(compare_operator);
+    if (iter_to_string == kCompareToString.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
+                                   << " cannot find in the compare string map";
+    }
+    buffer << iter_to_string->second << match_name << " which is " << match_value << " , but got " << arg_value << ".";
     MS_EXCEPTION(ValueError) << buffer.str();
   }
 
@@ -219,9 +261,9 @@ class MS_CORE_API CheckAndConvertUtils {
       MS_EXCEPTION(ValueError) << op << " evaluator arguments list index out of bound, size " << args_spec_list.size()
                                << ", index " << index;
     }
-    auto args_spec = args_spec_list[index];
-    MS_EXCEPTION_IF_NULL(args_spec);
-    auto arg = dyn_cast<T>(args_spec);
+    auto args_abs = args_spec_list[index];
+    MS_EXCEPTION_IF_NULL(args_abs);
+    auto arg = dyn_cast<T>(args_abs);
     if (arg == nullptr) {
       MS_EXCEPTION(TypeError) << "For primitive[" << op << "], the input[" << index << "] should be a "
                               << abstract::ReportNameTraits<T>::name << ", but got "
@@ -261,6 +303,8 @@ class MS_CORE_API CheckAndConvertUtils {
                                                  const std::string &arg_name);
   static std::vector<int64_t> CheckTupleInt(const std::string &prim_name, const ValuePtr &attr,
                                             const std::string &arg_name);
+  static std::vector<int64_t> CheckListInt(const std::string &prim_name, const ValuePtr &attr,
+                                           const std::string &arg_name);
   static void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape);
   static int64_t GetAndCheckFormat(const ValuePtr &value);
   static size_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);

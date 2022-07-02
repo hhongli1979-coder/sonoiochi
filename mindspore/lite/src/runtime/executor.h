@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXECUTOR_H_
-#define MINDSPORE_LITE_SRC_EXECUTOR_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_EXECUTOR_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_EXECUTOR_H_
 
 #include <vector>
 #include "src/runtime/inner_allocator.h"
 #include "src/runtime/kernel_exec.h"
-#include "include/lite_session.h"
 
 namespace mindspore::lite {
 class Executor {
@@ -38,10 +37,7 @@ class Executor {
                   const std::vector<kernel::KernelExec *> &kernels, const KernelCallBack &before = nullptr,
                   const KernelCallBack &after = nullptr);
 
-  virtual int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
-                     const std::vector<std::vector<int>> &dims) {
-    return RET_OK;
-  }
+  virtual int Resize(const std::vector<Tensor *> &inputs, const std::vector<std::vector<int>> &dims) { return RET_OK; }
 
  protected:
   lite::InnerContext *ctx_ = nullptr;

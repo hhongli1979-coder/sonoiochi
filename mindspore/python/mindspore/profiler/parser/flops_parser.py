@@ -43,7 +43,7 @@ class FlopsParser:
     # If the task id is less than the task id threshold,
     # the combination of task id and Stream id represents one operator,
     # else the task id represents one operator.
-    _task_id_threshold = 25000
+    _task_id_threshold = 65536
 
     def __init__(self, input_dir, output_dir, op_task_dict, device_id, rank_id, is_training_mode_flag=True):
         self._input_dir = input_dir
@@ -124,6 +124,8 @@ class FlopsParser:
         step_idx = 0
         aicore_file_doc = os.path.join(self._input_dir, "data")
         source_files = self._get_aicore_files(aicore_file_doc)
+        if not source_files:
+            return
         # parse all sliced aicore files.
         for source_file in source_files:
             source_file = validate_and_normalize_path(source_file)
@@ -418,7 +420,8 @@ class FlopsParser:
         """Get aicore files."""
         aicore_files = self._search_file(profiler_dir)
         if not aicore_files:
-            raise ProfilerPathErrorException('The aicore file does not exist.')
+            logger.warning("Aicore file does not exist.")
+            return[]
 
         return aicore_files
 

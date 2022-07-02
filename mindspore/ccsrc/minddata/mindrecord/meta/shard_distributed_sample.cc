@@ -16,10 +16,6 @@
 
 #include "minddata/mindrecord/include/shard_distributed_sample.h"
 
-using mindspore::LogStream;
-using mindspore::ExceptionType::NoExceptionType;
-using mindspore::MsLogLevel::ERROR;
-
 namespace mindspore {
 namespace mindrecord {
 ShardDistributedSample::ShardDistributedSample(int num_shards, int shard_id, int64_t no_of_padded_samples, bool shuffle,
@@ -58,10 +54,11 @@ int64_t ShardDistributedSample::GetNumSamples(int64_t dataset_size, int64_t num_
 Status ShardDistributedSample::PreExecute(ShardTaskList &tasks) {
   auto total_no = tasks.Size();
   if (no_of_padded_samples_ > 0 && first_epoch_) {
-    CHECK_FAIL_RETURN_UNEXPECTED(total_no % denominator_ == 0,
-                                 "Invalid data, the size of dataset and padded samples: " + std::to_string(total_no) +
-                                   " can not be divisible by the value of 'num_shards': " +
-                                   std::to_string(denominator_) + ".\n Please adjust the value of 'num_padded'.");
+    CHECK_FAIL_RETURN_UNEXPECTED_MR(
+      total_no % denominator_ == 0,
+      "Invalid data, the size of dataset and padded samples: " + std::to_string(total_no) +
+        " can not be divisible by the value of 'num_shards': " + std::to_string(denominator_) +
+        ".\n Please adjust the value of 'num_padded'.");
   }
   if (first_epoch_) {
     first_epoch_ = false;
@@ -72,7 +69,7 @@ Status ShardDistributedSample::PreExecute(ShardTaskList &tasks) {
   if (shuffle_ == true) {
     shuffle_op_->SetShardSampleCount(GetShardSampleCount());
     shuffle_op_->UpdateShuffleMode(GetShuffleMode());
-    RETURN_IF_NOT_OK((*shuffle_op_)(tasks));
+    RETURN_IF_NOT_OK_MR((*shuffle_op_)(tasks));
   }
   return Status::OK();
 }

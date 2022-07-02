@@ -43,11 +43,11 @@ void UnpackCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
   for (size_t i = 0; i < input_shape.size(); i++) {
     if (i < IntToSize(unstack_param_.axis_)) {
-      unstack_param_.pre_dims_ *= SizeToInt(input_shape[i]);
+      unstack_param_.pre_dims_ *= LongToInt(input_shape[i]);
     } else if (i > IntToSize(unstack_param_.axis_)) {
-      unstack_param_.after_dims_ *= SizeToInt(input_shape[i]);
+      unstack_param_.after_dims_ *= LongToInt(input_shape[i]);
     } else {
-      unstack_param_.axis_dim_ = SizeToInt(input_shape[i]);
+      unstack_param_.axis_dim_ = LongToInt(input_shape[i]);
     }
   }
 
@@ -113,10 +113,16 @@ std::vector<std::tuple<KernelAttr, UnpackCpuKernelMod::UnstackFunc, UnpackCpuKer
      &UnpackCpuKernelMod::LaunchKernel<uint32_t>, &UnpackCpuKernelMod::InitIOSize<uint32_t>},
     {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
      &UnpackCpuKernelMod::LaunchKernel<uint64_t>, &UnpackCpuKernelMod::InitIOSize<uint64_t>},
+    {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+     &UnpackCpuKernelMod::LaunchKernel<complex64>, &UnpackCpuKernelMod::InitIOSize<complex64>},
+    {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+     &UnpackCpuKernelMod::LaunchKernel<complex128>, &UnpackCpuKernelMod::InitIOSize<complex128>},
     {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      &UnpackCpuKernelMod::LaunchKernel<float16>, &UnpackCpuKernelMod::InitIOSize<float16>},
     {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     &UnpackCpuKernelMod::LaunchKernel<float>, &UnpackCpuKernelMod::InitIOSize<float>}};
+     &UnpackCpuKernelMod::LaunchKernel<float>, &UnpackCpuKernelMod::InitIOSize<float>},
+    {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &UnpackCpuKernelMod::LaunchKernel<double>, &UnpackCpuKernelMod::InitIOSize<double>}};
 
 std::vector<KernelAttr> UnpackCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

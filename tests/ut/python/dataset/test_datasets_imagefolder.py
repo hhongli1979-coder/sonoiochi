@@ -12,15 +12,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import os
+import shutil
+import numpy as np
 import pytest
 import mindspore.dataset as ds
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms as data_trans
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 
 DATA_DIR = "../data/dataset/testPK/data"
+DATA_DIR_2 = "../data/dataset/testImageNetData2/train"
+DATA_DIR_3 = "../data/dataset/testImageNetData2/encrypt_train"
 
 
 def test_imagefolder_basic():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset basic read
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case basic")
     # define parameters
     repeat_count = 1
@@ -41,6 +52,11 @@ def test_imagefolder_basic():
 
 
 def test_imagefolder_numsamples():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with num_samples parameter
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case numSamples")
     # define parameters
     repeat_count = 1
@@ -79,6 +95,11 @@ def test_imagefolder_numsamples():
 
 
 def test_imagefolder_numshards():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with num_shards parameter
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case numShards")
     # define parameters
     repeat_count = 1
@@ -99,6 +120,11 @@ def test_imagefolder_numshards():
 
 
 def test_imagefolder_shardid():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with shard_id parameter
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case withShardID")
     # define parameters
     repeat_count = 1
@@ -119,6 +145,11 @@ def test_imagefolder_shardid():
 
 
 def test_imagefolder_noshuffle():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with no shuffle
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case noShuffle")
     # define parameters
     repeat_count = 1
@@ -139,6 +170,11 @@ def test_imagefolder_noshuffle():
 
 
 def test_imagefolder_extrashuffle():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with extra shuffle
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case extraShuffle")
     # define parameters
     repeat_count = 2
@@ -160,6 +196,11 @@ def test_imagefolder_extrashuffle():
 
 
 def test_imagefolder_classindex():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with class_indexing parameter
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case classIndex")
     # define parameters
     repeat_count = 1
@@ -185,6 +226,11 @@ def test_imagefolder_classindex():
 
 
 def test_imagefolder_negative_classindex():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with negative class_indexing parameter
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case negative classIndex")
     # define parameters
     repeat_count = 1
@@ -210,6 +256,11 @@ def test_imagefolder_negative_classindex():
 
 
 def test_imagefolder_extensions():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with extensions parameter
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case extensions")
     # define parameters
     repeat_count = 1
@@ -231,6 +282,11 @@ def test_imagefolder_extensions():
 
 
 def test_imagefolder_decode():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with decode parameter
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case decode")
     # define parameters
     repeat_count = 1
@@ -252,6 +308,11 @@ def test_imagefolder_decode():
 
 
 def test_sequential_sampler():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with SequentialSampler
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case SequentialSampler")
 
     golden = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -280,6 +341,11 @@ def test_sequential_sampler():
 
 
 def test_random_sampler():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with RandomSampler
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case RandomSampler")
     # define parameters
     repeat_count = 1
@@ -301,6 +367,11 @@ def test_random_sampler():
 
 
 def test_distributed_sampler():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with DistributedSampler
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case DistributedSampler")
     # define parameters
     repeat_count = 1
@@ -322,6 +393,11 @@ def test_distributed_sampler():
 
 
 def test_pk_sampler():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with PKSampler
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case PKSampler")
     # define parameters
     repeat_count = 1
@@ -343,6 +419,11 @@ def test_pk_sampler():
 
 
 def test_subset_random_sampler():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with SubsetRandomSampler
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case SubsetRandomSampler")
     # define parameters
     repeat_count = 1
@@ -365,6 +446,11 @@ def test_subset_random_sampler():
 
 
 def test_weighted_random_sampler():
+    """
+    Feature: ImageFolderDataset
+    Description: Test ImageFolderDataset with WeightedRandomSampler
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case WeightedRandomSampler")
     # define parameters
     repeat_count = 1
@@ -388,7 +474,9 @@ def test_weighted_random_sampler():
 
 def test_weighted_random_sampler_exception():
     """
-    Test error cases for WeightedRandomSampler
+    Feature: ImageFolderDataset
+    Description: Test error cases for ImageFolderDataset with WeightedRandomSampler
+    Expectation: Correct error is thrown as expected
     """
     logger.info("Test error cases for WeightedRandomSampler")
     error_msg_1 = "type of weights element must be number"
@@ -701,6 +789,11 @@ def test_chained_sampler_08():
 
 
 def test_imagefolder_rename():
+    """
+    Feature: ImageFolderDataset
+    Description: Test rename on ImageFolderDataset
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case rename")
     # define parameters
     repeat_count = 1
@@ -733,6 +826,11 @@ def test_imagefolder_rename():
 
 
 def test_imagefolder_zip():
+    """
+    Feature: ImageFolderDataset
+    Description: Test zip on ImageFolderDataset
+    Expectation: The dataset is processed as expected
+    """
     logger.info("Test Case zip")
     # define parameters
     repeat_count = 2
@@ -758,6 +856,11 @@ def test_imagefolder_zip():
 
 
 def test_imagefolder_exception():
+    """
+    Feature: ImageFolderDataset
+    Description: Test error cases on ImageFolderDataset
+    Expectation: Correct error is thrown as expected
+    """
     logger.info("Test imagefolder exception")
 
     def exception_func(item):
@@ -804,6 +907,108 @@ def test_imagefolder_exception():
         assert False
     except RuntimeError as e:
         assert "should be file, but got directory" in str(e)
+
+
+def encrypt_func():
+    """
+    Feature: Encrypt function
+    Description: Encrypt and save the image
+    Expectation: Success
+    """
+    plain_dir = os.path.realpath(DATA_DIR_2)
+    cipher_dir = os.path.realpath(DATA_DIR_3)
+
+    for root, _, files in os.walk(plain_dir):
+        for f in files:
+            fn = os.path.join(root, f)
+
+            enc_file = os.path.join(cipher_dir, os.path.relpath(fn, plain_dir))
+            os.makedirs(os.path.dirname(enc_file), exist_ok=True)
+
+            with open(fn, 'rb')as f:
+                content = f.read()
+
+            new_content = b'helloworld' + content
+
+            with open(enc_file, 'wb')as f:
+                f.write(new_content)
+
+
+def decrypt_func(cipher_file):
+    """
+    Feature: Decrypt function
+    Description: Decrypt encrypted image data
+    Expectation: Decryption is successful, return bytes type data
+    """
+    with open(cipher_file, 'rb')as f:
+        content = f.read()
+        new_content = content[10:]
+    return new_content
+
+
+def test_imagefolder_decrypt():
+    """
+    Feature: Test imagefolder decrypt
+    Description: Support decrypting encrypted image data
+    Expectation: Success
+    """
+    logger.info("Test imagefolder decrypt")
+
+    encrypt_func()
+
+    resize_height = 224
+    resize_width = 224
+
+    # Create dataset and define map operations
+    ds1 = ds.ImageFolderDataset(DATA_DIR_3, decrypt=decrypt_func)
+
+    num_classes = 3
+    decode_op = vision.Decode()
+    resize_op = vision.Resize((resize_height, resize_width), vision.Inter.LINEAR)
+    one_hot_encode = data_trans.OneHot(num_classes)  # num_classes is input argument
+
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
+    ds1 = ds1.map(operations=resize_op, input_columns=["image"])
+    ds1 = ds1.map(operations=one_hot_encode, input_columns=["label"])
+
+    # apply batch operations
+    batch_size = 3
+    ds1 = ds1.batch(batch_size, drop_remainder=True)
+
+    ds2 = ds1
+    alpha = 0.2
+    transforms = [vision.MixUp(batch_size=batch_size, alpha=alpha, is_single=False)
+                  ]
+    ds1 = ds1.map(operations=transforms, input_columns=["image", "label"])
+    num_iter = 0
+    batch1_image1 = 0
+    for data1, data2 in zip(ds1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            ds2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+        image1 = data1["image"]
+        label1 = data1["label"]
+        logger.info("label: {}".format(label1))
+
+        image2 = data2["image"]
+        label2 = data2["label"]
+        logger.info("label2: {}".format(label2))
+
+        if num_iter == 0:
+            batch1_image1 = image1
+
+        if num_iter == 1:
+            lam = np.abs(label2 - label1)
+            logger.info("lam value in multi: {}".format(lam))
+            for index in range(batch_size):
+                if np.square(lam[index]).mean() != 0:
+                    lam_value = 1 - np.sum(lam[index]) / 2
+                    img_golden = lam_value * image2[index] + (1 - lam_value) * batch1_image1[index]
+                    assert image1[index].all() == img_golden.all()
+                    logger.info("====test several batch mixup ok====")
+            break
+        num_iter += 1
+
+    if os.path.exists(DATA_DIR_3):
+        shutil.rmtree(DATA_DIR_3)
 
 
 if __name__ == '__main__':
@@ -890,3 +1095,6 @@ if __name__ == '__main__':
 
     test_imagefolder_exception()
     logger.info('test_imagefolder_exception Ended.\n')
+
+    test_imagefolder_decrypt()
+    logger.info('test_imagefolder_decrypt Ended.\n')

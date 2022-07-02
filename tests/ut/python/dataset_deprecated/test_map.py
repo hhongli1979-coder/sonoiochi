@@ -15,15 +15,19 @@
 """
 Test Map op in Dataset
 """
+import numpy as np
 import pytest
 import mindspore.dataset as ds
+import mindspore.dataset.text as text
 from mindspore.dataset.transforms import c_transforms
 from mindspore.dataset.transforms import py_transforms
-import mindspore.dataset.text as text
+import mindspore.dataset.transforms.transforms as data_trans
 import mindspore.dataset.vision.c_transforms as c_vision
 import mindspore.dataset.vision.py_transforms as py_vision
+import mindspore.dataset.vision.transforms as vision
 
-DATA_DIR = "../data/dataset/testPK/data"
+DATA_DIR_PK = "../data/dataset/testPK/data"
+DATA_DIR_VOCAB = "../data/dataset/testVocab/words.txt"
 
 
 def test_map_c_transform_exception():
@@ -32,7 +36,7 @@ def test_map_c_transform_exception():
     Description: op defined like c_vision.HWC2CHW
     Expectation: success
     """
-    data_set = ds.ImageFolderDataset(DATA_DIR, num_parallel_workers=1, shuffle=True)
+    data_set = ds.ImageFolderDataset(DATA_DIR_PK, num_parallel_workers=1, shuffle=True)
 
     train_image_size = 224
     mean = [0.485 * 255, 0.456 * 255, 0.406 * 255]
@@ -87,7 +91,7 @@ def test_map_py_transform_exception():
     Description: op defined like py_vision.RandomHorizontalFlip
     Expectation: success
     """
-    data_set = ds.ImageFolderDataset(DATA_DIR, num_parallel_workers=1, shuffle=True)
+    data_set = ds.ImageFolderDataset(DATA_DIR_PK, num_parallel_workers=1, shuffle=True)
 
     # define map operations
     decode_op = py_vision.Decode()
@@ -130,7 +134,7 @@ def test_map_text_and_data_transforms():
     Description: Test Map op with both Text Transforms and Data Transforms
     Expectation: Dataset pipeline runs successfully and results are verified
     """
-    data = ds.TextFileDataset("../data/dataset/testVocab/words.txt", shuffle=False)
+    data = ds.TextFileDataset(DATA_DIR_VOCAB, shuffle=False)
 
     vocab = text.Vocab.from_dataset(data, "text", freq_range=None, top_k=None,
                                     special_tokens=["<pad>", "<unk>"],
@@ -144,35 +148,134 @@ def test_map_text_and_data_transforms():
     res = []
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         res.append(d["text"].item())
-    assert res == [4, 5, 3, 6, 7, 2], res
+    assert res == [4, 5, 3, 6, 7, 2]
 
 
-def test_compose_text_and_data_transforms():
+def test_map_mix_vision_transforms():
     """
     Feature: Map op
-    Description: Test Compose op with both Text Transforms and Data Transforms
+    Description: Test Map op with mixing of old legacy vision c/py_transforms and new unified vision transforms
+    Expectation: RuntimeError is detected
+    """
+
+    def test_config(my_operations):
+        # Not valid to mix legacy c/py_transforms with new unified transforms
+        data_set = ds.ImageFolderDataset(DATA_DIR_PK, num_parallel_workers=1)
+        data_set = data_set.map(operations=my_operations, input_columns="image")
+
+        with pytest.raises(RuntimeError) as error_info:
+            for _ in enumerate(data_set):
+                pass
+        assert "Mixing old legacy c/py_transforms and new unified transforms is not allowed" in str(error_info.value)
+
+    # Test old legacy transform before new unified transform
+    test_config([c_vision.Decode(), vision.RandomHorizontalFlip()])
+    test_config([py_vision.Decode(), lambda x: x, vision.RandomHorizontalFlip()])
+
+    # Test old legacy transform after new unified transform
+    test_config([lambda x: x, vision.Decode(), c_vision.RandomHorizontalFlip(), c_vision.RandomVerticalFlip()])
+    test_config([vision.Decode(True), py_vision.RandomHorizontalFlip(), py_vision.ToTensor()])
+
+
+def test_map_mix_data_transforms():
+    """
+    Feature: Map op
+    Description: Test Map op with mixing of old legacy data c/py_transforms and new unified data transforms
+    Expectation: RuntimeError is detected
+    """
+
+    def test_config(my_operations):
+        # Not valid to mix legacy c/py_transforms with new unified transforms
+        data_set = ds.NumpySlicesDataset([1, 2, 3], column_names="x")
+
+        data_set = data_set.map(operations=my_operations, input_columns="x")
+
+        with pytest.raises(RuntimeError) as error_info:
+            for _ in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
+                pass
+        assert "Mixing old legacy c/py_transforms and new unified transforms is not allowed" in str(error_info.value)
+
+    # Test old legacy transform before new unified transform
+    test_config([c_transforms.Duplicate(), data_trans.Concatenate(), lambda x: x])
+
+    # Test old legacy transform after new unified transform
+    test_config([data_trans.Duplicate(), c_transforms.Concatenate()])
+
+
+def test_map_operations1():
+    """
+    Feature: Map op
+    Description: Test Map op with operations in multiple formats
     Expectation: Dataset pipeline runs successfully and results are verified
     """
-    data = ds.TextFileDataset("../data/dataset/testVocab/words.txt", shuffle=False)
 
-    vocab = text.Vocab.from_dataset(data, "text", freq_range=None, top_k=None,
-                                    special_tokens=["<pad>", "<unk>"],
-                                    special_first=True)
+    class RandomHorizontal(py_vision.RandomHorizontalFlip):
+        def __init__(self, p):
+            self.p = p
+            super().__init__(p)
 
-    padend_op = c_transforms.PadEnd([100], pad_value=vocab.tokens_to_ids('<pad>'))
-    lookup_op = text.Lookup(vocab, "<unk>")
+    data1 = ds.ImageFolderDataset(DATA_DIR_PK, num_samples=5)
+    # Use 2 different formats to list ops for map operations
+    data1 = data1.map(operations=[py_vision.Decode(),
+                                  py_vision.RandomCrop(512),
+                                  RandomHorizontal(0.5)], input_columns=["image"])
 
-    # Use both Text Lookup op and Data Transforms PadEnd op in transforms list for Compose
-    compose_op = c_transforms.Compose(transforms=[lookup_op, padend_op])
-    data = data.map(operations=compose_op, input_columns=["text"])
-    res = []
-    for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        res.append(d["text"].item())
-    assert res == [4, 5, 3, 6, 7, 2], res
+    num_iter = 0
+    for _ in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
+        num_iter += 1
+    assert num_iter == 5
+
+
+def test_map_with_exact_log():
+    """
+    Feature: Map op
+    Description: Python operation just print once log
+    Expectation: Raise exact error info
+    """
+
+    class GetDatasetGenerator:
+        """Get DatasetGenerator"""
+        def __init__(self):
+            np.random.seed(58)
+            self.__data = np.random.sample((50, 2))
+            self.__label = np.random.sample((50, 1))
+            self.__label2 = np.random.sample((50, 1))
+            self.__label3 = np.random.sample((50, 1))
+            self.__label4 = np.random.sample((50, 1))
+
+        def __getitem__(self, index):
+            return (self.__data[index], self.__label[index], self.__label2[index],
+                    self.__label3[index], self.__label4[index])
+
+        def __len__(self):
+            return len(self.__data)
+
+    dataset_generator = GetDatasetGenerator()
+    dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2", "label3", "label4"], shuffle=False)
+
+    def pyfunc(x, y, z, m, n):
+        return (x, y, z, m, n)
+
+    dataset = dataset.map(operations=pyfunc, input_columns=["data", "label", "label2", "label3", "label4"])
+
+    py_trans = [py_vision.Resize((388, 388))]
+    dataset = dataset.map(operations=py_trans, input_columns=["data"])
+
+    # output exact info without duplicate info
+    with pytest.raises(RuntimeError) as info:
+        for data in dataset.create_dict_iterator():
+            print(data["data"], data["label"])
+    print("-----{}++++".format(info.value), flush=True)
+    assert str(info.value).count("Exception thrown from PyFunc") == 1
+    assert str(info.value).count("Caught TypeError in map") == 1
+    assert str(info.value).count("img should be PIL image") == 1
 
 
 if __name__ == '__main__':
     test_map_c_transform_exception()
     test_map_py_transform_exception()
     test_map_text_and_data_transforms()
-    test_compose_text_and_data_transforms()
+    test_map_mix_vision_transforms()
+    test_map_mix_data_transforms()
+    test_map_operations1()
+    test_map_with_exact_log()

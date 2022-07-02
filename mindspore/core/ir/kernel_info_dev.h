@@ -48,6 +48,14 @@ class RuntimeCache {
     (void)prev_node_output_map_.insert(pr);
   }
 
+  void update_prev_node_output(size_t index, const std::pair<AnfNodePtr, size_t> &output) {
+    if (prev_node_output_map_.find(index) == prev_node_output_map_.end()) {
+      MS_LOG(DEBUG) << "Index:" << index << " not in prev node map";
+      return;
+    }
+    prev_node_output_map_[index] = output;
+  }
+
   std::string device_target() { return device_target_; }
 
   void set_device_target(const std::string &target) { device_target_ = target; }
@@ -63,7 +71,7 @@ class RuntimeCache {
   std::map<size_t, std::pair<AnfNodePtr, size_t>> prev_node_output_map_;
   std::string device_target_;
   ssize_t output_tensor_num_ = -1;
-  CacheBool is_real_kernel_ = CacheBool::UNCACHED;
+  CacheBool is_real_kernel_ = Uncached;
 };
 // Interface for device kernel program information.
 class KernelInfoDevice {

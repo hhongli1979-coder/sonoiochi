@@ -97,7 +97,7 @@ class BACKEND_EXPORT GraphScheduler {
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
   void Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
   // Optimize the actor DAG. For example, erase invalid data arrow, etc.
-  void Optimize(ActorSet *const actor_set);
+  void Optimize(const ActorSetPtr &actor_set);
 
   // The processing of actors build.
   std::vector<DataSourceActorPtr> BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -189,6 +189,9 @@ class BACKEND_EXPORT GraphScheduler {
   void DumpActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
 
+  // bind thread pool to same numa node
+  void BindNumaNode();
+
   // The global maps, only be cleared in the deconstruction.
   mindspore::HashMap<ActorInfo, ActorSetPtr> actors_;
 
@@ -203,6 +206,9 @@ class BACKEND_EXPORT GraphScheduler {
   ControlNodeScheduler control_node_scheduler_;
 
 #ifdef ENABLE_RPC_ACTOR
+  // Return whether the actor set has rpc actors.
+  bool HaveRpcActors(ActorSet *const actor_set) const;
+
   // Used to build and link for rpc actors.
   std::unique_ptr<RpcNodeScheduler> rpc_node_scheduler_{nullptr};
 #endif
@@ -214,6 +220,8 @@ class BACKEND_EXPORT GraphScheduler {
 
   // Whether actor running by the persistent execution order.
   bool execution_order_running_{false};
+  // numa library handle
+  std::shared_ptr<void> numa_handle_{};
 
   bool init_{false};
 };

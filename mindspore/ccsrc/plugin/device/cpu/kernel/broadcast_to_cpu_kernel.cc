@@ -66,14 +66,17 @@ void BroadcastToCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  if (AnfAlgo::IsShapesDynamic({input_shape_, output_shape_})) {
+    return;
+  }
   size_t input_shape_size = input_shape_.size();
   size_t output_shape_size = output_shape_.size();
 
   for (size_t i = 0; i < input_shape_size; ++i) {
-    shape_info_.input_shape_[i] = SizeToInt(input_shape_[i]);
+    shape_info_.input_shape_[i] = LongToInt(input_shape_[i]);
   }
   for (size_t i = 0; i < output_shape_size; ++i) {
-    shape_info_.output_shape_[i] = SizeToInt(output_shape_[i]);
+    shape_info_.output_shape_[i] = LongToInt(output_shape_[i]);
   }
   shape_info_.input_shape_size_ = SizeToInt(input_shape_size);
   shape_info_.output_shape_size_ = SizeToInt(output_shape_size);
@@ -113,6 +116,12 @@ bool BroadcastToCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
                                            const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBroadcastToOutputsNum, kernel_name_);
   CheckArgs();
+
+  if (std::find(input_shape_.begin(), input_shape_.end(), 0) != input_shape_.end() &&
+      std::find(output_shape_.begin(), output_shape_.end(), 0) != output_shape_.end()) {
+    return true;
+  }
+
   const auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   int status = static_cast<int>(NNACL_OK);

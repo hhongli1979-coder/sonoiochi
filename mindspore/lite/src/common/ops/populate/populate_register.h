@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_OPS_POPULATE_POPULATE_REGISTER_H_
-#define MINDSPORE_LITE_SRC_OPS_POPULATE_POPULATE_REGISTER_H_
+#ifndef MINDSPORE_LITE_SRC_COMMON_OPS_POPULATE_POPULATE_REGISTER_H_
+#define MINDSPORE_LITE_SRC_COMMON_OPS_POPULATE_POPULATE_REGISTER_H_
 
 #include <map>
 #include <vector>
@@ -74,7 +74,7 @@ class PopulateRegistry {
 
 class Registry {
  public:
-  Registry(int primitive_type, ParameterGen creator, int version) {
+  Registry(int primitive_type, ParameterGen creator, int version) noexcept {
     PopulateRegistry::GetInstance()->InsertParameterMap(primitive_type, creator, version);
   }
   ~Registry() = default;
@@ -85,4 +85,4 @@ class Registry {
 
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_OPS_POPULATE_POPULATE_REGISTER_H_
+#endif  // MINDSPORE_LITE_SRC_COMMON_OPS_POPULATE_POPULATE_REGISTER_H_

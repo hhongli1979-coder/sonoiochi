@@ -22,6 +22,7 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         normalize_ir.cc
         normalize_pad_ir.cc
         pad_ir.cc
+        pad_to_size_ir.cc
         random_adjust_sharpness_ir.cc
         random_affine_ir.cc
         random_auto_contrast_ir.cc
@@ -56,8 +57,6 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         rgba_to_rgb_ir.cc
         rotate_ir.cc
         slice_patches_ir.cc
-        softdvpp_decode_random_crop_resize_jpeg_ir.cc
-        softdvpp_decode_resize_jpeg_ir.cc
         swap_red_blue_ir.cc
         to_tensor_ir.cc
         uniform_aug_ir.cc

@@ -364,11 +364,13 @@ constexpr char kDecModeAesGcm[] = "AES-GCM";
 struct MSCallBackParam {
   std::string node_name; /**< node name argument */
   std::string node_type; /**< node type argument */
+  double execute_time;   /**< gpu execute time */
 };
 
 /// \brief KernelCallBack defined the function pointer for callBack.
-using MSKernelCallBack = std::function<bool(const std::vector<MSTensor> &inputs, const std::vector<MSTensor> &outputs,
-                                            const MSCallBackParam &opInfo)>;
+using MSKernelCallBack =
+  std::function<bool(const std::vector<MSTensor> & /* inputs */, const std::vector<MSTensor> & /* outputs */,
+                     const MSCallBackParam &opInfo)>;
 
 std::vector<char> CharVersion();
 inline std::string Version() { return CharToString(CharVersion()); }

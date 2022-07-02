@@ -40,28 +40,34 @@ def test_gpu_device_info_01():
 
 
 def test_gpu_device_info_02():
+    with pytest.raises(ValueError) as raise_info:
+        device_info = mslite.GPUDeviceInfo(device_id=-1)
+    assert "device_id must be positive" in str(raise_info.value)
+
+
+def test_gpu_device_info_03():
     device_info = mslite.GPUDeviceInfo(device_id=2)
     assert "device_id: 2" in str(device_info)
 
 
-def test_gpu_device_info_03():
+def test_gpu_device_info_04():
     with pytest.raises(TypeError) as raise_info:
         device_info = mslite.GPUDeviceInfo(enable_fp16=1)
     assert "enable_fp16 must be bool" in str(raise_info.value)
 
 
-def test_gpu_device_info_04():
+def test_gpu_device_info_05():
     device_info = mslite.GPUDeviceInfo(enable_fp16=True)
     assert "enable_fp16: True" in str(device_info)
 
 
-def test_gpu_device_info_05():
+def test_gpu_device_info_06():
     device_info = mslite.GPUDeviceInfo()
     rank_id = device_info.get_rank_id()
     assert isinstance(rank_id, int)
 
 
-def test_gpu_device_info_06():
+def test_gpu_device_info_07():
     device_info = mslite.GPUDeviceInfo()
     group_size = device_info.get_group_size()
     assert isinstance(group_size, int)
@@ -75,190 +81,91 @@ def test_ascend_device_info_01():
 
 
 def test_ascend_device_info_02():
+    with pytest.raises(ValueError) as raise_info:
+        device_info = mslite.AscendDeviceInfo(device_id=-1)
+    assert "device_id must be positive" in str(raise_info.value)
+
+
+def test_ascend_device_info_03():
     device_info = mslite.AscendDeviceInfo(device_id=1)
     assert "device_id: 1" in str(device_info)
 
 
-def test_ascend_device_info_03():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(input_format=1)
-    assert "input_format must be str" in str(raise_info.value)
-
-
-def test_ascend_device_info_04():
-    device_info = mslite.AscendDeviceInfo(input_format="NCHW")
-    assert "input_format: NCHW" in str(device_info)
-
-
-def test_ascend_device_info_05():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(input_shape="{1: [1, 112, 112, 3]}")
-    assert "input_shape must be dict" in str(raise_info.value)
-
-
-def test_ascend_device_info_06():
-    device_info = mslite.AscendDeviceInfo(input_shape={})
-    assert "input_shape: {}" in str(device_info)
-
-
-def test_ascend_device_info_07():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(input_shape={1: "[1, 112, 112, 3]"})
-    assert "input_shape value must be list" in str(raise_info.value)
-
-
-def test_ascend_device_info_08():
-    device_info = mslite.AscendDeviceInfo(input_shape={1: []})
-    assert "input_shape: {1: []}" in str(device_info)
-
-
-def test_ascend_device_info_09():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(input_shape={1: [1, "112", 112, 3]})
-    assert "input_shape value's element must be int" in str(raise_info.value)
-
-
-def test_ascend_device_info_10():
-    device_info = mslite.AscendDeviceInfo(input_shape={1: [1, 2, 3, 4], 2: [4, 3, 2, 1]})
-    assert "input_shape: {1: [1, 2, 3, 4], 2: [4, 3, 2, 1]}" in str(device_info)
-
-
-def test_ascend_device_info_11():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(precision_mode=1)
-    assert "precision_mode must be str" in str(raise_info.value)
-
-
-def test_ascend_device_info_12():
-    device_info = mslite.AscendDeviceInfo(precision_mode="allow_fp32_to_fp16")
-    assert "precision_mode: allow_fp32_to_fp16" in str(device_info)
-
-
-def test_ascend_device_info_13():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(op_select_impl_mode=1)
-    assert "op_select_impl_mode must be str" in str(raise_info.value)
-
-
-def test_ascend_device_info_14():
-    device_info = mslite.AscendDeviceInfo(op_select_impl_mode="high_precision")
-    assert "op_select_impl_mode: high_precision" in str(device_info)
-
-
-def test_ascend_device_info_15():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(dynamic_batch_size=1)
-    assert "dynamic_batch_size must be list" in str(raise_info.value)
-
-
-def test_ascend_device_info_16():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(dynamic_batch_size=["2", "4"])
-    assert "dynamic_batch_size element must be int" in str(raise_info.value)
-
-
-def test_ascend_device_info_17():
-    device_info = mslite.AscendDeviceInfo(dynamic_batch_size=[2, 4])
-    assert "dynamic_batch_size: 2,4" in str(device_info)
-
-
-def test_ascend_device_info_18():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(dynamic_image_size=1)
-    assert "dynamic_image_size must be str" in str(raise_info.value)
-
-
-def test_ascend_device_info_19():
-    device_info = mslite.AscendDeviceInfo(dynamic_image_size="66,88;32,64")
-    assert "dynamic_image_size: 66,88;32,64" in str(device_info)
-
-
-def test_ascend_device_info_20():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(fusion_switch_config_path=1)
-    assert "fusion_switch_config_path must be str" in str(raise_info.value)
-
-
-def test_ascend_device_info_21():
-    device_info = mslite.AscendDeviceInfo(fusion_switch_config_path="fusion_switch.cfg")
-    assert "fusion_switch_config_path: fusion_switch.cfg" in str(device_info)
-
-
-def test_ascend_device_info_22():
-    with pytest.raises(TypeError) as raise_info:
-        device_info = mslite.AscendDeviceInfo(insert_op_cfg_path=1)
-    assert "insert_op_cfg_path must be str" in str(raise_info.value)
-
-
-def test_ascend_device_info_23():
-    device_info = mslite.AscendDeviceInfo(insert_op_cfg_path="insert_op.cfg")
-    assert "insert_op_cfg_path: insert_op.cfg" in str(device_info)
-
-
 # ============================ Context ============================
 def test_context_01():
+    context = mslite.Context()
+    assert "thread_num:" in str(context)
+
+
+def test_context_02():
     with pytest.raises(TypeError) as raise_info:
         context = mslite.Context(thread_num="1")
     assert "thread_num must be int" in str(raise_info.value)
 
 
-def test_context_02():
+def test_context_03():
+    with pytest.raises(ValueError) as raise_info:
+        context = mslite.Context(thread_num=-1)
+    assert "thread_num must be positive" in str(raise_info.value)
+
+
+def test_context_04():
     context = mslite.Context(thread_num=4)
     assert "thread_num: 4" in str(context)
 
 
-def test_context_03():
+def test_context_05():
     with pytest.raises(TypeError) as raise_info:
         context = mslite.Context(thread_affinity_mode="1")
     assert "thread_affinity_mode must be int" in str(raise_info.value)
 
 
-def test_context_04():
+def test_context_06():
     context = mslite.Context(thread_affinity_mode=2)
     assert "thread_affinity_mode: 2" in str(context)
 
 
-def test_context_05():
+def test_context_07():
     with pytest.raises(TypeError) as raise_info:
         context = mslite.Context(thread_affinity_core_list=2)
     assert "thread_affinity_core_list must be list" in str(raise_info.value)
 
 
-def test_context_06():
+def test_context_08():
     context = mslite.Context(thread_affinity_core_list=[2])
     assert "thread_affinity_core_list: [2]" in str(context)
 
 
-def test_context_07():
+def test_context_09():
     with pytest.raises(TypeError) as raise_info:
         context = mslite.Context(thread_affinity_core_list=["1", "0"])
     assert "thread_affinity_core_list element must be int" in str(raise_info.value)
 
 
-def test_context_08():
+def test_context_10():
     context = mslite.Context(thread_affinity_core_list=[1, 0])
     assert "thread_affinity_core_list: [1, 0]" in str(context)
 
 
-def test_context_09():
+def test_context_11():
     with pytest.raises(TypeError) as raise_info:
         context = mslite.Context(enable_parallel=1)
     assert "enable_parallel must be bool" in str(raise_info.value)
 
 
-def test_context_10():
+def test_context_12():
     context = mslite.Context(enable_parallel=True)
     assert "enable_parallel: True" in str(context)
 
 
-def test_context_11():
+def test_context_13():
     with pytest.raises(TypeError) as raise_info:
         context = mslite.Context()
         context.append_device_info("CPUDeviceInfo")
-    assert "device_info must be CPUDeviceInfo, GPUDeviceInfo or AscendDeviceInfo" in str(raise_info.value)
+    assert "device_info must be DeviceInfo" in str(raise_info.value)
 
 
-def test_context_12():
+def test_context_14():
     gpu_device_info = mslite.GPUDeviceInfo()
     cpu_device_info = mslite.CPUDeviceInfo()
     context = mslite.Context()
@@ -413,7 +320,7 @@ def test_model_build_04():
         context = mslite.Context()
         model = mslite.Model()
         model.build_from_file(model_path="test.ms", model_type=mslite.ModelType.MINDIR_LITE, context=context)
-    assert "build_from_file failed" in str(raise_info.value)
+    assert "model_path does not exist" in str(raise_info.value)
 
 
 def get_model():
@@ -436,16 +343,16 @@ def test_model_resize_01():
 def test_model_resize_02():
     with pytest.raises(TypeError) as raise_info:
         model = get_model()
-        model.resize([1, 2], [[1, 112, 112, 3]])
-    assert "inputs element must be Tensor" in str(raise_info.value)
+        inputs = model.get_inputs()
+        model.resize(inputs, "[[1, 112, 112, 3]]")
+    assert "dims must be list" in str(raise_info.value)
 
 
 def test_model_resize_03():
     with pytest.raises(TypeError) as raise_info:
         model = get_model()
-        inputs = model.get_inputs()
-        model.resize(inputs, "[[1, 112, 112, 3]]")
-    assert "dims must be list" in str(raise_info.value)
+        model.resize([1, 2], [[1, 112, 112, 3]])
+    assert "inputs element must be Tensor" in str(raise_info.value)
 
 
 def test_model_resize_04():
@@ -461,18 +368,26 @@ def test_model_resize_05():
         model = get_model()
         inputs = model.get_inputs()
         model.resize(inputs, [[1, "112", 112, 3]])
-    assert "shape element must be int" in str(raise_info.value)
+    assert "dims element's element must be int" in str(raise_info.value)
 
 
 def test_model_resize_06():
-    with pytest.raises(RuntimeError) as raise_info:
+    with pytest.raises(ValueError) as raise_info:
         model = get_model()
         inputs = model.get_inputs()
-        model.resize(inputs, [[1, 112, 112]])
-    assert "resize failed" in str(raise_info.value)
+        model.resize(inputs, [[1, 112, 112, 3], [1, 112, 112, 3]])
+    assert "inputs' size does not match dims's size" in str(raise_info.value)
 
 
 def test_model_resize_07():
+    with pytest.raises(ValueError) as raise_info:
+        model = get_model()
+        inputs = model.get_inputs()
+        model.resize(inputs, [[1, 112, 112]])
+    assert "one of inputs' size does not match one of dims's size" in str(raise_info.value)
+
+
+def test_model_resize_08():
     model = get_model()
     inputs = model.get_inputs()
     assert inputs[0].get_shape() == [1, 224, 224, 3]
@@ -541,6 +456,7 @@ def test_model_predict_07():
     input_tensor.set_data_type(inputs[0].get_data_type())
     input_tensor.set_shape(inputs[0].get_shape())
     input_tensor.set_format(inputs[0].get_format())
+    input_tensor.set_tensor_name(inputs[0].get_tensor_name())
     in_data = np.arange(1 * 224 * 224 * 3, dtype=np.float32).reshape((1, 224, 224, 3))
     input_tensor.set_data_from_numpy(in_data)
     outputs = model.get_outputs()

@@ -88,7 +88,7 @@ static TypeId GetDataType(const py::buffer_info &buf) {
     }
   } else if (buf.format.size() >= 2) {
     // Support np.str_ dtype, format: {x}w. {x} is a number that means the maximum length of the string items.
-    if (buf.format.back() == 'w') {
+    if (buf.format.back() == 'w' || buf.format.back() == 's') {
       return TypeId::kObjectTypeString;
     } else if (buf.format == "Zf") {
       return TypeId::kNumberTypeComplex64;
@@ -168,6 +168,10 @@ class TensorDataNumpy : public TensorData {
   void *data() override { return buffer_data(); }
 
   const void *const_data() const override { return buffer_.ptr; }
+
+  bool is_sub_data() const override { return false; }
+
+  bool has_sub_data() const override { return false; }
 
   /// To string.
   std::string ToString(const TypeId, const ShapeVector &, bool use_comma) const override {
@@ -402,7 +406,7 @@ static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
   return shape;
 }
 
-REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
+REGISTER_PYBIND_DEFINE(TensorGroup, ([](const py::module *m) {
                          // Define python MetaTensor class.
                          (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
                            .def(py::init<TypePtr, const ShapeVector>(), py::arg("dtype"), py::arg("shape"))
@@ -543,9 +547,10 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                  >>> data.strides
                                  (4, 4)
                              )mydelimiter")
-                           .def("_flatten_tensors", Tensor::FlattenTensors)
+                           .def("_flatten_tensors", Tensor::FlattenTensors, py::arg("fusion_size") = 0)
                            .def("_is_flattened", Tensor::IsFlattened)
                            .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
+                           .def("_get_fusion_size", Tensor::GetFusionSize)
                            .def("from_numpy", TensorPy::MakeTensorOfNumpy, R"mydelimiter(
                              Creates a Tensor from a numpy.ndarray without copy.
 

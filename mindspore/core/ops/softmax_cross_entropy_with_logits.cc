@@ -57,7 +57,7 @@ abstract::TupleShapePtr SoftmaxCrossEntropyWithLogitsInferShape(const PrimitiveP
   ShapeVector logits_min_shape = logits_shape_map[kMinShape];
   ShapeVector loss_shape = {logits_shp[0]};
   abstract::ShapePtr loss_shape_ptr;
-  if (logits_shape_ptr->IsDynamic()) {
+  if (!logits_max_shape.empty() && !logits_min_shape.empty()) {
     ShapeVector loss_min_shape = {logits_min_shape[0]};
     ShapeVector loss_max_shape = {logits_max_shape[0]};
     loss_shape_ptr = std::make_shared<abstract::Shape>(loss_shape, loss_min_shape, loss_max_shape);
@@ -76,8 +76,8 @@ TuplePtr SoftmaxCrossEntropyWithLogitsInferType(const PrimitivePtr &primitive,
   auto label_type = input_args[1]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   std::map<std::string, TypePtr> args;
-  (void)args.insert({"logits_type", logits_type});
-  (void)args.insert({"label_type", label_type});
+  (void)args.insert(std::make_pair("logits_type", logits_type));
+  (void)args.insert(std::make_pair("label_type", label_type));
   auto type = CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, primitive->name());
   return std::make_shared<Tuple>(std::vector<TypePtr>{type, type});
 }

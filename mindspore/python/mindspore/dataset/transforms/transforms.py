@@ -25,10 +25,13 @@ import numpy as np
 import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 from mindspore.common import dtype as mstype
+import mindspore.dataset.transforms.c_transforms as c_transforms
+import mindspore.dataset.transforms.py_transforms as py_transforms
+import mindspore.dataset.vision.c_transforms as c_vision
 from . import py_transforms_util as util
 from .py_transforms_util import Implementation, FuncWrapper
-from .validators import check_fill_value, check_slice_option, check_slice_op, check_num_classes, check_compose_call, \
-    check_mask_op_new, check_pad_end, check_concat_type, check_random_transform_ops, check_plugin
+from .validators import check_fill_value, check_slice_option, check_slice_op, check_one_hot_op, check_compose_call, \
+    check_mask_op_new, check_pad_end, check_concat_type, check_random_transform_ops, check_plugin, check_type_cast
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..vision.py_transforms_util import is_pil
 
@@ -44,27 +47,26 @@ class TensorOperation:
         self.callable_op_ = None
 
     def __call__(self, *input_tensor_list):
-        # Check for PIL input
-        if len(input_tensor_list) == 1 and is_pil(input_tensor_list[0]) and getattr(self, 'execute_pil', None):
-            return self.execute_pil(*input_tensor_list)
+        """
+        Call method.
+        """
+        # Check if Python implementation of op, or PIL input
+        if (self.implementation == Implementation.PY) or \
+                (len(input_tensor_list) == 1 and is_pil(input_tensor_list[0]) and getattr(self, 'execute_py', None)):
+            return self.execute_py(*input_tensor_list)
 
         tensor_row = []
         for tensor in input_tensor_list:
             try:
                 tensor_row.append(cde.Tensor(np.asarray(tensor)))
-            except RuntimeError:
+            except (RuntimeError, TypeError):
                 raise TypeError("Invalid user input. Got {}: {}, cannot be converted into tensor." \
                                 .format(type(tensor), tensor))
         if not hasattr(self, 'callable_op_') or self.callable_op_ is None:
             self.callable_op_ = cde.Execute(self.parse())
         output_tensor_list = self.callable_op_(tensor_row)
-        for i, element in enumerate(output_tensor_list):
-            arr = element.as_array()
-            if arr.dtype.char == 'S':
-                output_tensor_list[i] = np.char.decode(arr)
-            else:
-                output_tensor_list[i] = arr
-        return output_tensor_list[0] if len(output_tensor_list) == 1 else tuple(output_tensor_list)
+        output_numpy_list = [x.as_decoded_array() for x in output_tensor_list]
+        return output_numpy_list[0] if len(output_numpy_list) == 1 else tuple(output_numpy_list)
 
     @staticmethod
     def parse():
@@ -91,7 +93,7 @@ class PyTensorOperation:
         Returns:
             PIL Image, augmented image.
         """
-        return self.execute_pil(img)
+        return self.execute_py(img)
 
     @classmethod
     def from_json(cls, json_string):
@@ -143,15 +145,22 @@ class CompoundOperation(TensorOperation, PyTensorOperation, ABC):
     """
     Compound Tensor Operations class
     """
+
     def __init__(self, transforms):
         super(CompoundOperation, self).__init__()
         self.transforms = []
         trans_with_imple = []
         for op in transforms:
-            if callable(op) and not hasattr(op, "implementation"):
+            if callable(op) and not hasattr(op, "implementation") and \
+                    not isinstance(op, c_transforms.TensorOperation) and \
+                    not isinstance(op, py_transforms.PyTensorOperation) and \
+                    not isinstance(op, c_vision.ImageTensorOperation):
                 op = util.FuncWrapper(op)
-            if hasattr(op, "implementation") and op.implementation is not None:
-                trans_with_imple.append(op)
+            if hasattr(op, "implementation"):
+                if op.implementation is not None:
+                    trans_with_imple.append(op)
+            else:
+                raise RuntimeError("Mixing old legacy c/py_transforms and new unified transforms is not allowed.")
             self.transforms.append(op)
 
         if all([t.implementation == Implementation.PY for t in self.transforms]):
@@ -211,15 +220,14 @@ class Compose(CompoundOperation):
         ``CPU``
 
     Examples:
-        >>> compose = data_transforms.Compose([vision.Decode(), vision.RandomCrop(512)])
+        >>> compose = transforms.Compose([vision.Decode(), vision.RandomCrop(512)])
         >>> image_folder_dataset = image_folder_dataset.map(operations=compose)
         >>> image_folder_dataset_dir = "/path/to/image_folder_dataset_directory"
         >>>
         >>> # create a dataset that reads all files in dataset_dir with 8 threads
         >>> image_folder_dataset = ds.ImageFolderDataset(image_folder_dataset_dir, num_parallel_workers=8)
         >>> # create a list of transformations to be applied to the image data
-        >>> transform = mindspore.dataset.transforms.transforms.Compose(
-        ...                               [vision.Decode(to_pil=True),
+        >>> transform = transforms.Compose([vision.Decode(to_pil=True),
         ...                                vision.RandomHorizontalFlip(0.5),
         ...                                vision.ToTensor(),
         ...                                vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262), is_hwc=False),
@@ -242,8 +250,8 @@ class Compose(CompoundOperation):
         >>> # An example of combined operations
         >>> arr = [0, 1]
         >>> dataset = ds.NumpySlicesDataset(arr, column_names=["cols"], shuffle=False)
-        >>> transformed_list = [data_transforms.OneHot(2),
-        ...                     data_transforms.Mask(data_transforms.Relational.EQ, 1)]
+        >>> transformed_list = [transforms.OneHot(2),
+        ...                     transforms.Mask(transforms.Relational.EQ, 1)]
         >>> dataset = dataset.map(operations=transformed_list, input_columns=["cols"])
         >>>
         >>> # Here is an example of mixing vision ops
@@ -262,16 +270,6 @@ class Compose(CompoundOperation):
         self.transforms = Compose.decompose(self.transforms)
         if all(hasattr(transform, "random") and not transform.random for transform in self.transforms):
             self.random = False
-
-    @check_compose_call
-    def __call__(self, *args):
-        """
-        Call method.
-
-        Returns:
-            lambda function, Lambda function that takes in an args to apply transformations on.
-        """
-        return util.compose(self.transforms, *args)
 
     @staticmethod
     def decompose(operations):
@@ -328,6 +326,16 @@ class Compose(CompoundOperation):
             new_ops.append(composed_op)
         return new_ops
 
+    @check_compose_call
+    def execute_py(self, *args):
+        """
+        Execute method.
+
+        Returns:
+            lambda function, Lambda function that takes in an args to apply transformations on.
+        """
+        return util.compose(self.transforms, *args)
+
     def parse(self):
         operations = self.parse_transforms()
         return cde.ComposeOperation(operations)
@@ -335,7 +343,7 @@ class Compose(CompoundOperation):
 
 class Concatenate(TensorOperation):
     """
-    Tensor operation that concatenates all columns into a single tensor.
+    Tensor operation that concatenates all columns into a single tensor, only 1D tenspr is supported.
 
     Args:
         axis (int, optional): Concatenate the tensors along given axis (Default=0).
@@ -356,7 +364,7 @@ class Concatenate(TensorOperation):
         >>> # concatenate string
         >>> prepend_tensor = np.array(["dw", "df"], dtype='S')
         >>> append_tensor = np.array(["dwsdf", "df"], dtype='S')
-        >>> concatenate_op = data_transforms.Concatenate(0, prepend_tensor, append_tensor)
+        >>> concatenate_op = transforms.Concatenate(0, prepend_tensor, append_tensor)
         >>> data = [["This","is","a","string"]]
         >>> dataset = ds.NumpySlicesDataset(data)
         >>> dataset = dataset.map(operations=concatenate_op)
@@ -392,7 +400,7 @@ class Duplicate(TensorOperation):
         >>> # +---------+
         >>> data = [[1,2,3]]
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["x"])
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=data_transforms.Duplicate(),
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms.Duplicate(),
         ...                                                 input_columns=["x"],
         ...                                                 output_columns=["x", "y"],
         ...                                                 column_order=["x", "y"])
@@ -435,7 +443,7 @@ class Fill(TensorOperation):
         ...         yield (np.array([i]),)
         >>> generator_dataset = ds.GeneratorDataset(generator_1d, column_names="col1")
         >>> # [[0], [1], [2], [3], [4]]
-        >>> fill_op = data_transforms.Fill(3)
+        >>> fill_op = transforms.Fill(3)
         >>> generator_dataset = generator_dataset.map(operations=fill_op)
         >>> # [[3], [3], [3], [3], [3]]
     """
@@ -448,36 +456,6 @@ class Fill(TensorOperation):
 
     def parse(self):
         return cde.FillOperation(self.fill_value)
-
-
-class Relational(IntEnum):
-    """
-    Relationship operator.
-
-    Possible enumeration values are: Relational.EQ, Relational.NE, Relational.GT, Relational.GE, Relational.LT,
-    Relational.LE.
-
-    - Relational.EQ: refers to Equality.
-    - Relational.NE: refers not equal, or Inequality.
-    - Relational.GT: refers to Greater than.
-    - Relational.GE: refers to Greater than or equal to.
-    - Relational.LT: refers to Less than.
-    - Relational.LE: refers to Less than or equal to.
-    """
-    EQ = 0
-    NE = 1
-    GT = 2
-    GE = 3
-    LT = 4
-    LE = 5
-
-
-DE_C_RELATIONAL = {Relational.EQ: cde.RelationalOp.EQ,
-                   Relational.NE: cde.RelationalOp.NE,
-                   Relational.GT: cde.RelationalOp.GT,
-                   Relational.GE: cde.RelationalOp.GE,
-                   Relational.LT: cde.RelationalOp.LT,
-                   Relational.LE: cde.RelationalOp.LE}
 
 
 class Mask(TensorOperation):
@@ -500,7 +478,7 @@ class Mask(TensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Relational
+        >>> from mindspore.dataset.transforms import Relational
         >>> # Data before
         >>> # |  col   |
         >>> # +---------+
@@ -508,7 +486,7 @@ class Mask(TensorOperation):
         >>> # +---------+
         >>> data = [[1, 2, 3]]
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["col"])
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=data_transforms.Mask(Relational.EQ, 2))
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms.Mask(Relational.EQ, 2))
         >>> # Data after
         >>> # |       col         |
         >>> # +--------------------+
@@ -535,10 +513,13 @@ class OneHot(TensorOperation):
     Args:
         num_classes (int): Number of classes of objects in dataset.
             It should be larger than the largest label number in the dataset.
-
+        smoothing_rate (float, optional): Adjustable hyperparameter for label smoothing level.
+            (Default=0.0 means no smoothing is applied.)
 
     Raises:
         TypeError: `num_classes` is not of type int.
+        TypeError: `smoothing_rate` is not of type float or int.
+        ValueError: `smoothing_rate` is not in range [0.0, 1.0].
         RuntimeError: Input tensor is not of type int.
         RuntimeError: Input tensor is not a 1-D tensor.
 
@@ -547,18 +528,19 @@ class OneHot(TensorOperation):
 
     Examples:
         >>> # Assume that dataset has 10 classes, thus the label ranges from 0 to 9
-        >>> onehot_op = data_transforms.OneHot(num_classes=10)
+        >>> onehot_op = transforms.OneHot(num_classes=10)
         >>> mnist_dataset = mnist_dataset.map(operations=onehot_op, input_columns=["label"])
     """
 
-    @check_num_classes
-    def __init__(self, num_classes):
+    @check_one_hot_op
+    def __init__(self, num_classes, smoothing_rate=0.0):
         super().__init__()
         self.num_classes = num_classes
         self.random = False
+        self.smoothing_rate = smoothing_rate
 
     def parse(self):
-        return cde.OneHotOperation(self.num_classes)
+        return cde.OneHotOperation(self.num_classes, self.smoothing_rate)
 
 
 class PadEnd(TensorOperation):
@@ -588,7 +570,7 @@ class PadEnd(TensorOperation):
         >>> # +---------|
         >>> data = [[1, 2, 3]]
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["col"])
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=data_transforms.PadEnd(pad_shape=[4],
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms.PadEnd(pad_shape=[4],
         ...                                                                                pad_value=10))
         >>> # Data after
         >>> # |    col     |
@@ -626,7 +608,7 @@ class Plugin(TensorOperation):
         ``CPU``
 
     Examples:
-        >>> plugin = data_transforms.Plugin("pluginlib.so", "PluginDecode")
+        >>> plugin = transforms.Plugin("pluginlib.so", "PluginDecode")
         >>> image_folder_dataset = image_folder_dataset.map(operations=plugin)
     """
 
@@ -662,17 +644,14 @@ class RandomApply(CompoundOperation):
         ``CPU``
 
     Examples:
-        >>> rand_apply = data_transforms.RandomApply([vision.RandomCrop(512)])
-        >>> image_folder_dataset = image_folder_dataset.map(operations=rand_apply)
-        >>>
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>> transforms_list = [vision.RandomHorizontalFlip(0.5),
-        ...                    vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262), is_hwc=False),
+        ...                    vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),
         ...                    vision.RandomErasing()]
-        >>> transforms = Compose([vision.Decode(to_pil=True),
-        ...                       data_transforms.RandomApply(transforms_list, prob=0.6),
-        ...                       vision.ToTensor()])
-        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms, input_columns=["image"])
+        >>> composed_transform = Compose([vision.Decode(to_pil=True),
+        ...                               transforms.RandomApply(transforms_list, prob=0.6),
+        ...                               vision.ToTensor()])
+        >>> image_folder_dataset = image_folder_dataset.map(operations=composed_transform, input_columns=["image"])
     """
 
     @check_random_transform_ops
@@ -680,9 +659,9 @@ class RandomApply(CompoundOperation):
         super().__init__(transforms)
         self.prob = prob
 
-    def __call__(self, img):
+    def execute_py(self, img):
         """
-        Call method.
+        Execute method.
 
         Args:
             img (PIL image): Image to be randomly applied a list transformations.
@@ -714,17 +693,14 @@ class RandomChoice(CompoundOperation):
         ``CPU``
 
     Examples:
-        >>> rand_choice = data_transforms.RandomChoice([vision.CenterCrop(50), vision.RandomCrop(512)])
-        >>> image_folder_dataset = image_folder_dataset.map(operations=rand_choice)
-        >>>
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>> transforms_list = [vision.RandomHorizontalFlip(0.5),
-        ...                    vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262), is_hwc=False),
+        ...                    vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),
         ...                    vision.RandomErasing()]
-        >>> transforms = Compose([vision.Decode(to_pil=True),
-        ...                       data_transforms.RandomChoice(transforms_list),
-        ...                       vision.ToTensor()])
-        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms, input_columns=["image"])
+        >>> composed_transform = Compose([vision.Decode(),
+        ...                               transforms.RandomChoice(transforms_list),
+        ...                               vision.ToTensor()])
+        >>> image_folder_dataset = image_folder_dataset.map(operations=composed_transform, input_columns=["image"])
 
     """
 
@@ -732,9 +708,9 @@ class RandomChoice(CompoundOperation):
     def __init__(self, transforms):
         super().__init__(transforms)
 
-    def __call__(self, img):
+    def execute_py(self, img):
         """
-        Call method.
+        Execute method.
 
         Args:
             img (PIL image): Image to be applied transformation.
@@ -752,7 +728,7 @@ class RandomChoice(CompoundOperation):
 
 class RandomOrder(PyTensorOperation):
     """
-    Perform a series of transforms to the input PIL image in a random order.
+    Perform a series of transforms to the input image in a random order.
 
     Args:
         transforms (list): List of the transformations to apply.
@@ -767,24 +743,25 @@ class RandomOrder(PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.transforms.transforms import Compose
+        >>> from mindspore.dataset.transforms import Compose
         >>> transforms_list = [vision.RandomHorizontalFlip(0.5),
-        ...                    vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262), is_hwc=False),
+        ...                    vision.Normalize((0.491, 0.482, 0.447), (0.247, 0.243, 0.262)),
         ...                    vision.RandomErasing()]
-        >>> transforms = Compose([vision.Decode(to_pil=True),
-        ...                       data_transforms.RandomOrder(transforms_list),
-        ...                       vision.ToTensor()])
-        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms, input_columns=["image"])
+        >>> composed_transform = Compose([vision.Decode(to_pil=False),
+        ...                               transforms.RandomOrder(transforms_list),
+        ...                               vision.ToTensor()])
+        >>> image_folder_dataset = image_folder_dataset.map(operations=composed_transform, input_columns=["image"])
     """
 
+    @check_random_transform_ops
     def __init__(self, transforms):
         super().__init__()
         self.transforms = transforms
         self.implementation = Implementation.PY
 
-    def __call__(self, img):
+    def execute_py(self, img):
         """
-        Call method.
+        Execute method.
 
         Args:
             img (PIL image): Image to apply transformations in a random order.
@@ -793,6 +770,36 @@ class RandomOrder(PyTensorOperation):
             img (PIL image), Transformed image.
         """
         return util.random_order(img, self.transforms)
+
+
+class Relational(IntEnum):
+    """
+    Relationship operator.
+
+    Possible enumeration values are: Relational.EQ, Relational.NE, Relational.GT, Relational.GE, Relational.LT,
+    Relational.LE.
+
+    - Relational.EQ: refers to Equality.
+    - Relational.NE: refers not equal, or Inequality.
+    - Relational.GT: refers to Greater than.
+    - Relational.GE: refers to Greater than or equal to.
+    - Relational.LT: refers to Less than.
+    - Relational.LE: refers to Less than or equal to.
+    """
+    EQ = 0
+    NE = 1
+    GT = 2
+    GE = 3
+    LT = 4
+    LE = 5
+
+
+DE_C_RELATIONAL = {Relational.EQ: cde.RelationalOp.EQ,
+                   Relational.NE: cde.RelationalOp.NE,
+                   Relational.GT: cde.RelationalOp.GT,
+                   Relational.GE: cde.RelationalOp.GE,
+                   Relational.LT: cde.RelationalOp.LT,
+                   Relational.LE: cde.RelationalOp.LE}
 
 
 class _SliceOption(cde.SliceOption):
@@ -855,7 +862,7 @@ class Slice(TensorOperation):
         >>> data = [[1, 2, 3]]
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["col"])
         >>> # slice indices 1 and 2 only
-        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=data_transforms.Slice(slice(1,3)))
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms.Slice(slice(1,3)))
         >>> # Data after
         >>> # |   col   |
         >>> # +---------+
@@ -883,11 +890,11 @@ class TypeCast(TensorOperation):
         This operation supports running on Ascend or GPU platforms by Offload.
 
     Args:
-        data_type (mindspore.dtype or numpy.dtype): mindspore.dtype or numpy.dtype (e.g. :class:`numpy.float32`)
-        to be cast to.
+        data_type (Union[mindspore.dtype, numpy.dtype]): mindspore.dtype or numpy.dtype (e.g. :class:`numpy.float32`)
+            to be cast to.
 
     Raises:
-        TypeError: If `data_type` is not of type bool, int, float, string or type :class:`numpy.ndarray`.
+        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.dtype`.
 
     Supported Platforms:
         ``CPU`` ``Ascend`` ``GPU``
@@ -902,10 +909,11 @@ class TypeCast(TensorOperation):
         ...         yield (np.array([i]),)
         >>>
         >>> dataset = ds.GeneratorDataset(generator_1d, column_names='col')
-        >>> type_cast_op = data_transforms.TypeCast(mstype.int32)
+        >>> type_cast_op = transforms.TypeCast(mstype.int32)
         >>> dataset = dataset.map(operations=type_cast_op)
     """
 
+    @check_type_cast
     def __init__(self, data_type):
         super().__init__()
         if isinstance(data_type, typing.Type):
@@ -924,6 +932,7 @@ class Unique(TensorOperation):
     Perform the unique operation on the input tensor, only support transform one column each time.
 
     Return 3 tensor: unique output tensor, index tensor, count tensor.
+
     - Output tensor contains all the unique elements of the input tensor
       in the same order that they occur in the input tensor.
     - Index tensor that contains the index of each element of the input tensor in the unique output tensor.
@@ -946,7 +955,7 @@ class Unique(TensorOperation):
         >>> # +--------------------+
         >>> data = [[[0,1,2], [1,2,3]]]
         >>> dataset = ds.NumpySlicesDataset(data, ["x"])
-        >>> dataset = dataset.map(operations=data_transforms.Unique(),
+        >>> dataset = dataset.map(operations=transforms.Unique(),
         ...                       input_columns=["x"],
         ...                       output_columns=["x", "y", "z"],
         ...                       column_order=["x", "y", "z"])

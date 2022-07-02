@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CLE_PATTERN_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_CLE_PATTERN_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CLE_PATTERN_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CLE_PATTERN_H_
 
 #include <vector>
 #include <unordered_map>
@@ -31,6 +31,7 @@ struct CombinationLayer {
 };
 constexpr size_t kInputsNum2 = 2;
 constexpr size_t kInputsNum3 = 3;
+enum ConvNode { COMMON_CONV, DEPTHWISE_CONV };
 class CLEPattern : public opt::MultiplePatternProcessPass {
  public:
   explicit CLEPattern(const std::string &name = "CLEPattern", bool multigraph = true)
@@ -54,4 +55,4 @@ class CLEPattern : public opt::MultiplePatternProcessPass {
   mutable std::vector<CombinationLayer> combination_layer_;
 };
 }  // namespace mindspore::lite::quant
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CLE_PATTERN_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CLE_PATTERN_H_

@@ -24,13 +24,16 @@
 #include <algorithm>
 #include <type_traits>
 #include <map>
+#include <vector>
 #include "mindapi/base/type_id.h"
 #include "abstract/utils.h"
 #include "abstract/abstract_value.h"
 #include "base/complex_storage.h"
 #include "utils/log_adapter.h"
+#include "mindspore/ccsrc/include/common/utils/convert_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "utils/shape_utils.h"
+#include "utils/ordered_set.h"
 
 namespace mindspore {
 namespace tensor {
@@ -61,6 +64,16 @@ static std::string ShapeToString(const ShapeVector &shape) {
     str.append(std::to_string(shape[i]));
   }
   return str.append("]");
+}
+
+inline static void CopyTensorData(const TensorDataPtr &dest, const TensorDataPtr &src) {
+  auto dest_bytes = dest->nbytes();
+  auto src_bytes = src->nbytes();
+  auto err = common::huge_memcpy(static_cast<uint8_t *>(dest->data()), dest_bytes,
+                                 static_cast<const uint8_t *>(src->const_data()), src_bytes);
+  if (err != EOK) {
+    MS_LOG(EXCEPTION) << "Copy tensor data failed! bytes: " << dest_bytes << "/" << src_bytes << ".";
+  }
 }
 
 template <typename T, typename U>
@@ -383,7 +396,7 @@ template <typename T>
 class TensorDataImpl : public TensorData {
  public:
   explicit TensorDataImpl(const ShapeVector &shape) : ndim_(shape.size()), data_size_(SizeOf(shape)) {}
-  ~TensorDataImpl() = default;
+  ~TensorDataImpl() override = default;
 
   TensorDataImpl(const ShapeVector &shape, void *data, size_t data_len)
       : ndim_(shape.size()), data_size_(SizeOf(shape)), data_(CopyData<T>(shape, data, data_len)) {}
@@ -406,6 +419,10 @@ class TensorDataImpl : public TensorData {
   ssize_t nbytes() const override { return size() * itemsize(); }
 
   ssize_t ndim() const override { return static_cast<ssize_t>(ndim_); }
+
+  bool is_sub_data() const override { return false; }
+
+  bool has_sub_data() const override { return false; }
 
   void *data() override {
     if (data_ == nullptr) {
@@ -451,6 +468,17 @@ class TensorDataImpl : public TensorData {
   std::unique_ptr<T[]> data_;
 };
 
+// Tensor chunk data.
+template <typename T>
+class TensorChunkData : public TensorDataImpl<T> {
+ public:
+  explicit TensorChunkData(size_t size) : TensorDataImpl<T>(ShapeVector{static_cast<int64_t>(size)}) {}
+
+  ~TensorChunkData() override = default;
+
+  bool has_sub_data() const override { return true; }
+};
+
 // TensorSubData is the base class to provide tensor data as a segment from an owner tensor data.
 class TensorSubData : public TensorData {
  public:
@@ -464,6 +492,10 @@ class TensorSubData : public TensorData {
   ssize_t nbytes() const override { return size() * itemsize(); }
 
   ssize_t ndim() const override { return static_cast<ssize_t>(ndim_); }
+
+  bool is_sub_data() const override { return true; }
+
+  bool has_sub_data() const override { return false; }
 
   void *data() override {
     // Set data initialized if data() is called.
@@ -555,6 +587,49 @@ TensorDataPtr MakeTensorData(TypeId data_type, const ShapeVector &shape, const A
   MS_LOG(EXCEPTION) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
 }
 
+template <typename... Args>
+TensorDataPtr MakeChunkData(TypeId data_type, size_t size) {
+  switch (data_type) {
+    case kNumberTypeBool:
+      return std::make_shared<TensorChunkData<bool>>(size);
+    case kNumberTypeUInt8:
+      return std::make_shared<TensorChunkData<uint8_t>>(size);
+    case kNumberTypeInt8:
+      return std::make_shared<TensorChunkData<int8_t>>(size);
+    case kNumberTypeInt16:
+      return std::make_shared<TensorChunkData<int16_t>>(size);
+    case kNumberTypeInt32:
+      return std::make_shared<TensorChunkData<int32_t>>(size);
+    case kNumberTypeInt64:
+      return std::make_shared<TensorChunkData<int64_t>>(size);
+    case kNumberTypeUInt16:
+      return std::make_shared<TensorChunkData<uint16_t>>(size);
+    case kNumberTypeUInt32:
+      return std::make_shared<TensorChunkData<uint32_t>>(size);
+    case kNumberTypeUInt64:
+      return std::make_shared<TensorChunkData<uint64_t>>(size);
+    case kNumberTypeFloat16:
+      return std::make_shared<TensorChunkData<float16>>(size);
+    case kNumberTypeFloat:
+      return std::make_shared<TensorChunkData<float>>(size);
+    case kNumberTypeFloat32:
+      return std::make_shared<TensorChunkData<float>>(size);
+    case kNumberTypeFloat64:
+      return std::make_shared<TensorChunkData<double>>(size);
+    case kNumberTypeComplex64:
+      return std::make_shared<TensorChunkData<ComplexStorage<float>>>(size);
+    case kNumberTypeComplex128:
+      return std::make_shared<TensorChunkData<ComplexStorage<double>>>(size);
+    case kObjectTypeString:
+      return std::make_shared<TensorChunkData<uint8_t>>(size);
+    case kObjectTypeTensorType:
+      return std::make_shared<TensorChunkData<int>>(size);
+    default:
+      break;
+  }
+  MS_LOG(EXCEPTION) << "Cannot construct chunk data because of unsupported data type: " << data_type << ".";
+}
+
 template <typename T>
 TensorDataPtr MakeSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
   const size_t data_bytes = data->nbytes();
@@ -564,11 +639,7 @@ TensorDataPtr MakeSubData(const TensorPtr &owner, size_t offset, const TensorDat
   auto sub_data = std::make_shared<TensorSubDataImpl<T>>(owner, offset, data->size(), data->ndim());
   // If tensor data is initialized, copy it.
   if (data->const_data() != nullptr) {
-    auto err = common::huge_memcpy(static_cast<uint8_t *>(sub_data->data()), data_bytes,
-                                   static_cast<const uint8_t *>(data->const_data()), data_bytes);
-    if (err != EOK) {
-      MS_LOG(EXCEPTION) << "Copy data failed! size: " << data_bytes << ".";
-    }
+    CopyTensorData(sub_data, data);
   }
   return sub_data;
 }
@@ -627,29 +698,33 @@ Tensor::Tensor(const Tensor &tensor)
       device_sync_(tensor.device_sync_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
+      base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
-      lazy_callback_(tensor.lazy_callback_) {}
+      lazy_callback_(tensor.lazy_callback_),
+      user_data_(tensor.user_data_) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
     : MetaTensor(data_type, tensor.shape_),
       init_flag_(tensor.init_flag_),
       is_forward_output_(tensor.is_forward_output_),
       data_(MakeTensorData(data_type, tensor.shape_, tensor.data_->data(), tensor.data_type_)),
-      id_(tensor.id_),
+      id_(tensor.data_type_ != data_type ? MakeId() : tensor.id_),
       event_(tensor.event_),
       need_wait_(tensor.need_wait_),
       sync_status_(tensor.sync_status_),
       device_sync_(tensor.device_sync_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
+      base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
-      lazy_callback_(tensor.lazy_callback_) {}
+      lazy_callback_(tensor.lazy_callback_),
+      user_data_(tensor.user_data_) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
@@ -693,6 +768,9 @@ Tensor::Tensor(bool input, const TypePtr &data_type)
       data_(MakeTensorData(data_type_, {}, input)),
       id_(MakeId()) {}
 
+Tensor::Tensor(TypeId data_type, size_t data_size)
+    : Tensor(data_type, ShapeVector{static_cast<int64_t>(data_size)}, MakeChunkData(data_type, data_size)) {}
+
 bool Tensor::operator==(const Tensor &tensor) const {
   return (&tensor == this || (MetaTensor::operator==(tensor) && data_ == tensor.data_));
 }
@@ -713,7 +791,7 @@ void Tensor::ExecuteLazyTask() const {
   }
 }
 
-// assign value to this tensor
+// Assign value to this tensor.
 Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
     lazy_callback_ = tensor.lazy_callback_;
@@ -722,7 +800,13 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     device_sync_ = tensor.device_sync_;
     need_release_device_mem_ = tensor.need_release_device_mem_;
     is_forward_output_ = tensor.is_forward_output_;
-    data_ = tensor.data_;
+    if (data_->is_sub_data()) {
+      // If tensor data is sub data, we should keep data
+      // memory address unchange and copy data to it.
+      CopyTensorData(data_, tensor.data_);
+    } else {
+      data_ = tensor.data_;
+    }
     id_ = tensor.id_;
     event_ = tensor.event_;
     need_wait_ = tensor.need_wait_;
@@ -750,7 +834,7 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
   if (is_parameter_) {
     auto param_name = param_info_->name();
     auto ref_key = std::make_shared<RefKey>(param_name);
-    abs_tensor = std::make_shared<abstract::AbstractRef>(abs_tensor, ref_key);
+    abs_tensor = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
   } else {
     abs_tensor->set_value(shared_from_base<Tensor>());
   }
@@ -805,6 +889,11 @@ void Tensor::data_sync(bool need_wait) const {
   if (device_sync_ == nullptr) {
     return;
   }
+
+  if (data_->is_sub_data()) {
+    return;
+  }
+
   std::vector<size_t> shape_tmp;
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), IntToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
@@ -823,6 +912,13 @@ TypeId Tensor::set_data_type(TypeId data_type) {
   return data_type;
 }
 
+size_t Tensor::set_shape(const ShapeVector &shape) {
+  if (DataSize() != SizeOf(shape)) {
+    data_ = MakeTensorData(data_type_, shape);
+  }
+  return MetaTensor::set_shape(shape);
+}
+
 std::pair<void *, size_t> Tensor::GetChunkOffset() const {
   // Get sub-data.
   auto sub_data = std::dynamic_pointer_cast<TensorSubData>(data_ptr());
@@ -835,11 +931,11 @@ std::pair<void *, size_t> Tensor::GetChunkOffset() const {
   return {owner_tensor->data_c(), sub_data->data_offset()};
 }
 
-// A helper data structure for flatten tensors.
+// TensorChunk holds info for a chunk.
 struct TensorChunk {
-  size_t size{0};    // total num of elements.
-  size_t offset{0};  // current offset in bytes in tensor data.
-  TensorPtr tensor;  // the chunk tensor.
+  size_t size{0};                  // chunk size in the number of elements.
+  size_t bytes{0};                 // chunk size in bytes.
+  std::vector<TensorPtr> tensors;  // tensors belong to this chunk.
 };
 
 static TypeId normalize_type(TypeId type_id) {
@@ -850,38 +946,53 @@ static TypeId normalize_type(TypeId type_id) {
   return type_id;
 }
 
-TensorPtrList Tensor::FlattenTensors(const TensorPtrList &tensors) {
+static std::map<TypeId, std::vector<TensorChunk>> GroupingTensors(const TensorPtrList &tensors, size_t fusion_size) {
   // Use std::map to keep order by type id.
-  std::map<TypeId, TensorChunk> chunks;
-  // Calculate chunk sizes.
+  std::map<TypeId, std::vector<TensorChunk>> group_info;
   for (auto &tensor : tensors) {
     MS_EXCEPTION_IF_NULL(tensor);
-    auto &chunk = chunks[normalize_type(tensor->data_type())];
-    chunk.size += tensor->DataSize();
-  }
-  // Create chunk tensors and copy data to them.
-  for (auto &tensor : tensors) {
-    auto chunk_dtype = normalize_type(tensor->data_type());
-    auto &chunk = chunks[chunk_dtype];
-    // Initialize chunk tensor if required.
-    if (chunk.tensor == nullptr) {
-      // Chunk tensor is always 1 rank.
-      ShapeVector shape{static_cast<int64_t>(chunk.size)};
-      // Create a lazy initialized tensor, the tensor data will be
-      // allocated when we begin to copy small tensors data into it.
-      chunk.tensor = std::make_shared<Tensor>(chunk_dtype, shape);
+    auto tensor_bytes = static_cast<size_t>(tensor->data().nbytes());
+    if ((fusion_size != 0) && (tensor_bytes > fusion_size)) {
+      MS_LOG(EXCEPTION) << "Fusion size " << fusion_size << " is too small for a tensor size " << tensor_bytes << ".";
     }
-    // Copy and create sub-data.
-    auto sub_data = MakeTensorSubData(chunk.tensor, chunk.offset, tensor->data_ptr());
-    chunk.offset += sub_data->nbytes();
-    // Reset tensor data.
-    tensor->data_ = sub_data;
+    auto &chunks = group_info[normalize_type(tensor->data_type())];
+    if (chunks.empty()) {
+      (void)chunks.emplace_back();
+    }
+    if ((fusion_size != 0) && (chunks.back().bytes + tensor_bytes > fusion_size)) {
+      (void)chunks.emplace_back();
+    }
+    auto &chunk = chunks.back();
+    chunk.size += tensor->DataSize();
+    chunk.bytes += tensor_bytes;
+    chunk.tensors.emplace_back(tensor);
   }
-  // Generate result list.
+  return group_info;
+}
+
+TensorPtrList Tensor::FlattenTensors(const TensorPtrList &tensors, size_t fusion_size) {
+  // Result tensor list.
   TensorPtrList result_list;
-  result_list.reserve(chunks.size());
-  (void)std::transform(chunks.begin(), chunks.end(), std::back_inserter(result_list),
-                       [](const auto &chunk) { return chunk.second.tensor; });
+  // Grouping tensors by data type and fusion size.
+  auto group_info = GroupingTensors(tensors, fusion_size);
+  // Create chunk tensors and copy data to them.
+  for (auto &type_group : group_info) {
+    auto chunk_dtype = normalize_type(type_group.first);
+    for (auto &chunk : type_group.second) {
+      // Create chunk thensor as a lazy initialized tensor, the tensor data
+      // will be allocated when we begin to copy small tensors data into it.
+      auto chunk_tensor = std::make_shared<Tensor>(chunk_dtype, chunk.size);
+      // Reset and copy tensors data.
+      size_t offset = 0;
+      for (auto &tensor : chunk.tensors) {
+        auto sub_data = MakeTensorSubData(chunk_tensor, offset, tensor->data_ptr());
+        offset += sub_data->nbytes();
+        tensor->data_ = sub_data;
+      }
+      // Save chunk tensor to result list.
+      (void)result_list.emplace_back(std::move(chunk_tensor));
+    }
+  }
   return result_list;
 }
 
@@ -896,7 +1007,7 @@ bool Tensor::IsFlattened(const TensorPtrList &tensors) {
 
 TensorPtrList Tensor::GetFlattenedTensors(const TensorPtrList &tensors) {
   // Use std::map to keep order by type id.
-  std::map<TypeId, TensorPtr> chunk_tensors;
+  std::map<TypeId, OrderedSet<TensorPtr>> chunk_map;
   for (auto &tensor : tensors) {
     // Get sub-data.
     auto sub_data = std::dynamic_pointer_cast<TensorSubData>(tensor->data_ptr());
@@ -907,23 +1018,36 @@ TensorPtrList Tensor::GetFlattenedTensors(const TensorPtrList &tensors) {
     // Get owner tensor from sub-data.
     auto owner_tensor = sub_data->GetOwner();
     MS_EXCEPTION_IF_NULL(owner_tensor);
-    // Find chunk tensor by its data type.
+    // Add as chunk tensor by its data type.
     auto chunk_dtype = normalize_type(tensor->data_type());
-    auto &chunk_tensor = chunk_tensors[chunk_dtype];
-    if (chunk_tensor == nullptr) {
-      chunk_tensor = owner_tensor;
-    } else if (chunk_tensor != owner_tensor) {
-      // There should be only one chunk tensor for same data type.
-      MS_LOG(WARNING) << "Tensors are not flattened together.";
-      return {};
-    }
+    chunk_map[chunk_dtype].add(owner_tensor);
   }
   // Generate result tensor list.
   TensorPtrList result_tensors;
-  result_tensors.reserve(chunk_tensors.size());
-  (void)std::transform(chunk_tensors.begin(), chunk_tensors.end(), std::back_inserter(result_tensors),
-                       [](const auto &chunk) { return chunk.second; });
+  for (auto &entry : chunk_map) {
+    auto &chunk_tensors = entry.second;
+    result_tensors.insert(result_tensors.end(), chunk_tensors.begin(), chunk_tensors.end());
+  }
   return result_tensors;
+}
+
+size_t Tensor::GetFusionSize(const TensorPtrList &flat_tensors) {
+  size_t fusion_size = 0;
+  std::map<TypeId, size_t> type_groups;
+  for (auto &tensor : flat_tensors) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto tensor_bytes = static_cast<size_t>(tensor->data().nbytes());
+    if (tensor_bytes > fusion_size) {
+      fusion_size = tensor_bytes;
+    }
+    ++type_groups[tensor->data_type()];
+  }
+  const bool only_one_chunk_for_each_type =
+    std::all_of(type_groups.begin(), type_groups.end(), [](auto const &e) { return e.second == 1; });
+  if (only_one_chunk_for_each_type) {
+    return 0;
+  }
+  return fusion_size;
 }
 
 CSRTensor::CSRTensor(const TensorPtr indptr, const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
@@ -946,19 +1070,18 @@ abstract::AbstractBasePtr CSRTensor::ToAbstract() {
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
-  auto abs_csr_tensor = std::make_shared<abstract::AbstractCSRTensor>(dtype, shape_);
 
-  abs_csr_tensor->set_indptr(indptr_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-  abs_csr_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-  abs_csr_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-
+  auto indptr = indptr_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  auto indices = indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  auto values = values_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
   std::vector<abstract::AbstractBasePtr> abstract_shape;
   (void)std::transform(
     shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
     [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
-  abs_csr_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
+  auto shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  AbstractBasePtrList element_list{indptr, indices, values, shape};
 
-  return abs_csr_tensor;
+  return std::make_shared<abstract::AbstractCSRTensor>(element_list);
 }
 
 const size_t CSRTensor::GetSizeAt(size_t index) const {
@@ -978,6 +1101,41 @@ const size_t CSRTensor::GetSizeAt(size_t index) const {
   return kTypeUnknown;
 }
 
+TensorPtr CSRTensor::GetTensorAt(size_t index) const {
+  if (index == kIndptrIdx) {
+    MS_EXCEPTION_IF_NULL(indptr_);
+    return indptr_;
+  } else if (index == kIndicesIdx) {
+    MS_EXCEPTION_IF_NULL(indices_);
+    return indices_;
+  } else if (index == kValuesIdx) {
+    MS_EXCEPTION_IF_NULL(values_);
+    return values_;
+  } else if (index >= kShapeIdx && index < kShapeIdx + shape().size()) {
+    auto scalar = MakeValue(shape_[index - kShapeIdx])->cast<ScalarPtr>();
+    MS_EXCEPTION_IF_NULL(scalar);
+    return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), scalar->type());
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for CSRTensor: " << ToString();
+  return nullptr;
+}
+
+TensorPtr COOTensor::GetTensorAt(size_t index) const {
+  if (index == kIndicesIdx) {
+    MS_EXCEPTION_IF_NULL(indices_);
+    return indices_;
+  } else if (index == kValuesIdx) {
+    MS_EXCEPTION_IF_NULL(values_);
+    return values_;
+  } else if (index >= kShapeIdx && index < kShapeIdx + shape().size()) {
+    auto scalar = MakeValue(shape_[index - kShapeIdx])->cast<ScalarPtr>();
+    MS_EXCEPTION_IF_NULL(scalar);
+    return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), scalar->type());
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for COOTensor: " << ToString();
+  return nullptr;
+}
+
 std::string COOTensor::ToString() const {
   std::ostringstream buf;
   MS_EXCEPTION_IF_NULL(indices_);
@@ -993,18 +1151,16 @@ abstract::AbstractBasePtr COOTensor::ToAbstract() {
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
-  auto abs_sparse_tensor = std::make_shared<abstract::AbstractCOOTensor>(dtype, shape_);
-
-  abs_sparse_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-  abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
-
+  auto indices = indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  auto values = values_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
   std::vector<abstract::AbstractBasePtr> abstract_shape;
   (void)std::transform(
     shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
     [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
-  abs_sparse_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
+  auto shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  AbstractBasePtrList element_list{indices, values, shape};
 
-  return abs_sparse_tensor;
+  return std::make_shared<abstract::AbstractCOOTensor>(element_list);
 }
 
 std::string RowTensor::ToString() const {

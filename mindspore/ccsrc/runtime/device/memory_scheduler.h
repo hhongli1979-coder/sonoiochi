@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,24 +20,13 @@
 #include <map>
 #include <set>
 #include <memory>
+#include <queue>
 #include <utility>
 #include "runtime/device/memory_offload_strategy.h"
+#include "runtime/device/auto_mem_offload.h"
 
 namespace mindspore {
 namespace device {
-class MemHandler {
- public:
-  MemHandler() = default;
-  virtual ~MemHandler() = default;
-  virtual size_t GetAvailableMemSize() = 0;
-  virtual void *MallocDevice(size_t mem_size) = 0;
-  virtual void FreeDevice(void *ptr) = 0;
-  virtual void *MallocHost(size_t mem_size) = 0;
-  virtual void FreeHost(void *ptr) = 0;
-  virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) = 0;
-  virtual void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) = 0;
-};
-
 class MemScheduler {
  public:
   MemScheduler() = default;
@@ -51,19 +40,18 @@ class MemScheduler {
 
   void Update();
 
-  void SetMemHandler(const std::shared_ptr<MemHandler> &handler) { mem_handler_ = handler; }
+  void SetMemHandler(const std::shared_ptr<MemHandler> &handler) {
+    mem_handler_ = handler;
+    auto_mem_offload_ = std::make_shared<AutoMemoryOffload>(handler);
+  }
 
   void Init(const void *key, void *host_ptr, size_t mem_size, MemPriority priority = kMemPriorityLow);
 
   void *GetOrMalloc(const void *key, size_t mem_size, MemPriority priority = kMemPriorityLow);
 
-  bool HasDeviceMem(const void *key) const { return mem_result_.find(key) != mem_result_.end(); }
+  bool HasDeviceMem(const void *key) const { return auto_mem_offload_->Get(key) != nullptr; }
 
-  void UpdateHighPriorityMem(const void *key) {
-    if (need_record_event_) {
-      (void)high_priority_updated_step_[key].emplace_back(current_step_);
-    }
-  }
+  void UpdateHighPriorityMem(const void *key) { auto_mem_offload_->UpdateHighPriorityMem(key); }
 
   void SetTotalStep(size_t step) {
     total_step_ = step;
@@ -78,15 +66,17 @@ class MemScheduler {
 
   bool Optimize();
 
-  void Clear();
-
-  void ClearAllocatedMem();
+  void Clear() { auto_mem_offload_->Clear(); }
 
   void SetOffload(const void *key) { (void)manual_offload_keys_.insert(key); }
 
   void AddMemNeedInit(const void *key) { (void)high_priority_mem_need_init_.insert(key); }
 
   void ClearMemNeedInit() { high_priority_mem_need_init_.clear(); }
+
+  void AddContinuousMemInfo(bool is_input, size_t compute_index, size_t total_size,
+                            const std::vector<size_t> &align_size_list,
+                            const std::vector<const void *> &address_key_list);
 
  private:
   void Record(const void *key, const MemEventType &event_type, size_t mem_size = 0);
@@ -97,41 +87,40 @@ class MemScheduler {
 
   void AdjustFirstEventIndex();
 
-  void *MallocDevice(size_t mem_size, void *stream);
+  bool PreComputeMock(const MemEventPtr &event);
 
-  void SwapOutAndFreeDevice(const void *key, void *device_ptr, size_t mem_size, void *stream);
+  bool PreComputeInit(const MemEventPtr &event, void *stream);
 
-  size_t GetMemSize(const void *key);
+  bool PreComputeMalloc(const MemEventPtr &event, void *stream);
 
-  void *GetOrMallocHostPtr(const void *key, size_t mem_size);
+  bool PreComputeSwapIn(const MemEventPtr &event, void *stream);
 
-  void GetHostPtr(const void *key, void **host_ptr, bool *from_init);
+  bool PreComputeGet(const MemEventPtr &event, void *stream);
 
-  bool PreComputeInit(const std::shared_ptr<MemEvent> &event, void *stream);
+  const HashSet<const void *> &GetNoReuseKeys() const { return step_keys_[current_step_]; }
 
-  bool PreComputeMalloc(const std::shared_ptr<MemEvent> &event, void *stream);
+  void *Malloc(const MemEventPtr &event, void *stream);
 
-  bool PreComputeSwapIn(const std::shared_ptr<MemEvent> &event, void *stream);
-
-  bool PreComputeGet(const std::shared_ptr<MemEvent> &event, void *stream);
-
-  std::map<const void *, MemPriority> mem_priority_;
-  std::map<const void *, std::vector<std::shared_ptr<MemEvent>>> mem_events_;
-  std::set<const void *> manual_offload_keys_;
-  std::vector<std::set<const void *>> step_keys_;
-  std::map<const void *, void *> mem_result_;
-  std::map<const void *, void *> init_host_ptr_;
-  std::map<const void *, void *> swap_host_ptr_;
-  std::map<const void *, std::vector<size_t>> high_priority_updated_step_;
-  std::set<const void *> high_priority_mem_need_init_;
-  size_t total_step_{0};
-  size_t current_step_{0};
+  // Scheduler status
   bool need_record_event_{true};
   bool optimized_{false};
-  double compute_start_time_{0};
-  std::vector<double> compute_time_;
-  bool record_compute_time_{false};
   bool updated_{false};
+  bool record_compute_time_{false};
+  size_t total_step_{0};
+  size_t current_step_{0};
+  // Memory status
+  std::map<const void *, MemEventPtrList> mem_events_;
+  std::map<const void *, MemPriority> mem_priority_;
+  std::vector<HashSet<const void *>> step_keys_;
+  std::set<const void *> high_priority_mem_need_init_;
+  std::shared_ptr<ContinuousMemInfoHelper> continuous_mem_info_helper_{std::make_shared<ContinuousMemInfoHelper>()};
+  std::set<std::shared_ptr<ContinuousMemInfo>> cur_step_allocated_continuous_mem_;
+  std::set<const void *> manual_offload_keys_;
+  // Compute time
+  std::vector<double> compute_time_;
+  double compute_start_time_{0};
+
+  std::shared_ptr<AutoMemoryOffload> auto_mem_offload_;
   std::shared_ptr<MemHandler> mem_handler_{nullptr};
   std::shared_ptr<MemOffloadStrategy> strategy_{nullptr};
 };

@@ -22,8 +22,8 @@ from mindspore.common.tensor import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.train.serialization import export, load
 
-ZERO = Tensor([0], mstype.int32)
-ONE = Tensor([1], mstype.int32)
+ZERO = Tensor([0], mstype.float32)
+ONE = Tensor([1], mstype.float32)
 
 
 class RecrusiveNet(nn.Cell):
@@ -44,7 +44,7 @@ class RecrusiveNet(nn.Cell):
         return f(x, z)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training

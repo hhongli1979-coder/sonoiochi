@@ -92,7 +92,10 @@ static bool ResizeBilinear3C(const unsigned char *src, int src_width, int src_he
   if (dst_height >= (INT_MAX / 3 / dst_width)) {
     return false;
   }
-  int *data_buf = new int[2 * sizeof(int) * (2 * dst_width + dst_height)];
+  int *data_buf = new (std::nothrow) int[2 * sizeof(int) * (2 * dst_width + dst_height)];
+  if (data_buf == nullptr) {
+    return false;
+  }
 
   int *x_offset = data_buf;
   int *y_offset = data_buf + dst_width + dst_width;
@@ -185,7 +188,10 @@ static bool ResizeBilinear1C(const unsigned char *src, int src_width, int src_he
     return false;
   }
 
-  int *data_buf = new int[2 * sizeof(int) * (2 * dst_width + dst_height)];
+  int *data_buf = new (std::nothrow) int[2 * sizeof(int) * (2 * dst_width + dst_height)];
+  if (data_buf == nullptr) {
+    return false;
+  }
 
   int *x_offset = data_buf;
   int *y_offset = data_buf + dst_width + dst_width;
@@ -400,7 +406,7 @@ bool ResizeBilinear(const LiteMat &src, LiteMat &dst, int dst_w, int dst_h) {
     return false;
   }
   if (dst.IsEmpty()) {
-    (void)dst.Init(dst_w, dst_h, src.channel_, LDataType::UINT8);
+    dst.Init(dst_w, dst_h, src.channel_, LDataType::UINT8);
     if (dst.IsEmpty()) {
       return false;
     }
@@ -611,7 +617,7 @@ bool ConvertTo(const LiteMat &src, LiteMat &dst, double scale) {
     return false;
   }
 
-  const uint8_t *src_ptr = (const uint8_t *)src;
+  const uint8_t *src_ptr = reinterpret_cast<const uint8_t *>(src.data_ptr_);
   float *dst_ptr = reinterpret_cast<float *>(dst.data_ptr_);
   int64_t total_size = src.height_ * src.width_ * src.channel_;
   int64_t x = 0;

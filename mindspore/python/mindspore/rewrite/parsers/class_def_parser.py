@@ -168,8 +168,10 @@ class ClassDefParser(Parser):
             if isinstance(body, ast.If):
                 ClassDefParser._remove_empty_ast_in_init_func(body.body)
                 ClassDefParser._remove_empty_ast_in_init_func(body.orelse)
-                if not body.body or not body.orelse:
+                if not body.body and not body.orelse:
                     body_index_to_be_deleted.append(body_index)
+                if not body.body and body.orelse:
+                    body.body.append(ast.Pass())
                 continue
             if isinstance(body, ast.For):
                 ClassDefParser._remove_empty_ast_in_init_func(body.body)

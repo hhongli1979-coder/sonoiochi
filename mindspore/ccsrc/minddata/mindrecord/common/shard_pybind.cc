@@ -16,7 +16,9 @@
 
 #include <string>
 #include <vector>
+
 #include "utils/ms_utils.h"
+#include "minddata/mindrecord/include/common/log_adapter.h"
 #include "minddata/mindrecord/include/common/shard_utils.h"
 #include "minddata/mindrecord/include/shard_error.h"
 #include "minddata/mindrecord/include/shard_index_generator.h"
@@ -26,13 +28,8 @@
 #include "nlohmann/json.hpp"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
-#include "utils/log_adapter.h"
 
 namespace py = pybind11;
-
-using mindspore::LogStream;
-using mindspore::ExceptionType::NoExceptionType;
-using mindspore::MsLogLevel::ERROR;
 
 namespace mindspore {
 namespace mindrecord {

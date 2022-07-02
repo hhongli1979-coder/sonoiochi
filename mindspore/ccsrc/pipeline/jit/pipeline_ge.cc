@@ -17,6 +17,7 @@
 #include "pipeline/jit/pipeline_ge.h"
 
 #include <sstream>
+#include <fstream>
 #include <map>
 #include <cstdlib>
 #include <algorithm>
@@ -24,14 +25,14 @@
 #include "utils/hash_map.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "ir/tensor.h"
-#include "include/transform/graph_ir/convert.h"
-#include "include/transform/graph_ir/df_graph_manager.h"
-#include "include/transform/graph_ir/graph_builder.h"
-#include "include/transform/graph_ir/graph_runner.h"
+#include "include/transform/graph_ir/utils.h"
+#include "graph/model.h"
 #include "include/common/debug/draw.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/python_adapter.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -42,19 +43,16 @@ using mindspore::abstract::AbstractScalar;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
-using mindspore::transform::DfGraphConvertor;
-using mindspore::transform::DfGraphManager;
 using mindspore::transform::GeTensorPtr;
 using mindspore::transform::MeTensorPtr;
 using mindspore::transform::Status;
-using mindspore::transform::TransformUtil;
 
 void DoExecNonInputGraph(const std::string &phase) {
   std::vector<GeTensorPtr> ge_tensors;
   std::vector<GeTensorPtr> ge_outputs;
   transform::RunOptions run_options;
   run_options.name = phase;
-  auto graph_runner = DfGraphManager::GetInstance().GetGraphRunner();
+  auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(ERROR) << "Can not found GraphRunner";
     return;
@@ -63,7 +61,7 @@ void DoExecNonInputGraph(const std::string &phase) {
   {
     // Release GIL before calling into (potentially long-running) C++ code
     py::gil_scoped_release release;
-    Status ret = graph_runner->RunGraph(run_options, ge_tensors, &ge_outputs);
+    Status ret = transform::RunGraph(graph_runner, run_options, ge_tensors, &ge_outputs);
     if (ret != Status::SUCCESS) {
       MS_LOG(ERROR) << "Exec graph:" << run_options.name << " failed";
       return;
@@ -71,12 +69,8 @@ void DoExecNonInputGraph(const std::string &phase) {
   }
 }
 
-void SetGeOption(const std::map<std::string, std::string> &options) {
-  ConfigManager::GetInstance().set_ge_initialize_options(options);
-}
-
 Status CreateSessionAndGraphRunner(bool is_training = true) {
-  std::shared_ptr<ge::Session> sess = DfGraphManager::GetInstance().GetGeSession();
+  std::shared_ptr<ge::Session> sess = transform::GetGeSession();
   if (sess == nullptr) {
     transform::SessionOptions options;
     if (is_training) {
@@ -89,24 +83,35 @@ Status CreateSessionAndGraphRunner(bool is_training = true) {
     }
 
     options["ge.enablePrintOpPass"] = "0";
-    sess = transform::GraphRunner::NewSession(options);
-    DfGraphManager::GetInstance().SetGeSession(sess);
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    auto auto_tune_mode = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
+    if (!auto_tune_mode.empty() && auto_tune_mode != "NO_TUNE") {
+      options["ge.autoTuneMode"] = auto_tune_mode;
+      MS_LOG(INFO) << "ge.autoTuneMode has set to " << auto_tune_mode;
+    }
+    sess = transform::NewSession(options);
+    transform::SetGeSession(sess);
   }
 
   transform::GraphRunnerOptions options;
   options.sess_ptr = sess;
-  auto graph_runner = std::make_shared<transform::GraphRunner>(options);
-  DfGraphManager::GetInstance().SetGraphRunner(graph_runner);
+  auto graph_runner = transform::NewGraphRunner(options);
+  transform::SetGraphRunner(graph_runner);
   return Status::SUCCESS;
 }
 
 bool InitExecDatasetGe(const std::string &queue_name, int64_t size, int64_t batch_size,
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, const std::string &phase) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  device_context->Initialize();
   std::vector<int64_t> ge_types;
-  (void)std::transform(types.begin(), types.end(), std::back_inserter(ge_types), [](const TypePtr &i) -> int64_t {
-    return transform::TransformUtil::ConvertDataType(i->type_id());
-  });
+  (void)std::transform(types.begin(), types.end(), std::back_inserter(ge_types),
+                       [](const TypePtr &i) -> int64_t { return transform::ConvertDataType(i->type_id()); });
 
   ConfigManager::GetInstance().set_dataset_mode(DatasetMode::DS_SINK_MODE);
   ConfigManager::GetInstance().set_iter_num(queue_name, size);
@@ -115,7 +120,7 @@ bool InitExecDatasetGe(const std::string &queue_name, int64_t size, int64_t batc
   DatasetGraphParam param(queue_name, size, batch_size, ge_types, shapes, input_indexes);
   ConfigManager::GetInstance().set_dataset_param(param);
 
-  if (transform::BuildDatasetGraph(param, phase) != transform::SUCCESS) {
+  if (transform::CompileDatasetGraph(param, phase) != transform::SUCCESS) {
     MS_LOG(ERROR) << "Build dateset graph failed.";
     return false;
   }
@@ -174,20 +179,19 @@ void ConvertObjectToTensors(const py::dict &dict, TensorOrderMap *const tensors)
 bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::dict &init_params,
                 const std::string &phase, const py::object &broadcast_params) {
   FuncGraphPtr anf_graph = info.at(phase)->func_graph;
-  DfGraphConvertor converter(anf_graph);
+  auto converter = transform::NewConverter(anf_graph);
 
   size_t pos = phase.find('.');
   std::string net_id = ((pos == std::string::npos || pos == phase.size() - 1) ? phase : phase.substr(pos + 1));
   std::string phase_prefix = phase.substr(0, pos);
   if (phase_prefix == "export") {
     MS_LOG(INFO) << "Set DfGraphConvertor training : false";
-    converter.set_training(false);
+    transform::SetTraining(converter, false);
   }
 
   TensorOrderMap init_tensors{};
   ConvertObjectToTensors(init_params, &init_tensors);
-  (void)converter.ConvertAllNode().InitParam(init_tensors).BuildGraph();
-
+  transform::BuildGraph(converter, init_tensors);
   if (!broadcast_params.is_none()) {
     if (!py::isinstance<py::dict>(broadcast_params)) {
       MS_LOG(ERROR) << "Invalid broadcast params, it must be py::dict type";
@@ -195,41 +199,45 @@ bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::di
     }
     py::dict broadcast = broadcast_params.cast<py::dict>();
     if (broadcast.empty()) {
-      (void)converter.GenerateBroadcastGraph(init_tensors);
+      transform::GenerateBroadcastGraph(converter, init_tensors);
     } else {
       TensorOrderMap broadcast_tensors{};
       ConvertObjectToTensors(broadcast, &broadcast_tensors);
-      (void)converter.GenerateBroadcastGraph(broadcast_tensors);
+      transform::GenerateBroadcastGraph(converter, broadcast_tensors);
     }
     MS_LOG(INFO) << "Generate broadcast graph with params and broadcast_empty is " << broadcast.empty();
   }
-
-  (void)converter.GenerateCheckpointGraph();
-  if (converter.ErrCode() != 0) {
-    DfGraphManager::GetInstance().ClearGraph();
-    MS_LOG(ERROR) << "Convert df graph failed, err:" << converter.ErrCode();
+  transform::GenerateCheckpointGraph(converter);
+  auto err_code = transform::ErrCode(converter);
+  if (err_code != 0) {
+    transform::ClearGraph();
+    MS_LOG(ERROR) << "Convert df graph failed, err:" << err_code;
     return false;
   }
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
-    converter.DrawComputeGraph(GetSaveGraphsPathName("ge_graph.dot"));                      // for debug
-    converter.DrawInitGraph(GetSaveGraphsPathName("init_graph.dot"));                       // for debug
-    converter.DrawSaveCheckpointGraph(GetSaveGraphsPathName("save_checkpoint_graph.dot"));  // for debug
+    // for debug
+    transform::DrawComputeGraph(converter, GetSaveGraphsPathName("ge_graph.dot"));
+    // for debug
+    transform::DrawInitGraph(converter, GetSaveGraphsPathName("init_graph.dot"));
+    // for debug
+    transform::DrawSaveCheckpointGraph(converter, GetSaveGraphsPathName("save_checkpoint_graph.dot"));
   }
 #endif
   std::string init_graph = "init_subgraph." + net_id;
   std::string checkpoint_name = "save." + net_id;
   if (phase.find("train") != std::string::npos) {
-    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph(), {{"ge.exec.variable_acc", "1"}});
+    (void)transform::AddGraph(phase, transform::GetComputeGraph(converter), {}, {{"ge.exec.variable_acc", "1"}});
   } else {
-    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph());
+    (void)transform::AddGraph(phase, transform::GetComputeGraph(converter));
   }
-  (void)DfGraphManager::GetInstance().AddGraph(init_graph, converter.GetInitGraph());
-  (void)DfGraphManager::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, converter.GetBroadcastGraph());
 
-  Status ret = DfGraphManager::GetInstance().AddGraph(checkpoint_name, converter.GetSaveCheckpointGraph());
+  (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
+  (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
+
+  Status ret = transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter));
   if (ret == Status::SUCCESS) {
-    DfGraphManager::GetInstance().SetAnfGraph(checkpoint_name, anf_graph);
+    transform::SetAnfGraph(checkpoint_name, anf_graph);
   }
 
   return true;
@@ -273,55 +281,6 @@ FuncGraphPtr BuildDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, co
   return anf_graph;
 }
 
-void RunGEInitGraph(const py::dict &init_params, const std::string &phase) {
-  MS_LOG(DEBUG) << "ExecInitGraph start.";
-  TensorOrderMap inputs_with_name{};
-  ConvertObjectToTensors(init_params, &inputs_with_name);
-  std::vector<tensor::TensorPtr> inputs;
-  (void)std::transform(inputs_with_name.begin(), inputs_with_name.end(), std::back_inserter(inputs),
-                       [](const std::pair<std::string, tensor::TensorPtr> &item) { return item.second; });
-
-  std::vector<GeTensorPtr> ge_tensors = TransformUtil::ConvertInputTensors(inputs, kOpFormat_NCHW);
-  if (ge_tensors.size() != inputs.size()) {
-    MS_LOG(ERROR) << "Args convert to ge tensor error.";
-    return;
-  }
-  MS_LOG(DEBUG) << "Run graph begin, inputs size is: " << inputs.size() << ".";
-
-  std::vector<GeTensorPtr> ge_outputs;
-  transform::RunOptions run_options;
-
-  run_options.name = phase;
-  if (DfGraphManager::GetInstance().GetGraphByName(phase) == nullptr) {
-    MS_LOG(WARNING) << "Can not find " << phase << " sub graph, don't need data init subgraph in INFER mode.";
-    return;
-  }
-  auto graph_runner = DfGraphManager::GetInstance().GetGraphRunner();
-  if (graph_runner == nullptr) {
-    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
-  }
-  {
-    // Release GIL before calling into (potentially long-running) C++ code
-    py::gil_scoped_release release;
-    Status ret = graph_runner->RunGraph(run_options, ge_tensors, &ge_outputs);
-    if (ret != Status::SUCCESS) {
-      MS_LOG(EXCEPTION) << "Exec " << phase << " graph failed.";
-    }
-
-    MS_LOG(INFO) << "Exec " << phase << " graph success.";
-
-    if ((ConfigManager::GetInstance().parallel_strategy() == ParallelStrategy::DISTRIBUTION) &&
-        (DfGraphManager::GetInstance().GetGraphByName(BROADCAST_GRAPH_NAME) != nullptr)) {
-      run_options.name = BROADCAST_GRAPH_NAME;
-      ret = graph_runner->RunGraph(run_options, ge_tensors, &ge_outputs);
-      if (ret != Status::SUCCESS) {
-        MS_LOG(EXCEPTION) << "Exec BROADCAST_GRAPH_NAME failed.";
-      }
-      MS_LOG(INFO) << "Exec broadcast graph success.";
-    }
-  }
-}
-
 py::object ExtractGeneralCnodeRet(const AbstractBasePtr &cnode_data, const py::tuple &data, size_t *count) {
   MS_EXCEPTION_IF_NULL(cnode_data);
 
@@ -343,6 +302,10 @@ py::object ExtractGeneralCnodeRet(const AbstractBasePtr &cnode_data, const py::t
                       << " is not the same as the shape of the tensor derived: " << shape_me;
     }
 
+    return data[(*count)++];
+  }
+
+  if (cnode_data->isa<AbstractScalar>()) {
     return data[(*count)++];
   }
 
@@ -412,6 +375,7 @@ void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me
   if (cnode_data->isa<AbstractScalar>()) {
     TypeId me_type = cnode_data->BuildType()->type_id();
     me_types->emplace_back(me_type);
+    return;
   }
   auto abstract_tuple = cnode_data->cast<AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(abstract_tuple);
@@ -421,129 +385,9 @@ void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me
   }
 }
 
-std::shared_ptr<py::object> DoExecGraphAsync(const FuncGraphPtr &graph, const std::vector<MeTensorPtr> &inputs,
-                                             const std::string &phase) {
-  std::vector<GeTensorPtr> ge_tensors = TransformUtil::ConvertInputTensors(inputs, kOpFormat_NCHW);
-  if (ge_tensors.size() != inputs.size()) {
-    MS_LOG(EXCEPTION) << "Convert me args to ge tensor error.";
-  }
-
-  transform::RunOptions run_options;
-  run_options.name = phase;
-  auto graph_runner = DfGraphManager::GetInstance().GetGraphRunner();
-  if (graph_runner == nullptr) {
-    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
-  }
-
-  AnfNodePtr output_node = graph->get_return()->input(1);
-  MS_EXCEPTION_IF_NULL(output_node);
-  std::vector<TypeId> me_types;
-  auto output_c = output_node->cast<CNodePtr>()->abstract();
-  // get output node data types
-  GetMeRetDataType(output_c, &me_types);
-
-  std::vector<MeTensorPtr> me_outputs;
-  {
-    // Release GIL before calling into (potentially long-running) C++ code
-    py::gil_scoped_release release;
-    MS_LOG(DEBUG) << "Run graph begin, inputs size is: " << inputs.size();
-    try {
-      Status ret = graph_runner->RunGraph(run_options, ge_tensors, &me_outputs, me_types);
-      MS_LOG(DEBUG) << "Run graph finish, outputs size is: " << me_outputs.size();
-      if (ret != Status::SUCCESS) {
-        MS_LOG(ERROR) << "Exec graph failed";
-        return nullptr;
-      }
-    } catch (const std::exception &ex) {
-      throw(ex);
-    }
-  }
-
-  if (me_outputs.size() != me_types.size()) {
-    MS_LOG(WARNING) << "Convert output Ge tensor to Me tensor failed";
-  }
-
-  py::tuple outputs(me_outputs.size());
-  for (std::size_t i = 0; i < outputs.size(); i++) {
-    outputs[i] = *me_outputs[i];
-  }
-
-  std::shared_ptr<py::object> ret = nullptr;
-  size_t count = 0;
-  py::object oj = StructureOutput(output_node, outputs, &count);
-  ret = std::make_shared<py::object>(oj);
-
-  return ret;
-}
-
-void ProcessGeArg(const std::map<std::string, ExecutorInfoPtr> &info, const py::tuple &args, const std::string &phase,
-                  std::vector<tensor::TensorPtr> *inputs) {
-  // check the arg and use the GraphExecutorPy args
-  std::size_t size = args.size();
-
-  if (info.count(phase) == 0) {
-    MS_LOG(EXCEPTION) << "No phase in executor:" << GetPhasePrefix(phase);
-  }
-
-  auto arg_size = info.at(phase)->arg_list_size;
-  if (size != arg_size) {
-    MS_LOG(EXCEPTION) << "The real arg num : size = " << size << ". graph_arg_size = " << arg_size;
-  }
-
-  // process the first args of tensor
-  // only in dataset normal(non-sink) mode, fp_bp graph need input tensors
-  if (ConfigManager::GetInstance().dataset_mode() == DS_NORMAL_MODE) {
-    for (std::size_t i = 0; i < size; i++) {
-      ValuePtr converted = nullptr;
-      bool succ = parse::ConvertData(args[i], &converted);
-      if (!succ) {
-        MS_LOG(EXCEPTION) << "The " << i << "th arg convert failed.";
-      }
-      if (converted->isa<tensor::Tensor>()) {
-        inputs->push_back(converted->cast<tensor::TensorPtr>());
-      } else {
-        MS_EXCEPTION(TypeError) << "The " << i << "th arg: " << converted->ToString() << " is not tensor.";
-      }
-    }
-  }
-}
-
-py::object ExecDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::tuple &args,
-                       const std::string &phase) {
-  std::string phase_prefix = GetPhasePrefix(phase);
-  if (phase_prefix == "save") {
-    DoExecNonInputGraph(phase);
-    ConfigManager::GetInstance().ResetConfig();
-    return py::none();
-  }
-
-  if (info.count(phase) == 0) {
-    MS_LOG(EXCEPTION) << "There is no phase:" << phase;
-  }
-  FuncGraphPtr anf_graph = info.at(phase)->func_graph;
-
-  std::shared_ptr<py::object> ret_val = std::make_shared<py::object>();
-  // We will not execute graph when output is constant or just input itself.
-  if (IsGraphOutputValueNodeOrParameter(info.at(phase)->func_graph->output(), args, ret_val)) {
-    ConfigManager::GetInstance().ResetConfig();
-    return *ret_val;
-  }
-
-  std::vector<tensor::TensorPtr> inputs;
-  ProcessGeArg(info, args, phase, &inputs);
-
-  std::shared_ptr<py::object> ret = DoExecGraphAsync(anf_graph, inputs, phase);
-  ConfigManager::GetInstance().ResetConfig();
-  if (ret != nullptr) {
-    return *ret;
-  } else {
-    MS_LOG(EXCEPTION) << "Exec graph failed";
-  }
-}
-
-void ExportDFGraph(const std::string &file_name, const std::string &phase) {
+void ExportDFGraph(const std::string &file_name, const std::string &phase, const py::object encrypt, char *key) {
   MS_LOG(DEBUG) << "Export graph begin.";
-  transform::DfGraphWrapperPtr wrap_ptr = DfGraphManager::GetInstance().GetGraphByName(phase);
+  transform::DfGraphWrapperPtr wrap_ptr = transform::GetGraphByName(phase);
   if (wrap_ptr == nullptr) {
     MS_LOG(ERROR) << "Get graph form DfGraphManager failed!";
     return;
@@ -554,9 +398,43 @@ void ExportDFGraph(const std::string &file_name, const std::string &phase) {
     MS_LOG(ERROR) << "Graph is null!";
     return;
   }
+  if (key != nullptr) {
+    if (py::isinstance<py::none()>(encrypt)) {
+      MS_LOG(ERROR) << "ERROR: encrypt is not a function";
+      return;
+    }
+    // get model stream
+    ge::Model model("", "");
+    model.SetGraph(*ge_graph);
+    ge::Buffer model_data;
+    auto ge_ret = model.Save(model_data);
+    if (ge_ret != ge::SUCCESS) {
+      MS_LOG(ERROR) << "ERROR: GE model save fail";
+      return;
+    }
+    // convert model and key into py::bytes
+    const std::string str(reinterpret_cast<char *>(model_data.GetData()), model_data.GetSize());
+    py::bytes model_bytes(str);
+    py::bytes key_bytes(key);
 
-  if (ge_graph->SaveToFile(file_name) != 0) {
-    MS_LOG(EXCEPTION) << "Export air model failed.";
+    // call python encrypt func
+    py::bytes encrypted_model_stream = encrypt(model_bytes, key_bytes);
+    if (encrypted_model_stream == py::none()) {
+      MS_LOG(ERROR) << "ERROR: Model encrypt fail";
+      return;
+    }
+    // save to file
+    std::ofstream ofs(file_name);
+    if (!ofs.is_open()) {
+      MS_LOG(ERROR) << "ERROR: Open File '" << file_name << "' failed!";
+      return;
+    }
+    ofs << std::string(encrypted_model_stream);
+    ofs.close();
+  } else {
+    if (ge_graph->SaveToFile(file_name) != 0) {
+      MS_LOG(EXCEPTION) << "Export air model failed.";
+    }
   }
   MS_LOG(INFO) << "Export air model finish.";
 }

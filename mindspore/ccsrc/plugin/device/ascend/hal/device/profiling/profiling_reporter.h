@@ -28,6 +28,8 @@
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "toolchain/prof_common.h"
 #include "toolchain/prof_reporter.h"
+#include "backend/common/session/kernel_graph.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace device {
@@ -51,21 +53,24 @@ class StepPointDesc {
 
 class ProfilingReporter {
  public:
-  ProfilingReporter(int device_id, uint32_t graph_id, vector<CNodePtr> cnode_list, const vector<uint32_t> &stream_ids,
-                    const vector<uint32_t> &task_ids)
+  ProfilingReporter(int device_id, uint32_t graph_id, uint32_t rt_model_id, vector<CNodePtr> cnode_list,
+                    const vector<uint32_t> &stream_ids, const vector<uint32_t> &task_ids)
       : device_id_(device_id),
         graph_id_(graph_id),
+        rt_model_id_(rt_model_id),
         cnode_list_(std::move(cnode_list)),
         stream_ids_(stream_ids),
         task_ids_(task_ids) {}
   ~ProfilingReporter() = default;
 
   void ReportTasks();
+  void DynamicNodeReport(const CNodePtr &node, uint32_t stream_id, uint32_t task_id, const KernelType kernel_type);
   void ReportStepPoint(const vector<std::shared_ptr<StepPointDesc>> &points);
 
  private:
   uint32_t device_id_;
   uint32_t graph_id_;
+  uint32_t rt_model_id_;
   vector<CNodePtr> cnode_list_;
   vector<uint32_t> stream_ids_;
   vector<uint32_t> task_ids_;

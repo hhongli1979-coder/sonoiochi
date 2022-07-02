@@ -24,11 +24,10 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "include/common/utils/parallel_context.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
-// namespace to support opmap definition
 namespace pipeline {
-
 BuiltInTypeMap &GetMethodMap() {
   static BuiltInTypeMap method_map = {
     {kObjectTypeString,
@@ -112,7 +111,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__lt__", prim::kPrimScalarLt},                  // P.scalar_lt,
        {"__gt__", prim::kPrimScalarGt},                  // P.scalar_gt,
        {"__le__", prim::kPrimScalarLe},                  // P.scalar_le,
-       {"__ge__", prim::kPrimScalarGe},                  // P.scalar_ge,mindspore/ccsrc/pipeline/jit/resource.cc
+       {"__ge__", prim::kPrimScalarGe},                  // P.scalar_ge,
        {"__bool__", std::string("float_bool")},          // C.float_bool
        {"__ms_to_array__", prim::kPrimScalarToArray},    // P.scalar_to_array,
      }},
@@ -155,8 +154,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"__add__", std::string("add")},                                    // C.add
        {"__sub__", std::string("sub")},                                    // C.sub
        {"__mul__", std::string("mul")},                                    // C.mul
+       {"xdivy", std::string("xdivy")},                                    // P.Xdivy
        {"abs", std::string("abs_")},                                       // C.abs_
        {"mean", std::string("mean")},                                      // C.mean
+       {"reduce_prod", std::string("reduce_prod")},                        // C.reduce_prod
        {"__truediv__", std::string("truediv")},                            // C.truediv
        {"__floordiv__", std::string("floordiv")},                          // C.floordiv
        {"__mod__", std::string("mod")},                                    // C.mod
@@ -172,12 +173,14 @@ BuiltInTypeMap &GetMethodMap() {
        {"__le__", std::string("le")},                                      // C.le
        {"__ge__", std::string("ge")},                                      // C.ge
        {"expand_as", std::string("expand_tensor_as")},                     // C.expand_as
+       {"broadcast_to", std::string("broadcast_to")},                      // P.BroadcastTo
        {"view", std::string("view")},                                      // C.view
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
        {"__ms_iter__", std::string("array_iter")},                         // C.array_iter
        {"__ms_to_array__", prim::kPrimIdentity},                           // P.identity,
+       {"gather_elements", std::string("gather_elements")},                // P.GatherD
        {"item", std::string("item")},                                      // P.item,
        {"itemset", std::string("itemset")},                                // P.itemset,
        {"transpose", std::string("transpose")},                            // P.transpose
@@ -186,25 +189,33 @@ BuiltInTypeMap &GetMethodMap() {
        {"bitwise_and", std::string("bitwise_and")},                        // P.BitwiseAnd()
        {"bitwise_or", std::string("bitwise_or")},                          // P.BitwiseOr()
        {"bitwise_xor", std::string("bitwise_xor")},                        // P.BitwiseXor()
+       {"tan", std::string("tan")},                                        // P.Tan()
        {"ger", std::string("ger")},                                        // P.Ger()
        {"ravel", std::string("ravel")},                                    // P.reshape(,(-1,))
        {"swapaxes", std::string("swapaxes")},                              // P.transpose()
        {"narrow", std::string("narrow")},                                  // narrow()
        {"masked_fill", std::string("masked_fill")},                        // masked_fill()
+       {"masked_select", std::string("masked_select")},                    // masked_select()
        {"nonzero", std::string("nonzero")},                                // nonzero()
        {"expand_dims", std::string("expand_dims")},                        // P.expand_dims()
        {"squeeze", std::string("squeeze")},                                // P.squeeze()
        {"astype", std::string("astype")},                                  // P.cast()
        {"cumsum", std::string("cumsum")},                                  // P.cumsum()
+       {"cummin", std::string("cummin")},                                  // cummin()
+       {"cummax", std::string("cummax")},                                  // cummax()
+       {"index_fill", std::string("index_fill")},                          // index_fill()
        {"copy", std::string("copy")},                                      // copy()
+       {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
        {"lerp", std::string("lerp")},                                      // lerp()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
        {"matrix_determinant", std::string("matrix_determinant")},          // log_matrix_determinant()
        {"max", std::string("max")},                                        // P.reduce_max()
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
+       {"cosh", std::string("cosh")},                                      // P.Cosh()
        {"round", std::string("round")},                                    // P.Round()
        {"fill", std::string("fill")},                                      // P.fill()
+       {"fills", std::string("fills")},                                    // P.fills
        {"ptp", std::string("ptp")},                                        // P.reduce_max() - P.reduce_min()
        {"clip", std::string("clip")},                                      // P.maximum(P.minimum)
        {"__bool__", std::string("tensor_bool")},                           // C.tensor_bool
@@ -214,18 +225,45 @@ BuiltInTypeMap &GetMethodMap() {
        {"select", std::string("select")},                                  // P.Select()
        {"choose", std::string("choose")},                                  // P.Select()
        {"diagonal", std::string("diagonal")},                              // P.Eye()
+       {"isclose", std::string("isclose")},                                // P.IsClose()
+       {"inv", std::string("inv")},                                        // inv()
+       {"invert", std::string("invert")},                                  // invert()
        {"searchsorted", std::string("searchsorted")},                      // P.Select()
        {"take", std::string("take")},                                      // P.GatherNd()
-       {"tensor_scatter_add", std::string("tensor_scatter_add")},          // P.TensorScatterAdd()
-       {"tensor_scatter_div", std::string("tensor_scatter_div")},          // P.TensorScatterDiv()
-       {"lp_norm", std::string("lp_norm")},                                // lp_norm()
+       {"gather", std::string("gather")},                                  // P.Gather()
+       {"scatter_add", std::string("tensor_scatter_add")},                 // P.TensorScatterAdd()
+       {"scatter_mul", std::string("tensor_scatter_mul")},                 // tensor_scatter_mul()
+       {"scatter_sub", std::string("tensor_scatter_sub")},                 // P.TensorScatterSub()
+       {"scatter_min", std::string("tensor_scatter_min")},                 // P.TensorScatterMin()
+       {"scatter_div", std::string("tensor_scatter_div")},                 // P.TensorScatterDiv()
+       {"norm", std::string("norm")},                                      // norm()
+       {"unsorted_segment_min", std::string("unsorted_segment_min")},      // P.UnsortedSegmentMin()
+       {"unsorted_segment_max", std::string("unsorted_segment_max")},      // P.UnsortedSegmentMax()
+       {"unsorted_segment_prod", std::string("unsorted_segment_prod")},    // P.UnsortedSegmentProd()
+       {"renorm", std::string("renorm")},                                  // renorm()
        {"trace", std::string("trace")},                                    // P.Eye()
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
        {"sum", std::string("sum")},                                        // P.ReduceSum
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
-       {"cdist", std::string("cdist")},                                    // P.cdist
+       {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
+       {"ceil", std::string("ceil")},                                      // P.Ceil
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
+       {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink
+       {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
+       {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()
+       {"unique_with_pad", std::string("unique_with_pad")},                // P.UniqueWithPad()
+       {"diag", std::string("diag")},                                      // P.Diag()
+       {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
+       {"to_coo", std::string("to_coo")},                                  // dense_to_sparse_coo()
+       {"to_csr", std::string("to_csr")},                                  // dense_to_sparse_csr()
+       {"col2im", std::string("col2im")},                                  // P.Col2Im
+       {"split", std::string("split")},                                    // P.Split()
+       {"random_categorical", std::string("random_categorical")},          // P.RandomCategorical
+       {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
+       {"erf", std::string("erf")},                                        // P.Erf()
+       {"erfc", std::string("erfc")},                                      // P.Erfc()
+       {"standard_laplace", std::string("standard_laplace")},              // P.StandardLaplace()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -240,6 +278,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_tuple", std::string("csr_to_tuple")},  // C.csr_to_tuple
        {"to_coo", std::string("csr_to_coo")},      // C.csr_to_coo
        {"to_dense", std::string("csr_to_dense")},  // C.csr_to_dense
+       {"mm", std::string("csr_mm")},              // C.csr_mm
      }},
     {kObjectTypeCOOTensorType,
      {
@@ -298,6 +337,8 @@ BuiltInTypeMap &GetAttrMap() {
   };
   return attr_map;
 }
+
+std::mutex Resource::backend_init_mutex_;
 
 Resource::Resource(const py::object &obj)
     : engine_(std::make_shared<abstract::AnalysisEngine>(abstract::GetPrimEvaluatorConstructors(), manager_)),
@@ -401,8 +442,12 @@ void Resource::CacheFuncGraph() const {
 }
 
 void Resource::Clean() {
+  // Ensure that async backend creating task is finished before clean resource.
+  if (backend_ == nullptr && backend_future_.valid()) {
+    backend_ = backend_future_.get();
+  }
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
-  args_spec_.clear();
+  args_abs_.clear();
   source_input_ = py::none();
   // Context with AbstractBasePtrList may be saved in GraphEvaluator
   // some Evaluator like ResolveEvaluator may save Python object in cache,
@@ -417,5 +462,29 @@ void Resource::Clean() {
   is_cleaned_ = true;
 }
 
+compile::BackendPtr Resource::GetBackend() const {
+  if (backend_ == nullptr && backend_future_.valid()) {
+    backend_ = backend_future_.get();
+  }
+  return backend_;
+}
+
+void Resource::SetBackendAsync(std::function<compile::BackendPtr()> func) {
+  static bool is_enable_ge = (common::GetEnv("MS_ENABLE_GE") == "1");
+  if (is_enable_ge) {
+    // Disable async backend creating for GE pipeline.
+    std::lock_guard<std::mutex> guard(GetBackendInitMutex());
+    backend_ = func();
+    return;
+  }
+  if (backend_ == nullptr && backend_future_.valid()) {
+    (void)backend_future_.get();
+  }
+  backend_ = nullptr;
+  backend_future_ = std::async(std::launch::async, [func]() {
+    std::lock_guard<std::mutex> guard(Resource::GetBackendInitMutex());
+    return func();
+  });
+}
 }  // namespace pipeline
 }  // namespace mindspore

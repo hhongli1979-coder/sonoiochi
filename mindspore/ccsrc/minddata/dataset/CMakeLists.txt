@@ -56,6 +56,7 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/mindrecord/incl
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image)
 
+
 ######################################################################
 
 ####################### Flags ########################################
@@ -82,7 +83,6 @@ add_subdirectory(plugin)
 add_dependencies(utils core)
 add_dependencies(kernels-image core)
 add_dependencies(kernels-data core)
-add_dependencies(kernels-soft-dvpp-image core soft-dvpp-utils)
 add_dependencies(kernels core)
 add_dependencies(engine-datasetops-source core)
 add_dependencies(engine-datasetops-source-sampler core)
@@ -167,8 +167,6 @@ set(dataengine_submodules
         $<TARGET_OBJECTS:engine-ir-datasetops-source>
         $<TARGET_OBJECTS:engine-ir-datasetops-source-samplers>
         $<TARGET_OBJECTS:engine-ir-cache>
-        $<TARGET_OBJECTS:kernels-soft-dvpp-image>
-        $<TARGET_OBJECTS:soft-dvpp-utils>
         $<TARGET_OBJECTS:engine-datasetops-source>
         $<TARGET_OBJECTS:engine-datasetops-source-sampler>
         $<TARGET_OBJECTS:engine-datasetops-mapop>
@@ -248,8 +246,9 @@ endif()
 target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core
                                           mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
                                           mindspore::sentencepiece_train ${ICU_LIB})
+
 if(ENABLE_GPUQUE)
-    target_link_libraries(_c_dataengine PRIVATE gpu_queue
+    target_link_libraries(_c_dataengine PRIVATE
                           ${CUDNN_LIBRARY_PATH}
                           ${CUDA_PATH}/lib64/libcudart.so
                           ${CUDA_PATH}/lib64/stubs/libcuda.so)

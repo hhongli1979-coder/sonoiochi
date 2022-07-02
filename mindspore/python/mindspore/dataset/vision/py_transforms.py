@@ -35,17 +35,23 @@ from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, ch
     check_normalizepad_py, check_num_channels, check_pad, check_positive_degrees, check_prob, check_random_affine, \
     check_random_color_adjust, check_random_crop, check_random_erasing, check_random_perspective, \
     check_random_resize_crop, check_random_rotation, check_resize_interpolation, check_rgb_to_bgr, check_rgb_to_hsv, \
-    check_ten_crop, check_uniform_augment_py
+    check_ten_crop, check_uniform_augment_py, deprecated_py_vision
 
 DE_PY_BORDER_TYPE = {Border.CONSTANT: 'constant',
                      Border.EDGE: 'edge',
                      Border.REFLECT: 'reflect',
                      Border.SYMMETRIC: 'symmetric'}
 
-DE_PY_INTER_MODE = {Inter.NEAREST: Image.NEAREST,
-                    Inter.ANTIALIAS: Image.ANTIALIAS,
-                    Inter.LINEAR: Image.LINEAR,
-                    Inter.CUBIC: Image.CUBIC}
+if Image.__version__ >= "9.1.0":
+    DE_PY_INTER_MODE = {Inter.NEAREST: Image.Resampling.NEAREST,
+                        Inter.ANTIALIAS: Image.Resampling.LANCZOS,
+                        Inter.LINEAR: Image.Resampling.BILINEAR,
+                        Inter.CUBIC: Image.Resampling.BICUBIC}
+else:
+    DE_PY_INTER_MODE = {Inter.NEAREST: Image.NEAREST,
+                        Inter.ANTIALIAS: Image.ANTIALIAS,
+                        Inter.LINEAR: Image.LINEAR,
+                        Inter.CUBIC: Image.CUBIC}
 
 
 class AdjustGamma(py_transforms.PyTensorOperation):
@@ -76,6 +82,7 @@ class AdjustGamma(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_adjust_gamma
     def __init__(self, gamma, gain=1.0):
         self.gamma = gamma
@@ -131,6 +138,7 @@ class AutoContrast(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_auto_contrast
     def __init__(self, cutoff=0.0, ignore=None):
         self.cutoff = cutoff
@@ -178,6 +186,7 @@ class CenterCrop(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_center_crop
     def __init__(self, size):
         self.size = size
@@ -228,6 +237,7 @@ class Cutout(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision("CutOut")
     @check_cutout
     def __init__(self, length, num_patches=1):
         self.length = length
@@ -252,6 +262,11 @@ class Cutout(py_transforms.PyTensorOperation):
                 'img dimension should be 3. Got {}.'.format(np_img.ndim))
 
         _, image_h, image_w = np_img.shape
+        if self.length > image_h or self.length > image_w:
+            raise ValueError(
+                f"Patch length is too large, got patch length: {self.length} and image height: {image_h}, image "
+                f"width: {image_w}")
+
         scale = (self.length * self.length) / (image_h * image_w)
         bounded = False
 
@@ -284,6 +299,7 @@ class Decode(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     def __init__(self):
         self.random = False
 
@@ -321,6 +337,7 @@ class Equalize(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     def __init__(self):
         self.random = False
 
@@ -367,6 +384,7 @@ class FiveCrop(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_five_crop
     def __init__(self, size):
         self.size = size
@@ -412,6 +430,7 @@ class Grayscale(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_num_channels
     def __init__(self, num_output_channels=1):
         self.num_output_channels = num_output_channels
@@ -456,6 +475,7 @@ class HsvToRgb(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_hsv_to_rgb
     def __init__(self, is_hwc=False):
         self.is_hwc = is_hwc
@@ -476,11 +496,12 @@ class HsvToRgb(py_transforms.PyTensorOperation):
 
 class HWC2CHW(py_transforms.PyTensorOperation):
     """
-    Transpose the input numpy.ndarray image of shape (H, W, C) to (C, H, W).
+    Transpose the input numpy.ndarray image from shape (H, W, C) to (C, H, W).
+    If the input image is of shape <H, W>, it will remain unchanged.
 
     Raises:
         TypeError: If the input image is not of type :class:`numpy.ndarray`.
-        TypeError: If dimension of the input image is not 3.
+        TypeError: If shape of the input image is not <H, W> or <H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -495,6 +516,7 @@ class HWC2CHW(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     def __init__(self):
         self.random = False
 
@@ -503,10 +525,10 @@ class HWC2CHW(py_transforms.PyTensorOperation):
         Call method.
 
         Args:
-            img (numpy.ndarray): numpy.ndarray of shape (H, W, C) to be transposed.
+            img (numpy.ndarray): numpy.ndarray to be transposed.
 
         Returns:
-            numpy.ndarray, transposed numpy.ndarray of shape (C, H, W).
+            numpy.ndarray, transposed numpy.ndarray.
         """
         return util.hwc_to_chw(img)
 
@@ -529,6 +551,7 @@ class Invert(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     def __init__(self):
         self.random = False
 
@@ -582,6 +605,7 @@ class LinearTransformation(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_linear_transform
     def __init__(self, transformation_matrix, mean_vector):
         self.transformation_matrix = transformation_matrix
@@ -642,6 +666,7 @@ class MixUp(py_transforms.PyTensorOperation):
         ...     input_columns=["image", "label"])
     """
 
+    @deprecated_py_vision()
     @check_mix_up
     def __init__(self, batch_size, alpha, is_single=True):
         self.image = 0
@@ -714,6 +739,7 @@ class Normalize(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_normalize_py
     def __init__(self, mean, std):
         self.mean = mean
@@ -781,6 +807,7 @@ class NormalizePad(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_normalizepad_py
     def __init__(self, mean, std, dtype="float32"):
         self.mean = mean
@@ -824,6 +851,12 @@ class Pad(py_transforms.PyTensorOperation):
             - Border.REFLECT, pads with reflection of the image omitting the last value on the edge.
             - Border.SYMMETRIC, pads with reflection of the image repeating the last value on the edge.
 
+    Note:
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second, to padding left/right with the first one
+        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+        left, top, right and bottom respectively.
+
     Raises:
         TypeError: If `padding` is not of type int or Sequence[int, int].
         TypeError: If `fill_value` is not of type int or tuple[int, int, int].
@@ -847,13 +880,12 @@ class Pad(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_pad
     def __init__(self, padding, fill_value=0, padding_mode=Border.CONSTANT):
-        parse_padding(padding)
-
-        self.padding = padding
+        self.padding = parse_padding(padding)
         self.fill_value = fill_value
-        self.padding_mode = DE_PY_BORDER_TYPE[padding_mode]
+        self.padding_mode = DE_PY_BORDER_TYPE.get(padding_mode)
         self.random = False
 
     def __call__(self, img):
@@ -932,6 +964,7 @@ class RandomAffine(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_random_affine
     def __init__(self, degrees, translate=None, scale=None, shear=None, resample=Inter.NEAREST, fill_value=0):
         if shear is not None:
@@ -1002,6 +1035,7 @@ class RandomColor(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_positive_degrees
     def __init__(self, degrees=(0.1, 1.9)):
         self.degrees = degrees
@@ -1069,6 +1103,7 @@ class RandomColorAdjust(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_random_color_adjust
     def __init__(self, brightness=(1, 1), contrast=(1, 1), saturation=(1, 1), hue=(0, 0)):
         self.brightness = brightness
@@ -1118,6 +1153,12 @@ class RandomCrop(py_transforms.PyTensorOperation):
             - Border.REFLECT, pads with reflection of the image omitting the last value on the edge.
             - Border.SYMMETRIC, pads with reflection of the image repeating the last value on the edge.
 
+    Note:
+        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
+        the first value and right/bottom with the second, to padding left/right with the first one
+        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
+        left, top, right and bottom respectively.
+
     Raises:
         TypeError: If `size` is not of type int or Sequence[int, int].
         TypeError: If `padding` is not of type int, Sequence[int, int] or Sequence[int, int, int, int].
@@ -1142,6 +1183,7 @@ class RandomCrop(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_random_crop
     def __init__(self, size, padding=None, pad_if_needed=False, fill_value=0, padding_mode=Border.CONSTANT):
         if padding is None:
@@ -1152,7 +1194,7 @@ class RandomCrop(py_transforms.PyTensorOperation):
         self.padding = padding
         self.pad_if_needed = pad_if_needed
         self.fill_value = fill_value
-        self.padding_mode = DE_PY_BORDER_TYPE[padding_mode]
+        self.padding_mode = DE_PY_BORDER_TYPE.get(padding_mode)
 
     def __call__(self, img):
         """
@@ -1217,6 +1259,7 @@ class RandomErasing(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_random_erasing
     def __init__(self, prob=0.5, scale=(0.02, 0.33), ratio=(0.3, 3.3), value=0, inplace=False, max_attempts=10):
         self.prob = prob
@@ -1269,6 +1312,7 @@ class RandomGrayscale(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_prob
     def __init__(self, prob=0.1):
         self.prob = prob
@@ -1322,6 +1366,7 @@ class RandomHorizontalFlip(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_prob
     def __init__(self, prob=0.5):
         self.prob = prob
@@ -1365,6 +1410,7 @@ class RandomLighting(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_alpha
     def __init__(self, alpha=0.05):
         self.alpha = alpha
@@ -1418,6 +1464,7 @@ class RandomPerspective(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_random_perspective
     def __init__(self, distortion_scale=0.5, prob=0.5, interpolation=Inter.BICUBIC):
         self.distortion_scale = distortion_scale
@@ -1491,6 +1538,7 @@ class RandomResizedCrop(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_random_resize_crop
     def __init__(self, size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.),
                  interpolation=Inter.BILINEAR, max_attempts=10):
@@ -1522,13 +1570,14 @@ class RandomRotation(py_transforms.PyTensorOperation):
         degrees (Union[float, Sequence[float, float]]): Range of rotation degree to select from.
             If int is provided, the rotation degree will be randomly selected from (-`degrees`, `degrees`).
             If Sequence[float, float] is provided, it should be arranged in order of (min, max).
-        resample (Inter, optional): Method of interpolation. It can be Inter.NEAREST, Inter.ANTIALIAS,
+        resample (Inter, optional): Method of interpolation. It can be Inter.NEAREST,
             Inter.BILINEAR or Inter.BICUBIC. If the input PIL Image is in mode of "1" or "P",
             Inter.NEAREST will be used directly. Default: Inter.NEAREST.
 
             - Inter.NEAREST, nearest-neighbor interpolation.
-            - Inter.ANTIALIAS, antialias interpolation.
+
             - Inter.BILINEAR, bilinear interpolation.
+
             - Inter.BICUBIC, bicubic interpolation.
 
         expand (bool, optional): If True, it will expand the image to make it large enough to hold the entire
@@ -1564,6 +1613,7 @@ class RandomRotation(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_random_rotation
     def __init__(self, degrees, resample=Inter.NEAREST, expand=False, center=None, fill_value=0):
         self.degrees = degrees
@@ -1614,6 +1664,7 @@ class RandomSharpness(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_positive_degrees
     def __init__(self, degrees=(0.1, 1.9)):
         self.degrees = degrees
@@ -1658,6 +1709,7 @@ class RandomVerticalFlip(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_prob
     def __init__(self, prob=0.5):
         self.prob = prob
@@ -1711,6 +1763,7 @@ class Resize(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_resize_interpolation
     def __init__(self, size, interpolation=Inter.BILINEAR):
         self.size = size
@@ -1756,6 +1809,7 @@ class RgbToBgr(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision("ConvertColor")
     @check_rgb_to_bgr
     def __init__(self, is_hwc=False):
         self.is_hwc = is_hwc
@@ -1800,6 +1854,7 @@ class RgbToHsv(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_rgb_to_hsv
     def __init__(self, is_hwc=False):
         self.is_hwc = is_hwc
@@ -1850,6 +1905,7 @@ class TenCrop(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_ten_crop
     def __init__(self, size, use_vertical_flip=False):
         if isinstance(size, int):
@@ -1897,6 +1953,7 @@ class ToPIL(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     def __init__(self):
         self.random = False
 
@@ -1941,6 +1998,7 @@ class ToTensor(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     def __init__(self, output_type=np.float32):
         self.output_type = output_type
         self.random = False
@@ -1984,6 +2042,7 @@ class ToType(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision("TypeCast", "mindspore.dataset.transforms")
     def __init__(self, output_type):
         self.output_type = output_type
         self.random = False
@@ -2037,6 +2096,7 @@ class UniformAugment(py_transforms.PyTensorOperation):
         ...                                                 input_columns="image")
     """
 
+    @deprecated_py_vision()
     @check_uniform_augment_py
     def __init__(self, transforms, num_ops=2):
         self.transforms = transforms

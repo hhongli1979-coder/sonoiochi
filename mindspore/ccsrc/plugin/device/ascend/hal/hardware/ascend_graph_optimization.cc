@@ -37,6 +37,22 @@ namespace device {
 namespace ascend {
 using AscendAutoMonad = mindspore::session::AscendAutoMonad;
 
+namespace {
+void RemoveUnusedValueNode(const KernelGraphPtr &graph) {
+  auto m = graph->manager();
+  auto node_users = m->node_users();
+  mindspore::HashSet<ValueNodePtr> unused_value_nodes;
+  for (auto &value_node : graph->graph_value_nodes()) {
+    if (node_users.find(value_node) == node_users.end()) {
+      unused_value_nodes.insert(value_node);
+    }
+  }
+  for (auto &value_node : unused_value_nodes) {
+    graph->RemoveNodeFromGraph(value_node);
+  }
+}
+}  // namespace
+
 void AscendGraphOptimization::Reset() {
   MS_LOG(INFO) << "Clear Ascend Graph Optimization Resource.";
   memo_.clear();
@@ -60,7 +76,7 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   OptimizeGraphWithDeviceInfo(graph);
   OptimizeExecutionOrder(graph);
   PostOptimization(graph);
-  // must clear memo_ which holds kernel graph after using AscendGraphOptimization class.
+
   memo_.clear();
   // clear and reset graph_manager_ after optimization
   graph_manager_ = MakeManager();
@@ -109,6 +125,7 @@ void AscendGraphOptimization::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &
   memo_.clear();
   UpdateRefOutputMap(graph);
   AnfAlgo::InsertMakeTupleForOutput(NOT_NULL(graph));
+  RemoveUnusedValueNode(graph);
 }
 
 void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph) {
@@ -127,7 +144,7 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   }
 #endif
 
-  if (graph->is_executing_sink()) {
+  if (graph->is_graph_run_mode()) {
     opt::HideNopNode(graph.get());
   }
 
@@ -310,6 +327,11 @@ void AscendGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
 }
 
 void AscendGraphOptimization::SetOperatorInfo(const KernelGraphPtr &graph) {
+  auto mng = graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(graph, true);
+    graph->set_manager(mng);
+  }
   bool do_expand = false;
   auto &node_list = graph->execution_order();
   for (auto &node : node_list) {
@@ -329,12 +351,14 @@ void AscendGraphOptimization::SetOperatorInfo(const KernelGraphPtr &graph) {
         constexpr int one = 1;
         return std::get<one>(res).empty();
       };
-      auto expand_fg = graphkernel::TryExpandCNode(node, f);
-      if (expand_fg == nullptr) {
+      auto cnode = graphkernel::TryExpandCNode(node, f);
+      if (cnode == nullptr) {
         MS_EXCEPTION(etype) << msg;
       }
+      (void)mng->Replace(node, cnode);
       MS_LOG(INFO) << msg << " but expand success.";
-      graphkernel::InlineExpandFuncGraph(node, expand_fg);
+      auto expand_fg = GetCNodeFuncGraph(cnode);
+      graphkernel::InlineExpandFuncGraph(cnode, expand_fg);
       do_expand = true;
     }
   }

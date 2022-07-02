@@ -30,12 +30,12 @@ constexpr size_t kBesselK0OutputsNum = 1;
 constexpr size_t kBesselK0eInputsNum = 1;
 constexpr size_t kBesselK0eOutputsNum = 1;
 
-const double A[] = {1.37446543561352307156E-16, 4.25981614279661018399E-14, 1.03496952576338420167E-11,
-                    1.90451637722020886025E-9,  2.53479107902614945675E-7,  2.28621210311945178607E-5,
-                    1.26461541144692592338E-3,  3.59799365153615016266E-2,  3.44289899924628486886E-1,
-                    -5.35327393233902768720E-1};
+const double K0A[] = {1.37446543561352307156E-16, 4.25981614279661018399E-14, 1.03496952576338420167E-11,
+                      1.90451637722020886025E-9,  2.53479107902614945675E-7,  2.28621210311945178607E-5,
+                      1.26461541144692592338E-3,  3.59799365153615016266E-2,  3.44289899924628486886E-1,
+                      -5.35327393233902768720E-1};
 
-const double B[] = {
+const double K0B[] = {
   5.30043377268626276149E-18, -1.64758043015242134646E-17, 5.21039150503902756861E-17, -1.67823109680541210385E-16,
   5.51205597852431940784E-16, -1.84859337734377901440E-15, 6.34007647740507060557E-15, -2.22751332699166985548E-14,
   8.03289077536357521100E-14, -2.98009692317273043925E-13, 1.14034058820847496303E-12, -4.51459788337394416547E-12,
@@ -43,16 +43,17 @@ const double B[] = {
   8.57403401741422608519E-9,  -4.66048989768794782956E-8,  2.76681363944501510342E-7,  -1.83175552271911948767E-6,
   1.39498137188764993662E-5,  -1.28495495816278026384E-4,  1.56988388573005337491E-3,  -3.14481013119645005427E-2,
   2.44030308206595545468E0};
+
+const double ZERO = 0.0;
+const double C8_0 = 8.0;
+const double C2_0 = 2.0;
+const double C0_5 = 0.5;
+const int DEG10 = 10;
+const int DEG25 = 25;
 }  // namespace
 
 double BesselK0CpuKernelMod::k0(double x) {
   double y, z;
-  const double ZERO = 0.0;
-  const double C1 = 8.0;
-  const double C2 = 2.0;
-  const double C3 = 5.0;
-  const int DEG1 = 10;
-  const int DEG2 = 25;
 
   if (x == ZERO) {
     return INFINITY;
@@ -60,13 +61,13 @@ double BesselK0CpuKernelMod::k0(double x) {
     return NAN;
   }
 
-  if (x <= C2) {
-    y = x * x - C2;
-    y = BesselI0CpuKernelMod::chbevl(y, A, DEG1) - log(C3 * x) * BesselI0CpuKernelMod::bessel_i0_func(x);
+  if (x <= C2_0) {
+    y = x * x - C2_0;
+    y = BesselI0eCpuKernelMod::chbevl(y, K0A, DEG10) - log(C0_5 * x) * BesselI0CpuKernelMod::bessel_i0_func(x);
     return (y);
   }
-  z = C1 / x - C2;
-  y = exp(-x) * BesselI0CpuKernelMod::chbevl(z, B, DEG2) / sqrt(x);
+  z = C8_0 / x - C2_0;
+  y = exp(-x) * BesselI0eCpuKernelMod::chbevl(z, K0B, DEG25) / sqrt(x);
   return y;
 }
 
@@ -96,7 +97,7 @@ bool BesselK0CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   input_shape_ = inputs[0]->GetShapeVector();
   output_shape_ = outputs[0]->GetShapeVector();
   input_dtype_ = inputs[0]->GetDtype();
-  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
 
   switch (input_dtype_) {
     case kNumberTypeFloat64:
@@ -151,12 +152,6 @@ MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, BesselK0, BesselK0CpuKernelMod);
 
 double BesselK0eCpuKernelMod::k0e(double x) {
   double y;
-  const double ZERO = 0.0;
-  const double C1 = 8.0;
-  const double C2 = 2.0;
-  const double C3 = 5.0;
-  const int DEG1 = 10;
-  const int DEG2 = 25;
 
   if (x == ZERO) {
     return INFINITY;
@@ -164,13 +159,13 @@ double BesselK0eCpuKernelMod::k0e(double x) {
     return NAN;
   }
 
-  if (x <= C2) {
-    y = x * x - C2;
-    y = BesselI0CpuKernelMod::chbevl(y, A, DEG1) - log(C3 * x) * BesselI0CpuKernelMod::bessel_i0_func(x);
+  if (x <= C2_0) {
+    y = x * x - C2_0;
+    y = BesselI0eCpuKernelMod::chbevl(y, K0A, DEG10) - log(C0_5 * x) * BesselI0CpuKernelMod::bessel_i0_func(x);
     return (y * exp(x));
   }
 
-  y = BesselI0CpuKernelMod::chbevl(C1 / x - C2, B, DEG2) / sqrt(x);
+  y = BesselI0eCpuKernelMod::chbevl(C8_0 / x - C2_0, K0B, DEG25) / sqrt(x);
   return y;
 }
 
@@ -200,7 +195,7 @@ bool BesselK0eCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   input_shape_ = inputs[0]->GetShapeVector();
   output_shape_ = outputs[0]->GetShapeVector();
   input_dtype_ = inputs[0]->GetDtype();
-  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
 
   switch (input_dtype_) {
     case kNumberTypeFloat64:

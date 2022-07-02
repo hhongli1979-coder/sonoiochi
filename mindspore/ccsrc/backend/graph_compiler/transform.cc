@@ -23,16 +23,12 @@
 #include <queue>
 #include <string>
 #include <vector>
-
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
-#ifdef ENABLE_D
-#include "include/transform/graph_ir/convert.h"
-#endif
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
 #include "ps/ps_context.h"
 #endif
 
@@ -565,11 +561,8 @@ BackendPtr CreateBackend() {
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::string name = context_ptr->backend_policy();
   MS_LOG(INFO) << "CreateBackend is: " << name;
-  if (backend_list.count(name) == 0) {
-    MS_LOG(EXCEPTION) << "Backend is error: " << name;
-  }
 
-  if (name == kMsConvert) {
+  if (name == kMsConvert || name == kGeVm) {
     std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     BackendPtr backend = nullptr;
@@ -602,8 +595,8 @@ void SetMindRTEnable() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  if (ps::PSContext::instance()->is_ps_mode()) {
+#ifdef WITH_BACKEND
+  if (ps::PSContext::instance()->is_ps_mode() && !ps::PSContext::instance()->enable_distributed_mindrt()) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     return;
   }

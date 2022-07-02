@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ACTIVATION_OPT_PLUGIN_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ACTIVATION_OPT_PLUGIN_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_ACTIVATION_OPT_PLUGIN_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_ACTIVATION_OPT_PLUGIN_H_
 
 #include <string>
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
@@ -26,8 +26,8 @@ namespace mindspore::lite {
 constexpr char *ACTIVATION_OPT_PLUGIN_NAME{"ActivationOptPlugin"};
 class ActivationOptPlugin : public TensorRTPlugin {
  public:
-  ActivationOptPlugin(const std::string name, schema::ActivationType activation_type)
-      : TensorRTPlugin(name, std::string(ACTIVATION_OPT_PLUGIN_NAME)), activation_type_(activation_type) {}
+  ActivationOptPlugin(const std::string name, schema::ActivationType activation_type, uint32_t device_id)
+      : TensorRTPlugin(name, std::string(ACTIVATION_OPT_PLUGIN_NAME), device_id), activation_type_(activation_type) {}
 
   ActivationOptPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(ACTIVATION_OPT_PLUGIN_NAME)) {
@@ -69,4 +69,4 @@ class ActivationOptPluginCreater : public TensorRTPluginCreater<ActivationOptPlu
   ActivationOptPluginCreater() : TensorRTPluginCreater(std::string(ACTIVATION_OPT_PLUGIN_NAME)) {}
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_ACTIVATION_OPT_PLUGIN_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_ACTIVATION_OPT_PLUGIN_H_

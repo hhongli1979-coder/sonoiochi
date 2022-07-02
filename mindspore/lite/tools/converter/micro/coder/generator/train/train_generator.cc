@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,7 +45,7 @@ int TrainGenerator::CodeNetHFile() {
   ofs << "#include \"microtensor.h\"\n\n";
   CodeTrainParams(ofs);
   CodeInputState(ofs);
-  if (config_->target() != kARM32M) {
+  if (config_->target() != kCortex_M) {
     CodeInitWeightState(ofs);
   }
   CodeManageResourceState(ofs);
@@ -62,7 +62,7 @@ int TrainGenerator::CodeNetCFile() {
   MS_LOG(INFO) << "write " << net_impl_file;
   CodeInputImplement(ofs, ctx_);
   CodeInitResourceImplement(ofs, ctx_);
-  CodeFreeResourceImplement(ofs, ctx_);
+  CodeFreeResourceImplement(ofs, ctx_, *config_);
   CodeFeaturesImplement(ofs, ctx_);
   CodeNetRunFunc(ofs);
   CodeGradientFunc(ofs);

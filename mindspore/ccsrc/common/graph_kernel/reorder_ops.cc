@@ -133,7 +133,7 @@ void SetNodeInfo(const CNodePtr &orig_node, const CNodePtr &new_node, const Node
 
 void ReorderOps::SetTypeInsensitiveNodeInputs(const CNodePtr &node, const std::vector<size_t> &indexes,
                                               const std::vector<AnfNodePtr> &new_input_at_indexes,
-                                              std::vector<AnfNodePtr> *new_inputs) {
+                                              std::vector<AnfNodePtr> *new_inputs) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(new_inputs);
   if (indexes.size() != new_input_at_indexes.size()) {
@@ -165,7 +165,7 @@ void ReorderOps::SetTypeInsensitiveNodeInputs(const CNodePtr &node, const std::v
 
 void ReorderOps::SetTypeInsensitiveNodeInputsInfo(const CNodePtr &node, const std::vector<size_t> &indexes,
                                                   const std::vector<AnfNodePtr> &input_at_indexes,
-                                                  NodeIOInfo *new_inputs_info, bool from_input) {
+                                                  NodeIOInfo *new_inputs_info, bool from_input) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(new_inputs_info);
   if (indexes.size() != input_at_indexes.size()) {
@@ -201,7 +201,7 @@ void ReorderOps::SetTypeInsensitiveNodeInputsInfo(const CNodePtr &node, const st
 }
 
 bool ReorderOps::ReorderTypeInsensitiveCastDown(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mng,
-                                                const CNodePtr &node) {
+                                                const CNodePtr &node) const {
   // Limitation:
   //   Current cast node is CAST_DOWN.
   //   Cast node will not change the input format.
@@ -257,7 +257,7 @@ bool ReorderOps::ReorderTypeInsensitiveCastDown(const FuncGraphPtr &func_graph, 
 }
 
 bool ReorderOps::ReorderCastUpTypeInsensitive(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mng,
-                                              const CNodePtr &node) {
+                                              const CNodePtr &node) const {
   if (!IsTypeInsensitive(node)) {
     return false;
   }
@@ -321,7 +321,7 @@ bool ReorderOps::ReorderCastUpTypeInsensitive(const FuncGraphPtr &func_graph, co
   return true;
 }
 
-bool ReorderOps::ReorderCastTypeInsensitive(const FuncGraphPtr &func_graph) {
+bool ReorderOps::ReorderCastTypeInsensitive(const FuncGraphPtr &func_graph) const {
   // Reorder cast node and type insensitive node in graph kernel sub-graph, this function has several limitations,
   //   see the comments that start will "Limitation:" in this file.
   // Limitation: Assuming the type insensitive node will not change the type of input nodes, otherwise it can be seen

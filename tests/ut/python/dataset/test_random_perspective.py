@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,8 +17,8 @@ Testing RandomPerspective op in DE
 """
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.transforms
-import mindspore.dataset.vision.transforms as vision
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore.dataset.vision.utils import Inter
 from mindspore import log as logger
 from util import visualize_list, save_and_check_md5, \
@@ -32,7 +32,9 @@ SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 def test_random_perspective_op(plot=False):
     """
-    Test RandomPerspective in python transformations
+    Feature: RandomPerspective op
+    Description: Test RandomPerspective in Python transformations
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_perspective_op")
     # define map operations
@@ -41,13 +43,13 @@ def test_random_perspective_op(plot=False):
         vision.RandomPerspective(),
         vision.ToTensor()
     ]
-    transform1 = mindspore.dataset.transforms.transforms.Compose(transforms1)
+    transform1 = mindspore.dataset.transforms.Compose(transforms1)
 
     transforms2 = [
         vision.Decode(True),
         vision.ToTensor()
     ]
-    transform2 = mindspore.dataset.transforms.transforms.Compose(transforms2)
+    transform2 = mindspore.dataset.transforms.Compose(transforms2)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -70,7 +72,9 @@ def test_random_perspective_op(plot=False):
 
 def skip_test_random_perspective_md5():
     """
-    Test RandomPerspective with md5 comparison
+    Feature: RandomPerspective op
+    Description: Test RandomPerspective with md5 comparison
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_perspective_md5")
     original_seed = config_get_set_seed(5)
@@ -84,7 +88,7 @@ def skip_test_random_perspective_md5():
         vision.Resize(1450),  # resize to a smaller size to prevent round-off error
         vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.Compose(transforms)
 
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -101,7 +105,9 @@ def skip_test_random_perspective_md5():
 
 def test_random_perspective_exception_distortion_scale_range():
     """
-    Test RandomPerspective: distortion_scale is not in [0, 1], expected to raise ValueError
+    Feature: RandomPerspective op
+    Description: Test RandomPerspective where distortion_scale is not in [0, 1]
+    Expectation: Error is raised as expected
     """
     logger.info("test_random_perspective_exception_distortion_scale_range")
     try:
@@ -113,7 +119,9 @@ def test_random_perspective_exception_distortion_scale_range():
 
 def test_random_perspective_exception_prob_range():
     """
-    Test RandomPerspective: prob is not in [0, 1], expected to raise ValueError
+    Feature: RandomPerspective op
+    Description: Test RandomPerspective where prob is not in [0, 1]
+    Expectation: Error is raised as expected
     """
     logger.info("test_random_perspective_exception_prob_range")
     try:
