@@ -5,7 +5,7 @@ mindspore.ops.MaxPool
 
     对输入的多维数据进行二维的最大池化运算。
 
-    通常，输入的shape为 :math:`(N_{in}, C_{in}, H_{in}, W_{in})` ，MaxPool在 :math:`(H_{in}, W_{in})` 维度输出区域最大值。 给定 `kernel_size` 为 :math:`(kH,kW)` 和 `stride` ，运算如下：
+    通常，输入的shape为 :math:`(N_{in}, C_{in}, H_{in}, W_{in})` ，MaxPool在 :math:`(H_{in}, W_{in})` 维度输出区域最大值。 给定 `kernel_size` 为 :math:`ks = (h_{ker}, w_{ker})` 和 `strides` 为 :math:`s = (s_0, s_1)` ，运算如下：
 
     .. math::
         \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, kH-1} \max_{n=0, \ldots, kW-1}
@@ -36,4 +36,4 @@ mindspore.ops.MaxPool
     - **ValueError** - `pad_mode` 既不是'valid'也不是'same'（不区分大小写）。
     - **ValueError** - `data_format` 既不是'NCHW'也不是'NHWC'。
     - **ValueError** - `kernel_size` 或 `strides` 小于1。
-    - **ValueError** - `iput` 的shape长度不等于4。
+    - **ValueError** - `input` 的shape长度不等于4。
