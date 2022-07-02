@@ -313,6 +313,7 @@ constexpr auto kL2 = "l2";
 constexpr auto kLrPower = "lr_power";
 constexpr auto kArgmaxType = "argmax_type";
 constexpr auto kNumSample = "num_samples";
+constexpr auto kCount = "count";
 
 enum Index : size_t {
   kInputIndex0 = 0,
