@@ -1627,7 +1627,7 @@ class Fill(PrimitiveWithInfer):
                 validator.check_positive_int(item, f'dims[{i}]', self.name)
             ret = np.full(dims['value'], x['value'], x_nptype)
             out = {
-                'value': Tensor(ret),
+                'value': Tensor(ret, dtype=dtype['value']),
                 'shape': dims['value'],
                 'dtype': x['dtype'],
             }
