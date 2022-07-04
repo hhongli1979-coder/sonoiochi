@@ -61,7 +61,10 @@ bool ComputeGraphNode::Initialize() {
   return true;
 }
 
-bool ComputeGraphNode::Initialized() { return authenticated_; }
+bool ComputeGraphNode::Initialized() {
+  // The cgn is initialized only when the cluster is ready, or there will be error message unexpected.
+  return authenticated_ && topo_state_ == TopoState::kInitialized;
+}
 
 bool ComputeGraphNode::Finalize(bool force) {
   // Stop the heartbeat thread.
@@ -107,13 +110,17 @@ bool ComputeGraphNode::Register() {
   MS_EXCEPTION_IF_NULL(hb_client_);
   const auto &server_url = meta_server_addr_.GetUrl();
   if (!hb_client_->IsConnected(server_url)) {
-    RETURN_IF_FALSE_WITH_LOG(hb_client_->Connect(server_url, kNoRetry),
-                             "Failed to connect to the meta server node url: " << server_url);
+    if (!hb_client_->Connect(server_url, kNoRetry)) {
+      MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url;
+      return false;
+    }
   }
 
   if (!tcp_client_->IsConnected(server_url)) {
-    RETURN_IF_FALSE_WITH_LOG(tcp_client_->Connect(server_url, kNoRetry),
-                             "Failed to connect to the meta server node url: " << server_url);
+    if (!tcp_client_->Connect(server_url, kNoRetry)) {
+      MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url;
+      return false;
+    }
   }
 
   RegistrationMessage reg_msg;
@@ -249,7 +256,7 @@ bool ComputeGraphNode::ReconnectIfNeeded(std::function<bool(void)> func, const s
     success = func();
     if (!success) {
       // Retry to reconnect to the meta server.
-      MS_LOG(ERROR) << error;
+      MS_LOG(WARNING) << error;
       sleep(kExecuteInterval);
       (void)Reconnect();
     }

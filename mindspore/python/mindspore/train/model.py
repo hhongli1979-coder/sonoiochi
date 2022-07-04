@@ -44,7 +44,7 @@ from ..parallel._cost_model_context import _set_multi_subgraphs
 from ..parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
-from ..common.api import _pynative_executor, _cell_graph_executor
+from ..common.api import _pynative_executor
 from ..dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 
 def _transfer_tensor_to_tuple(inputs):
@@ -87,7 +87,7 @@ def _save_final_ckpt(func):
                 cur_file = os.path.join(obj._directory, cur_ckpoint_file)
                 if "epoch_num" in obj._append_dict:
                     obj._append_dict["epoch_num"] = obj._append_epoch_num + self._current_epoch_num
-                if "step_num" in self._append_dict:
+                if "step_num" in obj._append_dict:
                     obj._append_dict["step_num"] = obj._append_step_num + self._current_step_num
                 save_checkpoint(self._train_network, cur_file, obj._config.integrated_save, obj._config.async_save,
                                 obj._append_dict, obj._config.enc_key, obj._config.enc_mode)
@@ -870,6 +870,8 @@ class Model:
         cb_params.dataset_sink_mode = False
         run_context = RunContext(cb_params)
         list_callback.on_train_begin(run_context)
+        is_embedding_cache_server = _is_role_pserver() and _cache_enable()
+
         for i in range(initial_epoch, epoch):
             cb_params.cur_epoch_num = i + 1
             self._current_epoch_num = cb_params.cur_epoch_num
@@ -899,6 +901,9 @@ class Model:
                 list_callback.on_train_step_end(run_context)
                 if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
                     os._exit(0)
+                # Embedding cache server only run one step.
+                if is_embedding_cache_server:
+                    break
                 should_stop = run_context.get_stop_requested()
                 if should_stop:
                     break
@@ -934,7 +939,9 @@ class Model:
             # if param is cache enable, flush data from cache to host before epoch end
             self._flush_from_cache(cb_params)
 
-            list_callback.on_train_epoch_end(run_context)
+            # Embedding cache server need not do epoch end callback, this process only run one step.
+            if not is_embedding_cache_server:
+                list_callback.on_train_epoch_end(run_context)
             if "metrics" in cb_params or "eval_results" in cb_params:
                 cb_params.pop("metrics")
                 cb_params.pop("eval_results")
@@ -1193,7 +1200,7 @@ class Model:
                     valid_frequency=valid_frequency,
                     valid_dataset_sink_mode=valid_dataset_sink_mode)
 
-    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1, jit_config=None):
+    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1):
         """
         Build computational graphs and data graphs with the sink mode.
 
@@ -1212,15 +1219,6 @@ class Model:
                                      will be built, and `metrics` in `Model` can not be None. Default: None.
             sink_size (int): Control the amount of data in each sink. Default: -1.
             epoch (int): Control the training epochs. Default: 1.
-            jit_config (Union[str, str]): Control the jit config.
-                                          By default, if set to None, the graph will compile as the default behavior.
-                                          You can customize the compile config with a dictionary.
-                                          For example, you can set {'jit_level': 'o0'} to control the jit level.
-                                          The data that supports control is shown below. Default: None.
-
-                                          - jit_level (string): Control the graph compile optimize level.
-                                            Optional: o0/o1. Default: o1. If set to o0, the graph compiling will pass
-                                            the combine like graph phase.
 
         Examples:
             >>> import mindspore as ms
@@ -1238,8 +1236,6 @@ class Model:
             >>> model.build(dataset, epoch=2)
             >>> model.train(2, dataset)
         """
-        if jit_config is not None:
-            _cell_graph_executor.set_jit_config(jit_config)
         self._init(train_dataset, valid_dataset, sink_size, epoch)
 
     def _eval_in_fit(self, valid_dataset, callbacks=None, dataset_sink_mode=True, cb_params=None):

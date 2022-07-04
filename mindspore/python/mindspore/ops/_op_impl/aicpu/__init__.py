@@ -35,6 +35,8 @@ from .gather import _gather_aicpu
 from .gather_grad import _gather_grad_aicpu
 from .gather_d import _gather_d_aicpu
 from .scatter import _scatter_aicpu
+from .exp import _exp_aicpu
+from .expm1 import _expm1_aicpu
 from .identity import _identity_aicpu
 from .identity_n import _identity_n_aicpu
 from .edit_distance import _edit_distance_aicpu
@@ -103,6 +105,8 @@ from .acosh import _acosh_aicpu
 from .acosh_grad import _acosh_grad_aicpu
 from .rnnt_loss import _rnnt_loss_aicpu
 from .random_categorical import _random_categorical_aicpu
+from .tanh import _tanh_aicpu
+from .tanh_grad import _tanh_grad_aicpu
 from .cast import _cast_aicpu
 from .coalesce import _coalesce_aicpu
 from .list_diff import _list_diff_aicpu
@@ -239,3 +243,4 @@ from .cholesky_solve import _cholesky_solve_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
+from .unique_consecutive import _unique_consecutive_aicpu

@@ -761,12 +761,6 @@ class Reshape(PrimitiveWithInfer):
         # for shape is not constant
         if shape_v is None:
             out_shape, min_shape, max_shape = self._get_shape_and_range(x, shape)
-            if is_shape_unknown(out_shape):
-                # `min_shape` and `max_shape` can't be None before dynamic memory allocation is supported
-                shape_shp = shape['shape']
-                shape_rank = 1 if is_shape_unknown(shape_shp) else shape_shp[0]
-                min_shape = [1] * shape_rank if min_shape is None else min_shape
-                max_shape = [1] * shape_rank if max_shape is None else max_shape
             return {
                 'shape': out_shape,
                 'dtype': x['dtype'],
@@ -776,7 +770,7 @@ class Reshape(PrimitiveWithInfer):
             }
 
         if isinstance(shape_v, Tensor_):
-            validator.check_tensor_dtype_valid("shape", shape['dtype'], [mstype.int64], self.name)
+            validator.check_tensor_dtype_valid("shape", shape['dtype'], [mstype.int32, mstype.int64], self.name)
             shape_v = shape_v.asnumpy().tolist()
         else:
             validator.check_value_type("shape", shape_v, [tuple], self.name)
@@ -7354,13 +7348,12 @@ class Cummax(Primitive):
         >>> cummax = ops.Cummax(axis=0)
         >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
         >>> output = cummax(x)
-        >>> print(output)
-        values:
+        >>> print(output[0])
         [[ 3.  4.  6. 10.]
          [ 3.  6.  7. 10.]
          [ 4.  6.  8. 10.]
          [ 4.  6.  8. 10.]]
-        indices:
+        >>> print(output[1])
         [[0 0 0 0]
          [0 1 1 0]
          [2 1 2 0]
@@ -7995,3 +7988,31 @@ class SegmentMean(Primitive):
         """Initialize SegmentMean"""
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
+class AffineGrid(Primitive):
+    r"""
+    Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
+
+    Refer to :func:`mindspore.ops.affine_grid` for more detail.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> affinegrid = AffineGrid(align_corners=False)
+        >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
+        >>> out_size = Tensor([1, 3, 2, 3], mindspore.int32)
+        >>> output = affinegrid(theta, out_size)
+        >>> print(output)
+        [[[[-0.78333336 -0.06666666]
+        [-0.25       -0.4       ]
+        [ 0.28333336 -0.73333335]]
+        [[-0.28333336  0.73333335]
+        [ 0.25        0.4       ]
+        [ 0.78333336  0.06666666]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False):
+        """Initialize AffineGrid."""
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.init_prim_io_names(inputs=['theta', 'output_size'], outputs=['y'])

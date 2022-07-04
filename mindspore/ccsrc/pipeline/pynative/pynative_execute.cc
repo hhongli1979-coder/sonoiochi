@@ -56,7 +56,7 @@
 #include "pipeline/jit/pipeline.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/pynative/base.h"
-#include "backend/common/optimizer/const_input_to_attr.h"
+#include "backend/common/optimizer/const_input_to_attr_factory.h"
 #include "backend/common/optimizer/helper.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -634,69 +634,29 @@ void ConvertPyObjectToTensor(const OpExecInfoPtr &op_run_info, size_t index, con
   (void)input_tensors->emplace_back(tensor_ptr);
 }
 
-bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, opt::ConstInputToAttrInfoRegister *reg) {
+bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, mindspore::HashSet<size_t> *input_to_attr_ptr) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_EXCEPTION_IF_NULL(reg);
-  // Checking whether attr conversion is needed.
-  bool need_convert_input_to_attr = false;
+  MS_EXCEPTION_IF_NULL(input_to_attr_ptr);
   if (op_run_info->op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
     mindspore::HashSet<size_t> attr_indexes;
     const PrimitivePtr &op_prim = op_run_info->py_primitive;
     MS_EXCEPTION_IF_NULL(op_prim);
-    opt::GetCustomOpAttrIndex(op_prim, &attr_indexes);
-    if (!attr_indexes.empty()) {
-      need_convert_input_to_attr = true;
-      (void)reg->SetConstInputToAttr(attr_indexes);
-    }
-  } else {
-    need_convert_input_to_attr =
-      opt::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(op_run_info->op_name, reg);
+    opt::GetCustomOpAttrIndex(op_prim, input_to_attr_ptr);
+    return !input_to_attr_ptr->empty();
   }
-  // No reg info for this op, return false right away
-  if (!need_convert_input_to_attr) {
-    return false;
-  }
-
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  bool is_dynamic_shape = IsDynamicShape(op_run_info);
-  if (is_dynamic_shape) {
-    if (device_target == kGPUDevice) {
-      if (DynamicShapeConstInputToAttrGPU.find(op_run_info->op_name) == DynamicShapeConstInputToAttrGPU.end()) {
-        need_convert_input_to_attr = false;
-      }
-    } else if (device_target == kCPUDevice) {
-      if (DynamicShapeConstInputToAttrCPU.find(op_run_info->op_name) == DynamicShapeConstInputToAttrCPU.end()) {
-        need_convert_input_to_attr = false;
-      }
-    } else {
-      if (DynamicShapeConstInputToAttr.find(op_run_info->op_name) == DynamicShapeConstInputToAttr.end()) {
-        need_convert_input_to_attr = false;
-      }
-    }
-    // Dynamic shape
-    if (!need_convert_input_to_attr) {
-      MS_LOG(DEBUG) << "Current node is dynamic shape " << op_run_info->op_name;
-      return false;
-    }
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto cur_target = GetCurrentDeviceTarget(device_target, op_run_info->py_primitive);
+  if (device_target != cur_target) {
+    MS_LOG(WARNING) << "primitive target does not match backend: " << device_target
+                    << ", primitive_target: " << cur_target;
+    device_target = cur_target;
   }
-
-  if (device_target != kCPUDevice && op_run_info->op_name == prim::kPrimEmbeddingLookup->name()) {
-    auto cur_target = GetCurrentDeviceTarget(device_target, op_run_info->py_primitive);
-    if (cur_target != kCPUDevice) {
-      return false;
-    }
-  }
-  // Gather op needs converting const input to attr on GPU device
-  if (device_target != kGPUDevice && op_run_info->op_name == prim::kPrimGatherD->name()) {
-    auto cur_target = GetCurrentDeviceTarget(device_target, op_run_info->py_primitive);
-    if (cur_target != kGPUDevice) {
-      need_convert_input_to_attr = false;
-    }
-  }
-  return need_convert_input_to_attr;
+  *input_to_attr_ptr = opt::ConstInputToAttrRegister::GetInstance().GetConstToAttr(op_run_info->op_name, device_target,
+                                                                                   IsDynamicShape(op_run_info));
+  return !input_to_attr_ptr->empty();
 }
 
 void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t> *tensors_mask,
@@ -705,8 +665,8 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
   MS_EXCEPTION_IF_NULL(tensors_mask);
   MS_EXCEPTION_IF_NULL(input_tensors);
 
-  opt::ConstInputToAttrInfoRegister reg;
-  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(op_run_info, &reg);
+  mindspore::HashSet<size_t> input_to_attr;
+  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(op_run_info, &input_to_attr);
   MS_LOG(DEBUG) << "Need convert input to addr " << need_convert_input_to_attr;
   if (need_convert_input_to_attr) {
     // Clone a new prim
@@ -723,8 +683,7 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
   }
   for (size_t index = 0; index < input_num; ++index) {
     // convert const input to attr
-    if (need_convert_input_to_attr &&
-        RunOpConvertConstInputToAttr(op_run_info, index, op_prim, reg.GetConstInputAttrInfo())) {
+    if (need_convert_input_to_attr && RunOpConvertConstInputToAttr(op_run_info, index, op_prim, input_to_attr)) {
       continue;
     }
     // convert const and tuple input to tensor
@@ -2681,6 +2640,7 @@ void ForwardExecutor::SetFeedDynamicInputAbs(const py::object &cell, const py::a
       MS_LOG(DEBUG) << "Dynamic input size " << it->second.size() << " is not equal to real input size " << args.size();
       return;
     }
+    bool id_changed = false;
     for (size_t i = 0; i < args.size(); i++) {
       auto abs = it->second.at(i);
       MS_EXCEPTION_IF_NULL(abs);
@@ -2688,12 +2648,16 @@ void ForwardExecutor::SetFeedDynamicInputAbs(const py::object &cell, const py::a
       MS_EXCEPTION_IF_NULL(shape);
       if (shape->IsDynamic()) {
         const auto &arg_id = GetId(args[i]);
-        MS_LOG(DEBUG) << "Set arg " << i << ", id " << arg_id << ", to be dynamic shape; Arg self abs: "
+        MS_LOG(DEBUG) << "Set arg " << i << ", id " << arg_id << " to be dynamic shape; Arg self abs: "
                       << PyObjToValue(args[i])->ToAbstract()->Broaden()->ToString()
                       << ", dynamic abs: " << abs->ToString();
         dynamic_shape_info_ptr()->obj_id_with_dynamic_output_abs[arg_id] = abs;
         (void)node_abs_map_.erase(arg_id);
+        id_changed = true;
       }
+    }
+    if (id_changed) {
+      grad()->CheckPreviousTopCellCanBeDynamicShape(cell, args);
     }
   }
 }
@@ -3119,10 +3083,10 @@ void GradExecutor::NewGraphInner(const py::object *ret, const py::object &cell, 
   }
 }
 
-void GradExecutor::ChangeTopCellInfo(const TopCellInfoPtr &top_cell, const std::vector<ShapeVector> &new_args_shape) {
+void GradExecutor::ChangeTopCellInfo(const TopCellInfoPtr &top_cell, size_t args_size) {
   MS_EXCEPTION_IF_NULL(top_cell);
   std::string new_cell_id = top_cell->cell_self_info()->cell_self_id;
-  for (size_t i = 0; i < new_args_shape.size(); ++i) {
+  for (size_t i = 0; i < args_size; ++i) {
     new_cell_id += "_" + top_cell->cell_self_info()->args_shape[i]->ToString();
     new_cell_id += top_cell->cell_self_info()->args_type[i]->ToString();
   }
@@ -3148,7 +3112,7 @@ TopCellInfoPtr GradExecutor::ChangeTopCellToDynamicShapeByAuto(const TopCellInfo
   MS_LOG(DEBUG) << "Set dynamic input for auto dynamic shape";
   forward()->SetDynamicInput(cell, args);
   forward()->SetFeedDynamicInputAbs(cell, args);
-  ChangeTopCellInfo(top_cell, new_args_shape);
+  ChangeTopCellInfo(top_cell, new_args_shape.size());
   return top_cell;
 }
 
@@ -3176,8 +3140,45 @@ TopCellInfoPtr GradExecutor::ChangeTopCellToDynamicShapeBySetInputs(const TopCel
       }
     }
   }
-  ChangeTopCellInfo(top_cell, new_args_shape);
+  ChangeTopCellInfo(top_cell, new_args_shape.size());
   return top_cell;
+}
+
+void GradExecutor::UpdateTopCellId(const py::args &args) {
+  if (top_cell_ == nullptr || top_cell_->cell_self_info() == nullptr) {
+    return;
+  }
+  mindspore::HashMap<std::string, ShapeVector> id_with_shape;
+  ShapeVector empty_shape;
+  bool has_dynamic_id = false;
+  for (size_t i = 0; i < args.size(); i++) {
+    const auto &arg_id = GetId(args[i]);
+    const auto item = forward()->dynamic_shape_info_ptr()->obj_id_with_dynamic_output_abs.find(arg_id);
+    if (item != forward()->dynamic_shape_info_ptr()->obj_id_with_dynamic_output_abs.end()) {
+      id_with_shape[arg_id] = (GetShapeFromAbstract(item->second))->shape();
+      has_dynamic_id = true;
+    } else {
+      id_with_shape[arg_id] = empty_shape;
+    }
+  }
+  if (!has_dynamic_id) {
+    return;
+  }
+  // Check current top cell need change id to dynamic id
+  const auto &args_id = top_cell()->cell_self_info()->args_id;
+  bool need_change = std::any_of(args_id.begin(), args_id.end(), [&id_with_shape](const std::string &id) {
+    return id_with_shape.find(id) != id_with_shape.end();
+  });
+  if (need_change) {
+    // Change args shape
+    for (size_t i = 0; i < id_with_shape.size(); ++i) {
+      const auto it = std::next(id_with_shape.begin(), i);
+      if (!it->second.empty() && top_cell()->cell_self_info()->args_id[i] == it->first) {
+        top_cell()->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(it->second);
+      }
+    }
+    ChangeTopCellInfo(top_cell(), top_cell()->cell_self_info()->args_id.size());
+  }
 }
 
 TopCellInfoPtr GradExecutor::GetTopCellWithDynamicShape(const py::object &cell, const py::args &args, bool is_auto) {
@@ -3186,13 +3187,14 @@ TopCellInfoPtr GradExecutor::GetTopCellWithDynamicShape(const py::object &cell, 
     return nullptr;
   }
   const auto &cell_self_id = GetId(cell);
-  auto it = std::find_if(top_cell_list_.begin(), top_cell_list_.end(), [&cell_self_id](const TopCellInfoPtr &elem) {
-    return elem->cell_self_info() != nullptr && elem->cell_self_info()->cell_self_id == cell_self_id;
-  });
+  const auto it =
+    std::find_if(top_cell_list_.begin(), top_cell_list_.end(), [&cell_self_id](const TopCellInfoPtr &elem) {
+      return elem->cell_self_info() != nullptr && elem->cell_self_info()->cell_self_id == cell_self_id;
+    });
   if (it != top_cell_list_.end()) {
     const auto &elem = *it;
     if (elem->dynamic_shape()) {
-      MS_LOG(DEBUG) << "Elem have is already dynamic shape";
+      MS_LOG(DEBUG) << "Elem has already dynamic shape";
       return nullptr;
     }
     std::vector<ShapeVector> new_args_shape;
@@ -3206,6 +3208,7 @@ TopCellInfoPtr GradExecutor::GetTopCellWithDynamicShape(const py::object &cell, 
       }
     }
   }
+  UpdateTopCellId(args);
   return nullptr;
 }
 
@@ -4311,7 +4314,7 @@ void PynativeExecutor::set_graph_phase(const std::string &graph_phase) {
 }
 
 void PynativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) {
-  MS_LOG(DEBUG) << "Set dynamic input for feed mode from cell";
+  MS_LOG(DEBUG) << "Set dynamic input for feed mode from cell id " << GetId(cell);
   forward_executor()->SetDynamicInput(cell, args);
   // After set input, check previous top cell can be make to dynamic shape
   grad_executor()->CheckPreviousTopCellCanBeDynamicShape(cell, args);

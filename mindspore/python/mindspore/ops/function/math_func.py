@@ -45,6 +45,7 @@ from ..operations.math_ops import (
     Lcm,
     Gcd,
     SparseSegmentMean,
+    InplaceUpdateV2,
 )
 from ...common import dtype as mstype
 from ...common.tensor import Tensor
@@ -831,8 +832,9 @@ def inplace_update(x, v, indices):
     Updates specified rows with values in `v`.
 
     Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
-            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
+        indices (Union[int, tuple], Tensor): Indices into the left-most dimension of `x`, and determines which rows of x
+            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x). If the type
+            is Tensor, it supports dynamic shape. Otherwise, it only supports static shape.
         x (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
             float32, float16 and int32.
         v (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
@@ -859,8 +861,13 @@ def inplace_update(x, v, indices):
          [1.  1.5]
          [5.  6. ]]
     """
-    inplace_update_inner = _get_cache_prim(P.InplaceUpdate)(indices)
-    return inplace_update_inner(x, v)
+    if not isinstance(indices, (Tensor, Tensor_)):
+        inplace_update_inner = _get_cache_prim(P.InplaceUpdate)(indices)
+        output = inplace_update_inner(x, v)
+    else:
+        inplace_update_inner = InplaceUpdateV2()
+        output = inplace_update_inner(x, indices, v)
+    return output
 
 
 def inplace_add(x, v, indices):
@@ -3510,6 +3517,37 @@ def rad2deg(x):
     return out
 
 
+def frac(x):
+    """
+    Calculates the fractional part of each element in the input
+
+    Inputs:
+        - x (Tensor) - x is a tensor.
+
+    Outputs:
+        Tensor, has the same shape and type as input.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops as ops
+        >>> x = Tensor([2, 4.2, -2.5], mstype.float16)
+        >>> output = frac(x)
+        >>> print(output)
+        [ 0.      0.1992 -0.5   ]
+    """
+    frac_op = P.Mod()
+    return frac_op(x, 1)
+
+
 #####################################
 # Reduction Operation Functions.
 #####################################
@@ -3617,7 +3655,6 @@ def cummax(x, axis):
         >>> import mindspore.ops as ops
         >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
         >>> output = ops.cummax(x, axis=0)
-        >>> print(output)
         >>> print(output[0])
         [[ 3.  4.  6. 10.]
          [ 3.  6.  7. 10.]
@@ -4001,7 +4038,7 @@ def renorm(input_x, p, dim, maxnorm):
 
     Args:
         input_x: A Tensor, types: float32 or float16.
-        p (float): P-norm.
+        p (int): P-norm.
         dim (int): The dimension that expected to get the slice-tensor.
         maxnorm (float): Max norm.
 
@@ -4458,8 +4495,8 @@ def log2(x):
 
     x_dtype = dtype_op(x)
     denominator = log_(_make_tensor(2, x_dtype))
-    frac = log_(x)
-    output = frac / denominator
+    frac_log = log_(x)
+    output = frac_log / denominator
     return output
 
 
@@ -4545,9 +4582,96 @@ def log10(x):
 
     x_dtype = dtype_op(x)
     denominator = log_(_make_tensor(10, x_dtype))
-    frac = log_(x)
-    output = frac / denominator
+    frac_log = log_(x)
+    output = frac_log / denominator
     return output
+
+
+def kron(x, y):
+    """
+    Computes the Kronecker product, denoted by ⊗, of `x` and `y`.
+
+    If `x` is a :math:`(a_{0}` x :math:`a_{1}` x ... x :math:`a_{n})` tensor
+    and `y` is a :math:`(b_{0}` x :math:`b_{1}` x ... x :math:`b_{n})` tensor,
+    the result will be a :math:`(a_{0}*b_{0}` x :math:`a_{1}*b_{1}` x ... x :math:`a_{n}*b_{n})`
+    tensor with the following entries:
+
+    .. math::
+            (x ⊗ y)_{k_{0},k_{1},...k_{n}} =
+            x_{i_{0},i_{1},...i_{n}} * y_{j_{0},j_{1},...j_{n}},
+
+    where :math:`k_{t} = i_{t} * b_{t} + j_{t}` for 0 ≤ `t` ≤ `n`. If one
+    tensor has fewer dimensions than the other it is unsqueezed
+    until it has the same number of dimensions.
+
+    Note:
+        Supports real-valued and complex-valued inputs.
+
+    Args:
+        x (Tensor): Input tensor.
+        y (Tensor): Input tensor.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `y` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn
+        >>> from mindspore import ops
+        >>> x = Tensor(np.array([[0, 1, 2], [3, 4, 5]])).astype(np.float32)
+        >>> y = Tensor(np.array([[-1, -2, -3], [-4, -6, -8]])).astype(np.float32)
+        >>> output = ops.kron(x, y)
+        >>> print(output)
+        [[  0.   0.   0.  -1.  -2.  -3.  -2.  -4.  -6.]
+         [  0.   0.   0.  -4.  -6.  -8.  -8. -12. -16.]
+         [ -3.  -6.  -9.  -4.  -8. -12.  -5. -10. -15.]
+         [-12. -18. -24. -16. -24. -32. -20. -30. -40.]]
+    """
+
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError("the input x must be Tensor!")
+    if not isinstance(y, (Tensor, Tensor_)):
+        raise TypeError("the input y must be Tensor!")
+    if x is None or y is None:
+        return None
+    if x.ndim == 0 or y.ndim == 0:
+        return x*y
+
+    if x.ndim >= y.ndim:
+        maxdim = x.ndim
+    else:
+        maxdim = y.ndim
+    pad_x = maxdim - x.ndim
+    pad_y = maxdim - y.ndim
+    x_reshape = [0 for x in range(2 * maxdim)]
+    y_reshape = [0 for x in range(2 * maxdim)]
+    result_shape = [0 for x in range(maxdim)]
+
+    for i in range(maxdim):
+        if i >= pad_x:
+            x_reshape[2 * i] = x.shape[i - pad_x]
+        else:
+            x_reshape[2 * i] = 1
+        x_reshape[2 * i + 1] = 1
+        y_reshape[2 * i] = 1
+        if i >= pad_y:
+            y_reshape[2 * i + 1] = y.shape[i - pad_y]
+        else:
+            y_reshape[2 * i + 1] = 1
+        result_shape[i] = x_reshape[2 * i] * y_reshape[2 * i + 1]
+
+    x = x.reshape(x_reshape)
+    y = y.reshape(y_reshape)
+    result = (x * y).reshape(result_shape)
+    return result
 
 
 __all__ = [
@@ -4676,5 +4800,7 @@ __all__ = [
     'xlogy',
     'log10',
     'approximate_equal',
+    'frac',
+    'kron'
 ]
 __all__.sort()

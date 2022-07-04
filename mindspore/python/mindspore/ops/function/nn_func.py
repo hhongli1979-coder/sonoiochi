@@ -15,13 +15,16 @@
 
 """Defines nn operators with functional form."""
 
+from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN
 from mindspore.ops.operations import image_ops as IMG
 import mindspore.common.dtype as mstype
 from ...common.tensor import Tensor
+from ..._c_expression import Tensor as Tensor_
 from .._primitive_cache import _get_cache_prim
-from ..._checkparam import Rel, Validator
+from ..._checkparam import Rel
+from ..._checkparam import Validator as validator
 
 slice_ = P.Slice()
 fast_gelu_ = P.FastGeLU()
@@ -275,9 +278,9 @@ def celu(x, alpha=1.0):
     return celu_op(x)
 
 
-def dropout2d(x, keep_prob=0.5):
+def dropout2d(x, p=0.5):
     """
-    During training, randomly zeroes some channels of the input tensor with probability 1-`keep_prob`
+    During training, randomly zeroes some channels of the input tensor with probability `p`
     from a Bernoulli distribution(For a 4-dimensional tensor with a shape of :math: `NCHW`,
     the channel feature map refers
     to a 2-dimensional feature map with the shape of :math: `HW`).
@@ -285,7 +288,7 @@ def dropout2d(x, keep_prob=0.5):
     For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a to-be-processed
     `2D` tensor input[i,j].
     Each channel will be zeroed out independently on every forward call which based on Bernoulli distribution
-    probability 1-`keep_prob`.
+    probability `p`.
 
     `dropout2d` can improve the independence between channel feature maps.
 
@@ -293,8 +296,8 @@ def dropout2d(x, keep_prob=0.5):
         x (Tensor): A `4D` tensor with shape :math:`(N, C, H, W)`, where `N` is the batch size, `C` is the number
             of channels, `H` is the feature height, and `W` is the feature width. The data type must be int8,
             int16, int32, int64, float16 or float32.
-        keep_prob (float): The keeping probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            which means dropping out 20% of channels. Default: 0.5.
+        p (float): The keeping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
+            which means dropping out 80% of channels. Default: 0.5.
 
     Returns:
         output (Tensor): With the same shape and data type as `x`.
@@ -303,35 +306,35 @@ def dropout2d(x, keep_prob=0.5):
     Raises:
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
-        TypeError: If the data type of `keep_prob` is not float.
-        ValueError: If `keep_prob` is out of the range `[0.0, 1.0]`.
+        TypeError: If the data type of `p` is not float.
+        ValueError: If `p` is out of the range `[0.0, 1.0]`.
         ValueError: If `x` shape is not `4D`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dropout2d_op = ops.dropout2d(keep_prob=0.5)
+        >>> dropout2d_op = ops.dropout2d(p=0.5)
         >>> input_x = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
         >>> output, mask = dropout2d_op(input_x)
         >>> print(output.shape)
         (2, 1, 2, 3)
     """
-    dropout_2d_op = NN.Dropout2D(keep_prob)
+    dropout_2d_op = NN.Dropout2D(1.0 - p)
     return dropout_2d_op(x)
 
 
-def dropout3d(x, keep_prob=0.5):
+def dropout3d(x, p=0.5):
     """
     During training, randomly zeroes some channels of the input tensor
-    with probability 1-`keep_prob` from a Bernoulli distribution(For a 5-dimensional tensor
+    with probability `p` from a Bernoulli distribution(For a 5-dimensional tensor
     with a shape of :math: `NCDHW`,
     the channel feature map refers to a 3-dimensional feature map with a shape of :math: `DHW`).
 
     For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a to-be-processed
     `3D` tensor input[i,j].
     Each channel will be zeroed out independently on every forward call which based on Bernoulli distribution
-    probability 1-`keep_prob`.
+    probability `p`.
 
     `dropout3d` can improve the independence between channel feature maps.
 
@@ -339,8 +342,8 @@ def dropout3d(x, keep_prob=0.5):
         x (Tensor): A `5D` tensor with shape :math:`(N, C, D, H, W)`, where `N` is the batch size, `C` is the number
             of channels, `D` is the feature depth, `H` is the feature height, and `W` is the feature width.
             The data type must be int8, int16, int32, int64, float16 or float32.
-        keep_prob (float): The keeping probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            which means dropping out 20% of channels. Default: 0.5.
+        p (float): The keeping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
+            which means dropping out 80% of channels. Default: 0.5.
 
     Returns:
         output (Tensor): With the same shape and data type as `x`.
@@ -349,21 +352,21 @@ def dropout3d(x, keep_prob=0.5):
     Raises:
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
-        TypeError: If the data type of `keep_prob` is not float.
-        ValueError: If `keep_prob` is out of the range `[0.0, 1.0]`.
+        TypeError: If the data type of `p` is not float.
+        ValueError: If `p` is out of the range `[0.0, 1.0]`.
         ValueError: If `x` shape is not 5D.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dropout3d_op = ops.dropout2D(keep_prob=0.5)
+        >>> dropout3d_op = ops.dropout2D(p=0.5)
         >>> input_x = Tensor(np.ones([2, 1, 2, 1, 2]), mindspore.float32)
         >>> output, mask = dropout3d_op(input_x)
         >>> print(output.shape)
         (2, 1, 2, 1, 2)
     """
-    dropout_3d_op = NN.Dropout3D(keep_prob)
+    dropout_3d_op = NN.Dropout3D(1.0 - p)
     return dropout_3d_op(x)
 
 
@@ -541,70 +544,99 @@ def hardswish(x):
     return hardswish_(x)
 
 
-def interpolate_output_shape(shape, scales, sizes, prim_name=None):
-    """Check input and calculate output shape"""
-    Validator.check_int(len(shape), 3, Rel.EQ, "input dims", prim_name)
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+@constexpr
+def _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transformation_mode, mode,
+                              prim_name):
+    """Check input"""
+    msg_prefix = f"For '{prim_name}', the"
+    validator.check_value_type("coordinate_transformation_mode", coordinate_transformation_mode, [str], prim_name)
+    support_coordinate_mode_list = ["align_corners", "half_pixel", "asymmetric"]
+    if coordinate_transformation_mode not in support_coordinate_mode_list:
+        raise TypeError(f"{msg_prefix} coordinate_transformation_mode must be in {support_coordinate_mode_list},"
+                        " but got {coordinate_transformation_mode}")
+    validator.check_value_type("mode", mode, [str], prim_name)
+    if mode == "linear":
+        validator.check_int(input_dims, 3, Rel.EQ, "input dims", prim_name)
+    elif mode == "bilinear":
+        validator.check_int(input_dims, 4, Rel.EQ, "input dims", prim_name)
+    else:
+        raise TypeError(f"{msg_prefix} mode must be 'linear' or 'bilinear', but got {mode}")
+
     if sizes is None and scales is None:
         raise ValueError(f"{msg_prefix} 'sizes' and 'scale' both none.")
     if sizes is not None and scales is not None:
         raise ValueError(f"{msg_prefix} 'sizes' and 'scale' both not none.")
     if sizes is not None:
         if not isinstance(sizes, tuple):
-            raise ValueError(
+            raise TypeError(
                 f"{msg_prefix} 'sizes' must be tuple or None, but got {type(sizes).__name__}.")
-
-        Validator.check_int(len(sizes), len(shape)-2, Rel.EQ, "sizes", prim_name)
-        return Tensor(sizes)
-
+        for item in sizes:
+            validator.check_positive_int(item, 'sizes item', prim_name)
+            validator.check_value_type("sizes item", item, int, prim_name)
+        validator.check_int(len(sizes), input_dims - 2, Rel.EQ, "sizes", prim_name)
+        return
     if not isinstance(scales, tuple):
-        raise ValueError(
+        raise TypeError(
             f"{msg_prefix} 'scales' must be tuple or None, but got {type(scales).__name__}.")
-
+    for item in scales:
+        validator.check_positive_float(item, 'scales item', prim_name)
+        validator.check_value_type("scales item", item, float, prim_name)
     scales_dims = len(scales)
-    Validator.check_int(scales_dims, len(shape), Rel.EQ, "scales dims", "interpolate")
-    Validator.check_float(scales[0], 1.0, Rel.EQ, "scales[0]", "interpolate")
-    Validator.check_float(scales[1], 1.0, Rel.EQ, "scales[1]", "interpolate")
+    validator.check_int(scales_dims, input_dims, Rel.EQ, "scales dims", prim_name)
+    validator.check_float(scales[0], 1.0, Rel.EQ, "scales[0]", prim_name)
+    validator.check_float(scales[1], 1.0, Rel.EQ, "scales[1]", prim_name)
+
+
+def _interpolate_output_shape(shape, scales, sizes, mode):
+    """calculate output shape"""
+    if sizes is not None:
+        if mode == "bilinear":
+            return sizes
+        return Tensor(sizes)
     ret = ()
     for i in range(2, len(shape)):
         ret = ret + (int(scales[i] * shape[i]),)
+    if mode == "bilinear":
+        return ret
     return Tensor(ret)
 
 
 def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_mode="align_corners", mode="linear"):
-    """
+    r"""
     Using the interpolate method specified by 'mode' resize the input tensor 'x'.
 
     .. warning::
-        This is an experimental prototype that is subject to change.
-        The 'roi' is reserved interface for 'crop_and_resize' coordinate transformation mode, which is not support now.
-
-    .. note:
-        The 'linear' mode is the only support mode for now.
+        - This is an experimental prototype that is subject to change.
+        - The 'roi' is reserved interface for 'crop_and_resize' coordinate transformation mode,
+          which is not support now.
+        - The Ascend platforms is currently not supported when 'mode' is "linear".
+        - The 'half_pixel' coordinate_transformation_mode is currently not supported on CPU device
+          when mode is "bilinear".
 
     Args:
-        x (Tensor): a 3-D, 4-D or 5-D tensor which to resize. Must be one of the following types: uint8, int8, int16,
-            int32, int64, float16, float, double.
+        x (Tensor): a 3-D, 4-D or 5-D tensor which to resize.
         roi (tuple[float], optional): a tuple of float. Only takes effect when attr coordinate_transformation_mode is
             'crop_and_resize'.
-        scales (tuple[float], optional): a tuple of float. Describe the scale along each dimension. Only one of 'scales'
-            and 'sizes' can be specified.
-        sizes (tuple[int], optional): a tuple of int, describes the shape of the output tensor. Only one of 'scales' and
-        'sizes' can be specified.  If 'size' is specified, then set 'scales' to 'None' in this operator's input list.
+        scales (tuple[float], optional): a tuple of float. Describe the scale along each dimension. Its length is the
+            same as that of shape of `x`. Only one of 'scales' and 'sizes' can be specified.
+        sizes (tuple[int], optional): a tuple of int, describes the shape of the output tensor. Only one of 'scales'
+            and 'sizes' can be specified.  If 'size' is specified, then set 'scales' to 'None' in this operator's input
+            list. It is 1 int elements :math:`(new\_width,)` when 'mode' is "linear". It is 2 int elements
+            :math:`(new\_height, new\_width)` when 'mode' is "bilinear".
         coordinate_transformation_mode (string): Default is 'align_corners'. Describes how to transform the coordinate
             in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel', 'asymmetric'.
-        mode (string): Default is 'linear'. The method used to interpolate.
+        mode (string): The method used to interpolate: 'linear' | 'bilinear'. Default is 'linear'.
 
     Returns:
-        Resized tensor, with data type float32.
+        Resized tensor, with the same data type as input `x`.
 
     Supported Platforms:
-        ``CPU`` ``GPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Raises:
-        TypeError: If dtype of `x` is not in the support list.
+        TypeError: If `x` is not a Tensor.
         TypeError: If `scales` is not a float tuple.
-        TypeError: If `size` is not a int64_t tuple.
+        TypeError: If `size` is not a int tuple.
         TypeError: If `coordinate_transformation_mode` is not a string.
         TypeError: If `coordinate_transformation_mode` is not in the support list.
         TypeError: If `mode` is not a string.
@@ -617,20 +649,40 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
         >>> print(output)
         [[[1. 1.4 1.8 2.2 2.6 3.]
           [4. 4.4 4.8 5.2 5.6 6.]]]
+        >>>
+        >>> x = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
+        >>> output = ops.interpolate(x, None, None, (5, 5), "asymmetric", "bilinear")
+        >>> print(output)
+        [[[[1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]
+           [1. 2. 3. 4. 5.]]]]
     """
-
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError("For interpolate, the input x must be tensor")
     input_shape = x.shape
-    output_size = interpolate_output_shape(input_shape, scales, sizes)
-
     input_dims = len(input_shape)
-    if input_dims == 3 and mode == "linear" and (coordinate_transformation_mode is None or
-                                                 coordinate_transformation_mode == "asymmetric"):
-        return IMG.ResizeLinear1D(coordinate_transformation_mode="asymmetric")(x, output_size)
-    if input_dims == 3 and mode == "linear" and (coordinate_transformation_mode in ("align_corners", "half_pixel")):
-        return IMG.ResizeLinear1D(coordinate_transformation_mode=coordinate_transformation_mode)(x, output_size)
+    _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transformation_mode, mode,
+                              "interpolate")
+    output_size = _interpolate_output_shape(input_shape, scales, sizes, mode)
 
-    raise NotImplementedError(
-        "Input Error: {}D input Tensors with {} mode not support now".format(input_dims, mode))
+    if mode == "linear":
+        resize_linear_inner = _get_cache_prim(IMG.ResizeLinear1D)(
+            coordinate_transformation_mode=coordinate_transformation_mode)
+        return resize_linear_inner(x, output_size)
+    if mode == "bilinear":
+        align_corners = False
+        half_pixel_centers = False
+        if coordinate_transformation_mode == "align_corners":
+            align_corners = True
+        elif coordinate_transformation_mode == "half_pixel":
+            half_pixel_centers = True
+        resize_bilinear_inner = _get_cache_prim(IMG.ResizeBilinearV2)(align_corners, half_pixel_centers)
+        return resize_bilinear_inner(x, output_size)
+
+    raise TypeError(
+        "Input Error: For interpolate,  {} mode is not support now".format(mode))
 
 
 def softsign(x):
@@ -1436,6 +1488,69 @@ def mish(x):
     return mish_(x)
 
 
+def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False, return_indices=False):
+    r"""
+    Performs a 3D max pooling on the input Tensor.
+
+    Typically the input is of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, MaxPool outputs
+    regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given kernel size
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, d, h, w) =
+        \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
+
+    Args:
+        x (Tensor): Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`.
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
+            value, is an int number that represents depth, height and width of the kernel, or a tuple of
+            three int numbers that represent depth, height and width respectively.
+        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the depth, height and width of movement are both stride, or a tuple of three int numbers that
+            represent depth, height and width of movement respectively. Default: `kernel_size`.
+        padding (Union[int, tuple[int]]): int number that represents the depth, height and width of movement are both
+            strides, or a tuple of three int numbers that represent depth, height and width of movement respectively.
+        dilation (Union[int, tuple[int]]): Control the stride of elements in the kernel. Default: '(1, 1, 1)'.
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
+        return_indices (bool): If `return_indices` is True, the indices of max value would be return,
+            else would not be return. Default: False.
+
+    Returns:
+        If `return_indices` is False, return a Tensor `output`, else return a tuple (`output`, `argmax`).
+
+        - **output** (Tensor) -  Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})`.
+          It has the same data type as `x`.
+        - **argmax** (Tensor) -  Max values' index represented by the mask. Data type is int64. It will be return only
+          when `return_indices` is True.
+
+    Raises:
+        TypeError: If `kernel_size` or `stride` is not int, list or tuple.
+        TypeError: If `x` is not a Tensor.
+        ValueError: If `kernel_size` or `stride` is less than 1.
+        ValueError: If `pads` is less than 0.
+        ValueError: If length of shape of `x` is not equal to 5.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.arange(2 * 1 * 2 * 2 * 2).reshape((2, 1, 2, 2, 2)), mindspore.float32)
+        >>> output_tensor, argmax = ops.max_pool3d(x, kernel_size=2, stride=1, padding=1, return_indices=True)
+        >>> print(output_tensor.shape)
+        [2, 1, 3, 3, 3]
+        >>> print(argmax.shape)
+        [2, 1, 3, 3, 3]
+    """
+    strides = stride if (stride is not None) else kernel_size
+    max_pool3d_with_argmax_ = _get_cache_prim(NN.MaxPool3DWithArgmax)(
+        kernel_size, strides, padding, dilation, ceil_mode)
+    out, indices = max_pool3d_with_argmax_(x)
+    if return_indices:
+        return out, indices
+    return out
+
+
 def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zeros', align_corners=False):
     """
     Given an `input_x` and a flow-field `grid`, computes the `output` using `input_x` values and pixel locations from
@@ -1515,6 +1630,59 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     return _grid_sampler_3d(input_x, grid)
 
 
+def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
+    r"""
+    Performs greedy decoding on the logits given in inputs.
+
+    Args:
+        inputs (Tensor) - The input Tensor must be a 3-D tensor whose shape is
+            :math:`(max\_time, batch\_size, num\_classes)`. `num_classes` must be `num_labels + 1` classes,
+            `num_labels` indicates the number of actual labels. Blank labels are reserved.
+            Default blank label is `num_classes - 1`. Data type must be float32 or float64.
+        sequence_length (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch\_size, )`.
+            The type must be int32. Each value in the tensor must be equal to or less than `max_time`.
+        merge_repeated (bool): If true, merge repeated classes in output. Default: True.
+
+    Returns:
+        decoded_indices (Tensor): A tensor with shape of :math:`(total\_decoded\_outputs, 2)`.
+            Data type is int64.
+        decoded_values (Tensor): A tensor with shape of :math:`(total\_decoded\_outputs, )`,
+            it stores the decoded classes. Data type is int64.
+        decoded_shape (Tensor): A tensor with shape of :math:`(batch\_size, max\_decoded\_legth)`.
+            Data type is int64.
+        log_probability (Tensor): A tensor with shape of :math:`(batch\_size, 1)`,
+            containing sequence log-probability, has the same type as `inputs`.
+
+    Raises:
+        TypeError: If `merge_repeated` is not a bool.
+        ValueError: If length of shape of `inputs` is not equal to 3.
+        ValueError: If length of shape of `sequence_length` is not equal to 1.
+        ValueError: If value in the `sequence_length` is larger than `max_time`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> inputs = Tensor(np.array([[[0.6, 0.4, 0.2], [0.8, 0.6, 0.3]],
+        ...                           [[0.0, 0.6, 0.0], [0.5, 0.4, 0.5]]]), mindspore.float32)
+        >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
+        >>> decoded_indices, decoded_values, decoded_shape, log_probability = ctc_greedy_decode(inputs, sequence_length)
+        >>> print(decoded_indices)
+        [[0 0]
+         [0 1]
+         [1 0]]
+        >>> print(decoded_values)
+        [0 1 0]
+        >>> print(decoded_shape)
+        [2 2]
+        >>> print(log_probability)
+        [[-1.2]
+         [-1.3]]
+    """
+    _ctc_greedy_decoder = _get_cache_prim(NN.CTCGreedyDecoder)(merge_repeated)
+    return _ctc_greedy_decoder(inputs, sequence_length)
+
+
 __all__ = [
     'adaptive_avg_pool2d',
     'adaptive_max_pool3d',
@@ -1540,6 +1708,7 @@ __all__ = [
     'cross_entropy',
     'grid_sample',
     'smooth_l1_loss',
-    'nll_loss'
+    'nll_loss',
+    'ctc_greedy_decoder'
 ]
 __all__.sort()

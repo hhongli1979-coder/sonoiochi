@@ -967,7 +967,7 @@ class Tanh(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Tanh"""
-        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class FusedBatchNorm(Primitive):
@@ -1609,15 +1609,27 @@ class _Pool(PrimitiveWithInfer):
             _, _, stride_h, stride_w = self.strides
 
         if self.pad_mode == "VALID":
-            out_h = math.ceil((input_h - (kernel_h - 1)) / stride_h)
-            out_w = math.ceil((input_w - (kernel_w - 1)) / stride_w)
+            if input_h == -1:
+                out_h = -1
+            else:
+                out_h = math.ceil((input_h - (kernel_h - 1)) / stride_h)
+            if input_w == -1:
+                out_w = -1
+            else:
+                out_w = math.ceil((input_w - (kernel_w - 1)) / stride_w)
         elif self.pad_mode == "SAME":
-            out_h = math.ceil(input_h / stride_h)
-            out_w = math.ceil(input_w / stride_w)
+            if input_h == -1:
+                out_h = -1
+            else:
+                out_h = math.ceil(input_h / stride_h)
+            if input_w == -1:
+                out_w = -1
+            else:
+                out_w = math.ceil(input_w / stride_w)
         out_shape = [batch, channel, out_h, out_w] if self.format == "NCHW" else [batch, out_h, out_w, channel]
 
         for shape_value in out_shape:
-            if shape_value <= 0:
+            if shape_value <= 0 and shape_value != -1:
                 raise ValueError(f"For '{self.name}', the each element of the output shape must be larger than 0, "
                                  f"but got output shape: {out_shape}. The input shape: {x_shape}, "
                                  f"kernel size: {self.kernel_size}, strides: {self.strides}."
@@ -2256,6 +2268,56 @@ class Conv2DBackpropInput(Primitive):
             for x in pad_list:
                 validator.check_non_negative_int(x, 'element of pad_list', self.name)
             self.pad_list = pad_list
+
+
+class MaxPool3DWithArgmax(Primitive):
+    r"""
+    Performs a 3D max pooling on the input Tensor and returns both max values and indices.
+
+    Refer to :func:`mindspore.ops.max_pool3d` for more detail.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.arange(2 * 1 * 2 * 2 * 2).reshape((2, 1, 2, 2, 2)), mindspore.float32)
+        >>> max_pool3d_with_arg_op = ops.MaxPool3DWithArgmax(ksize=2, strides=1, pads=1)
+        >>> output_tensor, argmax = max_pool3d_with_arg_op(x)
+        >>> print(output_tensor.shape)
+        [2, 1, 3, 3, 3]
+        >>> print(argmax.shape)
+        [2, 1, 3, 3, 3]
+    """
+
+    @prim_attr_register
+    def __init__(self, ksize, strides, pads, dilation=(1, 1, 1), ceil_mode=False,
+                 data_format="NCDHW", argmax_type=mstype.int64):
+        """Initialize MaxPool3DWithArgmax."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y', 'argmax'])
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        validator.check_value_type('data_format', data_format, str, self.name)
+        validator.check_value_type("argmax_type", argmax_type, [mstype.Type], self.name)
+        argmax_type_valid_values = (mstype.int32, mstype.int64)
+        validator.check_type_name(
+            "argmax_type", argmax_type, argmax_type_valid_values, self.name)
+        self.data_format = validator.check_string(
+            data_format, ['NCDHW'], 'data_format', self.name)
+        if argmax_type == mstype.int32:
+            self.add_prim_attr('argmax_type', 'int32')
+        elif argmax_type == mstype.int64:
+            self.add_prim_attr('argmax_type', 'int64')
+        else:
+            raise ValueError(f"For '{self.name}', the 'argmax_type' must be mstype.int32 or mstype.int64, "
+                             f"but got {self.argmax_type}.")
+        self.ksize = _check_3d_int_or_tuple("ksize", ksize, self.name, ret_five=False)
+        self.add_prim_attr('ksize', self.ksize)
+        self.strides = _check_3d_int_or_tuple("strides", strides, self.name, ret_five=False)
+        self.add_prim_attr('strides', self.strides)
+        self.pads = _check_3d_int_or_tuple("pads", pads, self.name, greater_zero=False, ret_five=False)
+        self.add_prim_attr('pads', self.pads)
+        self.dilation = _check_3d_int_or_tuple("dilation", dilation, self.name, allow_five=True, ret_five=False)
+        self.add_prim_attr('dilation', self.dilation)
 
 
 class Conv2DTranspose(Conv2DBackpropInput):
@@ -3387,6 +3449,12 @@ class ResizeBilinear(PrimitiveWithInfer):
 
     The resizing only affects the lower two dimensions which represent the height and width. The input images
     can be represented by different data types, but the data types of output images are always float32.
+
+    For general resize, refer to :func:`mindspore.ops.interpolate` for more detail.
+
+    .. warning::
+        This interface does not support dynamic shape and is subject to change or deletion,
+        use :func:`mindspore.ops.interpolate` instead.
 
     Args:
         size (Union[tuple[int], list[int]]): A tuple or list of 2 int elements :math:`(new\_height, new\_width)`,
@@ -5687,7 +5755,7 @@ class ApplyAdagradV2(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class SparseApplyAdagrad(PrimitiveWithInfer):
+class SparseApplyAdagrad(Primitive):
     r"""
     Updates relevant entries according to the adagrad scheme.
 
@@ -5732,7 +5800,7 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
 
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -5769,21 +5837,6 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, var_shape, accum_shape, grad_shape, indices_shape):
-        validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
-        validator.check('len of var shape', len(var_shape), 'len of grad shape', len(grad_shape), Rel.EQ, self.name)
-        if len(var_shape) > 1:
-            validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
-        validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
-        return var_shape, accum_shape
-
-    def infer_dtype(self, var_type, accum_type, grad_type, indices_type):
-        args = {'var': var_type, 'accum': accum_type, 'grad': grad_type}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('indices', indices_type, [mstype.int32], self.name)
-        return var_type, accum_type
 
 
 class SparseApplyAdagradV2(PrimitiveWithInfer):
@@ -8666,6 +8719,7 @@ class ApplyAdagradDA(Primitive):
     def __init__(self, use_locking=False):
         """Initialize ApplyAdagradDA"""
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class SparseApplyRMSProp(Primitive):

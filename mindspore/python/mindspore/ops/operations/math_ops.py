@@ -1712,6 +1712,57 @@ class Neg(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
+class InplaceUpdateV2(Primitive):
+    r"""
+    Updates specified rows with values in `v`.
+
+    Note:
+        This operator only supports dynamic shape. As for static shape, please use operator 'InplaceUpdate' instead.
+
+    Args:
+
+    Inputs:
+        - **x** (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
+          float32, float16 and int32.
+        - **indices** (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
+            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
+        - **v** (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
+          the first dimension, which must be the same as the size of `indices`.
+
+    Outputs:
+        Tensor, with the same type and shape as the input `x`.
+
+    Raises:
+        TypeError: If `indices` is neither int nor tuple.
+        TypeError: If `indices` is a tuple and its element is not an int.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> indices = (0, 1)
+        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplace_update = ops.InplaceUpdate(indices)
+        >>> output = inplace_update(x, v)
+        >>> print(output)
+        [[0.5 1. ]
+         [1.  1.5]
+         [5.  6. ]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize InplaceUpdateV2"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'v'], outputs=['y'])
+
+    def __call__(self, x, indices, v):
+        args = [x, indices, v]
+        output = _run_op(self, self.name, args)
+        return output
+
+
+
 class InplaceUpdate(PrimitiveWithInfer):
     r"""
     Updates specified rows with values in `v`.
@@ -1734,7 +1785,7 @@ class InplaceUpdate(PrimitiveWithInfer):
         TypeError: If `indices` is a tuple and its element is not an int.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> indices = (0, 1)
@@ -1758,25 +1809,6 @@ class InplaceUpdate(PrimitiveWithInfer):
             self.indices = (indices,)
         for item in self.indices:
             validator.check_value_type("item of indices", item, [int], self.name)
-
-    def infer_dtype(self, x_dtype, v_dtype):
-        args = {'x': x_dtype, 'v': v_dtype}
-        valid_type = [mstype.int32, mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
-        return x_dtype
-
-    def infer_shape(self, x_shape, v_shape):
-        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
-        validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
-                        Rel.EQ, self.name)
-        for i in self.indices:
-            if i < 0 or i >= x_shape[0]:
-                raise ValueError(f"For '{self.name}', the value of indices must be in [0, {x_shape[0]}), "
-                                 f"but got {i}.")
-        x_rank = len(x_shape)
-        for idx in range(x_rank)[1:]:
-            validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
-        return x_shape
 
 
 class InplaceAdd(PrimitiveWithInfer):
@@ -2217,7 +2249,7 @@ class Pow(Primitive):
         return None
 
 
-class Exp(PrimitiveWithInfer):
+class Exp(Primitive):
     r"""
     Returns exponential of a tensor element-wise.
 
@@ -2227,32 +2259,20 @@ class Exp(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> x = Tensor(np.array([0.0, 1.0, 3.0]), mindspore.float32)
         >>> exp = ops.Exp()
         >>> output = exp(x)
         >>> print(output)
-        [ 2.718282  7.389056 54.598152]
+        [ 1.        2.718282 20.085537]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize Exp"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
-        validator.check_subclass("x", x_type, mstype.tensor, self.name)
-        return x_type
-
-    def infer_value(self, x):
-        if x is not None:
-            x = x.asnumpy()
-            out = np.exp(x)
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
+        self.add_prim_attr("base", -1.0)
+        self.add_prim_attr("scale", 1.0)
+        self.add_prim_attr("shift", 0.0)
 
 
 class ReduceStd(Primitive):
@@ -2417,11 +2437,11 @@ class Expm1(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([0.0, 1.0, 2.0, 4.0]), mindspore.float32)
+        >>> x = Tensor(np.array([0.0, 2.0, 3.0, 5.0]), mindspore.float32)
         >>> expm1 = ops.Expm1()
         >>> output = expm1(x)
         >>> print(output)
-        [ 0.        1.718282  6.389056 53.598152]
+        [  0.         6.389056  19.085537 147.41316 ]
     """
 
     @prim_attr_register
@@ -6389,3 +6409,103 @@ class CholeskySolve(Primitive):
         """Initialize CholeskySolve"""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
         validator.check_value_type('upper', upper, [bool], self.name)
+
+
+class FFTWithSize(Primitive):
+    r"""
+    Fourier transform, can be adjusted by parameters to achieve FFT/IFFT/RFFT/IRFFT.
+
+    For fft, it computes the following expression:
+
+    .. math::
+        X[\omega_1, \dots, \omega_d] =
+            \sum_{n_1=0}^{N_1-1} \dots \sum_{n_d=0}^{N_d-1} x[n_1, \dots, n_d]
+             e^{-j\ 2 \pi \sum_{i=0}^d \frac{\omega_i n_i}{N_i}},
+
+    where :math:`d` = :attr:`signal_ndim` is number of dimensions for the
+    signal, and :math:`N_i` is the size of signal dimension :math:`i`.
+
+    For ifft, it computes the following expression:
+
+    .. math::
+        X[\omega_1, \dots, \omega_d] =
+            \frac{1}{\prod_{i=1}^d N_i} \sum_{n_1=0}^{N_1-1} \dots \sum_{n_d=0}^{N_d-1} x[n_1, \dots, n_d]
+             e^{\ j\ 2 \pi \sum_{i=0}^d \frac{\omega_i n_i}{N_i}},
+
+    where :math:`d` = :attr:`signal_ndim` is number of dimensions for the
+    signal, and :math:`N_i` is the size of signal dimension :math:`i`.
+
+    Note:
+        FFT/IFFT requires complex64 or complex128 inputs, return complex64 or complex128 outputs.
+        RFFT requires float32 or float64 inputs, return complex64 or complex128 outputs.
+        IRFFT requires complex64 or complex128 inputs, return float32 or float64 outputs.
+
+    Args:
+        signal_ndim(int): The number of dimensions in each signal, this controls how many dimensions of the fourier
+                          transform are realized, can only be 1, 2 or 3.
+        inverse(bool): Whether it is the inverse transformation, used to select FFT or IFFT and RFFT or IRFFT.
+        real(bool): Whether it is the real transformation, used to select FFT/IFFT or RFFT/IRFFT.
+        norm(str): The default normalization ("backward") has the direct (forward) transforms unscaled
+            and the inverse (backward) transforms scaled by 1/n.
+            "ortho" has both direct and inverse transforms are scaled by 1/sqrt(n).
+            "forward" has the direct transforms scaled by 1/n and the inverse transforms unscaled.
+            n is the input x's element numbers.
+        onesided(bool): Controls whether the input is halved to avoid redundancy. Default: True.
+        signal_sizes(list): Size of the original signal (the signal before rfft, no batch dimension),
+            only in irfft mode and set onesided=true requires the parameter. Default: [].
+
+    Inputs:
+        - **x** (Tensor) - The dimension of the input tensor must be greater than or equal to signal_ndim.
+
+    Outputs:
+        A tensor containing the complex-to-complex, real-to-complex or complex-to-real Fourier transform result.
+
+    Raises:
+        TypeError: If the input type of FFT/IFFT/IRFF is not one of: complex64, complex128.
+        TypeError: If the input type of RFFT is not one of: float32, float64.
+        TypeError: If the input type is not Tensor.
+        ValueError: If `x` dimension is less than signal_ndim.
+        ValueError: If signal_ndim is greater than 3 or less than 1.
+        ValueError: If norm is none of "backward", "forward" or "ortho".
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+          >>> # case FFT: signal_ndim: 1, inverse: False, real: False.
+          >>> fft_in = Tensor(np.array([2, 1, 2]), mindspore.complex64)
+          >>> fft_net = math_ops.FFTWithSize(signal_ndim=1, inverse=False, real=False)
+          >>> fft_output = fft_net(fft_in)
+          >>> print(fft_output)
+          [5.0000005 +2.9802322e-08j 0.50000036+8.6602569e-01j
+           0.49999955-8.6602527e-01j]
+          >>> # case IFFT: signal_ndim: 1, inverse: True, real: False.
+          >>> ifft_in = fft_output
+          >>> ifft_net = math_ops.FFTWithSize(signal_ndim=1, inverse=True, real=False)
+          >>> ifft_output = ifft_net(ifft_in)
+          >>> print(ifft_output)
+          [2.       +1.291434e-07j 1.0000004+7.947286e-08j 2.0000005-7.947286e-08j]
+          >>> # case RFFT2D: signal_ndim: 2, inverse: False, real: True.
+          >>> rfft_in = Tensor(np.array([[2, 1, 2], [3, 1, 6]]), mindspore.float32)
+          >>> rfft_net = math_ops.FFTWithSize(signal_ndim=2, inverse=False, real=True)
+          >>> rfft_output = rfft_net(rfft_in)
+          >>> print(rfft_output)
+          [[ 1.5000001e+01+2.0954278e-07j  1.1920929e-06+5.1961541e+00j]
+           [-5.0000005e+00-5.9604645e-08j  9.9999934e-01-3.4641027e+00j]]
+          >>> # case IRFFT2D: signal_ndim: 2, inverse: True, real: True.
+          >>> irfft_in = rfft_output
+          >>> irfft_net = math_ops.FFTWithSize(signal_ndim=2, inverse=True, real=True, signal_sizes=rfft_in.shape)
+          >>> irfft_output = irfft_net(irfft_in)
+          >>> print(irfft_output)
+          [[2.0000002  0.99999976 2.0000005 ]
+          [3.0000007  0.999999   6.000002  ]]
+    """
+    @prim_attr_register
+    def __init__(self, signal_ndim, inverse, real, norm="backward", onesided=True, signal_sizes=()):
+        """Initialize FFTWithSize."""
+        validator.check_value_type('signal_ndim', signal_ndim, [int], self.name)
+        validator.check_value_type('inverse', inverse, [bool], self.name)
+        validator.check_value_type('real', real, [bool], self.name)
+        validator.check_value_type('norm', norm, [str], self.name)
+        validator.check_value_type('onesided', onesided, [bool], self.name)
+        validator.check_value_type('signal_sizes', signal_sizes, [tuple, list], self.name)

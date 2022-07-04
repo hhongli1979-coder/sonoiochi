@@ -140,14 +140,12 @@ def matrix_band_part(x, lower, upper):
     r"""
     Copy a tensor setting everything outside a central band in each innermost matrix to zero.
 
-    The shapes of `x`, `lower` and `upper` need to be the same or broadcast.
-
     Args:
         x (Tensor): Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
             The data type must be float16, float32, float64, int32 or int64.
-        lower (Union[int, Tensor]): Number of subdiagonals to keep. The data type must be int32 or int64.
+        lower (int): Number of subdiagonals to keep. The data type must be int32 or int64.
             If negative, keep entire lower triangle.
-        upper (Union[int, Tensor]): Number of superdiagonals to keep. The data type must be int32 or int64.
+        upper (int): Number of superdiagonals to keep. The data type must be int32 or int64.
             If negative, keep entire upper triangle.
 
     Returns:
@@ -160,7 +158,6 @@ def matrix_band_part(x, lower, upper):
         TypeError: If dtype of `lower` is neither int32 nor a int64.
         TypeError: If dtype of `upper` is neither int32 nor a int64.
         ValueError: If the shape of `x` is not greater than or equal to 2D.
-        ValueError: If the shapes of `x`, `lower` and `upper` could not be broadcast.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -672,21 +669,24 @@ def ger(x1, x2):
     shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a 2D Tensor of shape
     :math:`(m, n)`.
 
+    Note:
+        Currently Ascend does not support float64 data input.
+
     Args:
-        x1 (Tensor): input Tensor, with dtype of float16 or float32.
-        x2 (Tensor): input Tensor, with dtype of float16 or float32, must have the same dtype as `x1`.
+        x1 (Tensor): input Tensor, with dtype of float16, float32 or float64.
+        x2 (Tensor): input Tensor, with dtype of float16, float32 or float64, must have the same dtype as `x1`.
 
     Returns:
-        Tensor, output matrix with the same dtype as inputs. With `x1` shape :math:`(*B, m)` and
-        `x2` shape of :math:`(*B, n)`, the `output` has shape :math:`(*B, m, n)`.
+        Tensor, output matrix with the same dtype as inputs. With `x1` shape :math:`(m,)` and
+        `x2` shape of :math:`(n,)`, the `output` has shape :math:`(m, n)`.
 
     Raises:
         TypeError: If `x1` or `x2` is not a 1-D Tensor.
-        TypeError: If the dtype of `x1` and `x2` is neither float16 nor float32.
+        TypeError: If the dtype of `x1` and `x2` is not float16, float32 or float64.
         TypeError: If the dtype of `x1` and `x2` are not the same.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x1 = Tensor([1., 2., 3., 4.], mindspore.float32)
@@ -1412,9 +1412,9 @@ def scatter_nd(indices, updates, shape):
 
     Args:
         indices (Tensor): The index of scattering in the new tensor with int32 or int64 data type.
-            The rank of indices must be at least 2 and :math:`indices_shape[-1] \le len(shape)`.
+            The rank of indices must be at least 2 and :math:`indices\_shape[-1] \le len(shape)`.
         updates (Tensor): The source Tensor to be scattered.
-            It has shape :math:`indices_shape[:-1] + shape[indices_shape[-1]:]`.
+            It has shape :math:`indices\_shape[:-1] + shape[indices\_shape[-1]:]`.
         shape (tuple[int]): Define the shape of the output tensor, has the same data type as indices.
             The shape of `shape` is :math:`(x_1, x_2, ..., x_R)`, and the length of 'shape' is greater than
             or equal to 2. In other words, the shape of `shape` is at least :math:`(x_1, x_2)`.
@@ -1577,7 +1577,8 @@ def scatter_nd_add(input_x, indices, updates, use_locking=False):
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32 or an int64.
+        TypeError: If the dtype of `indices` is not int32 or int64.
+
         ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
@@ -1653,7 +1654,7 @@ def scatter_nd_sub(input_x, indices, updates, use_locking=False):
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32 or int64.
+        TypeError: If the dtype of `indices` is not int32 or int64.
         ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
@@ -1714,8 +1715,8 @@ def scatter_nd_mul(input_x, indices, updates, use_locking=False):
     Args:
         input_x (Parameter): The target tensor, with data type of Parameter.
             The shape is :math:`(N,*)`, where :math:`*` means any number of additional dimensions.
-        indices (Tensor): The index to do multiplication operation whose data type must be mindspore.int32.
-            The rank of indices must be at least 2 and `indices.shape[-1] <= len(shape)`.
+        indices (Tensor): The index to do multiplication operation whose data type must be mindspore.int32 or
+            mindspore.int64. The rank of indices must be at least 2 and `indices.shape[-1] <= len(shape)`.
         updates (Tensor): The tensor to do the multiplication operation with `input_x`.
             The data type is same as `input_x`, and the shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
         use_locking (bool): Whether to protect the assignment by a lock. Default: False.
@@ -1725,7 +1726,7 @@ def scatter_nd_mul(input_x, indices, updates, use_locking=False):
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32.
+        TypeError: If the dtype of `indices` is not int32 or int64.
         TypeError: If dtype of `input_x` and `updates` are not the same.
         ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
 
@@ -1802,7 +1803,7 @@ def scatter_nd_div(input_x, indices, updates, use_locking=False):
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32 or an int64.
+        TypeError: If the dtype of `indices` is not int32 or int64.
         ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
@@ -1864,7 +1865,7 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
     Args:
         input_x (Parameter): The target tensor, with data type of Parameter.
             The shape is :math:`(N,*)`, where :math:`*` means any number of additional dimensions.
-        indices (Tensor): The index to do maximum operation whose data type must be mindspore.int32.
+        indices (Tensor): The index to do maximum operation whose data type must be mindspore.int32 or mindspore.int64.
             The rank of indices must be at least 2 and `indices.shape[-1] <= len(shape)`.
         updates (Tensor): The tensor to do the max operation with `input_x`.
             The data type is same as `input_x`, and the shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
@@ -1875,7 +1876,7 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32.
+        TypeError: If the dtype of `indices` is not int32 or int64.
         TypeError: If dtype of `input_x` and `updates` are not the same.
         ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
 
@@ -1951,7 +1952,7 @@ def scatter_nd_min(input_x, indices, updates, use_locking=False):
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32 or an int64.
+        TypeError: If the dtype of `indices` is not int32 or int64.
         ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
@@ -2781,6 +2782,53 @@ def meshgrid(inputs, indexing='xy'):
     """
     meshgrid_op = _get_cache_prim(P.Meshgrid)(indexing)
     return meshgrid_op(inputs)
+
+
+def affine_grid(theta, output_size, align_corners=False):
+    r"""
+    Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
+
+    Args:
+        theta (Tensor) - The input tensor whose dtype is float16, float32.
+          Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
+        output_size (Tensor[int32]) - The target output image size. The input is a  1-dimensional Tensor.
+          The value of target output with format [N, C, H, W] for 2D grid or [N, C, D, H, W] for 3D grid.
+        align_corners (bool): If True, consider -1 and 1 to refer to the centers of the corner pixels rather
+                              than the image corners. The default value is False.
+
+    Returns:
+        Tensor, a tensor whose data type is same as 'theta', and the shape is [N, H, W, 2] for 2D grid
+        or [N, D, H, W, 3] for 3D grid.
+
+    Raises:
+        TypeError: If `theta` or `output_size` is not a Tensor.
+        ValueError: If the shape of `theta` is not [N, 2, 3] or [N, 3, 4].
+        ValueError: the dimension of `output_size` is not 1;
+                    the size of `output_size` is not 4 or 5.
+        ValueError: If the shape of `theta` is [N, 2, 3], the dimension of `output_size` is not 4;
+                    If the shape of `theta` is [N, 3, 4], the dimension of `output_size` is not 5.
+                    If the output_size[0] is not equal to the shape[0] of theta.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
+        >>> out_size = Tensor([1, 3, 2, 3], mindspore.int32)
+        >>> output = op.affine_grid(theta, out_size, False)
+        >>> print(output)
+        [[[[-0.78333336 -0.06666666]
+        [-0.25       -0.4       ]
+        [ 0.28333336 -0.73333335]]
+        [[-0.28333336  0.73333335]
+        [ 0.25        0.4       ]
+        [ 0.78333336  0.06666666]]]]
+    """
+    affine_grid_op = P.AffineGrid(align_corners)
+    return affine_grid_op(theta, output_size)
 
 
 def broadcast_to(x, shape):
@@ -3616,6 +3664,7 @@ __all__ = [
     'matrix_diag_part',
     'diag',
     'meshgrid',
+    'affine_grid',
     'adaptive_max_pool2d',
     'meshgrid',
     'broadcast_to',

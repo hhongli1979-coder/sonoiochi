@@ -149,6 +149,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.xlogy
 
 .. list-table::
    :widths: 50 50
@@ -310,6 +311,7 @@ Tensor创建
     mindspore.ops.multinomial
     mindspore.ops.poisson
     mindspore.ops.standard_laplace
+    mindspore.ops.uniform
 
 Array操作
 ^^^^^^^^^^^^^^^^
@@ -339,6 +341,7 @@ Array操作
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
     mindspore.ops.meshgrid
+    mindspore.ops.affine_grid
     mindspore.ops.nonzero
     mindspore.ops.one_hot
     mindspore.ops.padding
@@ -548,7 +551,6 @@ Parameter操作算子
     mindspore.ops.clip_by_value
     mindspore.ops.core
     mindspore.ops.count_nonzero
-    mindspore.ops.cummin
     mindspore.ops.derivative
     mindspore.ops.dot
     mindspore.ops.grad

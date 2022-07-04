@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -659,9 +659,15 @@ def get_bprop_softsign(self):
 def get_bprop_tanh(self):
     """Grad definition for `Tanh` operation."""
     tanh_grad = G.TanhGrad()
+    conj = P.Conj()
 
     def bprop(x, out, dout):
-        dx = tanh_grad(out, dout)
+        if x.dtype in (mstype.complex64, mstype.complex128):
+            dout = conj(dout)
+            dx = tanh_grad(out, dout)
+            dx = conj(dx)
+        else:
+            dx = tanh_grad(out, dout)
         return (dx,)
 
     return bprop
@@ -754,6 +760,18 @@ def get_bprop_batch_norm(self):
         dscale = out[1]
         dbias = out[2]
         return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
+
+    return bprop
+
+
+@bprop_getters.register(G.BatchNormGrad)
+def get_bprop_batch_norm_grad(self):
+    """Grad definition for `BatchNorm` operation."""
+    grad_op = G.BatchNormGradGrad(self.is_training, self.epsilon, self.data_format)
+
+    def bprop(dy, x, scale, mean, variance, reserve, out, dout):
+        ddy, dx, dscale = grad_op(dy, x, scale, mean, variance, dout[0], dout[1], dout[2])
+        return ddy, dx, dscale, zeros_like(mean), zeros_like(variance), zeros_like(reserve)
 
     return bprop
 
@@ -1334,5 +1352,30 @@ def get_bprop_lrn(self):
     def bprop(x, out, dout):
         dx = grad(dout, x, out)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.Conv2DBackpropFilter)
+def get_bprop_conv2d_backprop_filter(self):
+    """Grad definition for `Conv2DBackpropFilter` operation."""
+    input_grad = P.Conv2DBackpropInput(
+        self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    filter_grad = P.Conv2D(
+        self.out_channel, self.kernel_size, pad_mode=self.pad_mode.lower(), pad=self.pad,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
+
+    def bprop(dy, x, filter_size, out, dout):
+        x_shape = get_shape(x)
+        if -1 in x_shape:
+            x_shape = get_dyn_shape(x)
+        dw_dx = input_grad(dy, dout, x_shape)
+        dw_dy = filter_grad(x, dout)
+        return dw_dy, dw_dx, zeros_like(filter_size)
 
     return bprop

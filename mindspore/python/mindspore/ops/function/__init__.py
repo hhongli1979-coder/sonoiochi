@@ -93,6 +93,7 @@ from .array_func import (
     diag,
     masked_select,
     meshgrid,
+    affine_grid,
     fills,
     broadcast_to,
     adaptive_max_pool2d,
@@ -236,6 +237,8 @@ from .math_func import (
     xlogy,
     log10,
     approximate_equal,
+    frac,
+    kron
 )
 from .nn_func import (
     adaptive_avg_pool2d,
@@ -263,6 +266,7 @@ from .nn_func import (
     smooth_l1_loss,
     cross_entropy,
     grid_sample,
+    ctc_greedy_decoder,
 )
 from .linalg_func import (
     svd,
@@ -271,13 +275,12 @@ from .sparse_func import (
     dense_to_sparse_coo,
     dense_to_sparse_csr,
     csr_to_coo,
+    sparse_concat,
 )
 from .random_func import (
     standard_laplace,
     random_categorical,
-)
-from .image_func import (
-    resize_bilinear,
+    uniform,
 )
 
 __all__ = []
@@ -288,5 +291,4 @@ __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
-__all__.extend(image_func.__all__)
 __all__.sort()

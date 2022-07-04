@@ -14,6 +14,7 @@
 # ============================================================================
 
 """array_ops vmap impl."""
+from __future__ import absolute_import
 
 import numpy as np
 import mindspore
@@ -22,6 +23,7 @@ from mindspore import ops
 from mindspore.common import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops.operations._grad_ops import MaskedSelectGrad
 from mindspore.ops import constexpr
 from mindspore.ops.operations import _grad_ops as G
 from ..primitive import Primitive
@@ -320,7 +322,7 @@ def get_reshape_vmap_rule(prim, axis_size):
         arr_prod = np.prod(x_shape)
         target_shape_list = list(target_shape)
         if neg_index != -1:
-            neg_index_size = int(arr_prod / (dim_prod * axis_size))
+            neg_index_size = int(arr_prod // (dim_prod * axis_size))
             target_shape_list[neg_index] = neg_index_size
 
         arr_prod_before_dim = np.prod(x_shape[:x_dim])
@@ -411,7 +413,7 @@ def get_scatter_nd_vmap_rule(prim, axis_size):
     --- inputs info
         indices.shape = [10, 3, 2, 2]
         updates.shape = [10, 3, 2, 5]
-        shape         = [10, 6, 4, 5]
+        shape         =     [6, 4, 5]
     the first dim (10) is batch.
     the shape without batch dim are:
         indices.shape = [3, 2, 2]
@@ -436,9 +438,9 @@ def get_scatter_nd_vmap_rule(prim, axis_size):
     """
 
     @constexpr
-    def _refine_shape(shape):
-        offset = shape[1]
-        return (shape[0] * shape[1],) + tuple(shape[2:]), offset
+    def _refine_shape(shape, bdim_size):
+        offset = shape[0]
+        return (bdim_size * shape[0],) + tuple(shape[1:]), offset, (bdim_size,) + tuple(shape)
 
     @constexpr
     def _gen_indices_offset(shape, offset):
@@ -465,14 +467,14 @@ def get_scatter_nd_vmap_rule(prim, axis_size):
                                "but got {}.".format(prim.name, shape_dim))
         indices = _bdim_at_front(indices, indices_dim, axis_size)
         updates = _bdim_at_front(updates, updates_dim, axis_size)
-        new_shape, offset = _refine_shape(shape)
+        new_shape, offset, out_shape = _refine_shape(shape, axis_size)
         indices_shape = F.shape(indices)
         indices_dtype = F.dtype(indices)
         offset_val = _gen_indices_offset(indices_shape, offset)
         indices_offset = Tensor(offset_val, indices_dtype)
         new_indices = P.Add()(indices, indices_offset)
         out = prim(new_indices, updates, new_shape)
-        real_out = P.Reshape()(out, shape)
+        real_out = P.Reshape()(out, out_shape)
         return (real_out, 0)
 
     return vmap_rule
@@ -922,33 +924,45 @@ def get_masked_select_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(MaskedSelectGrad)
+def get_masked_select_grad_vmap_rule(prim, axis_size):
+    """VmapRule for `MaskedSelect`."""
+
+    def vmap_rule(x_bdim, mask_bdim, outgrad_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, mask_bdim, outgrad_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        mask, mask_dim = mask_bdim
+        outgrad, outgrad_dim = outgrad_bdim
+        if mask_dim is not None:
+            _raise_value_error("The source axis of `mask` in `P.MaskedSelect` must be None, "
+                               "but got {}.".format(mask_dim))
+
+        x = _bdim_at_front(x, x_dim, axis_size)
+        mask = _bdim_at_front(mask, mask_dim, axis_size)
+        outgrad = _bdim_at_front(outgrad, outgrad_dim, axis_size)
+        outgrad = outgrad.reshape(outgrad[0] * outgrad[0])
+        x_grad = prim(x, mask, outgrad)
+        return (x_grad, 0)
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.array_ops.MatrixBandPart)
 def get_matrix_band_part_vmap_rule(prim, axis_size):
     """VmapRule for `MatrixBandPart` operation."""
     if isinstance(prim, str):
         prim = Primitive(prim)
 
-    @constexpr
-    def _get_expanded_shape(shape):
-        if not shape:
-            return 1, 1
-        expanded_dim_num = 0
-        visit_count = 0
-        for dim in shape[::-1]:
-            visit_count += 1
-            if dim != 1 and visit_count == 1:
-                expanded_dim_num += 2
-                break
-            if dim != 1:
-                expanded_dim_num += 1
-            if visit_count == 2:
-                break
-        if len(shape) < 2 and expanded_dim_num < 2:
-            expanded_dim_num += 1
-        expanded_shape = shape
-        for _ in range(expanded_dim_num):
-            expanded_shape += (1,)
-        return expanded_shape
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = P.array_ops.MatrixBandPart()
+    batch_prim.add_prim_attr('batch_rank', batch_rank)
 
     def vmap_rule(x_bdim, lower_bdim, upper_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x_bdim, lower_bdim, upper_bdim)
@@ -958,38 +972,13 @@ def get_matrix_band_part_vmap_rule(prim, axis_size):
         x, x_dim = x_bdim
         lower, lower_dim = lower_bdim
         upper, upper_dim = upper_bdim
-        if F.rank(x) < 2:
-            _raise_value_error(
-                "For '{}', the dims of input x must be greater than or equal to 2D, but got {}.".format(prim.name,
-                                                                                                        F.rank(x)))
+
         x = _bdim_at_front(x, x_dim, axis_size)
-        if isinstance(lower, Tensor):
-            lower = _bdim_at_front(lower, lower_dim, 1)
-        if isinstance(upper, Tensor):
-            upper = _bdim_at_front(upper, upper_dim, 1)
+        lower = _bdim_at_front(lower, lower_dim, axis_size)
+        upper = _bdim_at_front(upper, upper_dim, axis_size)
 
-        x_shape = F.shape(x)
-        lower_shape = ()
-        upper_shape = ()
-        if isinstance(lower, Tensor):
-            lower_shape = _get_expanded_shape(F.shape(lower))
-        if isinstance(upper, Tensor):
-            upper_shape = _get_expanded_shape(F.shape(upper))
-
-        if isinstance(lower, Tensor):
-            x = _handle_broadcasting(x, x_shape, lower_shape)
-            lower = _handle_broadcasting(lower, lower_shape, x_shape)
-        if isinstance(lower, Tensor) and isinstance(upper, Tensor):
-            lower_shape = F.shape(lower)
-            lower = _handle_broadcasting(lower, lower_shape, upper_shape)
-            upper = _handle_broadcasting(upper, upper_shape, lower_shape)
-        if isinstance(upper, Tensor):
-            upper_shape = F.shape(upper)
-            upper = _handle_broadcasting(upper, upper_shape, x_shape)
-            x = _handle_broadcasting(x, x_shape, upper_shape)
-
-        out = prim(x, lower, upper)
-        return (out, 0)
+        out = batch_prim(x, lower, upper)
+        return out, 0
 
     return vmap_rule
 
@@ -1489,7 +1478,7 @@ def get_expand_dims_vmap_rule(prim, axis_size):
     @constexpr
     def process_axis(axis, rank, x_dim):
         if axis < 0:
-            axis += rank - 1
+            axis += rank
         axis_processed = axis + 1 if x_dim <= axis else axis
         x_dim = x_dim if x_dim < axis_processed else x_dim + 1
         return axis_processed, x_dim
