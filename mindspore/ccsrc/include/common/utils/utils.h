@@ -374,6 +374,7 @@ constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
+constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
 constexpr auto kNonZeroOpName = "NonZero";
@@ -859,6 +860,11 @@ const std::set<std::string> kHWSpecialFormatSet = {
 
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
+const std::set<std::string> kComputeDepend = {
+  kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
+  kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
+  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kTruncatedNormal,
+  kNonDeterministicInts,   kFractionalAvgPoolGradOpName, kDenseToSparseSetOperation};
 const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kUniqueWithPadOpName,
                                               kUniqueConsecutiveOpName,
