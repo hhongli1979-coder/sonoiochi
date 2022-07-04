@@ -7997,3 +7997,4 @@ class SegmentMean(Primitive):
         """Initialize SegmentMean"""
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
+
