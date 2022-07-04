@@ -18,15 +18,19 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/tensor_construct_utils.h"
-#include "abstract/dshape.h"
-#include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+void MatrixPower::set_n(const int64_t n) { (void)this->AddAttr(kN, api::MakeValue(n)); }
+
+int64_t MatrixPower::get_n() const { return GetValue<int64_t>(GetAttr(kN)); }
+
+void MatrixPower::Init(const int64_t n) { this->set_n(n); }
+
 namespace {
 TypePtr MatrixPowerInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   auto x_type = input_args[0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
   return x_type;
@@ -35,8 +39,8 @@ TypePtr MatrixPowerInferType(const PrimitivePtr &prim, const std::vector<Abstrac
 abstract::ShapePtr MatrixPowerInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
-  const constexpr int64_t x_shape_size = 3;
-  const constexpr int64_t x_shape_two = 2;
+  constexpr int x_shape_size = 3;
+  constexpr int x_shape_two = 2;
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   if (x_shape.size() != x_shape_size) {
     MS_EXCEPTION(ValueError) << "For MatrixPower, x should be a 3-D tensor"
