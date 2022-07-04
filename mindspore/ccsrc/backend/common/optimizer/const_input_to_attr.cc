@@ -43,7 +43,6 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimArgminV2->name(), {1});
   Register(prim::kPrimReduceMean->name(), {1});
   Register(prim::kPrimCentralization->name(), {1});
-  Register(prim::kPrimGather->name(), {2});
   Register(prim::kPrimGatherD->name(), {1});
   Register(prim::kPrimEmbeddingLookup->name(), {2, 3, 4, 5});
   Register(prim::kPrimEmbeddingLookupCommGrad->name(), {1});

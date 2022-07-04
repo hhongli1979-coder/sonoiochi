@@ -41,6 +41,9 @@ bool CheckInputs(const CNodePtr &origin_node) {
   }
   auto param_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(origin_node, 0);
   auto indice_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(origin_node, 1);
+  if (!common::AnfAlgo::IsDynamicShape(origin_node)) {
+    return false;
+  }
   // this optimizer only support embedding_table has dynamic shape
   if (param_shape.empty() || indice_shape.empty() || common::AnfAlgo::IsDynamicShape(origin_node->input(kDim2))) {
     return false;
