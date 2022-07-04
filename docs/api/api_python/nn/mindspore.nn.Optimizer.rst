@@ -92,6 +92,14 @@ mindspore.nn.Optimizer
 
         float，当前步骤的weight decay值。
 
+    .. py:method:: is_dynamic_lr_or_weight_decay():
+
+        判断是否使用动态learning rate或者动态weight decay。
+
+        **返回：**
+
+        bool，是否使用动态学习率或者动态weight decay。
+
     .. py:method:: gradients_centralization(gradients)
 
         梯度中心化。
