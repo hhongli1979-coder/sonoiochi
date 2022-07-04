@@ -20,23 +20,21 @@ import time
 from multiprocessing import Process, Queue
 import pytest
 import numpy as np
-
+import mindspore.dataset as ds
 from mindspore import context
 from mindspore.common.tensor import Tensor
 from mindspore.communication.management import init
 from mindspore.context import ParallelMode
+from mindspore.nn.optim import thor
 from mindspore.train.callback import Callback
+from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.model import Model
 from mindspore.train.train_thor import ConvertModelUtils
-from mindspore.train.loss_scale_manager import FixedLossScaleManager
-from mindspore.nn.optim import thor
-import mindspore.dataset as ds
-
-from tests.st.networks.models.resnet50.src.metric import DistAccuracy, ClassifyCorrectCell
 from tests.st.networks.models.resnet50.src.CrossEntropySmooth import CrossEntropySmooth
+from tests.st.networks.models.resnet50.src.metric import DistAccuracy, ClassifyCorrectCell
+from tests.st.networks.models.resnet50.src.resnet import resnet50
 from tests.st.networks.models.resnet50.src_thor.config import config as thor_config
 from tests.st.networks.models.resnet50.src_thor.dataset import create_dataset2 as create_dataset_thor
-from tests.st.networks.models.resnet50.src.resnet import resnet50
 
 MINDSPORE_HCCL_CONFIG_PATH = "/home/workspace/mindspore_config/hccl/rank_table_8p.json"
 dataset_path = "/home/workspace/mindspore_dataset/imagenet/imagenet_original/train"
@@ -199,7 +197,7 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
     q.put({'loss': loss, 'cost': time_cost})
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
@@ -210,7 +208,8 @@ def test_resnet_thor_imagenet_8p_1():
     Expectation: accuracy > 0.28, time cost < 25.
     """
     context.set_context(enable_graph_kernel=False, enable_sparse=False)
-    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL,
+                                      gradients_mean=True, all_reduce_fusion_config=[80, 160])
     context.reset_ps_context()
 
     q = Queue()
