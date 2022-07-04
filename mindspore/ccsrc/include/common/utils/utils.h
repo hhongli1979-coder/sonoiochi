@@ -181,6 +181,7 @@ constexpr auto kConfusionMulGradOpName = "ConfusionMulGrad";
 constexpr auto kStreamSwitchOpName = "StreamSwitch";
 constexpr auto kStreamActiveOpName = "StreamActive";
 constexpr auto kAssignAddOpName = "AssignAdd";
+constexpr auto kAssignSubOpName = "AssignSub";
 constexpr auto kSendOpName = "StreamSend";
 constexpr auto kRecvOpName = "StreamRecv";
 constexpr auto kRpcSendOpName = "RpcSend";
@@ -624,6 +625,8 @@ constexpr auto kAttrKsize = "ksize";
 constexpr auto kActualAbstract = "actual_abstract";
 constexpr auto kAttrZeroInfinity = "zero_infinity";
 constexpr auto kAttrBlank = "blank";
+constexpr auto kAttrUpdateSlots = "update_slots";
+constexpr auto kAttrLr = "lr";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";

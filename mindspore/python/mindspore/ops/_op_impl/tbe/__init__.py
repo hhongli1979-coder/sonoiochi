@@ -293,6 +293,7 @@ from .sign_ds import _sign_ds_tbe
 from .greater import _greater_tbe
 from .greater_ds import _greater_ds_tbe
 from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
+from .clip_by_norm_no_div_sum_ds import _clip_by_norm_no_div_sum_ds_tbe
 from .clip_by_value import _clip_by_value_tbe
 from .clip_by_value_ds import _clip_by_value_ds_tbe
 from .layer_norm_beta_gamma_backprop import _layer_norm_beta_gamma_backprop_tbe
@@ -451,6 +452,7 @@ from .bitwise_xor_ds import _bitwise_xor_ds_tbe
 from .reduce_all import _reduce_all_tbe
 from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
+from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
 from .unsorted_segment_min import _unsorted_segment_min_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe
 from .asin import _asin_tbe
@@ -507,6 +509,7 @@ from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
+from .inplace_update_ds import _inplace_update_v2_ds_tbe
 from .split_v import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
 from .lin_space import _lin_space_tbe

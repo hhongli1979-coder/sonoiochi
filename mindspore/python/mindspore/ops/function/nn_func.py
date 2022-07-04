@@ -278,9 +278,9 @@ def celu(x, alpha=1.0):
     return celu_op(x)
 
 
-def dropout2d(x, keep_prob=0.5):
+def dropout2d(x, p=0.5):
     """
-    During training, randomly zeroes some channels of the input tensor with probability 1-`keep_prob`
+    During training, randomly zeroes some channels of the input tensor with probability `p`
     from a Bernoulli distribution(For a 4-dimensional tensor with a shape of :math: `NCHW`,
     the channel feature map refers
     to a 2-dimensional feature map with the shape of :math: `HW`).
@@ -288,7 +288,7 @@ def dropout2d(x, keep_prob=0.5):
     For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a to-be-processed
     `2D` tensor input[i,j].
     Each channel will be zeroed out independently on every forward call which based on Bernoulli distribution
-    probability 1-`keep_prob`.
+    probability `p`.
 
     `dropout2d` can improve the independence between channel feature maps.
 
@@ -296,8 +296,8 @@ def dropout2d(x, keep_prob=0.5):
         x (Tensor): A `4D` tensor with shape :math:`(N, C, H, W)`, where `N` is the batch size, `C` is the number
             of channels, `H` is the feature height, and `W` is the feature width. The data type must be int8,
             int16, int32, int64, float16 or float32.
-        keep_prob (float): The keeping probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            which means dropping out 20% of channels. Default: 0.5.
+        p (float): The keeping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
+            which means dropping out 80% of channels. Default: 0.5.
 
     Returns:
         output (Tensor): With the same shape and data type as `x`.
@@ -306,35 +306,35 @@ def dropout2d(x, keep_prob=0.5):
     Raises:
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
-        TypeError: If the data type of `keep_prob` is not float.
-        ValueError: If `keep_prob` is out of the range `[0.0, 1.0]`.
+        TypeError: If the data type of `p` is not float.
+        ValueError: If `p` is out of the range `[0.0, 1.0]`.
         ValueError: If `x` shape is not `4D`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dropout2d_op = ops.dropout2d(keep_prob=0.5)
+        >>> dropout2d_op = ops.dropout2d(p=0.5)
         >>> input_x = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
         >>> output, mask = dropout2d_op(input_x)
         >>> print(output.shape)
         (2, 1, 2, 3)
     """
-    dropout_2d_op = NN.Dropout2D(keep_prob)
+    dropout_2d_op = NN.Dropout2D(1.0 - p)
     return dropout_2d_op(x)
 
 
-def dropout3d(x, keep_prob=0.5):
+def dropout3d(x, p=0.5):
     """
     During training, randomly zeroes some channels of the input tensor
-    with probability 1-`keep_prob` from a Bernoulli distribution(For a 5-dimensional tensor
+    with probability `p` from a Bernoulli distribution(For a 5-dimensional tensor
     with a shape of :math: `NCDHW`,
     the channel feature map refers to a 3-dimensional feature map with a shape of :math: `DHW`).
 
     For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a to-be-processed
     `3D` tensor input[i,j].
     Each channel will be zeroed out independently on every forward call which based on Bernoulli distribution
-    probability 1-`keep_prob`.
+    probability `p`.
 
     `dropout3d` can improve the independence between channel feature maps.
 
@@ -342,8 +342,8 @@ def dropout3d(x, keep_prob=0.5):
         x (Tensor): A `5D` tensor with shape :math:`(N, C, D, H, W)`, where `N` is the batch size, `C` is the number
             of channels, `D` is the feature depth, `H` is the feature height, and `W` is the feature width.
             The data type must be int8, int16, int32, int64, float16 or float32.
-        keep_prob (float): The keeping probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            which means dropping out 20% of channels. Default: 0.5.
+        p (float): The keeping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
+            which means dropping out 80% of channels. Default: 0.5.
 
     Returns:
         output (Tensor): With the same shape and data type as `x`.
@@ -352,21 +352,21 @@ def dropout3d(x, keep_prob=0.5):
     Raises:
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
-        TypeError: If the data type of `keep_prob` is not float.
-        ValueError: If `keep_prob` is out of the range `[0.0, 1.0]`.
+        TypeError: If the data type of `p` is not float.
+        ValueError: If `p` is out of the range `[0.0, 1.0]`.
         ValueError: If `x` shape is not 5D.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dropout3d_op = ops.dropout2D(keep_prob=0.5)
+        >>> dropout3d_op = ops.dropout2D(p=0.5)
         >>> input_x = Tensor(np.ones([2, 1, 2, 1, 2]), mindspore.float32)
         >>> output, mask = dropout3d_op(input_x)
         >>> print(output.shape)
         (2, 1, 2, 1, 2)
     """
-    dropout_3d_op = NN.Dropout3D(keep_prob)
+    dropout_3d_op = NN.Dropout3D(1.0 - p)
     return dropout_3d_op(x)
 
 
@@ -1630,6 +1630,59 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     return _grid_sampler_3d(input_x, grid)
 
 
+def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
+    r"""
+    Performs greedy decoding on the logits given in inputs.
+
+    Args:
+        inputs (Tensor) - The input Tensor must be a 3-D tensor whose shape is
+            :math:`(max\_time, batch\_size, num\_classes)`. `num_classes` must be `num_labels + 1` classes,
+            `num_labels` indicates the number of actual labels. Blank labels are reserved.
+            Default blank label is `num_classes - 1`. Data type must be float32 or float64.
+        sequence_length (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch\_size, )`.
+            The type must be int32. Each value in the tensor must be equal to or less than `max_time`.
+        merge_repeated (bool): If true, merge repeated classes in output. Default: True.
+
+    Returns:
+        decoded_indices (Tensor): A tensor with shape of :math:`(total\_decoded\_outputs, 2)`.
+            Data type is int64.
+        decoded_values (Tensor): A tensor with shape of :math:`(total\_decoded\_outputs, )`,
+            it stores the decoded classes. Data type is int64.
+        decoded_shape (Tensor): A tensor with shape of :math:`(batch\_size, max\_decoded\_legth)`.
+            Data type is int64.
+        log_probability (Tensor): A tensor with shape of :math:`(batch\_size, 1)`,
+            containing sequence log-probability, has the same type as `inputs`.
+
+    Raises:
+        TypeError: If `merge_repeated` is not a bool.
+        ValueError: If length of shape of `inputs` is not equal to 3.
+        ValueError: If length of shape of `sequence_length` is not equal to 1.
+        ValueError: If value in the `sequence_length` is larger than `max_time`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> inputs = Tensor(np.array([[[0.6, 0.4, 0.2], [0.8, 0.6, 0.3]],
+        ...                           [[0.0, 0.6, 0.0], [0.5, 0.4, 0.5]]]), mindspore.float32)
+        >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
+        >>> decoded_indices, decoded_values, decoded_shape, log_probability = ctc_greedy_decode(inputs, sequence_length)
+        >>> print(decoded_indices)
+        [[0 0]
+         [0 1]
+         [1 0]]
+        >>> print(decoded_values)
+        [0 1 0]
+        >>> print(decoded_shape)
+        [2 2]
+        >>> print(log_probability)
+        [[-1.2]
+         [-1.3]]
+    """
+    _ctc_greedy_decoder = _get_cache_prim(NN.CTCGreedyDecoder)(merge_repeated)
+    return _ctc_greedy_decoder(inputs, sequence_length)
+
+
 __all__ = [
     'adaptive_avg_pool2d',
     'adaptive_max_pool3d',
@@ -1655,6 +1708,7 @@ __all__ = [
     'cross_entropy',
     'grid_sample',
     'smooth_l1_loss',
-    'nll_loss'
+    'nll_loss',
+    'ctc_greedy_decoder'
 ]
 __all__.sort()

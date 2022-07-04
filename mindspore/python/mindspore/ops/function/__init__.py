@@ -237,7 +237,8 @@ from .math_func import (
     xlogy,
     log10,
     approximate_equal,
-    frac
+    frac,
+    kron
 )
 from .nn_func import (
     adaptive_avg_pool2d,
@@ -265,6 +266,7 @@ from .nn_func import (
     smooth_l1_loss,
     cross_entropy,
     grid_sample,
+    ctc_greedy_decoder,
 )
 from .linalg_func import (
     svd,
@@ -278,6 +280,7 @@ from .sparse_func import (
 from .random_func import (
     standard_laplace,
     random_categorical,
+    uniform,
 )
 
 __all__ = []

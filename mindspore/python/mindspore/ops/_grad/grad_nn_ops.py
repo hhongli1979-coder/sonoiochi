@@ -764,6 +764,18 @@ def get_bprop_batch_norm(self):
     return bprop
 
 
+@bprop_getters.register(G.BatchNormGrad)
+def get_bprop_batch_norm_grad(self):
+    """Grad definition for `BatchNorm` operation."""
+    grad_op = G.BatchNormGradGrad(self.is_training, self.epsilon, self.data_format)
+
+    def bprop(dy, x, scale, mean, variance, reserve, out, dout):
+        ddy, dx, dscale = grad_op(dy, x, scale, mean, variance, dout[0], dout[1], dout[2])
+        return ddy, dx, dscale, zeros_like(mean), zeros_like(variance), zeros_like(reserve)
+
+    return bprop
+
+
 @bprop_getters.register(P.LayerNorm)
 def get_bprop_layer_norm(self):
     """Grad definition for `LayerNorm` operation."""
@@ -1340,5 +1352,30 @@ def get_bprop_lrn(self):
     def bprop(x, out, dout):
         dx = grad(dout, x, out)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.Conv2DBackpropFilter)
+def get_bprop_conv2d_backprop_filter(self):
+    """Grad definition for `Conv2DBackpropFilter` operation."""
+    input_grad = P.Conv2DBackpropInput(
+        self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    filter_grad = P.Conv2D(
+        self.out_channel, self.kernel_size, pad_mode=self.pad_mode.lower(), pad=self.pad,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
+
+    def bprop(dy, x, filter_size, out, dout):
+        x_shape = get_shape(x)
+        if -1 in x_shape:
+            x_shape = get_dyn_shape(x)
+        dw_dx = input_grad(dy, dout, x_shape)
+        dw_dy = filter_grad(x, dout)
+        return dw_dy, dw_dx, zeros_like(filter_size)
 
     return bprop

@@ -1712,6 +1712,57 @@ class Neg(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
+class InplaceUpdateV2(Primitive):
+    r"""
+    Updates specified rows with values in `v`.
+
+    Note:
+        This operator only supports dynamic shape. As for static shape, please use operator 'InplaceUpdate' instead.
+
+    Args:
+
+    Inputs:
+        - **x** (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
+          float32, float16 and int32.
+        - **indices** (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
+            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
+        - **v** (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
+          the first dimension, which must be the same as the size of `indices`.
+
+    Outputs:
+        Tensor, with the same type and shape as the input `x`.
+
+    Raises:
+        TypeError: If `indices` is neither int nor tuple.
+        TypeError: If `indices` is a tuple and its element is not an int.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> indices = (0, 1)
+        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplace_update = ops.InplaceUpdate(indices)
+        >>> output = inplace_update(x, v)
+        >>> print(output)
+        [[0.5 1. ]
+         [1.  1.5]
+         [5.  6. ]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize InplaceUpdateV2"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'v'], outputs=['y'])
+
+    def __call__(self, x, indices, v):
+        args = [x, indices, v]
+        output = _run_op(self, self.name, args)
+        return output
+
+
+
 class InplaceUpdate(PrimitiveWithInfer):
     r"""
     Updates specified rows with values in `v`.
@@ -2198,7 +2249,7 @@ class Pow(Primitive):
         return None
 
 
-class Exp(PrimitiveWithInfer):
+class Exp(Primitive):
     r"""
     Returns exponential of a tensor element-wise.
 
@@ -2208,32 +2259,20 @@ class Exp(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> x = Tensor(np.array([0.0, 1.0, 3.0]), mindspore.float32)
         >>> exp = ops.Exp()
         >>> output = exp(x)
         >>> print(output)
-        [ 2.718282  7.389056 54.598152]
+        [ 1.        2.718282 20.085537]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize Exp"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
-        validator.check_subclass("x", x_type, mstype.tensor, self.name)
-        return x_type
-
-    def infer_value(self, x):
-        if x is not None:
-            x = x.asnumpy()
-            out = np.exp(x)
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
+        self.add_prim_attr("base", -1.0)
+        self.add_prim_attr("scale", 1.0)
+        self.add_prim_attr("shift", 0.0)
 
 
 class ReduceStd(Primitive):
@@ -2398,11 +2437,11 @@ class Expm1(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([0.0, 1.0, 2.0, 4.0]), mindspore.float32)
+        >>> x = Tensor(np.array([0.0, 2.0, 3.0, 5.0]), mindspore.float32)
         >>> expm1 = ops.Expm1()
         >>> output = expm1(x)
         >>> print(output)
-        [ 0.        1.718282  6.389056 53.598152]
+        [  0.         6.389056  19.085537 147.41316 ]
     """
 
     @prim_attr_register

@@ -241,24 +241,3 @@ def test_renorm_vmap_cpu_nested():
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     vmap_nested_case()
-
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-def test_renorm_op1_scala():
-    """
-    Feature: test Renorm using scala.
-    Description: inputs with batch.
-    Expectation: the result match with expect.
-    """
-    error = 1e-6
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    input_x = 12.0
-    re_norm = ReNormNet(p=2, axis=0, maxnorm=10.0)
-    benchmark_output = 10.0
-    output = re_norm(Tensor(input_x))
-    np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
-    output = re_norm(Tensor(input_x))
-    np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
