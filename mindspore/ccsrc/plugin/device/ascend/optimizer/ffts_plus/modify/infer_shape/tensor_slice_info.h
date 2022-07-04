@@ -36,8 +36,8 @@ class TensorSliceInfo {
   size_t GetTensorIdx() { return idx_; }
   size_t GetCutNum();
   std::vector<size_t> GetCutList() { return cut_list_; }
-  std::vector<size_t> GetShapeBySliceIdx(size_t slice_idx) { return shapes_.at(slice_idx); }
-  std::vector<size_t> GetShapeRangeStartBySliceIdx(size_t slice_idx) { return shape_range_start_.at(slice_idx); }
+  std::vector<size_t> GetShapeBySliceIdx(size_t slice_idx);
+  std::vector<size_t> GetShapeRangeStartBySliceIdx(size_t slice_idx);
 
  private:
   void CutShapeAndRangeStart(size_t cut_value, size_t axis, const std::vector<DimRange> &range_vec);

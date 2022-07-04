@@ -176,14 +176,19 @@ std::tuple<KernelGraphPtr, AnfNodePtrList, AnfNodePtrList> FFTSNodeModify::Build
   auto orig_outputs = GetSubGraphOutputList(graph);
 
   AnfNodePtr graph_output;
+  for (const auto &orig_output : orig_outputs) {
+    if (subgraph_node_representation_.find(orig_output) == subgraph_node_representation_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find represent node for orig output " << orig_output->fullname_with_scope();
+    }
+  }
   if (orig_outputs.size() > 1) {
     // insert make_tuple for graph output when output size > 1
     AnfNodePtrList tuple_input_list;
     std::transform(std::begin(orig_outputs), std::end(orig_outputs), std::back_inserter(tuple_input_list),
-                   [this](const AnfNodePtr &orig) -> AnfNodePtr { return subgraph_node_representation_.at(orig); });
+                   [this](const AnfNodePtr &orig) -> AnfNodePtr { return subgraph_node_representation_[orig]; });
     graph_output = CreateMakeTupleNode(sub_graph, tuple_input_list);
   } else if (orig_outputs.size() == 1) {
-    graph_output = subgraph_node_representation_.at(orig_outputs[0]);
+    graph_output = subgraph_node_representation_[orig_outputs[0]];
   } else {
     MS_LOG(EXCEPTION) << "Graph output size should not be 0.";
   }

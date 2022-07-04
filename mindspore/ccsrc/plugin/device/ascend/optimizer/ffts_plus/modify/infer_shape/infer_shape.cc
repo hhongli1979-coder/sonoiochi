@@ -392,7 +392,8 @@ void InferNodeShape::InferSingleNode() {
 }
 
 NodeSliceInfoPtr InferNodeShape::Process() {
-  MergeAllCutPlans();
+  // MergeAllCutPlans();
+  node_slice_info_->Init(node_);
   InferSingleNode();
   return node_slice_info_;
 }
@@ -426,7 +427,7 @@ void InferShape::InferShapeForFFTSStub(const KernelGraphPtr &graph, const FFTSKn
     if (AnfUtils::IsRealCNodeKernel(node) && knowledge_lib->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
       auto cnode = node->cast<CNodePtr>();
       auto node_slice_info = std::make_shared<NodeSliceInfo>();
-      node_slice_info->Init(cnode);
+      node_slice_info->InitStub(cnode);
       auto input_shape_slices =
         infer_node_shape->InferNodeInputShapeStub(cnode, node_info.cut_type[0], node_info.cut_value[0]);
       auto output_shape_slices =
