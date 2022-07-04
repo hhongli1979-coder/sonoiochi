@@ -106,6 +106,9 @@ ShapeVector GetOutputShape(const std::vector<int64_t> &x_shape, int64_t lower_di
 
 abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
+  if (input_args[kInputIndex0]->BuildShape()->IsDynamic()) {
+    return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+  }
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
