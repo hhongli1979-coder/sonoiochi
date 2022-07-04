@@ -1841,6 +1841,14 @@ def tensor_sactter_div(input_x, indices, updates):
     return F.tensor_scatter_div(input_x, indices, updates)
 
 
+def tensor_scatter_max(x, indices, updates):
+    """
+    By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
+    the value at the index will eventually be equal to the largest one to create a new tensor.
+    """
+    return F.tensor_scatter_max(x, indices, updates)
+
+
 def tensor_scatter_min(x, indices, updates):
     """
     By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
@@ -1866,7 +1874,7 @@ def unsorted_segment_prod(x, segment_ids, num_segments):
 
 def nonzero(x):
     """
-    Return a tensor of the positions of all non-zero values.
+    Return a Tensor of the positions of all non-zero values.
     """
     return F.nonzero(x)
 
@@ -1909,6 +1917,13 @@ def coo_to_dense(x):
     """convert coo to dense."""
     zeros_tensor = F.zeros(x.shape, x.values.dtype)
     return F.tensor_scatter_update(zeros_tensor, x.indices, x.values)
+
+
+def coo_coalesce(x):
+    """Returns the coalesced sparse tensor of the input."""
+    shape = const_utils.make_tensor(x.shape)
+    res_indices, res_values, _ = P.Coalesce()(x.indices.transpose(), x.values, shape)
+    return COOTensor(res_indices.transpose(), res_values, x.shape)
 
 
 def csr_to_coo(x):

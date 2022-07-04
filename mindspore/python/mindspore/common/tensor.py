@@ -2449,6 +2449,57 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_min')()(self, indices, updates)
 
+    def scatter_max(self, indices, updates):
+        """
+        By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
+        the value at the index will eventually be equal to the largest one to create a new tensor.
+
+        The last axis of the index is the depth of each index vector. For each index vector,
+        there must be a corresponding value in `updates`. The shape of `updates` should be
+        equal to the shape of `input_x[indices]`. For more details, see case below.
+
+        Note:
+            If some values of the `indices` are out of bound, instead of raising an index error,
+            the corresponding `updates` will not be updated to `input_x`.
+
+        Args:
+            indices (Tensor): The index of input tensor whose data type is int32 or int64.
+                The rank must be at least 2.
+            updates (Tensor): The tensor to update the input tensor, has the same type as input,
+                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+
+        Returns:
+            Tensor, has the same shape and type as `input_x`.
+
+        Raises:
+            TypeError: If dtype of `indices` is neither int32 nor int64.
+            ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+
+        Supported Platforms:
+            ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+            >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
+            >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+            >>> # Next, demonstrate the approximate operation process of this operator:
+            >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
+            >>> # 2, And input_x[0, 0] = -0.1
+            >>> # 3, So input_x[indices] = [-0.1, -0.1]
+            >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == updates.shape=(2)
+            >>> op = ops.TensorScatterMax()
+            >>> # 5, Perform the max operation for the first time:
+            >>> #      first_input_x = Max(input_x[0][0], updates[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
+            >>> # 6, Perform the max operation for the second time:
+            >>> #      second_input_x = Max(input_x[0][0], updates[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
+            >>> output = op(input_x, indices, updates)
+            >>> print(output)
+            [[ 2.2  0.3  3.6]
+            [ 0.4  0.5 -3.2]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('tensor_scatter_max')()(self, indices, updates)
+
     def fill(self, value):
         """
         Fill the tensor with a scalar value.
@@ -3593,21 +3644,18 @@ class Tensor(Tensor_):
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
 
-    def random_categorical(self, num_sample=None, seed=0, dtype=mstype.int64):
+    def random_categorical(self, num_sample, seed=0, dtype=mstype.int64):
         r"""
         Generates random samples from a given categorical distribution tensor.
 
         Args:
+            num_sample (int): Number of sample to be drawn. Only constant values is allowed.
+            seed (int): Random seed.Only constant values is allowed. Default: 0
             dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,
                 mindspore.int32 and mindspore.int64. Default: mindspore.int64.
 
-        Inputs:
-            - **logits** (Tensor) - The input tensor. 2-D Tensor with shape [batch_size, num_classes].
-            - **num_sample** (int) - Number of sample to be drawn. Only constant values is allowed.
-            - **seed** (int) - Random seed. Default: 0. Only constant values is allowed.
-
-        Outputs:
-            - **output** (Tensor) - The output Tensor with shape [batch_size, num_samples].
+        Returns:
+            Tensor, the output Tensor with shape :math:`(batch_size, num_samples)`.
 
         Raises:
             TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.
@@ -3701,10 +3749,10 @@ class Tensor(Tensor_):
 
     def nonzero(self):
         """
-        Return a tensor of the positions of all non-zero values.
+        Return a Tensor of the positions of all non-zero values.
 
         Returns:
-            Tensor, a 2-D tensor, containing the positions of all non-zero values of the input.
+            Tensor, a 2-D Tensor whose data type is int64, containing the positions of all non-zero values of the input.
 
         Supported Platforms:
             ``GPU``
@@ -4089,7 +4137,7 @@ class Tensor(Tensor_):
 
             - y (Tensor) - The unique elements filled with pad_num, the shape and data type same as self tensor.
             - idx (Tensor) - The index of each value of self tensor in the unique output `y`,
-                            the shape and data type same as self tensor.
+              the shape and data type same as self tensor.
 
         Raises:
             TypeError: If dtype of self tensor is neither int32 nor int64.
@@ -4597,6 +4645,21 @@ class COOTensor(COOTensor_):
     def shape(self):
         """Return COOTensor's shape."""
         return self._shape
+
+    def coalesce(self):
+        """
+        Return the coalesced sparse tensor of the input
+
+        Returns:
+            Tensor.
+
+        Supported Platforms:
+            ``GPU``
+        """
+        shape = Tensor(self.shape)
+        res_indices, res_values, _ = tensor_operator_registry.get("coalesce")(self.indices.transpose(), \
+            self.values, shape)
+        return COOTensor(res_indices.transpose(), res_values, self.shape)
 
     def to_csr(self):
         """

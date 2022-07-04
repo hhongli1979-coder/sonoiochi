@@ -309,6 +309,7 @@ Randomly Generating Operators
     mindspore.ops.gamma
     mindspore.ops.multinomial
     mindspore.ops.poisson
+    mindspore.ops.random_categorical
     mindspore.ops.standard_laplace
     mindspore.ops.uniform
 
@@ -355,6 +356,7 @@ Array Operation
     mindspore.ops.split
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_min
+    mindspore.ops.tensor_scatter_max
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
@@ -366,6 +368,7 @@ Array Operation
     mindspore.ops.unsorted_segment_prod
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
+    mindspore.ops.unique_with_pad
     mindspore.ops.gumbel_softmax
 
 .. list-table::
