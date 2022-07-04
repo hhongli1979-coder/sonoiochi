@@ -22,6 +22,7 @@
 #include <deque>
 #include <map>
 #include <tuple>
+#include <utility>
 #include "nnacl/op_base.h"
 #include "src/common/log_adapter.h"
 #include "tools/converter/optimizer_manager.h"
@@ -186,48 +187,59 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
 
   // The training model only does the fusion of the inference part
   // remove quantdtype when awaretraining
-  fusion_pm->AddPass(std::make_shared<opt::AddConcatActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::SqueezeFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TransposeFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ReshapeReshapeFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>(param->fmk_type));
-  fusion_pm->AddPass(std::make_shared<opt::ConvScaleFusion>(param->fmk_type));
-  fusion_pm->AddPass(std::make_shared<opt::GroupNormFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfNormFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::OnnxLayerNormFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::OnnxLayerNormFusion2>());
-  fusion_pm->AddPass(std::make_shared<opt::BatchMatMulFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::BatchNormToScaleFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::SigmoidMulFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ActivationFusion>());
-  if (param->fullQuantParam.target_device != quant::NVGPU) {
-    fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
+  std::pair<std::string, opt::PassPtr> pass_array[] = {
+    std::make_pair("AddConcatActivationFusion", std::make_shared<opt::AddConcatActivationFusion>()),
+    std::make_pair("SqueezeFusion", std::make_shared<opt::SqueezeFusion>()),
+    std::make_pair("TransposeFusion", std::make_shared<opt::TransposeFusion>()),
+    std::make_pair("ReshapeReshapeFusion", std::make_shared<opt::ReshapeReshapeFusion>()),
+    std::make_pair("ConvBiasaddFusion", std::make_shared<opt::ConvBiasaddFusion>()),
+    std::make_pair("ConvBatchNormFusion", std::make_shared<opt::ConvBatchNormFusion>(param->fmk_type)),
+    std::make_pair("ConvScaleFusion", std::make_shared<opt::ConvScaleFusion>(param->fmk_type)),
+    std::make_pair("GroupNormFusion", std::make_shared<opt::GroupNormFusion>()),
+    std::make_pair("TfNormFusion", std::make_shared<opt::TfNormFusion>()),
+    std::make_pair("OnnxLayerNormFusion", std::make_shared<opt::OnnxLayerNormFusion>()),
+    std::make_pair("OnnxLayerNormFusion2", std::make_shared<opt::OnnxLayerNormFusion2>()),
+    std::make_pair("BatchMatMulFusion", std::make_shared<opt::BatchMatMulFusion>()),
+    std::make_pair("BatchNormToScaleFusion", std::make_shared<opt::BatchNormToScaleFusion>()),
+    std::make_pair("SigmoidMulFusion", std::make_shared<opt::SigmoidMulFusion>()),
+    std::make_pair("ActivationFusion", std::make_shared<opt::ActivationFusion>()),
+    std::make_pair("ConvActivationFusion", std::make_shared<opt::ConvActivationFusion>(param)),
+    std::make_pair("ConvTupleGetItemFusion", std::make_shared<opt::ConvTupleGetItemFusion>()),
+    std::make_pair("ConvTupleActivationFusion", std::make_shared<opt::ConvTupleActivationFusion>()),
+    std::make_pair("TfliteLstmCellFusion", std::make_shared<opt::TfliteLstmCellFusion>()),
+    std::make_pair("TfLstmCellFusion", std::make_shared<opt::TfLstmCellFusion>()),
+    std::make_pair("TfBidirectionGruFusion", std::make_shared<opt::TfBidirectionGruFusion>()),
+    std::make_pair("TfGeLUFusion", std::make_shared<opt::TfGeLUFusion>()),
+    std::make_pair("OnnxGeLUFusion", std::make_shared<opt::OnnxGeLUFusion>()),
+    std::make_pair("TfliteRelPosMultiHeadAttentionFusion",
+                   std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>()),
+    std::make_pair("GLUFusion", std::make_shared<opt::GLUFusion>()),
+    std::make_pair("ConstFoldPass", std::make_shared<opt::ConstFoldPass>(param->fmk_type, param->train_model)),
+    std::make_pair("AffineFusion", std::make_shared<opt::AffineFusion>()),
+    std::make_pair("AffineActivationFusion", std::make_shared<opt::AffineActivationFusion>()),
+    std::make_pair("ConvConvFusion", std::make_shared<opt::ConvConvFusion>()),
+    std::make_pair("ConvPadFusion", std::make_shared<opt::ConvPadFusion>()),
+    std::make_pair("MatMulAddFusion", std::make_shared<opt::MatMulAddFusion>()),
+    std::make_pair("MatMulMulFusion", std::make_shared<opt::MatMulMulFusion>()),
+    std::make_pair("TransposeMatMulFusion", std::make_shared<opt::TransposeMatMulFusion>()),
+    std::make_pair("MulAddFusion", std::make_shared<opt::MulAddFusion>()),
+    std::make_pair("ScaleActivationFusion", std::make_shared<opt::ScaleActivationFusion>()),
+    std::make_pair("ScaleScaleFusion", std::make_shared<opt::ScaleScaleFusion>()),
+    std::make_pair("FullConnectedFusion", std::make_shared<opt::FullConnectedFusion>()),
+    std::make_pair("FullconnectedAddFusion", std::make_shared<opt::FullconnectedAddFusion>()),
+    std::make_pair("TensorDotFusion", std::make_shared<opt::TensorDotFusion>()),
+    std::make_pair("MatMulActivationFusion", std::make_shared<opt::MatMulActivationFusion>(param)),
+  };
+  int pass_size = (sizeof(pass_array) / sizeof(pass_array[0]));
+  std::map<const std::string, const opt::PassPtr> fusion_map(pass_array, pass_array + pass_size);
+  for (auto iterator = fusion_map.cbegin(); iterator != fusion_map.cend(); iterator++) {
+    auto pass_name = iterator->first;
+    if (param->fusion_blacklists.find(pass_name) != param->fusion_blacklists.end()) {
+      MS_LOG(INFO) << "Disable fusion: " << pass_name;
+      continue;
+    }
+    fusion_pm->AddPass(iterator->second);
   }
-  fusion_pm->AddPass(std::make_shared<opt::ConvTupleGetItemFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfliteLstmCellFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfLstmCellFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfBidirectionGruFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfGeLUFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::GLUFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(param->fmk_type, param->train_model));
-  fusion_pm->AddPass(std::make_shared<opt::AffineFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::AffineActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvConvFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvPadFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::MatMulAddFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::MatMulMulFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TransposeMatMulFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::MulAddFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ScaleActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ScaleScaleFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::FullConnectedFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::FullconnectedAddFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TensorDotFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::MatMulActivationFusion>(param));
   optimizer->AddPassManager(fusion_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";
