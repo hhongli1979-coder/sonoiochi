@@ -45,8 +45,8 @@ class TensorRTPlugin : public nvinfer1::IPluginV2DynamicExt {
                           const nvinfer1::PluginTensorDesc *outputs, int nbOutputs) const noexcept override;
 
   // IPluginV2Ext Methods
-  nvinfer1::DataType getOutputDataType(int index, const nvinfer1::DataType *inputTypes, int nbInputs) const
-    noexcept override;
+  nvinfer1::DataType getOutputDataType(int index, const nvinfer1::DataType *inputTypes,
+                                       int nbInputs) const noexcept override;
 
   // IPluginV2 Methods
   const char *getPluginType() const noexcept override;

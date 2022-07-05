@@ -49,7 +49,7 @@ class MatMulTensorRT : public TensorRTOp {
 
   nvinfer1::ITensor *AddBias(TensorRTContext *ctx, nvinfer1::ITensor *input_tensor);
 
-  bool RunOptPlugin();
+  bool RunOptPlugin(TensorRTContext *ctx);
   bool RunFullConnect();
 
   bool transpose_a_{false};
