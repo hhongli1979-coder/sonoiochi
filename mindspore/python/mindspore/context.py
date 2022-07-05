@@ -789,7 +789,6 @@ def set_context(**kwargs):
             For details of graph kernel fusion, please check
             `Enabling Graph Kernel Fusion
             <https://www.mindspore.cn/tutorials/experts/en/master/debug/graph_fusion_engine.html>`_.
-
         graph_kernel_flags (str) –
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
