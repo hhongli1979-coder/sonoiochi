@@ -96,6 +96,9 @@ abstract::ShapePtr Col2ImInferShape(const PrimitivePtr &primitive, const std::ve
   auto op_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto output_size_value = input_args[kInputIndex1]->BuildValue();
+  std::cout << "+++++++++++++++++++++++++++++++++++++++++++++++++++++" << std::endl;
+  std::cout << "output_size_value type: " << typeid(output_size_value).name() << std::endl;
+  std::cout << "output_size_value: " << output_size_value << std::endl;
 
   constexpr int64_t x_size = 4;
   constexpr int64_t attr_size = 2;
