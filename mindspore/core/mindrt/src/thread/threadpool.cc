@@ -104,8 +104,8 @@ void Worker::Run() {
     if (RunLocalKernelTask()) {
       spin_count_ = 0;
     } else {
-      RunOtherKernelTask();
       YieldAndDeactive();
+      RunOtherKernelTask();
     }
     if (spin_count_ > max_spin_count_) {
       WaitUntilActive();
@@ -148,13 +148,12 @@ void Worker::RunOtherKernelTask() {
     return;
   }
   auto queues_length = pool_->task_queues().size();
-  for (size_t i = 0; i < queues_length; ++i) {
+  auto queue_times = queues_length - 1;
+  for (size_t i = 0; i < queue_times; ++i) {
     size_t index = (worker_id_ + i + 1) % queues_length;
-    while (!pool_->task_queues()[index]->Empty()) {
-      auto task_split = pool_->task_queues()[index]->Dequeue();
-      if (TryRunTask(task_split)) {
-        return;
-      }
+    auto task_split = pool_->task_queues()[index]->Dequeue();
+    if (TryRunTask(task_split)) {
+      break;
     }
   }
 }
@@ -163,7 +162,11 @@ void Worker::YieldAndDeactive() {
   // deactivate this worker only on the first entry
   if (spin_count_ == 0) {
     std::lock_guard<std::mutex> _l(mutex_);
-    status_.store(kThreadIdle);
+    if (local_task_queue_->Empty()) {
+      status_.store(kThreadIdle);
+    } else {
+      return;
+    }
   }
   spin_count_++;
   std::this_thread::yield();
@@ -171,7 +174,8 @@ void Worker::YieldAndDeactive() {
 
 void Worker::WaitUntilActive() {
   std::unique_lock<std::mutex> _l(mutex_);
-  cond_var_.wait(_l, [&] { return status_ == kThreadBusy || active_num_ > 0 || !alive_; });
+  cond_var_.wait(_l,
+                 [&] { return status_ == kThreadBusy || active_num_ > 0 || !alive_ || !local_task_queue_->Empty(); });
   if (active_num_ > 0) {
     active_num_--;
   }
@@ -193,6 +197,7 @@ void Worker::Active(std::vector<TaskSplit> *task_list, int task_id_start, int ta
       while (!local_task_queue_->Enqueue(&(*task_list)[i])) {
       }
     }
+    active_num_++;
     status_ = kThreadBusy;
   }
   cond_var_.notify_one();
@@ -458,9 +463,14 @@ void ThreadPool::SetKernelThreadMaxSpinCount(int spin_count) {
 }
 
 void ThreadPool::SetSpinCountMaxValue() {
-  for (auto worker : workers_) {
-    THREAD_RETURN_IF_NULL(worker);
-    worker->SetMaxSpinCount(max_spin_count_);
+  size_t num = workers_.size() - 1;
+  for (size_t i = num; i >= actor_thread_num_; --i) {
+    THREAD_RETURN_IF_NULL(workers_[i]);
+    workers_[i]->SetMaxSpinCount(kDefaultKernelSpinCount);
+  }
+  for (size_t i = 0; i < actor_thread_num_; ++i) {
+    THREAD_RETURN_IF_NULL(workers_[i]);
+    workers_[i]->SetMaxSpinCount(kDefaultSpinCount);
   }
   return;
 }
