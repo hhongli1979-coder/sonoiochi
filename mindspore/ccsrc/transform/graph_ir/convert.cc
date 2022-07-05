@@ -1885,16 +1885,23 @@ bool DfGraphConvertor::IsNoOpTypeNode(const AnfNodePtr &node) {
 }
 
 void DfGraphConvertor::SetControlInputForNoOp(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return;
+  }
   auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   auto inputs = cnode->inputs();
   std::vector<ControlEdge> control_edges;
   auto dst_op = Convert(node);
-  for (auto input : inputs) {
-    auto src_op = Convert(input);
-    if (src_op != nullptr) {
-      control_edges.push_back({src_op, dst_op});
+  for (const auto &input : inputs) {
+    if (IsNoOpTypeNode(node) || IsNoOpTypeNode(input)) {
+      auto src_op = Convert(input);
+      if (src_op != nullptr) {
+        control_edges.push_back({src_op, dst_op});
+      }
     }
   }
+
   if (!control_edges.empty()) {
     control_edge_cache_[node.get()] = control_edges;
   }
@@ -1903,9 +1910,8 @@ void DfGraphConvertor::SetControlInputForNoOp(const AnfNodePtr &node) {
 void DfGraphConvertor::SetOpControlInput(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   AutoMonadSetControlInput(node);
-  if (IsNoOpTypeNode(node)) {
-    SetControlInputForNoOp(node);
-  }
+  SetControlInputForNoOp(node);
+
   if (control_edge_cache_.find(node.get()) == control_edge_cache_.end()) {
     return;
   }
@@ -2125,6 +2131,7 @@ void DfGraphConvertor::SetNodeInput(const AnfNodePtr node) {
     return;
   }
   auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   OpAdapterPtr adpt = FindAdapter(cnode, training_);
   if (adpt == nullptr) {
     error_ = NOT_FOUND;
@@ -2692,8 +2699,8 @@ std::vector<OperatorPtr> DfGraphConvertor::ConvertDependNode(const AnfNodePtr no
 
 bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) {
   // ignore apply node of return
-  if (name == "" || name == prim::kPrimSwitch->name() ||
-      name == prim::kPrimSwitchLayer->name() || name == prim::kPrimPartial->name()) {
+  if (name == "" || name == prim::kPrimSwitch->name() || name == prim::kPrimSwitchLayer->name() ||
+      name == prim::kPrimPartial->name()) {
     return false;
   }
 
