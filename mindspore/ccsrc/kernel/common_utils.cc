@@ -660,10 +660,6 @@ bool IsWeightBoundary(const AnfNodePtr &node) {
 }
 
 std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
-  if (common::AnfAlgo::GetInputTensorNum(cnode) != 1 || common::AnfAlgo::GetOutputTensorNum(cnode) != 1) {
-    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not single input or single output."
-                      << trace::DumpSourceLines(cnode);
-  }
   auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
   auto axis_attr = primitive->GetAttr(kAxis);
@@ -678,6 +674,60 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
     axis_list = GetValue<std::vector<int64_t>>(axis_attr);
   }
   return axis_list;
+}
+
+std::vector<int64_t> GetReduceAxisFromInput(const CNodePtr &cnode) {
+  if (common::AnfAlgo::GetInputTensorNum(cnode) != 2 || common::AnfAlgo::GetOutputTensorNum(cnode) != 1) {
+    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not tow input or single output."
+                      << trace::DumpSourceLines(cnode);
+  }
+  auto node = cnode->input(kIndex2);
+  MS_EXCEPTION_IF_NULL(node);
+  tensor::TensorPtr tensor = nullptr;
+  if (node->isa<ValueNode>()) {
+    tensor = GetValueNode<tensor::TensorPtr>(node);
+  } else if (node->isa<Parameter>()) {
+    auto value = node->cast<ParameterPtr>()->default_param();
+    MS_EXCEPTION_IF_NULL(value);
+    tensor = GetValue<tensor::TensorPtr>(value);
+  } else {
+    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not ValueNode or Parameter";
+  }
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->data().const_data() == nullptr) {
+    MS_LOG(EXCEPTION) << "The second input tensor (axes) data is not const. " << tensor->ToString();
+  }
+  std::vector<int64_t> axis_list;
+  auto *data = tensor->data_c();
+  auto *int32_data = reinterpret_cast<int32_t *>(data);
+  auto *int64_data = reinterpret_cast<int64_t *>(data);
+  for (size_t i = 0; i < tensor->DataSize(); i++) {
+    if (tensor->data_type() == TypeId::kNumberTypeInt32) {
+      axis_list.push_back(int32_data[i]);
+    } else if (tensor->data_type() == TypeId::kNumberTypeInt64) {
+      axis_list.push_back(int64_data[i]);
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported tensor data type, " << tensor->ToString();
+    }
+  }
+  return axis_list;
+}
+
+void SetReduceAxisToInput(const CNodePtr &cnode, const std::vector<int64_t> &axis) {
+  if (common::AnfAlgo::GetInputTensorNum(cnode) != 2 || common::AnfAlgo::GetOutputTensorNum(cnode) != 1) {
+    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not tow input or single output."
+                      << trace::DumpSourceLines(cnode);
+  }
+  auto node = cnode->input(kIndex2);
+  MS_EXCEPTION_IF_NULL(node);
+  auto tensor = std::make_shared<tensor::Tensor>(axis);
+  if (node->isa<ValueNode>()) {
+    node->cast<ValueNodePtr>()->set_value(tensor);
+  } else if (node->isa<Parameter>()) {
+    node->cast<ParameterPtr>()->set_default_param(tensor);
+  } else {
+    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not ValueNode or Parameter";
+  }
 }
 
 void FillEmptyDims(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,

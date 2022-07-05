@@ -30,6 +30,7 @@ class ChangeAxisOfReduceKernel : public PatternProcessPass {
 
  private:
   static void NormalizeReduceAttrAxis(const CNodePtr &cnode);
+  static void SetReduceAxisAttrToInput(const CNodePtr &cnode);
 };
 }  // namespace opt
 }  // namespace mindspore
