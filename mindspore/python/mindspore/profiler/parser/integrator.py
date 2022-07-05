@@ -99,6 +99,10 @@ class Integrator:
 
     def _parse_aicore_type_time(self):
         """Parse the parsed AICORE operator type file."""
+        if self._total_time == 0:
+            logger.info("AICORE data does not exist.")
+            return
+
         framework_file = os.path.join(
             self._profiling_dir,
             self._file_name_framework.format(self._device_id)
@@ -125,8 +129,6 @@ class Integrator:
                 op_type_time[0] += op_time
                 op_type_time[1] += 1
 
-        if self._total_time == 0:
-            raise ValueError("The total time of operations can not be 0.")
         op_type_file_name = 'aicore_intermediate_' + self._device_id + '_type.csv'
         op_type_file_path = os.path.join(self._profiling_dir, op_type_file_name)
         with open(op_type_file_path, 'w') as type_file:
@@ -1259,6 +1261,9 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         except (IOError, OSError) as err:
             logger.critical(f'Error occurred when read {step_trace_profiling_path}: {err}')
             raise ProfilerIOException()
+        except StopIteration:
+            logger.warning('No step trace data exists.')
+            return False
 
     def _get_cluster_timeline(self, timeline, activity_info, comm_info, step_info):
         """
