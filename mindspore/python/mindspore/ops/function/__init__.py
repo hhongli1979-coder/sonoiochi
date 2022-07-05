@@ -72,8 +72,10 @@ from .array_func import (
     tensor_scatter_mul,
     unique_consecutive,
     tensor_scatter_div,
+    tensor_scatter_max,
     tensor_scatter_min,
     tensor_scatter_elements,
+    scatter_add,
     scatter_max,
     scatter_min,
     scatter_div,
@@ -92,6 +94,7 @@ from .array_func import (
     diag,
     masked_select,
     meshgrid,
+    affine_grid,
     fills,
     broadcast_to,
     adaptive_max_pool2d,
@@ -165,6 +168,7 @@ from .math_func import (
     maximum,
     logaddexp,
     logaddexp2,
+    std,
     ldexp,
     mv,
     inplace_add,
@@ -231,10 +235,15 @@ from .math_func import (
     reduce_prod,
     sparse_segment_mean,
     log2,
-    xlogy
+    xlogy,
+    log10,
+    approximate_equal,
+    frac,
+    kron
 )
 from .nn_func import (
     adaptive_avg_pool2d,
+    adaptive_max_pool3d,
     avg_pool2d,
     celu,
     dropout2d,
@@ -245,6 +254,7 @@ from .nn_func import (
     soft_shrink,
     intopk,
     interpolate,
+    kl_div,
     log_softmax,
     lrn,
     mish,
@@ -254,8 +264,10 @@ from .nn_func import (
     pdist,
     pad,
     nll_loss,
+    smooth_l1_loss,
     cross_entropy,
     grid_sample,
+    ctc_greedy_decoder,
 )
 from .linalg_func import (
     svd,
@@ -264,13 +276,12 @@ from .sparse_func import (
     dense_to_sparse_coo,
     dense_to_sparse_csr,
     csr_to_coo,
+    sparse_concat,
 )
 from .random_func import (
     standard_laplace,
     random_categorical,
-)
-from .image_func import (
-    resize_bilinear,
+    uniform,
 )
 
 __all__ = []
@@ -281,5 +292,4 @@ __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
-__all__.extend(image_func.__all__)
 __all__.sort()

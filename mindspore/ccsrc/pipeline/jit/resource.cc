@@ -24,11 +24,10 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "include/common/utils/parallel_context.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
-// namespace to support opmap definition
 namespace pipeline {
-
 BuiltInTypeMap &GetMethodMap() {
   static BuiltInTypeMap method_map = {
     {kObjectTypeString,
@@ -236,6 +235,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"scatter_mul", std::string("tensor_scatter_mul")},                 // tensor_scatter_mul()
        {"scatter_sub", std::string("tensor_scatter_sub")},                 // P.TensorScatterSub()
        {"scatter_min", std::string("tensor_scatter_min")},                 // P.TensorScatterMin()
+       {"scatter_max", std::string("tensor_scatter_max")},                 // P.TensorScatterMax()
        {"scatter_div", std::string("tensor_scatter_div")},                 // P.TensorScatterDiv()
        {"norm", std::string("norm")},                                      // norm()
        {"unsorted_segment_min", std::string("unsorted_segment_min")},      // P.UnsortedSegmentMin()
@@ -251,7 +251,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"ceil", std::string("ceil")},                                      // P.Ceil
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink
-       {"one_hot", std::string("one_hot")},                                // P.OneHot
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
        {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()
        {"unique_with_pad", std::string("unique_with_pad")},                // P.UniqueWithPad()
@@ -265,6 +264,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
        {"erf", std::string("erf")},                                        // P.Erf()
        {"erfc", std::string("erfc")},                                      // P.Erfc()
+       {"standard_laplace", std::string("standard_laplace")},              // P.StandardLaplace()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -288,6 +288,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_tuple", std::string("coo_to_tuple")},  // C.coo_to_tuple
        {"to_csr", std::string("coo_to_csr")},      // C.coo_to_csr
        {"to_dense", std::string("coo_to_dense")},  // C.coo_to_dense
+       {"coalesce", std::string("coo_coalesce")},  // C.coo_coalesce
      }},
     {kObjectTypeJTagged, {}},
     {kObjectTypeSymbolicKeyType, {}},
@@ -338,6 +339,8 @@ BuiltInTypeMap &GetAttrMap() {
   };
   return attr_map;
 }
+
+std::mutex Resource::backend_init_mutex_;
 
 Resource::Resource(const py::object &obj)
     : engine_(std::make_shared<abstract::AnalysisEngine>(abstract::GetPrimEvaluatorConstructors(), manager_)),
@@ -441,6 +444,10 @@ void Resource::CacheFuncGraph() const {
 }
 
 void Resource::Clean() {
+  // Ensure that async backend creating task is finished before clean resource.
+  if (backend_ == nullptr && backend_future_.valid()) {
+    backend_ = backend_future_.get();
+  }
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
   args_abs_.clear();
   source_input_ = py::none();
@@ -457,5 +464,29 @@ void Resource::Clean() {
   is_cleaned_ = true;
 }
 
+compile::BackendPtr Resource::GetBackend() const {
+  if (backend_ == nullptr && backend_future_.valid()) {
+    backend_ = backend_future_.get();
+  }
+  return backend_;
+}
+
+void Resource::SetBackendAsync(std::function<compile::BackendPtr()> func) {
+  static bool is_enable_ge = (common::GetEnv("MS_ENABLE_GE") == "1");
+  if (is_enable_ge) {
+    // Disable async backend creating for GE pipeline.
+    std::lock_guard<std::mutex> guard(GetBackendInitMutex());
+    backend_ = func();
+    return;
+  }
+  if (backend_ == nullptr && backend_future_.valid()) {
+    (void)backend_future_.get();
+  }
+  backend_ = nullptr;
+  backend_future_ = std::async(std::launch::async, [func]() {
+    std::lock_guard<std::mutex> guard(Resource::GetBackendInitMutex());
+    return func();
+  });
+}
 }  // namespace pipeline
 }  // namespace mindspore

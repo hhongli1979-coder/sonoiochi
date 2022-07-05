@@ -293,6 +293,7 @@ from .sign_ds import _sign_ds_tbe
 from .greater import _greater_tbe
 from .greater_ds import _greater_ds_tbe
 from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
+from .clip_by_norm_no_div_sum_ds import _clip_by_norm_no_div_sum_ds_tbe
 from .clip_by_value import _clip_by_value_tbe
 from .clip_by_value_ds import _clip_by_value_ds_tbe
 from .layer_norm_beta_gamma_backprop import _layer_norm_beta_gamma_backprop_tbe
@@ -307,6 +308,7 @@ from .layer_norm_x_backprop_v2 import _layer_norm_x_backprop_v2_tbe
 from .layer_norm_x_backprop_v2_ds import _layer_norm_x_backprop_v2_ds_tbe
 from .kl_div_loss import _kl_div_loss_tbe
 from .kl_div_loss_ds import _kl_div_loss_ds_tbe
+from .kl_div_loss_grad import _kl_div_loss_grad_tbe
 from .l2_loss import _l2_loss_tbe
 from .l2_loss_ds import _l2_loss_ds_tbe
 from .l2_normalize import _l2_normalize_tbe
@@ -378,6 +380,7 @@ from .floor_ds import _floor_ds_tbe
 from .ceil import _ceil_tbe
 from .ceil_ds import _ceil_ds_tbe
 from .log1p import _log1p_tbe
+from .log1p_ds import _log1p_ds_tbe
 from .resize_bilinear import _resize_bilinear_tbe
 from .resize_bilinear_v2 import _resize_bilinear_v2_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
@@ -411,6 +414,7 @@ from .prelu_grad import _prelu_grad_tbe
 from .binary_cross_entropy_ds import _binary_cross_entropy_ds_tbe
 from .binary_cross_entropy import _binary_cross_entropy_tbe
 from .binary_cross_entropy_grad import _binary_cross_entropy_grad_tbe
+from .binary_cross_entropy_grad_ds import _binary_cross_entropy_grad_ds_tbe
 from .bce_with_logits_loss import _bce_with_logits_loss_op_tbe
 from .sin import _sin_tbe
 from .sin_ds import _sin_ds_tbe
@@ -432,6 +436,7 @@ from .rsqrt_grad_ds import _rsqrt_grad_ds_tbe
 from .scatter_add import _scatter_add_tbe
 from .scatter_add_ds import _scatter_add_ds_tbe
 from .atan2 import _atan2_tbe
+from .atan2_ds import _atan2_ds_tbe
 from .bessel_i0e import _bessel_i0e_tbe
 from .bessel_i0e_ds import _bessel_i0e_ds_tbe
 from .bessel_i1e import _bessel_i1e_tbe
@@ -448,6 +453,7 @@ from .bitwise_xor_ds import _bitwise_xor_ds_tbe
 from .reduce_all import _reduce_all_tbe
 from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
+from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
 from .unsorted_segment_min import _unsorted_segment_min_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe
 from .asin import _asin_tbe
@@ -504,6 +510,7 @@ from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
+from .inplace_update_ds import _inplace_update_v2_ds_tbe
 from .split_v import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
 from .lin_space import _lin_space_tbe

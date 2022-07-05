@@ -69,7 +69,11 @@ bool SmoothL1LossCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   T *workspace_addr = reinterpret_cast<T *>(workspace[0]->addr);
   CalElements(predict_addr, target_addr, workspace_addr);
 
-  result_addr[0] = std::accumulate(workspace_addr, workspace_addr + tensor_size_, static_cast<T>(0.0));
+  double tmp_sum{0};
+  for (int64_t i = 0; i < tensor_size_; ++i) {
+    tmp_sum += static_cast<double>(workspace_addr[i]);
+  }
+  result_addr[0] = static_cast<T>(tmp_sum);
   if (reduction_ == ReductionType::SUM) {
     return true;
   }
@@ -134,7 +138,7 @@ int SmoothL1LossCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
                   << ", and target_shape" << target_shape;
     return KRET_RESIZE_FAILED;
   }
-  tensor_size_ = std::accumulate(predict_shape.begin(), predict_shape.end(), 1, std::multiplies<int64_t>());
+  tensor_size_ = std::accumulate(predict_shape.begin(), predict_shape.end(), int64_t(1), std::multiplies<int64_t>());
   return KRET_OK;
 }
 

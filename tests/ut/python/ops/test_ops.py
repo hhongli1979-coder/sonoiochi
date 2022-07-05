@@ -28,6 +28,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue, AdjustContrastv2, \
                                                AdjustSaturation
+from mindspore.ops.operations.image_ops import ExtractGlimpse
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _quant_ops as Q
@@ -40,6 +41,7 @@ from mindspore.ops.operations.math_ops import Trace
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.math_ops import MatrixSolve
 from mindspore.ops.operations.math_ops import CholeskySolve
+from mindspore.ops.operations.math_ops import ComplexAbs
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations import nn_ops as nps
@@ -68,6 +70,8 @@ from mindspore.ops.operations.math_ops import DivNoNan
 from mindspore.ops.operations.math_ops import Gcd
 from mindspore.ops.operations.math_ops import Histogram
 from mindspore.ops.operations.math_ops import RaggedRange
+from mindspore.ops.operations.image_ops import ResizeBicubic
+from mindspore.ops.operations._grad_ops import ResizeBicubicGrad
 from mindspore.ops.operations.array_ops import RangeV2
 from mindspore.ops.operations.array_ops import ListDiff
 from mindspore.ops.operations.nn_ops import FractionalMaxPool, DataFormatVecPermute
@@ -2149,6 +2153,10 @@ test_case_math_ops = [
         'block': P.Real(),
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),
+    ('ComplexAbs', {
+        'block': ComplexAbs(),
+        'desc_inputs': [Tensor(np.array([1, 1, 1]).astype(np.complex64))],
+        'desc_bprop': [Tensor(np.array([1, 1, 1]).astype(np.float32))]}),
     ('Bucketize', {
         'block': Bucketize(boundaries=[1., 3., 5., 7., 9.]),
         'desc_inputs': [Tensor(np.array([[-1, 6, 8], [3, 6, 9]]).astype(np.float))],
@@ -2725,6 +2733,17 @@ test_case_nn_ops = [
         'block': P.BCEWithLogitsLoss(),
         'desc_inputs': [[3, 3], [3, 3], [3, 3], [3, 3]],
         'desc_bprop': []}),
+    ('ResizeBicubic', {
+        'block': ResizeBicubic(align_corners=False, half_pixel_centers=False),
+        'desc_inputs': [Tensor([[[[1.0], [2.0]], [[3.0], [4.0]]]]),
+                        Tensor(np.array([1, 4]).reshape(2).astype(np.int32))],
+        'desc_bprop': [Tensor([[[[1.], [1.5], [2.], [2.09375]]]], mstype.float32)]}),
+    ('ResizeBicubicGrad', {
+        'block': ResizeBicubicGrad(),
+        'desc_inputs': [Tensor([[[[1.0], [2.0]], [[3.0], [4.0]]]], mstype.float32),
+                        Tensor([[[[1.], [4.], [6.], [4.]]]])],
+        'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
+        'skip': ['backward']}),
     ('ResizeBilinear', {
         'block': P.ResizeBilinear((5, 5)),
         'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)],
@@ -3222,6 +3241,13 @@ test_case_array_ops = [
                         Tensor(10, mstype.float32)],
         'skip': ['backward'],
     }),
+    ('LinSpace', {
+        'block': P.LinSpace(),
+        'desc_const': [1],
+        'desc_inputs': [Tensor(4, mstype.float32),
+                        Tensor(10, mstype.float32)],
+        'skip': ['backward'],
+    }),
     ('ListDiff', {
         'block': ListDiff(),
         'desc_inputs': [Tensor(np.array([1, 2, 3, 4, 5, 6]), mstype.int32),
@@ -3448,6 +3474,12 @@ test_case_image_ops = [
                         Tensor(0.1, mstype.float32),
                         Tensor(0, mstype.float32)],
         'skip': ['backward']}),
+    ('ExtractGlimpse', {
+        'block': ExtractGlimpse(True, True, True, 'uniform'),
+        'desc_inputs': [Tensor(np.random.randn(1, 4, 2, 3).astype(np.float32)),
+                        Tensor(np.array([2, 2]).astype(np.int32)),
+                        Tensor(np.array([[0, 0]]).astype(np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_other_ops = [
@@ -3506,6 +3538,12 @@ test_case_other_ops = [
                         Tensor(np.ones([2, 5], np.float32) * 99)),
         'desc_bprop': [([3, 4, 5], {'dtype': np.float32})]}),
     ('TensorScatterSub', {
+        'block': P.TensorScatterSub(),
+        'desc_inputs': (Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)), mstype.float32),
+                        Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.ones([2, 5], np.float32) * 99)),
+        'desc_bprop': [([3, 4, 5], {'dtype': np.float32})]}),
+    ('TensorScatterMax', {
         'block': P.TensorScatterSub(),
         'desc_inputs': (Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)), mstype.float32),
                         Tensor(np.array([[0, 1], [1, 2]], np.int32)),

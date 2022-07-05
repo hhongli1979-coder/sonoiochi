@@ -341,6 +341,55 @@ class AdaptiveMaxPool2D(Primitive):
         self.add_prim_attr('return_indices', return_indices)
 
 
+class AdaptiveMaxPool3D(Primitive):
+    r"""
+    Applies a 3D adaptive max pooling over an input signal composed of several input planes.
+
+    Refer to :func:`mindspore.ops.adaptive_max_pool3d` for more detail.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> # case 1: Dynamic output size
+        >>> class AdaptiveMaxPool3DNet(nn.Cell):
+        ...     def __init__(self):
+        ...         super(AdaptiveMaxPool3DNet, self).__init__()
+        ...         self.adaptive_max_pool_3d = ops.AdaptiveMaxPool3D()
+        ...     def construct(self, x_, output_size_):
+        ...         return self.adaptive_max_pool_3d(x_, output_size_)
+        >>> x = np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32)
+        >>> output_size = np.array([1, 1, 2], dtype=np.int32)
+        >>> net = AdaptiveMaxPool3DNet()
+        >>> output = net(Tensor(x), Tensor(output_size))
+        >>> print(output[0].asnumpy())
+        [[[[33. 35.]]]]
+        >>> print(output[1].asnumpy())
+        [[[[33 35]]]]
+
+        >>> # case 2: Constant output size
+        >>> class ConstAdaptiveMaxPool3DNet(nn.Cell):
+        ...     def __init__(self, output_size):
+        ...         super(ConstAdaptiveMaxPool3DNet, self).__init__()
+        ...         self.output_size_ = output_size
+        ...         self.adaptive_max_pool_3d = ops.AdaptiveMaxPool3D()
+        ...     def construct(self, x_):
+        ...         return self.adaptive_max_pool_3d(x_, self.output_size_)
+        >>> x = np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32)
+        >>> output_size = np.array([1, 1, 2], dtype=np.int32)
+        >>> net = ConstAdaptiveMaxPool3DNet(Tensor(output_size))
+        >>> output = net(Tensor(x))
+        >>> print(output[0].asnumpy())
+        [[[[33. 35.]]]]
+        >>> print(output[1].asnumpy())
+        [[[[33 35]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'output_size'], outputs=['y', 'argmax'])
+
+
 class Softmax(Primitive):
     r"""
     Softmax operation.
@@ -585,7 +634,7 @@ class Mish(PrimitiveWithInfer):
         Tensor, with the same type and shape as the `x`.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
         TypeError: If dtype of `x` is neither float16 nor float32.
@@ -918,7 +967,7 @@ class Tanh(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Tanh"""
-        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class FusedBatchNorm(Primitive):
@@ -1560,15 +1609,27 @@ class _Pool(PrimitiveWithInfer):
             _, _, stride_h, stride_w = self.strides
 
         if self.pad_mode == "VALID":
-            out_h = math.ceil((input_h - (kernel_h - 1)) / stride_h)
-            out_w = math.ceil((input_w - (kernel_w - 1)) / stride_w)
+            if input_h == -1:
+                out_h = -1
+            else:
+                out_h = math.ceil((input_h - (kernel_h - 1)) / stride_h)
+            if input_w == -1:
+                out_w = -1
+            else:
+                out_w = math.ceil((input_w - (kernel_w - 1)) / stride_w)
         elif self.pad_mode == "SAME":
-            out_h = math.ceil(input_h / stride_h)
-            out_w = math.ceil(input_w / stride_w)
+            if input_h == -1:
+                out_h = -1
+            else:
+                out_h = math.ceil(input_h / stride_h)
+            if input_w == -1:
+                out_w = -1
+            else:
+                out_w = math.ceil(input_w / stride_w)
         out_shape = [batch, channel, out_h, out_w] if self.format == "NCHW" else [batch, out_h, out_w, channel]
 
         for shape_value in out_shape:
-            if shape_value <= 0:
+            if shape_value <= 0 and shape_value != -1:
                 raise ValueError(f"For '{self.name}', the each element of the output shape must be larger than 0, "
                                  f"but got output shape: {out_shape}. The input shape: {x_shape}, "
                                  f"kernel size: {self.kernel_size}, strides: {self.strides}."
@@ -2209,6 +2270,97 @@ class Conv2DBackpropInput(Primitive):
             self.pad_list = pad_list
 
 
+class MaxPool3DWithArgmax(Primitive):
+    r"""
+    Performs a 3D max pooling on the input Tensor and returns both max values and indices.
+
+    Typically the input is a Tensor with shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, outputs
+    regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given `ksize`
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and `strides` :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, d, h, w) =
+        \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
+
+    Args:
+        ksize (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
+            value, is an int number that represents depth, height and width of the kernel, or a tuple of
+            three int numbers that represent depth, height and width respectively.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents the depth,
+            height and width of movement are both strides, or a tuple of three int numbers that
+            represent depth, height and width of movement respectively.
+        pads (Union[int, tuple[int]]): An int number that represents the depth, height and width of movement are both
+            strides, or a tuple of three int numbers that represent depth, height and width of movement respectively.
+        dilation (Union[int, tuple[int]]): Default: '(1, 1, 1)'.
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
+        data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
+        argmax_type (mindspore.dtype) : The dtype for argmax. Default: mstype.int64.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})` with data type of int8,
+          int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64.
+
+    Outputs:
+        Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
+
+        - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})`.
+          It has the same data type as `x`.
+        - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int32 or int64.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If length of shape of `x` is not equal to 5.
+        TypeError: If `ksize` , `strides` , `pads` or `dilation` is not int or tuple.
+        ValueError: If `ksize` or `strides` is less than 1.
+        ValueError: If `pads` is less than 0.
+        ValueError: If `data_format` is not 'NCDHW'.
+        ValueError: If `argmax_type` is not mindspore.int64 or mindspore.int32.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.arange(2 * 1 * 2 * 2 * 2).reshape((2, 1, 2, 2, 2)), mindspore.float32)
+        >>> max_pool3d_with_arg_op = ops.MaxPool3DWithArgmax(ksize=2, strides=1, pads=1)
+        >>> output_tensor, argmax = max_pool3d_with_arg_op(x)
+        >>> print(output_tensor.shape)
+        [2, 1, 3, 3, 3]
+        >>> print(argmax.shape)
+        [2, 1, 3, 3, 3]
+    """
+
+    @prim_attr_register
+    def __init__(self, ksize, strides, pads, dilation=(1, 1, 1), ceil_mode=False,
+                 data_format="NCDHW", argmax_type=mstype.int64):
+        """Initialize MaxPool3DWithArgmax."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y', 'argmax'])
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        validator.check_value_type('data_format', data_format, str, self.name)
+        validator.check_value_type("argmax_type", argmax_type, [mstype.Type], self.name)
+        argmax_type_valid_values = (mstype.int32, mstype.int64)
+        validator.check_type_name(
+            "argmax_type", argmax_type, argmax_type_valid_values, self.name)
+        self.data_format = validator.check_string(
+            data_format, ['NCDHW'], 'data_format', self.name)
+        if argmax_type == mstype.int32:
+            self.add_prim_attr('argmax_type', 'int32')
+        elif argmax_type == mstype.int64:
+            self.add_prim_attr('argmax_type', 'int64')
+        else:
+            raise ValueError(f"For '{self.name}', the 'argmax_type' must be mstype.int32 or mstype.int64, "
+                             f"but got {self.argmax_type}.")
+        self.ksize = _check_3d_int_or_tuple("ksize", ksize, self.name, ret_five=False)
+        self.add_prim_attr('ksize', self.ksize)
+        self.strides = _check_3d_int_or_tuple("strides", strides, self.name, ret_five=False)
+        self.add_prim_attr('strides', self.strides)
+        self.pads = _check_3d_int_or_tuple("pads", pads, self.name, greater_zero=False, ret_five=False)
+        self.add_prim_attr('pads', self.pads)
+        self.dilation = _check_3d_int_or_tuple("dilation", dilation, self.name, allow_five=True, ret_five=False)
+        self.add_prim_attr('dilation', self.dilation)
+
+
 class Conv2DTranspose(Conv2DBackpropInput):
     """
     Compute a 2D transposed convolution, which is also known as a deconvolution
@@ -2682,6 +2834,10 @@ class SmoothL1Loss(Primitive):
         validator.check_string(
             reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.init_prim_io_names(inputs=['prediction', 'target'], outputs=['output'])
+        target = context.get_context("device_target")
+        if reduction != 'none' and target.lower() == "ascend":
+            raise ValueError(f"Currently Ascend device_target only support `reduction`='none', "
+                             f"but got {reduction}")
 
 
 class SoftMarginLoss(Primitive):
@@ -3334,6 +3490,12 @@ class ResizeBilinear(PrimitiveWithInfer):
 
     The resizing only affects the lower two dimensions which represent the height and width. The input images
     can be represented by different data types, but the data types of output images are always float32.
+
+    For general resize, refer to :func:`mindspore.ops.interpolate` for more detail.
+
+    .. warning::
+        This interface does not support dynamic shape and is subject to change or deletion,
+        use :func:`mindspore.ops.interpolate` instead.
 
     Args:
         size (Union[tuple[int], list[int]]): A tuple or list of 2 int elements :math:`(new\_height, new\_width)`,
@@ -4118,11 +4280,14 @@ class MirrorPad(Primitive):
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions.
-        - **paddings** (Tensor) - The paddings tensor. The value of `paddings` is a matrix(list),
-          and its shape is (N, 2). N is the rank of input data. All elements of paddings
-          are int type. For the input in the `D` th dimension, paddings[D, 0] indicates how many sizes to be
-          extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1] indicates how many sizes to
-          be extended behind the input tensor in the `D` th dimension.
+        - **paddings** (Tensor) - Paddings requires constant tensor. The value of `paddings` is a
+          matrix(list), and its shape is (N, 2). N is the rank of input data. All elements of paddings
+          are int type. For the input in the `D` th dimension, paddings[D, 0] indicates how many sizes
+          to be extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1]
+          indicates how many sizes to be extended behind the input tensor in the `D` th dimension. Both
+          paddings[D, 0] and paddings[D, 1] must be no greater than input_x.dim_size(D)
+          (or input_x.dim_size(D) - 1) if mode is SYMMETRIC (if REFLECT, respectively).
+
 
     Outputs:
         Tensor, the tensor after padding.
@@ -4140,7 +4305,7 @@ class MirrorPad(Primitive):
     Raises:
         TypeError: If `input_x` or `paddings` is not a Tensor.
         TypeError: If `mode` is not a str.
-        ValueError: If paddings.size is not equal to 2 * len(input_x).
+        ValueError: If paddings.size is not equal to 2 * rank of input_x.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4179,6 +4344,7 @@ class MirrorPad(Primitive):
     @prim_attr_register
     def __init__(self, mode='REFLECT'):
         """Initialize Pad"""
+        self.init_prim_io_names(inputs=['x', 'paddings'], outputs=['y'])
         validator.check_string(mode, ['REFLECT', 'SYMMETRIC'], 'mode', self.name)
         self.mode = mode
         self.set_const_input_indexes([1])
@@ -4466,11 +4632,11 @@ class AdamWeightDecay(PrimitiveWithInfer):
             If false, the result is unpredictable. Default: False.
 
     Inputs:
-        - **var** (Tensor) - Weights to be updated. The shape is :math:`(N, *)` where :math:`*` means,
+        - **var** (Parameter) - Weights to be updated. The shape is :math:`(N, *)` where :math:`*` means,
           any number of additional dimensions. The data type can be float16 or float32.
-        - **m** (Tensor) - The 1st moment vector in the updating formula,
+        - **m** (Parameter) - The 1st moment vector in the updating formula,
           the shape and data type value should be the same as `var`.
-        - **v** (Tensor) - the 2nd moment vector in the updating formula,
+        - **v** (Parameter) - the 2nd moment vector in the updating formula,
           the shape and data type value should be the same as `var`. Mean square gradients with the same type as `var`.
         - **lr** (float) - :math:`l` in the updating formula. The paper suggested value is :math:`10^{-8}`,
           the data type value should be the same as `var`.
@@ -4514,6 +4680,17 @@ class AdamWeightDecay(PrimitiveWithInfer):
         [[0.999 0.999]
          [0.999 0.999]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2', dtype=sig.sig_dtype.T),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
+        sig.make_sig('decay', dtype=sig.sig_dtype.T),
+        sig.make_sig('gradient', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
@@ -5365,12 +5542,16 @@ class ApplyAdadelta(Primitive):
     r"""
     Updates relevant entries according to the adadelta scheme.
 
+    The Adadelta algorithm is proposed in
+    `ADADELTA: AN ADAPTIVE LEARNING RATE METHOD <https://arxiv.org/abs/1212.5701>`_.
+
     .. math::
         \begin{array}{ll} \\
-            accum = \rho * accum + (1 - \rho) * grad^2 \\
-            \text{update} = \sqrt{\text{accum_update} + \epsilon} * \frac{grad}{\sqrt{accum + \epsilon}} \\
-            \text{accum_update} = \rho * \text{accum_update} + (1 - \rho) * update^2 \\
-            var -= lr * update
+            \text{accum} = \rho * \text{accum} + (1 - \rho) * \text{grad}^2 \\
+            \text{update} = \sqrt{\text{accum_update} +
+              \epsilon} * \frac{\text{grad}}{\sqrt{\text{accum} + \epsilon}} \\
+            \text{accum_update} = \rho * \text{accum_update} + (1 - \rho) * \text{update}^2 \\
+            \text{var} = \text{var} - \text{lr} * \text{update}
         \end{array}
 
     where :math:`\rho` represents `rho`, :math:`\epsilon` represents `epsilon`.
@@ -5626,7 +5807,7 @@ class ApplyAdagradV2(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class SparseApplyAdagrad(PrimitiveWithInfer):
+class SparseApplyAdagrad(Primitive):
     r"""
     Updates relevant entries according to the adagrad scheme.
 
@@ -5671,7 +5852,7 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
 
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -5708,21 +5889,6 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, var_shape, accum_shape, grad_shape, indices_shape):
-        validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
-        validator.check('len of var shape', len(var_shape), 'len of grad shape', len(grad_shape), Rel.EQ, self.name)
-        if len(var_shape) > 1:
-            validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
-        validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
-        return var_shape, accum_shape
-
-    def infer_dtype(self, var_type, accum_type, grad_type, indices_type):
-        args = {'var': var_type, 'accum': accum_type, 'grad': grad_type}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('indices', indices_type, [mstype.int32], self.name)
-        return var_type, accum_type
 
 
 class SparseApplyAdagradV2(PrimitiveWithInfer):
@@ -5874,7 +6040,7 @@ class ApplyProximalAdagrad(Primitive):
         RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -6453,7 +6619,7 @@ class ApplyFtrl(Primitive):
         TypeError: If `grad` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class ApplyFtrlNet(nn.Cell):
@@ -8441,6 +8607,9 @@ class SoftShrink(Primitive):
         ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mindspore.float16)
         >>> softshrink = ops.SoftShrink()
         >>> output = softshrink(input_x)
@@ -8602,6 +8771,7 @@ class ApplyAdagradDA(Primitive):
     def __init__(self, use_locking=False):
         """Initialize ApplyAdagradDA"""
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class SparseApplyRMSProp(Primitive):
@@ -9014,11 +9184,8 @@ class ApplyAdamWithAmsgrad(Primitive):
     def __init__(self, beta1=0.9, beta2=0.999, epsilon=1e-8, use_locking=False):
         """Initialize ApplyAdamWithAmsgrad"""
         validator.check_value_type("beta1", beta1, [float], self.name)
-        validator.check_float_range(beta1, 0.0, 1.0, Rel.INC_NEITHER, "beta1", self.name)
         validator.check_value_type("beta2", beta2, [float], self.name)
-        validator.check_float_range(beta2, 0.0, 1.0, Rel.INC_NEITHER, "beta2", self.name)
         validator.check_value_type("epsilon", epsilon, [float], self.name)
-        validator.check_positive_float(epsilon, 'epsilon', self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.add_prim_attr("side_effect_mem", True)
 

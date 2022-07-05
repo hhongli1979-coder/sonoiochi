@@ -26,7 +26,7 @@ from mindspore import log as logger
 from mindspore import context
 from mindspore.common.initializer import Zero
 from .. import signature as sig
-from .._utils import get_broadcast_shape, is_shape_unknown
+from .._utils import get_broadcast_shape, is_shape_unknown, is_shape_known
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from ..._checkparam import Rel
@@ -761,12 +761,6 @@ class Reshape(PrimitiveWithInfer):
         # for shape is not constant
         if shape_v is None:
             out_shape, min_shape, max_shape = self._get_shape_and_range(x, shape)
-            if is_shape_unknown(out_shape):
-                # `min_shape` and `max_shape` can't be None before dynamic memory allocation is supported
-                shape_shp = shape['shape']
-                shape_rank = 1 if is_shape_unknown(shape_shp) else shape_shp[0]
-                min_shape = [1] * shape_rank if min_shape is None else min_shape
-                max_shape = [1] * shape_rank if max_shape is None else max_shape
             return {
                 'shape': out_shape,
                 'dtype': x['dtype'],
@@ -776,7 +770,7 @@ class Reshape(PrimitiveWithInfer):
             }
 
         if isinstance(shape_v, Tensor_):
-            validator.check_tensor_dtype_valid("shape", shape['dtype'], [mstype.int64], self.name)
+            validator.check_tensor_dtype_valid("shape", shape['dtype'], [mstype.int32, mstype.int64], self.name)
             shape_v = shape_v.asnumpy().tolist()
         else:
             validator.check_value_type("shape", shape_v, [tuple], self.name)
@@ -1250,7 +1244,7 @@ class Padding(Primitive):
         self.pad_dim_size = pad_dim_size
 
 
-class UniqueWithPad(PrimitiveWithInfer):
+class UniqueWithPad(PrimitiveWithCheck):
     """
     Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
 
@@ -1278,16 +1272,11 @@ class UniqueWithPad(PrimitiveWithInfer):
     def __init__(self):
         """init UniqueWithPad"""
 
-    def __infer__(self, x, pad_num):
+    def __check__(self, x, pad_num):
         validator.check_tensor_dtype_valid("x", x['dtype'], [mstype.int32, mstype.int64], self.name)
         validator.check_subclass("pad_num", pad_num['dtype'], [mstype.int32, mstype.int64], self.name)
         x_shape = list(x['shape'])
         validator.check("rank of x", len(x_shape), "expected", 1, Rel.EQ, self.name)
-        out_shape = x_shape
-        out = {'shape': (out_shape, out_shape),
-               'dtype': (x['dtype'], x['dtype']),
-               'value': None}
-        return out
 
 
 class Split(PrimitiveWithCheck):
@@ -1340,7 +1329,7 @@ class Split(PrimitiveWithCheck):
         x_shape = list(x['shape'])
         dim = len(x_shape)
         validator.check_int_range(self.axis, -dim, dim, Rel.INC_LEFT, 'axis value', self.name)
-        if -1 not in x_shape:
+        if is_shape_known(x_shape):
             # only validate when shape fully known
             output_valid_check = x_shape[self.axis] % self.output_num
             if output_valid_check != 0:
@@ -1633,7 +1622,7 @@ class Fill(PrimitiveWithInfer):
                         mstype.complex128]
         validator.check_types_same_and_valid({"value": dtype['value']}, valid_dtypes, self.name)
         x_nptype = mstype.dtype_to_nptype(dtype['value'])
-        if -1 not in dims['value']:
+        if is_shape_known(dims['value']):
             for i, item in enumerate(dims['value']):
                 validator.check_positive_int(item, f'dims[{i}]', self.name)
             ret = np.full(dims['value'], x['value'], x_nptype)
@@ -2372,7 +2361,8 @@ class Tile(PrimitiveWithInfer):
                     a = a.asnumpy()
                 if isinstance(b, (Tensor_, Tensor)):
                     b = b.asnumpy()
-                x_shp[i] *= a
+                if x_shp[i] >= 0:
+                    x_shp[i] *= a
                 if a != b:
                     x_shp[i] = -1
                 min_shape[i] *= a
@@ -2380,7 +2370,8 @@ class Tile(PrimitiveWithInfer):
                 i += 1
         else:
             for i, a in enumerate(multiples_w):
-                x_shp[i] *= a
+                if x_shp[i] >= 0:
+                    x_shp[i] *= a
                 max_shape[i] *= a
                 min_shape[i] *= a
             if x['value'] is not None:
@@ -2508,7 +2499,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         validator.check_positive_int(segment_ids_shp_len, "rank of segment_ids", self.name)
         validator.check(f'rank of input_x', len(x_shp),
                         'rank of segments_id', len(segment_ids_shp), Rel.GE, self.name)
-        if -1 not in x_shp and -1 not in segment_ids_shp:
+        if is_shape_known(x_shp) and is_shape_known(segment_ids_shp):
             # only validate when both shapes fully known
             for i, value in enumerate(segment_ids_shp):
                 validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
@@ -2525,6 +2516,9 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
             shp = [num_segments_v]
 
         shp += x_shp[segment_ids_shp_len:]
+        out = {'shape': shp,
+               'dtype': mstype.tensor_type(x_type.element_type()),
+               'value': None}
         if "max_value" in num_segments and "min_value" in num_segments:
             output_max_shape = list(num_segments['max_value'])
             output_min_shape = list(num_segments['min_value'])
@@ -2542,11 +2536,10 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
             min_output_incoming = x_shp
         output_max_shape += max_output_incoming[segment_ids_shp_len:]
         output_min_shape += min_output_incoming[segment_ids_shp_len:]
-        return {'shape': shp,
-                'max_shape': output_max_shape,
-                'min_shape': output_min_shape,
-                'dtype': mstype.tensor_type(x_type.element_type()),
-                'value': None}
+        if len(output_max_shape) == len(shp):
+            out['max_shape'] = output_max_shape
+            out['min_shape'] = output_min_shape
+        return out
 
 
 class UnsortedSegmentMin(PrimitiveWithCheck):
@@ -2559,6 +2552,9 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import numpy as np
         >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
         >>> segment_ids = Tensor(np.array([0, 1, 1]).astype(np.int32))
         >>> num_segments = 2
@@ -2587,7 +2583,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
 
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
-        if -1 not in x_shape and -1 not in segment_ids_shape:
+        if is_shape_known(x_shape) and is_shape_known(segment_ids_shape):
             # only validate when both shapes fully known
             validator.check(f'first shape of input_x', x_shape[0],
                             'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
@@ -2695,7 +2691,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
 
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
-        if -1 not in x_shape and -1 not in segment_ids_shape:
+        if is_shape_known(x_shape) and is_shape_known(segment_ids_shape):
             # only validate when both shapes fully known
             validator.check(f'first shape of input_x', x_shape[0],
                             'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
@@ -2714,6 +2710,9 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import numpy as np
         >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
         >>> segment_ids = Tensor(np.array([0, 1, 0]).astype(np.int32))
         >>> num_segments = 2
@@ -2993,7 +2992,8 @@ class Stack(PrimitiveWithInfer):
                    'dtype': x_type[0],
                    'value': infered_value}
         else:
-            out = {'shape': all_shape,
+            shape = all_shape.get('shape') if isinstance(all_shape, dict) else all_shape
+            out = {'shape': shape,
                    'dtype': x_type[0],
                    'value': infered_value}
 
@@ -3680,7 +3680,7 @@ class StridedSlice(PrimitiveWithInfer):
         if begin_specical_value or end_specical_value:
             bd_has_min_max_value = True
 
-        if bd_has_min_max_value and (-1 not in x_shape):
+        if bd_has_min_max_value and is_shape_known(x_shape):
             ret_shape = [-1] * len(x_shape)
             ret_min_shape = list(x_shape)
             ret_max_shape = list(x_shape)
@@ -3709,7 +3709,7 @@ class StridedSlice(PrimitiveWithInfer):
                 rets['min_shape'] = ret_min_shape
                 rets['max_shape'] = ret_max_shape
 
-            if -1 not in x_shape:
+            if is_shape_known(x_shape):
                 return self._compute_max_min_shape(rets, x_shape, ret_shape)
 
             return rets
@@ -6640,6 +6640,8 @@ class TensorScatterUpdate(_TensorScatterOp):
             input_x_value = list(input_x_value)
         if isinstance(input_x_value, (Tensor, Tensor_)):
             input_x_value = input_x_value.asnumpy()
+        if indices_value is None or updates_value is None:
+            return None
         indices = indices_value.asnumpy()
         input_x = np.array(input_x_value)
         updates = np.array(updates_value)
@@ -6663,34 +6665,13 @@ class TensorScatterUpdate(_TensorScatterOp):
 
 class TensorScatterMax(_TensorScatterOp):
     """
-    By comparing the value at the position indicated by the index in input_x with the value in the update,
+    By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
     the value at the index will eventually be equal to the largest one to create a new tensor.
 
-    The last axis of the index is the depth of each index vector. For each index vector,
-    there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of input_x[indices].
-    For more details, see use cases.
-
-    Note:
-        If some values of the `indices` are out of bound, instead of raising an index error,
-        the corresponding `updates` will not be updated to `input_x`.
-
-    Inputs:
-        - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
-        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
-          The rank must be at least 2.
-        - **updates** (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
-
-    Outputs:
-        Tensor, has the same shape and type as `input_x`.
-
-    Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
-        ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+    Refer to :func:`mindspore.ops.tensor_scatter_max` for more detail.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
@@ -7048,6 +7029,11 @@ class TensorScatterElements(Primitive):
     Updates the value of the output tensor through the reduction operation.
     Refer to :func:`mindspore.ops.tensor_scatter_elements` for more detail.
 
+    .. warning::
+        The order in which updates are applied is nondeterministic, meaning that if there
+        are multiple index vectors in `indices` that correspond to the same position, the
+        value of that position in the output will be nondeterministic.
+
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
 
@@ -7326,31 +7312,9 @@ class UpperBound(Primitive):
 
 class Cummax(Primitive):
     """
-   Computes the cumulative max and indice of input tensor along dim.Returns a tuple (values,indices) where 'values'
-   is the cumulative maximum value of input elements in the dimension 'dim'and 'indices' is the index position for
-   each maximum value.
+    Returns the cumulative maximum of elements and the index.
 
-    .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
-
-    .. math::
-
-        y_i = max(x_1 , x_2 , x_3 ,... ,x_i)
-
-    Args:
-        axis (int): The axis to accumulate the tensor's value. Must be in the range [-rank(input), rank(input)).
-
-    Inputs:
-        - **input** (Tensor) - The input tensor whose dtype is int8, int32, int64, uint8, uint32, float16, float32.
-
-    Outputs:
-        - **values**  (Tensor), the shape of the output tensor is consistent with the input tensor's.
-        - **indices** (Tensor), the shape of the output tensor is consistent with the input tensor's.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `axis` is not an int.
-        ValueError: If `axis` is out of range, `axis` should be [-len(input.shape), len(input.shape)-1].
+    Refer to :func:`mindspore.ops.cummax` for more detail.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -7363,13 +7327,12 @@ class Cummax(Primitive):
         >>> cummax = ops.Cummax(axis=0)
         >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
         >>> output = cummax(x)
-        >>> print(output)
-        values:
+        >>> print(output[0])
         [[ 3.  4.  6. 10.]
          [ 3.  6.  7. 10.]
          [ 4.  6.  8. 10.]
          [ 4.  6.  8. 10.]]
-        indices:
+        >>> print(output[1])
         [[0 0 0 0]
          [0 1 1 0]
          [2 1 2 0]
@@ -7427,25 +7390,27 @@ class RightShift(Primitive):
 
 class LogSpace(Primitive):
     r"""
-    Creates a one-dimensional tensor of size steps whose values are evenly spaced from base**start to base**end,
+    Returns a one-dimensional tensor of size steps whose values are evenly spaced from base**start to base**end,
     inclusive, on a logarithmic scale with base.
 
-    .. math::s
+    .. math::
         \begin{aligned}
         &step = (end - start)/(steps - 1)\\
-        &output = [base**start,base**(start + (end-start)/(steps-1)),
-                   base**(start + (steps-2)(end-start)/(steps-1)),
-                    ... , base**end]
+        &output = [base^{start}, base^{start + 1 * step}, ... , base^{start + (steps-2) * step}, base^{end}]
         \end{aligned}
 
     Args:
-        steps (int): The steps must be a non-negative integer.
-        base (int): The base must be a non-negative integer.
-        dtype (mindspore.dtype): The dtype of output, mindspore.float16 or mindspore.float32.
+        steps (int): The steps must be a non-negative integer. default: 10
+        base (int): The base must be a non-negative integer. default: 10
+        dtype (mindspore.dtype): The dtype of output,
+          include mindspore.float16, mindspore.float32 or mindspore.float64(for GPU).
+
 
     Inputs:
-        - **start** (Tensor) - Start value of interval, with shape of 0-D, dtype is float16 or float32.
-        - **end** (Tensor) - End value of interval, with shape of 0-D, dtype is float16 or float32.
+        - **start** (Tensor) - Start value of interval, with shape of 0-D,
+          dtype is float16, float32 or float64(for GPU).
+        - **end** (Tensor) - End value of interval, with shape of 0-D,
+          dtype is float16, float32 or float64(for GPU).
 
     Outputs:
         Tensor has the shape as (step, ). Its datatype is set by the attr 'dtype'.
@@ -7454,12 +7419,12 @@ class LogSpace(Primitive):
         TypeError: If `input` is not a Tensor.
         TypeError: If `steps` is not an int.
         TypeError: If `base` is not an int.
-        TypeError: If `dtype` is not mindspore.float16 or mindspore.float32.
+        TypeError: If `dtype` is not mindspore.float16, mindspore.float32 or mindspore.float64(for GPU).
         ValueError: If `steps` is not a non-negative integer.
         ValueError: If `base` is not a non-negative integer.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> logspace = ops.LogSpace(steps = 10, base = 10, dtype=mindspore.float32)
@@ -7471,14 +7436,14 @@ class LogSpace(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, steps, base, dtype):
+    def __init__(self, steps=10, base=10, dtype=mstype.float32):
         """Initialize Logspace."""
         validator.check_value_type("steps", steps, [int], self.name)
         validator.check_value_type("base", base, [int], self.name)
         validator.check_non_negative_int(steps, "steps", self.name)
         validator.check_non_negative_int(base, "base", self.name)
         validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
-        valid_values = (mstype.float16, mstype.float32)
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
         validator.check_type_name("dtype", dtype, valid_values, self.name)
         self.init_prim_io_names(inputs=['start', 'end'], outputs=['y'])
 
@@ -7894,3 +7859,33 @@ class FillDiagonal(Primitive):
         self.fill_value = fill_value
         validator.check_value_type('wrap', wrap, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['y'])
+
+
+class AffineGrid(Primitive):
+    r"""
+    Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
+
+    Refer to :func:`mindspore.ops.affine_grid` for more detail.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> affinegrid = AffineGrid(align_corners=False)
+        >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
+        >>> out_size = Tensor([1, 3, 2, 3], mindspore.int32)
+        >>> output = affinegrid(theta, out_size)
+        >>> print(output)
+        [[[[-0.78333336 -0.06666666]
+        [-0.25       -0.4       ]
+        [ 0.28333336 -0.73333335]]
+        [[-0.28333336  0.73333335]
+        [ 0.25        0.4       ]
+        [ 0.78333336  0.06666666]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False):
+        """Initialize AffineGrid."""
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.init_prim_io_names(inputs=['theta', 'output_size'], outputs=['y'])

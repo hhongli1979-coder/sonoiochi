@@ -39,6 +39,7 @@ constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kConcatOpName = "Concat";
 constexpr auto kListDiffOpName = "ListDiff";
 constexpr auto kUniqueOpName = "Unique";
+constexpr auto kUniqueWithPadOpName = "UniqueWithPad";
 constexpr auto kUniqueConsecutiveOpName = "UniqueConsecutive";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
@@ -180,6 +181,7 @@ constexpr auto kConfusionMulGradOpName = "ConfusionMulGrad";
 constexpr auto kStreamSwitchOpName = "StreamSwitch";
 constexpr auto kStreamActiveOpName = "StreamActive";
 constexpr auto kAssignAddOpName = "AssignAdd";
+constexpr auto kAssignSubOpName = "AssignSub";
 constexpr auto kSendOpName = "StreamSend";
 constexpr auto kRecvOpName = "StreamRecv";
 constexpr auto kRpcSendOpName = "RpcSend";
@@ -365,6 +367,7 @@ constexpr auto kEnvironSetOpName = "EnvironSet";
 constexpr auto kEnvironGetOpName = "EnvironGet";
 constexpr auto kEnvironDestroyAllOpName = "EnvironDestroyAll";
 constexpr auto kNonDeterministicInts = "NonDeterministicInts";
+constexpr auto kResizeBicubicOpName = "ResizeBicubic";
 constexpr auto kUpdateStateOpName = "UpdateState";
 constexpr auto kTruncatedNormal = "TruncatedNormal";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
@@ -375,6 +378,27 @@ constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
 constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
 constexpr auto kNonZeroOpName = "NonZero";
+constexpr auto kExtractGlimpse = "ExtractGlimpse";
+constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
+constexpr auto kParallelResizeBilinearGradOpName = "ParallelResizeBilinearGrad";
+constexpr auto kArgminV2OpName = "ArgminV2";
+constexpr auto kCentralizationOpName = "Centralization";
+constexpr auto kGatherOpName = "Gather";
+constexpr auto kGatherDOpName = "GatherD";
+constexpr auto kEmbeddingLookupCommGradOpName = "EmbeddingLookupCommGrad";
+constexpr auto kSubscalarOpName = "Subscalar";
+constexpr auto kUnsortedSegmentSumOpName = "UnsortedSegmentSum";
+constexpr auto kCumSumOpName = "CumSum";
+constexpr auto kCumProdOpName = "CumProd";
+constexpr auto kUnsortedSegmentMaxOpName = "UnsortedSegmentMax";
+constexpr auto kCSRReduceSumOpName = "CSRReduceSum";
+constexpr auto kCSRMVOpName = "CSRMV";
+constexpr auto kCSRMMOpName = "CSRMM";
+constexpr auto kCSRMulOpName = "CSRMul";
+constexpr auto kCSRDivOpName = "CSRDiv";
+constexpr auto kCSRGatherOpName = "CSRGather";
+constexpr auto kCSR2COOOpName = "CSR2COO";
+constexpr auto kCOO2CSROpName = "COO2CSR";
 
 
 // Communication world group
@@ -603,6 +627,8 @@ constexpr auto kAttrKsize = "ksize";
 constexpr auto kActualAbstract = "actual_abstract";
 constexpr auto kAttrZeroInfinity = "zero_infinity";
 constexpr auto kAttrBlank = "blank";
+constexpr auto kAttrUpdateSlots = "update_slots";
+constexpr auto kAttrLr = "lr";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";
@@ -730,7 +756,7 @@ constexpr auto kOpFormat_NCHW = "NCHW";
 constexpr auto kOpFormat_NHWC = "NHWC";
 constexpr auto kOpFormat_HWCN = "HWCN";
 constexpr auto kOpFormat_NC1HWC0 = "NC1HWC0";
-constexpr auto kOpFormat_FRAC_Z = "FracZ";
+constexpr auto kOpFormat_FRAC_Z = "FRACTAL_Z";
 constexpr auto kOpFormat_FRACTAL_Z = "FRACTAL_Z";
 constexpr auto kOpFormat_FRAC_NZ = "FRACTAL_NZ";
 constexpr auto kOpFormat_C1HWNCoC0 = "C1HWNCoC0";
@@ -836,12 +862,12 @@ const std::set<std::string> kHWSpecialFormatSet = {
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
 const std::set<std::string> kComputeDepend = {kUniqueOpName,
+                                              kUniqueWithPadOpName,
                                               kUniqueConsecutiveOpName,
                                               kComputeAccidentalHitsOpName,
                                               kSubAndFilterOpName,
                                               kPadAndShiftOpName,
                                               kCTCGreedyDecoderOpName,
-                                              kDropoutGenMaskOpName,
                                               kMaskedSelectOpName,
                                               kDynamicStitchOpName,
                                               kGetNextOpName,
@@ -857,6 +883,7 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kSegmentMaxOpName,
                                               kSegmentMinOpName,
                                               kSegmentSumOpName,
+                                              kResizeBicubicOpName,
                                               kNonZeroOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,

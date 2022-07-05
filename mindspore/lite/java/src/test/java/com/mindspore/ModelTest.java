@@ -61,6 +61,7 @@ public class ModelTest {
         Graph g = new Graph();
         assertTrue(g.load("../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_train.ms"));
         MSContext context = new MSContext();
+        context.init(1, 0);
         TrainCfg cfg = new TrainCfg();
         Model liteModel = new Model();
         boolean isSuccess = liteModel.build(g, context, cfg);
@@ -74,7 +75,7 @@ public class ModelTest {
         Graph g = new Graph();
         assertTrue(g.load(modelFile));
         MSContext context = new MSContext();
-        context.init();
+        context.init(1,0);
         context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
         Model liteModel = new Model();
         boolean isSuccess = liteModel.build(g, context, null);
@@ -119,6 +120,7 @@ public class ModelTest {
     public void testBuildByFileFailed() {
         String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         MSContext context = new MSContext();
+        context.init(1, 0);
         Model liteModel = new Model();
         boolean isSuccess = liteModel.build(modelFile, 0, context);
         assertFalse(isSuccess);
@@ -252,5 +254,40 @@ public class ModelTest {
         }
         newTensor.free();
         liteModel.free();
+    }
+
+
+    @Test
+    public void testNewContextInterface(){
+        int val=0;
+        MSContext context = new MSContext();
+        context.init();
+        context.setThreadNum(10);
+        val = context.getThreadNum();
+        assertEquals(10, val);
+        context.setInterOpParallelNum(1);
+        val = context.getInterOpParallelNum();
+        assertEquals(1,val);
+        context.setThreadAffinity(2);
+        val = context.getThreadAffinityMode();
+        assertEquals(2,val);
+        ArrayList<Integer> core_list = new ArrayList<>();
+        core_list.add(1);
+        core_list.add(2);
+        core_list.add(3);
+        context.setThreadAffinity(core_list);
+        ArrayList<Integer> core_list_ret = context.getThreadAffinityCoreList();
+        assertEquals(core_list, core_list_ret);
+        context.setEnableParallel(true);
+        assertTrue(context.getEnableParallel());
+        context.free();
+    }
+
+    @Test
+    public void testCppNullPointer(){
+        MSContext context = new MSContext();
+        context.free();//free before init, output error log.
+        context.init();
+        context.free();
     }
 }
