@@ -153,6 +153,7 @@ constexpr auto kOnes = "Ones";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kIdentity = "Identity";
 constexpr auto kConcat = "Concat";
+constexpr auto kConcatOffset = "ConcatOffset";
 constexpr auto kFlattenConcat = "FlattenConcat";
 constexpr auto kRightShift = "RightShift";
 constexpr auto kDiag = "Diag";
