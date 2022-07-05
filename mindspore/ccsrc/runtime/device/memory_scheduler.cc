@@ -169,7 +169,7 @@ bool MemScheduler::PreCompute(void *stream) {
   auto &events = strategy_->GetPreComputeEvents(current_step_);
   for (auto &event : events) {
     MS_EXCEPTION_IF_NULL(event);
-    MS_LOG(ERROR) << "Pre compute " << current_step_ << ": " << event->key << " v " << event->type;
+    MS_LOG(DEBUG) << "Pre compute " << current_step_ << ": " << event->key << " v " << event->type;
     bool ret = true;
     if (!optimized_) {
       ret = PreComputeMock(event);
@@ -205,7 +205,7 @@ bool MemScheduler::PostCompute(void *stream) {
   auto &events = strategy_->GetPostComputeEvents(current_step_);
   for (auto &event : events) {
     MS_EXCEPTION_IF_NULL(event);
-    MS_LOG(ERROR) << "Post compute " << current_step_ << ": " << event->key << " v " << event->type;
+    MS_LOG(DEBUG) << "Post compute " << current_step_ << ": " << event->key << " v " << event->type;
     if (event->type == kSwapOut && optimized_) {
       auto_mem_offload_->SwapOut(event->key, stream);
     }
