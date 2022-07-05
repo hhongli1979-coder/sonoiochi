@@ -788,7 +788,11 @@ def set_context(**kwargs):
             If enable_graph_kernel is set to True, acceleration can be enabled.
             For details of graph kernel fusion, please check
             `Enabling Graph Kernel Fusion
+<<<<<<< HEAD
+            <https://www.mindspore.cn/docs/en/r1.7/design/enable_graph_kernel_fusion.html>`_.
+=======
             <https://www.mindspore.cn/tutorials/experts/en/master/debug/graph_fusion_engine.html>`_.
+>>>>>>> upstream/master
         graph_kernel_flags (str) –
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
@@ -823,13 +827,23 @@ def set_context(**kwargs):
 
             For more information about the enable operator tuning tool settings, please check
             `Enable the operator optimization tool
+<<<<<<< HEAD
+            <https://www.mindspore.cn/tutorials/experts/en/r1.7/debug/auto_tune.html>`_.
+=======
             <https://www.mindspore.cn/tutorials/experts/en/master/debug/auto_tune.html>`_.
+>>>>>>> upstream/master
         check_bprop (bool): Whether to check back propagation nodes. The checking ensures that the shape and dtype
             of back propagation node outputs is the same as input parameters. Default: False.
         max_call_depth (int): Specify the maximum depth of function call. Must be positive integer. Default: 1000.
             The max_call_depth parameter needs to be set when the nested call is too deep or the number
             of subgraphs is too large. If max_call_depth is set larger than before, the system max stack depth should be
             set larger too, otherwise a `core dumped` exception may be raised because of system stack overflow.
+<<<<<<< HEAD
+        enable_sparse (bool): Whether to enable sparsity feature. Default: False.
+            For details of sparsity and sparse tensor, please check
+            `sparse tensor <https://www.mindspore.cn/tutorials/en/r1.7/beginner/tensor.html#sparse-tensor>`_.
+=======
+>>>>>>> upstream/master
         grad_for_scalar (bool):  Whether to get gradient for scalar. Default: False.
             When grad_for_scalar is set to True, the function's scalar input can be derived.
             The default value is False. Because the back-end does not support scaling operations currently,
@@ -885,12 +899,18 @@ def set_context(**kwargs):
                              f"type {__device_target__}, but got {device}.")
     device = ctx.get_param(ms_ctx_param.device_target)
     for key, value in kwargs.items():
+<<<<<<< HEAD
+        if key in ('enable_profiling', 'profiling_options', 'enable_auto_mixed_precision',
+                   'enable_dump', 'save_dump_path'):
+            logger.warning(f"For 'context.set_context', '{key}' parameters will be deprecated."
+=======
         if key == 'enable_sparse':
             logger.warning(f"For 'context.set_context', '{key}' parameter is deprecated, "
                            "and will be removed in the next version.")
             continue
         if key in ('enable_auto_mixed_precision', 'enable_dump', 'save_dump_path'):
             logger.warning(f"For 'context.set_context', '{key}' parameter is deprecated. "
+>>>>>>> upstream/master
                            "For details, please see the interface parameter API comments")
             continue
         if not _check_target_specific_cfgs(device, key):
@@ -1179,14 +1199,16 @@ def set_fl_context(**kwargs):
         client_learning_rate (float): Client training learning rate. Default: 0.001.
         worker_step_num_per_iteration (int): The worker's standalone training step number before communicating with
                                              server. Default: 65.
-        encrypt_type (str): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT',
-            'PW_ENCRYPT', 'STABLE_PW_ENCRYPT' or 'SIGNDS'. If 'DP_ENCRYPT', differential privacy schema would be applied
-            for clients and the privacy protection effect would be determined by dp_eps, dp_delta and dp_norm_clip
-            as described above. If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients'
-            model from stealing in cross-device scenario. If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would
-            be applied to protect clients' model from stealing in cross-silo scenario. If 'SIGNDS', SignDS schema would
-            be applied for clients. Default: 'NOT_ENCRYPT'.
-        share_secrets_ratio (float): The ratio for computing the threshold count of share secrets. Default: 1.0.
+        encrypt_type (str): Secure schema for federated learning, the value must be in ['NOT_ENCRYPT', 'DP_ENCRYPT', 'PW_ENCRYPT',
+                            'STABLE_PW_ENCRYPT', 'SIGNDS']. Default: 'NOT_ENCRYPT'.
+                            If 'DP_ENCRYPT', differential privacy schema would be applied for clients and the privacy protection
+                            effect would be determined by dp_eps, dp_delta and dp_norm_clip as described above.
+                            If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients' model from stealing
+                            in cross-device scenario.
+                            If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients' model from
+                            stealing in cross-silo scenario.
+                            If 'SIGNDS', SignDS schema would be applied for clients.
+        share_secrets_ratio (float): The percentage of clients sharing secrets. Default: 1.0.
         cipher_time_window (int): The time window duration for each cipher round in millisecond. Default: 300000.
         reconstruct_secrets_threshold (int): The threshold count of reconstruct threshold. Default: 2000.
         dp_eps (float): Epsilon budget of differential privacy mechanism. The smaller the dp_eps, the better the
