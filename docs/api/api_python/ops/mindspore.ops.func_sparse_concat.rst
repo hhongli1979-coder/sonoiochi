@@ -6,7 +6,7 @@ mindspore.ops.sparse_concat
     根据指定的轴concat_dim对输入的COO Tensor（sp_input）进行合并操作。
 
     .. note::
-        实验特性接口，目前只支持CPU
+        实验特性接口，目前只支持CPU。
 
     **参数：**
 

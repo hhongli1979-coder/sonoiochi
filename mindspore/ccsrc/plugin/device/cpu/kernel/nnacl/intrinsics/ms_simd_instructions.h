@@ -105,7 +105,7 @@
 #define SIMD_SIN_F32 MS_SIMD_INSTRUCTION_F32(MS_SIN)
 
 // erf (float) op
-#define SIMD_ERF_F32 MS_SIMD_INSTRUCTION_F32(MS_ERF)
+#define SIMD_ERF_F32 MS_SIMD_INSTRUCTION(MS, _ERF_F32)
 
 // log (float) op
 #define SIMD_ABS_F32 MS_SIMD_INSTRUCTION_F32(MS_ABS)
@@ -174,6 +174,7 @@
 #define SIMD_EXP_F32 MS_SIMD_INSTRUCTION(simd_exp, _f32)
 
 // cmp (float/int) op
+#define SIMD_CMPLT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLT)
 #define SIMD_CMPLE_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLE)
 #define SIMD_CMPGT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPGT)
 #define SIMD_BLEND_F32 MS_SIMD_INSTRUCTION_F32(MS_BLEND)
@@ -278,7 +279,15 @@ static inline float simd_exp32_f32(float data) {
     int i;
   } fi;
   static float param[] = {0.693147f, 1.0f / 120, 1.0f / 24, 1.0f / 6, 1.0f / 2, 1.0f};  // Approximate calculation param
-  data = MS_MAX32_F32(-88.0f, MS_MIN32_F32(88.0f, data));                               // clamp(-88, 88)
+#ifdef _WIN32
+  if (data < -88.0f) {
+    return 0.0f;
+  } else if (data > 88.0f) {
+    return 1.6516363e+38;  // e^88 = 1.6516363e+38
+  }
+#else
+  data = MS_MAX32_F32(-88.0f, MS_MIN32_F32(88.0f, data));  // clamp(-88, 88)
+#endif
   int integer = data / param[0];
   float decimal = data - integer * param[0];
   fi int_exp;
@@ -425,6 +434,7 @@ static inline void simd_exp32(float src, float *dst) {
 #define MS_EXP_ST_F32(bit_num, ...) MS_EXPAND((simd_exp##bit_num(__VA_ARGS__)))
 #define MS_EXP_F32(bit_num, ...) MS_EXPAND((simd_exp##bit_num##_f32(__VA_ARGS__)))
 
+#define MS_CMPLT_F32(bit_num, ...) MS_EXPAND((MS_CMPLT##bit_num##_F32(__VA_ARGS__)))
 #define MS_CMPLE_F32(bit_num, ...) MS_EXPAND((MS_CMPLE##bit_num##_F32(__VA_ARGS__)))
 #define MS_CMPGT_F32(bit_num, ...) MS_EXPAND((MS_CMPGT##bit_num##_F32(__VA_ARGS__)))
 #define MS_BLEND_F32(bit_num, ...) MS_EXPAND((MS_BLEND##bit_num##_F32(__VA_ARGS__)))

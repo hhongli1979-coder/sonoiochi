@@ -88,6 +88,7 @@
 #define MS_CMPGTQ_EPI32(src1, src2) _mm_cmpgt_epi32(src1, src2)
 #define MS_BLENDQ_F32(src1, src2, src3) _mm_blendv_ps(src1, src2, src3)
 #define MS_BLENDQ_EPI32(src1, src2, src3) _mm_blendv_epi8(src1, src2, src3)
+#define MS_CMPLT128_F32(src1, src2) _mm_cmplt_ps(src1, src2)
 #define MS_CMPLE128_F32(src1, src2) _mm_cmple_ps(src1, src2)
 #define MS_CMPGT128_F32(src1, src2) _mm_cmpgt_ps(src1, src2)
 #define MS_CMPGT128_EPI32(src1, src2) _mm_cmpgt_epi32(src1, src2)
@@ -236,7 +237,7 @@ static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
 
 #define MS_TANH128_F32 MS_TANHX4_F32
 
-static inline MS_FLOAT32X4 MS_ERFX4_F32(MS_FLOAT32X4 src) {
+static inline MS_FLOAT32X4 MS128_ERF_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;
   MS_F32X4_GETI(dst, 0) = erff(MS_F32X4_GETI(src, 0));
   MS_F32X4_GETI(dst, 1) = erff(MS_F32X4_GETI(src, 1));

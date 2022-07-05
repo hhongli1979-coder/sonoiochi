@@ -163,6 +163,10 @@ def _dyn_reduced_shape(input_shape, axis):
     """Dynamic reduce shape"""
     input_shape = P.Cast()(input_shape, ms.int32)
     if isinstance(axis, Tensor):
+        if is_shape_unknown(shape_op(axis)):
+            expanded_axis = P.ExpandDims()(axis, 1)
+            update = P.OnesLike()(axis)
+            return P.TensorScatterUpdate()(input_shape, expanded_axis, update)
         input_rank = P.Rank()(input_shape)
         real_axis = (axis + input_rank) % input_rank
         axis_shape = shape_op(real_axis)
@@ -597,6 +601,19 @@ def get_bprop_rsqrt(self):
     def bprop(x, out, dout):
         dx = rsqrt_grad(out, dout)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.RsqrtGrad)
+def get_bprop_rsqrt_grad(self):
+    """Grad definition for `RsqrtGrad` operation."""
+    rsqrt_grad = G.RsqrtGrad()
+
+    def bprop(y, grad, out, dout):
+        dy = -1.5 * grad * y * y * dout
+        dgrad = rsqrt_grad(y, dout)
+        return dy, dgrad
 
     return bprop
 

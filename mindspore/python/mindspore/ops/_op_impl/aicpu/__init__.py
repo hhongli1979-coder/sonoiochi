@@ -13,6 +13,7 @@
 # limitations under the License.
 
 """aicpu ops"""
+from .extract_glimpse import _extract_glimpse_aicpu
 from .fill_diagonal import _fill_diagonal_aicpu
 from .fractional_max_pool import _fractional_max_pool_aicpu
 from .fractional_max_pool_grad import _fractional_max_pool_grad_aicpu
@@ -34,6 +35,8 @@ from .gather import _gather_aicpu
 from .gather_grad import _gather_grad_aicpu
 from .gather_d import _gather_d_aicpu
 from .scatter import _scatter_aicpu
+from .exp import _exp_aicpu
+from .expm1 import _expm1_aicpu
 from .identity import _identity_aicpu
 from .identity_n import _identity_n_aicpu
 from .edit_distance import _edit_distance_aicpu
@@ -102,6 +105,8 @@ from .acosh import _acosh_aicpu
 from .acosh_grad import _acosh_grad_aicpu
 from .rnnt_loss import _rnnt_loss_aicpu
 from .random_categorical import _random_categorical_aicpu
+from .tanh import _tanh_aicpu
+from .tanh_grad import _tanh_grad_aicpu
 from .cast import _cast_aicpu
 from .coalesce import _coalesce_aicpu
 from .list_diff import _list_diff_aicpu
@@ -188,6 +193,8 @@ from .round import _round_aicpu
 from .gcd import _gcd_aicpu
 from .truncated_normal import _truncated_normal_aicpu
 from .stft import _stft_aicpu
+from .resize_bicubic import _resize_bicubic_aicpu
+from .resize_bicubic_grad import _resize_bicubic_grad_aicpu
 from .floor_div import _floor_div_aicpu
 from .non_deterministic_ints import _non_deterministic_ints_aicpu
 from .one_hot import _one_hot_aicpu
@@ -199,6 +206,7 @@ from .conjugate_transpose import _conjugate_transpose_aicpu
 from .priority_replay_buffer import _prb_sample_op_cpu
 from .priority_replay_buffer import _prb_update_op_cpu
 from .equal import _equal_aicpu
+from .complex_abs import _complex_abs_aicpu
 from .priority_replay_buffer import _prb_destroy_op_cpu
 from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
@@ -224,7 +232,9 @@ from .adjust_saturation import _adjust_saturation_aicpu
 from .grid_sampler_2d import _grid_sampler_2d_aicpu
 from .grid_sampler_2d_grad import _grid_sampler_2d_grad_aicpu
 from .segment_max import _segment_max_aicpu
+from .segment_mean import _segment_mean_aicpu
 from .segment_min import _segment_min_aicpu
+from .segment_prod import _segment_prod_aicpu
 from .segment_sum import _segment_sum_aicpu
 from .scatter_nd_max import _scatter_nd_max_aicpu
 from .conj import _conj_aicpu
@@ -235,3 +245,4 @@ from .cholesky_solve import _cholesky_solve_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
+from .unique_consecutive import _unique_consecutive_aicpu

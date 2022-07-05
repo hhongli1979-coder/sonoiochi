@@ -18,11 +18,11 @@ import json
 import os
 import re
 import ast
-import fcntl
 import hashlib
 import stat
 import inspect
 import importlib
+import platform
 import subprocess
 import numpy as np
 from mindspore._c_expression import Oplib, typing
@@ -35,6 +35,9 @@ from mindspore import ops
 from ._ms_kernel import determine_variable_usage
 from ._custom_grad import autodiff_bprop
 from ._pyfunc_registry import add_pyfunc
+
+if platform.system() != "Windows":
+    import fcntl
 
 
 def _get_cache_path():
@@ -80,7 +83,9 @@ def _compile_aot(file):
     include_file = "-I{}include/api/".format(res_path[:find_pos])
 
     file_name = file.split('/')[-1]
+    file_folder = file[:file.rindex('/')]
     func_path = cache_path + file_name + ".so"
+    include_file = "{} -I{}".format(include_file, file_folder)
 
     if not os.path.exists(func_path):
 
@@ -564,7 +569,8 @@ class Custom(ops.PrimitiveWithInfer):
             if os.path.exists(op_imply_path):
                 os.remove(op_imply_path)
             with open(op_imply_path, 'at') as file:
-                fcntl.flock(file.fileno(), fcntl.LOCK_EX)
+                if platform.system() != "Windows":
+                    fcntl.flock(file.fileno(), fcntl.LOCK_EX)
                 file.seek(0, 2)
                 if file.tell() == 0:
                     file.write(self.func_source_str)
@@ -721,7 +727,6 @@ class Custom(ops.PrimitiveWithInfer):
                 for i, item in enumerate(reg_info["attr"]):
                     if isinstance(item, dict) and item.get("value") is not None:
                         self.add_prim_attr(reg_info["attr"][i]["name"], reg_info["attr"][i]["value"])
-                reg_info["attr"] = []
         return reg_info
 
     def _get_target(self, reg_info):

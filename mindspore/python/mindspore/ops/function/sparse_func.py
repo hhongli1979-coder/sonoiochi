@@ -15,6 +15,7 @@
 
 """Defines sparse operators with functional form."""
 
+from ..primitive import constexpr
 from ..operations.sparse_ops import DenseToCSRSparseMatrix, CSRSparseMatrixToSparseTensor, SparseConcat
 from ..operations.array_ops import GatherNd
 from ...common import CSRTensor, COOTensor, Tensor
@@ -147,17 +148,31 @@ def csr_to_coo(tensor):
     return COOTensor(indices, values, shape)
 
 
+@constexpr
+def calc_out_shape(sp_input, concat_dim):
+    if isinstance(sp_input[0], tuple):
+        out_shape_list = list(sp_input[0][2])
+    else:
+        out_shape_list = list(sp_input[0].shape)
+    for i in range(1, len(sp_input)):
+        if isinstance(sp_input[i], tuple):
+            out_shape_list[concat_dim] += sp_input[i][2][concat_dim]
+        else:
+            out_shape_list[concat_dim] += sp_input[i].shape[concat_dim]
+    return tuple(out_shape_list)
+
+
 def sparse_concat(sp_input, concat_dim):
     """
-    concatenates the input SparseTensor(COO format) along the specified dimension. 
-    
+    concatenates the input SparseTensor(COO format) along the specified dimension.
+ 
     .. note:
         demo API now, and only supported CPU
 
     Args:
-        - **sp_input** (Union[list(COOTensor), tuple(COOTensor)) - the list of SparseTensor which need to concatenates.
+        sp_input (Union[list(COOTensor), tuple(COOTensor)) - the list of SparseTensor which need to concatenates.
             for COOTensor input.
-        - **concat_dim** (scalar): decide the dimension to concatenation along.
+        concat_dim (scalar): decide the dimension to concatenation along.
             The value must be in range [-rank, rank), where rank is the number of dimensions in each input
             SparseTensor.
 
@@ -196,14 +211,15 @@ def sparse_concat(sp_input, concat_dim):
     sparse_concat_op = SparseConcat(concat_dim)
     indices = sp_input[0].indices
     values = sp_input[0].values
-    shape = Tensor(sp_input[0].shape)
+    sp_input_0_shape = sp_input[0].shape
+    shape = Tensor(sp_input_0_shape)
     for i in range(1, len(sp_input)):
         in_indices = (indices, sp_input[i].indices)
         in_values = (values, sp_input[i].values)
-        in_shapes = (shape, Tensor(sp_input[i].shape))
+        sp_input_i_shape = sp_input[i].shape
+        in_shapes = (shape, Tensor(sp_input_i_shape))
         indices, values, shape = sparse_concat_op(in_indices, in_values, in_shapes)
-    shape_array = shape.asnumpy()
-    out_shape = tuple(int(x) for x in shape_array)
+    out_shape = calc_out_shape(sp_input, concat_dim)
     return COOTensor(indices, values, out_shape)
 
 

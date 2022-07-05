@@ -92,8 +92,7 @@ struct VmpByValue {
 template <typename T, typename S>
 bool SparseConcatCpuKernelMod::SparseConcat(const std::vector<kernel::AddressPtr> &inputs,
                                             const std::vector<kernel::AddressPtr> &,
-                                            const std::vector<kernel::AddressPtr> &outputs,
-                                            const size_t shape_size,
+                                            const std::vector<kernel::AddressPtr> &outputs, const size_t shape_size,
                                             const int size) {
   auto output_indices = reinterpret_cast<T *>(outputs[kOutputIndicesStart]->addr);
   auto output_values = reinterpret_cast<S *>(outputs[kOutputValuesStart]->addr);
@@ -179,13 +178,12 @@ bool SparseConcatCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
     for (unsigned int j = 0; j < shape_size; j++) {
       if ((i != concat_dim_) && (shape[j] != temp_shape[j])) {
         MS_LOG(EXCEPTION) << "For op " << kernel_name_ << "The No." << i
-                          << " input COO tensor shape size is incorrect. The No." << j << " shape is "
-                          << temp_shape[j] << " not equal with first COO tensor shape: " << shape[j] << ".";
+                          << " input COO tensor shape size is incorrect. The No." << j << " shape is " << temp_shape[j]
+                          << " not equal with first COO tensor shape: " << shape[j] << ".";
       }
     }
   }
-  if ((concat_dim_ < (static_cast<int64_t>(shape_size) * (-1))) ||
-      (concat_dim_ >= static_cast<int64_t>(shape_size))) {
+  if ((concat_dim_ < (static_cast<int64_t>(shape_size) * (-1))) || (concat_dim_ >= static_cast<int64_t>(shape_size))) {
     MS_LOG(EXCEPTION) << "For op " << kernel_name_ << "Input concat_dim is error, concat_dim is " << concat_dim_
                       << " but COO tensor shape dim size is " << shape_size << " concat_dim value must be in range -"
                       << shape_size << " to " << (shape_size - 1) << ".";
@@ -197,7 +195,7 @@ bool SparseConcatCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
 }
 
 #define ADD_INPUT_ATTR(ms_index_type, ms_value_type, ms_shape_type) \
-    .AddInputAttr(ms_index_type)                                    \
+  .AddInputAttr(ms_index_type)                                      \
     .AddInputAttr(ms_index_type)                                    \
     .AddInputAttr(ms_value_type)                                    \
     .AddInputAttr(ms_value_type)                                    \

@@ -26,6 +26,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.operations._inner_ops import Cummin
 from mindspore.ops.operations.math_ops import STFT
+from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from ..operations.math_ops import (
@@ -44,6 +45,7 @@ from ..operations.math_ops import (
     Lcm,
     Gcd,
     SparseSegmentMean,
+    InplaceUpdateV2,
 )
 from ...common import dtype as mstype
 from ...common.tensor import Tensor
@@ -830,8 +832,9 @@ def inplace_update(x, v, indices):
     Updates specified rows with values in `v`.
 
     Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
-            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
+        indices (Union[int, tuple], Tensor): Indices into the left-most dimension of `x`, and determines which rows of x
+            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x). If the type
+            is Tensor, it supports dynamic shape. Otherwise, it only supports static shape.
         x (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
             float32, float16 and int32.
         v (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
@@ -858,8 +861,13 @@ def inplace_update(x, v, indices):
          [1.  1.5]
          [5.  6. ]]
     """
-    inplace_update_inner = _get_cache_prim(P.InplaceUpdate)(indices)
-    return inplace_update_inner(x, v)
+    if not isinstance(indices, (Tensor, Tensor_)):
+        inplace_update_inner = _get_cache_prim(P.InplaceUpdate)(indices)
+        output = inplace_update_inner(x, v)
+    else:
+        inplace_update_inner = InplaceUpdateV2()
+        output = inplace_update_inner(x, indices, v)
+    return output
 
 
 def inplace_add(x, v, indices):
@@ -2529,6 +2537,53 @@ def ne(x, y):
     return not_equal(x, y)
 
 
+def approximate_equal(x, y, tolerance=1e-5):
+    r"""
+    Returns True if abs(x-y) is smaller than tolerance element-wise, otherwise False.
+
+    .. math::
+
+        out_i = \begin{cases}
+        & \text{ if } \left | x_{i} - y_{i} \right | < \text{tolerance},\ \ True  \\
+        & \text{ if } \left | x_{i} - y_{i} \right | \ge \text{tolerance},\ \  False
+        \end{cases}
+
+    where `tolerance` indicates Acceptable maximum tolerance.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, the lower precision data type will be converted to
+    the relatively highest precision data type.
+
+    Args:
+        x (Tensor): A tensor. Must be one of the following types: float32, float16.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        y (Tensor): A tensor of the same type and shape as `x`.
+        tolerance (float): The maximum deviation that two elements can be considered equal. Default: 1e-05.
+
+    Outputs:
+        Tensor, the shape is the same as the shape of `x`, and the data type is bool.
+
+    Raises:
+        TypeError: If `tolerance` is not a float.
+        RuntimeError: If the data type of `x`, `y` conversion of Parameter is given
+                      but data type conversion of Parameter is not supported.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.function.math_func import approximate_equal
+        >>> ...
+        >>> tol = 2.
+        >>> x = Tensor(np.array([1, 2, 3]), mstype.float32)
+        >>> y = Tensor(np.array([2, 4, 6]), mstype.float32)
+        >>> output = approximate_equal(Tensor(x), Tensor(y), tol)
+        >>> print(output)
+        [ True  False  False]
+    """
+    return P.ApproximateEqual(tolerance)(x, y)
+
+
 def isfinite(x):
     r"""
     Determines which elements are finite for each position.
@@ -2927,6 +2982,49 @@ def logaddexp2(x1, x2):
     tensor_2 = _make_tensor(2, add_exp.dtype)
 
     return log_op(add_exp) / log_op(tensor_2)
+
+
+def std(input_x, axis=(), unbiased=True, keep_dims=False):
+    """
+    Returns the standard-deviation and mean of each row of the input tensor in the dimension `axis`.
+    If `axis` is a list of dimensions, reduce over all of them.
+
+    Args:
+        input_x (Tensor): Input tensor.
+        axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
+                                                  Only constant value is allowed.
+                                                  Must be in the range [-rank(`input_x`), rank(`input_x`)).
+        unbiased (bool):  Whether to use Bessel’s correction.
+                          If true, will use the Bessel correction unbiased estimation.
+                          If false, will through the biased estimation to calculate the standard deviation.
+        keep_dims (bool): Whether the output tensor has dim retained or not.
+                          If true, keep these reduced dimensions and the length is 1.
+                          If false, don't keep these dimensions.
+
+    Returns:
+        A tuple (output_std, output_mean) containing the standard deviation and mean.
+
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is not one of the following: int, tuple or list.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import functional as F
+        >>> input_x = Tensor(np.array([[1, 2, 3], [-1, 1, 4]]).astype(np.float32))
+        >>> output = F.std(input_x, 1, True, False)
+        >>> output_std, output_mean = output[0], output[1]
+        >>> print(output_std)
+        [1.        2.5166116]
+        >>> print(output_mean)
+        [2.        1.3333334]
+    """
+    reduce_std_op = ReduceStd(axis=axis, unbiased=unbiased, keep_dims=keep_dims)
+    output = reduce_std_op(input_x)
+    return output
 
 
 def outer(x1, x2):
@@ -3419,6 +3517,37 @@ def rad2deg(x):
     return out
 
 
+def frac(x):
+    """
+    Calculates the fractional part of each element in the input
+
+    Inputs:
+        - x (Tensor) - x is a tensor.
+
+    Outputs:
+        Tensor, has the same shape and type as input.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops as ops
+        >>> x = Tensor([2, 4.2, -2.5], mstype.float16)
+        >>> output = frac(x)
+        >>> print(output)
+        [ 0.      0.1992 -0.5   ]
+    """
+    frac_op = P.Mod()
+    return frac_op(x, 1)
+
+
 #####################################
 # Reduction Operation Functions.
 #####################################
@@ -3442,10 +3571,8 @@ def _create_cummin_perm(axis, x_shape):
 
 def cummin(x, axis):
     r"""
-    Computation of the cumulative minimum of elements of 'x' in the dimension axis,
-    and the index location of each maximum value found in the dimension 'axis'.
-
-    It returns the cumulative minimum of elements and the index.
+    Returns a tuple (values,indices) where 'values' is the cumulative minimum value of input Tensor `x`
+    along the dimension `axis`, and `indices` is the index location of each minimum value.
 
     .. math::
         \begin{array}{ll} \\
@@ -3453,20 +3580,18 @@ def cummin(x, axis):
         \end{array}
 
     Args:
-        x (Tensor): The input tensor, rank of `input_x` > 0.
-        axis (Int): The dimension to do the operation, The axis is in the range from -len(`input_x`.shape)
-          to len(`input_x`.shape) - 1. When it's in the range from 0 to len(`input_x`.shape) - 1, it means starting
-          from the first dimension and counting forwards, When it's less than 0, it means we're counting backwards
-          from the last dimension. For example, -1 means the last dimension.
+        x (Tensor): The input Tensor, rank of `x` > 0.
+        axis (int): The dimension to do the operation over. The value of `axis` must be in the range
+            `[-x.ndim, x.ndim - 1]`.
 
-    Outputs:
-        - **output** (Tensor) - The output tensor of the cumulative minimum of elements.
-        - **indices** (Tensor) - The result tensor of the index of each minimum value been found.
+    Returns:
+        tuple [Tensor], tuple of 2 Tensors, containing the cumulative minimum of elements and the index,
+        The shape of each output tensor is the same as input `x`.
 
     Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If 'axis' is not an int.
-        ValueError:If 'axis' is out the range of [-len(`input_x`.shape) to len(`input_x`.shape) - 1]
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `axis` is not an int.
+        ValueError: If `axis` is out the range of `[-x.ndim, x.ndim - 1]`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3497,10 +3622,49 @@ def cummin(x, axis):
 
 
 def cummax(x, axis):
-    """
-    Computes the cumulative max and indice of input tensor along dim.Returns a tuple (values,indices) where 'values'
-    is the cumulative maximum value of input elements in the dimension 'dim'and 'indices' is the index position for
-    each maximum value.
+    r"""
+    Returns a tuple (values,indices) where 'values' is the cumulative maximum value of input Tensor `x`
+    along the dimension `axis`, and `indices` is the index location of each maximum value.
+
+    .. math::
+        \begin{array}{ll} \\
+            y{i} = max(x{1}, x{2}, ... , x{i})
+        \end{array}
+
+    Args:
+        x (Tensor): The input Tensor, rank of `x` > 0.
+        axis (int): The dimension to do the operation over. The value of `axis` must be in the range
+            `[-x.ndim, x.ndim - 1]`.
+
+    Returns:
+        tuple [Tensor], tuple of 2 Tensors, containing the cumulative maximum of elements and the index,
+        The shape of each output tensor is the same as input `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `axis` is not an int.
+        ValueError: If `axis` is out the range of `[-x.ndim, x.ndim - 1]`.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
+        >>> output = ops.cummax(x, axis=0)
+        >>> print(output[0])
+        [[ 3.  4.  6. 10.]
+         [ 3.  6.  7. 10.]
+         [ 4.  6.  8. 10.]
+         [ 4.  6.  8. 10.]]
+        >>> print(output[1])
+        [[0 0 0 0]
+         [0 1 1 0]
+         [2 1 2 0]
+         [2 1 2 0]]
     """
     _cummax = _get_cache_prim(ops.Cummax)(axis=axis)
     return _cummax(x)
@@ -3874,7 +4038,7 @@ def renorm(input_x, p, dim, maxnorm):
 
     Args:
         input_x: A Tensor, types: float32 or float16.
-        p (float): P-norm.
+        p (int): P-norm.
         dim (int): The dimension that expected to get the slice-tensor.
         maxnorm (float): Max norm.
 
@@ -4331,8 +4495,8 @@ def log2(x):
 
     x_dtype = dtype_op(x)
     denominator = log_(_make_tensor(2, x_dtype))
-    frac = log_(x)
-    output = frac / denominator
+    frac_log = log_(x)
+    output = frac_log / denominator
     return output
 
 
@@ -4376,6 +4540,138 @@ def xdivy(x, y):
         [ 1.   2.  -0.5]
     """
     return tensor_xdivy(x, y)
+
+
+def log10(x):
+    r"""
+    Returns a new tensor with the logarithm to the base 10 of the elements of input.
+
+    .. math::
+        y_i = log_{10}(x_i)
+
+    .. warning::
+        If the input value of operator Log10 is within the range (0, 0.01] or [0.95, 1.05], the output accuracy may
+        be affacted. If the input value of operator Log10 is less than or equal to 0, it will not raise Error.
+
+    .. note::
+        The dimension of the input Tensor on Ascend should be less than or equal to 8, and the dimension of the
+        input Tensor on the CPU or GPU should be less than 8.
+
+    Args:
+        x (Tensor): Input Tensor of any dimension. The value must be greater than 0.
+
+    Outputs:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32 or float64 on CPU and GPU, if dtype of `x` is not float16
+        or float32 on Ascend.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([2, 4, 10]).astype(np.float16))
+        >>> output = ops.log10(x)
+        >>> print(output)
+        [0.301 0.602 1.   ]
+    """
+
+    dtype_op = P.DType()
+
+    x_dtype = dtype_op(x)
+    denominator = log_(_make_tensor(10, x_dtype))
+    frac_log = log_(x)
+    output = frac_log / denominator
+    return output
+
+
+def kron(x, y):
+    """
+    Computes the Kronecker product, denoted by ⊗, of `x` and `y`.
+
+    If `x` is a :math:`(a_{0}` x :math:`a_{1}` x ... x :math:`a_{n})` tensor
+    and `y` is a :math:`(b_{0}` x :math:`b_{1}` x ... x :math:`b_{n})` tensor,
+    the result will be a :math:`(a_{0}*b_{0}` x :math:`a_{1}*b_{1}` x ... x :math:`a_{n}*b_{n})`
+    tensor with the following entries:
+
+    .. math::
+            (x ⊗ y)_{k_{0},k_{1},...k_{n}} =
+            x_{i_{0},i_{1},...i_{n}} * y_{j_{0},j_{1},...j_{n}},
+
+    where :math:`k_{t} = i_{t} * b_{t} + j_{t}` for 0 ≤ `t` ≤ `n`. If one
+    tensor has fewer dimensions than the other it is unsqueezed
+    until it has the same number of dimensions.
+
+    Note:
+        Supports real-valued and complex-valued inputs.
+
+    Args:
+        x (Tensor): Input tensor.
+        y (Tensor): Input tensor.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `y` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn
+        >>> from mindspore import ops
+        >>> x = Tensor(np.array([[0, 1, 2], [3, 4, 5]])).astype(np.float32)
+        >>> y = Tensor(np.array([[-1, -2, -3], [-4, -6, -8]])).astype(np.float32)
+        >>> output = ops.kron(x, y)
+        >>> print(output)
+        [[  0.   0.   0.  -1.  -2.  -3.  -2.  -4.  -6.]
+         [  0.   0.   0.  -4.  -6.  -8.  -8. -12. -16.]
+         [ -3.  -6.  -9.  -4.  -8. -12.  -5. -10. -15.]
+         [-12. -18. -24. -16. -24. -32. -20. -30. -40.]]
+    """
+
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError("the input x must be Tensor!")
+    if not isinstance(y, (Tensor, Tensor_)):
+        raise TypeError("the input y must be Tensor!")
+    if x is None or y is None:
+        return None
+    if x.ndim == 0 or y.ndim == 0:
+        return x*y
+
+    if x.ndim >= y.ndim:
+        maxdim = x.ndim
+    else:
+        maxdim = y.ndim
+    pad_x = maxdim - x.ndim
+    pad_y = maxdim - y.ndim
+    x_reshape = [0 for x in range(2 * maxdim)]
+    y_reshape = [0 for x in range(2 * maxdim)]
+    result_shape = [0 for x in range(maxdim)]
+
+    for i in range(maxdim):
+        if i >= pad_x:
+            x_reshape[2 * i] = x.shape[i - pad_x]
+        else:
+            x_reshape[2 * i] = 1
+        x_reshape[2 * i + 1] = 1
+        y_reshape[2 * i] = 1
+        if i >= pad_y:
+            y_reshape[2 * i + 1] = y.shape[i - pad_y]
+        else:
+            y_reshape[2 * i + 1] = 1
+        result_shape[i] = x_reshape[2 * i] * y_reshape[2 * i + 1]
+
+    x = x.reshape(x_reshape)
+    y = y.reshape(y_reshape)
+    result = (x * y).reshape(result_shape)
+    return result
 
 
 __all__ = [
@@ -4438,6 +4734,7 @@ __all__ = [
     'matrix_determinant',
     'linspace',
     'matrix_solve',
+    'std',
     'same_type_shape',
     'maximum',
     'minimum',
@@ -4500,6 +4797,10 @@ __all__ = [
     'reduce_prod',
     'sparse_segment_mean',
     'log2',
-    'xlogy'
+    'xlogy',
+    'log10',
+    'approximate_equal',
+    'frac',
+    'kron'
 ]
 __all__.sort()

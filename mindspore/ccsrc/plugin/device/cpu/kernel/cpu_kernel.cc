@@ -22,7 +22,7 @@
 #include <map>
 #include <set>
 #include <numeric>
-
+#include "kernel/oplib/oplib.h"
 #include "utils/profile.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 
@@ -96,13 +96,7 @@ int DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
-      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
-      abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
-    return 0;
-  }
-
-  MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "Update Args: " << cnode->fullname_with_scope();
 
   Init(cnode);
   return 0;
@@ -282,7 +276,7 @@ void CPUKernelUtils::ParallelForAutoSearch(const CTask &task, size_t count, Para
 }
 
 size_t CPUKernelUtils::CalcElementNum(const std::vector<size_t> &shape) {
-  size_t total = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>());
+  size_t total = std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
   return total;
 }
 

@@ -181,19 +181,8 @@ struct Mul {
 
 struct Div {
   template <typename T>
-  __device__ __forceinline__ T operator()(const T &dividend, const T &divisor) {
-    const T zero = T(0);
-    if (divisor == zero) {
-      if (dividend == zero) {
-        return std::numeric_limits<T>::quiet_NaN();
-      }
-      if (std::numeric_limits<T>::has_infinity) {
-        return dividend > zero ? std::numeric_limits<T>::infinity() : -std::numeric_limits<T>::infinity();
-      } else {
-        return dividend > zero ? std::numeric_limits<T>::max() : std::numeric_limits<T>::min();
-      }
-    }
-    return dividend / divisor;
+  __device__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
+    return lhs / rhs;
   }
 };
 
@@ -381,5 +370,15 @@ struct MsAtomicMaxFunctor {
 enum : unsigned { warp_size = 32, log_wap_size = 5 };
 __device__ __forceinline__ unsigned LaneId() { return threadIdx.x & (warp_size - 1); }
 __device__ __forceinline__ unsigned WarpId(const unsigned &tid) { return tid >> log_wap_size; }
+
+template <typename T>
+struct Epsilon {
+  static constexpr float value = std::numeric_limits<T>::epsilon();
+};
+
+template <>
+struct Epsilon<half> {
+  static constexpr float value = 0.000977;
+};
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_UTIL_CUH_

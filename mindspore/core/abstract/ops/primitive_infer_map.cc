@@ -45,6 +45,9 @@
 #include "ops/stack.h"
 #include "ops/rpc_recv.h"
 #include "ops/rpc_send.h"
+#include "ops/tensor_scatter_arithmetic.h"
+#include "ops/max_pool.h"
+#include "ops/grad/max_pool_grad.h"
 
 namespace mindspore {
 namespace abstract {
@@ -56,6 +59,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
+  static const auto &kResizeBicubic = prim::kPrimResizeBicubic->name();
   static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
   static const auto &kRandomCategorical = prim::kPrimRandomCategorical->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
@@ -86,6 +90,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kScatterNd = prim::kPrimScatterNd->name();
   static const auto &kTruncatedNormal = prim::kPrimTruncatedNormal->name();
   static const auto &kRandomGamma = prim::kPrimRandomGamma->name();
+  static const auto &kAffineGrid = prim::kPrimAffineGrid->name();
   static const auto &kFillV2 = prim::kPrimFillV2->name();
   static const auto &kFractionalAvgPoolGrad = prim::kPrimFractionalAvgPoolGrad->name();
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
@@ -98,10 +103,18 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
   static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
+  static const auto &kExtractGlimpse = prim::kPrimExtractGlimpse->name();
+  static const auto &kTensorCopySlices = prim::kPrimTensorCopySlices->name();
+  static const auto &kResizeNearestNeighborGrad = prim::kPrimResizeNearestNeighborGrad->name();
+  static const auto &kSegmentMean = prim::kPrimSegmentMean->name();
+  static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
   // Common host depends.
-  static PrimShapeDependMap host_depends{{kSegmentMax, ShapeSet{1}},
+  static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
+                                         {kSegmentMax, ShapeSet{1}},
                                          {kSegmentMin, ShapeSet{1}},
                                          {kSegmentSum, ShapeSet{1}},
+                                         {kSegmentMean, ShapeSet{1}},
+                                         {kSegmentProd, ShapeSet{1}},
                                          {kUnsortedSegmentSum, ShapeSet{2}},
                                          {kFractionalAvgPoolGrad, ShapeSet{0}},
                                          {kUnsortedSegmentMin, ShapeSet{2}},
@@ -116,6 +129,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kSparseGatherV2, ShapeSet{2}},
                                          {kRange, ShapeSet{0, 1, 2}},
                                          {kRangeV2, ShapeSet{0, 1, 2}},
+                                         {kResizeBicubic, ShapeSet{1}},
                                          {kConv2DBackpropFilter, ShapeSet{2}},
                                          {kConv2DBackpropInput, ShapeSet{2}},
                                          {kCol2Im, ShapeSet{1}},
@@ -123,6 +137,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kDropoutGenMask, ShapeSet{0}},
                                          {kStridedSlice, ShapeSet{1, 2, 3}},
                                          {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
+                                         {kTensorCopySlices, ShapeSet{2, 3, 4}},
                                          {kTile, ShapeSet{1}},
                                          {kTopK, ShapeSet{1}},
                                          {kReshape, ShapeSet{1}},
@@ -138,6 +153,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kNonDeterministicInts, ShapeSet{0}},
                                          {prim::kPrimReduceSum->name(), ShapeSet{1}},
                                          {prim::kPrimArgminV2->name(), ShapeSet{1}},
+                                         {kAffineGrid, ShapeSet{1}},
+                                         {prim::kPrimInplaceUpdateV2->name(), ShapeSet{1}},
                                          {kTruncatedNormal, ShapeSet{0}},
                                          {kRaggedRange, ShapeSet{0, 1, 2}},
                                          {kTransposeNOD, ShapeSet{1}},
@@ -146,10 +163,10 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kExpand, ShapeSet{1}},
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
-                                         {kBartlettWindow, ShapeSet{0}}};
+                                         {kBartlettWindow, ShapeSet{0}},
+                                         {kResizeNearestNeighborGrad, ShapeSet{1}}};
   return host_depends;
 }
-
 std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -211,6 +228,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimArrayToScalar, R{InferImplArrayToScalar, nullptr, true}},
     {prim::kPrimBroadcastShape, R{InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, R{InferImplUnique, nullptr, true}},
+    {prim::kPrimUniqueWithPad, R{InferImplUniqueWithPad, nullptr, true}},
     {prim::kPrimUniqueGrad, R{InferImplUniqueGrad, nullptr, true}},
     {prim::kPrimUniqueConsecutive, R{InferImplUniqueConsecutive, nullptr, true}},
     {prim::kPrimEmbeddingLookup, R{InferImplEmbeddingLookup, nullptr, true}},
@@ -371,7 +389,6 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimReshape, R{InferImplReshape, nullptr, true}},
     {prim::kPrimConcat, R{InferImplConcat, nullptr, true}},
     {prim::kPrimConcatOffset, R{InferImplConcatOffset, nullptr, true}},
-    {prim::kPrimArgMaxWithValue, R{InferImplArgMaxWithValue, nullptr, true}},
     {prim::kPrimTransData, R{InferImplTransData, nullptr, true}},
     {prim::kPrimTensorMove, R{InferImplTensorMove, nullptr, true}},
     {prim::kPrimLstm, R{ops::LstmInfer, nullptr, true}},
@@ -380,6 +397,9 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimRpcSend, R{ops::RpcSendInfer, nullptr, true}},
     {prim::kPrimAdamApplyOne, R{InferImplAdamApplyOne, nullptr, true}},
     {prim::kPrimAdamApplyOneWithDecay, R{InferImplAdamApplyOneWithDecay, nullptr, true}},
+    {prim::kPrimTensorScatterUpdate, R{ops::TensorScatterArithmeticInfer, nullptr, true}},
+    {prim::kPrimMaxPool, R{ops::MaxPoolInfer, nullptr, true}},
+    {prim::kPrimMaxPoolGrad, R{ops::MaxPoolGradInfer, nullptr, true}},
   };
   return prim_backend_eval_implement_map;
 }

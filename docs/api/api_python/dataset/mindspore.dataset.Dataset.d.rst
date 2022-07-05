@@ -1,3 +1,10 @@
+.. py:method:: close_pool()
+
+    关闭数据集对象中的多进程池。如果您熟悉多进程库，可以将此视为进程池对象的析构函数。
+
+    .. note::
+        该接口在将来会被删除或不可见，不建议用户调用该接口。
+
 .. py:method:: concat(datasets)
 
     对传入的多个数据集对象进行拼接操作，也可以使用"+"运算符来进行数据集进行拼接。
@@ -146,7 +153,7 @@
 .. py:method:: input_indexs
     :property:
 
-    数据集的input index信息。
+    获取/设置数据列索引，它表示使用下沉模式时数据列映射至网络中的对应关系。
 
     **返回：**
 
@@ -259,7 +266,7 @@
 
 .. py:method:: save(file_name, num_files=1, file_type='mindrecord')
 
-    将数据处理管道中正处理的数据保存为通用的数据集格式。支持的数据集格式：'mindrecord'。
+    将数据处理管道中正处理的数据保存为通用的数据集格式。支持的数据集格式：'mindrecord'，然后可以使用'MindDataset'类来读取保存的'mindrecord'文件。
 
     将数据保存为'mindrecord'格式时存在隐式类型转换。转换表展示如何执行类型转换。
 
@@ -455,6 +462,7 @@
     - **create_data_info_queue** (bool, 可选) - 是否创建存储数据类型和shape的队列，默认值：False。
 
     .. note::
+        该接口在将来会被删除或不可见，建议使用 `device_queue` 接口。
         如果设备为Ascend，则逐个传输数据。每次数据传输的限制为256M。
 
     **返回：**
