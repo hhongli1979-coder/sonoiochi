@@ -246,6 +246,7 @@ constexpr auto kCSR2COO = "CSR2COO";
 constexpr auto kCOO2CSR = "COO2CSR";
 constexpr auto kCSRDiv = "CSRDiv";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kDenseToSparseSetOperation="DenseToSparseSetOperation";
 constexpr auto kSparseMatrixAdd = "SparseMatrixAdd";
 constexpr auto kSparseAdd = "SparseAdd";
 
@@ -808,6 +809,7 @@ GVAR_DEF(PrimitivePtr, kPrimCSR2COO, std::make_shared<Primitive>(kCSR2COO));
 GVAR_DEF(PrimitivePtr, kPrimCOO2CSR, std::make_shared<Primitive>(kCOO2CSR));
 GVAR_DEF(PrimitivePtr, kPrimCSRDiv, std::make_shared<Primitive>(kCSRDiv));
 GVAR_DEF(PrimitivePtr, kPrimDenseToDenseSetOperation, std::make_shared<Primitive>(kDenseToDenseSetOperation));
+GVAR_DEF(PrimitivePtr, kPrimDenseToSparseSetOperation, std::make_shared<Primitive>(kDenseToSparseSetOperation));
 GVAR_DEF(PrimitivePtr, kPrimSparseMatrixAdd, std::make_shared<Primitive>(kSparseMatrixAdd));
 GVAR_DEF(PrimitivePtr, kPrimSparseAdd, std::make_shared<Primitive>(kSparseAdd));
 GVAR_DEF(PrimitivePtr, kPrimDenseToCSRSparseMatrix, std::make_shared<Primitive>("DenseToCSRSparseMatrix"));
