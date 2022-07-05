@@ -29,6 +29,8 @@
 
 #include "google/protobuf/util/json_util.h"
 
+namespace fs = std::filesystem;
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_context.h"
 #include "ps/util.h"
@@ -39,13 +41,13 @@ namespace profiler {
 namespace ascend {
 bool has_save_parallel_strategy = false;
 bool has_got_parallel_strategy_data = false;
-bool profiling_parallel_strategy_enabled = true;
 irpb::ProfilingParallel cache_profiling_parallel_pb;
+std::string graph_proto_str;
 
 bool IsProfilingParallelStrategyEnabled() {
   auto ascend_profiler = AscendProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_profiler);
-  if (!profiling_parallel_strategy_enabled || !ascend_profiler->IsInitialized()) {
+  if (!ascend_profiler->IsInitialized() || !ascend_profiler->GetParallelStrategyEnableFlag()) {
     MS_LOG(INFO) << "Profiling parallel strategy is disabled.";
     return false;
   }
@@ -141,11 +143,6 @@ void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) {
   if (has_save_parallel_strategy || !IsProfilingParallelStrategyEnabled()) {
     return;
   }
-
-  MS_LOG(INFO) << "Start to DumpProfileParallelStrategy.";
-
-  cache_profiling_parallel_pb = GetProfilingParallel(func_graph);
-
   auto ascend_profiler = AscendProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_profiler);
   if (!ascend_profiler->GetProfilingEnableFlag()) {
@@ -153,6 +150,10 @@ void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) {
     return;
   }
 
+  MS_LOG(INFO) << "Start to DumpProfileParallelStrategy.";
+
+  cache_profiling_parallel_pb = GetProfilingParallel(func_graph);
+  graph_proto_str = GetFuncGraphProto(func_graph);
   SaveParallelStrategyToFile();
 }
 
@@ -163,26 +164,37 @@ void SaveParallelStrategyToFile() {
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  std::string dir_path = GetOutputPath();
+  fs::path dir(GetOutputPath());
   auto rank_id = common::GetEnv("RANK_ID");
   // If RANK_ID is not set, default value is 0
   if (rank_id.empty()) {
     rank_id = "0";
   }
-  std::string file_path = dir_path + std::string("/parallel_strategy_pb_") + std::string(rank_id) + std::string(".bin");
-
-  MS_LOG(INFO) << "Start to write parallel strategy string, file path is " << file_path;
-  std::ofstream ofs(file_path);
+  fs::path parallel_file(std::string("parallel_strategy_pb_") + std::string(rank_id) + std::string(".bin"));
+  fs::path parallel_path = dir / parallel_file;
+  MS_LOG(INFO) << "Start to write parallel strategy string, file path is " << parallel_path;
+  std::ofstream ofs(parallel_path);
   if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file '" << file_path << "' failed!"
+    MS_LOG(ERROR) << "Open file '" << parallel_path << "' failed!"
                   << " Errno:" << errno << " ErrInfo:" << strerror(errno);
     return;
   }
-
   ofs << cache_profiling_parallel_pb.SerializeAsString();
   ofs.close();
+  ChangeFileMode(parallel_path, S_IRUSR | S_IWUSR);
 
-  ChangeFileMode(file_path, S_IRUSR | S_IWUSR);
+  fs::path graph_file(std::string("parallel_strategy_graph_") + std::string(rank_id) + std::string(".bin"));
+  fs::path graph_path = dir / graph_file;
+  MS_LOG(INFO) << "Start to write parallel strategy string, file path is " << graph_path;
+  std::ofstream graph_ofs(graph_path);
+  if (!graph_ofs.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << graph_path << "' failed!"
+                  << " Errno:" << errno << " ErrInfo:" << strerror(errno);
+    return;
+  }
+  graph_ofs << graph_proto_str;
+  graph_ofs.close();
+  ChangeFileMode(graph_path, S_IRUSR | S_IWUSR);
 
   has_save_parallel_strategy = true;
 
