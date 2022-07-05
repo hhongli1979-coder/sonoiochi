@@ -38,9 +38,6 @@ bool CollectiveNode::Start(const uint32_t &timeout) {
   InitNodeInfo(NodeRole::WORKER);
   InitCommandHandler();
 
-  if (!InitClientToScheduler()) {
-    MS_LOG(EXCEPTION) << "Failed to initialize the common tcp client.";
-  }
   is_already_stopped_ = false;
 
   if (!SynchronizeAddresses()) {
@@ -49,16 +46,6 @@ bool CollectiveNode::Start(const uint32_t &timeout) {
 
   node_info_.rank_id_ = cgn_->rank_id();
   MS_LOG(INFO) << "The cpu collective rank " << node_info_.rank_id_ << " has been started successfully.";
-  return true;
-}
-
-bool CollectiveNode::InitClientToScheduler() {
-  // Create the TCP client to scheduler.
-  client_to_scheduler_ = std::make_shared<TcpClient>(scheduler_ip_, 0, NodeRole::SCHEDULER);
-  MS_EXCEPTION_IF_NULL(client_to_scheduler_);
-  client_to_scheduler_->Init();
-
-  client_to_scheduler_thread_ = std::make_unique<std::thread>([this]() { client_to_scheduler_->Start(); });
   return true;
 }
 
