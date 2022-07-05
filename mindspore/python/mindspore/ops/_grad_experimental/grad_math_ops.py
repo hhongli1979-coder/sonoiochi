@@ -23,6 +23,7 @@ from .. import functional as F
 from .. import operations as P
 from ..operations.math_ops import Trace, Bernoulli, Renorm
 from ..operations.math_ops import Real, Imag, Complex, Angle
+from ..operations.math_ops import ComplexAbs
 from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
@@ -308,18 +309,6 @@ def get_bprop_lp_norm(self):
     return bprop
 
 
-@bprop_getters.register(G.MaximumGrad)
-def get_bprop_maximum_grad(self):
-    """Grad definition for `MaximumGrad` operation."""
-    input_grad = G.MaximumGradGrad()
-
-    def bprop(x1, x2, out, dout):
-        sopd_x1, sopd_x2, sopd_grad = input_grad(x1, x2, dout[0], dout[1])
-        return sopd_x1, sopd_x2, sopd_grad
-
-    return bprop
-
-
 @bprop_getters.register(P.MatrixInverse)
 def get_bprop_matrix_inverse(self):
     """Generate bprop for MatrixInverse"""
@@ -480,6 +469,19 @@ def get_bprop_complex(self):
         dx = real_grad(dout)
         dy = imag_grad(dout)
         return (dx, dy,)
+
+    return bprop
+
+
+@bprop_getters.register(ComplexAbs)
+def get_bprop_complex_abs(self):
+    """Grad definition for `Real` operation."""
+    div_no_nan = P.DivNoNan()
+    complex_grad = Complex()
+    mul = P.Mul()
+
+    def bprop(x, out, dout):
+        return (div_no_nan(mul(complex_grad(dout, zeros_like(dout)), x), complex_grad(out, zeros_like(out))),)
 
     return bprop
 
@@ -852,6 +854,7 @@ def get_bprop_cholesky_solve(self):
     shape_op = P.Shape()
     upper = self.upper
     cholesky_solve = CholeskySolve(upper=self.upper)
+
     def bprop(x1, x2, out, dout):
         flag = 0
         if dout.dtype == mstype.float64:

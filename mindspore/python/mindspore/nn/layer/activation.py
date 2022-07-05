@@ -135,7 +135,7 @@ class Softmin(Cell):
         TypeError: If `axis` is neither an int nor a tuple.
         TypeError: If dtype of `x` is neither float16 nor float32.
         ValueError: If `axis` is a tuple whose length is less than 1.
-        ValueError: If `axis` is a tuple whose elements are not all in the range [-len(x), len(x)).
+        ValueError: If `axis` is a tuple whose elements are not all in the range [-x.ndim, x.ndim).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -146,7 +146,7 @@ class Softmin(Cell):
         >>> softmin = nn.Softmin()
         >>> output = softmin(x)
         >>> print(output)
-        [0.03168 0.01166 0.0861  0.636   0.2341 ]
+        [0.2341  0.636  0.0862  0.01165  0.03168 ]
         >>> assert(1.0 == output.sum())
     """
 
@@ -468,12 +468,12 @@ class RReLU(Cell):
 
     .. math::
             \text{RReLU}(x_{ji}) = \begin{cases}x_{ji}, &\text{if } x_{ji} \geq 0; \cr
-            {\alpha_{ji}} * x, &\text{otherwise.}\end{cases}
+            {\alpha_{ji}} * x_{ji}, &\text{otherwise.}\end{cases}
 
-    where :math:`\alpha_{ji}` ~ U(l, u), :math: `l \le u`.
+    where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
 
     Args:
-        lower (Union[int, float]): Slope of the activation function at x < 0. Default: 0.125.
+        lower (Union[int, float]): Slope of the activation function at x < 0. Default: 1/8.
         upper (Union[int, float]): Slope of the activation function at x < 0. Default: 1/3.
 
     Inputs:
@@ -485,6 +485,8 @@ class RReLU(Cell):
     Raises:
         TypeError: If `lower` is not a float or an int.
         TypeError: If `upper` is not a float or an int.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `x` is not a Tensor of mindspore.float16 or mindpore.float32.
         ValueError: If `lower` is greater than upper.
 
     Supported Platforms:
@@ -496,14 +498,14 @@ class RReLU(Cell):
         >>> from mindspore import Tensor
         >>> import numpy as np
         >>> x = Tensor(np.array([[-1.0, 4.0], [2.0, 0]]), mindspore.float32)
-        >>> r_relu = nn.LeakyReLU()
+        >>> r_relu = nn.RReLU()
         >>> output = r_relu(x)
         >>> print(output)
         [[-0.31465699  4.        ]
          [ 2.          0.        ]]
     """
 
-    def __init__(self, lower=0.125, upper=float(1. / 3)):
+    def __init__(self, lower=1/8, upper=1/3):
         super(RReLU, self).__init__()
         validator.check_value_type('upper', upper, [float, int], self.cls_name)
         validator.check_value_type('lower', lower, [float, int], self.cls_name)
@@ -520,11 +522,10 @@ class RReLU(Cell):
         sign_matrix = self.sign(x)
         negative_filter = sign_matrix.clip(None, 0)
         positive_filter = sign_matrix.clip(0, None)
-        mask = Tensor(np.random.uniform(self.lower, self.upper, size=size)).astype(np.float32)
+        mask = P.Cast()(Tensor(np.random.uniform(self.lower, self.upper, size=size)), P.DType()(x))
         negative_mask = negative_filter * mask * -1
-        negative_part = negative_mask * x
-        positive_part = positive_filter * x
-        out = negative_part + positive_part
+        total_mask = negative_mask + positive_filter
+        out = total_mask * x
         return out
 
 
@@ -568,7 +569,7 @@ class SiLU(Cell):
 
         \text{SiLU}(x) = x * \sigma(x),
 
-    where math::`\sigma(x)` is Sigmoid function, which is defined as:
+    where :math:`x_i` is input, :math:`\sigma(x)` is Sigmoid function, which is defined as:
 
     .. math::
 
@@ -668,6 +669,7 @@ class Tanhshrink(Cell):
         Tensor, with the same type and shape as the `x`.
 
     Raises:
+        TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
@@ -691,7 +693,6 @@ class Tanhshrink(Cell):
         self.tanh = P.Tanh()
 
     def construct(self, x):
-        _dtype_check(x.dtype, self.cls_name)
         return x - self.tanh(x)
 
 

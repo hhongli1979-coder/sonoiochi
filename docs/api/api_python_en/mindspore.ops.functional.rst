@@ -45,8 +45,11 @@ Neural Network
     :template: classtemplate.rst
 
     mindspore.ops.adaptive_avg_pool2d
+    mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
     mindspore.ops.deformable_conv2d
+    mindspore.ops.interpolate
+    mindspore.ops.max_pool3d
     mindspore.ops.kl_div
     mindspore.ops.pad
     mindspore.ops.pdist
@@ -147,6 +150,7 @@ Element-by-Element Operations
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.xlogy
 
 .. list-table::
    :widths: 50 50
@@ -223,6 +227,8 @@ Comparison operators
     :template: classtemplate.rst
 
     mindspore.ops.argmin
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -234,6 +240,7 @@ Comparison operators
     mindspore.ops.less
     mindspore.ops.maximum
     mindspore.ops.minimum
+    mindspore.ops.ne
     mindspore.ops.same_type_shape
 
 .. list-table::
@@ -303,6 +310,9 @@ Randomly Generating Operators
     mindspore.ops.gamma
     mindspore.ops.multinomial
     mindspore.ops.poisson
+    mindspore.ops.random_categorical
+    mindspore.ops.standard_laplace
+    mindspore.ops.uniform
 
 Array Operation
 ^^^^^^^^^^^^^^^
@@ -318,6 +328,7 @@ Array Operation
     mindspore.ops.col2im
     mindspore.ops.concat
     mindspore.ops.diag
+    mindspore.ops.dyn_shape
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
@@ -341,13 +352,16 @@ Array Operation
     mindspore.ops.select
     mindspore.ops.shape
     mindspore.ops.size
+    mindspore.ops.slice
     mindspore.ops.space_to_batch_nd
     mindspore.ops.split
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_min
+    mindspore.ops.tensor_scatter_max
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
+    mindspore.ops.tensor_scatter_elements
     mindspore.ops.tile
     mindspore.ops.transpose
     mindspore.ops.unsorted_segment_min
@@ -355,6 +369,7 @@ Array Operation
     mindspore.ops.unsorted_segment_prod
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
+    mindspore.ops.unique_with_pad
     mindspore.ops.gumbel_softmax
 
 .. list-table::
@@ -421,6 +436,7 @@ Parameter Operation Oprators
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_add
     mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
@@ -538,7 +554,6 @@ Other Operators
     mindspore.ops.clip_by_value
     mindspore.ops.core
     mindspore.ops.count_nonzero
-    mindspore.ops.cummin
     mindspore.ops.derivative
     mindspore.ops.dot
     mindspore.ops.grad

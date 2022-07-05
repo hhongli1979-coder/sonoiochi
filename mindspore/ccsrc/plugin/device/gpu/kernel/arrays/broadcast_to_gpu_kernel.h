@@ -48,9 +48,13 @@ class BroadcastToGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   }
   bool Init(const CNodePtr &kernel_node) override {
     kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    auto input_shapes = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
-    auto output_shapes = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
+    auto input_shapes = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    auto output_shapes = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
     kernel_node_ = kernel_node;
+    if (AnfAlgo::IsShapesDynamic({input_shapes, output_shapes})) {
+      return true;
+    }
+
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shapes, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shapes, kernel_name_, "output");
     if (is_null_input_) {
@@ -94,6 +98,8 @@ class BroadcastToGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
  protected:
   void InitSizeLists() override {
+    input_size_list_.clear();
+    output_size_list_.clear();
     input_size_list_.push_back(input_shape_[0] * input_shape_[1] * input_shape_[2] * input_shape_[3] * input_shape_[4] *
                                input_shape_[5] * input_shape_[6] * input_shape_[7] * sizeof(T));
     output_size_list_.push_back(output_shape_[0] * output_shape_[1] * output_shape_[2] * output_shape_[3] *

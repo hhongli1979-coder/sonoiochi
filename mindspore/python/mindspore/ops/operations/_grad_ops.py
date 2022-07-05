@@ -26,6 +26,7 @@ from ... import context
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ...communication.management import GlobalComm
+from .._utils import is_shape_known
 
 
 class AbsGrad(PrimitiveWithInfer):
@@ -120,6 +121,16 @@ class BatchNormGrad(Primitive):
         self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
 
 
+class BatchNormGradGrad(Primitive):
+    """Performs grad of BatchNormGrad operation."""
+
+    @prim_attr_register
+    def __init__(self, is_training=False, epsilon=1e-5, data_format='NCHW'):
+        self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
+        self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+
+
 class SyncBatchNormGrad(PrimitiveWithInfer):
     """Performs grad of SyncBatchNorm operation."""
 
@@ -163,31 +174,18 @@ class KLDivLossGrad(Primitive):
         elif device_target == "GPU":
             support_mode = ['none', 'mean', 'sum']
         elif device_target == "Ascend":
-            raise ValueError(f"'{self.name}' does not support Ascend platform currently.")
+            support_mode = ['none', 'mean', 'batchmean', 'sum']
         else:
             raise ValueError(f"'{self.name}' unknown device target: '{device_target}'")
         self.reduction = validator.check_string(reduction, support_mode, 'reduction', self.name)
 
 
-class BinaryCrossEntropyGrad(PrimitiveWithInfer):
+class BinaryCrossEntropyGrad(Primitive):
     """Computes gradients for `BinaryCrossEntropy` operation."""
 
     @prim_attr_register
     def __init__(self, reduction='mean'):
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
-
-    def infer_shape(self, x_shape, y_shape, doutput_shape, weight_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        if weight_shape:
-            validator.check('y_shape', y_shape, 'weight_shape', weight_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_type, y_type, doutput_type, weight_type):
-        args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        if weight_type:
-            validator.check('x_type', x_type, 'weight_type', weight_type, Rel.EQ, TypeError)
-        return x_type
 
 
 class ConcatOffset(PrimitiveWithInfer):
@@ -1009,11 +1007,24 @@ class MaxPoolGradGrad(_PoolGrad):
         - **origin_input** (Tensor) - Tensor with data format "NCHW".
           For Ascend, data type must be float16. For CPU and GPU, data type support float16 and float32.
         - **origin_output** (Tensor) - Data type same as `origin_input`.
-        - **grad** (Tensor) - Data type same as `origin_input`.
+        - **grad** (Tensor) - Data type and shape same as `origin_input`.
 
     Outputs:
-        Tensor, with data type same as `origin_input`.
+        Tensor, with data type same as `origin_input`. Shape same as `origin_output`.
 
+    Raises:
+        TypeError: If kernel_size is neither int nor a tuple of 2/4 int numbers.
+        TypeError: If strides is neither int nor a tuple of 2/4 int numbers.
+        TypeError: If pad_mode is not string.
+        ValueError: If pad_mode is neither "same" nor "valid"(not case sensitive).
+        TypeError: For Ascend, input data type is not float16. For CPU or GPU, input data type is neither
+        float16 nor float32.
+        ValueError: If the rank of `origin_input`, `origin_output` or `grad` is not equal to 4.
+        ValueError: If data types of all inputs are not equal.
+        ValueError: If the shapes of `origin_input` and `grad` are not equal.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
 
     @prim_attr_register
@@ -1092,7 +1103,50 @@ class MaxPool3DGrad(Primitive):
 
 
 class MaxPool3DGradGrad(PrimitiveWithInfer):
-    """Gradients of the max pool3d grad operation."""
+    r"""Gradients of the max pool3d grad operation.
+
+    Args:
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
+            is an int number that represents depth, height and width are both kernel_size, or a tuple
+            of two int numbers that represent depth, height and width respectively. Default: 1.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the depth, height and width of movement are both strides, or a tuple of two int numbers that
+            represent depth, height and width of movement respectively. Default: 1.
+        pad_mode (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
+            Default: "valid".
+
+            - same: Adopts the way of completion. The depth, height and width of the output will be the
+              same as the input. The total number of padding will be calculated in depth, horizontal and
+              vertical directions and evenly distributed to front and back, top and bottom, left and
+              right if possible. Otherwise, the last extra padding will be done from the back, the bottom
+              and the right side.
+
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
+
+    Inputs:
+        - **origin_input** (Tensor) - Tensor with data format "NCDHW".
+          For Ascend, data type must be float16. For CPU and GPU, data type support float16 and float32.
+        - **origin_output** (Tensor) - Data type same as `origin_input`.
+        - **grad** (Tensor) - Data type and shape same as `origin_input`.
+
+    Outputs:
+        Tensor, with data type same as `origin_input`. Shape same as `origin_output`.
+
+    Raises:
+        TypeError: If kernel_size is neither int nor a tuple of 3/5 int numbers.
+        TypeError: If strides is neither int nor a tuple of 3/5 int numbers.
+        TypeError: If pad_mode is not string.
+        ValueError: If pad_mode is neither "same" nor "valid"(not case sensitive).
+        TypeError: For Ascend, input data type is not float16. For CPU or GPU, input data type is neither
+        float16 nor float32.
+        ValueError: If the rank of `origin_input`, `origin_output` or `grad` is not equal to 5.
+        ValueError: If data types of all inputs are not equal.
+        ValueError: If the shapes of `origin_input` and `grad` are not equal.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
 
     @prim_attr_register
     def __init__(self, kernel_size=(1, 1, 1, 1, 1), strides=(1, 1, 1, 1, 1), pad_mode='VALID', data_format="NCDHW"):
@@ -1160,6 +1214,26 @@ class MaxPoolGradWithArgmax(_PoolGrad):
 
     def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
         return grad_dtype
+
+
+class MaxPool3DGradWithArgmax(Primitive):
+    """Gradients of the maxpool3Dwithargmax operation."""
+
+    @prim_attr_register
+    def __init__(self, ksize, strides, pads, dilation=(1, 1, 1), ceil_mode=False, data_format="NCDHW"):
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'grads', 'argmax'], outputs=['y'])
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        validator.check_value_type('data_format', data_format, str, self.name)
+        self.data_format = validator.check_string(data_format, ['NCDHW'], 'data_format', self.name)
+        self.ksize = _check_3d_int_or_tuple("ksize", ksize, self.name, ret_five=False)
+        self.add_prim_attr('ksize', self.ksize)
+        self.strides = _check_3d_int_or_tuple("strides", strides, self.name, ret_five=False)
+        self.add_prim_attr('strides', self.strides)
+        self.pads = _check_3d_int_or_tuple("pads", pads, self.name, greater_zero=False, ret_five=False)
+        self.add_prim_attr('pads', self.pads)
+        self.dilation = _check_3d_int_or_tuple("dilation", dilation, self.name, allow_five=True, ret_five=False)
+        self.add_prim_attr('dilation', self.dilation)
 
 
 class MaxPoolGradGradWithArgmax(_PoolGrad):
@@ -2029,7 +2103,7 @@ class SliceGrad(PrimitiveWithInfer):
     def __infer__(self, dy, x, begin, size):
         dy_shape, x_shape, size_value, begin_v = dy['shape'], x['shape'], size['value'], begin['value']
         dy_shape_len = len(dy_shape)
-        if (size_value is not None) and (-1 not in x_shape):
+        if (size_value is not None) and is_shape_known(x_shape):
             size_value = list(size_value)
             for i in range(dy_shape_len):
                 if size_value[i] == -1:
@@ -2133,6 +2207,8 @@ class MirrorPadGrad(Primitive):
     @prim_attr_register
     def __init__(self, mode="REFLECT"):
         """Initialize MirrorPad"""
+        self.set_const_input_indexes([1])
+        self.init_prim_io_names(inputs=['dy', 'paddings'], outputs=['output'])
         validator.check_string(mode, ['REFLECT', 'SYMMETRIC'], 'mode', self.name)
         self.mode = mode
 
@@ -2570,11 +2646,16 @@ class PSROIPoolingGrad(Primitive):
         """Initialize PSROIPoolingGrad."""
         self.init_prim_io_names(inputs=["x", "rois"], outputs=['y'])
         validator.check_value_type("input_size", input_size, [int, tuple], self.name)
-        validator.check_value_type("spatial_scale", spatial_scale, [float], self.name)
-        validator.check_value_type("group_size", group_size, [int], self.name)
-        validator.check_value_type("output_dim", output_dim, [int], self.name)
+        validator.check_positive_float(spatial_scale, "spatial_scale", self.name)
+        validator.check_positive_int(group_size, "group_size", self.name)
+        validator.check_positive_int(output_dim, "output_dim", self.name)
 
-        self.input_size = list(input_size)
+        if isinstance(input_size, int):
+            self.input_size = [input_size, input_size]
+        else:
+            self.input_size = list(input_size)
+
+        validator.check_positive_int_sequence(self.input_size, "input_size", self.name)
         self.spatial_scale = spatial_scale
         self.group_size = group_size
         self.output_dim = output_dim
@@ -2764,3 +2845,78 @@ class GridSampler2DGrad(Primitive):
         self.add_prim_attr('interpolation_mode', interpolation_mode)
         self.add_prim_attr('padding_mode', padding_mode)
         self.add_prim_attr('align_corners', align_corners)
+
+
+class ResizeBicubicGrad(Primitive):
+    """
+    Computes gradients for ResizeBicubicGrad operation.
+
+    Args:
+        align_corners (bool):If true, the centers of the 4 corner pixels of the input
+    and output tensors are aligned, preserving the values at the corner pixels.Default: False.
+        half_pixel_centers (bool): An optional bool. Default: False.
+
+    Inputs:
+        - **grads** (Tensor) - A Tensor of type float. 4-D with shape
+          [batch, height, width,channels]. The format must be NHWC.
+        - **original_image** (Tensor) - A Tensor. Must be one of the following types: float,double.
+          4-D with shape [batch, orig_height, orig_width, channels], The image tensor that was resized.
+          The format must be NHWC.
+
+    Outputs:
+        A 4-D Tensor , with the same shape and data type as `original_image`.
+
+    Rasise:
+        TypeError: If `grads` is not allowed.
+        TypeError: If `original_image` is not allowed.
+        ValueError: If `images` dim is not 4.
+        ValueError: If `size` dim is not 4.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False):
+        """Initialize CropAndResize"""
+        validator.check_value_type('align_corners', align_corners, bool, self.name)
+        validator.check_value_type('half_pixel_centers', half_pixel_centers, bool, self.name)
+        self.init_prim_io_names(inputs=['grads', 'original_image'], outputs=['y'])
+
+    def __infer__(self, grads, original_image):
+        # get shape
+        grads_shape = list(grads['shape'])
+        original_image_shape = list(original_image['shape'])
+        # get value
+        if grads['value'] is None:
+            raise ValueError(f"For '{self.name}', the 'grads' cannot be None,\
+                            but got {grads['value']}.")
+        if original_image['value'] is None:
+            raise ValueError(f"For '{self.name}', the 'original_image' cannot be None,\
+                                but got {original_image['value']}.")
+        # get dtype
+        grads_dtype = grads['dtype']
+        original_image_dtype = original_image['dtype']
+        # check dytpe
+        validator.check_tensor_dtype_valid("grads", grads_dtype,
+                                           [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("original_image", original_image_dtype,
+                                           [mstype.float32, mstype.float64], self.name)
+        # check input shape rank
+        validator.check("grads rank", len(grads_shape), "expected", 4, Rel.EQ, self.name)
+        validator.check("original_image rank", len(original_image_shape), "expected", 4, Rel.EQ, self.name)
+        validator.check("batch_size equal", grads_shape[0], "expected", original_image_shape[0], Rel.EQ, self.name)
+        validator.check("channel equal", grads_shape[3], "expected", original_image_shape[3], Rel.EQ, self.name)
+        # check original_image_shape and grads_shape
+        validator.check("original_image[0] and grads[0]", original_image_shape[0],
+                        "expected", grads_shape[0], Rel.EQ, self.name)
+        validator.check("original_image[3] and grads[3]", original_image_shape[3],
+                        "expected", grads_shape[3], Rel.EQ, self.name)
+
+        batch_size = grads_shape[0]
+        height = original_image_shape[1]
+        width = original_image_shape[2]
+        channel = grads_shape[3]
+        out_shape = (batch_size, height, width, channel)
+        return {'shape': out_shape,
+                'dtype': original_image_dtype,
+                'value': None}

@@ -403,7 +403,22 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
       DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, 0);
     }
   } else {
-    DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
+    // On Ascend, saving statistic data is only supported npy format.
+    if (dump_json_parser.IsStatisticDump() && dump_json_parser.IsNpyFormat()) {
+      // On Ascend kernel by kernel mode, load tensor data into debugger first.
+      auto format = kOpFormat_DEFAULT;
+      std::string tensor_name = node_name + ":0";
+      uint32_t root_graph_id = debugger->GetCurrentRootGraphId();
+      bool ret = addr->LoadMemToHost(tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id, false, true);
+      if (!ret) {
+        MS_LOG(ERROR) << "LoadMemToHost failed, tensor_name: " << tensor_name;
+      }
+      TensorStatDump stat_dump("Parameter", dump_name, task_id, stream_id, timestamp, false, 0, 0);
+      (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
+    }
+    if (dump_json_parser.IsTensorDump()) {
+      DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
+    }
   }
 }
 
@@ -446,7 +461,22 @@ void E2eDump::DumpSingleParameterNode(const AnfNodePtr &anf_node, const std::str
       DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, 0);
     }
   } else {
-    DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
+    // On Ascend, saving statistic data is only supported npy format.
+    if (dump_json_parser.IsStatisticDump() && dump_json_parser.IsNpyFormat()) {
+      // On Ascend kernel by kernel mode, load tensor data into debugger first.
+      auto format = kOpFormat_DEFAULT;
+      std::string tensor_name = node_name + ":0";
+      uint32_t root_graph_id = debugger->GetCurrentRootGraphId();
+      bool ret = addr->LoadMemToHost(tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id, false, true);
+      if (!ret) {
+        MS_LOG(ERROR) << "LoadMemToHost failed, tensor_name: " << tensor_name;
+      }
+      TensorStatDump stat_dump("Parameter", node_name, task_id, stream_id, timestamp, false, 0, 0);
+      (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
+    }
+    if (dump_json_parser.IsTensorDump()) {
+      DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
+    }
   }
 }
 
@@ -536,7 +566,12 @@ void E2eDump::UpdateIterOldRTDump(const session::KernelGraph *graph) {
 void E2eDump::UpdateIterMindRTDump() {
   auto debugger = Debugger::GetInstance();
   // Dataset graph is always the first graph in the list when dataset_sink_mode is true.
-  auto graph = (debugger->GetStepGraphPtrList())[0];
+  auto graph_list = debugger->GetStepGraphPtrList();
+  if (graph_list.empty()) {
+    MS_LOG(INFO) << "The graph list is empty.";
+    return;
+  }
+  auto graph = graph_list[0];
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && graph->IsDatasetGraph()) {
@@ -556,6 +591,10 @@ void E2eDump::UpdateIterMindRTDump() {
  * each epoch and dumps all the iterations in the epoch to the graph history file.
  */
 void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
+  if (graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "Dump is not supported for dynamic shape!";
+    return;
+  }
   auto &json_parser = DumpJsonParser::GetInstance();
   if (!(json_parser.async_dump_enabled() || json_parser.e2e_dump_enabled())) {
     return;
@@ -612,6 +651,9 @@ void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
  */
 void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
+  if (graph->is_dynamic_shape()) {
+    MS_LOG(EXCEPTION) << "Dump is not supported for dynamic shape!";
+  }
   bool success = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   uint32_t graph_id = graph->graph_id();
@@ -716,7 +758,7 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   (void)std::transform(tensor.original_shape().dim().begin(), tensor.original_shape().dim().end(),
                        std::back_inserter(shape_to), SizeToLong);
   // get size and sub_format
-  size_t data_size = (size_t)tensor.size();
+  size_t data_size = static_cast<size_t>(tensor.size());
   int32_t sub_format = tensor.sub_format();
   return dump_data_t{dump_path, data_ptr, data_type, device_format, shape_d, shape_to, data_size, sub_format, io, slot};
 }

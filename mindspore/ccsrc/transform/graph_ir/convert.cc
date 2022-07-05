@@ -742,10 +742,16 @@ void DfGraphConvertor::CacheWhileGraph(const CNodePtr &cnode) {
   if (while_graph_cache_.find(cnode) != while_graph_cache_.end()) {
     return;
   }
-  auto partial_node = cnode->input(0);
-  auto graph_node = partial_node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
+  ValueNodePtr graph_node = nullptr;
+  if (cnode->input(0)->isa<ValueNode>()) {
+    graph_node = cnode->input(0)->cast<ValueNodePtr>();
+  } else {
+    auto partial_node = cnode->input(0);
+    graph_node = partial_node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
+  }
   MS_EXCEPTION_IF_NULL(graph_node);
   FuncGraphPtr cond_graph = graph_node->value()->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(cond_graph);
   const auto &cond_set = cond_graph->nodes();
   for (auto beg = cond_set.begin(); beg != cond_set.end(); beg++) {
     if (!((*beg)->isa<CNode>())) {
@@ -788,9 +794,11 @@ std::vector<Operator> DfGraphConvertor::GetWhileBodyOutputs() {
   }
 
   auto c_node = real_ret->cast<CNodePtr>();
-
-  auto in0 = c_node->input(0)->cast<CNodePtr>();
-  std::vector<AnfNodePtr> inputs(in0->inputs().begin() + kInputOffset, in0->inputs().end());
+  std::vector<AnfNodePtr> inputs;
+  if (c_node->input(0)->isa<CNode>()) {
+    auto in0 = c_node->input(0)->cast<CNodePtr>();
+    std::copy(in0->inputs().begin() + kInputOffset, in0->inputs().end(), std::back_inserter(inputs));
+  }
   size_t partial_input_size = inputs.size();
 
   std::copy(c_node->inputs().begin() + 1, c_node->inputs().end(), std::back_inserter(inputs));
@@ -799,7 +807,7 @@ std::vector<Operator> DfGraphConvertor::GetWhileBodyOutputs() {
     auto j = inputs[i];
     CNodePtr cur = nullptr;
     if (i < partial_input_size) {
-      cur = in0;
+      cur = c_node->input(0)->cast<CNodePtr>();
     } else {
       cur = c_node;
     }
@@ -911,8 +919,8 @@ void DfGraphConvertor::BuildWhileSubGraph() {
       continue;
     }
     SetNodeInput(it);
-    SetSubgraph(it);
     SetOpControlInput(it);
+    SetSubgraph(it);
     UpdateOpDesc(it);
   }
   MS_LOG(DEBUG) << "trace output";
@@ -1392,8 +1400,11 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
   MS_LOG(DEBUG) << "begin to get call node inputs.";
 
   auto call_input_items = std::make_shared<std::vector<OutHandler>>();
-  auto in0 = node->input(0)->cast<CNodePtr>();
-  std::vector<AnfNodePtr> inputs(in0->inputs().begin() + kInputOffset, in0->inputs().end());
+  std::vector<AnfNodePtr> inputs;
+  if (node->input(0)->isa<CNode>()) {
+    auto in0 = node->input(0)->cast<CNodePtr>();
+    std::copy(in0->inputs().begin() + kInputOffset, in0->inputs().end(), std::back_inserter(inputs));
+  }
   std::copy(node->inputs().begin() + 1, node->inputs().end(), std::back_inserter(inputs));
 
   auto &params = anf_graph_->parameters();
@@ -1783,14 +1794,16 @@ void DfGraphConvertor::AddEdgeForLoad(const AnfNodePtr &node) {
     auto user_node = iter.first;
     auto name = GetCNodeTargetFuncName(user_node->cast<CNodePtr>());
     if (name == prim::kPrimUpdateState->name()) {
-      FindDestOps(user_node, dst_node_list, false);
+      mindspore::HashMap<AnfNodePtr, DfsVisitFlag> flag_map;
+      FindDestOps(user_node, dst_node_list, false, &flag_map);
       continue;
     }
     if (IsControlEdgeNode(user_node)) {
       src_node_list->push_back(user_node);
       continue;
     }
-    FindDestOps(user_node, src_node_list, false);
+    mindspore::HashMap<AnfNodePtr, DfsVisitFlag> flag_map;
+    FindDestOps(user_node, src_node_list, false, &flag_map);
   }
 
   // add to cache
@@ -1802,8 +1815,9 @@ void DfGraphConvertor::AddEdgeForLoad(const AnfNodePtr &node) {
 }
 
 void DfGraphConvertor::FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list,
-                                   bool top) {
+                                   bool top, mindspore::HashMap<AnfNodePtr, DfsVisitFlag> *flag_map) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(flag_map);
   auto func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto mng = func_graph->manager();
@@ -1814,20 +1828,29 @@ void DfGraphConvertor::FindDestOps(const AnfNodePtr &node, const std::shared_ptr
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
+  (*flag_map)[node] = DfsVisitFlag::kVisiting;
   auto users = manager->node_users()[node];
   for (const auto &iter : users) {
     auto user_node = iter.first;
     if (IsSubGraph() && user_node == call_node_in_while_body_) {
       continue;
     }
-    if (IsControlEdgeNode(user_node)) {
-      if (!top) {
-        node_list->push_back(user_node);
-      }
+    if ((*flag_map)[user_node] == DfsVisitFlag::kVisiting) {
+      MS_LOG(INFO) << "there exists a loop in graph.";
+      break;
+    } else if ((*flag_map)[user_node] == DfsVisitFlag::kVisited) {
+      continue;
     } else {
-      FindDestOps(user_node, node_list, false);
+      if (IsControlEdgeNode(user_node)) {
+        if (!top) {
+          node_list->push_back(user_node);
+        }
+      } else {
+        FindDestOps(user_node, node_list, false, flag_map);
+      }
     }
   }
+  (*flag_map)[node] = DfsVisitFlag::kVisited;
 }
 
 void DfGraphConvertor::AutoMonadCollectInput(const AnfNodePtr &node) {
@@ -1844,7 +1867,8 @@ void DfGraphConvertor::AutoMonadCollectInput(const AnfNodePtr &node) {
     if (src_ops != nullptr) {
       // Find dest ops list
       std::shared_ptr<std::vector<AnfNodePtr>> dst_node_list = std::make_shared<std::vector<AnfNodePtr>>();
-      FindDestOps(node, dst_node_list, true);
+      mindspore::HashMap<AnfNodePtr, DfsVisitFlag> flag_map;
+      FindDestOps(node, dst_node_list, true, &flag_map);
       for (auto &dest : *dst_node_list) {
         AddEdgeToCache(node, dest);
       }
