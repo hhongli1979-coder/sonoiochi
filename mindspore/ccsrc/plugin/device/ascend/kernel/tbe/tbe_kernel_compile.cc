@@ -856,7 +856,7 @@ std::string TbeKernelCompileManager::GetOpInfo(const CNodePtr &node) {
   return slice_info;
 }
 
-bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
+bool TbeKernelCompileManager::TbeOpCheckSupported(connst CNodePtr &node, nlohmann::json *kernel_json) {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
   MS_LOG(DEBUG) << "Check supported for op [" << full_name << "]";

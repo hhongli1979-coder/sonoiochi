@@ -22,6 +22,7 @@
 #else
 #include "debug/debugger/proto_exporter_stub.h"
 #endif
+#include "plugin/device/ascend/kernel/ffts/ffts_plus_kernel_build.h"
 
 namespace mindspore {
 namespace device {

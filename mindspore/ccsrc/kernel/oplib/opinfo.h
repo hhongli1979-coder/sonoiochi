@@ -28,11 +28,10 @@
 #include "kernel/oplib/op_info_constants.h"
 
 namespace mindspore::kernel {
-enum OpImplyType { kAKG = 0, kTBE = 1, kAICPU = 2, kCPU = 3, kGPU };
 enum OpIOType { kInput = 0, kOutput };
 constexpr auto kIgnored = "ignored";
 
-class OpAttr {
+=======
  public:
   OpAttr() = default;
   ~OpAttr() = default;
