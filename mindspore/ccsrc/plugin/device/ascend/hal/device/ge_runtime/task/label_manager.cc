@@ -72,8 +72,8 @@ std::shared_ptr<LabelGuard> LabelManager::GetLabelInfo(rtModel_t model, const st
 
   std::string label_id_str = GetVectorString(label_ids);
   auto &label_map = model_iter->second;
-  auto label_iter = label_map.find(label_id_str);
-  if (label_iter != label_map.end()) {
+  decltype(label_map)::const_iterator label_iter = label_map.find(label_id_str);
+  if (label_iter != label_map.cend()) {
     auto label_guard = label_iter->second.lock();
     if (label_guard != nullptr) {
       MS_LOG(INFO) << "model " << model << " find same label id " << label_id_str;

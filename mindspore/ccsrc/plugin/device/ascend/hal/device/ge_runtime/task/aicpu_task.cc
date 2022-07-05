@@ -55,8 +55,10 @@ AicpuTask::~AicpuTask() {
 void AicpuTask::Distribute() {
   MS_LOG(INFO) << "InitAicpuTask start.";
   std::vector<void *> io_addrs;
-  (void)io_addrs.insert(io_addrs.end(), task_info_->input_data_addrs().begin(), task_info_->input_data_addrs().end());
-  (void)io_addrs.insert(io_addrs.end(), task_info_->output_data_addrs().begin(), task_info_->output_data_addrs().end());
+  (void)io_addrs.insert(io_addrs.cend(), task_info_->input_data_addrs().cbegin(),
+                        task_info_->input_data_addrs().cend());
+  (void)io_addrs.insert(io_addrs.cend(), task_info_->output_data_addrs().cbegin(),
+                        task_info_->output_data_addrs().cend());
   auto io_addrs_num = static_cast<uint32_t>(io_addrs.size());
   auto io_addrs_size = static_cast<uint32_t>(io_addrs_num * sizeof(void *));
   constexpr uint32_t io_addr_offset = sizeof(aicpu::AicpuParamHead);
@@ -143,7 +145,7 @@ void AicpuTask::SetAicpuParamHead(uint32_t args_size, uint32_t io_addrs_num) {
   }
 }
 
-void AicpuTask::SetInputOutputAddrs(const std::vector<void *> &io_addrs, uint32_t io_addr_offset) {
+void AicpuTask::SetInputOutputAddrs(const std::vector<void *> &io_addrs, uint32_t io_addr_offset) const {
   // Memcpy io addrs
   if (!io_addrs.empty()) {
     auto rt_ret = aclrtMemcpy(reinterpret_cast<void *>(reinterpret_cast<uint8_t *>(args_) + io_addr_offset),

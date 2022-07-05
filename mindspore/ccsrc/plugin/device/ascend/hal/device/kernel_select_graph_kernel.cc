@@ -326,8 +326,8 @@ void UpdateEquivFormat(const std::vector<AnfNodePtr> &node_list, const FuncGraph
 
 void CheckFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNodePtr> &input_list,
                            const FuncGraphManagerPtr &mng, const std::string &default_format,
-                           std::vector<std::string> *graph_input_format, std::vector<TypeId> *graph_input_type,
-                           std::vector<bool> *need_update) {
+                           const std::vector<std::string> *graph_input_format,
+                           const std::vector<TypeId> *graph_input_type, const std::vector<bool> *need_update) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(mng);
   MS_EXCEPTION_IF_NULL(graph_input_format);

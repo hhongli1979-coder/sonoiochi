@@ -42,8 +42,8 @@ MPICollective::~MPICollective() {
 }
 
 void MPICollective::DestroyHcclComm() {
-  for (auto &it : group_comm_) {
-    CHECK_RET(static_cast<int32_t>(HcclCommDestroy(it.second)), static_cast<int32_t>(::HcclResult::HCCL_SUCCESS),
+  for (auto iter = group_comm_.cbegin(); iter != group_comm_.cend(); ++iter) {
+    CHECK_RET(static_cast<int32_t>(HcclCommDestroy(iter->second)), static_cast<int32_t>(::HcclResult::HCCL_SUCCESS),
               "HcclCommDestroy failed");
   }
   group_comm_.clear();

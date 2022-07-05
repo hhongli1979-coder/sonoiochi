@@ -35,7 +35,8 @@ class AllToAllvCalcParam {
 
  private:
   void CalcMemOffset(const std::vector<size_t> &mem_sizes, const std::vector<size_t> &real_sizes,
-                     const std::string &rank_ids_attr, std::vector<int64_t> *counts, std::vector<int64_t> *displs);
+                     const std::string &rank_ids_attr, const std::vector<int64_t> *counts,
+                     const std::vector<int64_t> *displs);
   CNodeWeakPtr node_;
   uint32_t rank_size_;
   std::vector<int64_t> send_counts_;

@@ -86,8 +86,8 @@ void AllToAllvCalcParam::CalcOpParam() {
 }
 
 void AllToAllvCalcParam::CalcMemOffset(const std::vector<size_t> &mem_sizes, const std::vector<size_t> &real_sizes,
-                                       const std::string &rank_ids_attr, std::vector<int64_t> *counts,
-                                       std::vector<int64_t> *displs) {
+                                       const std::string &rank_ids_attr, const std::vector<int64_t> *counts,
+                                       const std::vector<int64_t> *displs) {
   CNodePtr cnode = node_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
   auto rank_ids = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, rank_ids_attr);
@@ -123,7 +123,7 @@ void AllToAllvCalcParam::CalcMemOffset(const std::vector<size_t> &mem_sizes, con
   size_t offset = 0;
   for (uint32_t i = 0; i < rank_size_; ++i) {
     (*displs)[i] = SizeToLong(offset);
-    auto iter = rank_id_map.find(i);
+    decltype(rank_id_map)::const_iterator iter = rank_id_map.find(i);
     if (iter != rank_id_map.end()) {
       (*counts)[i] = static_cast<int64_t>(real_sizes[iter->second]);
       offset += mem_sizes[iter->second];
