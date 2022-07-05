@@ -303,7 +303,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimSliceGrad, R{ops::SliceGradInfer, nullptr, true}},
     {prim::kPrimReshape, R{InferImplReshape, nullptr, true}},
     {prim::kPrimConcat, R{InferImplConcat, nullptr, true}},
-    {prim::kPrimConcatOffset, R{InferImplConcatOffset, nullptr, true}},
+    {prim::kPrimConcatOffsetV1, R{InferImplConcatOffset, nullptr, true}},
     {prim::kPrimArgMaxWithValue, R{InferImplArgMaxWithValue, nullptr, true}},
     {prim::kPrimFusedSparseAdam, R{InferImplFusedSparseAdam, nullptr, true}},
     {prim::kPrimTransData, R{InferImplTransData, nullptr, true}},

@@ -31,7 +31,7 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         LoadIm2Col, UpdateThorGradient, Cholesky, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
 from ._ms_hybrid import (ms_hybrid)
-from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unstack,
+from .array_ops import (Argmax, Argmin, Cast, Concat, ConcatOffsetV1, Pack, Stack, Unpack, Unstack,
                         Diag, DiagPart, DType, ExpandDims, Eye,
                         Fill, Ones, Zeros, GatherNd, GatherV2, Gather, SparseGatherV2, InvertPermutation,
                         IsInstance, IsSubClass, ArgMaxWithValue, OnesLike, ZerosLike, Coalesce,
@@ -220,6 +220,7 @@ __all__ = [
     'Identity',
     'UniqueWithPad',
     'Concat',
+    'ConcatOffsetV1',
     'Pack',
     'NonMaxSuppressionV3',
     'Stack',

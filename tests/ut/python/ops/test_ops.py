@@ -2821,6 +2821,30 @@ test_case_array_ops = [
         'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])],
         'skip': ['backward'],
     }),
+    ('ConcatOffsetV1_1', {
+        'block': P.ConcatOffsetV1(),
+        'desc_inputs': [Tensor(0, mstype.int32),
+                        Tensor(np.array([2, 1, 3]).astype(np.int32)),
+                        Tensor(np.array([5, 1, 3]).astype(np.int32))],
+        'skip': ['backward'],
+    }),
+    ('ConcatOffsetV1_2', {
+        'block': P.ConcatOffsetV1(),
+        'desc_inputs': [Tensor(1, mstype.int32),
+                        Tensor(np.array([1, 2, 3]).astype(np.int32)),
+                        Tensor(np.array([1, 5, 3]).astype(np.int32)),
+                        Tensor(np.array([1, 4, 3]).astype(np.int32))],
+        'skip': ['backward'],
+    }),
+    ('ConcatOffsetV1_3', {
+        'block': P.ConcatOffsetV1(),
+        'desc_inputs': [Tensor(2, mstype.int32),
+                        Tensor(np.array([1, 3, 10, 2]).astype(np.int32)),
+                        Tensor(np.array([1, 3, 9, 2]).astype(np.int32)),
+                        Tensor(np.array([1, 3, 8, 2]).astype(np.int32)),
+                        Tensor(np.array([1, 3, 7, 2]).astype(np.int32)),],
+        'skip': ['backward'],
+    }),
 ]
 
 test_case_image_ops = [
