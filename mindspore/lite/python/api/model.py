@@ -375,7 +375,11 @@ class RunnerConfig:
     Args:
         context (Context, optional): Define the context used to store options during execution. Default: None.
         workers_num (int, optional): the num of workers. Default: None.
-        config_info (dict{str, dict{str, str}}, optional): Nested map for passing model weight paths. Default: None.
+        config_info (dict{str, dict{str, str}}, optional): Nested map for passing model weight paths.
+            e.g. {"weight": {"weight_path": "/home/user/weight.cfg"}}. Default: None.
+            key currently supports ["weight"];
+            value is in dict format, key of it currently supports ["weight_path"],
+            value of it is the path of weight, e.g. "/home/user/weight.cfg".
 
     Raises:
         TypeError: `context` is not a Context or None.
@@ -537,10 +541,12 @@ class ModelParallelRunner:
                 raise TypeError(f"outputs element must be Tensor, but got "
                                 f"{type(element)} at index {i}.")
             _outputs.append(element._tensor)
-
-        ret = self._model.predict(_inputs, _outputs, None, None)
-        if not ret.IsOk():
-            raise RuntimeError(f"predict failed! Error is {ret.ToString()}")
+        predict_output = self._model.predict(_inputs, _outputs, None, None)
+        if not isinstance(predict_output, list) or len(predict_output) == 0:
+            raise RuntimeError(f"predict failed!")
+        outputs.clear()
+        for i, element in enumerate(predict_output):
+            outputs.append(Tensor(element))
 
     def get_inputs(self):
         """

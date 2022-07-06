@@ -2274,7 +2274,48 @@ class MaxPool3DWithArgmax(Primitive):
     r"""
     Performs a 3D max pooling on the input Tensor and returns both max values and indices.
 
-    Refer to :func:`mindspore.ops.max_pool3d` for more detail.
+    Typically the input is a Tensor with shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, outputs
+    regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given `ksize`
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and `strides` :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, d, h, w) =
+        \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
+
+    Args:
+        ksize (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
+            value, is an int number that represents depth, height and width of the kernel, or a tuple of
+            three int numbers that represent depth, height and width respectively.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents the depth,
+            height and width of movement are both strides, or a tuple of three int numbers that
+            represent depth, height and width of movement respectively.
+        pads (Union[int, tuple[int]]): An int number that represents the depth, height and width of movement are both
+            strides, or a tuple of three int numbers that represent depth, height and width of movement respectively.
+        dilation (Union[int, tuple[int]]): Default: '(1, 1, 1)'.
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
+        data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
+        argmax_type (mindspore.dtype) : The dtype for argmax. Default: mstype.int64.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})` with data type of int8,
+          int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64.
+
+    Outputs:
+        Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
+
+        - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})`.
+          It has the same data type as `x`.
+        - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int32 or int64.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If length of shape of `x` is not equal to 5.
+        TypeError: If `ksize` , `strides` , `pads` or `dilation` is not int or tuple.
+        ValueError: If `ksize` or `strides` is less than 1.
+        ValueError: If `pads` is less than 0.
+        ValueError: If `data_format` is not 'NCDHW'.
+        ValueError: If `argmax_type` is not mindspore.int64 or mindspore.int32.
 
     Supported Platforms:
         ``GPU``
@@ -4591,11 +4632,11 @@ class AdamWeightDecay(PrimitiveWithInfer):
             If false, the result is unpredictable. Default: False.
 
     Inputs:
-        - **var** (Tensor) - Weights to be updated. The shape is :math:`(N, *)` where :math:`*` means,
+        - **var** (Parameter) - Weights to be updated. The shape is :math:`(N, *)` where :math:`*` means,
           any number of additional dimensions. The data type can be float16 or float32.
-        - **m** (Tensor) - The 1st moment vector in the updating formula,
+        - **m** (Parameter) - The 1st moment vector in the updating formula,
           the shape and data type value should be the same as `var`.
-        - **v** (Tensor) - the 2nd moment vector in the updating formula,
+        - **v** (Parameter) - the 2nd moment vector in the updating formula,
           the shape and data type value should be the same as `var`. Mean square gradients with the same type as `var`.
         - **lr** (float) - :math:`l` in the updating formula. The paper suggested value is :math:`10^{-8}`,
           the data type value should be the same as `var`.
@@ -4639,6 +4680,17 @@ class AdamWeightDecay(PrimitiveWithInfer):
         [[0.999 0.999]
          [0.999 0.999]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2', dtype=sig.sig_dtype.T),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
+        sig.make_sig('decay', dtype=sig.sig_dtype.T),
+        sig.make_sig('gradient', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
@@ -6875,12 +6927,15 @@ class Dropout(PrimitiveWithCheck):
 
 
 class Dropout2D(PrimitiveWithInfer):
-    """
+    r"""
     During training, randomly zeroes some of the channels of the input tensor with probability 1-`keep_prob`
     from a Bernoulli distribution(For a 4-dimensional tensor with a shape of NCHW, the channel feature map refers
     to a 2-dimensional feature map with the shape of HW).
 
     Dropout2D can improve the independence between channel feature maps.
+
+    Note:
+        The keep probability :math:`keep\_prob` is equal to 'ops.dropout2d' input '1-p'.
 
     Refer to :func:`mindspore.ops.dropout2d` for more detail.
 
@@ -6905,12 +6960,16 @@ class Dropout2D(PrimitiveWithInfer):
 
 
 class Dropout3D(PrimitiveWithInfer):
-    """
+    r"""
     During training, randomly zeroes some of the channels of the input tensor
     with probability 1-`keep_prob` from a Bernoulli distribution(For a 5-dimensional tensor with a shape of NCDHW,
     the channel feature map refers to a 3-dimensional feature map with a shape of DHW).
 
     Dropout3D can improve the independence between channel feature maps.
+
+
+    Note:
+        The keep probability :math:`keep\_prob` is equal to 'ops.dropout3d' input '1-p'.
 
     Refer to :func:`mindspore.ops.dropout3d` for more detail.
 

@@ -495,6 +495,13 @@ def argmax(x, axis=None):
     return P.Argmax(axis)(x)
 
 
+def arg_min_with_value(input_x, axis=0, keep_dims=False):
+    """
+    Returns the minimum value with corresponding index.
+    """
+    return F.arg_min_with_value(input_x, axis, keep_dims)
+
+
 def argmin(x, axis=None):
     """
     Returns the indices of the minimum values along an axis.
@@ -1841,6 +1848,14 @@ def tensor_sactter_div(input_x, indices, updates):
     return F.tensor_scatter_div(input_x, indices, updates)
 
 
+def tensor_scatter_max(x, indices, updates):
+    """
+    By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
+    the value at the index will eventually be equal to the largest one to create a new tensor.
+    """
+    return F.tensor_scatter_max(x, indices, updates)
+
+
 def tensor_scatter_min(x, indices, updates):
     """
     By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
@@ -1866,7 +1881,7 @@ def unsorted_segment_prod(x, segment_ids, num_segments):
 
 def nonzero(x):
     """
-    Return a tensor of the positions of all non-zero values.
+    Return a Tensor of the positions of all non-zero values.
     """
     return F.nonzero(x)
 
@@ -1911,8 +1926,17 @@ def coo_to_dense(x):
     return F.tensor_scatter_update(zeros_tensor, x.indices, x.values)
 
 
+def coo_coalesce(x):
+    """Returns the coalesced sparse tensor of the input."""
+    shape = const_utils.make_tensor(x.shape)
+    res_indices, res_values, _ = P.Coalesce()(x.indices.transpose(), x.values, shape)
+    return COOTensor(res_indices.transpose(), res_values, x.shape)
+
+
 def csr_to_coo(x):
     """convert csr to coo."""
+    if x.ndim != 2:
+        const_utils.raise_value_error("Currently only support 2-D CSRTensor when converting to COOTensor.")
     row_indices = F.csr2coo(x.indptr, x.values.shape[0])
     coo_indices = P.Stack(1)((row_indices, x.indices))
     return COOTensor(coo_indices, x.values, x.shape)

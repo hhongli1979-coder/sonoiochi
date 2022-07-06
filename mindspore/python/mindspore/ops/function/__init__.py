@@ -72,6 +72,7 @@ from .array_func import (
     tensor_scatter_mul,
     unique_consecutive,
     tensor_scatter_div,
+    tensor_scatter_max,
     tensor_scatter_min,
     tensor_scatter_elements,
     scatter_add,
@@ -101,6 +102,7 @@ from .array_func import (
     split,
     index_fill,
     max,
+    min,
 )
 from .parameter_func import (
     assign,
@@ -244,6 +246,7 @@ from .nn_func import (
     adaptive_avg_pool2d,
     adaptive_max_pool3d,
     avg_pool2d,
+    max_pool3d,
     celu,
     dropout2d,
     dropout3d,

@@ -26,6 +26,7 @@ from ... import context
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ...communication.management import GlobalComm
+from .._utils import is_shape_known
 
 
 class AbsGrad(PrimitiveWithInfer):
@@ -179,25 +180,12 @@ class KLDivLossGrad(Primitive):
         self.reduction = validator.check_string(reduction, support_mode, 'reduction', self.name)
 
 
-class BinaryCrossEntropyGrad(PrimitiveWithInfer):
+class BinaryCrossEntropyGrad(Primitive):
     """Computes gradients for `BinaryCrossEntropy` operation."""
 
     @prim_attr_register
     def __init__(self, reduction='mean'):
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
-
-    def infer_shape(self, x_shape, y_shape, doutput_shape, weight_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        if weight_shape:
-            validator.check('y_shape', y_shape, 'weight_shape', weight_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_type, y_type, doutput_type, weight_type):
-        args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        if weight_type:
-            validator.check('x_type', x_type, 'weight_type', weight_type, Rel.EQ, TypeError)
-        return x_type
 
 
 class ConcatOffset(PrimitiveWithInfer):
@@ -2115,7 +2103,7 @@ class SliceGrad(PrimitiveWithInfer):
     def __infer__(self, dy, x, begin, size):
         dy_shape, x_shape, size_value, begin_v = dy['shape'], x['shape'], size['value'], begin['value']
         dy_shape_len = len(dy_shape)
-        if (size_value is not None) and (-1 not in x_shape):
+        if (size_value is not None) and is_shape_known(x_shape):
             size_value = list(size_value)
             for i in range(dy_shape_len):
                 if size_value[i] == -1:

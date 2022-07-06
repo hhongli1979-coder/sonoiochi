@@ -52,6 +52,8 @@ from mindspore.ops.operations.array_ops import SegmentMax
 from mindspore.ops.operations.array_ops import SegmentMin
 from mindspore.ops.operations.array_ops import SegmentSum
 from mindspore.ops.operations.array_ops import IdentityN
+from mindspore.ops.operations.array_ops import SegmentMean
+from mindspore.ops.operations.array_ops import SegmentProd
 from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.ops.operations.random_ops import TruncatedNormal
 from mindspore.ops.operations.image_ops import NonMaxSuppressionWithOverlaps
@@ -3241,6 +3243,13 @@ test_case_array_ops = [
                         Tensor(10, mstype.float32)],
         'skip': ['backward'],
     }),
+    ('LinSpace', {
+        'block': P.LinSpace(),
+        'desc_const': [1],
+        'desc_inputs': [Tensor(4, mstype.float32),
+                        Tensor(10, mstype.float32)],
+        'skip': ['backward'],
+    }),
     ('ListDiff', {
         'block': ListDiff(),
         'desc_inputs': [Tensor(np.array([1, 2, 3, 4, 5, 6]), mstype.int32),
@@ -3414,6 +3423,19 @@ test_case_array_ops = [
                         Tensor([0, 0, 2], mstype.int64)],
         'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
     }),
+    ('SegmentMean', {
+        'block': SegmentMean(),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([0, 0, 2], mstype.int64)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
+    }),
+    ('SegmentProd', {
+        'block': SegmentProd(),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([0, 0, 2], mstype.int64)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
+        'skip': ['backward']
+    }),
 ]
 
 test_case_image_ops = [
@@ -3531,6 +3553,12 @@ test_case_other_ops = [
                         Tensor(np.ones([2, 5], np.float32) * 99)),
         'desc_bprop': [([3, 4, 5], {'dtype': np.float32})]}),
     ('TensorScatterSub', {
+        'block': P.TensorScatterSub(),
+        'desc_inputs': (Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)), mstype.float32),
+                        Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.ones([2, 5], np.float32) * 99)),
+        'desc_bprop': [([3, 4, 5], {'dtype': np.float32})]}),
+    ('TensorScatterMax', {
         'block': P.TensorScatterSub(),
         'desc_inputs': (Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)), mstype.float32),
                         Tensor(np.array([[0, 1], [1, 2]], np.int32)),

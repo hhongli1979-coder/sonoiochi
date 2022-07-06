@@ -1184,13 +1184,15 @@ class Tensor(Tensor_):
             tensor_operator_registry.get('__sub__')(input_x, input_y)
         ), tolerance)
 
-
     def matrix_determinant(self):
         """
         Computes the determinant of one or more square matrices.
 
+        `x` refer to self tensor.
+
         Returns:
-            y (Tensor): The shape is `x_shape[:-2]`, the dtype is same as self tensor. `x` refer to self tensor.
+
+            Tensor, The shape is `x_shape[:-2]`, the dtype is same as 'x'.
 
         Raises:
             TypeError: If self tensor is not a Tensor.
@@ -1214,11 +1216,12 @@ class Tensor(Tensor_):
         """
         Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
+        `x` refer to self tensor.
+
         Returns:
-            sign (Tensor): The signs of the log determinants. The shape is `x_shape[:-2]`,
-                the dtype is same as self tensor. `x` refer to self tensor.
-            y (Tensor): The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same
-                as self tensor. `x` refer to self tensor.
+            Tensor, The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
+
+            Tensor, The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
 
         Raises:
             TypeError: If self tensor is not a Tensor.
@@ -1349,7 +1352,7 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, the shape is the same as the one after broadcasting,
-                and the data type is the one with higher precision or higher digits among `Tensor` and `power`.
+            and the data type is the one with higher precision or higher digits among `Tensor` and `power`.
 
         Raises:
             TypeError: If `power` is not one of the following: Tensor, number.Number or bool.
@@ -1999,6 +2002,54 @@ class Tensor(Tensor_):
         # P.Argmin is currently not supported
         return tensor_operator_registry.get('argmax')(axis)(tensor_operator_registry.get('__neg__')(a))
 
+    def arg_min_with_value(self, axis=0, keep_dims=False):
+        """
+        Returns the minimum value with corresponding index.
+
+        Note:
+            In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
+
+        .. warning::
+            - If there are multiple minimum values, the index of the first minimum value is used.
+            - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
+        Args:
+            axis (int): The dimension to reduce. Default: 0.
+            keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
+                            the output will reduce dimension if false. Default: False.
+
+        Inputs:
+            - **input_x** (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
+            :math:`(x_1, x_2, ..., x_N)` .
+
+        Outputs:
+            tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
+            tensor.
+
+            - index (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
+            output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
+            :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+            - output_x (Tensor) - The minimum value of input tensor, with the same shape as index.
+
+        Raises:
+            TypeError: If `keep_dims` is not a bool.
+            TypeError: If `axis` is not an int.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+            >>> output = ops.arg_min_with_value(input_x)
+            >>> print(output)
+            (Tensor(shape=[], dtype=Int32, value= 0), Tensor(shape=[], dtype=Float32, value= 0))
+            >>> output = ops.arg_min_with_value(input_x, keep_dims=True)
+            >>> print(output)
+            (Tensor(shape=[1], dtype=Int32, value= [0]), Tensor(shape=[1], dtype=Float32, value= [ 0.00000000e+00]))
+        """
+        self._init_check()
+        return tensor_operator_registry.get('arg_min_with_value')(self, axis, keep_dims)
+
     def cumsum(self, axis=None, dtype=None):
         """
         Return the cumulative sum of the elements along a given axis.
@@ -2448,6 +2499,57 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_min')()(self, indices, updates)
+
+    def scatter_max(self, indices, updates):
+        """
+        By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
+        the value at the index will eventually be equal to the largest one to create a new tensor.
+
+        The last axis of the index is the depth of each index vector. For each index vector,
+        there must be a corresponding value in `updates`. The shape of `updates` should be
+        equal to the shape of `input_x[indices]`. For more details, see case below.
+
+        Note:
+            If some values of the `indices` are out of bound, instead of raising an index error,
+            the corresponding `updates` will not be updated to `input_x`.
+
+        Args:
+            indices (Tensor): The index of input tensor whose data type is int32 or int64.
+                The rank must be at least 2.
+            updates (Tensor): The tensor to update the input tensor, has the same type as input,
+                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+
+        Returns:
+            Tensor, has the same shape and type as `input_x`.
+
+        Raises:
+            TypeError: If dtype of `indices` is neither int32 nor int64.
+            ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+
+        Supported Platforms:
+            ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+            >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
+            >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+            >>> # Next, demonstrate the approximate operation process of this operator:
+            >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
+            >>> # 2, And input_x[0, 0] = -0.1
+            >>> # 3, So input_x[indices] = [-0.1, -0.1]
+            >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == updates.shape=(2)
+            >>> op = ops.TensorScatterMax()
+            >>> # 5, Perform the max operation for the first time:
+            >>> #      first_input_x = Max(input_x[0][0], updates[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
+            >>> # 6, Perform the max operation for the second time:
+            >>> #      second_input_x = Max(input_x[0][0], updates[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
+            >>> output = op(input_x, indices, updates)
+            >>> print(output)
+            [[ 2.2  0.3  3.6]
+            [ 0.4  0.5 -3.2]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('tensor_scatter_max')()(self, indices, updates)
 
     def fill(self, value):
         """
@@ -3226,19 +3328,13 @@ class Tensor(Tensor_):
         The shape of input tensor is :math:`(x_1, x_2, ..., x_R)`. For convenience, define it as `input_params`,
         the variable `input_params` refers to input tensor.
 
-        The following figure shows the calculation process of Gather commonly:
-
-        .. image:: Gather.png
-
-        where params represents the input `input_params`, and indices represents the index to be sliced `input_indices`.
-
-        .. note::
+        Note:
             1.The value of `input_indices` must be in the range of `[0, input_param.shape[axis])`, the result
-                is undefined out of range.
+              is undefined out of range.
 
             2.The data type of `input_params` cannot be
-                `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
-                platform currently.
+              `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
+              platform currently.
 
         Args:
             input_indices (Tensor): Index tensor to be sliced, the shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
@@ -3593,21 +3689,18 @@ class Tensor(Tensor_):
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
 
-    def random_categorical(self, num_sample=None, seed=0, dtype=mstype.int64):
+    def random_categorical(self, num_sample, seed=0, dtype=mstype.int64):
         r"""
         Generates random samples from a given categorical distribution tensor.
 
         Args:
+            num_sample (int): Number of sample to be drawn. Only constant values is allowed.
+            seed (int): Random seed.Only constant values is allowed. Default: 0
             dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,
                 mindspore.int32 and mindspore.int64. Default: mindspore.int64.
 
-        Inputs:
-            - **logits** (Tensor) - The input tensor. 2-D Tensor with shape [batch_size, num_classes].
-            - **num_sample** (int) - Number of sample to be drawn. Only constant values is allowed.
-            - **seed** (int) - Random seed. Default: 0. Only constant values is allowed.
-
-        Outputs:
-            - **output** (Tensor) - The output Tensor with shape [batch_size, num_samples].
+        Returns:
+            Tensor, the output Tensor with shape :math:`(batch_size, num_samples)`.
 
         Raises:
             TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.
@@ -3701,10 +3794,10 @@ class Tensor(Tensor_):
 
     def nonzero(self):
         """
-        Return a tensor of the positions of all non-zero values.
+        Return a Tensor of the positions of all non-zero values.
 
         Returns:
-            Tensor, a 2-D tensor, containing the positions of all non-zero values of the input.
+            Tensor, a 2-D Tensor whose data type is int64, containing the positions of all non-zero values of the input.
 
         Supported Platforms:
             ``GPU``
@@ -4089,7 +4182,7 @@ class Tensor(Tensor_):
 
             - y (Tensor) - The unique elements filled with pad_num, the shape and data type same as self tensor.
             - idx (Tensor) - The index of each value of self tensor in the unique output `y`,
-                            the shape and data type same as self tensor.
+              the shape and data type same as self tensor.
 
         Raises:
             TypeError: If dtype of self tensor is neither int32 nor int64.
@@ -4253,7 +4346,6 @@ class Tensor(Tensor_):
         validator.check_is_int(seed2, 'seed2')
         return tensor_operator_registry.get('standard_laplace')(seed=seed, seed2=seed2)(self.shape)
 
-
     def xlogy(self, y):
         r"""
         Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
@@ -4297,7 +4389,6 @@ class Tensor(Tensor_):
         """
         return tensor_operator_registry.get("xlogy")()(self, y)
 
-
     def erf(self):
         r"""
         Computes the Gauss error function of self tensor element-wise.
@@ -4312,9 +4403,6 @@ class Tensor(Tensor_):
         Supported Platforms:
             ``Ascend`` ``GPU``  ``CPU``
 
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
         Examples:
             >>> x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
             >>> output = x.erf()
@@ -4322,7 +4410,6 @@ class Tensor(Tensor_):
             [-0.8427168   0.          0.8427168   0.99530876  0.99997765]
         """
         return tensor_operator_registry.get("erf")()(self)
-
 
     def erfc(self):
         r"""
@@ -4598,6 +4685,21 @@ class COOTensor(COOTensor_):
         """Return COOTensor's shape."""
         return self._shape
 
+    def coalesce(self):
+        """
+        Return the coalesced sparse tensor of the input
+
+        Returns:
+            Tensor.
+
+        Supported Platforms:
+            ``GPU``
+        """
+        shape = Tensor(self.shape)
+        res_indices, res_values, _ = tensor_operator_registry.get("coalesce")(self.indices.transpose(),
+                                                                              self.values, shape)
+        return COOTensor(res_indices.transpose(), res_values, self.shape)
+
     def to_csr(self):
         """
         Converts COOTensor to CSRTensor.
@@ -4857,6 +4959,8 @@ class CSRTensor(CSRTensor_):
         Supported Platforms:
             ``GPU`` ``CPU``
         """
+        if self.ndim != 2:
+            raise ValueError("Currently only support 2-D CSRTensor when converting to COOTensor.")
         row_indices = tensor_operator_registry.get("csr2coo")(self.indptr, self.values.shape[0])
         coo_indices = tensor_operator_registry.get("stack")(1)((row_indices, self.indices))
         return COOTensor(coo_indices, self.values, self.shape)
@@ -4963,7 +5067,7 @@ class CSRTensor(CSRTensor_):
             [1. 2.]]
         """
         validator.check_value_type('dense_matrix', dense_matrix, (Tensor_,), 'CSRTensor.mm')
-        return tensor_operator_registry.get("csr_mm")()(self.indptr, self.indices, self.values, \
+        return tensor_operator_registry.get("csr_mm")()(self.indptr, self.indices, self.values,
                                                         self.shape, dense_matrix)
 
     def sum(self, axis):
@@ -5077,5 +5181,6 @@ def _check_astype_and_convert(dtype):
             f"For Tensor.astype, the input type must be one of {list(mstype.number_type + (mstype.bool_,) + np_types)},"
             f" but got '{dtype}'.")
     return dtype
+
 
 tensor_operator_registry.register('vm_compare', _vm_compare)

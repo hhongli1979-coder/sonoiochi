@@ -49,6 +49,7 @@ Neural Network
     mindspore.ops.avg_pool2d
     mindspore.ops.deformable_conv2d
     mindspore.ops.interpolate
+    mindspore.ops.max_pool3d
     mindspore.ops.kl_div
     mindspore.ops.pad
     mindspore.ops.pdist
@@ -123,6 +124,8 @@ Element-by-Element Operations
     mindspore.ops.cos
     mindspore.ops.cosh
     mindspore.ops.div
+    mindspore.ops.dropout2d
+    mindspore.ops.dropout3d
     mindspore.ops.erf
     mindspore.ops.erfc
     mindspore.ops.exp
@@ -140,6 +143,8 @@ Element-by-Element Operations
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
+    mindspore.ops.log_matrix_determinant
+    mindspore.ops.matrix_determinant
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
@@ -309,6 +314,7 @@ Randomly Generating Operators
     mindspore.ops.gamma
     mindspore.ops.multinomial
     mindspore.ops.poisson
+    mindspore.ops.random_categorical
     mindspore.ops.standard_laplace
     mindspore.ops.uniform
 
@@ -355,6 +361,7 @@ Array Operation
     mindspore.ops.split
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_min
+    mindspore.ops.tensor_scatter_max
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
@@ -366,6 +373,7 @@ Array Operation
     mindspore.ops.unsorted_segment_prod
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
+    mindspore.ops.unique_with_pad
     mindspore.ops.gumbel_softmax
 
 .. list-table::

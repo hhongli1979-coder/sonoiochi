@@ -289,6 +289,11 @@ def dropout2d(x, p=0.5):
     `2D` tensor input[i,j].
     Each channel will be zeroed out independently on every forward call which based on Bernoulli distribution
     probability `p`.
+    The parper `Dropout: A Simple Way to Prevent Neural Networks from Overfitting
+    <http://www.cs.toronto.edu/~rsalakhu/papers/srivastava14a.pdf>`_ mentioned this technology，And it is proved that
+    it can effectively reduce over fitting and prevent neuronal coadaptation.
+    For more details, refer to `Improving neural networks by preventing co-adaptation of feature detectors
+    <https://arxiv.org/pdf/1207.0580.pdf>`_ .
 
     `dropout2d` can improve the independence between channel feature maps.
 
@@ -614,7 +619,7 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
           when mode is "bilinear".
 
     Args:
-        x (Tensor): a 3-D, 4-D or 5-D tensor which to resize.
+        x (Tensor): a 3-D or 4-D tensor which to resize.
         roi (tuple[float], optional): a tuple of float. Only takes effect when attr coordinate_transformation_mode is
             'crop_and_resize'.
         scales (tuple[float], optional): a tuple of float. Describe the scale along each dimension. Its length is the
@@ -1284,8 +1289,8 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
     .. math::
         L =
         \begin{cases}
-            \operatorname{mean}(L_{i}), &  \text{if reduction} = \text{`mean`;}\\
-            \operatorname{sum}(L_{i}),  &  \text{if reduction} = \text{`sum`.}
+            \operatorname{mean}(L_{i}), &  \text{if reduction} = \text{'mean';}\\
+            \operatorname{sum}(L_{i}),  &  \text{if reduction} = \text{'sum'.}
         \end{cases}
 
     Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
@@ -1295,17 +1300,13 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
         For Ascend platform, the 'reduction' is not support set to 'sum' or 'mean' for now.
 
     Args:
+        logits (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        labels (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape and dtype as the `logits`.
         beta (float): A parameter used to control the point where the function will change from
             quadratic to linear. Default: 1.0.
         reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: 'none'.
 
-    Inputs:
-        - **logits** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number of
-          additional dimensions. Data type must be float16 or float32.
-        - **labels** (Tensor) - Ground truth data, tensor of shape :math:`(N, *)`,
-          same shape and dtype as the `logits`.
-
-    Outputs:
+    Returns:
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
         Otherwise it is a scalar.
 
@@ -1492,9 +1493,9 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
     r"""
     Performs a 3D max pooling on the input Tensor.
 
-    Typically the input is of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, MaxPool outputs
-    regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given kernel size
-    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+    Typically the input is a Tensor with shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, outputs
+    regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given `kernel_size`
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and `stride` :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) =
@@ -1502,41 +1503,42 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
         \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
 
     Args:
-        x (Tensor): Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`.
+        x (Tensor): Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})` with data type of int8,
+            int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64.
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
             value, is an int number that represents depth, height and width of the kernel, or a tuple of
             three int numbers that represent depth, height and width respectively.
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both stride, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: `kernel_size`.
-        padding (Union[int, tuple[int]]): int number that represents the depth, height and width of movement are both
+        padding (Union[int, tuple[int]]): An int number that represents the depth, height and width of movement are both
             strides, or a tuple of three int numbers that represent depth, height and width of movement respectively.
-        dilation (Union[int, tuple[int]]): Control the stride of elements in the kernel. Default: '(1, 1, 1)'.
+            Default: 0.
+        dilation (Union[int, tuple[int]]): Control the stride of elements in the kernel. Default: 1.
         ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
-        return_indices (bool): If `return_indices` is True, the indices of max value would be return,
-            else would not be return. Default: False.
+        return_indices (bool): Whether to output the indices of max value. Default: False.
 
     Returns:
         If `return_indices` is False, return a Tensor `output`, else return a tuple (`output`, `argmax`).
 
-        - **output** (Tensor) -  Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})`.
+        - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})`.
           It has the same data type as `x`.
-        - **argmax** (Tensor) -  Max values' index represented by the mask. Data type is int64. It will be return only
-          when `return_indices` is True.
+        - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int64. It will be return
+          only when `return_indices` is True.
 
     Raises:
-        TypeError: If `kernel_size` or `stride` is not int, list or tuple.
         TypeError: If `x` is not a Tensor.
-        ValueError: If `kernel_size` or `stride` is less than 1.
-        ValueError: If `pads` is less than 0.
         ValueError: If length of shape of `x` is not equal to 5.
+        TypeError: If `kernel_size` , `stride` , `padding` or `dilation` is not int or tuple.
+        ValueError: If `kernel_size` or `stride` is less than 1.
+        ValueError: If `padding` is less than 0.
 
     Supported Platforms:
         ``GPU``
 
     Examples:
         >>> x = Tensor(np.arange(2 * 1 * 2 * 2 * 2).reshape((2, 1, 2, 2, 2)), mindspore.float32)
-        >>> output_tensor, argmax = ops.max_pool3d(x, kernel_size=2, stride=1, padding=1, return_indices=True)
+        >>> output_tensor, argmax = F.max_pool3d(x, kernel_size=2, stride=1, padding=1, return_indices=True)
         >>> print(output_tensor.shape)
         [2, 1, 3, 3, 3]
         >>> print(argmax.shape)
