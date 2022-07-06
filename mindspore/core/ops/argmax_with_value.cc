@@ -25,6 +25,18 @@
 
 namespace mindspore {
 namespace ops {
+int64_t ArgMaxWithValue::axis() const {
+  auto value_ptr = GetAttr("axis");
+  MS_EXCEPTION_IF_NULL(value_ptr);
+  return GetValue<int64_t>(value_ptr);
+}
+
+bool ArgMaxWithValue::keep_dims() const {
+  auto value_ptr = GetAttr("keep_dims");
+  MS_EXCEPTION_IF_NULL(value_ptr);
+  return GetValue<bool>(value_ptr);
+}
+
 namespace {
 abstract::TupleShapePtr ArgMaxWithValueInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
