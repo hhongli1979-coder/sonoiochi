@@ -604,7 +604,7 @@ def cummax(x, axis):
 
 def index_fill(x, dim, index, value):
     """
-    Fills the elements under the dim dimension of the self tensor with the input value
+    Fills the elements under the dim dimension of the input Tensor with the input value
     by selecting the indices in the order given in index.
     """
     return F.index_fill(x, dim, index, value)
@@ -1552,11 +1552,12 @@ def hardshrink(x, lambd=0.5):
         lambd (float): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: 0.5.
 
     Returns:
-        Tensor, has the same shape and data type as input tensor.
+        Tensor, has the same shape and data type as input tensor `x`.
 
     Raises:
         TypeError: If `lambd` is not a float.
-        TypeError: If dtype of the input tensor is neither float16 nor float32.
+        TypeError: If input `x` is not a tensor.
+        TypeError: If dtype of the input tensor `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

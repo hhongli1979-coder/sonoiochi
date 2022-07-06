@@ -292,7 +292,7 @@ mindspore.Tensor
 
         **返回：**
 
-        Tensor。
+        Tensor，数据类型和shape与 `x` 相同。
 
     .. py:method:: cummax(axis)
 
@@ -625,6 +625,34 @@ mindspore.Tensor
         :property:
 
         Tensor是否已经初始化。
+
+    .. py:method:: index_fill(dim, index, value):
+
+        按 `index` 中给定的顺序选择索引，将输入 `value` 值填充到当前Tensor的所有 `dim` 维元素。
+
+        **参数：**
+
+        - **dim** (Union[int, Tensor]) - 填充输入Tensor的维度，要求是一个int或者数据类型为int32或int64的0维Tensor。
+        - **index** (Tensor) - 填充输入Tensor的索引，数据类型为int32。
+        - **value** (Union[bool, int, float, Tensor]) - 填充输入Tensor的值。如果 `value` 是Tensor，那么 `value` 要求是数据类型与当前Tensor相同的0维Tensor。否则，该值会自动转化为一个数据类型与当前Tensor相同的0维Tensor。
+
+        **返回：**
+
+        填充后的Tensor。shape和数据类型与当前Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `dim` 的类型不是int或者Tensor。
+        - **TypeError** - 当 `dim` 是Tensor时， `dim` 的数据类型不是int32或者int64。
+        - **TypeError** - `index` 的类型不是Tensor。
+        - **TypeError** - `index` 的数据类型不是int32。
+        - **TypeError** - `value` 的类型不是bool、int、float或者Tensor。
+        - **TypeError** - 当 `value` 是Tensor时， `value` 的数据类型和当前Tensor的数据类型不相同。
+        - **ValueError** - 当 `dim` 是Tensor时， `dim` 的维度不等于0。
+        - **ValueError** - index` 的维度大于1。
+        - **ValueError** - 当 `value` 是Tensor时， `value` 的维度不等于0。
+        - **RuntimeError** - `dim` 值超出范围[-self.ndim, self.ndim - 1]。
+        - **RuntimeError** - `index` 存在值超出范围[-self.shape[dim], self.shape[dim]-1]。
 
     .. py:method:: init_data(slice_index=None, shape=None, opt_shard_group=None)
 
@@ -972,7 +1000,7 @@ mindspore.Tensor
         **参数：**
 
         - **axis** (Union[int, list, tuple]) - 指定要计算范数的输入维度。
-        - **p** (int) - 范数的值。默认值：2。
+        - **p** (int) - 范数的值。默认值：2。 `p` 大于等于0。
         - **keep_dims** (bool) - 输出Tensor是否保留原有的维度。默认值：False。
         - **epsilon** (float) - 用于保持数据稳定性的常量。默认值：1e-12。
 
@@ -1221,7 +1249,7 @@ mindspore.Tensor
         **参数：**
 
         - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64。其rank至少为2。
-        - **updates** (Tensor) - 指定与本Tensor相减操作的Tensor，其数据类型与该Tensor相同。 `updates.shape` 应等于 `indices.shape[:-1] + self.shape[indices.shape[-1]:]` 。
+        - **updates** (Tensor) - 指定与本Tensor做最小值运算的Tensor，其数据类型与该Tensor相同。 `updates.shape` 应等于 `indices.shape[:-1] + self.shape[indices.shape[-1]:]` 。
 
         **返回：**
 
@@ -1233,11 +1261,12 @@ mindspore.Tensor
         - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
 
     .. py:method:: scatter_mul(indices, updates)
+        根据指定的索引，通过乘法进行计算，将结果赋值到输出Tensor中。更新后的结果是通过算子output返回，而不是直接原地更新当前Tensor。
 
-        根据指定的索引，通过乘法进行计算，将输出赋值到输出Tensor中。
+        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于 `input_x[indices]` 的shape。其中 `input_x` 指当前Tensor。 有关更多详细信息，请参见使用用例。
 
         .. note::
-            - 如果 `indices` 的某些值超出当前Tensor的维度范围，在 `CPU` 后端会抛出错误，在 `GPU` 后端则忽略错误且更新值不可信任。
+            - 如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新为当前Tensor，而不是抛出索引错误。
 
         **参数：**
 
@@ -1255,7 +1284,7 @@ mindspore.Tensor
 
     .. py:method:: scatter_sub(indices, updates)
 
-        根据指定的更新值和输入索引，通过减法进行运算，将结果赋值到输出Tensor中。当同一索引有不同值时，更新的结果将是所有值的总和。此操作几乎等同于使用 :class:`mindspore.ops.ScatterNdSub` ，只是更新后的结果是通过算子output返回，而不是直接原地更新input。
+        根据指定的更新值和输入索引，通过减法进行运算，将结果赋值到输出Tensor中。当同一索引有不同值时，更新的结果将分别减去这些值。此操作几乎等同于使用 :class:`mindspore.ops.ScatterNdSub` ，只是更新后的结果是通过算子output返回，而不是直接原地更新input。
 
         `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
 
@@ -1607,7 +1636,7 @@ mindspore.Tensor
         **参数：**
 
         - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
-        - **updates** (Tensor) - 指定与本Tensor相减操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
+        - **updates** (Tensor) - 指定与本Tensor做最大值运算的Tensor，其数据类型与该Tensor相同。 `updates.shape` 应等于 `indices.shape[:-1] + self.shape[indices.shape[-1]:]`。
 
         **返回：**
 

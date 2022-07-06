@@ -20,6 +20,7 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN
 from mindspore.ops.operations import image_ops as IMG
 import mindspore.common.dtype as mstype
+from .math_func import logsumexp
 from ...common.tensor import Tensor
 from ..._c_expression import Tensor as Tensor_
 from .._primitive_cache import _get_cache_prim
@@ -300,7 +301,7 @@ def dropout2d(x, p=0.5):
     Args:
         x (Tensor): A `4D` tensor with shape :math:`(N, C, H, W)`, where `N` is the batch size, `C` is the number
             of channels, `H` is the feature height, and `W` is the feature width. The data type must be int8,
-            int16, int32, int64, float16 or float32.
+            int16, int32, int64, float16, float32 or float64.
         p (float): The keeping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
             which means dropping out 80% of channels. Default: 0.5.
 
@@ -310,7 +311,7 @@ def dropout2d(x, p=0.5):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
+        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16, float32 or float64.
         TypeError: If the data type of `p` is not float.
         ValueError: If `p` is out of the range `[0.0, 1.0]`.
         ValueError: If `x` shape is not `4D`.
@@ -319,9 +320,8 @@ def dropout2d(x, p=0.5):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dropout2d_op = ops.dropout2d(p=0.5)
         >>> input_x = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
-        >>> output, mask = dropout2d_op(input_x)
+        >>> output, mask = dropout2d(input_x, 0.5)
         >>> print(output.shape)
         (2, 1, 2, 3)
     """
@@ -346,7 +346,7 @@ def dropout3d(x, p=0.5):
     Args:
         x (Tensor): A `5D` tensor with shape :math:`(N, C, D, H, W)`, where `N` is the batch size, `C` is the number
             of channels, `D` is the feature depth, `H` is the feature height, and `W` is the feature width.
-            The data type must be int8, int16, int32, int64, float16 or float32.
+            The data type must be int8, int16, int32, int64, float16, float32 or float64.
         p (float): The keeping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
             which means dropping out 80% of channels. Default: 0.5.
 
@@ -356,7 +356,7 @@ def dropout3d(x, p=0.5):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
+        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16, float32 or float64.
         TypeError: If the data type of `p` is not float.
         ValueError: If `p` is out of the range `[0.0, 1.0]`.
         ValueError: If `x` shape is not 5D.
@@ -365,9 +365,8 @@ def dropout3d(x, p=0.5):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dropout3d_op = ops.dropout2D(p=0.5)
         >>> input_x = Tensor(np.ones([2, 1, 2, 1, 2]), mindspore.float32)
-        >>> output, mask = dropout3d_op(input_x)
+        >>> output, mask = dropout3d(input_x, 0.5)
         >>> print(output.shape)
         (2, 1, 2, 1, 2)
     """
@@ -876,13 +875,13 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
 
     Note:
         - This is an experimental interface that is subject to change or deletion.
-        - For Ascend platform, the following cases are not supported:
+        - For Ascend platform, only AI-CORE kernel is implemented, which has the following limitations:
 
-          - :math:`C_{in}` cannot be divisible by 8, e.g. `x` is :math:`(N, 2, H_{in}, W_{in})`
-          - `deformable_groups` is 1, e.g. `deformable_groups` is 2
-          - `offsets` value is float which does not contain a decimal part, e.g. `offsets` is assigned with
-            "numpy.ones()"
-          - `kernel_size` is less than 2, e.g. `kernel_size` is (1, 1)
+          - :math:`C_{in}` cannot be divisible by 8 is not supported, e.g. `x` is :math:`(N, 2, H_{in}, W_{in})`.
+          - `deformable_groups` must equal to 1.
+          - `offsets` value is float which does not contain a decimal part is not supported, e.g. `offsets` is assigned
+            with "numpy.ones()".
+          - `kernel_size` should meet the requirement::math:`3 * kernel\_size[0] * kernel\_size[1] > 8`.
 
     Examples:
         >>> x = Tensor(np.ones((4, 3, 10, 10)), mstype.float32)
@@ -1043,6 +1042,11 @@ def pad(input_x, paddings):
     return slice_(out, slice_begin, slice_size)
 
 
+def _innner_log_softmax(inputs, axis):
+    """inner implementation of log_softmax, since the LogSoftmaxGrad op do not support inputs > 2d"""
+    return inputs - logsumexp(inputs, axis, True)
+
+
 def cross_entropy(inputs, target, weight=None, ignore_index=-100, reduction='mean', label_smoothing=0.0):
     r"""
     The cross entropy loss between input and target.
@@ -1130,18 +1134,16 @@ def cross_entropy(inputs, target, weight=None, ignore_index=-100, reduction='mea
     class_dim = 0 if inputs.ndim == 1 else 1
     if inputs.size == target.size:
         return _cross_entropy(inputs, target, class_dim, weight, reduction, label_smoothing)
-    _log_softmax = _get_cache_prim(P.LogSoftmax)(class_dim)
-    return nll_loss(_log_softmax(inputs), target, weight, ignore_index, reduction, label_smoothing)
+    return nll_loss(_innner_log_softmax(inputs, class_dim), target, weight, ignore_index, reduction, label_smoothing)
 
 
 def _cross_entropy(inputs, target, target_dim, weight=None, reduction='mean', label_smoothing=0.0):
     """cross entropy inner function"""
-    _log_softmax = _get_cache_prim(P.LogSoftmax)(target_dim)
     _ones_like = _get_cache_prim(P.OnesLike)()
 
     class_dim = 0 if inputs.ndim == 1 else 1
     n_classes = inputs.shape[class_dim]
-    inputs = _log_softmax(inputs)
+    inputs = _innner_log_softmax(inputs, class_dim)
     if label_smoothing > 0.0:
         target = target * (1 - label_smoothing) + label_smoothing / n_classes
 

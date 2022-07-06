@@ -889,6 +889,8 @@ def inplace_add(x, v, indices):
         TypeError: If `indices` is neither int nor tuple.
         TypeError: If `indices` is a tuple whose elements are not all int.
         ValueError: If the rank of `x` is not equal to the rank of `v`.
+        ValueError: If the length of `indices` is not equal to `v.shape[0]`.
+        ValueError: If the values of `indices` are not in range of `[0, x.shape[0])`.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -929,6 +931,8 @@ def inplace_sub(x, v, indices):
         TypeError: If `indices` is neither int nor tuple.
         TypeError: If `indices` is a tuple whose elements are not all int.
         ValueError: If the rank of `x` is not equal to the rank of `v`.
+        ValueError: If the length of `indices` is not equal to `v.shape[0]`.
+        ValueError: If the values of `indices` are not in range of `[0, x.shape[0])`.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -1137,8 +1141,7 @@ def tan(x):
         out_i = tan(x_i)
 
     Args:
-        x (Tensor): The shape of tensor is
-            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        x (Tensor): The input Tensor, valid for any dimensions.
 
     Returns:
         Tensor, has the same shape as `x`.
@@ -2038,7 +2041,7 @@ def matrix_determinant(x):
           dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
 
     Returns:
-       y (Tensor): The shape is `x_shape[:-2]`, the dtype is same as `x`.
+        Tensor, The shape is `x_shape[:-2]`, the dtype is same as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -2047,7 +2050,7 @@ def matrix_determinant(x):
         ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -2067,9 +2070,8 @@ def log_matrix_determinant(x):
           dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
 
     Returns:
-       sign (Tensor): The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
-       y (Tensor): The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same
-         as `x`.
+        Tensor, The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
+        Tensor, The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -2078,7 +2080,7 @@ def log_matrix_determinant(x):
         ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -2093,6 +2095,13 @@ def log_matrix_determinant(x):
 def matrix_solve(matrix, rhs, adjoint=False):
     r"""
     Solves systems of linear equations.
+
+    .. math::
+        \begin{aligned}
+        &matrix[..., M, M] * x[..., M, K] = rhs[..., M, K] \\
+        &adjoint(matrix[..., M, M]) * x[..., M, K] = rhs[..., M, K]
+        \end{aligned}
+
 
     Args:
         matrix (Tensor): The shape of tensor is :math:`[..., M, M]`.
@@ -3995,9 +4004,9 @@ def norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
         output = sum(abs(input)**p)**(1/p)
 
     Args:
-        input_x (Tensor): Input tensor.
+        input_x (Tensor): Input tensor. The dtype must be float32 or float16.
         axis (Union[int,list,tuple]): Specifies which dimension or dimensions of input to calculate the norm across.
-        p (int): The order of norm. Default: 2.
+        p (int): The order of norm. Default: 2. `p` is greater than or equal to 0.
         keep_dims (bool): Whether the output tensors have dim retained or not. Default: False.
         epsilon (float): A value added to the denominator for numerical stability. Default: 1e-12.
 
@@ -4083,7 +4092,7 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
 
     Args:
         logits (Tensor): Unnormalized log probabilities. The data type must be float16 or float32.
-        tau (float): Non-negative scalar temperature. Default: 1.0.
+        tau (float): The scalar temperature, which is a positive number. Default: 1.0.
         hard (bool): if `True`, the returned samples will be discretized as one-hot vectors, but will be differentiated
           as if it is the soft sample in autograd. Default: False.
         dim (int): Dim for softmax to compute. Default: -1.
@@ -4194,6 +4203,7 @@ def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
     def _is_complex(x):
         dtype = P.DType()
         return dtype(x) in [mstype.complex64, mstype.complex128]
+
     if onesided is None:
         onesided = (not _is_complex(x)) and (not _is_complex(window))
     if return_complex is None:
@@ -4643,7 +4653,7 @@ def kron(x, y):
     if x is None or y is None:
         return None
     if x.ndim == 0 or y.ndim == 0:
-        return x*y
+        return x * y
 
     if x.ndim >= y.ndim:
         maxdim = x.ndim

@@ -904,6 +904,28 @@ void Tensor::data_sync(bool need_wait) const {
   sync_status_ = kNeedSyncHostToDevice;
 }
 
+void Tensor::data_sync_directly(const DeviceSync *const device_sync, bool need_wait) const {
+  if (need_wait) {
+    ExecuteLazyTask();
+    Wait();
+  }
+  if (device_sync == nullptr) {
+    return;
+  }
+
+  if (data_->is_sub_data()) {
+    return;
+  }
+
+  std::vector<size_t> shape_tmp;
+  (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), IntToSize);
+  auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
+  if (size != 0 && !device_sync->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
+    MS_LOG(EXCEPTION) << "SyncDeviceToHost failed.";
+  }
+  sync_status_ = kNeedSyncHostToDevice;
+}
+
 TypeId Tensor::set_data_type(TypeId data_type) {
   if (data_type != data_type_) {
     data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
@@ -1112,9 +1134,7 @@ TensorPtr CSRTensor::GetTensorAt(size_t index) const {
     MS_EXCEPTION_IF_NULL(values_);
     return values_;
   } else if (index >= kShapeIdx && index < kShapeIdx + shape().size()) {
-    auto scalar = MakeValue(shape_[index - kShapeIdx])->cast<ScalarPtr>();
-    MS_EXCEPTION_IF_NULL(scalar);
-    return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), scalar->type());
+    return std::make_shared<tensor::Tensor>(shape_[index - kShapeIdx], TypeIdToType(kNumberTypeInt64));
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for CSRTensor: " << ToString();
   return nullptr;
@@ -1128,9 +1148,7 @@ TensorPtr COOTensor::GetTensorAt(size_t index) const {
     MS_EXCEPTION_IF_NULL(values_);
     return values_;
   } else if (index >= kShapeIdx && index < kShapeIdx + shape().size()) {
-    auto scalar = MakeValue(shape_[index - kShapeIdx])->cast<ScalarPtr>();
-    MS_EXCEPTION_IF_NULL(scalar);
-    return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), scalar->type());
+    return std::make_shared<tensor::Tensor>(shape_[index - kShapeIdx], TypeIdToType(kNumberTypeInt64));
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for COOTensor: " << ToString();
   return nullptr;

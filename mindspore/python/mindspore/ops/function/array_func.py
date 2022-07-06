@@ -85,6 +85,10 @@ index_fill_ = IndexFill()
 
 @constexpr
 def get_x_shape(x_shape):
+    if -1 in x_shape:
+        return (-1,)
+    if -2 in x_shape:
+        return (-2,)
     s = 1
     for i in x_shape:
         s = s * i
@@ -144,9 +148,9 @@ def matrix_band_part(x, lower, upper):
     Args:
         x (Tensor): Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
             The data type must be float16, float32, float64, int32 or int64.
-        lower (int): Number of subdiagonals to keep. The data type must be int32 or int64.
+        lower (Union[int, Tensor]): Number of subdiagonals to keep. The data type must be int32 or int64.
             If negative, keep entire lower triangle.
-        upper (int): Number of superdiagonals to keep. The data type must be int32 or int64.
+        upper (Union[int, Tensor]): Number of superdiagonals to keep. The data type must be int32 or int64.
             If negative, keep entire upper triangle.
 
     Returns:
@@ -1236,12 +1240,15 @@ def scatter_add(input_x, indices, updates):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor, Parameter
+        >>> from mindspore import ops
         >>> input_x = Parameter(Tensor(np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]), mindspore.float32), name="x")
         >>> indices = Tensor(np.array([[0, 1], [1, 1]]), mindspore.int32)
         >>> updates = Tensor(np.array([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
         ...                            [[7.0, 7.0, 7.0], [9.0, 9.0, 9.0]]]), mindspore.float32)
-        >>> scatter_add = ops.scatter_add()
-        >>> output = scatter_add(input_x, indices, updates)
+        >>> output = ops.scatter_add(input_x, indices, updates)
         >>> print(output)
         [[ 1.  1.  1.]
          [19. 19. 19.]]
@@ -2569,7 +2576,7 @@ def nonzero(x):
     Return a Tensor of the positions of all non-zero values.
 
     Args:
-        x (int): The shape of Tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is Number or Bool.
+        x (Tensor): The shape of Tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is Number or Bool.
 
     Returns:
         Tensor, a 2-D Tensor whose data type is int64, containing the positions of all non-zero values of the input.
@@ -3152,8 +3159,50 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
 
 def index_fill(x, dim, index, value):
     """
-    Fills the elements under the dim dimension of the self tensor with the input value
-    by selecting the indices in the order given in index.
+    Fills the elements under the `dim` dimension of the input Tensor `x` with the input `value`
+    by selecting the indices in the order given in `index`.
+
+    Args:
+        x (Tensor): Input Tensor.  The supported data type is Number or Bool.
+        dim (Union[int, Tensor]): Dimension along which to fill the input Tensor. Only supports
+            an int number or a 0-dimensional Tensor, whose data type is int32 or int64.
+        index (Tensor): Indices of the input Tensor to fill in. The dtype must be int32.
+        value (Union[bool, int, float, Tensor]): Value to fill the returned Tensor. If `value` is
+            a Tensor, it must be a 0-dimensional Tensor and has the same dtype as `x`. Otherwise,
+            the `value` will be cast to a 0-dimensional Tensor with the same data type as `x`.
+
+    Outputs:
+        Tensor, has the same dtype and shape as input Tensor.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `dim` is neither int number nor Tensor.
+        TypeError: When `dim` is a Tensor, its dtype is not int32 or int64.
+        TypeError: If `index` is not a Tensor.
+        TypeError: If dtype of `index` is not int32.
+        TypeError: If `value` is not a bool, int, float, or Tensor.
+        TypeError: When `value` is a Tensor, the dtype of `x` and `value` are not the same.
+        ValueError: If `dim` is a Tensor and its rank is not equal to 0.
+        ValueError: If the rank of `index` is greater than 1D.
+        ValueError: When `value` is a Tensor and its rank is not equal to 0.
+        RuntimeError: If the value of `dim` is out the range of `[-x.ndim, x.ndim - 1]`.
+        RuntimeError: If the values of `index` are out the range of `[-x.shape[dim], x.shape[dim]-1]`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32))
+        >>> index = Tensor([0, 2], mindspore.int32)
+        >>> value = Tensor(-2.0, mindspore.float32)
+        >>> y = ops.index_fill(x, 1, index, value)
+        >>> print(y)
+        [[-2. 2. -2.]
+         [-2. 5. -2.]
+         [-2. 8. -2.]]
     """
     if isinstance(dim, int) and not isinstance(dim, bool):
         dim = cast_(dim, mstype.int32)
@@ -3196,7 +3245,7 @@ def tensor_scatter_mul(input_x, indices, updates):
     """
     Creates a new tensor by multiplying the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When divided values are provided for the same
-    index, the result of the update will be to divided these values respectively. Except that
+    index, the result of the update will multiply these values respectively. Except that
     the updates are applied on output `Tensor` instead of input `Parameter`.
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
@@ -3204,16 +3253,14 @@ def tensor_scatter_mul(input_x, indices, updates):
     equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
-        - If some values of the `indices` are out of bound, CPU backend will raise an index error.
-          GPU backend will not raise and index error
-          and the corresponding `updates` will not be updated to `input_x`.
+        - If some values of the `indices` are out of bound, instead of raising an index error,
+          the corresponding `updates` will not be updated to `input_x`.
 
     Args:
         input_x (Tensor): The target tensor. The dimension of input_x must be no less than indices.shape[-1].
-        indices (Tensor): The index of input tensor whose data type is int32 or int64.
-            The rank must be at least 2.
+        indices (Tensor): The index of input tensor whose data type is int32 or int64. The rank must be at least 2.
         updates (Tensor): The tensor to update the input tensor, has the same type as input,
-            and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+            and updates shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
 
     Returns:
         Tensor, has the same shape and type as `input_x`.
