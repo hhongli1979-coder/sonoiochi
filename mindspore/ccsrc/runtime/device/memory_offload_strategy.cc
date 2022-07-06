@@ -50,6 +50,7 @@ void MemOffloadStrategy::Execute() {
   } else {
     GenContinuousMemAllocSteps();
   }
+  MS_LOG(ERROR) << "Swap event size: " << swap_events_.size();
   GenComputeMemEvents();
 }
 
