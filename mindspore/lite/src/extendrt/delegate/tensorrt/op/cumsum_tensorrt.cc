@@ -59,9 +59,7 @@ int CumsumTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
   cumsum_opt_layer->setName(op_name_.c_str());
   nvinfer1::ITensor *out_tensor = cumsum_opt_layer->getOutput(0);
-  out_tensor->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(
-    ITensorHelper{out_tensor, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
+  ctx->RegisterTensor(ITensorHelper{out_tensor, input.format_, input.same_format_}, out_tensors_[0].Name());
   this->layer_ = cumsum_opt_layer;
   return RET_OK;
 }
