@@ -276,6 +276,11 @@ class SequentialCell(Cell):
             input_data = cell(input_data)
         return input_data
 
+    def to_float(self, dst_type):
+        for cell in self.cell_list:
+            cell.to_float(dst_type)
+        return self
+
 
 class CellList(_CellListBase, Cell):
     """
