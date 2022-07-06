@@ -105,8 +105,8 @@ bool CheckKnowledgeLibNodeInfo(const FFTSNodeInfo &node_info, const AnfNodePtr &
   return true;
 }
 
-bool CheckSupportFormat(const std::vector<size_t> &src_shape, const std::string &src_format,
-                        const std::vector<size_t> &dst_shape, const std::string &dst_format) {
+bool CheckSupportFormat(const std::vector<int64_t> &src_shape, const std::string &src_format,
+                        const std::vector<int64_t> &dst_shape, const std::string &dst_format) {
   QueryParam src_param{src_format, src_shape.size()};
   QueryParam dst_param{dst_format, dst_shape.size()};
   bool ret = TuneShapeTransform::GetInstance().CheckSupportFormatMap(src_param, dst_param);

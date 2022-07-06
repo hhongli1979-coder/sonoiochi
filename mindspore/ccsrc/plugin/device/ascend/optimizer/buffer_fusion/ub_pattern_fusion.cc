@@ -417,10 +417,10 @@ void CopyBasicSgtSliceInfo(const ThreadSliceInfo &src, ThreadSliceInfo *dst) {
 
   size_t slice_num = GetSliceNumFromSgtSliceInfo(*dst);
   for (size_t i = 0; i < slice_num; ++i) {
-    (void)dst->input_tensor_slices.emplace_back(std::vector<std::vector<std::pair<size_t, size_t>>>{});
-    (void)dst->output_tensor_slices.emplace_back(std::vector<std::vector<std::pair<size_t, size_t>>>{});
-    (void)dst->input_shapes.emplace_back(std::vector<std::vector<size_t>>{});
-    (void)dst->output_shapes.emplace_back(std::vector<std::vector<size_t>>{});
+    (void)dst->input_tensor_slices.emplace_back(std::vector<std::vector<std::pair<int64_t, int64_t>>>{});
+    (void)dst->output_tensor_slices.emplace_back(std::vector<std::vector<std::pair<int64_t, int64_t>>>{});
+    (void)dst->input_shapes.emplace_back(std::vector<std::vector<int64_t>>{});
+    (void)dst->output_shapes.emplace_back(std::vector<std::vector<int64_t>>{});
   }
 }
 

@@ -23,6 +23,7 @@
 #include "include/common/debug/common.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_utils.h"
+#include "utils/file_utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"

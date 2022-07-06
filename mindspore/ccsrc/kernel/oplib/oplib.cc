@@ -26,7 +26,30 @@
 #include "utils/ms_context.h"
 #include "kernel/oplib/super_bar.h"
 
-namespace mindspore::kernel {
+namespace mindspore {
+namespace kernel {
+namespace {
+constexpr auto kInputToAttrIndex = "input_to_attr_index";
+constexpr auto kRealInputIndex = "real_input_index";
+
+static std::string ImplTypeToStr(OpImplyType impl_type) {
+  switch (impl_type) {
+    case kTBE:
+      return kTbe;
+    case kAKG:
+      return kAkg;
+    case kAICPU:
+      return kAiCPU;
+    case kCPU:
+      return kCpu;
+    case kGPU:
+      return kGpu;
+    default:
+      return "unknown";
+  }
+}
+} // namespace
+
 std::map<OpImplyType, std::multimap<std::string, OpInfoPtr>> OpLib::op_info_ = {};
 
 bool OpLib::RegOp(const std::string &json_string, const std::string &impl_path) {
@@ -341,8 +364,7 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
                  << ", current op num: " << op_info_.size();
     return nullptr;
   }
-  std::string target_processor = is_gpu ? kCUDA : (is_cpu ? kCpu : kAiCore);
-  std::string processor = is_gpu ? kCUDA : kAiCore;
+  std::string processor = is_gpu ? kCUDA : (is_cpu ? kCpu : kAiCore);
   while (begin != end) {
     if (begin->second->op_name() == sb_node_name) {
       if (imply_type == kAKG) {
@@ -411,4 +433,5 @@ bool OpLib::CheckRepetition(OpImplyType imply_type, const std::shared_ptr<OpInfo
   }
   return false;
 }
-}  // namespace mindspore::kernel
+}  // namespace kernel
+}  // namespace mindspore

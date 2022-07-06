@@ -33,8 +33,8 @@ bool CheckNAxisCutTypeAndValue(const NodeCutPlanInfoPtr &node_cut_plan, FFTSNode
 
 bool CheckKnowledgeLibNodeInfo(const FFTSNodeInfo &node_info, const AnfNodePtr &node);
 
-bool CheckSupportFormat(const std::vector<size_t> &src_shape, const std::string &src_format,
-                        const std::vector<size_t> &dst_shape, const std::string &dst_format);
+bool CheckSupportFormat(const std::vector<int64_t> &src_shape, const std::string &src_format,
+                        const std::vector<int64_t> &dst_shape, const std::string &dst_format);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTSPLUS_CHECKER_H_

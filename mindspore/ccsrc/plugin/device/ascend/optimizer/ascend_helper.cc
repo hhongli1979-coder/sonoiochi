@@ -414,6 +414,8 @@ CNodePtr NewTransOpNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
   }
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), trans_node);
   common::AnfAlgo::SetNodeAttr(kAttrDatadumpOriginalNames, MakeValue<std::vector<std::string>>({}), trans_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSrcFormat, MakeValue(kOpFormat_NC1HWC0), trans_node);
+  common::AnfAlgo::SetNodeAttr(kAttrDstFormat, MakeValue(kOpFormat_NCHW), trans_node);
   trans_node->set_scope(input->scope());
   kernel_select->SelectKernel(trans_node);
   return trans_node;

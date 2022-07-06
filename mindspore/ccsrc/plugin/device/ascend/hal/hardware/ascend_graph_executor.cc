@@ -313,7 +313,7 @@ void AscendGraphExecutor::LoadModel(const NotNull<KernelGraphPtr> &root_graph) c
     auto abstract_none = std::make_shared<abstract::AbstractNone>();
     MS_EXCEPTION_IF_NULL(abstract_none);
     ffts_node->set_abstract(abstract_none);
-    AnfAlgo::SetNodeAttr(kAttrFftsGraph, MakeValue(root_graph.get()), ffts_node);
+    common::AnfAlgo::SetNodeAttr(kAttrFftsGraph, MakeValue(root_graph.get()), ffts_node);
 
     kernel::KernelModPtr ffts_kernel_mod = kernel::FftsPlusOpBuild(ffts_node);
     MS_EXCEPTION_IF_NULL(ffts_kernel_mod);
@@ -326,8 +326,6 @@ void AscendGraphExecutor::LoadModel(const NotNull<KernelGraphPtr> &root_graph) c
 
   bool ret_ok = runtime_instance_->Load(*mygraph.get(), true);
   //END TODO
-
-  bool ret_ok = runtime_instance_->Load(*root_graph.get(), true);
   if (!ret_ok) {
     MS_LOG(EXCEPTION) << "Load task error!";
   }

@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace opt {
 // cutplan_idx, {tensor_idx : cut_idx, axis, range}
-using DataSlice = std::vector<std::map<size_t, std::vector<std::vector<std::vector<size_t>>>>>;
+using DataSlice = std::vector<std::map<size_t, std::vector<std::vector<std::vector<int64_t>>>>>;
 
 struct ShapeSliceInfo {
   // input or output index
@@ -55,12 +55,12 @@ class NodeSliceInfo {
   size_t slice_num() { return slice_num_; }
   TensorSliceInfoPtr GetInputTensorSlice(size_t input_idx);
   TensorSliceInfoPtr GetOutputTensorSlice(size_t output_idx);
-  std::vector<size_t> GetInputShape(size_t input_idx, size_t slice_idx);
-  std::vector<size_t> GetOutputShape(size_t output_idx, size_t slice_idx);
-  std::vector<size_t> GetInputShapeRangeStart(size_t input_idx, size_t slice_idx);
-  std::vector<size_t> GetOutputShapeRangeStart(size_t output_idx, size_t slice_idx);
-  std::vector<size_t> GetInputCutList(size_t input_idx);
-  std::vector<size_t> GetOutputCutList(size_t output_idx);
+  std::vector<int64_t> GetInputShape(size_t input_idx, size_t slice_idx);
+  std::vector<int64_t> GetOutputShape(size_t output_idx, size_t slice_idx);
+  std::vector<int64_t> GetInputShapeRangeStart(size_t input_idx, size_t slice_idx);
+  std::vector<int64_t> GetOutputShapeRangeStart(size_t output_idx, size_t slice_idx);
+  std::vector<int64_t> GetInputCutList(size_t input_idx);
+  std::vector<int64_t> GetOutputCutList(size_t output_idx);
   void set_data_slice_vec(const DataSlice &data_slice_vec) { data_slice_vec_ = data_slice_vec; }
   const DataSlice &data_slice_vec() { return data_slice_vec_; }
   void set_tensor_reduce_infos(const std::vector<TensorReduceInfo> &tensor_reduce_infos) {

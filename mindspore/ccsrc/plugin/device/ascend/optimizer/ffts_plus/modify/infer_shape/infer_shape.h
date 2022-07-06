@@ -48,9 +48,8 @@ class InferNodeShape {
   void FillOutputShapeRange(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices);
   bool GetReduceInputTensorShape(const CutPlan &cut_plan, size_t cut, std::vector<ShapeSliceInfo> *input_shape_slices);
   bool GetNodeOutputCutSlices(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx,
-                              std::map<size_t, std::vector<std::vector<std::vector<size_t>>>> *node_output_slices);
-  bool GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx,
-                         std::map<size_t, std::vector<std::vector<size_t>>> *output_cut_slice);
+                              std::map<size_t, std::vector<std::vector<std::vector<int64_t>>>> *node_output_slices);
+  bool GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx, SliceTensorMap *output_cut_slice);
   bool CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices);
   bool UpdateInputShapeSlice(const SliceTensorMap &input_cut_slice, const CutPlan &cut_plan,
                              std::vector<ShapeSliceInfo> *input_shape_slices);
@@ -59,7 +58,7 @@ class InferNodeShape {
   void InferInputTensorShape(size_t cut_plan_idx, const std::vector<ShapeSliceInfo> &output_shape_slices);
   void InferSingleNode();
 
-  void GetShapeSlice(const std::vector<size_t> &shape, size_t axis, size_t cut_value, ShapeSliceInfo *shape_slice);
+  void GetShapeSlice(const std::vector<int64_t> &shape, size_t axis, size_t cut_value, ShapeSliceInfo *shape_slice);
 
   CNodePtr node_;
   NodeCutPlanInfoPtr node_cut_plan_info_;

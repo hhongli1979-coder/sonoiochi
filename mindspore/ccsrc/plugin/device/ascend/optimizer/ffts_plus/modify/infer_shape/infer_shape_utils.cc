@@ -80,8 +80,8 @@ bool InferShapeUtils::ConvertShape2ShapeRange(size_t dim_value, size_t cut, std:
   return true;
 }
 
-void InferShapeUtils::ConvertShapeRange2SliceShapeRange(const DimRange &range, const std::vector<size_t> &shape,
-                                                        size_t axis, std::vector<std::vector<size_t>> *slice_range) {
+void InferShapeUtils::ConvertShapeRange2SliceShapeRange(const DimRange &range, const std::vector<int64_t> &shape,
+                                                        size_t axis, std::vector<std::vector<int64_t>> *slice_range) {
   for (size_t i = 0; i < shape.size(); ++i) {
     if (i == axis) {
       slice_range->push_back({range.first, range.second});

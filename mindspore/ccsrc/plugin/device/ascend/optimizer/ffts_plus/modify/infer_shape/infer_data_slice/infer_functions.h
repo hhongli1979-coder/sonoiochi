@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace opt {
 // tensor_idx : axis, dim_range
-using SliceTensorMap = std::map<size_t, std::vector<std::vector<size_t>>>;
+using SliceTensorMap = std::map<size_t, std::vector<std::vector<int64_t>>>;
 
 // elewise_ops
 bool ElewiseOneInOneOutInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_slices,

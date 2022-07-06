@@ -28,10 +28,7 @@
 #include "kernel/oplib/op_info_constants.h"
 
 namespace mindspore::kernel {
-enum OpIOType { kInput = 0, kOutput };
-constexpr auto kIgnored = "ignored";
-
-=======
+class OpAttr {
  public:
   OpAttr() = default;
   ~OpAttr() = default;
@@ -144,7 +141,6 @@ class OpInfo {
   void set_op_name(const std::string &op_name) { op_name_ = op_name; }
   void set_imply_type(OpImplyType imply_type) { imply_type_ = imply_type; }
   void set_impl_path(const std::string &impl_path) { impl_path_ = impl_path; }
-  void set_dynamic_compile_static_(bool dynamic_compile_static) { dynamic_compile_static_ = dynamic_compile_static; }
   void set_dynamic_rank_support(bool dynamic_rank_support) { dynamic_rank_support_ = dynamic_rank_support; }
   void set_heavy_op(bool heavy_op) { heavy_op_ = heavy_op; }
   void set_cube_op(bool cube_op) { cube_op_ = cube_op; }
@@ -200,6 +196,7 @@ class OpInfo {
   bool dynamic_shape_ = false;
   bool dynamic_compile_static_ = false;
   bool dynamic_format_ = false;
+  bool is_dynamic_format_ = false;
   bool dynamic_shape_support_ = false;
   bool precision_reduce_ = false;
   bool dynamic_rank_support_ = false;

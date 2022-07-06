@@ -29,6 +29,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_broadcast_selecter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_property_checker.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -39,6 +40,8 @@
 #include "utils/trace_base.h"
 
 namespace mindspore::kernel {
+mindspore::HashMap<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> TbeKernelSelect::select_cache_ = {};
+
 void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   auto tbe_selecter = TbeKernelSelect(kernel_node, kernel_info_list);
   tbe_selecter.TbeMetadataInfoEx();
@@ -361,7 +364,7 @@ bool TbeKernelSelect::IsShapeMatchFormat(const ShapeVector &shape, const std::st
   return true;
 }
 
-bool TbeKernelSelect::IsShapeMatchFormatFilterRNN(const std::vector<size_t> &shape, const std::string &format) {
+bool TbeKernelSelect::IsShapeMatchFormatFilterRNN(const ShapeVector &shape, const std::string &format) {
   if (format == kOpFormat_FRACTAL_ZN_RNN || format == kOpFormat_ND_RNN_BIAS) {
     int64_t input_size = 1;
     int64_t hidden_size = 1;
