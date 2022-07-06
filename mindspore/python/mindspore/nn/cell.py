@@ -35,6 +35,7 @@ from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
 from ..common.parameter import Parameter, ParameterTuple
 from ..common.tensor import Tensor
+from ..common import mutable
 from ..ops.operations import Cast
 from ..ops.primitive import Primitive
 from ..ops.operations import _inner_ops as inner
@@ -954,6 +955,15 @@ class Cell(Cell_):
             Object, the result of executing.
         """
         self._auto_parallel_compile_and_run = True
+        if hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden:
+            new_inputs = []
+            for i in inputs:
+                if isinstance(i, tuple) and _check_all_tensor(i):
+                    new_inputs.append(mutable(i))
+                else:
+                    new_inputs.append(i)
+            inputs = new_inputs
+
         self.compile(*inputs)
 
         new_inputs = []
@@ -965,9 +975,6 @@ class Cell(Cell_):
             elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
-                new_inputs.append(i)
-            elif hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden and isinstance(i, tuple) and \
-                    _check_all_tensor(i):
                 new_inputs.append(i)
 
         if self._auto_parallel_mode:

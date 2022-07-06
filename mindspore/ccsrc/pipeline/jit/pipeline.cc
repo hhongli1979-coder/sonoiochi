@@ -144,10 +144,9 @@ bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
   return true;
 }
 
-AbstractBasePtr ArgsToAbstract(const ValuePtr &value, bool enable_tuple_broaden = false, bool set_mutable = false) {
+AbstractBasePtr ArgsToAbstract(const ValuePtr &value, bool set_mutable = false) {
   MS_EXCEPTION_IF_NULL(value);
   bool broaden = value->isa<MetaTensor>() || set_mutable ||
-                 (enable_tuple_broaden && value->isa<ValueTuple>() && CheckAllTensor(value->cast<ValueTuplePtr>())) ||
                  (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
 
   return abstract::FromValue(value, broaden);
@@ -281,7 +280,7 @@ void CheckArgsValid(const py::object &source_obj, const py::tuple &args) {
   }
 }
 
-py::object GraphExecutorPy::GenerateArgumentsKey(const py::tuple &args, bool enable_tuple_broaden) {
+py::object GraphExecutorPy::GenerateArgumentsKey(const py::tuple &args) {
   MS_LOG(DEBUG) << "GenerateArgumentsKey args size:" << args.size();
 
   abstract::AbstractBasePtrList args_abs;
@@ -299,7 +298,7 @@ py::object GraphExecutorPy::GenerateArgumentsKey(const py::tuple &args, bool ena
       SetValueMutable(converted->ToAbstract());
       set_mutable = true;
     }
-    AbstractBasePtr ptr = ArgsToAbstract(converted, enable_tuple_broaden, set_mutable);
+    AbstractBasePtr ptr = ArgsToAbstract(converted, set_mutable);
     args_abs.push_back(ptr);
     (void)cur_convert_input_.emplace(args[i].ptr(), ptr);
   }
@@ -872,7 +871,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
     if (!succ) {
       MS_LOG(EXCEPTION) << "Fail to convert the " << i << "th argument, args[" << i << "]: " << py::str(args[i]);
     }
-    args_abs.push_back(ArgsToAbstract(converted, enable_tuple_broaden_));
+    args_abs.push_back(ArgsToAbstract(converted));
   }
   resource->set_args_abs(args_abs);
   executor_info->arg_list_size = size;

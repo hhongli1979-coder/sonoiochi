@@ -27,6 +27,8 @@ from mindspore import ms_function
 
 def compare(a, b):
     if isinstance(a, (list, tuple)):
+        if not a and b:
+            return False
         for aa, bb in zip(a, b):
             if not compare(aa, bb):
                 return False
@@ -666,4 +668,50 @@ def test_grad_mutable_unused_dict_tensor():
                         [0., 0., 0.]]).astype(np.float32),
               np.array([[0., 0., 0.],
                         [0., 0., 0.]]).astype(np.float32)]
+    assert compare(output, expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_grad_enable_tuple_broaden_cell():
+    """
+    Feature: The enable_tuple_broaden flag of Cell.
+    Description: Get gradient with respect to tuple tensor input.
+    Expectation: Get the correct gradients.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.matmul = P.MatMul()
+            self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
+
+        def construct(self, t):
+            x = t[0]
+            y = t[1]
+            x = x * self.z
+            out = self.matmul(x, y)
+            return out
+
+    class GradNetWrtX(nn.Cell):
+        def __init__(self, net):
+            super(GradNetWrtX, self).__init__()
+            self.enable_tuple_broaden = True
+            self.net = net
+            self.grad_op = GradOperation()
+
+        def construct(self, z):
+            gradient_function = self.grad_op(self.net)
+            return gradient_function(z)
+
+    t = (Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
+         Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mstype.float32))
+    output = GradNetWrtX(Net())(t)
+    assert isinstance(output, tuple)
+    expect = [np.array([[1.4100001, 1.5999999, 6.6],
+                        [1.4100001, 1.5999999, 6.6]]).astype(np.float32),
+              np.array([[1.7, 1.7, 1.7],
+                        [1.9, 1.9, 1.9],
+                        [1.5, 1.5, 1.5]]).astype(np.float32)]
     assert compare(output, expect)
