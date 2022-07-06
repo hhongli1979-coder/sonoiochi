@@ -270,6 +270,7 @@ from .nn_func import (
     cross_entropy,
     grid_sample,
     ctc_greedy_decoder,
+    shuffle_channel
 )
 from .linalg_func import (
     svd,

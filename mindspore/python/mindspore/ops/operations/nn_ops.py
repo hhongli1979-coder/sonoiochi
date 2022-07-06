@@ -10055,3 +10055,43 @@ class SparseApplyAdagradDA(Primitive):
                                         'grad', 'indices', 'lr', 'l1', 'l2', 'global_step'],
                                 outputs=['var'])
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+
+
+class ShuffleChannel(Primitive):
+    r"""
+    Divide the channels in a tensor of shape (N, C , H, W) into g groups and rearrange them as 
+    (N, C/g, g, H*W) ,while keeping the original tensor shape.
+    Args:
+        x (Tensor)
+        group (int) – number of groups to divide channels in.
+    Returns:
+        Tensor
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>>shuffle_channel=ChannelShuffle(2)
+        >>> x = Tensor([1, 4, 2, 2], mindspore.float32)
+        >>> x
+            [[[[1, 2],
+            [3, 4]],
+            [[5, 6],
+            [7, 8]],
+            [[9, 10],
+            [11, 12]],
+            [[13, 14],
+            [15, 16]],]]
+        >>> output = shuffle_channel(x)
+        >>> print(output)
+            [[[[1, 2],
+            [3, 4]],
+            [[9, 10],
+            [11, 12]],
+            [[5, 6],
+            [7, 8]],
+            [[13, 14],
+            [15, 16]],]]
+    """
+    def __init(self):
+        self.add_prim_attr('group', True)

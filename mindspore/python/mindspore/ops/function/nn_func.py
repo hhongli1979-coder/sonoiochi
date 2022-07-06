@@ -1683,6 +1683,45 @@ def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
     return _ctc_greedy_decoder(inputs, sequence_length)
 
 
+def shuffle_channel(x):
+    r"""
+   Divide the channels in a tensor of shape (N, C , H, W) into g groups and rearrange them as 
+   (N, C/g, g, H*W) ,while keeping the original tensor shape.
+    Args:
+        x (Tensor)
+        group (int) – number of groups to divide channels in.
+    Returns:
+        Tensor
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>>shuffle_channel=ChannelShuffle(2)
+        >>> x = Tensor([1, 4, 2, 2], mindspore.float32)
+        >>> x
+            [[[[1, 2],
+            [3, 4]],
+            [[5, 6],
+            [7, 8]],
+            [[9, 10],
+            [11, 12]],
+            [[13, 14],
+            [15, 16]],]]
+        >>> output = shuffle_channel(x)
+        >>> print(output)
+            [[[[1, 2],
+            [3, 4]],
+            [[9, 10],
+            [11, 12]],
+            [[5, 6],
+            [7, 8]],
+            [[13, 14],
+            [15, 16]],]]
+    """
+    _shuffle_channel = _get_cache_prim(NN.ShuffleChannel)
+    return _shuffle_channel(x)
+
 __all__ = [
     'adaptive_avg_pool2d',
     'adaptive_max_pool3d',
@@ -1709,6 +1748,7 @@ __all__ = [
     'grid_sample',
     'smooth_l1_loss',
     'nll_loss',
-    'ctc_greedy_decoder'
+    'ctc_greedy_decoder',
+    'shuffle_channel'
 ]
 __all__.sort()
