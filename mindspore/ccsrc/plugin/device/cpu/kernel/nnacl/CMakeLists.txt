@@ -8,6 +8,7 @@ include_directories(${NNACL_SIMD_DIR}/..)
 file(GLOB SIMD_CONFIG_HEADER
     ${NNACL_DIR}/base/*_simd.h.in
     ${NNACL_DIR}/fp32/*_simd.h.in
+    ${NNACL_DIR}/fp32_grad/*_simd.h.in
 )
 function(generate_simd_header_code)
     foreach(simd_config_file ${SIMD_CONFIG_HEADER})
@@ -72,7 +73,13 @@ if(NOT MSVC)
     if("${X86_64_SIMD}" STREQUAL "avx" OR "${X86_64_SIMD}" STREQUAL "avx512")
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mavx -mavx2 -mfma")
     endif()
+    if(WIN32)
+        if("${X86_64_SIMD}" STREQUAL "avx512")
+            set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mavx512f -fno-asynchronous-unwind-tables")
+        endif()
+    endif()
 endif()
+
 
 ########################### files ###########################
 file(GLOB KERNEL_SRC

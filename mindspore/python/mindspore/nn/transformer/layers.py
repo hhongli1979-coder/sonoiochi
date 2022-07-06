@@ -20,10 +20,11 @@ from functools import wraps, partial
 import inspect
 import math
 import numpy as np
-from mindspore import nn
+from mindspore import nn, context
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer, Tensor
 import mindspore.common.dtype as mstype
+from mindspore.common.seed import _get_graph_seed
 from mindspore.ops import operations as P
 from mindspore._extends import cell_attr_register
 from mindspore.nn.cell import Cell
@@ -31,6 +32,8 @@ from mindspore.nn.layer.activation import get_activation
 from mindspore.ops import functional as F
 from mindspore._checkparam import Validator
 from mindspore.ops.primitive import constexpr
+from mindspore.parallel._utils import _get_parallel_mode, _is_sharding_propagation
+from mindspore.context import ParallelMode
 from .op_parallel_config import default_dpmp_config, OpParallelConfig
 
 __all__ = [
@@ -91,6 +94,7 @@ class _LayerInputCheck:
     """
        A input check class for the inputs of the transformer model.
     """
+
     @staticmethod
     def check_shape_length(input_shape, param_name, func_name, target_len):
         """
@@ -148,7 +152,6 @@ class _LayerInputCheck:
         return True
 
 
-
 @constexpr
 def _check_past_none_input_none(use_past, param_name, func_name, default_value, is_tensor, is_default):
     """ If the past is True, check whether the inputs is None"""
@@ -162,7 +165,6 @@ def _check_past_none_input_none(use_past, param_name, func_name, default_value, 
         if not is_tensor:
             raise TypeError(f"{func_name} {param_name} must be tensor, if use_pat is True")
     return True
-
 
 
 @constexpr
@@ -187,6 +189,65 @@ def _check_input_shape_value(input_shape, dim, param_name, cls_name, target_valu
     _LayerInputCheck.check_shape_value_on_axis(input_shape, dim, param_name, cls_name, target_value)
 
 
+class _Dropout(nn.Cell):
+    r"""
+        A Dropout Implements with P.DropoutGenMask and  P.DropoutDoMask for parallel training.
+    """
+
+    def __init__(self, keep_prob=0.5, dtype=mstype.float32):
+        super(_Dropout, self).__init__()
+        if keep_prob <= 0 or keep_prob > 1:
+            raise ValueError(
+                "dropout probability should be a number in range (0, 1], but got {}".format(
+                    keep_prob))
+        Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
+        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
+        self.keep_prob = keep_prob
+        self.is_ascend = context.get_context('device_target') in ["Ascend"]
+        if self.is_ascend:
+            seed0, seed1 = _get_graph_seed(0, "dropout")
+            self.seed0 = seed0
+            self.seed1 = seed1
+            self.dtype = dtype
+            self.get_shape = P.Shape()
+            self.dropout_gen_mask = P.DropoutGenMask(Seed0=self.seed0, Seed1=self.seed1)
+            self.dropout_do_mask = P.DropoutDoMask()
+            self.cast = P.Cast()
+        else:
+            self.dropout = P.Dropout(keep_prob)
+
+    def construct(self, x):
+        r"""
+           Input: a tensor
+           Returns: a tensor
+        """
+        if not self.training:
+            return x
+
+        if self.keep_prob == 1:
+            return x
+
+        if not self.is_ascend:
+            out, _ = self.dropout(x)
+            return out
+
+        shape = self.get_shape(x)
+        dtype = P.DType()(x)
+        keep_prob = self.cast(self.keep_prob, dtype)
+        output = self.dropout_gen_mask(shape, keep_prob)
+        return self.dropout_do_mask(x, output, keep_prob)
+
+    def extend_repr(self):
+        return 'keep_prob={}'.format(self.keep_prob)
+
+    def shard(self, strategy):
+        if self.is_ascend:
+            self.dropout_gen_mask.shard(strategy)
+            self.dropout_do_mask.shard(strategy)
+        else:
+            self.dropout.shard(strategy)
+
+
 class _LayerNorm(Cell):
     r"""
         A self-defined layer norm operation using reduce sum and reduce mean
@@ -202,16 +263,16 @@ class _LayerNorm(Cell):
             Tensor of shape :math:`(batch, seq_length, hidden_size)`.
     """
 
-    def __init__(self, normalized_shape, eps=1e-5, param_init_type=mstype.float32):
+    def __init__(self, normalized_shape, eps=1e-5, param_init_type=mstype.float32, is_self_defined=True):
         super(_LayerNorm, self).__init__()
         if param_init_type not in [mstype.float32, mstype.float16]:
             raise TypeError("The type of parameter 'param_init_type' should in [float32, float16], "
                             "but got the type : {}.".format(type(param_init_type)))
-        if normalized_shape[0] <= 1024:
+        self.is_self_defined = is_self_defined
+        if not self.is_self_defined:
             self.layer_norm = P.LayerNorm(begin_norm_axis=-1,
                                           begin_params_axis=-1,
                                           epsilon=eps)
-        self.is_self_defined = normalized_shape[0] > 1024
         self.gamma = Parameter(initializer('ones', normalized_shape, param_init_type), name="gamma",
                                parallel_optimizer=False)
         self.beta = Parameter(initializer('zeros', normalized_shape, param_init_type), name="beta",
@@ -302,6 +363,7 @@ class _Linear(Cell):
             used and the first dimension in BatchMatMul indicate expert_num. Default: 1.
         outer_batch (int): The replication number of experts. The replication is effective only when MoE is applied.
             Default: 1.
+        expert_group_size (int): The number of tokens in each data parallel group. Default: None.
         compute_dtype (dtype.Number): The computation type. Default: mstype.float16
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
@@ -345,17 +407,19 @@ class _Linear(Cell):
                  transpose_b=True,
                  expert_num=1,
                  outer_batch=1,
+                 expert_group_size=None,
                  param_init_type=mstype.float32,
                  compute_dtype=mstype.float16):
         super(_Linear, self).__init__()
         self.in_channels = in_channels
         self.out_channels = out_channels
         if isinstance(weight_init, Tensor) and (weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
-                    weight_init.shape[1] != in_channels):
+                                                weight_init.shape[1] != in_channels):
             raise ValueError("The shape of parameter 'weight_init' is error, please check shape of 'weight_init'.")
         weight_shape = [out_channels, in_channels] if transpose_b else [in_channels, out_channels]
         self.expert_num = expert_num
         self.outer_batch = outer_batch
+        self.expert_group_size = expert_group_size
         if self.expert_num > 1:
             self.expert_flag = True
             self.weight = Parameter(initializer(weight_init, [self.expert_num] + weight_shape, param_init_type),
@@ -365,12 +429,21 @@ class _Linear(Cell):
             self.expert_flag = False
             self.weight = Parameter(initializer(weight_init, weight_shape, param_init_type), name="weight")
             self.matmul = P.MatMul(transpose_b=transpose_b)
+        self.use_expert_group_size = _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) \
+                                     and not _is_sharding_propagation() and self.expert_flag is True
+        if self.use_expert_group_size is True and self.expert_group_size is None:
+            raise ValueError("'expert_group_size' should be configured as an integer in MoEConfig.")
         self.bias = None
         self.has_bias = has_bias
         if self.has_bias:
             if isinstance(bias_init, Tensor) and (bias_init.ndim != 1 or bias_init.shape[0] != out_channels):
                 raise ValueError("The shape of parameter 'bias_init' is error, please check shape of 'bias_init'.")
-            self.bias = Parameter(initializer(bias_init, [out_channels], param_init_type), name="bias")
+            if self.expert_flag:
+                self.bias = Parameter(initializer(bias_init,
+                                                  [1, self.expert_num, 1, out_channels], param_init_type), name="bias")
+            else:
+                self.bias = Parameter(initializer(bias_init, [out_channels], param_init_type), name="bias")
+            self.bias.parallel_optimizer = False
             self.bias_add = P.Add()
         self.act_name = activation
         self.activation = get_activation(activation) if isinstance(activation, str) else activation
@@ -382,7 +455,10 @@ class _Linear(Cell):
         out_shape = P.Shape()(x)[:-1] + (self.out_channels,)
         x = P.Reshape()(x, (-1, self.in_channels))
         if self.expert_flag:
-            x = P.Reshape()(x, (self.outer_batch, self.expert_num, -1, self.in_channels))
+            if self.use_expert_group_size is True:
+                x = P.Reshape()(x, (-1, self.expert_num, self.expert_group_size, self.in_channels))
+            else:
+                x = P.Reshape()(x, (self.outer_batch, self.expert_num, -1, self.in_channels))
         ori_dtype = F.dtype(x)
         weight = self.cast(self.weight, self.dtype)
         x = self.cast(x, self.dtype)

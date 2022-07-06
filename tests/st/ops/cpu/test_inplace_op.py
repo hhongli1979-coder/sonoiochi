@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from mindspore import context, Tensor, ops
+from mindspore import dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops.functional import vmap
 import mindspore.nn as nn
@@ -86,6 +87,28 @@ def test_inplace_add(shape, indice_len, dtype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(10, 4, 3, 2), (5, 2, 4, 6)])
+@pytest.mark.parametrize('dtype', [np.float32, np.float16, np.int32])
+def test_inplace_add_same_indice(shape, dtype):
+    """
+    Feature: test InplaceAdd with duplicate indices
+    Description: test InplaceAdd
+    Expectation: result is the same as expected
+    """
+    context.set_context(device_target='CPU')
+
+    indices = (1, 2, 1)
+    x = np.random.random(shape).astype(dtype)
+    v = np.random.random((len(indices),) + shape[1:]).astype(dtype)
+
+    result = ops.inplace_add(Tensor(x), Tensor(v), indices)
+    expected = inplace_op_np('add', x, v, indices)
+    np.allclose(result.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 @pytest.mark.parametrize('shape, indice', [((10, 4, 3, 2), 4), ((5, 2, 4, 6), 3)])
 @pytest.mark.parametrize('dtype', [np.float32, np.float16, np.int32])
 def test_inplace_add_1d(shape, indice, dtype):
@@ -119,6 +142,28 @@ def test_inplace_sub(shape, indice_len, dtype):
     v = np.random.random((indice_len,) + shape[1:]).astype(dtype)
     indices = np.random.choice(list(range(shape[0])), indice_len, replace=False)
     indices = tuple((int(i) for i in indices))
+
+    result = ops.inplace_sub(Tensor(x), Tensor(v), indices)
+    expected = inplace_op_np('sub', x, v, indices)
+    np.allclose(result.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(10, 4, 3, 2), (5, 2, 4, 6)])
+@pytest.mark.parametrize('dtype', [np.float32, np.float16, np.int32])
+def test_inplace_sub_same_indice(shape, dtype):
+    """
+    Feature: test InplaceSub with duplicate indices
+    Description: test InplaceSub
+    Expectation: result is the same as expected
+    """
+    context.set_context(device_target='CPU')
+
+    indices = (1, 2, 1)
+    x = np.random.random(shape).astype(dtype)
+    v = np.random.random((len(indices),) + shape[1:]).astype(dtype)
 
     result = ops.inplace_sub(Tensor(x), Tensor(v), indices)
     expected = inplace_op_np('sub', x, v, indices)
@@ -239,4 +284,41 @@ def test_vmap_inplace_sub(shape, indice_len, dtype):
     expected = np.zeros(shape=shape)
     for i in range(shape[0]):
         expected[i] = inplace_op_np('sub', x[i], v, indices)
+    np.allclose(result.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('op', ['add', 'sub', 'update'])
+def test_inplace_op_dynamic_shape(op):
+    """
+    Feature: test test_inplace_op_dynamic_shape dynamic_shape feature.
+    Description: test padding test_inplace_op_dynamic_shape feature.
+    Expectation: Success.
+    """
+    shape, indice_len = (10, 4, 3, 2), 4
+    dtype = np.float32
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    np.random.seed(0)
+
+    x = np.random.random(shape).astype(dtype)
+    v = np.random.random((indice_len,) + shape[1:]).astype(dtype)
+    indices = np.random.choice(list(range(shape[0])), indice_len, replace=False)
+    indices = tuple((int(i) for i in indices))
+
+    if op == 'add':
+        dynamic_net = InplaceAdd(indices)
+    elif op == 'sub':
+        dynamic_net = InplaceSub(indices)
+    else:
+        dynamic_net = InplaceUpdate(indices)
+
+    place_holder_x = Tensor(shape=[None, 4, 3, 2], dtype=mstype.float32)
+    place_holder_v = Tensor(shape=[None, 4, 3, 2], dtype=mstype.float32)
+    dynamic_net.set_inputs(place_holder_x, place_holder_v)
+
+    result = dynamic_net(Tensor(x), Tensor(v))
+    expected = inplace_op_np(op, x, v, indices)
     np.allclose(result.asnumpy(), expected)

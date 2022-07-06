@@ -658,6 +658,13 @@ TypeId AnfAlgo::GetOutputInferDataType(const TypePtr &type, size_t output_idx) {
     MS_EXCEPTION_IF_NULL(type_ptr);
   }
 
+  if (type_ptr->isa<SparseTensorType>()) {
+    auto tensor_ptr = type_ptr->cast<SparseTensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    type_ptr = (*tensor_ptr)[output_idx];
+    MS_EXCEPTION_IF_NULL(type_ptr);
+  }
+
   if (type_ptr->isa<TensorType>()) {
     auto tensor_ptr = type_ptr->cast<TensorTypePtr>();
     MS_EXCEPTION_IF_NULL(tensor_ptr);
@@ -665,15 +672,6 @@ TypeId AnfAlgo::GetOutputInferDataType(const TypePtr &type, size_t output_idx) {
     MS_EXCEPTION_IF_NULL(elem);
     return elem->type_id();
   }
-
-  if (type_ptr->isa<CSRTensorType>()) {
-    auto tensor_ptr = type_ptr->cast<CSRTensorTypePtr>();
-    MS_EXCEPTION_IF_NULL(tensor_ptr);
-    TypePtr elem = tensor_ptr->element();
-    MS_EXCEPTION_IF_NULL(elem);
-    return elem->type_id();
-  }
-
   return type_ptr->type_id();
 }
 
@@ -1078,14 +1076,17 @@ void FindDelayExecPosition(const std::vector<CNodePtr> &nodes, size_t current_in
   auto &node = nodes[current_index];
   for (size_t j = current_index + 1; j < nodes.size(); ++j) {
     auto &child = nodes[j];
+    auto child_name = AnfAlgo::GetCNodeName(child);
+    if (child_name == kAssignAddOpName || child_name == kAssignSubOpName || child_name == kAssignOpName ||
+        kOptOperatorSet.find(child_name) != kOptOperatorSet.end()) {
+      return;
+    }
+
     auto input_size = child->inputs().size() - 1;
     for (size_t k = 0; k < input_size; ++k) {
-      auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0, true);
+      auto kernel_index = AnfAlgo::GetPrevNodeOutput(child, k, true);
       if (kernel_index.first != node) {
         continue;
-      }
-      if (AnfAlgo::GetCNodeName(child) == kApplyMomentumOpName) {
-        return;
       }
       (void)invalid_position->insert(current_index);
       auto iter = insert_nodes->find(j);
@@ -1111,7 +1112,7 @@ std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, const st
       bool is_seed = true;
       auto input_size = node->inputs().size() - 1;
       for (size_t k = 0; k < input_size; ++k) {
-        auto input = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(node, k), 0, true).first;
+        auto input = AnfAlgo::GetPrevNodeOutput(node, k, true).first;
         if (input != nullptr && input->isa<CNode>()) {
           is_seed = false;
           break;
@@ -1670,9 +1671,15 @@ bool AnfAlgo::CheckAbsSparseTensor(const abstract::AbstractBasePtr &abs) {
 
 TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
   if (CheckAbsType<abstract::AbstractSparseTensorPtr>(node)) {
-    return node->abstract()->cast<abstract::AbstractSparseTensorPtr>()->GetTypeIdAt(idx);
+    auto abs_sparse = node->abstract()->cast<abstract::AbstractSparseTensorPtr>();
+    auto shape_idx = abs_sparse->size() - 1;
+    // idx points to a tensor element
+    if (idx < shape_idx) {
+      return abs_sparse->GetTensorTypeIdAt(idx);
+    }
+    return abs_sparse->GetShapeTypeIdAt(idx - shape_idx);
   }
-  MS_LOG_WARNING << "Expect AbstractCSRTensor or AbstractCOOTensor, but got " << node->abstract()->ToString();
+  MS_LOG(EXCEPTION) << "Expect AbstractCSRTensor or AbstractCOOTensor, but got " << node->abstract()->ToString();
   return kTypeUnknown;
 }
 }  // namespace common

@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -35,6 +35,31 @@ def get_bprop_bias_add(self):
 
     def bprop(x, w, out, dout):
         return dout, bias_grad(dout)
+
+    return bprop
+
+
+@bprop_getters.register(G.BiasAddGrad)
+def get_bprop_bias_add_grad(self):
+    """Grad definition for `BiasAddGrad` operation."""
+
+    def bprop(x, out, dout):
+        get_shape = P.Shape()
+        concat = P.Concat(axis=0)
+        reshape = P.Reshape()
+        tile = P.Tile()
+
+        shape = get_shape(x)
+        bias_shape = get_shape(dout)
+
+        if self.data_format == "NCHW":
+            expand_shape = concat((P.ones_like(shape[:1], bias_shape, P.ones_like(shape[2:]))))
+            tile_mults = concat((shape[:1], [1], shape[2:]))
+        else:
+            expand_shape = concat((P.ones_like(shape[:-1], bias_shape)))
+            tile_mults = concat((shape[:1], [1]))
+        expand_grad = reshape(dout, expand_shape)
+        return tile(expand_grad, tile_mults)
 
     return bprop
 
@@ -326,6 +351,20 @@ def get_bprop_max_pool3d_grad_grad_grad(self):
     def bprop(x, y, grad, out, dout):
         dgrad = max_pool3d_grad(x, y, dout)
         return zeros_like(x), zeros_like(y), dgrad
+
+    return bprop
+
+
+@bprop_getters.register(nps.AdaptiveMaxPool2D)
+def get_bprop_adaptive_max_pool2d_grad(self):
+    """Grad definition for `AdaptiveMaxPool2D` operation."""
+    adaptive_maxpool2d_grad = G.AdaptiveMaxPool2DGrad()
+
+    def bprop(x, out, dout):
+        dy = dout[0]
+        index = out[1]
+        dx = adaptive_maxpool2d_grad(dy, x, index)
+        return (dx,)
 
     return bprop
 
@@ -645,9 +684,15 @@ def get_bprop_softsign(self):
 def get_bprop_tanh(self):
     """Grad definition for `Tanh` operation."""
     tanh_grad = G.TanhGrad()
+    conj = P.Conj()
 
     def bprop(x, out, dout):
-        dx = tanh_grad(out, dout)
+        if x.dtype in (mstype.complex64, mstype.complex128):
+            dout = conj(dout)
+            dx = tanh_grad(out, dout)
+            dx = conj(dx)
+        else:
+            dx = tanh_grad(out, dout)
         return (dx,)
 
     return bprop
@@ -740,6 +785,18 @@ def get_bprop_batch_norm(self):
         dscale = out[1]
         dbias = out[2]
         return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
+
+    return bprop
+
+
+@bprop_getters.register(G.BatchNormGrad)
+def get_bprop_batch_norm_grad(self):
+    """Grad definition for `BatchNorm` operation."""
+    grad_op = G.BatchNormGradGrad(self.is_training, self.epsilon, self.data_format)
+
+    def bprop(dy, x, scale, mean, variance, reserve, out, dout):
+        dx, ddy, dscale = grad_op(x, dy, scale, mean, variance, dout[0], dout[1], dout[2])
+        return ddy, dx, dscale, zeros_like(mean), zeros_like(variance), zeros_like(reserve)
 
     return bprop
 
@@ -891,7 +948,7 @@ def get_bprop_top_kv2(self):
 @bprop_getters.register(P.SmoothL1Loss)
 def get_bprop_smooth_l1_loss(self):
     """Grad definition for `SmoothL1Loss` operation."""
-    grad = G.SmoothL1LossGrad(self.beta)
+    grad = G.SmoothL1LossGrad(self.beta, self.reduction)
 
     def bprop(prediction, target, out, dout):
         dx = grad(prediction, target, dout)
@@ -1200,10 +1257,17 @@ def get_bprop_ce_with_logits_loss(self):
 @bprop_getters.register(P.KLDivLoss)
 def get_bprop_kl_div_loss(self):
     """Grad definition for `KLDivLoss` operation."""
-    grad = G.KLDivLossGrad(self.reduction)
+    if self.reduction == "mean":
+        grad = G.KLDivLossGrad("sum")
+    else:
+        grad = G.KLDivLossGrad(self.reduction)
+    size = P.Size()
+    reduce_type = self.reduction
 
     def bprop(x, y, out, dout):
         dx = grad(dout, x, y)
+        if reduce_type == "mean":
+            return dx / size(x), zeros_like(y)
         return dx, zeros_like(y)
 
     return bprop
@@ -1313,5 +1377,30 @@ def get_bprop_lrn(self):
     def bprop(x, out, dout):
         dx = grad(dout, x, out)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.Conv2DBackpropFilter)
+def get_bprop_conv2d_backprop_filter(self):
+    """Grad definition for `Conv2DBackpropFilter` operation."""
+    input_grad = P.Conv2DBackpropInput(
+        self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    filter_grad = P.Conv2D(
+        self.out_channel, self.kernel_size, pad_mode=self.pad_mode.lower(), pad=self.pad,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
+
+    def bprop(dy, x, filter_size, out, dout):
+        x_shape = get_shape(x)
+        if -1 in x_shape:
+            x_shape = get_dyn_shape(x)
+        dw_dx = input_grad(dy, dout, x_shape)
+        dw_dy = filter_grad(x, dout)
+        return dw_dy, dw_dx, zeros_like(filter_size)
 
     return bprop

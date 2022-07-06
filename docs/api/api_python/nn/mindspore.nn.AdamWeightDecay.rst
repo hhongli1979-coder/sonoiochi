@@ -55,20 +55,20 @@ mindspore.nn.AdamWeightDecay
 
       .. include:: mindspore.nn.optim_group_order.rst
 
-    - **learning_rate** (Union[float, Tensor, Iterable, LearningRateSchedule]): 默认值：1e-3。
+    - **learning_rate** (Union[float, Tensor, Iterable, LearningRateSchedule]) - 默认值：1e-3。
 
       .. include:: mindspore.nn.optim_arg_dynamic_lr.rst
 
-    - **beta1** (float)：`moment1` 的指数衰减率。参数范围（0.0,1.0）。默认值：0.9。
-    - **beta2** (float)：`moment2` 的指数衰减率。参数范围（0.0,1.0）。默认值：0.999。
+    - **beta1** (float) - `moment1` 的指数衰减率。参数范围（0.0,1.0）。默认值：0.9。
+    - **beta2** (float) - `moment2` 的指数衰减率。参数范围（0.0,1.0）。默认值：0.999。
     - **eps** (float) - 将添加到分母中，以提高数值稳定性。必须大于0。默认值：1e-6。
     - **weight_decay** (Union[float, int, Cell]) - 权重衰减（L2 penalty）。默认值：0.0。
-    
+
       .. include:: mindspore.nn.optim_arg_dynamic_wd.rst
 
     **输入：**
 
-    **gradients** (tuple[Tensor]) - `params` 的梯度，shape与 `params` 相同。
+    - **gradients** (tuple[Tensor]) - `params` 的梯度，shape与 `params` 相同。
 
     **输出：**
 
@@ -83,3 +83,5 @@ mindspore.nn.AdamWeightDecay
     - **ValueError** - `eps` 小于等于0。
     - **ValueError** - `beta1` 、 `beta2` 不在（0.0,1.0）范围内。
     - **ValueError** - `weight_decay` 小于0。
+
+        .. include:: mindspore.nn.optim_target_unique_for_sparse.rst

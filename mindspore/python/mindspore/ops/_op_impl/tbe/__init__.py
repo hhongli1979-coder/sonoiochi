@@ -159,6 +159,7 @@ from .scatter_nd_sub_ds import _scatter_nd_sub_ds_tbe
 from .scatter_non_aliasing_add import _scatter_non_aliasing_add_tbe
 from .scatter_non_aliasing_add_ds import _scatter_non_aliasing_add_ds_tbe
 from .reduce_mean import _reduce_mean_tbe
+from .reduce_mean_ds import _reduce_mean_ds_tbe
 from .tile import _tile_tbe
 from .tile_ds import _tile_ds_tbe
 from .atomic_addr_clean import _atomic_addr_clean_tbe
@@ -226,7 +227,9 @@ from .logical_not_ds import _logical_not_ds_tbe
 from .logical_or import _logical_or_tbe
 from .logical_or_ds import _logical_or_ds_tbe
 from .reduce_max import _reduce_max_tbe
+from .reduce_max_ds import _reduce_max_ds_tbe
 from .reduce_min import _reduce_min_tbe
+from .reduce_min_ds import _reduce_min_ds_tbe
 from .reduce_sum import _reduce_sum_tbe
 from .reduce_sum_ds import _reduce_sum_ds_tbe
 from .reduce_std import _reduce_std_tbe
@@ -290,6 +293,7 @@ from .sign_ds import _sign_ds_tbe
 from .greater import _greater_tbe
 from .greater_ds import _greater_ds_tbe
 from .clip_by_norm_no_div_sum import _clip_by_norm_no_div_sum_tbe
+from .clip_by_norm_no_div_sum_ds import _clip_by_norm_no_div_sum_ds_tbe
 from .clip_by_value import _clip_by_value_tbe
 from .clip_by_value_ds import _clip_by_value_ds_tbe
 from .layer_norm_beta_gamma_backprop import _layer_norm_beta_gamma_backprop_tbe
@@ -304,6 +308,7 @@ from .layer_norm_x_backprop_v2 import _layer_norm_x_backprop_v2_tbe
 from .layer_norm_x_backprop_v2_ds import _layer_norm_x_backprop_v2_ds_tbe
 from .kl_div_loss import _kl_div_loss_tbe
 from .kl_div_loss_ds import _kl_div_loss_ds_tbe
+from .kl_div_loss_grad import _kl_div_loss_grad_tbe
 from .l2_loss import _l2_loss_tbe
 from .l2_loss_ds import _l2_loss_ds_tbe
 from .l2_normalize import _l2_normalize_tbe
@@ -375,6 +380,7 @@ from .floor_ds import _floor_ds_tbe
 from .ceil import _ceil_tbe
 from .ceil_ds import _ceil_ds_tbe
 from .log1p import _log1p_tbe
+from .log1p_ds import _log1p_ds_tbe
 from .resize_bilinear import _resize_bilinear_tbe
 from .resize_bilinear_v2 import _resize_bilinear_v2_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
@@ -408,6 +414,7 @@ from .prelu_grad import _prelu_grad_tbe
 from .binary_cross_entropy_ds import _binary_cross_entropy_ds_tbe
 from .binary_cross_entropy import _binary_cross_entropy_tbe
 from .binary_cross_entropy_grad import _binary_cross_entropy_grad_tbe
+from .binary_cross_entropy_grad_ds import _binary_cross_entropy_grad_ds_tbe
 from .bce_with_logits_loss import _bce_with_logits_loss_op_tbe
 from .sin import _sin_tbe
 from .sin_ds import _sin_ds_tbe
@@ -419,6 +426,7 @@ from .cum_sum import _cum_sum_tbe
 from .apply_rms_prop import _apply_rms_prop_tbe
 from .cumprod import _cumprop_tbe
 from .reduce_prod import _reduce_prod_tbe
+from .reduce_prod_ds import _reduce_prod_ds_tbe
 from .reciprocal_grad import _reciprocal_grad_tbe
 from .reciprocal_grad_ds import _reciprocal_grad_ds_tbe
 from .sqrt_grad import _sqrt_grad_tbe
@@ -428,6 +436,7 @@ from .rsqrt_grad_ds import _rsqrt_grad_ds_tbe
 from .scatter_add import _scatter_add_tbe
 from .scatter_add_ds import _scatter_add_ds_tbe
 from .atan2 import _atan2_tbe
+from .atan2_ds import _atan2_ds_tbe
 from .bessel_i0e import _bessel_i0e_tbe
 from .bessel_i0e_ds import _bessel_i0e_ds_tbe
 from .bessel_i1e import _bessel_i1e_tbe
@@ -444,6 +453,7 @@ from .bitwise_xor_ds import _bitwise_xor_ds_tbe
 from .reduce_all import _reduce_all_tbe
 from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
+from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
 from .unsorted_segment_min import _unsorted_segment_min_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe
 from .asin import _asin_tbe
@@ -500,6 +510,7 @@ from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
+from .inplace_update_ds import _inplace_update_v2_ds_tbe
 from .split_v import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
 from .lin_space import _lin_space_tbe
@@ -560,6 +571,7 @@ from .neg_ds import _neg_ds_tbe
 from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
 from .lp_norm import _lp_norm_tbe
+from .lp_norm_ds import _lp_norm_ds_tbe
 from .ctc_loss_v2 import _ctc_loss_v2_tbe
 from .ctc_loss_v2_grad import _ctc_loss_v2_grad_tbe
 from .roll import _roll_tbe
@@ -577,6 +589,7 @@ from .extract_volume_patches import _extract_volume_patches_tbe
 from .round_ds import _round_ds_tbe
 from .is_close import _is_close_tbe
 from .apply_adam_with_amsgrad import _apply_adam_with_amsgrad_tbe
+from .apply_adam_with_amsgrad_ds import _apply_adam_with_amsgrad_ds_tbe
 from .expm1_ds import _expm1_ds_tbe
 from .deformable_offsets import _deformable_offsets_tbe
 from .deformable_offsets_grad import _deformable_offsets_grad_tbe

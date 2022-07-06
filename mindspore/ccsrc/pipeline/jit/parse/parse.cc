@@ -1752,16 +1752,15 @@ FunctionBlockPtr Parser::ParseGlobal(const FunctionBlockPtr &block, const py::ob
 // Process a if statement
 FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast If";
+  MS_EXCEPTION_IF_NULL(block);
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
   condition_node = HandleInterpret(block, condition_node, test_node);
-  MS_EXCEPTION_IF_NULL(block);
   AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
   UpdateInterpretForUserNode(bool_node, condition_node);
   bool_node = HandleInterpret(block, bool_node, test_node);
 
-  FunctionBlockPtr true_block = nullptr;
-  FunctionBlockPtr false_block = nullptr;
+  FunctionBlockPtr true_block = nullptr, false_block = nullptr, after_block = nullptr;
   auto block_fg = block->func_graph();
   MS_EXCEPTION_IF_NULL(block_fg);
   {
@@ -1775,7 +1774,6 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
 
   MakeConditionBlocks(block, true_block, false_block);
 
-  FunctionBlockPtr after_block = nullptr;
   {
     TraceGuard guard(std::make_shared<TraceIfStmtAfterBranch>(block_fg->debug_info()));
     after_block = MakeFunctionBlock(*this);
@@ -1805,6 +1803,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     } else {
       MS_LOG(DEBUG) << "Ignore the true_end block for transform to parallem call, true_block: "
                     << true_block->ToString() << ", true_end: " << true_end->ToString();
+      (void)ignored_if_latter_call_graphs_.insert(after_block);
     }
     if (use_fallback) {
       after_block->UpdateGlobalPyParam(true_end->global_py_params());
@@ -1827,6 +1826,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     } else {
       MS_LOG(DEBUG) << "Ignore the false_end block for transform to parallem call, false_block: "
                     << false_block->ToString() << ", false_end: " << false_end->ToString();
+      (void)ignored_if_latter_call_graphs_.insert(after_block);
     }
     if (use_fallback) {
       after_block->UpdateGlobalPyParam(false_end->global_py_params());
@@ -2890,7 +2890,7 @@ bool ParseFunctionAst::InitParseAstInfo(const std::string &python_mod_get_parse_
 
   // Call python parse, get the parser fn
   module_ = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-  py::object parse_method = python_adapter::GetPyObjAttr(obj_, PYTHON_EXTERN_PARSE_METHOD);
+  py::object parse_method = python_adapter::GetPyObjAttr(obj_, PYTHON_PARSE_METHOD);
 
   // Get the obj type
   auto type = data_converter::GetObjType(obj_);
@@ -2909,7 +2909,7 @@ bool ParseFunctionAst::InitParseAstInfo(const std::string &python_mod_get_parse_
     function_ = obj_;
     obj_ = method_object;
   } else if (type == RESOLVE_TYPE_CLASS_INSTANCE) {
-    // obj is class instance, get the method to parse.
+    // 'obj' is class instance, get the method to parse.
     function_ = python_adapter::CallPyModFn(module_, python_mod_get_parse_method, obj_, parse_method);
     if (py::isinstance<py::none>(function_)) {
       MS_LOG(ERROR) << "Get obj method function failed.";
@@ -2923,7 +2923,7 @@ bool ParseFunctionAst::InitParseAstInfo(const std::string &python_mod_get_parse_
       return false;
     }
   } else {
-    MS_LOG(WARNING) << "Parse obj is invalid, only can parse function and obj, type = " << type;
+    MS_LOG(WARNING) << "Parse obj is invalid, only can parse function and obj, type: " << type;
     return false;
   }
 
@@ -3015,11 +3015,11 @@ bool UpdateFuncGraphFlags(const py::object &obj, const FuncGraphPtr &func_graph)
 
   SetMixedPrecisionFlag(obj, func_graph);
 
-  if (!py::hasattr(obj, PYTHON_EXTERN_MINDSPORE_FLAG)) {
+  if (!py::hasattr(obj, PYTHON_FUNC_GRAPH_FLAGS)) {
     MS_LOG(DEBUG) << "No flags";
     return true;
   }
-  py::dict flags = python_adapter::GetPyObjAttr(obj, PYTHON_EXTERN_MINDSPORE_FLAG);
+  py::dict flags = python_adapter::GetPyObjAttr(obj, PYTHON_FUNC_GRAPH_FLAGS);
   for (auto &item : flags) {
     if (!py::isinstance<py::str>(item.first)) {
       MS_LOG(ERROR) << "Type error in flags dict convert";

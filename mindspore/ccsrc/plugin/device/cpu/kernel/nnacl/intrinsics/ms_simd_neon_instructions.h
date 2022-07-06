@@ -87,6 +87,7 @@ static inline float32x4_t vrecp(float32x4_t v) {
 #define MS_CMPGTQ_F32(src1, src2) vcgtq_f32(src1, src2)
 #define MS_CMPGTQ_EPI32(src1, src2) vcgtq_s32(src1, src2)
 #define MS_CMPLE128_F32(src1, src2) vcleq_f32(src1, src2)
+#define MS_CMPLT128_F32(src1, src2) vcltq_f32(src1, src2)
 #define MS_CMPGT128_F32(src1, src2) vcgtq_f32(src1, src2)
 #define MS_CMPGT128_EPI32(src1, src2) vcgtq_s32(src1, src2)
 // Note: Compared with X86, the vbslq_f32 parameters are the opposite with _mm_blendv_f32
@@ -247,7 +248,7 @@ static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
 
 #define MS_TANH128_F32 MS_TANHX4_F32
 
-static inline MS_FLOAT32X4 MS_ERFX4_F32(MS_FLOAT32X4 src) {
+static inline MS_FLOAT32X4 MS128_ERF_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;
   MS_F32X4_GETI(dst, 0) = erff(MS_F32X4_GETI(src, 0));
   MS_F32X4_GETI(dst, 1) = erff(MS_F32X4_GETI(src, 1));

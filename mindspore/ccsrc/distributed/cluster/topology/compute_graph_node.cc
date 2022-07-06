@@ -28,6 +28,11 @@ namespace mindspore {
 namespace distributed {
 namespace cluster {
 namespace topology {
+constexpr char kStartExchangeMetaPrefix[] = "START_EXCHANGE_META_";
+constexpr char kExchangeMetaDonePrefix[] = "EXCHANGE_META_DONE_";
+constexpr char kMetaFlagValue[] = "1";
+constexpr char kMetaDeleteFlagValue[] = "";
+
 ComputeGraphNode::~ComputeGraphNode() {
   if (!finalized_) {
     (void)Finalize(true);
@@ -50,7 +55,7 @@ bool ComputeGraphNode::Initialize() {
 
   // Register itself to meta server node.
   bool success = ReconnectIfNeeded(std::bind(&ComputeGraphNode::Register, this),
-                                   "Failed to register and try to reconnect to the meta server.");
+                                   "Failed to register and try to reconnect to the meta server.", kExecuteRetryNum);
   if (!success) {
     return false;
   }
@@ -61,7 +66,10 @@ bool ComputeGraphNode::Initialize() {
   return true;
 }
 
-bool ComputeGraphNode::Initialized() { return authenticated_; }
+bool ComputeGraphNode::Initialized() {
+  // The cgn is initialized only when the cluster is ready, or there will be error message unexpected.
+  return authenticated_ && topo_state_ == TopoState::kInitialized;
+}
 
 bool ComputeGraphNode::Finalize(bool force) {
   // Stop the heartbeat thread.
@@ -71,11 +79,19 @@ bool ComputeGraphNode::Finalize(bool force) {
   }
 
   // Exit the compute graph node from the cluster topology.
-  if (!force) {
+  while (!force) {
     bool success = ReconnectIfNeeded(std::bind(&ComputeGraphNode::Unregister, this),
-                                     "Failed to unregister and try to reconnect to the meta server.");
-    if (!success && !force) {
-      return false;
+                                     "Failed to unregister and try to reconnect to the meta server.", kNoRetry);
+    if (!success) {
+      MS_LOG(ERROR) << "Failed to unregister from the meta server node.";
+      if (recovery::IsEnableRecovery()) {
+        continue;
+      } else {
+        break;
+      }
+    } else {
+      MS_LOG(INFO) << "The compute graph node has been unregistered successfully.";
+      break;
     }
   }
 
@@ -99,13 +115,17 @@ bool ComputeGraphNode::Register() {
   MS_EXCEPTION_IF_NULL(hb_client_);
   const auto &server_url = meta_server_addr_.GetUrl();
   if (!hb_client_->IsConnected(server_url)) {
-    RETURN_IF_FALSE_WITH_LOG(hb_client_->Connect(server_url, kNoRetry),
-                             "Failed to connect to the meta server node url: " << server_url);
+    if (!hb_client_->Connect(server_url, kNoRetry)) {
+      MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url;
+      return false;
+    }
   }
 
   if (!tcp_client_->IsConnected(server_url)) {
-    RETURN_IF_FALSE_WITH_LOG(tcp_client_->Connect(server_url, kNoRetry),
-                             "Failed to connect to the meta server node url: " << server_url);
+    if (!tcp_client_->Connect(server_url, kNoRetry)) {
+      MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url;
+      return false;
+    }
   }
 
   RegistrationMessage reg_msg;
@@ -196,19 +216,32 @@ bool ComputeGraphNode::Heartbeat() {
       if (response == nullptr) {
         MS_LOG(ERROR)
           << "Failed to send heartbeat message to meta server node and try to reconnect to the meta server.";
-        while (!Reconnect()) {
+        if (!Reconnect()) {
           if (!recovery::IsEnableRecovery() && topo_state_ != TopoState::kInitializing) {
+            topo_state_ = TopoState::kFailed;
+            if (abnormal_callback_ != nullptr) {
+              (*abnormal_callback_)();
+            }
             MS_LOG(EXCEPTION) << "Failed to connect to the meta server.";
           } else {
             MS_LOG(ERROR) << "Failed to connect to the meta server.";
           }
-          continue;
         }
       } else {
         auto &body = response->body;
         HeartbeatRespMessage resp_msg;
         resp_msg.ParseFromArray(body.c_str(), body.length());
         topo_state_ = static_cast<TopoState>(resp_msg.topo_state());
+        auto nodes_num = resp_msg.nodes_num();
+        auto abnormal_nodes_num = resp_msg.abnormal_nodes_num();
+        if (abnormal_nodes_num > 0 && !recovery::IsEnableRecovery()) {
+          topo_state_ = TopoState::kFailed;
+          if (abnormal_callback_ != nullptr) {
+            (*abnormal_callback_)();
+          }
+          MS_LOG(EXCEPTION) << "The state of the cluster is error, total nodes num: " << nodes_num
+                            << ", abnormal nodes num: " << abnormal_nodes_num;
+        }
       }
 
       sleep(interval);
@@ -221,18 +254,18 @@ bool ComputeGraphNode::Heartbeat() {
   return true;
 }
 
-bool ComputeGraphNode::ReconnectIfNeeded(std::function<bool(void)> func, const std::string &error) {
+bool ComputeGraphNode::ReconnectIfNeeded(std::function<bool(void)> func, const std::string &error, size_t retry) {
   bool success = false;
-  size_t retry = kExecuteRetryNum;
 
-  while (!success && retry-- > 0) {
+  while (!success && retry > 0) {
     success = func();
     if (!success) {
       // Retry to reconnect to the meta server.
-      MS_LOG(ERROR) << error;
+      MS_LOG(WARNING) << error;
       sleep(kExecuteInterval);
       (void)Reconnect();
     }
+    --retry;
   }
   return success;
 }
@@ -315,6 +348,112 @@ std::string ComputeGraphNode::GetMetadata(const std::string &name, uint32_t time
   return "";
 }
 
+bool ComputeGraphNode::DeleteMetadata(const std::string &name, uint32_t timeout) {
+  MetadataMessage metadata;
+  metadata.set_name(name);
+
+  auto message =
+    CreateMessage(meta_server_addr_.GetUrl(), std::to_string(static_cast<int>(MessageName::kDeleteMetadata)),
+                  metadata.SerializeAsString());
+  MS_EXCEPTION_IF_NULL(message);
+
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+  auto retval = tcp_client_->ReceiveSync(std::move(message), timeout);
+  if (retval != rpc::NULL_MSG && (retval->name == std::to_string(static_cast<int>(MessageName::kValidMetadata)))) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+// The transaction of the exchange process is as follows:
+// step 1: RANK[0]       - Start the exchange process (set EXCHANGE_META_${name} flag);
+// step 2: RANK[1-(N-1)] - Start the exchange process (check EXCHANGE_META_${name} flag);
+// step 3: RANK[0-(N-1)] - Do the exchange (exchange the metadata through meta server node);
+// step 4: RANK[0-(N-1)] - Finish the exchange process (set EXCHANGE_META_${name}_DONE_RANK_${RANK_ID});
+// step 5: RANK[0]       - Exit the exchange process (check all the EXCHANGE_META_${name}_DONE_RANK_${RANK_ID} flag &
+//                                                    delete all the EXCHANGE_META_${name}_DONE_RANK_${RANK_ID} flag &
+//                                                    delete all the metadata in results &
+//                                                    delete EXCHANGE_META_${name} flag);
+// step 6: RANK[1-(N-1)] - Exit the exchange process (check EXCHANGE_META_${name} flag deleted);
+bool ComputeGraphNode::ExchangeMetadata(const std::string &biz, const size_t &rank_size,
+                                        const std::vector<std::string> &names_prefix,
+                                        const std::vector<std::string> &values,
+                                        std::map<std::string, std::string> *results, uint32_t timeout) {
+  std::unique_lock<std::shared_mutex> lock(exchange_meta_mutex_);
+  MS_LOG(INFO) << "Start to exchange metadata for the biz: " << biz;
+  if (names_prefix.size() != values.size()) {
+    return false;
+  }
+  if (timeout == 0) {
+    return false;
+  }
+  bool success = false;
+
+  // step 1 set the start flag.
+  std::string meta_name = kStartExchangeMetaPrefix + biz;
+  if (rank_id_ == 0) {
+    EXECUTE_WITH_TIMEOUT(PutMetadata(meta_name, kMetaFlagValue), kExecuteInterval,
+                         "Failed to set the metadata exchange flag " + meta_name + ".", success, timeout);
+  }
+  // step 2 check the start flag.
+  EXECUTE_WITH_EXPECTED(GetMetadata(meta_name), kMetaFlagValue, kExecuteInterval,
+                        "Failed to check the metadata exchange flag " << meta_name << ".", timeout);
+  // step 3 exchange the metadata.
+  for (size_t i = 0; i < names_prefix.size(); ++i) {
+    auto name = names_prefix[i] + std::to_string(rank_id_);
+    auto value = values[i];
+    EXECUTE_WITH_TIMEOUT(PutMetadata(name, value), kExecuteInterval,
+                         "Failed to put metadata name: " + name + ", value: " + value + ".", success, timeout);
+  }
+  for (size_t i = 0; i < rank_size; ++i) {
+    for (size_t j = 0; j < names_prefix.size(); ++j) {
+      auto other_name = names_prefix[j] + std::to_string(i);
+      while (true) {
+        auto other_value = GetMetadata(other_name);
+        if (other_value.length() > 0) {
+          (*results)[other_name] = other_value;
+          break;
+        } else {
+          MS_LOG(WARNING) << "Failed to get metadata " << other_name << " from rank " << i;
+          sleep(kExecuteInterval);
+        }
+      }
+    }
+  }
+  // step 4 set the exchange done flag.
+  auto done = kExchangeMetaDonePrefix + std::to_string(rank_id_);
+  EXECUTE_WITH_TIMEOUT(PutMetadata(done, kMetaFlagValue), kExecuteInterval,
+                       "Failed to set the metadata exchange done flag " + done + ".", success, timeout);
+  // step 5 check all node done and then clear the metadata in meta server and remove the start flag finally.
+  if (rank_id_ == 0) {
+    for (size_t i = 0; i < rank_size; ++i) {
+      auto other_done = kExchangeMetaDonePrefix + std::to_string(i);
+      EXECUTE_WITH_EXPECTED(
+        GetMetadata(other_done), kMetaFlagValue, kExecuteInterval,
+        "Failed to check the metadata exchange done flag " << other_done << " for rank " << i << ".", timeout);
+    }
+    for (size_t i = 0; i < rank_size; ++i) {
+      auto other_done = kExchangeMetaDonePrefix + std::to_string(i);
+      EXECUTE_WITH_TIMEOUT(DeleteMetadata(other_done), kExecuteInterval,
+                           "Failed to delete the metadata exchange done flag " + other_done + ".", success, timeout);
+    }
+    for (auto iter = results->begin(); iter != results->end(); ++iter) {
+      auto delete_name = iter->first;
+      EXECUTE_WITH_TIMEOUT(DeleteMetadata(delete_name), kExecuteInterval,
+                           "Failed to delete the metadata: " + delete_name + ".", success, timeout);
+    }
+    EXECUTE_WITH_TIMEOUT(DeleteMetadata(meta_name), kExecuteInterval,
+                         "Failed to delete the metadata flag: " + meta_name + ".", success, timeout);
+  }
+
+  // step 6 check the exchange finish flag.
+  EXECUTE_WITH_EXPECTED(GetMetadata(meta_name), kMetaDeleteFlagValue, kExecuteInterval,
+                        "Failed to check the metadata exchange flag " << meta_name << ".", timeout);
+  MS_LOG(INFO) << "The metadata exchange for the biz: " << biz << " has been completed";
+  return true;
+}
+
 std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role) {
   auto retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
   if (retval != nullptr) {
@@ -323,6 +462,10 @@ std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role)
   } else {
     return std::vector<std::string>();
   }
+}
+
+void ComputeGraphNode::set_abnormal_callback(std::shared_ptr<std::function<void(void)>> abnormal_callback) {
+  abnormal_callback_ = abnormal_callback;
 }
 
 std::shared_ptr<std::string> ComputeGraphNode::RetrieveMessageFromMSN(const std::string &msg_name,

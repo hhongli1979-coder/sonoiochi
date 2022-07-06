@@ -120,7 +120,7 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
         elif len(arg_value) == 5:
             if not allow_five:
                 _raise_message()
-            ret = arg_value if ret_five else (arg_value[1], arg_value[2], arg_value[3])
+            ret = arg_value if ret_five else (arg_value[2], arg_value[3], arg_value[4])
         else:
             _raise_message()
         return ret
@@ -672,12 +672,13 @@ class Validator:
         all_types = mstype.__dtype__ + ["int", "float", "bool"]
         if isinstance(dtype, str):
             if dtype.lower() not in all_types:
-                raise ValueError(f"For Tensor.astype, the input type must be one of {all_types}, but got '{dtype}'.")
+                raise TypeError(f"For Tensor.astype, the input type must be one of {all_types}, but got '{dtype}'.")
             dtype = mstype.pytype_to_dtype(np.dtype(dtype.lower()))
         elif isinstance(dtype, type):
             dtype = mstype.pytype_to_dtype(dtype)
         elif not dtype in mstype.number_type + (mstype.bool_,):
-            raise ValueError(f"For Tensor.astype, the input type must be one of {all_types}, but got '{dtype}'.")
+            raise TypeError(f"For Tensor.astype, the input type must be one of {mstype.number_type + (mstype.bool_,)},"
+                            f" but got '{dtype}'.")
         return dtype
 
     @staticmethod

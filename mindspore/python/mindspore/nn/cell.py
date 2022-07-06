@@ -34,7 +34,7 @@ from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
 from ..common.parameter import Parameter, ParameterTuple
-from ..common.tensor import Tensor
+from ..common.tensor import Tensor, CSRTensor, COOTensor
 from ..ops.operations import Cast
 from ..ops.primitive import Primitive
 from ..ops.operations import _inner_ops as inner
@@ -47,7 +47,7 @@ class Cell(Cell_):
     base class.
 
     Layers in `mindspore.nn` are also the subclass of Cell, such as :class:`mindspore.nn.Conv2d`,
-    :class:`mindspore.nn.ReLU`, :class:`mindspore.nn.BatchNorm`, etc. Cell will be compiled into a calculation
+    :class:`mindspore.nn.ReLU`, etc. Cell will be compiled into a calculation
     graph in GRAPH_MODE (static graph mode) and used as the basic module of neural networks in
     PYNATIVE_MODE (dynamic graph mode).
 
@@ -83,7 +83,7 @@ class Cell(Cell_):
     """
 
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
-                   '_construct_inputs_num', '_create_time', '_mindspore_flags', '_parallel_inputs_run',
+                   '_construct_inputs_num', '_create_time', '_func_graph_flags', '_parallel_inputs_run',
                    '_parameter_layout_dict', '_params_list', '_tensor_list', '_phase', '_auto_parallel_mode',
                    '_forward_pre_hook', '_forward_hook', '_enable_forward_pre_hook', '_enable_forward_hook',
                    '_bprop_debug', '_enable_backward_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
@@ -141,6 +141,7 @@ class Cell(Cell_):
         self._user_parameters = []
         self._dynamic_shape_inputs = None
         self.saved_dynamic_shape = None
+        self._jit_config_dict = dict()
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -905,7 +906,6 @@ class Cell(Cell_):
         if context._get_mode() == context.PYNATIVE_MODE:
             _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
 
-
     def get_inputs(self):
         """
         Returns the dynamic_inputs of a cell object in one network.
@@ -926,18 +926,19 @@ class Cell(Cell_):
             inputs (tuple): Inputs of the Cell object.
         """
         if self._dynamic_shape_inputs is None or self._dynamic_shape_inputs[0] is None:
-            _cell_graph_executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
+            _cell_graph_executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode,
+                                         jit_config_dict=self._jit_config_dict)
         else:
             self._check_compile_dynamic_shape(*inputs)
             if self.saved_dynamic_shape:
                 for i in range(len(self.saved_dynamic_shape)):
-                    if self.saved_dynamic_shape[i].shape != self._dynamic_shape_inputs[i].shape \
-                            and self.saved_dynamic_shape[i].shape != self._dynamic_shape_inputs[i].shape:
-                        break
-                return
+                    if self.saved_dynamic_shape[i].shape != self._dynamic_shape_inputs[i].shape:
+                        return
+
             self.saved_dynamic_shape = self._dynamic_shape_inputs
             _cell_graph_executor.compile(self, *self._dynamic_shape_inputs, phase=self.phase,
-                                         auto_parallel_mode=self._auto_parallel_mode)
+                                         auto_parallel_mode=self._auto_parallel_mode,
+                                         jit_config_dict=self._jit_config_dict)
             logger.debug("Compiled Graph with dynamic shape")
 
     def compile_and_run(self, *inputs):
@@ -960,6 +961,8 @@ class Cell(Cell_):
             if isinstance(i, Tensor):
                 if i.has_init:
                     i.init_data()
+                new_inputs.append(i)
+            elif isinstance(i, (CSRTensor, COOTensor)):
                 new_inputs.append(i)
             elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
                 new_inputs.append(i)
@@ -1472,9 +1475,9 @@ class Cell(Cell_):
             flags (dict): Network configuration information, currently it is used for the binding of network and
                 dataset. Users can also customize network attributes by this parameter. Default: None.
         """
-        if not hasattr(self, "_mindspore_flags"):
-            self._mindspore_flags = {}
-        self._mindspore_flags.update({**flags})
+        if not hasattr(self, "_func_graph_flags"):
+            self._func_graph_flags = {}
+        self._func_graph_flags.update({**flags})
         self.__dict__.update({**flags})
         self._add_mixed_precision_flag(**flags)
         return self
@@ -1501,9 +1504,9 @@ class Cell(Cell_):
         """
         Get the self_defined attributes of the cell, which can be added by `add_flags` method.
         """
-        if not hasattr(self, "_mindspore_flags"):
-            self._mindspore_flags = {}
-        return self._mindspore_flags
+        if not hasattr(self, "_func_graph_flags"):
+            self._func_graph_flags = {}
+        return self._func_graph_flags
 
     def _set_mixed_precision_type_recursive(self, mixed_type):
         """Set mixed precision type to each cell"""
@@ -1634,6 +1637,13 @@ class Cell(Cell_):
         self._auto_parallel_mode = True
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
+
+    def set_jit_config(self, jit_config):
+        """Set jit config for cell."""
+        if self._jit_config_dict:
+            logger.warning("For Cell, jit config can only be set once, ignore this setting.")
+        else:
+            self._jit_config_dict = jit_config.jit_config_dict
 
     def flatten_weights(self, fusion_size=0):
         """
@@ -2255,6 +2265,32 @@ class GraphCell(Cell):
         self.phase = "graph_load_from_mindir"
         self._add_attr("graph_load_from_mindir", self.graph)
         return self.compile_and_run(*inputs)
+
+
+class JitConfig:
+    """
+    Jit config for compile.
+
+    Note:
+        This is an experimental function that is subject to change or deletion.
+
+    jit_level (str): Option for argument `level` for Optimization of lift graph.
+        Supports ["O0", "O1", "O2"]. Default: "O1".
+        - "O0": Basic optimization.
+        - "O1": Manual optimization.
+        - "O2": Manual optimization and graph computation fusion.
+    task_sink (bool): Determines whether to pass the data through dataset channel. Default: True.
+    """
+    def __init__(self, jit_level="O1", task_sink=True, **kwargs):
+        if jit_level not in ["O0", "O1", "O2"]:
+            raise ValueError("For 'jit_level' must be one of ['O0', 'O1', 'O2'].")
+        if not isinstance(task_sink, bool):
+            raise TypeError("For 'task_sink' must be bool.")
+        self.jit_config_dict = dict()
+        self.jit_config_dict["jit_level"] = jit_level
+        self.jit_config_dict["task_sink"] = str(int(task_sink))
+        for key, value in kwargs.items():
+            self.jit_config_dict[key] = value
 
 
 def _check_param_list_tuple(value):

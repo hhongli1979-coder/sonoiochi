@@ -46,6 +46,7 @@
 #include "utils/file_utils.h"
 #include "utils/trace_base.h"
 #include "include/common/utils/parallel_context.h"
+#include "kernel/oplib/oplib.h"
 #ifdef WITH_BACKEND
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "ps/constants.h"
@@ -1487,11 +1488,6 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     return;
   }
-  if (!common::AnfAlgo::HasNodeAttr(kAttrForwardOpOutputId, graph->get_return())) {
-    MS_LOG(INFO) << "Graph " << graph->ToString() << " has no forward op output id attr, skip.";
-    return;
-  }
-
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &kernel : graph->execution_order()) {
     const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -1949,8 +1945,8 @@ void SessionBasic::UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kern
   }
 }
 
-std::vector<tensor::TensorPtr> SessionBasic::GetInputNeedLockTensors(const GraphId &graph_id,
-                                                                     const std::vector<tensor::TensorPtr> &inputs) {
+std::vector<tensor::TensorPtr> SessionBasic::GetInputNeedLockTensors(
+  const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs) const {
   auto graph = GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(graph);
   if (!graph->has_optimizer()) {
@@ -3009,6 +3005,9 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) {
     }
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
+      if (graph->is_dynamic_shape()) {
+        MS_LOG(EXCEPTION) << "Dump is not supported for dynamic shape!";
+      }
       std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
       std::string target_dir = root_dir + "/graphs";
       std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);

@@ -45,10 +45,14 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :template: classtemplate.rst
 
     mindspore.ops.adaptive_avg_pool2d
+    mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
+    mindspore.ops.deformable_conv2d
+    mindspore.ops.interpolate
+    mindspore.ops.max_pool3d
+    mindspore.ops.kl_div
     mindspore.ops.pad
     mindspore.ops.pdist
-    mindspore.ops.deformable_conv2d
 
 激活函数
 ^^^^^^^^^^
@@ -63,8 +67,8 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.hardshrink
     mindspore.ops.hardswish
     mindspore.ops.log_softmax
-    mindspore.ops.padding
     mindspore.ops.soft_shrink
+    mindspore.ops.softsign
     mindspore.ops.tanh
 
 损失函数
@@ -77,6 +81,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
 
     mindspore.ops.cross_entropy
     mindspore.ops.nll_loss
+    mindspore.ops.smooth_l1_loss
 
 数学运算算子
 ----------------
@@ -119,6 +124,8 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.cos
     mindspore.ops.cosh
     mindspore.ops.div
+    mindspore.ops.dropout2d
+    mindspore.ops.dropout3d
     mindspore.ops.erf
     mindspore.ops.erfc
     mindspore.ops.exp
@@ -136,6 +143,8 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
+    mindspore.ops.log_matrix_determinant
+    mindspore.ops.matrix_determinant
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
@@ -145,6 +154,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.xlogy
 
 .. list-table::
    :widths: 50 50
@@ -222,6 +232,8 @@ Reduction算子
     :template: classtemplate.rst
 
     mindspore.ops.argmin
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -233,6 +245,7 @@ Reduction算子
     mindspore.ops.less
     mindspore.ops.maximum
     mindspore.ops.minimum
+    mindspore.ops.ne
     mindspore.ops.same_type_shape
 
 .. list-table::
@@ -302,6 +315,9 @@ Tensor创建
     mindspore.ops.gamma
     mindspore.ops.multinomial
     mindspore.ops.poisson
+    mindspore.ops.random_categorical
+    mindspore.ops.standard_laplace
+    mindspore.ops.uniform
 
 Array操作
 ^^^^^^^^^^^^^^^^
@@ -317,6 +333,7 @@ Array操作
     mindspore.ops.col2im
     mindspore.ops.concat
     mindspore.ops.diag
+    mindspore.ops.dyn_shape
     mindspore.ops.expand_dims
     mindspore.ops.flatten
     mindspore.ops.gather
@@ -328,7 +345,9 @@ Array操作
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
+    mindspore.ops.matrix_diag_part
     mindspore.ops.meshgrid
+    mindspore.ops.affine_grid
     mindspore.ops.nonzero
     mindspore.ops.one_hot
     mindspore.ops.padding
@@ -339,13 +358,16 @@ Array操作
     mindspore.ops.select
     mindspore.ops.shape
     mindspore.ops.size
+    mindspore.ops.slice
     mindspore.ops.space_to_batch_nd
     mindspore.ops.split
     mindspore.ops.tensor_scatter_add
-    mindspore.ops.tensor_scatter_min
     mindspore.ops.tensor_scatter_div
+    mindspore.ops.tensor_scatter_max
+    mindspore.ops.tensor_scatter_min
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
+    mindspore.ops.tensor_scatter_elements
     mindspore.ops.tile
     mindspore.ops.transpose
     mindspore.ops.unsorted_segment_min
@@ -418,11 +440,14 @@ Parameter操作算子
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_add
     mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
     mindspore.ops.scatter_nd_add
+    mindspore.ops.scatter_nd_div
     mindspore.ops.scatter_nd_max
+    mindspore.ops.scatter_nd_min
     mindspore.ops.scatter_nd_mul
     mindspore.ops.scatter_nd_sub
     mindspore.ops.scatter_update
@@ -533,7 +558,6 @@ Parameter操作算子
     mindspore.ops.clip_by_value
     mindspore.ops.core
     mindspore.ops.count_nonzero
-    mindspore.ops.cummin
     mindspore.ops.derivative
     mindspore.ops.dot
     mindspore.ops.grad

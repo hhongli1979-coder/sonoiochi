@@ -34,12 +34,13 @@
 #include "utils/trace_base.h"
 #include "debug/data_dump/e2e_dump.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "utils/anf_utils.h"
 
 namespace mindspore {
 
 using TypeInfoToProtoTypeMap = std::vector<std::pair<uint32_t, debugger::DataType>>;
 
-void SetOutputType(const TypePtr &node, const BaseShapePtr &shape, debugger::TypeProto *type_proto);
+void SetOutputType(const TypePtr &type, const BaseShapePtr &shape, debugger::TypeProto *type_proto);
 
 void CheckIfValidType(const TypePtr &type, debugger::TypeProto *const type_proto) {
   if (!(type->isa<Number>() || type->isa<TensorType>() || type->isa<Tuple>() || type->isa<TypeType>() ||
@@ -300,15 +301,19 @@ std::string DebuggerProtoExporter::GetOpNodeInputId(const FuncGraphPtr &, const 
     return std::to_string(iter->second);
   }
 
+  if (AnfUtils::IsCustomActorNode(node)) {
+    return AnfUtils::GetCustomActorName(node);
+  }
+
   if (node->isa<Parameter>()) {
     return node->ToString();
   }
 
   if (node->isa<ValueNode>()) {
-    auto iter = const_map_ptr->find(node);
+    const auto iter = const_map_ptr->find(node);
     if (iter == const_map_ptr->end()) {
       // Start index number from 1
-      auto const_idx = const_map_ptr->size() + 1;
+      const auto const_idx = const_map_ptr->size() + 1;
       (*const_map_ptr)[node] = const_idx;
     }
     return GetConstNodeId((*const_map_ptr)[node]);
@@ -591,7 +596,8 @@ void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &s
 void DumpConstantInfo(const KernelGraphPtr &graph, const std::string &target_dir) {
   // Dump constant to npy file
   MS_LOG(INFO) << "Start e2e dump Const values";
-  E2eDump::DumpConstantData(graph.get(), target_dir);
+  auto debugger = Debugger::GetInstance();
+  E2eDump::DumpConstantData(graph.get(), target_dir, debugger.get());
 }
 #else
 void DumpIRProtoWithSrcInfo(const FuncGraphPtr &, const std::string &, const std::string &, LocDebugDumpMode) {

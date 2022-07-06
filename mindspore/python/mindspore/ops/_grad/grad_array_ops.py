@@ -722,6 +722,21 @@ def get_bprop_strided_slice(self):
     return bprop
 
 
+@bprop_getters.register(G.StridedSliceGrad)
+def get_bprop_strided_slice_grad(self):
+    """Generate bprop for StridedSliceGrad"""
+    strided_slice = P.StridedSlice(begin_mask=self.begin_mask,
+                                   end_mask=self.end_mask,
+                                   ellipsis_mask=self.ellipsis_mask,
+                                   new_axis_mask=self.new_axis_mask,
+                                   shrink_axis_mask=self.shrink_axis_mask)
+    def bprop(dy, shapex, begin, end, strides, out, dout):
+        return strided_slice(dout, begin, end, strides), zeros_like(shapex), zeros_like(begin), zeros_like(end), \
+            zeros_like(strides)
+
+    return bprop
+
+
 @bprop_getters.register(P.Eye)
 def get_bprop_eye(self):
     """Generate bprop for Eye"""
@@ -767,11 +782,15 @@ def get_bprop_zeroslike(self):
 def get_bprop_resize_nearest_neighbor(self):
     """Generate bprop for ResizeNearestNeighbor"""
     op = G.ResizeNearestNeighborGrad(self.align_corners)
+    tensor_shape = P.TensorShape()
 
     def bprop(inputs, out, dout):
-        shp = shape_op(inputs)
+        if -1 in shape_op(inputs):
+            shp = tensor_shape(inputs)
+        else:
+            shp = shape_op(inputs)
         # 2 and 3 represent the height and width
-        shp = (shp[2], shp[3])
+        shp = shp[2:]
         return (op(dout, shp),)
 
     return bprop
@@ -784,6 +803,8 @@ def get_bprop_gather_nd(self):
 
     def bprop(x, indices, out, dout):
         shp = shape_op(x)
+        if is_shape_unknown(shp):
+            shp = dyn_shape_op(x)
         return op(indices, dout, shp), zeros_like(indices)
 
     return bprop

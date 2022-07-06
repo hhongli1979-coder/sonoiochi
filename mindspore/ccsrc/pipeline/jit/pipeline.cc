@@ -45,6 +45,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "runtime/device/context_extends.h"
+#include "utils/ms_context.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
@@ -101,6 +102,7 @@ namespace mindspore {
 namespace pipeline {
 using Tensor = mindspore::tensor::Tensor;
 using MetaTensor = mindspore::tensor::MetaTensor;
+using MetaSparseTensor = mindspore::tensor::MetaSparseTensor;
 using CSRTensor = mindspore::tensor::CSRTensor;
 using COOTensor = mindspore::tensor::COOTensor;
 using TensorOrderMap = std::map<std::string, std::shared_ptr<Tensor>>;
@@ -145,7 +147,7 @@ bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
 
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value, bool enable_tuple_broaden = false, bool set_mutable = false) {
   MS_EXCEPTION_IF_NULL(value);
-  bool broaden = value->isa<MetaTensor>() || set_mutable ||
+  bool broaden = value->isa<MetaTensor>() || set_mutable || value->isa<MetaSparseTensor>() ||
                  (enable_tuple_broaden && value->isa<ValueTuple>() && CheckAllTensor(value->cast<ValueTuplePtr>())) ||
                  (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
 
@@ -252,12 +254,20 @@ void SetValueMutable(const abstract::AbstractBasePtr &abs) {
 
 void CheckArgsValid(const py::object &source_obj, const py::tuple &args) {
   std::string obj_desc;
-  if (py::isinstance<Cell>(source_obj)) {
+  if (py::hasattr(source_obj, parse::PYTHON_PARSE_METHOD)) {
     auto cell_class_name = source_obj.attr("__class__").attr("__name__");
-    obj_desc = "'" + py::cast<std::string>(cell_class_name) + ".construct'";
+    auto ms_function_name = source_obj.attr(parse::PYTHON_PARSE_METHOD);
+    obj_desc = "'" + py::cast<std::string>(cell_class_name) + "." + py::cast<std::string>(ms_function_name) + "'";
   } else {
-    auto ms_function_name = source_obj.attr("__name__");
-    obj_desc = "'" + py::cast<std::string>(ms_function_name) + "'";
+    if (py::hasattr(source_obj, "__name__")) {
+      auto ms_function_name = source_obj.attr("__name__");
+      obj_desc = "'" + py::cast<std::string>(ms_function_name) + "'";
+    } else if (py::isinstance<Cell>(source_obj)) {
+      auto cell_class_name = source_obj.attr("__class__").attr("__name__");
+      obj_desc = "'" + py::cast<std::string>(cell_class_name) + ".construct'";
+    } else {
+      MS_EXCEPTION(TypeError) << "The source object is invalid: " << py::str(source_obj);
+    }
   }
   for (size_t i = 0; i < args.size(); i++) {
     if (!CheckArgValid(args[i])) {
@@ -770,7 +780,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
       return ServerPipeline(resource);
     }
     if (ps::PSContext::instance()->is_server()) {
-      resource->SetResult(kBackend, compile::CreateBackend());
+      resource->SetBackendAsync([]() { return compile::CreateBackend(); });
       return PServerPipeline(resource);
     }
     if (ps::PSContext::instance()->is_scheduler()) {
@@ -836,13 +846,15 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(actions, phase));
 
   if (pip->NeedCreateBackend()) {
-    // Create backend.
-    auto backend_ptr = compile::CreateBackend();
+    // Create backend asynchronously.
+    resource->SetBackendAsync([]() {
+      auto backend = compile::CreateBackend();
 #ifdef ENABLE_DEBUGGER
-    // Connect session to debugger
-    backend_ptr->SetDebugger();
+      // Connect session to debugger.
+      backend->SetDebugger();
 #endif
-    resource->SetResult(kBackend, backend_ptr);
+      return backend;
+    });
   }
 
   // Get the parameters items and add the value to args_abs.
@@ -1657,10 +1669,8 @@ void ClearResAtexit() {
 
   RecordExitStatus();
 #ifdef WITH_BACKEND
-  if (distributed::cluster::ClusterContext::instance()->initialized()) {
-    runtime::EmbeddingCacheScheduler::GetInstance().Finalize();
-    (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
-  } else if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
+  if (!distributed::cluster::ClusterContext::instance()->initialized() && ps::PSContext::instance()->is_ps_mode() &&
+      ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
@@ -1672,7 +1682,6 @@ void ClearResAtexit() {
       ps::Worker::GetInstance().Finalize();
     }
   }
-
 #endif
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
@@ -1804,5 +1813,14 @@ py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_
 }
 
 bool PyIsCipherFile(const std::string &file_path) { return mindspore::IsCipherFile(file_path); }
+
+void FinalizeCluster() {
+#ifdef WITH_BACKEND
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    runtime::EmbeddingCacheScheduler::GetInstance().Finalize();
+    (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
+  }
+#endif
+}
 }  // namespace pipeline
 }  // namespace mindspore

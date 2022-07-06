@@ -28,6 +28,8 @@ from mindspore.ops.functional import vmap
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
+div = P.Div()
+
 func_map = {
     "update": ops.ScatterNdUpdate,
     "add": ops.ScatterNdAdd,
@@ -43,7 +45,7 @@ np_func_map = {
     "add": lambda a, b: a + b,
     "sub": lambda a, b: a - b,
     "mul": lambda a, b: a * b,
-    "div": lambda a, b: a / b,
+    "div": lambda a, b: div(Tensor(np.array(a)), Tensor(np.array(b))).asnumpy(),
     "max": np.maximum,
     "min": np.minimum,
 }
@@ -259,7 +261,7 @@ def test_scatter_nd_dy_shape(func_name):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('func', ['add', 'sub', 'div', 'min'])
+@pytest.mark.parametrize('func', ['add', 'sub', 'div', 'min', 'max', 'mul'])
 def test_scatter_func_indices_vmap(func):
     """
     Feature: test ScatterNd* vmap.
@@ -286,7 +288,7 @@ def test_scatter_func_indices_vmap(func):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('func', ['add', 'sub', 'div', 'min'])
+@pytest.mark.parametrize('func', ['add', 'sub', 'div', 'min', 'max', 'mul'])
 def test_scatter_func_update_vmap(func):
     """
     Feature: test ScatterNd* vmap.

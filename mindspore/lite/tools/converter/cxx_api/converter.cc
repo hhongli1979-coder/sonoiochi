@@ -17,9 +17,14 @@
 #include "include/api/data_type.h"
 #include "tools/converter/cxx_api/converter_para.h"
 #include "tools/converter/converter_context.h"
+#include "tools/converter/converter.h"
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
+namespace {
+constexpr size_t kMaxSectionNum = 100;
+constexpr size_t kMaxConfigNumPerSection = 1000;
+}  // namespace
 namespace lite {
 int RunConverter(const std::shared_ptr<ConverterPara> &data_);
 }
@@ -48,6 +53,29 @@ std::string Converter::GetConfigFile() const {
   } else {
     return "";
   }
+}
+
+void Converter::SetConfigInfo(const std::string &section, const std::map<std::string, std::string> &config) {
+  if (data_ != nullptr) {
+    if (data_->config_param.size() > kMaxSectionNum) {
+      MS_LOG(ERROR) << "Section num " << data_->config_param.size() << "exceeds max num " << kMaxSectionNum;
+      return;
+    }
+    if (data_->config_param.find(section) != data_->config_param.end()) {
+      MS_LOG(WARNING) << "Section " << section << "already exists, "
+                      << "value will be overwrite.";
+    }
+    if (config.size() > kMaxConfigNumPerSection) {
+      MS_LOG(ERROR) << "Config num " << config.size() << " exceeds max num " << kMaxConfigNumPerSection << " in "
+                    << section;
+      return;
+    }
+    data_->config_param[section] = config;
+  }
+}
+
+std::map<std::string, std::map<std::string, std::string>> Converter::GetConfigInfo() const {
+  return data_->config_param;
 }
 
 void Converter::SetWeightFp16(bool weight_fp16) {
@@ -237,7 +265,7 @@ bool Converter::GetNoFusion() {
 
 Status Converter::Convert() {
   if (data_ != nullptr) {
-    auto ret = lite::RunConverter(data_);
+    auto ret = lite::RunConverter(data_, nullptr, nullptr, false);
     data_->decrypt_key.clear();  // clear key
     data_->encrypt_key.clear();  // clear key
     if (ret != kSuccess) {
@@ -247,5 +275,20 @@ Status Converter::Convert() {
   } else {
     return kLiteError;
   }
+}
+
+void *Converter::Convert(size_t *data_size) {
+  void *model_data = nullptr;
+  if (data_ != nullptr) {
+    auto ret = lite::RunConverter(data_, &model_data, data_size, true);
+    data_->decrypt_key.clear();  // clear key
+    data_->encrypt_key.clear();  // clear key
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "Convert model failed, ret=" << ret;
+    }
+  } else {
+    MS_LOG(ERROR) << "Convert model failed, data is null.";
+  }
+  return model_data;
 }
 }  // namespace mindspore

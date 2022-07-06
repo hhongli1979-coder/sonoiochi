@@ -380,6 +380,18 @@ class Dataset:
             _OP_PROCESS.update(generator_process)
         return op_name
 
+    def close_pool(self):
+        """
+        Close multiprocessing pool in dataset. If you are familiar with multiprocessing library, you can regard this
+        as a destructor for a processingPool object.
+
+        Note:
+            This interface will be deleted or invisible in the future. Please don't use it.
+            When you find that there are residual processes that do not exit correctly, you can use `kill -9 PROCESS_ID`
+            to end it, or through www.gitee.com/mindspore/mindspore send us an issue.
+        """
+        logger.warning("This interface will be deleted or invisible in the future. Please don't use it.")
+
     def create_ir_tree(self):
         """
         Internal method to build an IR tree.
@@ -550,8 +562,9 @@ class Dataset:
                 be dropped and not propagated to the child node.
             num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel
                 (default=None).
-            per_batch_map (callable, optional): Per batch map callable (default=None). A callable which takes
-                (list[numpy.ndarray], list[numpy.ndarray], ..., BatchInfo) as input parameters. Each
+            per_batch_map (Callable[[List[numpy.ndarray], ..., List[numpy.ndarray], BatchInfo], (List[numpy.ndarray],\
+                ..., List[numpy.ndarray])], optional): Per batch map callable (default=None). A callable
+                which takes (list[numpy.ndarray], list[numpy.ndarray], ..., BatchInfo) as input parameters. Each
                 list[numpy.ndarray] represents a batch of numpy.ndarray on a given column. The number of lists should
                 match with the number of entries in input_columns. The last parameter of the callable should always be
                 a BatchInfo object. Per_batch_map should return (list[numpy.ndarray], list[numpy.ndarray], ...). The
@@ -695,12 +708,12 @@ class Dataset:
         """
         Map `func` to each row in dataset and flatten the result.
 
-        The specified `func` is a function that must take one 'Ndarray' as input
-        and return a 'Dataset'.
+        The specified `func` is a function that must take one `numpy.ndarray` as input
+        and return a `Dataset`.
 
         Args:
-            func (function): A function that must take one 'Ndarray' as an argument and
-                return a 'Dataset'.
+            func (function): A function that must take one `numpy.ndarray` as an argument and
+                return a `Dataset`.
 
         Returns:
             Dataset, dataset applied by the function.
@@ -1244,8 +1257,8 @@ class Dataset:
         Apply a function in this dataset.
 
         Args:
-            apply_func (function): A function that must take one 'Dataset' as an argument and
-                                   return a preprocessed 'Dataset'.
+            apply_func (function): A function that must take one `Dataset` as an argument and
+                                   return a preprocessed `Dataset`.
 
         Returns:
             Dataset, dataset applied by the function.
@@ -1291,7 +1304,7 @@ class Dataset:
         Returns:
             Dataset, dataset for transferring.
         """
-        return self.to_device(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
+        return TransferDataset(self, send_epoch_end, create_data_info_queue)
 
     @check_device_send
     def to_device(self, send_epoch_end=True, create_data_info_queue=False):
@@ -1304,6 +1317,8 @@ class Dataset:
                 types and shapes of data or not(default=False).
 
         Note:
+            This interface will be deleted or invisible in the future.
+            Please use `device_que` to enable dataset sink mode.
             If device is Ascend, features of data will be transferred one by one. The limitation
             of data transmission per second is 256M.
 
@@ -1313,22 +1328,25 @@ class Dataset:
         Raises:
             RuntimeError: If distribution file path is given but failed to read.
         """
+        logger.warning("This interface will be deleted or invisible in the future. "
+                       "Please use 'device_que' to enable dataset sink mode.")
+
         return TransferDataset(self, send_epoch_end, create_data_info_queue)
 
     @check_save
     def save(self, file_name, num_files=1, file_type='mindrecord'):
         """
         Save the dynamic data processed by the dataset pipeline in common dataset format.
-        Supported dataset formats: 'mindrecord' only
+        Supported dataset formats: `mindrecord` only. And you can use `MindDataset` API to read the saved file(s).
 
-        Implicit type casting exists when saving data as 'mindrecord'. The transform table shows how to do type casting.
+        Implicit type casting exists when saving data as `mindrecord`. The transform table shows how to do type casting.
 
-        .. list-table:: Implicit Type Casting when Saving as 'mindrecord'
+        .. list-table:: Implicit Type Casting when Saving as `mindrecord`
            :widths: 25 25 50
            :header-rows: 1
 
-           * - Type in 'dataset'
-             - Type in 'mindrecord'
+           * - Type in `dataset`
+             - Type in `mindrecord`
              - Details
            * - bool
              - None
@@ -1400,7 +1418,7 @@ class Dataset:
     @check_tuple_iterator
     def create_tuple_iterator(self, columns=None, num_epochs=-1, output_numpy=False, do_copy=True):
         """
-        Create an iterator over the dataset. The datatype retrieved back will be a list of ndarrays.
+        Create an iterator over the dataset. The datatype retrieved back will be a list of `numpy.ndarray`.
 
         To specify which columns to list and the order needed, use columns_list. If columns_list
         is not provided, the order of the columns will remain unchanged.
@@ -1431,7 +1449,7 @@ class Dataset:
             output_numpy = False
 
         if Dataset._noop_mode():
-            return DummyIterator(self, 'tuple')
+            return DummyIterator(self, 'tuple', output_numpy)
         return TupleIterator(self, columns, num_epochs, output_numpy, do_copy)
 
     @check_dict_iterator
@@ -1463,7 +1481,7 @@ class Dataset:
             output_numpy = False
 
         if Dataset._noop_mode():
-            return DummyIterator(self, 'dict')
+            return DummyIterator(self, 'dict', output_numpy)
         return DictIterator(self, num_epochs, output_numpy)
 
     def __iter__(self):
@@ -1473,7 +1491,8 @@ class Dataset:
     @property
     def input_indexs(self):
         """
-        Get Input Index Information
+        Get the column index, which represents the corresponding relationship between the data column order
+        and the network when using the sink mode.
 
         Returns:
             int, tuple of the input index information.
@@ -2695,12 +2714,8 @@ class ShuffleDataset(UnionBaseDataset):
 
 # Pyfunc collection for multiprocess pyfunc
 # This global variable will only be used within subprocesses
-_GLOBAL_PYFUNC_LIST = []
-_ARGS_QUEUE = []
-_RET_QUEUE = []
 _OP_NAME = dict()
 _OP_PROCESS = dict()
-_LOCK = threading.Lock()
 
 
 # PythonCallable wrapper for multiprocess pyfunc
@@ -2714,17 +2729,28 @@ class _PythonCallable:
         self.py_callable = py_callable
         # Process pool created for current iterator.
         self.pool = pool
-        # Python callable index for subprocess _GLOBAL_PYFUNC_LIST
+        # Python callable index
         self.idx = idx
 
     def __call__(self, *args):
+        result = None
         if self.pool.is_running() and check_iterator_cleanup() is False:
             try:
-                return self.pool.execute(self.idx, *args)
+                result = self.pool.execute(self.idx, *args)
             except multiprocessing.TimeoutError:
-                return self.py_callable(*args)
-        # Invoke original Python callable in master process in case the pool is gone.
-        return self.py_callable(*args)
+                pass
+        if result is None:
+            # Invoke original Python callable in master process in case the pool is gone.
+            result = self.py_callable(*args)
+        if isinstance(result, tuple):
+            result_tmp = []
+            for r in result:
+                r = np.array(r) if not isinstance(r, np.ndarray) else r
+                result_tmp.append(r)
+            result = tuple(result_tmp)
+        else:
+            result = np.array(result) if not isinstance(result, np.ndarray) else result
+        return result
 
     def to_json(self):
         return self.py_callable.to_json()
@@ -2902,7 +2928,10 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         self.threads_to_workers = {}
 
     def __del__(self):
-        self.terminate()
+        try:
+            self.terminate()
+        except TypeError:
+            pass
 
     # This wait function is for cleaning zombie subprocesses
     @staticmethod
@@ -2961,7 +2990,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
             try:
                 if p.exitcode is None:
                     p.terminate()
-            except ValueError:
+            except Exception:  # pylint: disable=W0703
                 # process has been closed already
                 continue
         for p in processes:
@@ -3857,9 +3886,9 @@ class Schema:
         Args:
             columns (Union[dict, list[dict], tuple[dict]]): Dataset attribute information, decoded from schema file.
 
-                - list[dict], 'name' and 'type' must be in keys, 'shape' optional.
+                - list[dict], `name` and `type` must be in keys, `shape` optional.
 
-                - dict, columns.keys() as name, columns.values() is dict, and 'type' inside, 'shape' optional.
+                - dict, columns.keys() as name, columns.values() is dict, and `type` inside, `shape` optional.
 
         Raises:
             RuntimeError: If failed to parse columns.

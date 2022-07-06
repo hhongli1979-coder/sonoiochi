@@ -262,6 +262,11 @@ class Cutout(py_transforms.PyTensorOperation):
                 'img dimension should be 3. Got {}.'.format(np_img.ndim))
 
         _, image_h, image_w = np_img.shape
+        if self.length > image_h or self.length > image_w:
+            raise ValueError(
+                f"Patch length is too large, got patch length: {self.length} and image height: {image_h}, image "
+                f"width: {image_w}")
+
         scale = (self.length * self.length) / (image_h * image_w)
         bounded = False
 
@@ -1565,13 +1570,14 @@ class RandomRotation(py_transforms.PyTensorOperation):
         degrees (Union[float, Sequence[float, float]]): Range of rotation degree to select from.
             If int is provided, the rotation degree will be randomly selected from (-`degrees`, `degrees`).
             If Sequence[float, float] is provided, it should be arranged in order of (min, max).
-        resample (Inter, optional): Method of interpolation. It can be Inter.NEAREST, Inter.ANTIALIAS,
+        resample (Inter, optional): Method of interpolation. It can be Inter.NEAREST,
             Inter.BILINEAR or Inter.BICUBIC. If the input PIL Image is in mode of "1" or "P",
             Inter.NEAREST will be used directly. Default: Inter.NEAREST.
 
             - Inter.NEAREST, nearest-neighbor interpolation.
-            - Inter.ANTIALIAS, antialias interpolation.
+
             - Inter.BILINEAR, bilinear interpolation.
+
             - Inter.BICUBIC, bicubic interpolation.
 
         expand (bool, optional): If True, it will expand the image to make it large enough to hold the entire

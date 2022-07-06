@@ -71,11 +71,16 @@ bool MetaServerNode::Finalize(bool force) {
   if (finalized_) {
     return true;
   }
-  if (topo_state_ != TopoState::kFinished && !force) {
+  if (topo_state_ != TopoState::kFinished && !force &&
+      (recovery::IsEnableRecovery() || (abnormal_node_num_ == 0 && !recovery::IsEnableRecovery()))) {
     MS_LOG(WARNING) << "The meta server node can not be finalized because there are still " << nodes_.size()
                     << " alive nodes.";
     return false;
   } else {
+    if (abnormal_node_num_ > 0) {
+      MS_LOG(ERROR) << "There are " << abnormal_node_num_ << " abnormal compute graph nodes.";
+    }
+
     // Release the TCP server.
     if (tcp_server_ != nullptr) {
       tcp_server_->Finalize();
@@ -113,6 +118,8 @@ bool MetaServerNode::InitTCPServer() {
     std::bind(&MetaServerNode::ProcessWriteMetadata, this, std::placeholders::_1);
   system_msg_handlers_[MessageName::kReadMetadata] =
     std::bind(&MetaServerNode::ProcessReadMetadata, this, std::placeholders::_1);
+  system_msg_handlers_[MessageName::kDeleteMetadata] =
+    std::bind(&MetaServerNode::ProcessDeleteMetadata, this, std::placeholders::_1);
   system_msg_handlers_[MessageName::kGetHostNames] =
     std::bind(&MetaServerNode::ProcessGetHostNames, this, std::placeholders::_1);
   return true;
@@ -242,10 +249,13 @@ MessageBase *const MetaServerNode::ProcessHeartbeat(MessageBase *const message) 
   if (nodes_.find(node_id) != nodes_.end()) {
     auto &node = nodes_[node_id];
     time(&(node->last_update));
+    node->state = NodeState::kRegistered;
 
     HeartbeatRespMessage resp_msg;
     resp_msg.set_success(static_cast<bool>(MessageName::kSuccess));
     resp_msg.set_topo_state(static_cast<uint32_t>(topo_state_));
+    resp_msg.set_nodes_num(total_node_num_);
+    resp_msg.set_abnormal_nodes_num(abnormal_node_num_);
     auto content = resp_msg.SerializeAsString();
     auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess, content);
     MS_EXCEPTION_IF_NULL(response);
@@ -284,6 +294,26 @@ MessageBase *const MetaServerNode::ProcessReadMetadata(MessageBase *const messag
     result = MessageName::kValidMetadata;
     std::string meta_value = metadata_[meta_msg.name()];
     meta_msg.set_value(meta_value);
+  }
+  response = CreateMessage(meta_server_addr_.GetUrl(), result, meta_msg.SerializeAsString());
+  MS_EXCEPTION_IF_NULL(response);
+  return response.release();
+}
+
+MessageBase *const MetaServerNode::ProcessDeleteMetadata(MessageBase *const message) {
+  const std::string &body = message->Body();
+  MetadataMessage meta_msg;
+  meta_msg.ParseFromArray(body.c_str(), body.length());
+
+  std::shared_lock<std::shared_mutex> lock(meta_mutex_);
+  MessageName result;
+  std::unique_ptr<MessageBase> response;
+
+  if (metadata_.find(meta_msg.name()) == metadata_.end()) {
+    result = MessageName::kInvalidMetadata;
+  } else {
+    result = MessageName::kValidMetadata;
+    metadata_.erase(meta_msg.name());
   }
   response = CreateMessage(meta_server_addr_.GetUrl(), result, meta_msg.SerializeAsString());
   MS_EXCEPTION_IF_NULL(response);
@@ -363,30 +393,34 @@ void MetaServerNode::UpdateTopoState() {
         if (nodes_.size() == 0) {
           topo_state_ = TopoState::kFinished;
         }
+      }
 
-        // Update the state of compute graph nodes.
-        for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
-          auto node_id = iter->first;
-          auto node_info = iter->second;
-          MS_EXCEPTION_IF_NULL(node_info);
-          time_t now = time(&now);
-          auto elapsed = difftime(now, node_info->last_update);
-          if (elapsed > node_timeout_) {
-            if (recovery::IsEnableRecovery()) {
-              MS_LOG(ERROR) << "The node: " << node_id << " is timed out.";
-              node_info->state = NodeState::kTimeout;
-            } else {
-              MS_LOG(EXCEPTION) << "The node: " << node_id << " is timed out.";
-            }
-          }
+      // Update the state of compute graph nodes.
+      size_t abnormal_node_num = 0;
+      for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
+        auto node_id = iter->first;
+        auto node_info = iter->second;
+        MS_EXCEPTION_IF_NULL(node_info);
+        time_t now = time(&now);
+        auto elapsed = difftime(now, node_info->last_update);
+        if (elapsed > node_timeout_) {
+          node_info->state = NodeState::kTimeout;
+          ++abnormal_node_num;
+          MS_LOG(ERROR) << "The node: " << node_id << " is timed out.";
         }
       }
+      abnormal_node_num_ = abnormal_node_num;
+      if (abnormal_node_num_ > 0 && !recovery::IsEnableRecovery()) {
+        MS_LOG(EXCEPTION) << "The total number of timed out node is " << abnormal_node_num_;
+      }
+
       nodes_mutex_.unlock();
 
       static const size_t interval = 3;
       sleep(interval);
     }
   } catch (const std::exception &e) {
+    nodes_mutex_.unlock();
     MsException::Instance().SetException();
   }
 }

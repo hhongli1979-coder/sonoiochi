@@ -483,6 +483,7 @@ class Optimizer(Cell):
             validator.check_non_negative_float(learning_rate, "learning rate", self.cls_name)
             return learning_rate
         if isinstance(learning_rate, Tensor) and learning_rate.ndim == 0:
+            learning_rate = Tensor(learning_rate.asnumpy(), dtype=mstype.float32)
             return learning_rate
 
         self.dynamic_lr = True
@@ -497,6 +498,7 @@ class Optimizer(Cell):
                                "please make sure that the number "
                                "of elements in the tensor is greater than 1, "
                                "but got {}.".format(learning_rate.size))
+            learning_rate = Tensor(learning_rate.asnumpy(), dtype=mstype.float32)
             return learning_rate
         if isinstance(learning_rate, LearningRateSchedule):
             return learning_rate
@@ -689,11 +691,11 @@ class Optimizer(Cell):
             if self.is_group_lr:
                 lr = ()
                 for learning_rate in self.learning_rate:
-                    current_dynamic_lr = learning_rate(self.global_step)
+                    current_dynamic_lr = learning_rate(self.global_step).reshape(())
                     lr += (current_dynamic_lr,)
             else:
-                lr = self.learning_rate(self.global_step)
-        if self.is_dynamic_lr_or_weight_decay():
+                lr = self.learning_rate(self.global_step).reshape(())
+        if self._is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         return lr
 
@@ -752,7 +754,7 @@ class Optimizer(Cell):
 
         return lr if isinstance(param, list) else lr[0]
 
-    def is_dynamic_lr_or_weight_decay(self):
+    def _is_dynamic_lr_or_weight_decay(self):
         """
         Determine whether the learning rate or weight decay is dynamic.
 
@@ -962,5 +964,4 @@ class _WrappedWeightDecay(Cell):
         self.loss_scale = Tensor(loss_scale, mstype.float32)
 
     def construct(self, global_step):
-        global_step = P.Reshape()(global_step, (()))
         return self.weight_decay(global_step) * self.loss_scale

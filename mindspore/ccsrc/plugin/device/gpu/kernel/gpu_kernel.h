@@ -251,6 +251,7 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
     }
     return GetValue<T>(attr);
   }
+
   template <typename T>
   inline T GetAttrWithDefault(const CNodePtr &kernel_node, const std::string &key, const T &value) const {
     const PrimitivePtr &prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
@@ -597,7 +598,7 @@ inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, c
 }
 
 inline size_t GetTensorSize(std::vector<size_t> shape) {
-  return std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>());
+  return std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
 }
 }  // namespace kernel
 }  // namespace mindspore

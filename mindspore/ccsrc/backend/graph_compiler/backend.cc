@@ -166,6 +166,13 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs,
     MS_EXCEPTION_IF_NULL(csr_values);
     inputs->push_back(csr_values);
     MS_LOG(INFO) << "For CSRTensor, push index: " << index;
+  } else if (utils::isa<tensor::COOTensorPtr>(arg)) {
+    auto coo = utils::cast<tensor::COOTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(coo);
+    auto coo_values = coo->GetTensorAt(index);
+    MS_EXCEPTION_IF_NULL(coo_values);
+    inputs->push_back(coo_values);
+    MS_LOG(INFO) << "For COOTensor, push index: " << index;
   } else if (utils::isa<ValuePtr>(arg)) {
     auto value = utils::cast<ValuePtr>(arg);
     MS_EXCEPTION_IF_NULL(value);
@@ -240,6 +247,12 @@ void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
       } else {
         FlattenValue(value, flatted_value);
       }
+    }
+  } else if (utils::isa<tensor::COOTensorPtr>(arg)) {
+    auto coo_tensor = utils::cast<tensor::COOTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(coo_tensor);
+    for (size_t i = 0; i < coo_tensor->GetTensorLength(); ++i) {
+      (void)flatted_value->emplace_back(coo_tensor->GetTensorAt(i));
     }
   } else if (utils::isa<tensor::CSRTensorPtr>(arg)) {
     auto csr_tensor = utils::cast<tensor::CSRTensorPtr>(arg);
@@ -984,7 +997,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
         MS_LOG(INFO) << "Replace parameter format";
         // The input tensors of heterogeneous graphs or control flow graphs are null.
         // Need to get tensor after ParseControlNodes.
-        pynative::GraphAdapter::ReplaceBpropGraphParameter(graph, inputs.at(i));
+        pynative::GraphAdapter::ReplaceGraphParameterProperties(graph, inputs.at(i), device_contexts[i]);
       }
       graph_compiler_->CompileGraphImpl(graph, device_contexts[i]);
       pynative::GraphAdapter::RemoveUnusedValueNodes(graph);
@@ -1319,7 +1332,10 @@ void MindRTBackend::SyncStream() {
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
-  (void)device_context->device_res_manager_->SyncStream();
+  auto ret = device_context->device_res_manager_->SyncStream();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Sync Stream failed";
+  }
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
