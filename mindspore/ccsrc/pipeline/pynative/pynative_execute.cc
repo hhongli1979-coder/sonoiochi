@@ -1954,43 +1954,62 @@ void ForwardExecutor::SetImplicitCast(const OpExecInfoPtr &op_exec_info) {
   }
 }
 
+AnfNodePtr GradExecutor::GetWeight(const py::object &obj) const {
+  MS_LOG(DEBUG) << "Input object is a parameter(weight).";
+  // get the parameter name from parameter object
+  auto name_attr = python_adapter::GetPyObjAttr(obj, "name");
+  if (py::isinstance<py::none>(name_attr)) {
+    MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
+  }
+  const auto &param_name = py::cast<std::string>(name_attr);
+  // Get graph info of df_builder.
+  auto df_builder = top_cell()->df_builder();
+  MS_EXCEPTION_IF_NULL(df_builder);
+  auto graph_info = top_cell()->graph_info_map().at(df_builder);
+  MS_EXCEPTION_IF_NULL(graph_info);
+  // Checkout exception case: parameter is the input args of top cell and is also the weight.
+  const auto &top_cell_self_info = top_cell()->cell_self_info();
+  MS_EXCEPTION_IF_NULL(top_cell_self_info);
+  const auto &top_args_id = top_cell_self_info->args_id;
+  const auto &obj_id = GetId(obj);
+  bool existed = std::any_of(top_args_id.begin(), top_args_id.end(),
+                             [&obj_id](const std::string &args_id) { return obj_id == args_id; });
+  if (existed) {
+    MS_LOG(EXCEPTION) << "The parameter weight: " << param_name
+                      << " is also the input args of top cell. Not supported!";
+  }
+  // Get parameter node from graph info.
+  if (graph_info->params.find(obj_id) == graph_info->params.end()) {
+    auto value = py::cast<tensor::TensorPtr>(obj);
+    MS_EXCEPTION_IF_NULL(value);
+    auto free_param = df_builder->add_parameter();
+    free_param->set_name(param_name);
+    free_param->debug_info()->set_name(param_name);
+    free_param->set_default_param(value);
+    MS_LOG(DEBUG) << "Top graph set free parameter " << obj_id;
+    SetParamNodeMapInGraphInfoMap(df_builder, obj_id, free_param);
+    SetParamNodeMapInGraphInfoMap(curr_g(), obj_id, free_param);
+    SetNodeMapInGraphInfoMap(df_builder, obj_id, free_param);
+    SetNodeMapInGraphInfoMap(curr_g(), obj_id, free_param);
+    return free_param;
+  }
+  auto node = graph_info->params.at(obj_id);
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(DEBUG) << "Get input param node " << node->ToString() << ", obj id " << obj_id;
+  return node;
+}
+
 AnfNodePtr GradExecutor::GetInput(const py::object &obj, bool op_mask) const {
   AnfNodePtr node = nullptr;
-  const auto &obj_id = GetId(obj);
-
+  // Input object comes from weight.
   if (op_mask) {
-    MS_LOG(DEBUG) << "Cell parameters(weights)";
-    // get the parameter name from parameter object
-    auto name_attr = python_adapter::GetPyObjAttr(obj, "name");
-    if (py::isinstance<py::none>(name_attr)) {
-      MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
-    }
-    const auto &param_name = py::cast<std::string>(name_attr);
-    auto df_builder = top_cell()->df_builder();
-    MS_EXCEPTION_IF_NULL(df_builder);
-    auto graph_info = top_cell()->graph_info_map().at(df_builder);
-    MS_EXCEPTION_IF_NULL(graph_info);
-    if (graph_info->params.find(obj_id) == graph_info->params.end()) {
-      auto free_param = df_builder->add_parameter();
-      free_param->set_name(param_name);
-      free_param->debug_info()->set_name(param_name);
-      auto value = py::cast<tensor::TensorPtr>(obj);
-      free_param->set_default_param(value);
-      MS_LOG(DEBUG) << "Top graph set free parameter " << obj_id;
-      SetParamNodeMapInGraphInfoMap(df_builder, obj_id, free_param);
-      SetParamNodeMapInGraphInfoMap(curr_g(), obj_id, free_param);
-      SetNodeMapInGraphInfoMap(df_builder, obj_id, free_param);
-      SetNodeMapInGraphInfoMap(curr_g(), obj_id, free_param);
-      return free_param;
-    }
-    node = graph_info->params.at(obj_id);
-    MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "Get input param node " << node->ToString() << ", obj id " << obj_id;
+    node = GetWeight(obj);
     return node;
   }
-
+  // Input object comes from data, or previous op.
   auto curr_graph_info = top_cell()->graph_info_map().at(curr_g());
   MS_EXCEPTION_IF_NULL(curr_graph_info);
+  const auto &obj_id = GetId(obj);
   if (curr_graph_info->node_map.find(obj_id) != curr_graph_info->node_map.end()) {
     // op(x, y)
     // out = op(op1(x, y))
@@ -2967,6 +2986,7 @@ void GradExecutor::HandleInputArgsForTopCell(const py::args &args, bool is_bprop
   }
   // Convert input args to parameters for top cell graph in construct.
   std::vector<ValuePtr> input_param_values;
+  mindspore::HashSet<std::string> input_tensors_id;
   const auto &only_tensors = FilterTensorArgs(args);
   for (size_t i = 0; i < only_tensors.size(); ++i) {
     auto new_param = curr_g()->add_parameter();
@@ -2974,6 +2994,11 @@ void GradExecutor::HandleInputArgsForTopCell(const py::args &args, bool is_bprop
     const auto &param_i_value = PyObjToValue(param_i);
     input_param_values.emplace_back(param_i_value);
     const auto &param_i_id = GetId(param_i);
+    if (input_tensors_id.find(param_i_id) != input_tensors_id.end()) {
+      MS_LOG(WARNING) << "The input index: " << i << " tensor obj is repeated with previous input args. "
+                      << "Gradients will converge on repeated tensor object.";
+    }
+    input_tensors_id.emplace(param_i_id);
     abstract::AbstractBasePtr param_i_abs = nullptr;
     auto item = forward()->dynamic_shape_info_ptr()->obj_id_with_dynamic_output_abs.find(param_i_id);
     if (item != forward()->dynamic_shape_info_ptr()->obj_id_with_dynamic_output_abs.end()) {

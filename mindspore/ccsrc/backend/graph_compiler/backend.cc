@@ -890,12 +890,16 @@ void TensorValueToVector(const ValuePtr &value, VectorRef *outputs) {
         VectorRef tuple;
         TensorValueToVector(element, &tuple);
         outputs->emplace_back(tuple);
+      } else if (element->isa<None>()) {
+        outputs->emplace_back(kNone);
       }
     }
   } else if (value->isa<tensor::Tensor>()) {
     auto tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     outputs->emplace_back(tensor);
+  } else if (value->isa<None>()) {
+    outputs->emplace_back(kNone);
   }
 }
 
@@ -910,7 +914,7 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
     MS_EXCEPTION_IF_NULL(value);
     if (value->isa<ValueTuple>()) {
       outputs->emplace_back(output_tmp);
-    } else if (value->isa<tensor::Tensor>()) {
+    } else if (value->isa<tensor::Tensor>() || value->isa<None>()) {
       *outputs = output_tmp;
     } else {
       MS_LOG(INFO) << "Graph output is empty!";
