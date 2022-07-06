@@ -66,8 +66,8 @@ nvinfer1::IPluginV2DynamicExt *CastPlugin::clone() const noexcept {
   return plugin;
 }
 
-nvinfer1::DataType CastPlugin::getOutputDataType(int index, const nvinfer1::DataType *inputTypes, int nbInputs) const
-  noexcept {
+nvinfer1::DataType CastPlugin::getOutputDataType(int index, const nvinfer1::DataType *inputTypes,
+                                                 int nbInputs) const noexcept {
   return dest_datatype_;
 }
 
