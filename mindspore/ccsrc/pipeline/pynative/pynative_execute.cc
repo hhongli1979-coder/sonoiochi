@@ -3881,7 +3881,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // Get cell id and input args info
   const auto &cell_id = GetCellId(cell, args);
   grad_operation_ = std::to_string(static_cast<int>(grad->get_all_)) +
-                    std::to_string(static_cast<int>(grad->get_by_list_)) + grad->grad_position_;
+                    std::to_string(static_cast<int>(grad->get_by_list_)) + grad->grad_position_ + grad->weights_id_;
 
   std::string input_args_id;
   for (size_t i = 0; i < args.size(); ++i) {
@@ -4350,6 +4350,22 @@ void PynativeExecutor::set_grad_position(const prim::GradOperationPtr &grad, con
   grad->set_grad_position(std::string(py::str(grad_position)));
 }
 
+void PynativeExecutor::set_weights_id(const prim::GradOperationPtr &grad, const py::object &weights) {
+  if (!py::hasattr(weights, "__parameter_tuple__")) {
+    MS_LOG(DEBUG) << "No parameter tuple get";
+  }
+
+  const auto &tuple = weights.cast<py::tuple>();
+  MS_LOG(DEBUG) << "Get weights tuple size " << tuple.size();
+  std::string weights_id;
+  for (size_t it = 0; it < tuple.size(); ++it) {
+    auto param = tuple[it];
+    auto param_id = GetId(param);
+    weights_id += param_id;
+    grad->set_weights_id(weights_id);
+  }
+}
+
 py::object PynativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell,
                                              const py::args &args) {
   return grad_executor()->CheckAlreadyRun(grad, cell, args);
@@ -4506,6 +4522,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("grad_flag", &PynativeExecutor::grad_flag, "pynative grad flag")
                            .def("set_hook_changed", &PynativeExecutor::SetHookChanged, "set pynative hook changed")
                            .def("set_grad_position", &PynativeExecutor::set_grad_position, "set pynative grad position")
+                           .def("set_weights_id", &PynativeExecutor::set_weights_id, "set pynative grad weights id")
                            .def("set_grad_flag", &PynativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
                                 "Executor set grad flag.")
                            .def("set_dynamic_input", &PynativeExecutor::SetDynamicInput, "set dynamic input")
