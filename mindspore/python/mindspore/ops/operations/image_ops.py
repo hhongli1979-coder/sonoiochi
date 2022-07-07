@@ -450,7 +450,7 @@ class HSVToRGB(Primitive):
         ValueError: If the last dimension of `x` is not equal to 3.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``GPU``
 
     Examples:
         >>> image = np.array([0.5, 0.5, 0.5]).astype(np.float32).reshape([1, 1, 1, 3])
