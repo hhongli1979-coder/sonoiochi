@@ -54,7 +54,6 @@ class SingleOpInferSession : public InferSession {
   void CopyOutputs(std::vector<tensor::TensorPtr> *outputs);
 
  private:
-  // session::SessionPtr session_basic_;
   KernelGraphUtilsPtr kernel_graph_utils_;
   KernelGraphPtr kernel_graph_;
   std::vector<tensor::TensorPtr> inputs_;

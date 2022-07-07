@@ -29,7 +29,11 @@ namespace mindspore {
 using GraphId = uint32_t;
 // using DeviceType = mindspore::device::DeviceType;
 using KernelGraph = mindspore::session::KernelGraph;
+<<<<<<< HEAD
 class KernelGraphUtils : public std::enable_shared_from_this<KernelGraphUtils> {
+=======
+class KernelGraphUtils : public std::enable_shared_from_this<KernelGraphUtils> {
+>>>>>>> lll: decouple the session basic for construct kernel graph
  public:
   KernelGraphUtils() = default;
   virtual ~KernelGraphUtils() = default;
