@@ -94,6 +94,83 @@ def get_broadcast_binary_op_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@constexpr
+def _get_broadcast_shape_and_additional_axis(x_shape, y_shape):
+    x_shape_len = len(x_shape)
+    y_shape_len = len(y_shape)
+
+    if x_shape_len > y_shape_len:
+        return (x_shape, None)
+
+    if not x_shape_len:
+        return (1,) * y_len, tuple(i for i in range(y_shape_len)))
+
+    broadcast_shape = ()
+    additional_axis = ()
+    x_index = x_shape_len - 1
+    for i in range(y_shape_len - 1, 0, -1):
+        if x_index == 0:
+           broadcast_shape = (1,) + broadcast_shape
+           additional_axis = (i,) + additional_axis
+        if x_shape[x_index] == y_shape[i]:
+           broadcast_shape = (y_shape[i],) + broadcast_shape
+           x_index -= 1
+        else:
+           broadcast_shape = (1,) + broadcast_shape
+           additional_axis = (i,) + additional_axis
+
+     finnal_shape = (x_shape[0],) + broadcast_shape
+     return finnal_shape, additional_axis
+
+
+def __handle_broadcasting_and_get_additional_axis(x, x_shape, y_shape):
+    broadcast_shape, additional_axis = \
+        _get_broadcast_shape_and_additional_axis(x_shape, y_shape)
+    return F.reshape(x, broadcast_shape), additional_axis
+
+
+@vmap_rules_getters.register(P.MinimumGrad)
+def get_broadcast_binary_op_grad_vmap_rule(prim, axis_size):
+    def vmap_rule(x_bdim, y_bdim, prevgrad_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, y_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+        pg, pg_dim = prevgrad_bdim
+
+        x_shape = F.shape(x)
+        y_shape = F.shape(y)
+        pg_shape = F.shape(pg)
+
+        if x_dim == y_dim == pg_dim and
+            x_shape == y_shape == pg_shape:
+            dx, dy = prim(x, y, pg)
+            return (dx, x_dim), (dy, y_dim)
+
+        # pg_shape must be either equal to x_shape or y_shape.
+        # if x or y or pg is a scalar, it can be broadcast to any shape, not need to process
+        if F.rank(x):
+            # if not a scalar
+            x = _bdim_at_front(x, x_dim, axis_size)
+        if F.rank(y):
+            y = _bdim_at_front(y, y_dim, axis_size)
+        if F.rank(pg):
+            pg = _bdim_at_front(pg, pg_dim, axis_size)
+
+        # the kernel will do the broadcast, no need to do it here.
+        x, x_additional_axis = __handle_broadcasting_and_get_additional_axis(x, x_shape, y_shape)
+        y, y_additional_axis = __handle_broadcasting_and_get_additional_axis(y, y_shape, x_shape)
+
+        dx, dy = prim(x, y, pg)
+
+        dx = P.ReduceSum(dx, x_axis_to_reduce)
+        dx = P.ReduceSum(dy, y_axis_to_reduce)
+
+        return (dx, 0), (dy, 0)
+
+
 @vmap_rules_getters.register(P.Cdist)
 def get_cdist_vmap_rule(prim, axis_size):
     """VmapRule for `cdist` operation."""
@@ -753,3 +830,6 @@ get_unop_vmap_rule = vmap_rules_getters.register(BesselK1)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(BesselK1e)(get_unop_vmap_rule)
 # UnaryGrad vmap
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.InvGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(G.AbsGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(G.ReciprocalGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(G.SqrtGrad)(get_unary_grad_vmap_rule)

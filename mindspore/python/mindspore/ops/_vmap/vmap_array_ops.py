@@ -28,7 +28,7 @@ from mindspore.ops import constexpr
 from mindspore.ops.operations import _grad_ops as G
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _bdim_at_front, _raise_value_error, \
-    _handle_broadcasting, get_unsupported_dynamic_vmap_rule, _broadcast_by_axis
+    _handle_broadcasting, get_unsupported_dynamic_vmap_rule, _broadcast_by_axis, get_unop_vmap_rule
 from ..operations.array_ops import Fills
 from ..operations.array_ops import UniqueConsecutive
 from ..operations.array_ops import Col2Im
@@ -1509,3 +1509,4 @@ get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(P.Unique)(get_un
 get_unsupported_dynamic_vmap_rule = \
     vmap_rules_getters.register(UniqueConsecutive)(get_unsupported_dynamic_vmap_rule)
 get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(Col2Im)(get_unsupported_dynamic_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(ZerosLike)(get_unop_vmap_rule)
