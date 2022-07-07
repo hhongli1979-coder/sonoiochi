@@ -107,6 +107,10 @@ void ConvGradInputCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 bool ConvGradInputCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                        const std::vector<kernel::AddressPtr> &,
                                        const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch ConvGradInput";
+  if (common::GetEnv("SKIP_ConvGradInput") == "1") {
+    return true;
+  }
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kConvGradInputInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kConvGradInputOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_DIFF_DST, inputs[diff_dst_index_]->addr);

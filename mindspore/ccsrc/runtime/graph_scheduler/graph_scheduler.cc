@@ -70,6 +70,8 @@
 #include "runtime/graph_scheduler/actor/rpc/mux_send_actor.h"
 #include "runtime/graph_scheduler/actor/rpc/mux_recv_actor.h"
 #endif
+#include <chrono>
+#include <thread>
 
 namespace mindspore {
 namespace runtime {
@@ -564,6 +566,12 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceContext *> &device_contexts,
                          const std::vector<std::vector<TensorPtr>> &input_tensors,
                          const std::vector<TensorPtr> &input_tensors_with_value_node, GraphExecutionStrategy strategy) {
+  auto sleep = common::GetEnv("RUN_SLEEP");
+  if (sleep != "") {
+    MS_LOG(WARNING) << "Before Run, Sleep for " << sleep << "s.";
+    std::this_thread::sleep_for(std::chrono::seconds(std::atoi(sleep.c_str())));
+    MS_LOG(WARNING) << "After Run, continue.";
+  }
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)

@@ -39,6 +39,7 @@ class MatMulCpuKernelFunc : public DeprecatedCpuKernelFunc, private DeprecatedMK
   void InitKernel(const CNodePtr &kernel_node) override {}
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
+    MS_LOG(WARNING) << "Launch MatMul";
     return true;
   }
 };

@@ -76,6 +76,10 @@ void BatchNormCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 bool BatchNormCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                    const std::vector<kernel::AddressPtr> &workspace,
                                    const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch BatchNorm";
+  if (common::GetEnv("SKIP_BatchNorm") == "1") {
+    return true;
+  }
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBatchNormInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBatchNormOutputsNum, kernel_name_);
   auto wksp = reinterpret_cast<float *>(workspace[0]->addr);

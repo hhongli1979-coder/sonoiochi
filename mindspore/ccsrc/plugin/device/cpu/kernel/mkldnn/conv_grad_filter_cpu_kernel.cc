@@ -108,6 +108,10 @@ void ConvGradFilterCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 bool ConvGradFilterCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &,
                                         const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch ConvGradFilter";
+  if (common::GetEnv("SKIP_ConvGradFilter") == "1") {
+    return true;
+  }
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kConvGradFilterInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kConvGradFilterOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_SRC, inputs[src_index_]->addr);

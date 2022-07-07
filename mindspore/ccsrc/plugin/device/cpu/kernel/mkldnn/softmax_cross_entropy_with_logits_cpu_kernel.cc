@@ -86,6 +86,7 @@ void SoftmaxCrossEntropyWithLogitsCpuKernelMod::ForwardPostExecute(const float *
 bool SoftmaxCrossEntropyWithLogitsCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                                        const std::vector<kernel::AddressPtr> &workspace,
                                                        const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch SoftmaxCrossEntropyWithLogits";
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSoftmaxCrossEntropyWithLogitsInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSoftmaxCrossEntropyWithLogitsOutputsNum, kernel_name_);
   CHECK_KERNEL_WORKSPACE_SIZE(workspace.size(), kSoftmaxCrossEntropyWithLogitsWorkspaceSize, kernel_name_);

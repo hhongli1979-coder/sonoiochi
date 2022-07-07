@@ -91,6 +91,10 @@ void BatchNormGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 bool BatchNormGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                        const std::vector<kernel::AddressPtr> &workspace,
                                        const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch BatchNormGrad";
+  if (common::GetEnv("SKIP_BatchNormGrad") == "1") {
+    return true;
+  }
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBatchNormGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBatchNormGradOutputsNum, kernel_name_);
 
