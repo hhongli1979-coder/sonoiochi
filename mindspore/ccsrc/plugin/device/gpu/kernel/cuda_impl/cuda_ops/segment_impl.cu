@@ -345,4 +345,4 @@ template CUDA_LIB_EXPORT void CalSegmentCombination<uint64_t, int64_t>(uint64_t 
                                                                      size_t op,
                                                                     const size_t inner_size, const size_t outer_size,
                                                                     uint32_t device_id, cudaStream_t cuda_stream);
-                                                                    
+                                                                   
