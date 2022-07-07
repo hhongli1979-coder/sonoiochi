@@ -41,7 +41,7 @@ void CheckSegmentIDDataProd(const T *segment_ids_data, const size_t data_size) {
 }  // namespace
 
 namespace {
-abstract::ShapePtr SegmentProdInferShape(const PrimitivePtr &primitive, 
+abstract::ShapePtr SegmentProdInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   auto max_length_ptr = primitive->GetAttr("max_length");
   MS_EXCEPTION_IF_NULL(max_length_ptr);
