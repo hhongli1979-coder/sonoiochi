@@ -24,7 +24,7 @@
 namespace mindspore::ge::model_runner {
 class StreamSwitchTask : public TaskRepeater<StreamSwitchTaskInfo> {
  public:
-  StreamSwitchTask(const ModelContext &model_context, const std::shared_ptr<StreamSwitchTaskInfo> &task_info);
+  StreamSwitchTask(const ModelContext &model_context, const std::shared_ptr<StreamSwitchTaskInfo> &task_info) noexcept;
 
   ~StreamSwitchTask() override;
 

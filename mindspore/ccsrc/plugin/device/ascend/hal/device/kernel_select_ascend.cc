@@ -570,7 +570,8 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
   return kStatusAllMatched;
 }
 
-void FillNoneInKernelInfo(const CNodePtr &kernel_node, std::vector<kernel::KernelBuildInfoPtr> *kernel_info_list) {
+void FillNoneInKernelInfo(const CNodePtr &kernel_node,
+                          const std::vector<kernel::KernelBuildInfoPtr> *kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
   // Only process Custom op

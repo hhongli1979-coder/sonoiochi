@@ -321,14 +321,14 @@ std::string HcclAdapter::GetHcclType(const AnfNodePtr &node) {
 }
 
 HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root,
-                                      aclrtStream stream) const {
+                                      const aclrtStream stream) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_broadcast_);
   return launch_hccl_broadcast_(buf, count, dataType, root, hccl_comm_, stream);
 }
 
 HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
-                                      HcclReduceOp op, aclrtStream stream, const std::string &group) const {
+                                      const HcclReduceOp op, const aclrtStream stream, const std::string &group) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_all_reduce_);
   auto hccl_comm = GetHcomm(group);
@@ -337,7 +337,8 @@ HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t c
 }
 
 HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
-                                          HcclReduceOp op, aclrtStream stream, const std::string &group) const {
+                                          const HcclReduceOp op, const aclrtStream stream,
+                                          const std::string &group) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_reduce_scatter_);
   auto hccl_comm = GetHcomm(group);
@@ -346,7 +347,7 @@ HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64
 }
 
 HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
-                                      aclrtStream stream, const std::string &group) const {
+                                      const aclrtStream stream, const std::string &group) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_all_gather_);
   auto hccl_comm = GetHcomm(group);
@@ -355,7 +356,7 @@ HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t c
 }
 
 HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType dataType, uint32_t destRank,
-                                 aclrtStream stream, const std::string &group) const {
+                                 const aclrtStream stream, const std::string &group) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_send_);
   auto hccl_comm = GetHcomm(group);
@@ -364,7 +365,7 @@ HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType da
 }
 
 HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
-                                 aclrtStream stream, const std::string &group) const {
+                                 const aclrtStream stream, const std::string &group) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_recv_);
   auto hccl_comm = GetHcomm(group);
@@ -382,8 +383,8 @@ bool HcclAdapter::InitKernelInfoStore(const std::map<std::string, std::string> o
   auto iter = all_builders.find(kHcclOpsKernelInfoStore);
   if (iter == all_builders.end()) {
     std::string all_builders_name = "[";
-    for (const auto &it : all_builders) {
-      all_builders_name += it.first + " ";
+    for (auto it = all_builders.cbegin(); it != all_builders.cend(); ++it) {
+      all_builders_name += it->first + " ";
     }
     all_builders_name += "]";
     MS_LOG(EXCEPTION) << "Builders size " << all_builders.size() << ", cannot find " << kHcclOpsKernelInfoStore
@@ -480,7 +481,8 @@ bool HcclAdapter::FinalizeHcclComm() {
   return true;
 }
 
-HcclResult HcclAdapter::HcclCreateGroup(const std::string &group, uint32_t rank_num, uint32_t *rank_ids) const {
+HcclResult HcclAdapter::HcclCreateGroup(const std::string &group, const uint32_t rank_num,
+                                        const uint32_t *rank_ids) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(hccl_create_group_);
   return hccl_create_group_(group.c_str(), rank_num, rank_ids);
@@ -491,13 +493,13 @@ HcclResult HcclAdapter::HcclDestroyGroup(const std::string &group) const {
   return hccl_destroy_group_(group.c_str());
 }
 
-HcclResult HcclAdapter::HcclGetRankId(uint32_t *rank_id) const {
+HcclResult HcclAdapter::HcclGetRankId(const uint32_t *rank_id) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(single_op_hccl_get_rank_id_);
   return single_op_hccl_get_rank_id_(hccl_comm_, rank_id);
 }
 
-HcclResult HcclAdapter::HcclGetRankSize(uint32_t *rank_size) const {
+HcclResult HcclAdapter::HcclGetRankSize(const uint32_t *rank_size) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(single_op_hccl_get_rank_size_);
   return single_op_hccl_get_rank_size_(hccl_comm_, rank_size);
@@ -509,7 +511,7 @@ HcclResult HcclAdapter::HcclGetRankId(const std::string &group, uint32_t *rank_i
   return hccl_get_rank_id_(group.c_str(), rank_id);
 }
 
-HcclResult HcclAdapter::HcclGetRankSize(const std::string &group, uint32_t *rank_size) const {
+HcclResult HcclAdapter::HcclGetRankSize(const std::string &group, const uint32_t *rank_size) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(hccl_get_rank_size_);
   return hccl_get_rank_size_(group.c_str(), rank_size);

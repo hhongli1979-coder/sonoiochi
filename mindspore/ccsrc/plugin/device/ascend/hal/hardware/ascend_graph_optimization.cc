@@ -305,13 +305,13 @@ void AscendGraphOptimization::UpdateRefOutputMap(const KernelGraphPtr &graph) {
     UpdateRefOutputMap(NOT_NULL(child_graph_ptr));
     // copy ref map to final graph
     auto child_ref_map = child_graph_ptr->GetRefMap();
-    for (auto &item : child_ref_map) {
-      if (graph->IsInRefOutputMap(item.first)) {
-        MS_LOG(DEBUG) << "The ref pair <" << item.first.first->DebugString() << ", " << item.first.second
+    for (auto item = child_ref_map.cbegin(); item != child_ref_map.cend(); ++item) {
+      if (graph->IsInRefOutputMap(item->first)) {
+        MS_LOG(DEBUG) << "The ref pair <" << item->first.first->DebugString() << ", " << item->first.second
                       << "> is already in " << graph->ToString();
         continue;
       }
-      graph->AddRefCorrespondPairs(item.first, item.second);
+      graph->AddRefCorrespondPairs(item->first, item->second);
     }
   }
 }

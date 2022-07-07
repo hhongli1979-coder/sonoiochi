@@ -68,12 +68,12 @@ void TbeTask::Distribute() {
 
   // Get args
   std::vector<void *> tensor_device_addrs;
-  tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->input_data_addrs().begin(),
-                             task_info_->input_data_addrs().end());
-  tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->output_data_addrs().begin(),
-                             task_info_->output_data_addrs().end());
-  tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->workspace_addrs().begin(),
-                             task_info_->workspace_addrs().end());
+  tensor_device_addrs.insert(tensor_device_addrs.cend(), task_info_->input_data_addrs().cbegin(),
+                             task_info_->input_data_addrs().cend());
+  tensor_device_addrs.insert(tensor_device_addrs.cend(), task_info_->output_data_addrs().cbegin(),
+                             task_info_->output_data_addrs().cend());
+  tensor_device_addrs.insert(tensor_device_addrs.cend(), task_info_->workspace_addrs().cbegin(),
+                             task_info_->workspace_addrs().cend());
   auto args_size = static_cast<uint32_t>(tensor_device_addrs.size() * sizeof(void *));
 
   rt_ret = rtMalloc(&args_, args_size, RT_MEMORY_HBM);
