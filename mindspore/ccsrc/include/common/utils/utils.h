@@ -378,6 +378,7 @@ constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
 constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
@@ -400,6 +401,7 @@ constexpr auto kCSRDivOpName = "CSRDiv";
 constexpr auto kCSRGatherOpName = "CSRGather";
 constexpr auto kCSR2COOOpName = "CSR2COO";
 constexpr auto kCOO2CSROpName = "COO2CSR";
+
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -885,6 +887,7 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kNonDeterministicInts,
                                               kFractionalAvgPoolGradOpName,
                                               kDenseToDenseSetOperation,
+                                              kDenseToSparseSetOperation,
                                               kSegmentMaxOpName,
                                               kSegmentMinOpName,
                                               kSegmentSumOpName,

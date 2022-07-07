@@ -644,6 +644,18 @@ test_case_math_ops = [
                         Tensor(np.array([[3, 2, 5], [1, 4, 7]], np.int32))],
         'skip': ['backward']
     }),
+    ('DenseToSparseSetOperation', {
+        'block': P.DenseToSparseSetOperation(set_operation="a-b",validate_indices=True),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4],[3, 4, 5]], np.int32)),
+                        Tensor(np.array([[0, 1],[1, 0]], np.int64)),
+                        Tensor(np.array([1, 6], np.int32)),
+                        Tensor(np.array([2, 3], np.int64))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 4],[3, 4, 5]], np.int32)),
+                        Tensor(np.array([[0, 1],[1, 0]], np.int64)),
+                        Tensor(np.array([1, 6], np.int32)),
+                        Tensor(np.array([2, 3], np.int64))],
+        'skip': ['backward']
+    }),
     ('Deg2rad', {
         'block': Deg2radNet(),
         'desc_inputs': [Tensor(np.array([[90.0, -90.0], [180.0, -180.0], [270.0, -270.0]], np.float32))],
