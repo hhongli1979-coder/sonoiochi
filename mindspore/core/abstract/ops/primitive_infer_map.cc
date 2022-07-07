@@ -99,6 +99,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentMax = prim::kPrimSegmentMax->name();
   static const auto &kSegmentMin = prim::kPrimSegmentMin->name();
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
+  static const auto &kSegmentMean = prim::kPrimSegmentMean->name();
+  static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
   static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
@@ -109,20 +111,13 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentMean = prim::kPrimSegmentMean->name();
   static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
   // Common host depends.
-  static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
-                                         {kSegmentMax, ShapeSet{1}},
-                                         {kSegmentMin, ShapeSet{1}},
-                                         {kSegmentSum, ShapeSet{1}},
-                                         {kSegmentMean, ShapeSet{1}},
-                                         {kSegmentProd, ShapeSet{1}},
-                                         {kUnsortedSegmentSum, ShapeSet{2}},
-                                         {kFractionalAvgPoolGrad, ShapeSet{0}},
-                                         {kUnsortedSegmentMin, ShapeSet{2}},
-                                         {kUnsortedSegmentMax, ShapeSet{2}},
-                                         {kUnsortedSegmentProd, ShapeSet{2}},
-                                         {kMatrixDiagV3, ShapeSet{1, 2, 3, 4}},
-                                         {kMatrixDiagPartV3, ShapeSet{1, 2}},
-                                         {kMatrixSetDiagV3, ShapeSet{2}},
+  static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}}, {kSegmentMax, ShapeSet{1}},
+                                         {kSegmentMin, ShapeSet{1}}, {kSegmentSum, ShapeSet{1}},
+                                         {kSegmentMean, ShapeSet{1}}, {kSegmentProd, ShapeSet{1}},
+                                         {kUnsortedSegmentSum, ShapeSet{2}}, {kFractionalAvgPoolGrad, ShapeSet{0}},
+                                         {kUnsortedSegmentMin, ShapeSet{2}}, {kUnsortedSegmentMax, ShapeSet{2}},
+                                         {kUnsortedSegmentProd, ShapeSet{2}}, {kMatrixDiagV3, ShapeSet{1, 2, 3, 4}},
+                                         {kMatrixDiagPartV3, ShapeSet{1, 2}}, {kMatrixSetDiagV3, ShapeSet{2}},
                                          {kGather, ShapeSet{2}},
                                          {kGatherV2, ShapeSet{2}},
                                          {kGatherD, ShapeSet{1}},
