@@ -48,24 +48,24 @@ struct ProdFunc {
 
 
 template <typename DataType>
-   __device__ __forceinline__  void max_val_init(DataType *init_val) {
+  void max_val_init(DataType *init_val) {
   *init_val = std::numeric_limits<DataType>::max();
 }
 // Handle fp16 differently for assignment
-template <>
-   __device__ __forceinline__  void max_val_init(half *init_val) {
-  *init_val = __int2half_rd(65504);  // Max value for Half
-}
+// template <>
+//   void max_val_init(half *init_val) {
+//   *init_val = __int2half_rd(65504);  // Max value for Half
+// }
 
 template <typename DataType>
-   __device__ __forceinline__  void min_val_init(DataType *init_val) {
+  void min_val_init(DataType *init_val) {
   *init_val = std::numeric_limits<DataType>::min();
 }
 // Handle fp16 differently for assignment
-template <>
-   __device__ __forceinline__  void min_val_init(half *init_val) {
-  *init_val = __int2half_rd(-65504);  // Max value for Half
-}
+// template <>
+//   void min_val_init(half *init_val) {
+//   *init_val = __int2half_rd(-65504);  // Max value for Half
+// }
 
 template <typename IndexType>
 __global__ void CalSegmentPos(const IndexType *segment_ids_ptr, size_t *segment_pos_ptr, const size_t segment_size) {
@@ -107,15 +107,6 @@ __device__ DataType ReduceWithinBlock(const DataType &value) {
 template <typename DataType, typename Func>
 __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg_pos_ptr,
                                const size_t inner_size, const size_t outer_size, size_t op, DataType init_K) {
-  if (op == 0) {
-    min_val_init(&init_K);
-  } else if (op == 1) {
-    max_val_init(&init_K);
-  } else if (op == 4) {
-    init_K = 1;
-  } else {
-    init_K = 0;
-  }
   for (size_t thread_x = threadIdx.x + blockIdx.x * blockDim.x; thread_x < inner_size;
        thread_x += blockDim.x * gridDim.x) {
     for (size_t block_idx_y = blockIdx.y; block_idx_y < outer_size; block_idx_y += gridDim.y) {
@@ -186,14 +177,6 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   const unsigned int segment_size = outer_size + 1;
   CalSegmentPos<<<CUDA_BLOCKS(device_id, segment_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     seg_id_ptr, seg_pos_ptr, outer_size);
-  // debug info
-  printf("outer_size,:%d\n", static_cast<int>(outer_size));
-  size_t *host_pos_ptr = reinterpret_cast<size_t *>(malloc(segment_size * sizeof(size_t)));
-  cudaMemcpy(host_pos_ptr, seg_pos_ptr, segment_size * sizeof(size_t), cudaMemcpyDeviceToHost);
-  for (size_t idx = 0; idx < segment_size; ++idx) {
-    printf("(host_pos_ptr[idx]:%d\t", static_cast<int>(host_pos_ptr[idx]));
-  }
-  printf("\n");
   const unsigned int max_grid_x = (1u << 31) - 1;
   const unsigned int max_grid_y = (1u << 16) - 1;
   const unsigned int max_block_x = 1024;
@@ -209,8 +192,16 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   dim3 grid(grid_x, grid_y);
   unsigned int shared_memory_size = block_x * block_y * sizeof(DataType);
   DataType init_K = std::numeric_limits<DataType>::lowest();
+  if (op == 0) {
+    min_val_init(&init_K);
+  } else if (op == 1) {
+    max_val_init(&init_K);
+  } else if (op == 4) {
+    init_K = 1;
+  } else {
+    init_K = 0;
+  }
   // Reduce each segment along the indices of first dimension.
-
   switch (op) {
     case 0:
       return SegmentProcess<DataType, MaxFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(

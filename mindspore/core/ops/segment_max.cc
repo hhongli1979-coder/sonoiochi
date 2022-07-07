@@ -66,11 +66,8 @@ abstract::ShapePtr SegmentMaxInferShape(const PrimitivePtr &primitive, const std
           break;
         }
       }
-      for (size_t i = 0; i < data_size; ++i) {
-        if (segment_ids_data[i] >= segment_ids_shape[0]) {
-          MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
-          break;
-        }
+      if (segment_ids_data[data_size-1] >= segment_ids_shape[0]) {
+        MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
       }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     } else if (segment_ids_type_id == kNumberTypeInt32) {
@@ -85,11 +82,8 @@ abstract::ShapePtr SegmentMaxInferShape(const PrimitivePtr &primitive, const std
           break;
         }
       }
-      for (size_t i = 0; i < data_size; ++i) {
-        if (segment_ids_data[i] >= segment_ids_shape[0]) {
-          MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
-          break;
-        }
+      if (segment_ids_data[data_size-1] >= segment_ids_shape[0]) {
+        MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
       }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     }
