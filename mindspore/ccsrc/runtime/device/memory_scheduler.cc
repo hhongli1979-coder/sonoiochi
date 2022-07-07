@@ -235,6 +235,7 @@ void MemScheduler::OptMemUsage(float mem_used_factor) {
 }
 
 bool MemScheduler::Optimize() {
+  MS_LOG(ERROR) << "Start Optimize";
   AdjustFirstEventIndex();
   float mem_used_factor = kMaxMemReuseFactor;
   while (mem_used_factor >= kMinMemReuseFactor) {
@@ -249,6 +250,7 @@ bool MemScheduler::Optimize() {
     }
     if (ret) {
       optimized_ = true;
+      MS_LOG(ERROR) << "Optimize success";
       return true;
     }
     Clear();

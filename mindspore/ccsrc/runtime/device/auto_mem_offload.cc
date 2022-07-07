@@ -160,10 +160,13 @@ void *AutoMemoryOffload::Malloc(const void *key, size_t mem_size, void *stream,
     return iter->second;
   }
   auto device_ptr = mem_handler_->MallocDevice(mem_size);
-  if (device_ptr != nullptr || stream == nullptr) {
+  if (device_ptr != nullptr) {
     mem_result_[key] = device_ptr;
     mem_size_[key] = mem_size;
     return device_ptr;
+  }
+  if (stream == nullptr) {
+    return nullptr;
   }
   using KeySizePair = std::pair<const void *, size_t>;
   auto less = [](const KeySizePair &a, const KeySizePair &b) -> bool { return a.second < b.second; };

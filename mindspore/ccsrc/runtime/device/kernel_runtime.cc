@@ -1706,7 +1706,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
     mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
     MS_EXCEPTION_IF_NULL(mem_scheduler);
     mem_scheduler->Reset();
-    mem_scheduler->Update();
+//    mem_scheduler->Update();
     InitGraphInputTensors(mem_scheduler, graph);
   }
 
