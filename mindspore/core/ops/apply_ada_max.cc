@@ -52,7 +52,7 @@ abstract::TupleShapePtr ApplyAdaMaxInferShape(const PrimitivePtr &primitive,
   auto grad_shape = input_args[kInputIndex8]->BuildShape();
   auto grad_shape_ptr = grad_shape->cast<abstract::ShapePtr>();
   // beta1_power,lr,beta1,beta2,epsilon must be scalar
-  size_t batch_rank = 1;
+  size_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
     auto value_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(value_ptr);
