@@ -49,7 +49,6 @@ class DefaultInferSession : public InferSession {
   tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
 
  private:
-  // session::SessionPtr session_basic_;
   KernelGraphUtilsPtr kernel_graph_utils_;
   KernelGraphPtr kernel_graph_;
   std::vector<KernelGraphPtr> kernel_graphs_;
@@ -57,7 +56,6 @@ class DefaultInferSession : public InferSession {
 
 Status DefaultInferSession::Init(const std::shared_ptr<Context> context) {
   MS_LOG(INFO) << "DefaultInferSession::Init";
-  // session_basic_ = std::make_shared<session::SessionBasic>();
   kernel_graph_utils_ = std::make_shared<mindspore::KernelGraphUtils>();
   partition_ = std::make_shared<compile::GraphPartition>(ms_infer_cut_list, "ms");
   return kSuccess;
@@ -65,8 +63,8 @@ Status DefaultInferSession::Init(const std::shared_ptr<Context> context) {
 Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
   MS_LOG(INFO) << "DefaultInferSession::CompileGraph";
 
-  bool contain_multi_target = false;
-  const auto &segments = partition_->Partition(graph, &contain_multi_target);
+  // bool contain_multi_target = false;
+  // const auto &segments = partition_->Partition(graph, &contain_multi_target);
 
   for (auto &segment : segments) {
     FuncGraphPtr fg;
@@ -80,16 +78,16 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
     // kernel_graph_utils_->ConstructKernelGraph(segment->nodes_, outputs, mindspore::device::DeviceType::kCPU);
     auto kernel_nodes = kernel_seg_graph->execution_order();
 
-    MS_LOG(INFO) << "DefaultInferSession::CompileGraph Dump Kernels";
-    for (const auto &kernel_node : kernel_nodes) {
-      std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-      std::shared_ptr<kernel::CpuKernelMod> cpu_kernel_mod =
-        kernel::Factory<kernel::CpuKernelMod>::Instance().Create(kernel_name);
-      MS_LOG(INFO) << "DefaultInferSession::CompileGraph kernels " << kernel_name;
-    }
+    // MS_LOG(INFO) << "DefaultInferSession::CompileGraph Dump Kernels";
+    // for (const auto &kernel_node : kernel_nodes) {
+    //   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    //   std::shared_ptr<kernel::CpuKernelMod> cpu_kernel_mod =
+    //     kernel::Factory<kernel::CpuKernelMod>::Instance().Create(kernel_name);
+    //   MS_LOG(INFO) << "DefaultInferSession::CompileGraph kernels " << kernel_name;
+    // }
 
-    kernel_graphs_.push_back(kernel_seg_graph);
-  }
+    // kernel_graphs_.push_back(kernel_seg_graph);
+  // }
   // std::vector<KernelGraphPtr> all_out_graph;
   // kernel_graph_ = kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph,
   // mindspore::device::DeviceType::kCPU);
