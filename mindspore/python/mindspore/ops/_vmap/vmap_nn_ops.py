@@ -1134,12 +1134,10 @@ def get_rmsprop_vmap_rule(prim, axis_size):
                                  "axis of 'mean_square/moment/lr/grad/decay/momentum/epsilon'"
                                  " is not None. The execution order of "
                                  "operator '{}' cannot be guaranteed.".format(prim_name))
-            var, gradient_accumulator, gradient_squared_accumulator = prim(var, mean_square,
-                                                                           moment, lr, grad, decay,
-                                                                           momentum,
-                                                                           epsilon,
-                                                                           u_monad)  # Low dimensional operator
-            return (var, None), (gradient_accumulator, None), (gradient_squared_accumulator, None)
+
+            res = prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon,
+                       u_monad)  # low dimensional operator;
+            return (res, None)
         if var_dim != 0 or var_dim != mean_square_dim or var_dim != moment_dim or var_dim != grad_dim:
             raise ValueError(
                 f"For '{prim_name}', the source axis of 'var' must be equal to 'mean_square_dim' "
@@ -1154,10 +1152,10 @@ def get_rmsprop_vmap_rule(prim, axis_size):
         grad = _bdim_at_front(grad, grad_dim, axis_size)
         lr = _bdim_at_front(lr, lr_dim, axis_size)
 
-        mout = batch_prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon,
-                          u_monad)  # High dimensional operator;
+        res = batch_prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon,
+                         u_monad)  # High dimensional operator;
 
-        return (mout, 0)
+        return (res, 0)
 
     return vmap_rule
 

@@ -34,22 +34,31 @@ constexpr auto kApplyCenteredRMSProp = "ApplyCenteredRMSProp";
 template <typename T>
 void RMSPropCpuKernelMod::LaunchRMSPropUnuseCenter(T *variable, T *mean_square, T *moment, T *gradients,
                                                    float *learning_rate) {
-  std::function<void(size_t, size_t)> task;
+
   if (dtype_ == kNumberTypeFloat32) {
-    task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
+    std::function<void(size_t, size_t)> task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
       (void)RMSPropUnuseCenterFp32(variable, mean_square, moment, gradients, momentum_, learning_rate[0], decay_,
                                    epsilon_, start, end);
     };
+    ParallelLaunchAutoSearch(task, size_, this, &parallel_search_info_);
   } else {
-    task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (1.0 - decay_);
-        moment[i] = moment[i] * momentum_ + (gradients[i] * learning_rate[0]) / sqrt(mean_square[i] + epsilon_);
-        variable[i] -= moment[i];
+      for(int64_t b = 0; b < batch_size_; b++) {
+        //multithreading
+        auto task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
+          for (size_t i = start; i < end; i++) {
+            mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (1.0 - decay_);
+            moment[i] = moment[i] * momentum_ + (gradients[i] * learning_rate[0]) / sqrt(mean_square[i] + epsilon_);
+            variable[i] -= moment[i];
+          }
+        };
+        ParallelLaunchAutoSearch(task, input_elements_, this, &parallel_search_info_);
+        var = var + input_elements_;
+        mean_square = mean_square + input_elements_;
+        moment = moment + input_elements_;
+        gradients = gradients + input_elements_;
+        lr++;
       }
-    };
   }
-  ParallelLaunchAutoSearch(task, size_, this, &parallel_search_info_);
 }
 
 template <typename T>
