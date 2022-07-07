@@ -40,7 +40,7 @@ abstract::ShapePtr SegmentMaxInferShape(const PrimitivePtr &primitive, const std
   auto segment_ids_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(segment_ids_shape_ptr)[kShape];
   ShapeVector out_shape(x_shape);
   auto segment_ids_ptr = input_args[1]->BuildValue();
-  MS_EXCEPTION_IF_NULL(segment_ids_ptr);  
+  MS_EXCEPTION_IF_NULL(segment_ids_ptr);
   if (!segment_ids_ptr->isa<AnyValue>() && !segment_ids_ptr->isa<None>()) {
     if (segment_ids_shape.size() != 1) {
       MS_EXCEPTION(ValueError) << "Segment_ids must be a 1D tensor, but got " << segment_ids_shape.size() << "D tensor";
@@ -68,7 +68,6 @@ abstract::ShapePtr SegmentMaxInferShape(const PrimitivePtr &primitive, const std
       }
       if (segment_ids_data[data_size-1] >= segment_ids_shape[0]) {
         MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
-      }
       }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     } else if (segment_ids_type_id == kNumberTypeInt32) {
