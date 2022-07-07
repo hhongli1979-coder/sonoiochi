@@ -76,10 +76,22 @@ abstract::ShapePtr SegmentProdInferShape(const PrimitivePtr &primitive,
     auto segment_ids_type_id = segment_ids_tensor->data_type();
     if (segment_ids_type_id == kNumberTypeInt64) {
       int64_t *segment_ids_data = reinterpret_cast<int64_t *>(segment_ids_tensor->data_c());
+      for (size_t i = 0; i < data_size; ++i) {
+        if (segment_ids_data[i] >= segment_ids_shape[0]) {
+          MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
+          break;
+        }
+      }
       CheckSegmentIDDataProd<int64_t>(segment_ids_data, data_size);
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     } else if (segment_ids_type_id == kNumberTypeInt32) {
       int32_t *segment_ids_data = reinterpret_cast<int32_t *>(segment_ids_tensor->data_c());
+      for (size_t i = 0; i < data_size; ++i) {
+        if (segment_ids_data[i] >= segment_ids_shape[0]) {
+          MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
+          break;
+        }
+      }
       CheckSegmentIDDataProd<int32_t>(segment_ids_data, data_size);
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     }
