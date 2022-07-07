@@ -35,9 +35,6 @@ class BACKEND_EXPORT CollectiveNode : public PSWorkerNode {
   // Register the address of this collective node and then lookup the addresses of all the other nodes.
   bool SynchronizeAddresses();
 
- protected:
-  bool InitClientToScheduler() override;
-
  private:
   std::shared_ptr<distributed::cluster::topology::ComputeGraphNode> cgn_;
 };
