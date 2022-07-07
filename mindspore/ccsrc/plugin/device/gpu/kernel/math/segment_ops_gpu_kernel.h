@@ -48,12 +48,6 @@ class SegmentOpsGpuKernelMod : public NativeGpuKernelMod {
  private:
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_{nullptr};
   std::string kernel_type_{"Unknown"};
-//   size_t inner_size_;
-//   size_t outer_size_;
-//   size_t input_size_;
-//   size_t segment_ids_size_;
-//   size_t output_size_;
-//   bool is_null_input_;
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -174,3 +174,4 @@ def test_segment_prod_fp():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     output_py = net(input_x, segment_ids).asnumpy()
     np.testing.assert_almost_equal(output_py, expect)
+    
