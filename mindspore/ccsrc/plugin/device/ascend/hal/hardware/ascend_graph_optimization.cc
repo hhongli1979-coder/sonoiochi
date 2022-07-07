@@ -51,7 +51,24 @@ void RemoveUnusedValueNode(const KernelGraphPtr &graph) {
     graph->RemoveNodeFromGraph(value_node);
   }
 }
+
 }  // namespace
+
+void AscendGraphOptimization::ReorderNodeList(const KernelGraphPtr &graph) {
+  std::vector<uint32_t> graphs_id;
+  auto manager = graph->manager();
+  auto nodes = graph->execution_order();
+  std::vector<CNodePtr> new_order;
+  for (const auto &node : nodes) {
+    if (AnfAlgo::GetKernelType(node) == HCCL_KERNEL && manager->node_users()[node].empty()) {
+      MS_LOG(WARNING) << "There is no user for node: " << node->fullname_with_scope();
+      new_order.insert(new_order.end() - 1, node);
+    } else {
+      new_order.push_back(node);
+    }
+  }
+  graph->set_execution_order(new_order);
+}
 
 void AscendGraphOptimization::Reset() {
   MS_LOG(INFO) << "Clear Ascend Graph Optimization Resource.";
@@ -151,6 +168,7 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   auto execution_order = graph->execution_order();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   graph->set_execution_order(execution_order);
+  ReorderNodeList(graph);
 
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(graph));
 
