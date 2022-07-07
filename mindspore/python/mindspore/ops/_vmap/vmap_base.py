@@ -49,28 +49,38 @@ def _get_broadcast_shape_without_axis(x_shape, y_shape):
 
     # scalar case
     if not x_len:
-        return (1,) * y_len
+        return (1,) * y_len, tuple([i for i in range(y_len)]))
 
     broadcast_shape = ()
+    additional_axis = ()
     x_index = x_len - 1
 
     for i in range(y_len - 1, 0, -1):
         if x_index == 0:
             broadcast_shape = (1,) + broadcast_shape
+            additional_axis = (i,) + additional_axis
         elif x_shape[x_index] == y_shape[i] or y_shape[i] == 1 or x_shape[x_index] == 1:
             broadcast_shape = (x_shape[x_index],) + broadcast_shape
             x_index -= 1
         else:
             broadcast_shape = (1,) + broadcast_shape
+            additional_axis = (i,) + additional_axis
 
-    finnal_shape = (x_shape[0],) + tuple(broadcast_shape)
-    return finnal_shape
+    finnal_shape = (x_shape[0],) + broadcast_shape
+    return finnal_shape, additional_axis
 
 
 def _handle_broadcasting(x, x_shape, y_shape):
     """Handle the broadcasting shape."""
-    broadcast_shape = _get_broadcast_shape_without_axis(x_shape, y_shape)
+    broadcast_shape, _  = _get_broadcast_shape_without_axis(x_shape, y_shape)
     return F.reshape(x, broadcast_shape)
+
+
+def _handle_broadcasting_and_get_additional_axis(x, x_shape, y_shape):
+    """Handle the broadcasting shape and get additional axis"""
+    broadcast_shape, additional_axis = \
+        _get_broadcast_shape_without_axis(x_shape, y_shape)
+    return F.reshape(x, broadcast_shape), additional_axis
 
 
 @constexpr

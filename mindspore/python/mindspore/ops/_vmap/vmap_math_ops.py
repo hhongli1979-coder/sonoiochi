@@ -28,7 +28,8 @@ from mindspore.ops.operations import _grad_ops as G
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
     get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting, \
-    get_unary_grad_vmap_rule, _vmap_clone_prim, _bdim_at_any
+    get_unary_grad_vmap_rule, _vmap_clone_prim, _bdim_at_any, \
+    _handle_broadcasting_and_get_additional_axis
 from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
                                    BesselK1e)
 
@@ -94,41 +95,6 @@ def get_broadcast_binary_op_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@constexpr
-def _get_broadcast_shape_and_additional_axis(x_shape, y_shape):
-    x_shape_len = len(x_shape)
-    y_shape_len = len(y_shape)
-
-    if x_shape_len > y_shape_len:
-        return (x_shape, None)
-
-    if not x_shape_len:
-        return (1,) * y_len, tuple(i for i in range(y_shape_len)))
-
-    broadcast_shape = ()
-    additional_axis = ()
-    x_index = x_shape_len - 1
-    for i in range(y_shape_len - 1, 0, -1):
-        if x_index == 0:
-           broadcast_shape = (1,) + broadcast_shape
-           additional_axis = (i,) + additional_axis
-        if x_shape[x_index] == y_shape[i]:
-           broadcast_shape = (y_shape[i],) + broadcast_shape
-           x_index -= 1
-        else:
-           broadcast_shape = (1,) + broadcast_shape
-           additional_axis = (i,) + additional_axis
-
-     finnal_shape = (x_shape[0],) + broadcast_shape
-     return finnal_shape, additional_axis
-
-
-def __handle_broadcasting_and_get_additional_axis(x, x_shape, y_shape):
-    broadcast_shape, additional_axis = \
-        _get_broadcast_shape_and_additional_axis(x_shape, y_shape)
-    return F.reshape(x, broadcast_shape), additional_axis
-
-
 @vmap_rules_getters.register(P.MinimumGrad)
 def get_broadcast_binary_op_grad_vmap_rule(prim, axis_size):
     def vmap_rule(x_bdim, y_bdim, prevgrad_bdim):
@@ -160,8 +126,8 @@ def get_broadcast_binary_op_grad_vmap_rule(prim, axis_size):
             pg = _bdim_at_front(pg, pg_dim, axis_size)
 
         # the kernel will do the broadcast, no need to do it here.
-        x, x_additional_axis = __handle_broadcasting_and_get_additional_axis(x, x_shape, y_shape)
-        y, y_additional_axis = __handle_broadcasting_and_get_additional_axis(y, y_shape, x_shape)
+        x, x_additional_axis = _handle_broadcasting_and_get_additional_axis(x, x_shape, y_shape)
+        y, y_additional_axis = _handle_broadcasting_and_get_additional_axis(y, y_shape, x_shape)
 
         dx, dy = prim(x, y, pg)
 
