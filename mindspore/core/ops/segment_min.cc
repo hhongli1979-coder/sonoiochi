@@ -66,7 +66,7 @@ abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive, const std
           break;
         }
       }
-      if (segment_ids_data[data_size-1] >= segment_ids_shape[0]) {
+      if (segment_ids_data[data_size - 1] >= segment_ids_shape[0]) {
         MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
       }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
@@ -82,7 +82,7 @@ abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive, const std
           break;
         }
       }
-      if (segment_ids_data[data_size-1] >= segment_ids_shape[0]) {
+      if (segment_ids_data[data_size - 1] >= segment_ids_shape[0]) {
         MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
       }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
