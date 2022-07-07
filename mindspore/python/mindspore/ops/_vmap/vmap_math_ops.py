@@ -28,7 +28,8 @@ from mindspore.ops.operations import _grad_ops as G
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
     get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting, \
-    get_unary_grad_vmap_rule, _vmap_clone_prim, _bdim_at_any
+    get_unary_grad_vmap_rule, _vmap_clone_prim, _bdim_at_any, \
+    _handle_broadcasting_and_get_additional_axis
 from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
                                    BesselK1e)
 
@@ -93,6 +94,60 @@ def get_broadcast_binary_op_vmap_rule(prim, axis_size):
 
     return vmap_rule
 
+
+@vmap_rules_getters.register(G.MinimumGrad)
+def get_broadcast_binary_op_grad_vmap_rule(prim, axis_size):
+    """VmapRule for binary grad operations with broadcasting"""
+
+    def vmap_rule(x_bdim, y_bdim, prevgrad_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, y_bdim, prevgrad_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+        pg, pg_dim = prevgrad_bdim
+
+        x_shape = F.shape(x)
+        y_shape = F.shape(y)
+        pg_shape = F.shape(pg)
+
+        if x_dim == y_dim and x_dim == pg_dim and \
+            x_shape == y_shape and x_shape == pg_shape:
+            dx, dy = prim(x, y, pg)
+            return (dx, x_dim), (dy, y_dim)
+
+        # pg_shape must be either equal to x_shape or y_shape.
+        # if x or y or pg is a scalar, it can be broadcast to any shape, not need to process
+        if F.rank(x):
+            # if not a scalar
+            x = _bdim_at_front(x, x_dim, axis_size)
+        if F.rank(y):
+            y = _bdim_at_front(y, y_dim, axis_size)
+        if F.rank(pg):
+            pg = _bdim_at_front(pg, pg_dim, axis_size)
+
+        # the kernel will do the broadcast, no need to do it here.
+        x, x_axis_to_reduce = _handle_broadcasting_and_get_additional_axis(x, x_shape, y_shape)
+        y, y_axis_to_reduce = _handle_broadcasting_and_get_additional_axis(y, y_shape, x_shape)
+
+        dx, dy = prim(x, y, pg)
+
+        x_out_dim = 0
+        if x_dim is None:
+            x_axis_to_reduce = (0,) + x_axis_to_reduce
+            x_out_dim = None
+
+        y_out_dim = 0
+        if y_dim is None:
+            y_axis_to_reduce = (0,) + y_axis_to_reduce
+            y_out_dim = None
+
+        dx = F.reduce_sum(dx, x_axis_to_reduce)
+        dy = F.reduce_sum(dy, y_axis_to_reduce)
+
+        return (dx, x_out_dim), (dy, y_out_dim)
+    return vmap_rule
 
 @vmap_rules_getters.register(P.Cdist)
 def get_cdist_vmap_rule(prim, axis_size):
@@ -819,3 +874,6 @@ get_unop_vmap_rule = vmap_rules_getters.register(BesselK1e)(get_unop_vmap_rule)
 # UnaryGrad vmap
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.InvGrad)(get_unary_grad_vmap_rule)
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.LogitGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(G.AbsGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(G.ReciprocalGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(G.SqrtGrad)(get_unary_grad_vmap_rule)
