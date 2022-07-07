@@ -137,6 +137,11 @@ abstract::ShapePtr ReduceSumInferShape(const PrimitivePtr &primitive, const std:
         out_max_shape.push_back(max_v);
       }
     }
+
+    if (input_max_shape.empty()) {
+      out_max_shape = {};
+      out_min_shape = {};
+    }
     return std::make_shared<abstract::Shape>(out_shape, out_min_shape, out_max_shape);
   } else {
     ValuePtr axis_value;

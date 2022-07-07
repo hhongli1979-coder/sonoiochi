@@ -26,6 +26,7 @@
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/shape_utils.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace abstract {
@@ -236,9 +237,6 @@ AbstractBasePtr InferImplUniqueConsecutive(const AnalysisEnginePtr &, const Prim
   ShapeVector out_shape = {Shape::SHP_ANY};
   ShapeVector min_shape = {1};
   ShapeVector max_shape = shape->max_shape();
-  if (max_shape.empty()) {
-    max_shape = shape->shape();
-  }
   auto out =
     std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(out_shape, min_shape, max_shape));
   AbstractBasePtrList elements = {out};
@@ -259,13 +257,7 @@ AbstractBasePtr InferImplUniqueConsecutive(const AnalysisEnginePtr &, const Prim
   if (return_idx) {
     ShapeVector idx_shape = shape->shape();
     ShapeVector idx_min_shape = shape->min_shape();
-    if (idx_min_shape.empty()) {
-      idx_min_shape = shape->shape();
-    }
     ShapeVector idx_max_shape = shape->max_shape();
-    if (idx_max_shape.empty()) {
-      idx_max_shape = shape->shape();
-    }
     auto idx = std::make_shared<AbstractTensor>(idx_type, idx_shape);
     idx->set_shape(std::make_shared<Shape>(idx_shape, idx_min_shape, idx_max_shape));
     (void)elements.emplace_back(idx);
@@ -306,9 +298,6 @@ AbstractBasePtr InferImplPadAndShift(const AnalysisEnginePtr &, const PrimitiveP
   ShapeVector ids_shape = {Shape::SHP_ANY};
   ShapeVector min_shape = {1};
   ShapeVector max_shape = shape->max_shape();
-  if (max_shape.empty()) {
-    max_shape = shape->shape();
-  }
   return std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(ids_shape, min_shape, max_shape));
 }
 
@@ -507,7 +496,6 @@ AbstractBasePtr InferImplScatterAdd(const AnalysisEnginePtr &, const PrimitivePt
   ShapeVector shape = x->shape()->shape();
   ShapeVector min_shape = x->shape()->min_shape();
   ShapeVector max_shape = x->shape()->max_shape();
-  CheckMinMaxShape(shape, &min_shape, &max_shape);
   return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
 }
 
@@ -522,7 +510,6 @@ AbstractBasePtr InferImplScatterSub(const AnalysisEnginePtr &, const PrimitivePt
   ShapeVector shape = x->shape()->shape();
   ShapeVector min_shape = x->shape()->min_shape();
   ShapeVector max_shape = x->shape()->max_shape();
-  CheckMinMaxShape(shape, &min_shape, &max_shape);
   return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
 }
 
@@ -536,7 +523,6 @@ AbstractBasePtr InferImplScatterElements(const AnalysisEnginePtr &, const Primit
   ShapeVector shape = x->shape()->shape();
   ShapeVector min_shape = x->shape()->min_shape();
   ShapeVector max_shape = x->shape()->max_shape();
-  CheckMinMaxShape(shape, &min_shape, &max_shape);
   return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
 }
 
@@ -555,10 +541,8 @@ AbstractBasePtr InferImplMapCacheIdx(const AnalysisEnginePtr &, const PrimitiveP
   ShapeVector shape;
   ShapeVector min_shape;
   ShapeVector max_shape;
-  if (!indices_shp->max_shape().empty()) {
+  if (IsDynamic(indices_shp->shape())) {
     max_shape = indices_shp->max_shape();
-  } else {
-    max_shape = indices_shp->shape();
   }
   for (size_t i = 0; i < max_shape.size(); i++) {
     shape.emplace_back(Shape::SHP_ANY);
@@ -608,6 +592,11 @@ AbstractBasePtr InferImplCacheSwapTable(const AnalysisEnginePtr &, const Primiti
     min_shape.emplace_back(1);
   }
 
+  if (AnfAlgo::IsShapesDynamic({max_shape, min_shape})) {
+    max_shape.clear();
+    min_shape.clear();
+  }
+
   AbstractTensorPtr ret =
     std::make_shared<AbstractTensor>(cache_table->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
   return ret;
@@ -644,6 +633,12 @@ AbstractBasePtr InferImplSubAndFilter(const AnalysisEnginePtr &, const Primitive
     shape.emplace_back(Shape::SHP_ANY);
     min_shape.emplace_back(1);
   }
+
+  if (AnfAlgo::IsShapesDynamic({max_shape, min_shape})) {
+    max_shape.clear();
+    min_shape.clear();
+  }
+
   auto filter_res =
     std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
   auto filter_idx =
@@ -795,14 +790,10 @@ AbstractBasePtr InferImplEmbeddingLookup(const AnalysisEnginePtr &, const Primit
   if (!indices_max_shape.empty()) {
     max_shape.insert(max_shape.end(), indices_max_shape.begin(), indices_max_shape.end());
     max_shape.insert(max_shape.end(), params_shape.begin() + 1, params_shape.end());
-  } else {
-    max_shape = shape;
-  }
+  } 
   if (!indices_min_shape.empty()) {
     min_shape.insert(min_shape.end(), indices_min_shape.begin(), indices_min_shape.end());
     min_shape.insert(min_shape.end(), params_shape.begin() + 1, params_shape.end());
-  } else {
-    min_shape = shape;
   }
 
   AbstractTensorPtr ret =
@@ -828,12 +819,13 @@ AbstractBasePtr InferImplTranspose(const AnalysisEnginePtr &, const PrimitivePtr
   ShapeVector min_shp;
   ShapeVector x_max_shp = input->shape()->max_shape();
   ShapeVector x_min_shp = input->shape()->min_shape();
-  CheckMinMaxShape(input_shp, &x_min_shp, &x_max_shp);
   for (size_t i = 0; i < perm_vec.size(); i++) {
     auto idx = static_cast<size_t>(perm_vec[i]);
     result_shp.push_back(input_shp[idx]);
-    max_shp.push_back(x_max_shp[idx]);
-    min_shp.push_back(x_min_shp[idx]);
+    if (!x_max_shp.empty() && !x_min_shp.empty()) {
+      max_shp.push_back(x_max_shp[idx]);
+      min_shp.push_back(x_min_shp[idx]);
+    }
   }
   return std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(result_shp, min_shp, max_shp));
 }
@@ -947,6 +939,11 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
                       << ", and out_shape: " << shape;
   }
 
+  if (AnfAlgo::IsShapesDynamic({min_shape, max_shape})) {
+    min_shape.clear();
+    max_shape.clear();
+  }
+
   AbstractTensorPtr ret =
     std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
   return ret;
@@ -968,13 +965,7 @@ AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &pr
   AbstractTensorPtr input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   ShapeVector x_shape = input_x->shape()->shape();
   ShapeVector x_shape_min = input_x->shape()->min_shape();
-  if (x_shape_min.empty()) {
-    x_shape_min = x_shape;
-  }
   ShapeVector x_shape_max = input_x->shape()->max_shape();
-  if (x_shape_max.empty()) {
-    x_shape_max = x_shape;
-  }
   int64_t rank = SizeToLong(x_shape.size());
 
   ValuePtr axis = primitive->GetAttr("axis");
@@ -990,15 +981,16 @@ AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &pr
   if (output_shape[pos] != Shape::SHP_ANY) {
     output_shape[pos] = static_cast<int>(x_shape[pos] / output_num_value);
   }
-  ShapeVector output_shape_min = x_shape_min;
-  output_shape_min[pos] = static_cast<int>(x_shape_min[pos] / output_num_value);
-  ShapeVector output_shape_max = x_shape_max;
-  output_shape_max[pos] = static_cast<int>(x_shape_max[pos] / output_num_value);
+
+  if (!x_shape_min.empty() && !x_shape_max.empty()) {
+    x_shape_min[pos] = static_cast<int>(x_shape_min[pos] / output_num_value);
+    x_shape_max[pos] = static_cast<int>(x_shape_max[pos] / output_num_value);
+  }
 
   AbstractBasePtrList output_list;
   for (int64_t i = 0; i < output_num_value; ++i) {
     auto output = input_x->Broaden();
-    output->set_shape(std::make_shared<Shape>(output_shape, output_shape_min, output_shape_max));
+    output->set_shape(std::make_shared<Shape>(output_shape, x_shape_min, x_shape_max));
     output_list.push_back(output);
   }
   return std::make_shared<AbstractTuple>(output_list);
@@ -1044,17 +1036,15 @@ AbstractBasePtr InferImplSequenceMask(const AnalysisEnginePtr &, const Primitive
 
   ShapeVector lengths_shape = lengths->shape()->shape();
   ShapeVector lengths_shape_min = lengths->shape()->min_shape();
-  if (lengths_shape_min.empty()) {
-    lengths_shape_min = lengths_shape;
-  }
+
   ShapeVector lengths_shape_max = lengths->shape()->max_shape();
-  if (lengths_shape_max.empty()) {
-    lengths_shape_max = lengths_shape;
+
+  if (!lengths_shape_max.empty() && !lengths_shape_min.empty()) {
+    lengths_shape_min.push_back(maxlen_value);
+    lengths_shape_max.push_back(maxlen_value);
   }
 
   lengths_shape.push_back(maxlen_value);
-  lengths_shape_min.push_back(maxlen_value);
-  lengths_shape_max.push_back(maxlen_value);
 
   ShapePtr output_shape = std::make_shared<Shape>(lengths_shape, lengths_shape_min, lengths_shape_max);
   return std::make_shared<AbstractTensor>(kBool, output_shape);
@@ -1168,6 +1158,10 @@ AbstractBasePtr InferImplConcat(const AnalysisEnginePtr &, const PrimitivePtr &p
   shape[axis_value] = all_shp;
   min_shape[axis_value] = min_all_shp;
   max_shape[axis_value] = max_all_shp;
+  if (AnfAlgo::IsShapesDynamic({min_shape, max_shape})) {
+    min_shape.clear();
+    max_shape.clear();
+  }
   ret->set_shape(std::make_shared<Shape>(shape, min_shape, max_shape));
   return ret;
 }
@@ -1333,9 +1327,6 @@ AbstractBasePtr InferImplMaskedSelect(const AnalysisEnginePtr &, const Primitive
   ShapeVector min_shape = {1};
   int64_t max_size = std::accumulate(broadcast_shape.begin(), broadcast_shape.end(), 1, std::multiplies<int64_t>());
   ShapeVector max_shape = {max_size};
-  if (max_shape.empty()) {
-    max_shape = x_shape->shape();
-  }
   return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(y_shape, min_shape, max_shape));
 }
 

@@ -311,9 +311,8 @@ AnfNodePtr CreateMapCacheIdx(const FuncGraphPtr &func_graph, const AnfNodePtr &i
   ShapeVector max_shape;
   if (!indices_shp->max_shape().empty()) {
     max_shape = indices_shp->max_shape();
-  } else {
-    max_shape = indices_shp->shape();
   }
+
   for (size_t i = 0; i < max_shape.size(); i++) {
     shape.emplace_back(-1);
     min_shape.emplace_back(1);
