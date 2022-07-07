@@ -44,7 +44,7 @@ class ProtoExporter {
  private:
   void InitModelInfo();
   void GetOpNodeTypeAndAttrs(const FuncGraphPtr & /* func_graph */, const CNodePtr &cnode, irpb::NodeProto *node_proto);
-  std::string GetOpNodeInputId(const FuncGraphPtr & /*func_graph*/, const AnfNodePtr &node,
+  std::string GetOpNodeInputId(const FuncGraphPtr & /* func_graph */, const AnfNodePtr &node,
                                const std::map<AnfNodePtr, size_t> &apply_map,
                                std::map<AnfNodePtr, size_t> *const_map_ptr) const;
   void SetValueToProtoBasicTypes(const ValuePtr &val, irpb::ValueProto *const value_proto);
