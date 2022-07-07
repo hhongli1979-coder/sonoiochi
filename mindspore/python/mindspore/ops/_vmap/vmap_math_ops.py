@@ -97,6 +97,8 @@ def get_broadcast_binary_op_vmap_rule(prim, axis_size):
 
 @vmap_rules_getters.register(P.MinimumGrad)
 def get_broadcast_binary_op_grad_vmap_rule(prim, axis_size):
+    """VmapRule for binary grad operations with broadcasting"""
+
     def vmap_rule(x_bdim, y_bdim, prevgrad_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x_bdim, y_bdim)
         if is_all_none:
