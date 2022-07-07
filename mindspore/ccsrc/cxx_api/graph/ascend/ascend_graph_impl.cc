@@ -430,9 +430,7 @@ bool AscendGraphImpl::CheckDeviceSupport(mindspore::DeviceType device_type) {
 std::map<uint32_t, std::weak_ptr<AscendGraphImpl::MsEnvGuard>> AscendGraphImpl::MsEnvGuard::global_ms_env_;
 std::mutex AscendGraphImpl::MsEnvGuard::global_ms_env_mutex_;
 
-PythonEnvGuard::PythonEnvGuard() : origin_init_status_(PythonIsInited()) {
-  InitPython();
-}
+PythonEnvGuard::PythonEnvGuard() : origin_init_status_(PythonIsInited()) { InitPython(); }
 
 PythonEnvGuard::~PythonEnvGuard() {
   // finalize when init by this
