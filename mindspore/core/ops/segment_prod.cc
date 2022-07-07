@@ -71,6 +71,12 @@ abstract::ShapePtr SegmentProdInferShape(const PrimitivePtr &primitive,
           break;
         }
       }
+      for (size_t i = 0; i < data_size; ++i) {
+        if (segment_ids_data[i] >= segment_ids_shape[0]) {
+          MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
+          break;
+        }
+      }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     } else if (segment_ids_type_id == kNumberTypeInt32) {
       int32_t *segment_ids_data = reinterpret_cast<int32_t *>(segment_ids_tensor->data_c());
@@ -82,6 +88,12 @@ abstract::ShapePtr SegmentProdInferShape(const PrimitivePtr &primitive,
         if (segment_ids_data[i] > segment_ids_data[i + 1]) {
           MS_EXCEPTION(ValueError) << "For '" << prim_name
                                    << "', segment_ids must be a tensor with element values sorted in ascending order.";
+          break;
+        }
+      }
+      for (size_t i = 0; i < data_size; ++i) {
+        if (segment_ids_data[i] >= segment_ids_shape[0]) {
+          MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
           break;
         }
       }
