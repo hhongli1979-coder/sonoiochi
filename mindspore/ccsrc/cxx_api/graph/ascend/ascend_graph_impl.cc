@@ -322,9 +322,8 @@ Status AscendGraphImpl::Run(const std::vector<MSTensor> &inputs, std::vector<MST
   return kSuccess;
 }
 
-AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) {
+AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) : device_id_(device_id) {
   MS_LOG(INFO) << "Start to init device " << device_id;
-  device_id_ = device_id;
   RegAllOp();
   auto ms_context = MsContext::GetInstance();
   if (ms_context == nullptr) {
@@ -431,8 +430,7 @@ bool AscendGraphImpl::CheckDeviceSupport(mindspore::DeviceType device_type) {
 std::map<uint32_t, std::weak_ptr<AscendGraphImpl::MsEnvGuard>> AscendGraphImpl::MsEnvGuard::global_ms_env_;
 std::mutex AscendGraphImpl::MsEnvGuard::global_ms_env_mutex_;
 
-PythonEnvGuard::PythonEnvGuard() {
-  origin_init_status_ = PythonIsInited();
+PythonEnvGuard::PythonEnvGuard() : origin_init_status_(PythonIsInited()) {
   InitPython();
 }
 
