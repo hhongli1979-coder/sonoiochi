@@ -21,4 +21,4 @@ mindspore.ops.renorm
     - **TypeError** - `p` 不是int类型。
     - **TypeError** - `dim` 不是int类型。
     - **TypeError** - `maxnorm` 不是float类型。
-    - **ValueError** - `p` 小于等于0。
+    - **ValueError** - `p` 小于1。
