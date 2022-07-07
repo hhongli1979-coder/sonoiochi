@@ -17,6 +17,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cum_minmax_impl.cuh"
 #include <algorithm>
 #include "include/cuda_fp16.h"
+#include "plugin/device/cpu/kernel/nnacl/op_base.h"
 
 template <typename DataType>
 __device__ bool IsNan(const DataType &x) {
@@ -27,53 +28,87 @@ __device__ bool IsNan(const half &x) { return __hisnan(x); }
 
 template <typename DataType, typename IndexType, typename BinaryOp>
 __global__ void CumMinMaxKernel(BinaryOp op, const DataType *input_ptr, DataType *value_ptr, IndexType *index_ptr,
-                                int axis_size, int inner_size, int axis_inner_size, int outer_inner_size) {
-  int idx = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
-  int step = static_cast<int>(blockDim.x * gridDim.x);
-  for (int tid = idx; tid < outer_inner_size; tid += step) {
-    int outer_idx = (tid / inner_size) * axis_inner_size;
-    int inner_idx = tid % inner_size;
-    int offset = (outer_idx + inner_idx);
-    auto cur_input_ptr = input_ptr + offset;
-    auto cur_value_ptr = value_ptr + offset;
-    auto cur_index_ptr = index_ptr + offset;
-    DataType out_val = *cur_value_ptr = *cur_input_ptr;
-    IndexType out_idx = *cur_index_ptr = 0;
-    for (int j = 1; j < axis_size; j++) {
-      cur_input_ptr += inner_size;
-      cur_value_ptr += inner_size;
-      cur_index_ptr += inner_size;
-      DataType cur_val = *cur_input_ptr;
-      if (IsNan(cur_val) || (!IsNan(out_val) && op(cur_val, out_val))) {
-        out_val = cur_val;
-        out_idx = static_cast<IndexType>(j);
+                                uint32_t outer_size, uint32_t axis_size, uint32_t inner_size,
+                                uint32_t outer_inner_size) {
+  //  int32_t idx = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  //  int step = static_cast<int>(blockDim.x * gridDim.x);
+  //  for (int tid = idx; tid < outer_inner_size; tid += step) {
+  //    int outer_idx = (tid / inner_size) * axis_inner_size;
+  //    int inner_idx = tid % inner_size;
+  //    int offset = (outer_idx + inner_idx);
+  //    auto cur_input_ptr = input_ptr + offset;
+  //    auto cur_value_ptr = value_ptr + offset;
+  //    auto cur_index_ptr = index_ptr + offset;
+  //    DataType out_val = *cur_value_ptr = *cur_input_ptr;
+  //    IndexType out_idx = *cur_index_ptr = 0;
+  //    for (int j = 1; j < axis_size; j++) {
+  //      cur_input_ptr += inner_size;
+  //      cur_value_ptr += inner_size;
+  //      cur_index_ptr += inner_size;
+  //      DataType cur_val = *cur_input_ptr;
+  //      if (IsNan(cur_val) || (!IsNan(out_val) && op(cur_val, out_val))) {
+  //        out_val = cur_val;
+  //        out_idx = static_cast<IndexType>(j);
+  //      }
+  //      *cur_value_ptr = out_val;
+  //      *cur_index_ptr = out_idx;
+  //    }
+  //  }
+  for (uint32_t outer_idx = blockIdx.x; outer_idx < outer_size; outer_idx += gridDim.x) {
+    for (uint32_t inner_idx = blockIdx.y * blockDim.x + threadIdx.x; inner_idx < inner_size;
+         inner_idx += gridDim.y * blockDim.x) {
+      uint32_t offset = outer_idx * outer_inner_size + inner_idx;
+      auto cur_input_ptr = input_ptr + offset;
+      auto cur_value_ptr = value_ptr + offset;
+      auto cur_index_ptr = index_ptr + offset;
+      DataType out_val = *cur_value_ptr = *cur_input_ptr;
+      IndexType out_idx = *cur_index_ptr = 0;
+      for (uint32_t j = 1; j < axis_size; j++) {
+        cur_input_ptr += inner_size;
+        cur_value_ptr += inner_size;
+        cur_index_ptr += inner_size;
+        DataType cur_val = *cur_input_ptr;
+        if (IsNan(cur_val) || (!IsNan(out_val) && op(cur_val, out_val))) {
+          out_val = cur_val;
+          out_idx = static_cast<IndexType>(j);
+        }
+        *cur_value_ptr = out_val;
+        *cur_index_ptr = out_idx;
       }
-      *cur_value_ptr = out_val;
-      *cur_index_ptr = out_idx;
     }
   }
+}
+
+int GetMaxGridDimY(const uint32_t &device_id) {
+  int grid_dim_y;
+  cudaDeviceGetAttribute(&grid_dim_y, cudaDevAttrMaxGridDimY, int(device_id));
+  return grid_dim_y;
 }
 
 template <typename DataType, typename IndexType>
 void CumMinMax(CumOpType cum_op_type, const DataType *input_ptr, DataType *value_ptr, IndexType *index_ptr,
                size_t outer_size_st, size_t axis_size_st, size_t inner_size_st, const uint32_t &device_id,
                cudaStream_t cuda_stream) {
-  auto outer_size = static_cast<int>(outer_size_st);
-  auto inner_size = static_cast<int>(inner_size_st);
-  auto axis_size = static_cast<int>(axis_size_st);
+  auto outer_size = static_cast<uint32_t>(outer_size_st);
+  auto inner_size = static_cast<uint32_t>(inner_size_st);
+  auto axis_size = static_cast<uint32_t>(axis_size_st);
   auto outer_inner_size = outer_size * inner_size;
-  auto axis_inner_size = axis_size * inner_size;
+
+  auto max_grid_y = static_cast<uint32_t>(GetMaxGridDimY(device_id));
+  auto block_x = std::min(512u, inner_size);
+  auto grid_x = std::min(max_grid_y, outer_size);
+  auto grid_y = std::min(max_grid_y, UP_DIV(inner_size, block_x));
+  dim3 block(block_x);
+  dim3 grid(grid_x, grid_y);
   switch (cum_op_type) {
     case CUMMIN: {
-      CumMinMaxKernel<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
-        thrust::less_equal<DataType>(), input_ptr, value_ptr, index_ptr, axis_size, inner_size, axis_inner_size,
-        outer_inner_size);
+      CumMinMaxKernel<<<grid, block, 0, cuda_stream>>>(thrust::less_equal<DataType>(), input_ptr, value_ptr, index_ptr,
+                                                       outer_size, axis_size, inner_size, outer_inner_size);
       break;
     }
     case CUMMAX: {
-      CumMinMaxKernel<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
-        thrust::greater_equal<DataType>(), input_ptr, value_ptr, index_ptr, axis_size, inner_size, axis_inner_size,
-        outer_inner_size);
+      CumMinMaxKernel<<<grid, block, 0, cuda_stream>>>(thrust::greater_equal<DataType>(), input_ptr, value_ptr,
+                                                       index_ptr, outer_size, axis_size, inner_size, outer_inner_size);
       break;
     }
     default:
