@@ -1,3 +1,151 @@
+// /**
+//  * Copyright 2022 Huawei Technologies Co., Ltd
+//  *
+//  * Licensed under the Apache License, Version 2.0 (the "License");
+//  * you may not use this file except in compliance with the License.
+//  * You may obtain a copy of the License at
+//  *
+//  * http://www.apache.org/licenses/LICENSE-2.0
+//  *
+//  * Unless required by applicable law or agreed to in writing, software
+//  * distributed under the License is distributed on an "AS IS" BASIS,
+//  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  * See the License for the specific language governing permissions and
+//  * limitations under the License.
+//  */
+
+// #include <set>
+// #include <map>
+// #include <string>
+// #include <vector>
+
+// #include "ops/sparse_fill_empty_rows.h"
+// #include "ops/op_utils.h"
+// #include "utils/check_convert_utils.h"
+// #include "mindapi/src/helper.h"
+
+// namespace mindspore {
+// namespace ops {
+// TuplePtr SparseFillEmptyRowsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+//   auto indices_type = input_args[kInputIndex0]->BuildType();
+//   auto values_type = input_args[kInputIndex1]->BuildType();
+//   auto dense_shape_type = input_args[kInputIndex2]->BuildType();
+//   auto default_value_type = input_args[kInputIndex3]->BuildType();
+//   MS_EXCEPTION_IF_NULL(indices_type);
+//   MS_EXCEPTION_IF_NULL(values_type);
+//   MS_EXCEPTION_IF_NULL(dense_shape_type);
+//   MS_EXCEPTION_IF_NULL(default_value_type);
+//   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_type, {kInt64}, prim->name());
+//   (void)CheckAndConvertUtils::CheckTensorTypeValid("dense_shape", dense_shape_type, {kInt64}, prim->name());
+//   auto type = CheckAndConvertUtils::CheckTensorTypeValid("values", values_type,
+//                                                          common_valid_types_with_complex_and_bool, prim->name());
+//   (void)CheckAndConvertUtils::CheckTensorTypeValid("default_value", default_value_type,
+//                                                    common_valid_types_with_complex_and_bool, prim->name());
+//   (void)CheckAndConvertUtils::CheckTensorTypeSame({{"values", values_type}, {"default_value", default_value_type}},
+//                                                   common_valid_types_with_complex_and_bool, prim->name());
+//   std::vector<TypePtr> type_tuple;
+//   type_tuple.push_back(std::make_shared<TensorType>(kInt64));
+//   type_tuple.push_back(type);
+//   type_tuple.push_back(std::make_shared<TensorType>(kBool));
+//   type_tuple.push_back(std::make_shared<TensorType>(kInt64));
+//   return std::make_shared<Tuple>(type_tuple);
+// }
+
+// abstract::TupleShapePtr SparseFillEmptyRowsInferShape(const PrimitivePtr &prim,
+//                                                       const std::vector<AbstractBasePtr> &input_args) {
+//   MS_EXCEPTION_IF_NULL(prim);
+//   constexpr size_t number_one = 1;
+//   constexpr size_t number_two = 2;
+//   auto prim_name = prim->name();
+//   auto Input0_shape = input_args[kInputIndex0]->BuildShape();
+//   auto input1_shape = input_args[kInputIndex1]->BuildShape();
+//   auto input2_shape = input_args[kInputIndex2]->BuildShape();
+//   auto input3_shape = input_args[kInputIndex3]->BuildShape();
+//   auto indices_shape_vec = CheckAndConvertUtils::ConvertShapePtrToShapeMap(Input0_shape)[kShape];
+//   auto values_shape_vec = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input1_shape)[kShape];
+//   auto dense_shape_vec = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input2_shape)[kShape];
+//   auto default_value_vec = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input3_shape)[kShape];
+//   if (!IsDynamicRank(indices_shape_vec)) {
+//     (void)CheckAndConvertUtils::CheckInteger("dim of 'values'", SizeToLong(values_shape_vec.size()), kEqual,
+//     number_one,
+//                                              prim_name);
+//   }
+//   if (!IsDynamicRank(values_shape_vec)) {
+//     (void)CheckAndConvertUtils::CheckInteger("dim of 'indices'", SizeToLong(indices_shape_vec.size()), kEqual,
+//                                              number_two, prim_name);
+//   }
+//   if (!IsDynamicRank(dense_shape_vec)) {
+//     (void)CheckAndConvertUtils::CheckInteger("dim of 'dense_shape_'", SizeToLong(dense_shape_vec.size()), kEqual,
+//                                              number_one, prim_name);
+//   }
+//   if (!IsDynamicRank(default_value_vec)) {
+//     (void)CheckAndConvertUtils::CheckInteger("dim of 'default_value'", SizeToLong(default_value_vec.size()), kEqual,
+//     0,
+//                                              prim_name);
+//   }
+//   std::vector<abstract::BaseShapePtr> shape_tuple;
+//   if (!input_args[number_two]->BuildValue()->isa<AnyValue>() && !input_args[number_two]->BuildValue()->isa<None>()) {
+//     auto dense_shape_shape = input_args[2]->cast<abstract::AbstractTensorPtr>();
+//     MS_EXCEPTION_IF_NULL(dense_shape_shape);
+//     auto dense_shape_value_ptr = dense_shape_shape->BuildValue();
+//     auto dense_shape_tensor = dense_shape_value_ptr->cast<tensor::TensorPtr>();
+//     auto dense_shape_ptr = reinterpret_cast<int64_t *>(dense_shape_tensor->data_c());
+//     ShapeVector output_indice_shape;
+//     ShapeVector output_values_shape;
+//     if (indices_shape_vec[0] < 0) {
+//       output_indice_shape = {indices_shape_vec[0], number_two};
+//       output_values_shape = {indices_shape_vec[0]};
+//     } else {
+//       output_indice_shape = {dense_shape_ptr[0] + indices_shape_vec[0], number_two};
+//       output_values_shape = {dense_shape_ptr[0] + indices_shape_vec[0]};
+//     }
+//     ShapeVector output_map_shape = {indices_shape_vec[0]};
+//     ShapeVector output_row_indicator_shape = {dense_shape_ptr[0]};
+//     shape_tuple.push_back(std::make_shared<abstract::Shape>(output_indice_shape));
+//     shape_tuple.push_back(std::make_shared<abstract::Shape>(output_values_shape));
+//     shape_tuple.push_back(std::make_shared<abstract::Shape>(output_row_indicator_shape));
+//     shape_tuple.push_back(std::make_shared<abstract::Shape>(output_map_shape));
+//   } else {
+//     ShapeVector output_indice_shape = {-2};
+//     ShapeVector output_values_shape = {-2};
+//     ShapeVector output_map_shape = {-2};
+//     ShapeVector output_row_indicator_shape = {-2};
+//     ShapeVector minoutput_indice_shape = {1};
+//     ShapeVector minoutput_values_shape = {1};
+//     ShapeVector minoutput_map_shape = {1};
+//     ShapeVector minoutput_row_indicator_shape = {1};
+//     ShapeVector maxoutput_indice_shape = {1};
+//     ShapeVector maxoutput_values_shape = {1};
+//     ShapeVector maxoutput_map_shape = {1};
+//     ShapeVector maxoutput_row_indicator_shape = {1};
+//     shape_tuple.push_back(
+//       std::make_shared<abstract::Shape>(output_indice_shape, minoutput_indice_shape, maxoutput_indice_shape));
+//     shape_tuple.push_back(
+//       std::make_shared<abstract::Shape>(output_values_shape, minoutput_values_shape, maxoutput_values_shape));
+//     shape_tuple.push_back(std::make_shared<abstract::Shape>(output_row_indicator_shape,
+//     minoutput_row_indicator_shape,
+//                                                             maxoutput_row_indicator_shape));
+//     shape_tuple.push_back(
+//       std::make_shared<abstract::Shape>(output_map_shape, minoutput_map_shape, maxoutput_map_shape));
+//   }
+//   return std::make_shared<abstract::TupleShape>(shape_tuple);
+// }
+
+// abstract::AbstractBasePtr SparseFillEmptyRowsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
+// &primitive,
+//                                                    const std::vector<abstract::AbstractBasePtr> &input_args) {
+//   MS_EXCEPTION_IF_NULL(primitive);
+//   constexpr int inputs_num = 4;
+//   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, inputs_num, primitive->name());
+//   auto infer_type = SparseFillEmptyRowsInferType(primitive, input_args);
+//   auto infer_shape = SparseFillEmptyRowsInferShape(primitive, input_args);
+//   return abstract::MakeAbstract(infer_shape, infer_type);
+// }
+// MIND_API_OPERATOR_IMPL(SparseFillEmptyRows, BaseOperator);
+// REGISTER_PRIMITIVE_EVAL_IMPL(SparseFillEmptyRows, prim::kPrimSparseFillEmptyRows, SparseFillEmptyRowsInfer, nullptr,
+//                              true);
+// }  // namespace ops
+// }  // namespace mindspore
 /**
  * Copyright 2022 Huawei Technologies Co., Ltd
  *

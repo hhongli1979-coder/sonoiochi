@@ -97,6 +97,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kTile = prim::kPrimTile->name();
   static const auto &kTopK = prim::kPrimTopK->name();
   static const auto &kNonDeterministicInts = prim::kPrimNonDeterministicInts->name();
+  static const auto &kSparseFillEmptyRows = prim::kPrimSparseFillEmptyRows->name();
+  static const auto &kSparseFillEmptyRowsGrad = prim::kPrimSparseFillEmptyRowsGrad->name();
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
   static const auto &kReshape = prim::kPrimReshape->name();
   static const auto &kResizeNearestNeighborV2 = prim::kPrimResizeNearestNeighborV2->name();
@@ -163,6 +165,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kConv2DBackpropInput, ShapeSet{2}},
                                          {kCol2Im, ShapeSet{1}},
                                          {kOneHot, ShapeSet{1, 3}},
+                                         {kSparseFillEmptyRows, ShapeSet{2}},
+                                         {kSparseFillEmptyRowsGrad, ShapeSet{0}},
                                          {kDropoutGenMask, ShapeSet{0}},
                                          {kStridedSlice, ShapeSet{1, 2, 3}},
                                          {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
