@@ -25,8 +25,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive,
-                                        const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto max_length_ptr = primitive->GetAttr("max_length");
   MS_EXCEPTION_IF_NULL(max_length_ptr);
   int64_t max_length = GetValue<int64_t>(max_length_ptr);
@@ -67,11 +66,8 @@ abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive,
           break;
         }
       }
-      for (size_t i = 0; i < data_size; ++i) {
-        if (segment_ids_data[i] >= segment_ids_shape[0]) {
-          MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
-          break;
-        }
+      if (segment_ids_data[data_size-1] >= segment_ids_shape[0]) {
+        MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
       }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     } else if (segment_ids_type_id == kNumberTypeInt32) {
@@ -86,11 +82,8 @@ abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive,
           break;
         }
       }
-      for (size_t i = 0; i < data_size; ++i) {
-        if (segment_ids_data[i] >= segment_ids_shape[0]) {
-          MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
-          break;
-        }
+      if (segment_ids_data[data_size-1] >= segment_ids_shape[0]) {
+        MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
       }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     }
