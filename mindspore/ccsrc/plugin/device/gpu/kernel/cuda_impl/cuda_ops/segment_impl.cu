@@ -182,30 +182,26 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   dim3 grid(grid_x, grid_y);
   unsigned int shared_memory_size = block_x * block_y * sizeof(DataType);
   DataType init_K = std::numeric_limits<DataType>::lowest();
-  if (op == 0) {
-    min_val_init(&init_K);
-  } else if (op == 1) {
-    max_val_init(&init_K);
-  } else if (op == 4) {
-    init_K = 1;
-  } else {
-    init_K = 0;
-  }
   // Reduce each segment along the indices of first dimension.
   switch (op) {
     case 0:
+      min_val_init(&init_K);
       return SegmentProcess<DataType, MaxFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
              inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 1:
+      max_val_init(&init_K);
       return SegmentProcess<DataType, MinFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
              inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 2:
+      init_K = 0;
       return SegmentProcess<DataType, SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
              inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 3:
+      init_K = 0;
       return SegmentProcess<DataType, SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
              inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 4:
+      init_K = 1;
       return SegmentProcess<DataType, ProdFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
              inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     default:
