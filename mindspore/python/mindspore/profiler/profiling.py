@@ -320,7 +320,8 @@ class Profiler:
             "aic_metrics": "ArithmeticUtilization",
             "aicpu": "on",
             "profile_memory": profile_memory,
-            "hccl": profiler_communication
+            "hccl": profiler_communication,
+            "parallel_strategy": "on"
         }
 
         return profiling_options
@@ -1208,7 +1209,20 @@ class Profiler:
         parallel.ParseFromString(data)
         parallel_json = MessageToJson(parallel)
 
+        graph_proto_file = os.path.join(self._output_path, 'parallel_strategy_graph_{}.bin'.format(self._rank_id))
+        graph_proto_file = validate_and_normalize_path(graph_proto_file)
+        if not os.path.isfile(graph_proto_file):
+            return
+        with open(graph_proto_file, 'rb') as f:
+            data = f.read()
+        graph_proto = ProfilingParallel()
+        graph_proto.ParseFromString(data)
+        graph_proto_json = MessageToJson(graph_proto)
+
+        result_json = parallel_json.rstrip("}") + "," + graph_proto_json.lstrip("{")
+
         json_file = os.path.join(self._output_path, 'parallel_strategy_{}.json'.format(self._rank_id))
         with os.fdopen(os.open(json_file, os.O_WRONLY | os.O_CREAT, 0o660), 'w') as f:
-            f.write(parallel_json)
+            f.write(result_json)
         os.remove(binary_file)
+        os.remove(graph_proto_file)
