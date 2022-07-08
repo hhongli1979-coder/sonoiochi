@@ -6519,3 +6519,62 @@ class FFTWithSize(Primitive):
         validator.check_value_type('norm', norm, [str], self.name)
         validator.check_value_type('onesided', onesided, [bool], self.name)
         validator.check_value_type('signal_sizes', signal_sizes, [tuple, list], self.name)
+
+
+class InplaceIndexAdd(Primitive):
+    """
+    Adds tensor `updates` to specified axis and indices of tensor `var`. The axis should be in [0,  len(var.dim) - 1],
+    and indices should be in [0, the size of `var` - 1] at the axis dimension.
+
+    Args:
+        axis (int): The dimension along which to index.
+
+    Inputs:
+        - **var** (Parameter) - The input Parameter to add to.
+        - **indices** (Tensor) - Add the value of `var` and `updates` along the dimension of the `axis` according to the
+          specified index value, with data type int32.
+          The `indices` must be 1D with the same size as the size of `updates` in the `axis` dimension. The values
+          of `indices` should be in [0, b), where the b is the size of `var` in the `axis` dimension.
+        - **updates** (Tensor) - The input tensor with the value to add. Must have same data type as `var`.
+          The shape must be the same as `var` except the `axis` th dimension.
+
+    Outputs:
+        Tensor, has the same shape and dtype as `var`.
+
+    Raises:
+        TypeError: If `var` is not a Parameter.
+        TypeError: If neither `indices` nor `updates` is a Tensor.
+        ValueError: If axis is out of `var` rank's range.
+        ValueError: If `var` rank is not the same as `updates` rank.
+        ValueError: If shape of `indices` is not 1D or size of `indices` is not equal to dimension of updates[axis].
+        ValueError: If `updates`'s shape is not the same as `var` except the `axis` th dimension.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> var = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> indices = Tensor(np.array([0, 1]), mindspore.int32)
+        >>> updates = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplaceIndexAdd = ops.InplaceIndexAdd(axis=0)
+        >>> output = inplaceIndexAdd(var, indices, updates)
+        >>> print(output)
+        [[1.5 3. ]
+         [4.  5.5]
+         [5.  6. ]]
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, axis):
+        """Initialize InplaceIndexAdd"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['var', 'indices', 'updates'], outputs=['var'])
+        self.axis = axis
+        validator.check_value_type('axis', axis, [int], self.name)
+        
