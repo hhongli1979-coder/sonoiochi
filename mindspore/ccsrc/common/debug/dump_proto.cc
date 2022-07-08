@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "proto/anf_ir.pb.h"
+#include "proto/profiling_parallel.pb.h"
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
@@ -586,9 +587,13 @@ std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph) {
   return exporter.GetFuncGraphProtoString(func_graph);
 }
 
-void GetFuncGraphProto(const FuncGraphPtr &func_graph, irpb::GraphProto *graph_proto) {
+std::string GetFuncGraphProto(const FuncGraphPtr &func_graph) {
   ProtoExporter exporter;
+  irpb::ProfilingParallel profiling_parallel;
+  irpb::GraphProto *graph_proto = profiling_parallel.mutable_graph();
+  MS_EXCEPTION_IF_NULL(graph_proto);
   exporter.ExportFuncGraph(func_graph, graph_proto);
+  return profiling_parallel.SerializeAsString();
 }
 
 #ifdef ENABLE_DUMP_IR
