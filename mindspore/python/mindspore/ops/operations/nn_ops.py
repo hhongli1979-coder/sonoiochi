@@ -10479,7 +10479,7 @@ class SparseApplyAdagradDA(Primitive):
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
 
-class Glu(Primitive):
+class GLU(Primitive):
     r"""
     The gated linear unit.
     .. math ::
@@ -10511,7 +10511,7 @@ class Glu(Primitive):
 
     @prim_attr_register
     def __init__(self, axis=-1):
-        """Initialize Glu"""
+        """Initialize GLU"""
         validator.check_value_type("axis", axis, [int], self.name)
         # validator.check_number("axis", axis, -1, Rel.EQ, self.name)
 
