@@ -28,7 +28,7 @@ from mindspore.ops import constexpr
 from mindspore.ops.operations import _grad_ops as G
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _bdim_at_front, _raise_value_error, \
-    _handle_broadcasting, get_unsupported_dynamic_vmap_rule, _broadcast_by_axis
+    _handle_broadcasting, get_unsupported_dynamic_vmap_rule, _broadcast_by_axis, get_unop_vmap_rule
 from ..operations.array_ops import Fills
 from ..operations.array_ops import UniqueConsecutive
 from ..operations.array_ops import Col2Im
@@ -1497,8 +1497,56 @@ def get_expand_dims_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.Squeeze)
+def get_squeeze_vmap_rule(prim, axis_size):
+    """VmapRule for `Squeeze`."""
+    if hasattr(prim, 'axis'):
+        prim_axis = prim.axis
+    else:
+        prim_axis = None
+
+    @constexpr
+    def move_axis_back_by_step(axes, step):
+        new_axis = ()
+        for axis in axes:
+            new_axis = new_axis + (axis + step,)
+        return new_axis
+
+    @constexpr
+    def generate_all_axis_except_first(x_rank):
+        new_axis = ()
+        for i in range(1, x_rank, 1):
+            new_axis += (i,)
+        return new_axis
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, axis_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+
+        if prim_axis is None:
+            if axis_size == 1:
+                new_axis = generate_all_axis_except_first(F.rank(x))
+                batch_squeeze = P.squeeze(axis=new_axis)
+                out = batch_squeeze(x)
+                return (out, 0)
+
+            out = prim(x)
+            return (out, 0)
+
+        # prim_axis is not None
+        new_axis = move_axis_back_by_step(prim_axis, 1)
+        batch_squeeze = P.squeeze(axis=new_axis)
+        out = batch_squeeze(x)
+        return (out, 0)
+
+
 get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(NonZero)(get_unsupported_dynamic_vmap_rule)
 get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(P.Unique)(get_unsupported_dynamic_vmap_rule)
 get_unsupported_dynamic_vmap_rule = \
     vmap_rules_getters.register(UniqueConsecutive)(get_unsupported_dynamic_vmap_rule)
 get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(Col2Im)(get_unsupported_dynamic_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(ZerosLike)(get_unop_vmap_rule)

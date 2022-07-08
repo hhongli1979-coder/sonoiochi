@@ -1103,6 +1103,36 @@ def get_max_pool3d_with_argmax_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.LayerNorm)
+def get_layer_norm_vmap_rule(prim, axis_size):
+    """VmapRule for `LayerNorm`"""
+    begin_norm_axis = prim.begin_norm_axis
+    begin_params_axis = prim.begin_norm_axis
+
+    @constexpr
+    def preprocess_axis(norm_axis, params_axis):
+        if norm_axis >= 0:
+            norm_axis += 1
+        if params_axis >= 0:
+            params_axis += 1
+        return norm_axis, params_axis
+
+    def vmap_rule(x_bdim, gamma_bdim, beta_bdim):
+        x, x_dim = x_bdim
+        g, g_dim = gamma_bdim
+        b, b_dim = beta_dbim
+
+        x = _bdim_at_front(x, x_dim, axis_size)
+        g = _bdim_at_front(g, g_dim, axis_size)
+        b = _bdim_at_front(b, b_dim, axis_size)
+
+        new_norm_axis, new_params_axis = preprocess_axis(begin_norm_axis, begin_params_axis)
+        batch_layer_norm = P.LayerNorm(new_norm_axis, new_params_axis)
+        output = batch_layer_norm(x, g, b)
+
+        return (output, 0)
+
+
 # Unary vmap
 get_unop_vmap_rule = vmap_rules_getters.register(P.Elu)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.ReLU)(get_unop_vmap_rule)
@@ -1121,3 +1151,4 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Tanh)(get_unop_vmap_rule)
 # UnaryGrad vmap
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.TanhGrad)(get_unary_grad_vmap_rule)
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.SoftplusGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register(G.ReluGrad)(get_unary_grad_vmap_rule)
