@@ -10061,3 +10061,41 @@ class SparseApplyAdagradDA(Primitive):
                                         'grad', 'indices', 'lr', 'l1', 'l2', 'global_step'],
                                 outputs=['var'])
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+
+
+class GLU(Primitive):
+    r"""
+    The gated linear unit.
+    .. math ::
+        \text{GLU}(a, b) = a \otimes \sigma(b)
+
+    where `input` is split in half along `dim` to form `a` and `b`, :math:`\sigma`
+    is the sigmoid function and :math:`\otimes` is the element-wise product between matrices.
+    Args:
+	    axis (int): dimension on which to split the input. Default: -1.
+    Inputs:
+	    - **x** (Tensor) - input tensor.
+    Outputs:
+ 		- **y** (Tensor) - the output of Glu, has the same data type with `x`.
+	Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations import nn_ops
+        >>> inp = np.random.randn(2, 2, 4)
+        >>> inp = Tensor.from_numpy(inp).astype(mindspore.float32)
+        >>> res_glu = nn_ops.Glu(inp, axis=1)
+        >>> print(res_glu.shape)
+            (2, 1, 4)
+        >>> print(res_glu.dtype)
+            Float32
+    """
+
+    @prim_attr_register
+    def __init__(self, axis=-1):
+        """Initialize GLU"""
+        validator.check_value_type("axis", axis, [int], self.name)
+        # validator.check_number("axis", axis, -1, Rel.EQ, self.name)
+
