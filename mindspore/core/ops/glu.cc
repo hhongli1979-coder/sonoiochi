@@ -38,9 +38,14 @@ int64_t GLU::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }
+<<<<<<< HEAD
 
 namespace{
 abstract::ShapePtr GluInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+=======
+namespace {
+abstract::ShapePtr GLUInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+>>>>>>> 修改了GLU算子名为大写
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -70,17 +75,18 @@ TypePtr GLUInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
   return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
 }
 
-}
-AbstractBasePtr GluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-    MS_EXCEPTION_IF_NULL(primitive);
-    const int64_t kInputsNum = 1;
-    CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputsNum, primitive->name());
-    auto infer_type = GluInferType(primitive, input_args);
-    auto infer_shape = GluInferShape(primitive, input_args);
-    return abstract::MakeAbstract(infer_shape, infer_type);
+}  // namespace
+AbstractBasePtr GLUInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t kInputsNum = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputsNum, primitive->name());
+  auto infer_type = GLUInferType(primitive, input_args);
+  auto infer_shape = GLUInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 //
-REGISTER_PRIMITIVE_EVAL_IMPL(Glu, prim::kPrimGlu, GluInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(GLU, prim::kPrimGLU, GLUInfer, nullptr, true);
 
 }  // namespace ops
 }  // namespace mindspore
