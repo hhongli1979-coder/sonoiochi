@@ -34,7 +34,7 @@ using OpAdapterPtr = std::shared_ptr<transform::BaseOpAdapter>;
 using GraphRunnerPtr = std::shared_ptr<transform::GraphRunner>;
 using DfGraphConvertorPtr = std::shared_ptr<transform::DfGraphConvertor>;
 COMMON_EXPORT OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
-COMMON_EXPORT OpAdapterPtr FindAdapter(AnfNodePtr node, bool train = false);
+COMMON_EXPORT OpAdapterPtr FindAdapter(const AnfNodePtr node, bool train = false);
 
 COMMON_EXPORT bool IsPartialSuccNode(const AnfNodePtr node);
 COMMON_EXPORT bool IsWhileNode(const AnfNodePtr &node);

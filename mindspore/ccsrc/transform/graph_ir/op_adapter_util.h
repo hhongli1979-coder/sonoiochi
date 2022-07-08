@@ -29,7 +29,7 @@ static Q ConvertAnyUtil(const ValuePtr &value, const AnyTraits<P> &, const AnyTr
   return static_cast<Q>(GetValue<P>(value));
 }
 
-GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits);
+GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &);
 
 std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &name,
                                     const AnyTraits<std::vector<int64_t>>);
@@ -61,8 +61,8 @@ std::vector<Q> ConvertAnyUtil(const ValuePtr &value, AnyTraits<P>, const AnyTrai
 GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AnyValue>);
 
 bool IsCustomPrim(const PrimitivePtr &prim);
-bool IsCustomCNode(const AnfNodePtr &node);
-std::string GetOpIOFormat(const AnfNodePtr &node);
+bool IsCustomCNode(const AnfNodePtr &anf);
+std::string GetOpIOFormat(const AnfNodePtr &anf);
 }  // namespace transform
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_ADAPTER_UTIL_H_

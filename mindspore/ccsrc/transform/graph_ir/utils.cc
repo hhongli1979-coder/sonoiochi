@@ -56,12 +56,12 @@ OpAdapterPtr FindAdapter(const AnfNodePtr node, bool train) {
   return OpAdapterPtr(nullptr);
 }
 
-OpAdapterPtr FindAdapter(const std::string &name, bool train) {
-  auto it = OpAdapterMap::get().find(name);
+OpAdapterPtr FindAdapter(const std::string &op_name, bool train) {
+  auto it = OpAdapterMap::get().find(op_name);
   if (it != OpAdapterMap::get().end()) {
     return it->second->Get(train);
   }
-  MS_LOG(EXCEPTION) << "Can't find OpAdapter for " << name;
+  MS_LOG(EXCEPTION) << "Can't find OpAdapter for " << op_name;
 }
 
 void EraseGeResource() {
