@@ -174,6 +174,45 @@ def _get_dataset_aux(dataset):
     return dataset.__network_aux__
 
 
+def _send_data_func(dataset_helper, network):
+    """Continue to send data to device at the beginning of epoch."""
+    if isinstance(dataset_helper, DatasetHelper) and not dataset_helper.get_send_flag():
+        dataset_helper.set_send_flag(True)
+        dataset_iter = dataset_helper.iter
+        dataset = dataset_iter.dataset
+        epoch_num = dataset_iter.get_epoch_num()
+
+        dynamic_shape = False
+        if network.get_inputs() or _has_dynamic_shape(dataset_iter.dataset_shapes):
+            dynamic_shape = True
+
+        ds.config.set_dynamic_shape(dynamic_shape)
+        if not hasattr(dataset, '__transfer_dataset__'):
+            create_data_info_queue = (dataset_iter.sink_size == 1 and dataset_iter.sink_count == 1 and
+                                      dataset.get_dataset_size() != 1
+                                      and context.get_context("device_target") == "Ascend" and not dynamic_shape)
+            dataset.__transfer_dataset__ = _exec_datagraph(dataset, dataset_iter.sink_size,
+                                                           create_data_info_queue=create_data_info_queue,
+                                                           is_dynamic_shape=dynamic_shape)
+
+            if not hasattr(dataset, '__no_send__'):
+                _send_data(dataset, epoch_num)
+        else:
+            # if using an existed __transfer_dataset__, set the queue_name directly
+            if not dataset.__transfer_dataset__.queue_name:
+                _cell_graph_executor.set_queue_name(
+                    dataset.__transfer_dataset__.queue_name)
+            _send_data_no_flag(dataset, epoch_num)
+
+        dataset_iter.stop_send = dataset.__transfer_dataset__.stop_send
+        dataset_iter.release = dataset.__transfer_dataset__.release
+        dataset_iter.continue_send = dataset.__transfer_dataset__.continue_send
+        dataset_iter.get_data_info = dataset.__transfer_dataset__.get_data_info
+        dataset_iter.dynamic_min_max_shapes = dataset.dynamic_min_max_shapes
+        if hasattr(dataset.__transfer_dataset__, "_reset"):
+            dataset_iter._reset = dataset.__transfer_dataset__._reset  # pylint: disable=W0212
+
+
 def connect_network_with_dataset(network, dataset_helper):
     """
     Connect the `network` with dataset in `dataset_helper`.
@@ -215,6 +254,8 @@ def connect_network_with_dataset(network, dataset_helper):
     dataset_iter = dataset_helper.iter
     dataset = dataset_iter.dataset
     aux = _get_dataset_aux(dataset)
+
+    _send_data_func(dataset_helper, network)
 
     if isinstance(dataset_iter, _DatasetIterNormal):
         raise RuntimeError(
@@ -307,6 +348,7 @@ class DatasetHelper:
     """
 
     def __init__(self, dataset, dataset_sink_mode=True, sink_size=-1, epoch_num=1):
+        self._has_sent = False
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         Validator.check_is_int(sink_size)
         if sink_size < -1 or sink_size == 0:
@@ -411,6 +453,14 @@ class DatasetHelper:
         """
         return self.iter.dynamic_min_max_shapes()
 
+    def set_send_flag(self, flag):
+        """set send flag"""
+        self._has_sent = flag
+
+    def get_send_flag(self):
+        """get send flag"""
+        return self._has_sent
+
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -419,38 +469,20 @@ class _DatasetIter:
         self.dataset = dataset
         self.sink_size = sink_size
         self.sink_count = self.get_sink_count(dataset)
+        self.epoch_num = epoch_num
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(
             dataset)
-        self.dynamic_shape = _has_dynamic_shape(self.dataset_shapes) or ds.config.get_dynamic_shape()
-        if self.dynamic_shape:
-            ds.config.set_dynamic_shape(True)
+
         if not hasattr(dataset, '__transfer_dataset__'):
             if hasattr(dataset, '__loop_size__'):
                 # PS mode does not support loop sink and need get the real sink size.
                 if not (_is_role_worker() and _is_ps_mode()) or _enable_distributed_mindrt():
                     self.sink_size = dataset.__loop_size__
-            create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1
-                                      and context.get_context("device_target") == "Ascend" and not self.dynamic_shape)
-            dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size,
-                                                           create_data_info_queue=create_data_info_queue,
-                                                           is_dynamic_shape=self.dynamic_shape)
-
-            if not hasattr(dataset, '__no_send__'):
-                _send_data(dataset, epoch_num)
         else:
             # if using an existed __transfer_dataset__, set the queue_name directly
             if not dataset.__transfer_dataset__.queue_name:
                 _cell_graph_executor.set_queue_name(
                     dataset.__transfer_dataset__.queue_name)
-            _send_data_no_flag(dataset, epoch_num)
-
-        self.stop_send = dataset.__transfer_dataset__.stop_send
-        self.release = dataset.__transfer_dataset__.release
-        self.continue_send = dataset.__transfer_dataset__.continue_send
-        self.get_data_info = dataset.__transfer_dataset__.get_data_info
-        self.dynamic_min_max_shapes = dataset.dynamic_min_max_shapes
-        if hasattr(dataset.__transfer_dataset__, "_reset"):
-            self._reset = dataset.__transfer_dataset__._reset  # pylint: disable=W0212
 
     def __iter__(self):
         self.index = 0
@@ -478,6 +510,11 @@ class _DatasetIter:
                                  f"are not matched, dataset size should be divisible by 'sink_size'.")
             sink_count = math.ceil(dataset.get_dataset_size() / loop_size)
         return sink_count
+
+
+    def get_epoch_num(self):
+        return self.epoch_num
+
 
     def get_sink_size(self):
         """get sink_size to device"""

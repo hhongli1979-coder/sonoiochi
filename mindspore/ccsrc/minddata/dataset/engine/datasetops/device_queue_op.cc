@@ -127,6 +127,8 @@ Status DeviceQueueOp::CheckExceptions(const TensorRow &row) const {
 }
 
 Status DeviceQueueOp::operator()() {
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  dynamic_shape_ = cfg->dynamic_shape();
 #ifndef ENABLE_SECURITY
   RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
     "Detect first batch", std::bind(&DeviceQueueOp::DetectFirstBatch, this), nullptr, id()));
@@ -426,6 +428,8 @@ bool DeviceQueueOp::NoExceptionRaised() {
 }
 
 Status DeviceQueueOp::PushDataToGPU() {
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  dynamic_shape_ = cfg->dynamic_shape();
   RETURN_UNEXPECTED_IF_NULL(tree_);
   // Every thread use cuda api should SetThreadDevice
   RETURN_IF_NOT_OK(SetThreadDevice());
