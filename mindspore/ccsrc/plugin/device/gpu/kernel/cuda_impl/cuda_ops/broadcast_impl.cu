@@ -22,6 +22,7 @@
 constexpr float kFloatEplison = 1e-37;
 
 // Basic function
+
 template <typename T>
 struct GreaterFunc {
   __device__ __host__ __forceinline__ bool operator()(const T &lhs, const T &rhs) { return lhs > rhs; }
@@ -286,7 +287,7 @@ struct AddFunc {
   __device__ __host__ __forceinline__ Complex<T> operator()(const Complex<T> &lhs, const T &rhs) { return (lhs + rhs); }
   __device__ __host__ __forceinline__ Complex<T> operator()(const T &lhs, const Complex<T> &rhs) { return (lhs + rhs); }
   __device__ __host__ __forceinline__ Complex<T> operator()(const Complex<T> &lhs, const Complex<T> &rhs) {
-    return (lhs + rhs);
+    return Complex<T>(lhs + rhs);
   }
 };
 // DivNoNan check if rhs is less than epsilon
@@ -875,6 +876,14 @@ __global__ void ElewiseArithKernel(const int nums, const T *x0, const T *x1, T *
   }
 }
 
+// Element-wise ArithMetic
+template <typename T>
+__global__ void ElewiseArithAddKernel(const int nums, const T *x0, const T *x1, T *y) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < nums; pos += blockDim.x * gridDim.x) {
+    y[pos] = (x0[pos] + x1[pos]);
+  }
+}
+
 template <typename T1, typename T2, typename T3, typename Func>
 __global__ void ElewiseArithComplexKernel(const int nums, const T1 *x0, const T2 *x1, Complex<T3> *y) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < nums; pos += blockDim.x * gridDim.x) {
@@ -1010,6 +1019,10 @@ void ElewiseArith(const int &nums, enum BroadcastOpType op, const half *x0, cons
   }
 }
 
+template <typename T>
+void ElewiseArithAdd(const int &nums, const T *x0, const T *x1, T *y, cudaStream_t stream) {
+  return ElewiseArithAddKernel<T><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+}
 
 template <typename T>
 void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<T> *x0,
@@ -1047,6 +1060,32 @@ template CUDA_LIB_EXPORT void ElewiseArith(const int &nums, enum BroadcastOpType
                                            const uint64_t *x1, uint64_t *y, cudaStream_t stream);
 template CUDA_LIB_EXPORT void ElewiseArith(const int &nums, enum BroadcastOpType op, const bool *x0, const bool *x1,
                                            bool *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const double *x0, const double *x1,
+                                              double *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const float *x0, const float *x1,
+                                              float *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const half *x0, const half *x1,
+                                              half *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int *x0, const int *x1,
+                                              int *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int8_t *x0, const int8_t *x1,
+                                              int8_t *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint8_t *x0,
+                                              const uint8_t *x1, uint8_t *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int64_t *x0,
+                                              const int64_t *x1, int64_t *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int16_t *x0,
+                                              const int16_t *x1, int16_t *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint16_t *x0,
+                                              const uint16_t *x1, uint16_t *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint32_t *x0,
+                                              const uint32_t *x1, uint32_t *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint64_t *x0,
+                                              const uint64_t *x1, uint64_t *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const bool *x0, const bool *x1,
+                                              bool *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const Complex<floatT> *x0, const Complex<floatT> *x1,
+                                              Complex<floatT> *y, cudaStream_t stream);
 template CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<float> *x0,
                                                   const Complex<float> *x1, Complex<float> *y, cudaStream_t stream);
 template CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<float> *x0,

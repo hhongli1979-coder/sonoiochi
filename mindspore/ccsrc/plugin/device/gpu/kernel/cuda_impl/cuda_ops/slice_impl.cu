@@ -179,6 +179,14 @@ __global__ void FillArray(T *addr, const size_t len, const float value) {
   }
   return;
 }
+template <>
+__global__ void FillArray(cuComplex *addr, const size_t len, const float value) {
+  cuComplex value_ = make_cuComplex(value, 0);
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < len; pos += blockDim.x * gridDim.x) {
+    addr[pos] = value_;
+  }
+  return;
+}
 template <typename T>
 void FillDeviceArray(const size_t input_size, T *addr, const float value, cudaStream_t cuda_stream) {
   FillArray<<<GET_BLOCKS(input_size), GET_THREADS, 0, cuda_stream>>>(addr, input_size, value);
@@ -800,11 +808,11 @@ template CUDA_LIB_EXPORT void CalSlice4DGrad<Complex<float>>(const size_t s1, co
                                                              const Complex<float> *dy, Complex<float> *dx,
                                                              cudaStream_t stream);
 template CUDA_LIB_EXPORT void CalSlice4DGrad<Complex<double>>(const size_t s1, const size_t s2, const size_t s3,
-                                                             const size_t s4, const size_t l1, const size_t l2,
-                                                             const size_t l3, const size_t l4, const size_t d1,
-                                                             const size_t d2, const size_t d3, const size_t d4,
-                                                             const Complex<double> *dy, Complex<double> *dx,
-                                                             cudaStream_t stream);
+                                                              const size_t s4, const size_t l1, const size_t l2,
+                                                              const size_t l3, const size_t l4, const size_t d1,
+                                                              const size_t d2, const size_t d3, const size_t d4,
+                                                              const Complex<double> *dy, Complex<double> *dx,
+                                                              cudaStream_t stream);
 template CUDA_LIB_EXPORT void CalSlice4DGrad<double>(const size_t s1, const size_t s2, const size_t s3, const size_t s4,
                                                      const size_t l1, const size_t l2, const size_t l3, const size_t l4,
                                                      const size_t d1, const size_t d2, const size_t d3, const size_t d4,
@@ -918,8 +926,9 @@ template CUDA_LIB_EXPORT void FillDeviceArray<double>(const size_t input_size, d
 template CUDA_LIB_EXPORT void FillDeviceArray<Complex<float>>(const size_t input_size, Complex<float> *addr,
                                                               const float value, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void FillDeviceArray<Complex<double>>(const size_t input_size, Complex<double> *addr,
-                                                              const float value, cudaStream_t cuda_stream);
-
+                                                               const float value, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void FillDeviceArray<cuComplex>(const size_t input_size, cuComplex *addr,
+                                                                const float value, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void StridedSlice(const std::vector<size_t> &input_shape, const std::vector<int64_t> &begin,
                                            const std::vector<int64_t> &strides, const std::vector<size_t> &output_shape,
                                            const Complex<float> *input, Complex<float> *output,

@@ -87,6 +87,27 @@ class MatrixInverseGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         cublasDgetriBatched(handle_, len, reinterpret_cast<double **>(lu_batch_addr), len, pivo_addr,
                             reinterpret_cast<double **>(inv_batch_addr), len, info_addr, batchsize),
         "cublas trsm batched Fail");
+    } else if (std::is_same<T, cuComplex>::value) {
+      CHECK_CUBLAS_RET_WITH_EXCEPT(kernel_node_,
+                                   cublasCgetrfBatched(handle_, len, reinterpret_cast<cuComplex **>(lu_batch_addr), len,
+                                                       pivo_addr, info_addr, batchsize),
+                                   "cublas trsm batched Fail");
+      CHECK_CUBLAS_RET_WITH_EXCEPT(
+        kernel_node_,
+        cublasCgetriBatched(handle_, len, reinterpret_cast<cuComplex **>(lu_batch_addr), len, pivo_addr,
+                            reinterpret_cast<cuComplex **>(inv_batch_addr), len, info_addr, batchsize),
+        "cublas trsm batched Fail");
+    } else if (std::is_same<T, cuDoubleComplex>::value) {
+      CHECK_CUBLAS_RET_WITH_EXCEPT(
+        kernel_node_,
+        cublasZgetrfBatched(handle_, len, reinterpret_cast<cuDoubleComplex **>(lu_batch_addr), len, pivo_addr,
+                            info_addr, batchsize),
+        "cublas trsm batched Fail");
+      CHECK_CUBLAS_RET_WITH_EXCEPT(
+        kernel_node_,
+        cublasZgetriBatched(handle_, len, reinterpret_cast<cuDoubleComplex **>(lu_batch_addr), len, pivo_addr,
+                            reinterpret_cast<cuDoubleComplex **>(inv_batch_addr), len, info_addr, batchsize),
+        "cublas trsm batched Fail");
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type entered must be float or double.";
     }
