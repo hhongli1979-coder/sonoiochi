@@ -23,6 +23,8 @@
 #include "src/extendrt/infer_device_address.h"
 
 #include "plugin/factory/ms_factory.h"
+#include "include/common/utils/anfalgo.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
 #include "src/extendrt/utils/kernel_build_utils.h"
@@ -32,14 +34,15 @@ const size_t tensor_max_size = 0x1000000;
 
 Status SingleOpInferSession::Init(const std::shared_ptr<Context> context) {
   MS_LOG(INFO) << "SingleOpInferSession::Init";
-  session_basic_ = std::make_shared<session::SessionBasic>();
+  // session_basic_ = std::make_shared<session::SessionBasic>();
+  kernel_graph_utils_ = std::make_shared<mindspore::KernelGraphUtils>();
   return kSuccess;
 }
 
 Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph) {
   MS_LOG(INFO) << "SingleOpInferSession::CompileGraph";
   std::vector<KernelGraphPtr> all_out_graph;
-  kernel_graph_ = session_basic_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
+  kernel_graph_ = kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(kernel_graph_);
 
   auto &nodes = kernel_graph_->nodes();
@@ -101,8 +104,8 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph) {
 
   this->AssignKernelGraphAddress(kernel_graph_);
 
-  session_basic_->GetModelInputsInfo(kernel_graph_->graph_id(), &inputs_, &input_names_);
-  session_basic_->GetModelOutputsInfo(kernel_graph_->graph_id(), &outputs_, &output_names_);
+  kernel_graph_utils_->GetModelInputsInfo(kernel_graph_->graph_id(), &inputs_, &input_names_);
+  kernel_graph_utils_->GetModelOutputsInfo(kernel_graph_->graph_id(), &outputs_, &output_names_);
 
   return kSuccess;
 }

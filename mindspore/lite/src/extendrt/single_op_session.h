@@ -21,7 +21,8 @@
 #include <vector>
 
 #include "src/extendrt/infer_session.h"
-#include "backend/common/session/session_basic.h"
+// #include "backend/common/session/session_basic.h"
+#include "extendrt/utils/kernel_graph_utils.h"
 
 namespace mindspore {
 class SingleOpInferSession : public InferSession {
@@ -53,7 +54,8 @@ class SingleOpInferSession : public InferSession {
   void CopyOutputs(std::vector<tensor::TensorPtr> *outputs);
 
  private:
-  session::SessionPtr session_basic_;
+  // session::SessionPtr session_basic_;
+  KernelGraphUtilsPtr kernel_graph_utils_;
   KernelGraphPtr kernel_graph_;
   std::vector<tensor::TensorPtr> inputs_;
   std::vector<std::string> input_names_;

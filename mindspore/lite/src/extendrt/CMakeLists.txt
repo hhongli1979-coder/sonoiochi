@@ -38,6 +38,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/single_op_session.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/infer_device_address.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_build_utils.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_graph_utils.cc
             )
 
     set(FBS_FILES
@@ -74,18 +75,20 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     set(KERNEL_GRAPH_SRC ${KERNEL_GRAPH_SRC}
         ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
         ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
-        ${CCSRC_DIR}/backend/common/session/session_basic.cc
-        ${CCSRC_DIR}/backend/common/session/session_factory.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/executor.cc
-        ${CCSRC_DIR}/backend/common/session/executor_manager.cc
+        # ${CCSRC_DIR}/backend/common/session/session_basic.cc
+        # ${CCSRC_DIR}/backend/common/session/session_factory.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/executor.cc
+        # ${CCSRC_DIR}/backend/common/session/executor_manager.cc
         ${CCSRC_DIR}/backend/common/somas/somas.cc
         ${CCSRC_DIR}/backend/common/somas/somas_tensor.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_pre.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_core.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_alg.cc
         ${CCSRC_DIR}/backend/graph_compiler/graph_partition.cc
+        # ${CCSRC_DIR}/backend/graph_compiler/segment_runner.cc
         # ${CCSRC_DIR}/backend/graph_compiler/transform.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/utils/segment_utils.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/utils/segment_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
         # ${CCSRC_DIR}/backend/graph_compiler/vmimpl.cc
         # ${CCSRC_DIR}/backend/common/optimizer/helper.cc
         # ${CCSRC_DIR}/backend/common/optimizer/const_input_to_attr.cc
@@ -101,6 +104,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CCSRC_DIR}/runtime/device/memory_scheduler.cc
         ${CCSRC_DIR}/runtime/device/memory_offload_strategy.cc
         ${CCSRC_DIR}/runtime/device/memory_manager.cc
+        ${CCSRC_DIR}/runtime/device/auto_mem_offload.cc
         ${CCSRC_DIR}/runtime/pynative/op_executor.cc
         ${CCSRC_DIR}/runtime/pynative/op_runtime_info.cc
         ${CCSRC_DIR}/runtime/hardware/device_type.cc

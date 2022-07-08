@@ -18,9 +18,12 @@
 #include "extendrt/single_op_session.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/common_utils.h"
-#include "backend/common/session/session_basic.h"
+// #include "backend/common/session/session_basic.h"
 #include "backend/graph_compiler/graph_partition.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
+#include "extendrt/utils/kernel_graph_utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn,   prim::kPrimPartial,
@@ -46,14 +49,16 @@ class DefaultInferSession : public InferSession {
   tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
 
  private:
-  session::SessionPtr session_basic_;
+  // session::SessionPtr session_basic_;
+  KernelGraphUtilsPtr kernel_graph_utils_;
   KernelGraphPtr kernel_graph_;
   std::vector<KernelGraphPtr> kernel_graphs_;
 };
 
 Status DefaultInferSession::Init(const std::shared_ptr<Context> context) {
   MS_LOG(INFO) << "DefaultInferSession::Init";
-  session_basic_ = std::make_shared<session::SessionBasic>();
+  // session_basic_ = std::make_shared<session::SessionBasic>();
+  kernel_graph_utils_ = std::make_shared<mindspore::KernelGraphUtils>();
   partition_ = std::make_shared<compile::GraphPartition>(ms_infer_cut_list, "ms");
   return kSuccess;
 }
@@ -67,8 +72,12 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
     FuncGraphPtr fg;
     AnfNodePtrList inputs;
     AnfNodePtrList outputs;
-    auto kernel_seg_graph =
-      session_basic_->ConstructKernelGraph(segment->nodes_, outputs, mindspore::device::DeviceType::kCPU);
+    KernelGraphPtr kernel_seg_graph;
+    if (segment == nullptr) {
+      continue;
+    }
+    // auto ke rnel_seg_graph =
+    // kernel_graph_utils_->ConstructKernelGraph(segment->nodes_, outputs, mindspore::device::DeviceType::kCPU);
     auto kernel_nodes = kernel_seg_graph->execution_order();
 
     MS_LOG(INFO) << "DefaultInferSession::CompileGraph Dump Kernels";
@@ -82,7 +91,8 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
     kernel_graphs_.push_back(kernel_seg_graph);
   }
   // std::vector<KernelGraphPtr> all_out_graph;
-  // kernel_graph_ = session_basic_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
+  // kernel_graph_ = kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph,
+  // mindspore::device::DeviceType::kCPU);
 
   // auto &kernel_nodes = kernel_graph_->execution_order();
   // for (const auto &kernel_node : kernel_nodes) {
