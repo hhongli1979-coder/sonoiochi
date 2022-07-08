@@ -1523,8 +1523,8 @@ void AscendStreamAssign::GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph
   if (ExistStreamSendAfterLastHcomNode(root_graph, graph_id)) {
     return;
   }
-  MS_LOG(WARNING) << "There is no event between computing stream and hcom stream in graph " << graph_id
-                  << " need insert event.";
+  MS_LOG(ERROR) << "There is no event between computing stream and hcom stream in graph " << graph_id
+                << " need insert event.";
 
   auto cnodes = root_graph->execution_order();
   AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
@@ -1541,8 +1541,7 @@ void AscendStreamAssign::GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph
   }
 
   std::set<std::string> ending_nodes = {kStreamActiveOpName, kLabelGotoOpName};
-  // insert StreamRecv node before the last node in the graph if the node is <StreamActive, LabelGoto> or insert
-  // StreamRecv node after the last node, at the same time, the next node of the last not in the graph is LabelSet.
+
   for (auto iter = cnodes.end() - 1; iter >= cnodes.begin(); iter--) {
     if (AnfAlgo::GetGraphId((*iter).get()) != graph_id) {
       continue;
@@ -1550,19 +1549,21 @@ void AscendStreamAssign::GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph
     auto node_name = common::AnfAlgo::GetCNodeName(*iter);
     auto cnode = (*iter)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
+    // Hcom node and StreamSend node may the last node in the graph
+    if (IsHcom(*iter) || IsPrimitiveCNode(*iter, prim::kPrimStreamSend)) {
+      continue;
+    }
     CNodePtr recv_cnode = CreateRecvApplyKernel(root_graph, cur_event_id, AnfAlgo::GetStreamId(cnode));
-    if (ending_nodes.find(node_name) != ending_nodes.end()) {
-      MS_LOG(INFO) << "Insert StreamRecv " << cur_event_id << " before node: " << (*iter)->fullname_with_scope();
-      iter = cnodes.insert(iter, recv_cnode);
-      break;
-    } else if ((iter < cnodes.end() - 1) && common::AnfAlgo::GetCNodeName(*(iter + 1)) == kLabelSetOpName) {
+    // insert StreamRecv node before the last node in the graph if the node is <StreamActive, LabelGoto> or insert
+    // StreamRecv node after the last node, at the same time, the next node of the last not in the graph is LabelSet.
+    if ((iter < cnodes.end() - 1) && common::AnfAlgo::GetCNodeName(*(iter + 1)) == kLabelSetOpName) {
       MS_LOG(INFO) << "Insert StreamRecv " << cur_event_id << "after node: " << (*iter)->fullname_with_scope();
-      iter = cnodes.insert(iter + 1, recv_cnode);
+      cnodes.insert(iter + 1, recv_cnode);
       break;
     } else {
-      MS_LOG(EXCEPTION) << "The last node of graph " << graph_id
-                        << " is not in the set <StreamActive, LabelGoto>, whereas is " << (*iter)->fullname_with_scope()
-                        << ", and check whether the next node exists and is LabelSet.";
+      MS_LOG(INFO) << "Insert StreamRecv " << cur_event_id << " before node: " << (*iter)->fullname_with_scope();
+      cnodes.insert(iter, recv_cnode);
+      break;
     }
   }
   root_graph->set_execution_order(cnodes);
@@ -1581,10 +1582,8 @@ void AscendStreamAssign::GetAllGraphID(const NotNull<KernelGraphPtr> &graph_ptr,
 // stream, causing the next loop to start without waiting for the end of the communication stream.
 // Solution: In the above scenario, insert 'send' after the last communication operator, and insert 'recv' before the
 //  `active` operator in the calculation stream to ensure loop synchronization.
+// There is the same problem when loop sink mode is false, using the same solution.
 void AscendStreamAssign::InsertEventForIndependentHcom(const NotNull<KernelGraphPtr> &graph_ptr) {
-  if (!KernelAdjust::NeedLoopSink()) {
-    return;
-  }
   std::vector<uint32_t> graphs_id;
   GetAllGraphID(graph_ptr, &graphs_id);
   for (auto graph_id : graphs_id) {
@@ -2337,7 +2336,11 @@ void AscendStreamAssign::CheckEventAssign(const NotNull<KernelGraphPtr> &graph_p
       auto first_name = common::AnfAlgo::GetCNodeName(item.second[0]);
       auto second_name = common::AnfAlgo::GetCNodeName(item.second[1]);
       if (!(first_name == kSendOpName && second_name == kRecvOpName)) {
-        MS_LOG(EXCEPTION) << "Send should be before recv, invalid event id is:" << item.first;
+        MS_LOG(WARNING) << "Send should be before recv, invalid event id is:" << item.first << ", first node is "
+                        << item.second[0]->fullname_with_scope()
+                        << ", stream id is: " << AnfAlgo::GetStreamId(item.second[0]) << ", second node is "
+                        << item.second[1]->fullname_with_scope()
+                        << ", stream id is: " << AnfAlgo::GetStreamId(item.second[1]);
       }
     }
   }
@@ -2803,14 +2806,13 @@ void AscendStreamAssign::FindEventRelations(const NotNull<KernelGraphPtr> &graph
   }
   auto exe_orders = graph_ptr->execution_order();
   // find all event info
-  for (size_t i = 0; i < exe_orders.size(); i++) {
-    auto cur_cnode = exe_orders[i];
-    auto name = common::AnfAlgo::GetCNodeName(cur_cnode);
-    if (name == kSendOpName) {
+  for (const auto &cur_cnode : exe_orders) {
+    if (IsPrimitiveCNode(cur_cnode, prim::kPrimStreamSend)) {
       event_map_[cur_cnode] = {};
     }
-
-    if (name == kRecvOpName) {
+  }
+  for (const auto &cur_cnode : exe_orders) {
+    if (IsPrimitiveCNode(cur_cnode, prim::kPrimStreamRecv)) {
       auto recv_event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(cur_cnode, kAttrEventId);
       for (auto &item : event_map_) {
         auto send_event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(item.first, kAttrEventId);
@@ -2822,6 +2824,12 @@ void AscendStreamAssign::FindEventRelations(const NotNull<KernelGraphPtr> &graph
     }
   }
 
+  for (auto &item : event_map_) {
+    if (item.second == nullptr) {
+      MS_LOG(EXCEPTION) << "Can not find paired recv node for send node: " << item.first->fullname_with_scope()
+                        << ", event id:" << common::AnfAlgo::GetNodeAttr<uint32_t>(item.first, kAttrEventId);
+    }
+  }
   // delete useless event info
   auto begin = event_map_.begin();
   while (begin != event_map_.end()) {
