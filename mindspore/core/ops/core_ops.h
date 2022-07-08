@@ -241,7 +241,7 @@ constexpr auto kHSwish = "HSwish";
 constexpr auto kHSwishGrad = "HSwishGrad";
 constexpr auto kSparseApplyAdagradDA = "SparseApplyAdagradDA";
 constexpr auto kMaxPool3DWithArgmax = "MaxPool3DWithArgmax";
-constexpr auto kGlu = "Glu";
+constexpr auto kGLU = "GLU";
 
 // Random
 constexpr auto kStandardNormal = "StandardNormal";
