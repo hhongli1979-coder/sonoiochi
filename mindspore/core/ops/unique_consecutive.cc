@@ -29,6 +29,7 @@ namespace mindspore {
 namespace ops {
 namespace {
 constexpr int64_t kUniqueConsecutiveInputNum = 1;
+// for aicpu, if axis is 1000, that represents None.
 constexpr int64_t kAxisIsNone = 1000;
 abstract::BaseShapePtr UniqueConsecutiveInferShape(const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
@@ -61,7 +62,7 @@ abstract::BaseShapePtr UniqueConsecutiveInferShape(const PrimitivePtr &primitive
     int64_t axis = GetValue<int64_t>(axis_ptr);
     int64_t ndims = SizeToLong(input_shape_vec.size());
     if (axis >= ndims || axis < -ndims) {
-      MS_LOG(EXCEPTION) << "node:" << op_name << " axis must be in the range [-" << ndims << "," << ndims << ")"
+      MS_LOG(EXCEPTION) << "For " << op_name << ", the axis must be in the range [-" << ndims << "," << ndims << ")"
                         << "but got" << axis << ".";
     }
     if (axis < 0) {
@@ -106,10 +107,14 @@ abstract::BaseShapePtr UniqueConsecutiveInferShape(const PrimitivePtr &primitive
 TypePtr UniqueConsecutiveInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto name = primitive->name();
-  const std::set valid_types = {kInt32, kInt64, kFloat16, kFloat, kFloat64};
+  const std::set valid_types = {kInt32, kInt64, kFloat16, kFloat};
   auto input_type =
     CheckAndConvertUtils::CheckTypeValid("input", input_args[kInputIndex0]->BuildType(), valid_types, name);
-  std::vector<TypePtr> ret_type_vec = {input_type, kInt32, kInt32};
+  TypePtr idx_type = kInt32;
+  if (input_type == kInt64) {
+    idx_type = kInt64;
+  }
+  std::vector<TypePtr> ret_type_vec = {input_type, idx_type, idx_type};
   return std::make_shared<Tuple>(ret_type_vec);
 }
 }  // namespace
