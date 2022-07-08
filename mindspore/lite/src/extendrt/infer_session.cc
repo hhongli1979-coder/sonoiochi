@@ -63,8 +63,8 @@ Status DefaultInferSession::Init(const std::shared_ptr<Context> context) {
 Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
   MS_LOG(INFO) << "DefaultInferSession::CompileGraph";
 
-  // bool contain_multi_target = false;
-  // const auto &segments = partition_->Partition(graph, &contain_multi_target);
+  bool contain_multi_target = false;
+  const auto &segments = partition_->Partition(graph, &contain_multi_target);
 
   for (auto &segment : segments) {
     FuncGraphPtr fg;
@@ -75,22 +75,20 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
       continue;
     }
     // auto ke rnel_seg_graph =
-    // kernel_graph_utils_->ConstructKernelGraph(segment->nodes_, outputs, mindspore::device::DeviceType::kCPU);
     auto kernel_nodes = kernel_seg_graph->execution_order();
 
-    // MS_LOG(INFO) << "DefaultInferSession::CompileGraph Dump Kernels";
-    // for (const auto &kernel_node : kernel_nodes) {
-    //   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    //   std::shared_ptr<kernel::CpuKernelMod> cpu_kernel_mod =
-    //     kernel::Factory<kernel::CpuKernelMod>::Instance().Create(kernel_name);
-    //   MS_LOG(INFO) << "DefaultInferSession::CompileGraph kernels " << kernel_name;
-    // }
+    MS_LOG(INFO) << "DefaultInferSession::CompileGraph Dump Kernels";
+    for (const auto &kernel_node : kernel_nodes) {
+      std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+      std::shared_ptr<kernel::CpuKernelMod> cpu_kernel_mod =
+        kernel::Factory<kernel::CpuKernelMod>::Instance().Create(kernel_name);
+      MS_LOG(INFO) << "DefaultInferSession::CompileGraph kernels " << kernel_name;
+    }
 
-    // kernel_graphs_.push_back(kernel_seg_graph);
-  // }
+    kernel_graphs_.push_back(kernel_seg_graph);
+  }
   // std::vector<KernelGraphPtr> all_out_graph;
   // kernel_graph_ = kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph,
-  // mindspore::device::DeviceType::kCPU);
 
   // auto &kernel_nodes = kernel_graph_->execution_order();
   // for (const auto &kernel_node : kernel_nodes) {
