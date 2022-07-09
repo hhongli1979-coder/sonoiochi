@@ -30,13 +30,8 @@ constexpr size_t kOutputDim = 2;
 void NonZeroCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  if (AnfAlgo::IsShapesDynamic({input_shape, output_shape})) {
-    return;
-  }
-  input_shape_ = Convert2SizeT(input_shape);
-  output_shape_ = Convert2SizeT(output_shape);
+  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
   input_rank_ = input_shape_.size();
   node_wpt_ = kernel_node;
   if (input_shape_.size() < kInputMinDim) {
@@ -49,7 +44,7 @@ void NonZeroCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
                       << ", but got " << output_shape_.size() << ".";
   }
 
-  if (output_shape_[1] != input_rank_) {
+  if (LongToSize(output_shape_[1]) != input_rank_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape[1] of output should be equal to rank of input"
                       << ", but got output_shape[1]=" << output_shape_[1] << " and x_rank=" << input_rank_ << ".";
   }
@@ -63,6 +58,27 @@ void NonZeroCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "NonZero does not support this kernel data type: " << kernel_attr;
   }
   kernel_func_ = func_list_[index].second;
+  is_need_retrieve_output_shape_ = true;
+}
+
+void NonZeroCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
+  // Manually allocate input and output size, because max shape is not set in infer function.
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  input_size_list_.clear();
+  output_size_list_.clear();
+  // Set input size list.
+  TypeId type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex0);
+  size_t type_size = GetTypeByte(TypeIdToType(type_id));
+  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex0);
+  size_t input_num =
+    shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies{});
+  size_t tensor_size = input_num * type_size;
+  tensor_size = std::max(tensor_size, type_size);
+  (void)input_size_list_.emplace_back(tensor_size);
+  // Set output size list.
+  TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(kernel_node, kIndex0);
+  type_size = GetTypeByte(TypeIdToType(output_type_id));
+  output_size_list_.push_back(input_num * shape.size() * type_size);
 }
 
 template <typename T>
