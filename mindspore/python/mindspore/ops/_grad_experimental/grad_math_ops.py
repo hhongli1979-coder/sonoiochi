@@ -23,6 +23,7 @@ from .. import functional as F
 from .. import operations as P
 from ..operations.math_ops import Trace, Bernoulli, Renorm
 from ..operations.math_ops import Real, Imag, Complex, Angle
+from ..operations.math_ops import ComplexAbs
 from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
@@ -308,18 +309,6 @@ def get_bprop_lp_norm(self):
     return bprop
 
 
-@bprop_getters.register(G.MaximumGrad)
-def get_bprop_maximum_grad(self):
-    """Grad definition for `MaximumGrad` operation."""
-    input_grad = G.MaximumGradGrad()
-
-    def bprop(x1, x2, out, dout):
-        sopd_x1, sopd_x2, sopd_grad = input_grad(x1, x2, dout[0], dout[1])
-        return sopd_x1, sopd_x2, sopd_grad
-
-    return bprop
-
-
 @bprop_getters.register(P.MatrixInverse)
 def get_bprop_matrix_inverse(self):
     """Generate bprop for MatrixInverse"""
@@ -480,6 +469,19 @@ def get_bprop_complex(self):
         dx = real_grad(dout)
         dy = imag_grad(dout)
         return (dx, dy,)
+
+    return bprop
+
+
+@bprop_getters.register(ComplexAbs)
+def get_bprop_complex_abs(self):
+    """Grad definition for `Real` operation."""
+    div_no_nan = P.DivNoNan()
+    complex_grad = Complex()
+    mul = P.Mul()
+
+    def bprop(x, out, dout):
+        return (div_no_nan(mul(complex_grad(dout, zeros_like(dout)), x), complex_grad(out, zeros_like(out))),)
 
     return bprop
 
@@ -852,6 +854,7 @@ def get_bprop_cholesky_solve(self):
     shape_op = P.Shape()
     upper = self.upper
     cholesky_solve = CholeskySolve(upper=self.upper)
+
     def bprop(x1, x2, out, dout):
         flag = 0
         if dout.dtype == mstype.float64:
@@ -878,5 +881,37 @@ def get_bprop_cholesky_solve(self):
             dx1 = F.cast(dx1, mstype.float64)
             dx2 = F.cast(dx2, mstype.float64)
         return dx1, dx2
+
+    return bprop
+
+
+@bprop_getters.register(P.NextAfter)
+def get_bprop_nextafter(self):
+    """Grad definition for 'NextAfter' operation"""
+    shape = P.Shape()
+    ones = P.Ones()
+    zeros = P.Zeros()
+    dtype = P.DType()
+    reshape = P.Reshape()
+    cast = P.Cast()
+
+    def bprop(x1, x2, out, dout):
+        dout_type = dtype(dout)
+        x1_type = dtype(x1)
+        x2_type = dtype(x2)
+        if x1_type == mstype.float64:
+            x1 = cast(x1, mstype.float32)
+        if x2_type == mstype.float64:
+            x2 = cast(x2, mstype.float32)
+        if dout_type == mstype.float64:
+            dout = cast(dout, mstype.float32)
+
+        s_x1 = shape(x1)
+        s_x2 = shape(x2)
+        partial_x1 = ones(s_x1, dtype(x1))
+        partial_x2 = zeros(s_x2, dtype(x2))
+        dx1 = reshape(partial_x1 * dout, s_x1)
+        dx2 = reshape(partial_x2 * dout, s_x2)
+        return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
 
     return bprop
