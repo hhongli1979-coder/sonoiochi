@@ -7910,3 +7910,48 @@ class AffineGrid(Primitive):
         """Initialize AffineGrid."""
         validator.check_value_type("align_corners", align_corners, [bool], self.name)
         self.init_prim_io_names(inputs=['theta', 'output_size'], outputs=['y'])
+
+class IndexPut(Primitive):
+    r"""
+    According to the index number of indexes, replace the value corresponding to X1 with the value in x2.
+
+    Args:
+        accumulate (int) – whether to accumulate into self.Default: 0.
+    Inputs:
+        - **x1** (Tensor) - The target tensor. Must be one of the following types:
+        float16, float32, double, int32, uint8, int16, int8, complex64, int64,qint8, 
+        quint8, qint32, uint16, complex128, uint32, uint64.
+        - **x2** (Tensor) - A Tensor of the same type as "x1"
+        - **indices** (Tensor) - A Tensor of the indices.
+
+    Outputs:
+        y: A Tensor. Same as input "x1".
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1=Tensor(np.array([[1,2,3],[4,5,6]]).astype(nptype))
+        >>> x2=Tensor(np.array([3]).astype(nptype))
+        >>> indices=[Tensor(np.array([0,0]).astype(nptype1)),Tensor(np.array([0,1]).astype(nptype1))]
+        >>> accumulate=1
+        >>> op = ops.IndexPut(accumulate=accumulate)
+        >>> output = op(x1, x2, indices)
+        >>> print(output)
+         [[4 5 3]
+         [4 5 6]]
+    """
+
+    __mindspore_signature__=(
+        sig.make_sig('x1',dtype=sig.sig_dtype.T),
+        sig.make_sig('x2',dtype=sig.sig_dtype.T),
+        sig.make_sig('indices',dtype=sig.sig_dtype.T1)
+    )
+    @prim_attr_register
+    def __init__(self,accumulate=0):
+        self.add_prim_attr("cust_aicpu",self.name)
+        self.accumulate=accumulate
+        validator.check_value_type('accumulate',accumulate,[int],self.name)
+        self.init_prim_io_names(inputs=['x1','x2','indices'],outputs=['y'])
+        self.add_prim_attr("accumulate",accumulate)
+
