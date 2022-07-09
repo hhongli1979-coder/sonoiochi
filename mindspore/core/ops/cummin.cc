@@ -20,6 +20,7 @@
 #include "utils/check_convert_utils.h"
 #include "ops/cummin.h"
 #include "mindapi/src/helper.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -51,11 +52,20 @@ TuplePtr CumminInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
 }
 }  // namespace
 
+void Cummin::Init(const int64_t &axis) { this->set_axis(axis); }
+
+void Cummin::set_axis(const int64_t &axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
+
+int64_t Cummin::get_axis() const {
+  auto value_ptr = GetAttr(kAxis);
+  return GetValue<int64_t>(value_ptr);
+}
 MIND_API_OPERATOR_IMPL(Cummin, BaseOperator);
+
 AbstractBasePtr CumminInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", input_args.size(), kEqual, 1, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
   MS_EXCEPTION_IF_NULL(primitive);
   auto type = CumminInferType(primitive, input_args);
   auto shape = CumminInferShape(primitive, input_args);

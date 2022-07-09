@@ -18,10 +18,8 @@
 
 #include <string>
 #include <vector>
-#include "src/kernel_exec.h"
-#include "src/sub_graph_kernel.h"
-#include "nnacl/format_transpose_parameter.h"
-#include "src/runtime/kernel/cpu/base/format_transpose.h"
+#include "src/runtime/kernel_exec.h"
+#include "src/runtime/sub_graph_kernel.h"
 
 namespace mindspore::lite::pass {
 static const std::vector<int> nh2nc_perm = {0, 3, 1, 2};
@@ -52,7 +50,5 @@ int InsertPostTranspose(kernel::SubGraphKernel *subgraph, kernel::KernelExec *ke
                         std::vector<Tensor *> *all_tensors, const TransInfoPair &trans_info, const int &index);
 
 int GetTransposeInfo(const kernel::KernelExec *kernel, TransInfoPair *trans_info);
-
-void PrintfSubgraph(kernel::SubGraphKernel *subgraph);
 }  // namespace mindspore::lite::pass
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_PASS_PASS_UTILS_H_

@@ -101,6 +101,7 @@ AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/kernels/image/lite_cv  MINDDATA_KERNELS_IMA
 
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/kernels/ir MINDDATA_KERNELS_IR_SRC_FILES)
 
+message(STATUS "Compile minddata in [${MSLITE_MINDDATA_IMPLEMENT}] mode")
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
     include_directories("${MINDDATA_DIR}")
     include_directories("${MINDDATA_DIR}/kernels/image")
@@ -108,14 +109,12 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
     include_directories("${TOP_DIR}")
 
     set(MINDDATA_FULL_SRC
-        ${TOP_DIR}/mindspore/lite/src/cxx_api/types.cc
-        ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor_utils.cc
-        ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor/tensor_impl.cc
+        ${TOP_DIR}/mindspore/lite/src/runtime/cxx_api/types.cc
+        ${TOP_DIR}/mindspore/lite/src/runtime/cxx_api/tensor_utils.cc
+        ${TOP_DIR}/mindspore/lite/src/runtime/cxx_api/tensor/tensor_impl.cc
         ${TOP_DIR}/mindspore/lite/src/tensor.cc
         ${TOP_DIR}/mindspore/lite/src/common/utils.cc
-        ${TOP_DIR}/mindspore/lite/src/ms_tensor.cc
         ${TOP_DIR}/mindspore/lite/src/common/string_util.cc
-        ${TOP_DIR}/mindspore/lite/src/common/lite_utils.cc
         ${CORE_DIR}/utils/status.cc
         ${MINDDATA_DIR}/api/datasets.cc
         ${MINDDATA_DIR}/kernels/data/data_utils.cc
@@ -280,8 +279,6 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_bgr_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_rgb_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rotate_ir.cc
-        ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.cc
-        ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/swap_red_blue_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/uniform_aug_ir.cc
         ${MINDDATA_DIR}/callback/callback_manager.cc
@@ -325,20 +322,21 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         )
 
     # ref: https://github.com/android/ndk/issues/1202
-    if(PLATFORM_ARM32)
-    file(GLOB_RECURSE LIBCLANG_RT_LIB $ENV{ANDROID_NDK}/libclang_rt.builtins-arm-android.a)
-    if(LIBCLANG_RT_LIB STREQUAL "")
-    MESSAGE(FATAL_ERROR "Cannot find libclang_rt.builtins-arm-androi2d.a in $ENV{ANDROID_NDK}")
-    endif()
-    target_link_libraries(minddata-lite ${LIBCLANG_RT_LIB})
-    target_link_libraries(minddata-lite_static ${LIBCLANG_RT_LIB})
-    endif()
+    if(ANDROID_NDK)
+        if(PLATFORM_ARM32)
+            file(GLOB_RECURSE LIBCLANG_RT_LIB $ENV{ANDROID_NDK}/libclang_rt.builtins-arm-android.a)
+            if(LIBCLANG_RT_LIB STREQUAL "")
+                MESSAGE(FATAL_ERROR "Cannot find libclang_rt.builtins-arm-androi2d.a in $ENV{ANDROID_NDK}")
+            endif()
+            target_link_libraries(minddata-lite ${LIBCLANG_RT_LIB})
+            target_link_libraries(minddata-lite_static ${LIBCLANG_RT_LIB})
+        endif()
 
-    if(PLATFORM_ARM32 OR PLATFORM_ARM64)
-        target_link_libraries(minddata-lite log)
-        target_link_libraries(minddata-lite_static log)
-    elseif()
-endif()
+        if(PLATFORM_ARM32 OR PLATFORM_ARM64)
+            target_link_libraries(minddata-lite log)
+            target_link_libraries(minddata-lite_static log)
+        endif()
+    endif()
 elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
     include_directories("${MINDDATA_DIR}/kernels/image")
     include_directories("${MINDDATA_DIR}/util")
@@ -423,8 +421,6 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_rgb_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_gray_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/rotate_ir.cc
-            ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.cc
-            ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/swap_red_blue_ir.cc
             ${MINDDATA_DIR}/kernels/ir/vision/uniform_aug_ir.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/wrapper/MDToDApi.cc
@@ -433,7 +429,7 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
 
     set(MINDSPORE_LITE_CXXAPI_SRC
             ${CORE_DIR}/utils/status.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/types.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/cxx_api/types.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/tensor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/utils.cc
             )
@@ -584,8 +580,6 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
         ${MINDDATA_DIR}/kernels/ir/vision/rgba_to_rgb_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rgb_to_gray_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/rotate_ir.cc
-        ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.cc
-        ${MINDDATA_DIR}/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/swap_red_blue_ir.cc
         ${MINDDATA_DIR}/kernels/ir/vision/uniform_aug_ir.cc
         )

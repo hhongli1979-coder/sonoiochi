@@ -100,7 +100,7 @@ class CtcLossGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
-    auto probs_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput0th);
+    auto probs_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput0th));
     auto indice_dims = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput1st);
     auto labels_dims = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput2nd);
     auto sequence_length_dims = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput3rd);
@@ -113,31 +113,26 @@ class CtcLossGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       return true;
     }
     if (probs_shape.size() != kProbDimSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of x should be 3, but got "
-                        << probs_shape.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of x must be 3, but got " << probs_shape.size();
     }
     probs_dims_[kProbDimsIdxForMaxTime] = probs_shape[kProbDimsIdxForMaxTime];
     probs_dims_[kProbDimsIdxForBatch] = probs_shape[kProbDimsIdxForBatch];
     probs_dims_[kProbDimsIdxForNumClass] = probs_shape[kProbDimsIdxForNumClass];
 
     if (labels_dims.size() != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of labels_values should be 1, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of labels_values must be 1, but got "
                         << labels_dims.size();
     }
     if (indice_dims.size() != kIndicesDimSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of labels_indices should be 2, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of labels_indices must be 2, but got "
                         << indice_dims.size();
     }
     label_size_ = sizeof(int);
-    for (auto i : labels_dims) {
-      label_size_ *= i;
-    }
+    label_size_ *= SizeOf(labels_dims);
     label_indice_size_ = sizeof(int64_t);
-    for (auto i : indice_dims) {
-      label_indice_size_ *= i;
-    }
+    label_indice_size_ *= SizeOf(indice_dims);
 
-    sequence_lengths_size_ = sequence_length_dims[0] * sizeof(int);
+    sequence_lengths_size_ = LongToSizeClipNeg(sequence_length_dims[0]) * sizeof(int);
     preprocess_collapse_repeated_ = GetAttr<bool>(kernel_node, "preprocess_collapse_repeated");
     ctc_merge_repeated_ = GetAttr<bool>(kernel_node, "ctc_merge_repeated");
     ignore_longer_outputs_than_inputs_ = GetAttr<bool>(kernel_node, "ignore_longer_outputs_than_inputs");
@@ -220,7 +215,7 @@ class CtcLossGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       "cudaMemcpyAsync failed.");
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(stream), "cudaStreamSynchronize failed.");
     if (max_time < max_sequence) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the x[0] should be equal to or greater than max_sequence, "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the x[0] must be equal to or greater than max_sequence, "
                         << "but got x[0]: " << max_time << ", max_sequence: " << max_sequence;
     }
     InnerSoftMax(probs, softmax_probs, sequence_length, max_time, batch, numclass, stream);
@@ -233,7 +228,7 @@ class CtcLossGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       "cudaMemcpyAsync failed.");
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(stream), "cudaStreamSynchronize failed.");
     if (batch != batch_label + 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the batch size of input should be equal to "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the batch size of input must be equal to "
                         << (batch_label + 1) << ", but got " << batch;
     }
     GenLabelValue(label_value_sp, label_indices, label_values, label_squence_length, cum_labels_length,

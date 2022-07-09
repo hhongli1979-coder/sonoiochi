@@ -46,27 +46,30 @@ void MatrixSetDiagCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   auto diag_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, diag_index);
   auto diag_k_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, diag_k_index);
   auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, output_index);
+  if (AnfAlgo::IsShapesDynamic({input_shape, diag_shape, diag_k_shape, output_shape})) {
+    return;
+  }
 
   constexpr size_t temporary_2d_dim = 2;
   constexpr size_t temporary_1d_dim = 1;
   if (input_shape.size() < temporary_2d_dim || diag_shape.size() < temporary_1d_dim || input_shape != output_shape) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the dimension of input is invalid for input shape greater than 2D, diag shape "
-                         "greater than 1D, input shape should equal to output shape.";
+                         "greater than 1D, input shape must be equal to output shape.";
   }
   if (diag_k_shape.size() != temporary_1d_dim) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of diag_region's dim should be limited to range (k[0],k[1]).";
+                      << "', the dimension of diag_region's dim must be limited to range (k[0],k[1]).";
   }
   size_t input_rank = input_shape.size();
   for (size_t i = 0; i < input_rank - temporary_2d_dim; ++i) {
-    outer_batch_ *= SizeToInt(input_shape.at(i));
+    outer_batch_ *= LongToInt(input_shape.at(i));
   }
   input_shape_ = input_shape;
-  inner_rows_ = SizeToInt(input_shape.at(input_rank - temporary_2d_dim));
-  inner_cols_ = SizeToInt(input_shape.at(input_rank - temporary_1d_dim));
+  inner_rows_ = LongToInt(input_shape.at(input_rank - temporary_2d_dim));
+  inner_cols_ = LongToInt(input_shape.at(input_rank - temporary_1d_dim));
 
-  expected_num_diags_ = diag_shape.size() == input_rank ? SizeToInt(diag_shape.at(input_rank - temporary_2d_dim)) : 1;
+  expected_num_diags_ = diag_shape.size() == input_rank ? LongToInt(diag_shape.at(input_rank - temporary_2d_dim)) : 1;
 
   data_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
 }
@@ -84,7 +87,7 @@ bool MatrixSetDiagCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
     LaunchKernel<int>(inputs, workspaces, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the data_type of input should be float16, float32, float64, int, int32."
+                      << "', the data_type of input must be float16, float32, float64, int, int32."
                          " but got "
                       << TypeIdToType(data_type_)->ToString();
   }
@@ -132,7 +135,9 @@ void MatrixSetDiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   max_diag_len_ = std::min(inner_rows_ + std::min(upper_diag_index_, 0), inner_cols_ - std::max(lower_diag_index_, 0));
 
   // Copy input to output first, then set diagonal value to output.
-  (void)memcpy_s(output_addr, output->size, input_addr, input->size);
+  if (memcpy_s(output_addr, output->size, input_addr, input->size) != EOK) {
+    MS_LOG(EXCEPTION) << "MatrixSetDiagCpuKernelMod memcpy failed.";
+  }
   size_t max_index = IntToSize(outer_batch_ * inner_rows_ * inner_cols_);
   auto task = [this, max_index, diag_addr, output_addr](size_t start, size_t end) {
     MatrixInfoPtr matrix_info = std::make_shared<MatrixInfo>(max_index, input_shape_);

@@ -31,7 +31,7 @@ from mindspore._checkparam import Validator
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_parallel_mode, _is_sharding_propagation
 from mindspore.context import ParallelMode
-from .layers import _LayerNorm, _Linear, _Dropout, _check_input_shape, \
+from .layers import _LayerNorm, _Linear, _check_input_shape, \
     _args_type_validator_check, _valid_type_checks, _valid_value_checks, \
     _check_shape_equal, _check_past_none_input_none, _check_input_dtype, _check_input_shape_value
 from .op_parallel_config import default_dpmp_config, _PipeLineConfig, OpParallelConfig, _Config, _check_config, \
@@ -209,7 +209,7 @@ class TransformerOpParallelConfig(_Config):
             optimizer_shard (bool): Whether to enable optimizer shard. Default False.
             gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
             recompute (Union[TransformerRecomputeConfig, bool]): The configuration of recomputation for
-                the transformer block. Default: The default configuration of TransformerRecomputeConfig.
+                the transformer block. Default: An instance of TransformerRecomputeConfig with default values.
             vocab_emb_dp (bool): Shard embedding in model parallel or data parallel. Default: True.
 
         Supported Platforms:
@@ -241,7 +241,7 @@ class TransformerOpParallelConfig(_Config):
     @recompute.setter
     def recompute(self, value):
         if not isinstance(value, TransformerRecomputeConfig) and not isinstance(value, bool):
-            raise TypeError(f"recompute should be a TransformerRecomputeConfig/bool, but got {type(value).__name__}.")
+            raise TypeError(f"recompute must be a TransformerRecomputeConfig/bool, but got {type(value).__name__}.")
         if isinstance(value, bool):
             logger.warning(f"TransformerRecomputeConfig is recommended as the recompute configuration type.")
         self._recompute = value
@@ -353,8 +353,10 @@ class FeedForward(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             expert_num: (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
                 and the first dimension in BatchMatMul indicate expert_num. Default: 1.
-            param_init_type: (dtype.Number): The parameter initialization type. Should be dtype.float32 or
-                dtype.float16. Default: dtype.float32.
+            expert_group_size (int): The number of tokens in each data parallel group. Default: None. This parameter is
+                effective only when in AUTO_PARALLEL mode, and NOT SHARDING_PROPAGATION.
+            param_init_type: (dtype.Number): The parameter initialization type. Should be mstype.float32 or
+                mstype.float16. Default: mstype.float32.
             parallel_config (OpParallelConfig, MoEParallelConfig): The config of parallel setting, see
                 `OpParallelConfig` or `MoEParallelConfig`. When MoE is applied, MoEParallelConfig is effective,
                 otherwise OpParallelConfig is effective. Default `default_dpmp_config`,
@@ -402,6 +404,7 @@ class FeedForward(Cell):
                  dropout_rate,
                  hidden_act='gelu',
                  expert_num=1,
+                 expert_group_size=None,
                  param_init_type=mstype.float32,
                  parallel_config=default_dpmp_config):
         super(FeedForward, self).__init__()
@@ -434,6 +437,7 @@ class FeedForward(Cell):
                                    activation=hidden_act,
                                    transpose_b=False,
                                    expert_num=expert_num,
+                                   expert_group_size=expert_group_size,
                                    outer_batch=dp,
                                    param_init_type=param_init_type)
 
@@ -442,6 +446,7 @@ class FeedForward(Cell):
                                       out_channels=input_size,
                                       transpose_b=False,
                                       expert_num=expert_num,
+                                      expert_group_size=expert_group_size,
                                       outer_batch=dp,
                                       param_init_type=param_init_type)
             if expert_num > 1:
@@ -449,9 +454,9 @@ class FeedForward(Cell):
             else:
                 self.projection.shard(strategy_matmul=((dp, mp), (mp, 1)))
             self.projection.bias.parallel_optimizer = False
-            self.dropout = _Dropout(1 - dropout_rate)
-            self.dropout_3d = _Dropout(1 - dropout_rate)
-            self.dropout_4d = _Dropout(1 - dropout_rate)
+            self.dropout = nn.Dropout(1 - dropout_rate)
+            self.dropout_3d = nn.Dropout(1 - dropout_rate)
+            self.dropout_4d = nn.Dropout(1 - dropout_rate)
             self.cast = P.Cast()
         else:
             _check_config(parallel_config)
@@ -482,12 +487,13 @@ class FeedForward(Cell):
                                    activation=hidden_act,
                                    transpose_b=False,
                                    expert_num=expert_num,
+                                   expert_group_size=expert_group_size,
                                    outer_batch=dp,
                                    param_init_type=param_init_type)
 
             if expert_num > 1:
                 self.mapping.shard(strategy_matmul=((dp, ep, 1, 1), (ep, 1, mp)),
-                                   strategy_bias=((dp, ep, 1, mp), (mp,)),
+                                   strategy_bias=((dp, ep, 1, mp), (dp, ep, 1, mp)),
                                    strategy_activation=((dp, ep, 1, mp),))
             else:
                 self.mapping.shard(strategy_matmul=((dp, 1), (1, mp)),
@@ -498,21 +504,22 @@ class FeedForward(Cell):
                                       out_channels=input_size,
                                       transpose_b=False,
                                       expert_num=expert_num,
+                                      expert_group_size=expert_group_size,
                                       outer_batch=dp,
                                       param_init_type=param_init_type)
             if expert_num > 1:
                 self.projection.shard(strategy_matmul=((dp, ep, 1, mp), (ep, mp, 1)),
-                                      strategy_bias=((dp, ep, 1, 1), (1,)))
+                                      strategy_bias=((dp, ep, 1, 1), (dp, ep, 1, 1)))
             else:
                 self.projection.shard(strategy_matmul=((dp, mp), (mp, 1)),
                                       strategy_bias=((dp, 1), (1,)))
             self.projection.bias.parallel_optimizer = False
-            self.dropout = _Dropout(1 - dropout_rate)
-            self.dropout.shard(((dp, 1),))
-            self.dropout_3d = _Dropout(1 - dropout_rate)
-            self.dropout_3d.shard(((dp, 1, 1),))
-            self.dropout_4d = _Dropout(1 - dropout_rate)
-            self.dropout_4d.shard(((dp, ep, 1, 1),))
+            self.dropout = nn.Dropout(1 - dropout_rate)
+            self.dropout.dropout.shard(((dp, 1),))
+            self.dropout_3d = nn.Dropout(1 - dropout_rate)
+            self.dropout_3d.dropout.shard(((dp, 1, 1),))
+            self.dropout_4d = nn.Dropout(1 - dropout_rate)
+            self.dropout_4d.dropout.shard(((dp, ep, 1, 1),))
             self.cast = P.Cast()
 
     def construct(self, x):
@@ -628,7 +635,7 @@ class VocabEmbedding(Cell):
                 is specified. Default: 'normal'.
 
         Inputs:
-            **input_ids** (Tensor) - The tokenized inputs with datatype int32 with shape (batch_size, seq_length)
+            - **input_ids** (Tensor) - The tokenized inputs with datatype int32 with shape (batch_size, seq_length)
 
         Outputs:
             Tuple, a tuple contains (`output`, `embedding_table`)
@@ -673,14 +680,15 @@ class VocabEmbedding(Cell):
         self.embedding_table = Parameter(initializer(param_init, [self.vocab_size, self.embedding_size]),
                                          name='embedding_table', parallel_optimizer=False)
         if parallel_config.vocab_emb_dp:
-            self.gather = P.GatherV2().shard(((1, 1), (parallel_config.data_parallel, 1)))
+            self.gather = P.Gather().shard(((1, 1), (parallel_config.data_parallel, 1)))
             logger.info(f"Using {parallel_config.data_parallel} data parallel for the embedding lookup.")
         else:
             if self.vocab_size % parallel_config.model_parallel != 0:
                 raise ValueError(f"The vocab size of the embedding {self.vocab_size} must be a "
                                  f"multiple of parallel_config.model_parallel {parallel_config.model_parallel}.")
-            self.gather = P.GatherV2().shard(((parallel_config.model_parallel, 1), (1, 1)))
-            logger.info(f"Using {parallel_config.data_parallel} model parallel for the embedding lookup.")
+            self.gather = P.Gather().shard(((parallel_config.model_parallel, 1), (parallel_config.data_parallel, 1)))
+            logger.info(f"Using {parallel_config.data_parallel} data parallel and {parallel_config.model_parallel} "
+                        f"model parallel for the embedding lookup.")
 
     def construct(self, input_ids):
         _check_input_shape(F.shape(input_ids), "input_ids", self.cls_name, 2)
@@ -710,12 +718,12 @@ class MultiHeadAttention(Cell):
             num_heads(int): The number of the heads.
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
-            compute_dtype(dtype.Number): The computation type of dense. Default dtype.float16.
-                Should be dtype.float32 or dtype.float16.
-            softmax_compute_type(dtype.Number): The type of softmax computation module. Default dtype.float32.
-                Should be dtype.float32 or dtype.float16.
-            param_init_type(dtype.Number): The parameter initialization type of the module. Default dtype.float32.
-                Should be dtype.float32 or dtype.float16.
+            compute_dtype(dtype.Number): The computation type of dense. Default mstype.float16.
+                Should be mstype.float32 or mstype.float16.
+            softmax_compute_type(dtype.Number): The type of softmax computation module. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16.
+            param_init_type(dtype.Number): The parameter initialization type of the module. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16.
             use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
                 words and want to generate the ten more words. We just need to compute the two words' state only once,
                 and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
@@ -843,6 +851,7 @@ class MultiHeadAttention(Cell):
                  use_past=False,
                  parallel_config=default_dpmp_config):
         super(MultiHeadAttention, self).__init__()
+        self._is_ascend = context.get_context('device_target') in ["Ascend"]
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             _check_config(parallel_config)
             self.is_parallel_mode = _get_parallel_mode() in (
@@ -858,7 +867,7 @@ class MultiHeadAttention(Cell):
                 raise ValueError("For 'MultiHeadAttention', the class variable 'attention_dropout_rate' must be "
                                  "in range [0, 1.0), but got the value : {}.".format(attention_dropout_rate))
             if hidden_size % num_heads != 0:
-                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' should be a multiple "
+                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' must be a multiple "
                                  "of 'num_heads', but got the hidden_size is {} and the num_heads is {}."
                                  .format(hidden_size, num_heads))
             if num_heads % parallel_config.model_parallel != 0:
@@ -876,7 +885,8 @@ class MultiHeadAttention(Cell):
             self.projection = _Linear(in_channels=hidden_size,
                                       out_channels=hidden_size,
                                       transpose_b=False,
-                                      param_init_type=param_init_type).to_float(compute_dtype)
+                                      compute_dtype=compute_dtype,
+                                      param_init_type=param_init_type)
             self.projection.shard(strategy_bias=((parallel_config.data_parallel, 1), (1,)),
                                   strategy_matmul=((parallel_config.data_parallel, parallel_config.model_parallel),
                                                    (parallel_config.model_parallel, 1)))
@@ -900,23 +910,27 @@ class MultiHeadAttention(Cell):
             # Normalize factor for attention, sqrt(dk) as widely used
             self.scale_factor = Tensor(math.sqrt(math.sqrt(self.size_per_head)))
             self.use_past = use_past
-            self.dropout = _Dropout(1 - hidden_dropout_rate)
-            self.prob_dropout = _Dropout(1 - attention_dropout_rate)
+            self.dropout = nn.Dropout(1 - hidden_dropout_rate)
+            self.prob_dropout = nn.Dropout(1 - attention_dropout_rate)
             self.softmax = nn.Softmax().to_float(softmax_compute_type)
+            self.softmax_3d = nn.Softmax().to_float(softmax_compute_type)
             self.expand_dims = P.ExpandDims()
 
             # Query
             self.dense1 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             # Key
             self.dense2 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             # Value
             self.dense3 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
 
             self.dtype = compute_dtype
             self.softmax_dtype = softmax_compute_type
@@ -952,7 +966,7 @@ class MultiHeadAttention(Cell):
                 raise ValueError("For 'MultiHeadAttention', the class variable 'attention_dropout_rate' must be "
                                  "in range [0, 1.0), but got the value : {}.".format(attention_dropout_rate))
             if hidden_size % num_heads != 0:
-                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' should be a multiple "
+                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' must be a multiple "
                                  "of 'num_heads', but got the hidden_size is {} and the num_heads is {}."
                                  .format(hidden_size, num_heads))
             if num_heads % parallel_config.model_parallel != 0:
@@ -970,7 +984,8 @@ class MultiHeadAttention(Cell):
             self.projection = _Linear(in_channels=hidden_size,
                                       out_channels=hidden_size,
                                       transpose_b=False,
-                                      param_init_type=param_init_type).to_float(compute_dtype)
+                                      compute_dtype=compute_dtype,
+                                      param_init_type=param_init_type)
             self.projection.shard(strategy_bias=((parallel_config.data_parallel, 1), (1,)),
                                   strategy_matmul=((parallel_config.data_parallel, parallel_config.model_parallel),
                                                    (parallel_config.model_parallel, 1)))
@@ -1003,26 +1018,30 @@ class MultiHeadAttention(Cell):
             # Normalize factor for attention, sqrt(dk) as widely used
             self.scale_factor = Tensor(math.sqrt(math.sqrt(self.size_per_head)))
             self.use_past = use_past
-            self.dropout = _Dropout(1 - hidden_dropout_rate)
-            self.dropout.shard(((parallel_config.data_parallel, 1),))
-            self.prob_dropout = _Dropout(1 - attention_dropout_rate)
-            self.prob_dropout.shard(
+            self.dropout = nn.Dropout(1 - hidden_dropout_rate)
+            self.dropout.dropout.shard(((parallel_config.data_parallel, 1),))
+            self.prob_dropout = nn.Dropout(1 - attention_dropout_rate)
+            self.prob_dropout.dropout.shard(
                 ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
             self.softmax = nn.Softmax().to_float(softmax_compute_type)
-            self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
+            self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
+            self.softmax_3d = nn.Softmax().to_float(softmax_compute_type)
+            self.softmax_3d.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
             self.expand_dims = P.ExpandDims().shard(((parallel_config.data_parallel, 1, 1),))
 
             # Query
             self.dense1 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             self.dense1.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
                               strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
                                              (parallel_config.model_parallel,)))
             # Key
             self.dense2 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             self.dense2.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
                               strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
                                              (parallel_config.model_parallel,)))
@@ -1030,7 +1049,8 @@ class MultiHeadAttention(Cell):
             # Value
             self.dense3 = _Linear(hidden_size,
                                   hidden_size,
-                                  param_init_type=param_init_type).to_float(compute_dtype)
+                                  compute_dtype=compute_dtype,
+                                  param_init_type=param_init_type)
             self.dense3.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
                               strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
                                              (parallel_config.model_parallel,)))
@@ -1062,7 +1082,10 @@ class MultiHeadAttention(Cell):
                                                                                                    key_tensor,
                                                                                                    value_tensor,
                                                                                                    attention_mask)
-
+        ori_dtype = F.dtype(query_tensor)
+        query_tensor = F.cast(query_tensor, self.dtype)
+        key_tensor = F.cast(key_tensor, self.dtype)
+        value_tensor = F.cast(value_tensor, self.dtype)
         # multi head attention: query, key, value are derived from the same inputs
         query = self.dense1(query_tensor)
         key = self.dense2(key_tensor)
@@ -1133,6 +1156,7 @@ class MultiHeadAttention(Cell):
         output = self.projection(attention)
         output = self.dropout(output)
         output = F.reshape(output, ori_shape)
+        output = F.cast(output, ori_dtype)
         return output, layer_present
 
     def _check_inputs(self, query_tensor, key_tensor, value_tensor, attention_mask, key_past=None,
@@ -1215,6 +1239,24 @@ class MultiHeadAttention(Cell):
         x_merge = self.reshape(x, new_shape)
         return x_merge
 
+    def _softmax(self, attention_scores):
+        """
+        For the consideration of the performance, do softmax according to different situations
+        :param attention_scores: a 3d tensor before softmax
+        :return: the attention scores.
+        """
+
+        if self._is_ascend and self.softmax_dtype == mstype.float16 or not self._is_ascend:
+            attention_probs = self.softmax(attention_scores)
+        else:
+            shape = F.shape(attention_scores)
+            # attention probs
+            attention_probs = self.softmax_3d(
+                F.reshape(attention_scores,
+                          (shape[0], -1, shape[-1])))
+            attention_probs = F.reshape(attention_probs, shape)
+        return attention_probs
+
     def _attn(self, query, key, value, attention_mask):
         """
         Get the weighted score along the seq_length
@@ -1261,13 +1303,9 @@ class MultiHeadAttention(Cell):
         adder = self.mul(multiplu_out, self.multiply_data)
         attention_scores = self.add(adder, score)
 
-        shape = F.shape(attention_scores)
         # attention probs
-        attention_probs = self.softmax(
-            F.reshape(attention_scores,
-                      (shape[0], -1, shape[-1])))
+        attention_probs = self._softmax(attention_scores)
         attention_probs = P.Cast()(attention_probs, ori_dtype)
-        attention_probs = F.reshape(attention_probs, shape)
 
         attention_probs = self.prob_dropout(attention_probs)
         # Weighted sum output [bs, num_heads, seq_length, size_per_head]
@@ -1291,11 +1329,11 @@ class TransformerEncoderLayer(Cell):
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
@@ -2042,6 +2080,7 @@ class TransformerDecoderLayer(Cell):
         if encoder_output is not None:
             middle_output = self.cross_attention_layernorm(x)
             middle_output = F.cast(middle_output, self.dtype)
+            encoder_output = F.cast(encoder_output, self.dtype)
             cross_attn_output, cross_layer_present = self.cross_attention(middle_output, encoder_output,
                                                                           encoder_output,
                                                                           memory_mask, self.key_past,
@@ -2210,11 +2249,11 @@ class TransformerEncoder(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the
                 user wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a
                 function that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
@@ -2459,11 +2498,11 @@ class TransformerDecoder(Cell):
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                Should be mstype.float32 or mstype.float16. Default mstype.float32.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.

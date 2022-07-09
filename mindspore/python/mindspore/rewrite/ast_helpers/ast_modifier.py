@@ -38,7 +38,23 @@ class AstModifier(ast.NodeTransformer):
             if id(body) == id(to_erase):
                 ast_func.body.remove(body)
                 return True
+            # hardcode for ast.If
+            if isinstance(body, ast.If):
+                for if_body in body.body:
+                    if id(if_body) == id(to_erase):
+                        body.body.remove(if_body)
+                        return True
+                for else_body in body.orelse:
+                    if id(else_body) == id(to_erase):
+                        body.orelse.remove(else_body)
+                        return True
         return False
+
+    @staticmethod
+    def erase_func_from_class_by_name(ast_class: ast.ClassDef, func_name: str):
+        for body in ast_class.body:
+            if isinstance(body, ast.FunctionDef) and body.name == func_name:
+                ast_class.body.remove(body)
 
     @staticmethod
     def insert_sub_ast(ast_father: ast.AST, ast_son: ast.AST, index_ast: Optional[ast.AST] = None,
@@ -109,6 +125,13 @@ class AstModifier(ast.NodeTransformer):
             RuntimeError: If 'index_ast' is not contained in 'ast_func'.
         """
         assign = AstModifier.create_call_assign(targets, expr, args, kwargs)
+        arguments: ast.arguments = ast_func.args
+        if arguments.args:
+            for arg in arguments.args:
+                if id(arg) == id(index_ast):
+                    ast_func.body.insert(0, assign)
+                    ast.fix_missing_locations(ast_func)
+                    return assign
         return AstModifier.insert_assign_ast_to_function(ast_func, assign, index_ast, insert_before)
 
     @staticmethod
@@ -136,15 +159,45 @@ class AstModifier(ast.NodeTransformer):
             ast_func.body.append(ast_assign)
             ast.fix_missing_locations(ast_func)
             return ast_assign
+        arguments: ast.arguments = ast_func.args
+        if arguments.args:
+            for arg in arguments.args:
+                if id(arg) == id(index_ast):
+                    ast_func.body.insert(0, ast_assign)
+                    ast.fix_missing_locations(ast_func)
+                    return ast_assign
         for index in range(0, len(ast_func.body)):
-            if id(ast_func.body[index]) == id(index_ast):
+            body = ast_func.body[index]
+            if id(body) == id(index_ast):
                 if insert_before:
                     ast_func.body.insert(index, ast_assign)
                 else:
                     ast_func.body.insert(index + 1, ast_assign)
                 ast.fix_missing_locations(ast_func)
                 return ast_assign
-        raise RuntimeError("index_ast is not contained in ast_func")
+            # hardcode for ast.If
+            if isinstance(body, ast.If):
+                for if_index in range(0, len(body.body)):
+                    if_body = body.body[if_index]
+                    if id(if_body) != id(index_ast):
+                        continue
+                    if insert_before:
+                        body.body.insert(if_index, ast_assign)
+                    else:
+                        body.body.insert(if_index + 1, ast_assign)
+                    ast.fix_missing_locations(body)
+                    return ast_assign
+                for if_index in range(0, len(body.orelse)):
+                    else_body = body.orelse[if_index]
+                    if id(else_body) != id(index_ast):
+                        continue
+                    if insert_before:
+                        body.orelse.insert(if_index, ast_assign)
+                    else:
+                        body.orelse.insert(if_index + 1, ast_assign)
+                    ast.fix_missing_locations(body)
+                    return ast_assign
+        raise RuntimeError("insert position is not contained in ast_func")
 
     @staticmethod
     def append_global_vars_expr_to_init(init_func: ast.FunctionDef, targets: [ScopedValue],
@@ -204,6 +257,75 @@ class AstModifier(ast.NodeTransformer):
         return result
 
     @staticmethod
+    def _create_arg_by_single_value(value: ScopedValue):
+        """
+        Create an instance of ast.Constant.
+
+        Args:
+            value (ScopedValue): value used to create arg.
+
+        Raises:
+            RuntimeError: if scope of value is not empty.
+            TypeError: type of arg not in [ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue]
+
+        Returns:
+            ast.Constant: An instance of ast.Constant
+        """
+        if value.type in (ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue):
+            if value.scope:
+                raise RuntimeError("For arg the scope should be empty")
+            return ast.Constant(value=value.value, kind=None)
+        raise TypeError("Type of arg only support [ValueType.IntValue, ValueType.FloatValue,"
+                        f" ValueType.StringValue], but got {type(value)}")
+
+    @staticmethod
+    def _create_list_or_tuple(value: ScopedValue):
+        """
+        Create an instance of ast.List or ast.Tuple.
+
+        Args:
+            value (ScopedValue): value used to create ast node.
+
+        Returns:
+            ast.List or ast.Tuple: An instance of ast.List or ast.Tuple.
+        """
+        elts = []
+        for v in value.value:
+            elts.append(AstModifier._create_arg_by_single_value(v))
+        if isinstance(value, list):
+            return ast.List(elts=elts)
+        return ast.Tuple(elts=elts)
+
+    @staticmethod
+    def _create_keyword(arg: str, value: ScopedValue):
+        """
+        Create an instance of ast.keyword.
+
+        Args:
+            arg (str): key of keyword.
+            value (ScopedValue): value used to create ast.keywrod instance.
+
+        Raises:
+            RuntimeError:  if scope of value is not empty.
+            TypeError: type of arg not in [ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue,
+            ValueType.ListValue, ValueType.TupleValue]
+
+        Returns:
+            ast.keyword: a instance of ast.keyword.
+        """
+        if value.scope:
+            raise RuntimeError("value.scope should be empty")
+        if value.type in (ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue):
+            v = ast.Constant(value=value.value, kind=None)
+        elif value.type in (ValueType.ListValue, ValueType.TupleValue):
+            v = AstModifier._create_list_or_tuple(value)
+        else:
+            raise TypeError("Type of keyword value only support [ValueType.IntValue, ValueType.FloatValue,"
+                            "ValueType.StringValue, ValueType.ListValue, ValueType.TupleValue],"
+                            f"but got {type(value)}")
+        return ast.keyword(arg=arg, value=v)
+
+    @staticmethod
     def _create_call_args(args: [ScopedValue]) -> [ast.AST]:
         """
         Create a list of ast.AST as args of ast.Call from a list of `ScopedValue`.
@@ -226,14 +348,14 @@ class AstModifier(ast.NodeTransformer):
             if not isinstance(arg, ScopedValue):
                 raise TypeError("arg should be ScopedValue, got: ", type(arg))
             if arg.type in (ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue):
-                if arg.scope:
-                    raise RuntimeError("arg.scope should be empty")
-                results.append(ast.Constant(value=arg.value, kind=None))
+                results.append(AstModifier._create_arg_by_single_value(arg))
             elif arg.type == ValueType.NamingValue:
                 if arg.scope:
                     results.append(ast.Attribute(ast.Name(arg.scope, ast.Load()), arg.value, ast.Store()))
                 else:
                     results.append(ast.Name(arg.value, ast.Store()))
+            elif arg.type == ValueType.ListValue or arg.type == ValueType.TupleValue:
+                results.append(AstModifier._create_list_or_tuple(arg))
             else:
                 raise RuntimeError("Please handle custom-object first")
         return results
@@ -260,10 +382,9 @@ class AstModifier(ast.NodeTransformer):
         for arg, value in kwargs.items():
             if not isinstance(value, ScopedValue):
                 raise TypeError("value should be ScopedValue, got: ", type(value))
-            if value.type in (ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue):
-                if value.scope:
-                    raise RuntimeError("value.scope should be empty")
-                results.append(ast.keyword(arg=arg, value=ast.Constant(value=value.value, kind=None)))
+            if value.type in (ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue,
+                              ValueType.ListValue, ValueType.TupleValue):
+                results.append(AstModifier._create_keyword(arg, value))
             elif value.type == ValueType.NamingValue:
                 if value.scope:
                     results.append(ast.keyword(arg=arg, value=ast.Attribute(ast.Name(value.scope, ast.Load()),

@@ -76,12 +76,13 @@ class BACKEND_EXPORT PSContext {
   void SetPSRankId(uint32_t rank_id);
   uint32_t ps_rank_id() const;
   void InsertHashTableSize(const std::string &param_name, size_t cache_vocab_size, size_t embedding_size,
-                           size_t vocab_size) const;
+                           size_t vocab_size, int32_t param_key) const;
   void ReInsertHashTableSize(const std::string &new_param_name, const std::string &cur_param_name,
                              size_t cache_vocab_size, size_t embedding_size) const;
   void InsertWeightInitInfo(const std::string &param_name, size_t global_seed, size_t op_seed) const;
   void InsertAccumuInitInfo(const std::string &param_name, float init_val) const;
-  void CloneHashTable(const std::string &dest_param_name, const std::string &src_param_name) const;
+  void CloneHashTable(const std::string &dest_param_name, int32_t dest_param_key, const std::string &src_param_name,
+                      int32_t src_param_key) const;
   void set_cache_enable(bool cache_enable) const;
   bool cache_enable() const;
   void set_rank_id(uint32_t rank_id) const;
@@ -244,6 +245,18 @@ class BACKEND_EXPORT PSContext {
   std::string checkpoint_dir() const;
   void set_checkpoint_dir(const std::string &checkpoint_dir);
 
+  void set_instance_name(const std::string &instance_name);
+  const std::string &instance_name() const;
+
+  void set_participation_time_level(const std::string &participation_time_level);
+  const std::string &participation_time_level();
+
+  void set_continuous_failure_times(uint32_t continuous_failure_times);
+  uint32_t continuous_failure_times();
+
+  // Whether distributed MindRT is enabled.
+  bool enable_distributed_mindrt() const;
+
  private:
   PSContext()
       : ps_enabled_(false),
@@ -300,7 +313,10 @@ class BACKEND_EXPORT PSContext {
         upload_compress_type_(kNoCompressType),
         upload_sparse_rate_(0.4f),
         download_compress_type_(kNoCompressType),
-        checkpoint_dir_("") {}
+        checkpoint_dir_(""),
+        instance_name_(""),
+        participation_time_level_("5,15"),
+        continuous_failure_times_(10) {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
@@ -442,6 +458,15 @@ class BACKEND_EXPORT PSContext {
 
   // directory of server checkpoint
   std::string checkpoint_dir_;
+
+  // The name of instance
+  std::string instance_name_;
+
+  // The participation time level
+  std::string participation_time_level_;
+
+  // The times of iteration continuous failure
+  uint32_t continuous_failure_times_;
 };
 }  // namespace ps
 }  // namespace mindspore

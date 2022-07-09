@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_PREDICT_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_PREDICT_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_PREDICT_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_PREDICT_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 #include "include/context.h"
 #include "nnacl/predict_parameter.h"
 
@@ -38,4 +38,4 @@ class PredictCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_PREDICT_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_PREDICT_H_

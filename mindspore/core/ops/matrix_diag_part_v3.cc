@@ -42,6 +42,9 @@ int64_t TrueValueCal(const std::vector<AbstractBasePtr> &input_args) {
 }
 abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
                                               const std::vector<AbstractBasePtr> &input_args) {
+  if (input_args[kInputIndex0]->BuildShape()->IsDynamic()) {
+    return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+  }
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kNumber1 = 1;
@@ -103,7 +106,7 @@ abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
                                  << ", but got " << k_val[1] << ".";
       }
       if (!(k_val[0] <= k_val[1])) {
-        MS_EXCEPTION(ValueError) << "For " << prim_name << ", k[0] must not be greater than k[1].";
+        MS_EXCEPTION(ValueError) << "For " << prim_name << ", k[0] can not be greater than k[1].";
       }
       max_diag_len = std::min(row + std::min(k_val[1], 0), col + std::min(-k_val[0], 0));
       out_shape.push_back(k_val[1] - k_val[0] + 1);
@@ -118,7 +121,7 @@ abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
       MS_EXCEPTION(ValueError) << "For " << prim_name
                                << ", the number of elements of output must be less than max length: " << max_value
                                << ", but got " << true_value
-                               << "! The shape of output should be reduced or max_length should be increased.";
+                               << "! The shape of output must be reduced or max_length must be increased.";
     }
     return std::make_shared<abstract::Shape>(out_shape);
   } else {
@@ -155,6 +158,14 @@ TypePtr MatrixDiagPartV3InferType(const PrimitivePtr &prim, const std::vector<Ab
   return x_type;
 }
 }  // namespace
+void MatrixDiagPartV3::Init(const std::string &align) { this->set_align(align); }
+
+void MatrixDiagPartV3::set_align(const std::string &align) { (void)this->AddAttr(kAlign, api::MakeValue(align)); }
+
+std::string MatrixDiagPartV3::get_align() const {
+  auto value_ptr = GetAttr(kAlign);
+  return GetValue<std::string>(value_ptr);
+}
 
 MIND_API_OPERATOR_IMPL(MatrixDiagPartV3, BaseOperator);
 AbstractBasePtr MatrixDiagPartV3Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -162,9 +173,11 @@ AbstractBasePtr MatrixDiagPartV3Infer(const abstract::AnalysisEnginePtr &, const
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
+  auto align_ptr = primitive->GetAttr(kAlign);
+  MS_EXCEPTION_IF_NULL(align_ptr);
+  auto align = GetValue<std::string>(align_ptr);
+  CheckAndConvertUtils::CheckString(kAlign, align, {"LEFT_RIGHT", "RIGHT_LEFT", "LEFT_LEFT", "RIGHT_RIGHT"},
+                                    primitive->name());
   auto infer_type = MatrixDiagPartV3InferType(primitive, input_args);
   auto infer_shape = MatrixDiagPartV3InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

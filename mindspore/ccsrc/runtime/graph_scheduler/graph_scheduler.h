@@ -97,7 +97,7 @@ class BACKEND_EXPORT GraphScheduler {
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
   void Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
   // Optimize the actor DAG. For example, erase invalid data arrow, etc.
-  void Optimize(ActorSet *const actor_set);
+  void Optimize(const ActorSetPtr &actor_set);
 
   // The processing of actors build.
   std::vector<DataSourceActorPtr> BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -180,17 +180,6 @@ class BACKEND_EXPORT GraphScheduler {
   // 3. The processing of linking output result arrows.
   void LinkOutputResultArrowForOutputActor(OutputActor *to_actor, const GraphCompilerInfo &graph_compiler_info);
 
-  void AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor);
-  // Add the arrow between from actor and to actor.
-  void AddDataArrow(AbstractActor *const from_actor, AbstractActor *const to_actor, const AnfNodePtr &from_kernel,
-                    size_t from_output_index, size_t to_input_index);
-  void AddResultArrow(AbstractActor *const from_actor, OutputActor *const to_actor, const AnfNodePtr &from_kernel,
-                      size_t from_output_index, size_t output_position);
-  void AddControlArrow(AbstractActor *const from_actor, AbstractActor *const to_actor);
-
-  // Check whether the actor set is valid.
-  void CheckActorValid(const ActorSet *actor_set) const;
-
   // Persist device tensors of graph's some nodes(such as weights and value nodes).
   void PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info);
   // When the parameters of root graph are not in backend kernel graphs, need persist device tensor by this function.
@@ -199,6 +188,9 @@ class BACKEND_EXPORT GraphScheduler {
   // Display the actor information of corresponding kernel graph.
   void DumpActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
+
+  // bind thread pool to same numa node
+  void BindNumaNode();
 
   // The global maps, only be cleared in the deconstruction.
   mindspore::HashMap<ActorInfo, ActorSetPtr> actors_;
@@ -214,6 +206,9 @@ class BACKEND_EXPORT GraphScheduler {
   ControlNodeScheduler control_node_scheduler_;
 
 #ifdef ENABLE_RPC_ACTOR
+  // Return whether the actor set has rpc actors.
+  bool HaveRpcActors(ActorSet *const actor_set) const;
+
   // Used to build and link for rpc actors.
   std::unique_ptr<RpcNodeScheduler> rpc_node_scheduler_{nullptr};
 #endif
@@ -225,6 +220,8 @@ class BACKEND_EXPORT GraphScheduler {
 
   // Whether actor running by the persistent execution order.
   bool execution_order_running_{false};
+  // numa library handle
+  std::shared_ptr<void> numa_handle_{};
 
   bool init_{false};
 };

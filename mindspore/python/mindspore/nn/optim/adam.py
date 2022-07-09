@@ -15,8 +15,10 @@
 """adam"""
 import numpy as np
 
+from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
+from mindspore.common.api import ms_function
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -26,8 +28,10 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer
 from .optimizer import opt_init_args_register
+from ._dist_optimizer_registry import _register_dist_optimizer
 
 _adam_opt = C.MultitypeFuncGraph("adam_opt")
+_fused_adam_weight_decay = C.MultitypeFuncGraph("fused_adam_weight_decay")
 _scaler_one = Tensor(1, mstype.int32)
 _scaler_ten = Tensor(10, mstype.float32)
 
@@ -89,10 +93,107 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay, param, m, v, gradient, d
 
 
 @_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Tensor", "RowTensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
-def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power,
-                         beta2_power, beta1, beta2, eps, lr, gradient, param, m, v, ps_parameter, cache_enable):
+                    "Tensor", "Tensor", "Tensor", "Tensor", "RowTensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool",
+                    "Function", "Bool", "Function", "Bool")
+def _run_opt_with_sparse_dist(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power,
+                              beta2_power, beta1, beta2, eps, lr, gradient, param, m, v, ps_parameter, cache_enable,
+                              distributed_opt, use_flag, distributed_sparse_opt, use_sparse_flag):
     """Apply sparse adam optimizer to the weight parameter when the gradient is sparse."""
+    success = True
+    indices = gradient.indices
+    values = gradient.values
+    if use_sparse_flag:
+        success = F.depend(success, distributed_sparse_opt(param, m, v, beta1_power, beta2_power, lr, beta1, beta2,
+                                                           eps, values, indices))
+        return success
+    if ps_parameter and not cache_enable:
+        op_shape = P.Shape()
+        shapes = (op_shape(param), op_shape(m), op_shape(v),
+                  op_shape(beta1_power), op_shape(beta2_power), op_shape(lr), op_shape(beta1),
+                  op_shape(beta2), op_shape(eps), op_shape(values), op_shape(indices))
+        success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2,
+                                               eps, values, indices), shapes), param))
+        return success
+
+    if not target:
+        success = F.depend(success, sparse_opt(param, m, v, beta1_power, beta2_power, lr, beta1, beta2,
+                                               eps, values, indices))
+    else:
+        op_mul = P.Mul()
+        op_square = P.Square()
+        op_sqrt = P.Sqrt()
+        scatter_add = P.ScatterAdd(use_locking)
+
+        success = F.depend(success, F.assign(m, op_mul(beta1, m)))
+        success = F.depend(success, F.assign(v, op_mul(beta2, v)))
+
+        grad_indices = gradient.indices
+        grad_value = gradient.values
+
+        next_m = scatter_add(m,
+                             grad_indices,
+                             op_mul(F.tuple_to_array((1.0,)) - beta1, grad_value))
+
+        next_v = scatter_add(v,
+                             grad_indices,
+                             op_mul(F.tuple_to_array((1.0,)) - beta2, op_square(grad_value)))
+
+        if use_nesterov:
+            m_temp = next_m * _scaler_ten
+            F.assign(m, op_mul(beta1, next_m))
+            div_value = scatter_add(m,
+                                    op_mul(grad_indices, _scaler_one),
+                                    op_mul(F.tuple_to_array((1.0,)) - beta1, grad_value))
+            param_update = div_value / (op_sqrt(next_v) + eps)
+            F.assign(m, m_temp / _scaler_ten)
+        else:
+            param_update = next_m / (op_sqrt(next_v) + eps)
+
+        lr_t = lr * op_sqrt(1 - beta2_power) / (1 - beta1_power)
+        next_param = param - lr_t * param_update
+
+        success = F.depend(success, F.assign(param, next_param))
+        success = F.depend(success, F.assign(m, next_m))
+        success = F.depend(success, F.assign(v, next_v))
+
+    return success
+
+
+@_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool",
+                    "Function", "Bool", "Function", "Bool")
+def _run_opt_with_one_number_dist(opt, sparse_opt, push, pull, use_locking, use_nesterov, target,
+                                  beta1_power, beta2_power, beta1, beta2, eps, lr, gradient, param,
+                                  moment1, moment2, ps_parameter, cache_enable,
+                                  distributed_opt, use_flag, distributed_sparse_opt, use_sparse_flag):
+    """Apply adam optimizer to the weight parameter using Tensor."""
+    success = True
+    if use_flag:
+        success = F.depend(success, distributed_opt(param, moment1, moment2, beta1_power, beta2_power, lr, beta1, beta2,
+                                                    eps, gradient))
+    elif ps_parameter and not cache_enable:
+        op_shape = P.Shape()
+        success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2, eps, gradient),
+                                              (op_shape(param), op_shape(moment1), op_shape(moment2))), param))
+    else:
+        success = F.depend(success, opt(param, moment1, moment2, beta1_power, beta2_power, lr, beta1, beta2,
+                                        eps, gradient))
+    return success
+
+
+@_adam_opt.register("Function", "Function", "Function", "Function",
+                    "Bool", "Bool", "Bool", "Bool",
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                    "RowTensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+def _run_opt_with_sparse(opt, sparse_opt, push, pull,
+                         use_locking, use_nesterov, use_amsgrad, target,
+                         beta1_power, beta2_power, beta1, beta2, eps, lr,
+                         gradient, param, m, v, vhat, ps_parameter, cache_enable):
+    """Apply sparse adam optimizer to the weight parameter when the gradient is sparse."""
+    if use_amsgrad:
+        raise Exception("""Adam with amsgrad is currently not supported when the gradients are sparse!
+                        Please set use_amsgrad=False for sparse gradients.""")
+
     success = True
     indices = gradient.indices
     values = gradient.values
@@ -149,20 +250,31 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
     return success
 
 
-@_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
-def _run_opt_with_one_number(opt, sparse_opt, push, pull, use_locking, use_nesterov, target,
-                             beta1_power, beta2_power, beta1, beta2, eps, lr, gradient, param,
-                             moment1, moment2, ps_parameter, cache_enable):
+@_adam_opt.register("Function", "Function", "Function", "Function",
+                    "Bool", "Bool", "Bool", "Bool",
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+def _run_opt_with_one_number(opt, sparse_opt, push, pull,
+                             use_locking, use_nesterov, use_amsgrad, target,
+                             beta1_power, beta2_power, beta1, beta2, eps, lr,
+                             gradient, param, moment1, moment2, vhat, ps_parameter, cache_enable):
     """Apply adam optimizer to the weight parameter using Tensor."""
     success = True
     if ps_parameter and not cache_enable:
         op_shape = P.Shape()
-        success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2, eps, gradient),
-                                              (op_shape(param), op_shape(moment1), op_shape(moment2))), param))
+        if use_amsgrad:
+            success = F.depend(success, pull(push((beta1_power, beta2_power, lr, gradient),
+                                                  (op_shape(param), op_shape(moment1), op_shape(moment2),
+                                                   op_shape(vhat))), param))
+        else:
+            success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2, eps, gradient),
+                                                  (op_shape(param), op_shape(moment1), op_shape(moment2))), param))
     else:
-        success = F.depend(success, opt(param, moment1, moment2, beta1_power, beta2_power, lr, beta1, beta2,
-                                        eps, gradient))
+        if use_amsgrad:
+            success = F.depend(success, opt(param, moment1, moment2, vhat, beta1_power, beta2_power, lr, gradient))
+        else:
+            success = F.depend(success, opt(param, moment1, moment2, beta1_power, beta2_power, lr, beta1, beta2,
+                                            eps, gradient))
     return success
 
 
@@ -173,6 +285,21 @@ def _run_off_load_opt(opt, beta1_power, beta2_power, beta1, beta2, eps, lr, grad
     success = True
     delat_param = opt(moment1, moment2, beta1_power, beta2_power, lr, beta1, beta2, eps, gradient)
     success = F.depend(success, F.assign_add(param, delat_param))
+    return success
+
+
+@_fused_adam_weight_decay.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                                   "Tensor", "Tensor", "Bool", "Bool")
+def _run_fused_adam_weight_decay_opt(opt, beta1, beta2, eps, lr, weight_decay, param, moment1, moment2, gradient,
+                                     decay_flags, optim_filter):
+    """Apply FusedAdamWeightDecay optimizer to the weight parameter using Tensor."""
+    success = True
+    if optim_filter:
+        if decay_flags:
+            out = opt(param, moment1, moment2, lr, beta1, beta2, eps, weight_decay, P.Cast()(gradient, F.dtype(param)))
+        else:
+            out = opt(param, moment1, moment2, lr, beta1, beta2, eps, 0.0, P.Cast()(gradient, F.dtype(param)))
+        return F.depend(success, out)
     return success
 
 
@@ -298,6 +425,9 @@ class Adam(Optimizer):
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
             If true, update the gradients using NAG.
             If false, update the gradients without using NAG. Default: False.
+        use_amsgrad (bool): Whether to use Amsgrad algorithm to update the gradients.
+            If true, update the gradients using Amsgrad.
+            If false, update the gradients without using Amsgrad. Default: False.
 
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
@@ -325,7 +455,7 @@ class Adam(Optimizer):
         TypeError: If element of `parameters` is neither Parameter nor dict.
         TypeError: If `beta1`, `beta2`, `eps` or `loss_scale` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
-        TypeError: If `use_locking` or `use_nesterov` is not a bool.
+        TypeError: If `use_locking`, `use_nesterov` or `use_amsgrad` is not a bool.
         ValueError: If `loss_scale` or `eps` is less than or equal to 0.
         ValueError: If `beta1`, `beta2` is not in range (0.0, 1.0).
         ValueError: If `weight_decay` is less than 0.
@@ -334,7 +464,8 @@ class Adam(Optimizer):
         ``Ascend`` ``GPU``  ``CPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -354,16 +485,17 @@ class Adam(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
 
     @opt_init_args_register
     def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
-                 use_nesterov=False, weight_decay=0.0, loss_scale=1.0):
+                 use_nesterov=False, weight_decay=0.0, loss_scale=1.0, use_amsgrad=False):
         super(Adam, self).__init__(learning_rate, params, weight_decay, loss_scale)
         _check_param_value(beta1, beta2, eps, self.cls_name)
         validator.check_value_type("use_locking", use_locking, [bool], self.cls_name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.cls_name)
+        validator.check_value_type("use_amsgrad", use_amsgrad, [bool], self.cls_name)
 
         self.beta1 = Tensor(beta1, mstype.float32)
         self.beta2 = Tensor(beta2, mstype.float32)
@@ -372,21 +504,33 @@ class Adam(Optimizer):
         self.eps = Tensor(eps, mstype.float32)
         self.use_nesterov = use_nesterov
         self.use_locking = use_locking
+        self.use_amsgrad = use_amsgrad
         self.moment1 = self._parameters.clone(prefix="moment1", init='zeros')
         self.moment2 = self._parameters.clone(prefix="moment2", init='zeros')
+        self.vhat = self._parameters.clone(prefix="vhat", init=-100000)
 
         self._is_device = True
-        self.opt = P.Adam(use_locking, use_nesterov)
+        if use_amsgrad:
+            self.opt = P.ApplyAdamWithAmsgrad(beta1, beta2, eps, use_locking)
+        else:
+            self.opt = P.Adam(use_locking, use_nesterov)
         self.sparse_opt = P.FusedSparseAdam(use_locking, use_nesterov)
         self.sparse_opt.add_prim_attr("primitive_target", "CPU")
         self._ps_pull = P.Pull()
-        self._ps_push = P.Push("Adam", [0, 1, 2])
-        self._ps_push.add_prim_attr("use_nesterov", use_nesterov)
+        if use_amsgrad:
+            self._ps_push = P.Push("ApplyAdamWithAmsgrad", [0, 1, 2, 3])
+        else:
+            self._ps_push = P.Push("Adam", [0, 1, 2])
+            self._ps_push.add_prim_attr("use_nesterov", use_nesterov)
 
+        self._init_distributed_opts(use_locking, use_nesterov)
+
+    @ms_function
     def construct(self, gradients):
         params = self._parameters
         moment1 = self.moment1
         moment2 = self.moment2
+        vhat = self.vhat
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
@@ -398,16 +542,37 @@ class Adam(Optimizer):
         self.beta1_power = beta1_power
         beta2_power = self.beta2_power * self.beta2
         self.beta2_power = beta2_power
-        if self.is_group_lr:
-            success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
-                                          self.use_locking, self.use_nesterov, self._is_device,
-                                          beta1_power, beta2_power, self.beta1, self.beta2, self.eps),
-                                lr, gradients, params, moment1, moment2, self.ps_parameters, self.cache_enable)
+        if self.use_dist_optimizer:
+            if self.use_amsgrad:
+                raise Exception("""Adam with amsgrad is currently not supporting distributed training!
+                                Please set use_amsgrad=False for distributed training.""")
+            if self.is_group_lr:
+                success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
+                                              self.use_locking, self.use_nesterov, self._is_device,
+                                              beta1_power, beta2_power, self.beta1, self.beta2, self.eps),
+                                    lr, gradients, params, moment1, moment2, self.ps_parameters, self.cache_enable,
+                                    self.dense_adam_opts, self.use_dense_opt_flags,
+                                    self.sparse_adam_opts, self.use_sparse_opt_flags)
+            else:
+                success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
+                                              self.use_locking, self.use_nesterov, self._is_device,
+                                              beta1_power, beta2_power, self.beta1, self.beta2, self.eps, lr),
+                                    gradients, params, moment1, moment2, self.ps_parameters, self.cache_enable,
+                                    self.dense_adam_opts, self.use_dense_opt_flags,
+                                    self.sparse_adam_opts, self.use_sparse_opt_flags)
         else:
-            success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
-                                          self.use_locking, self.use_nesterov, self._is_device,
-                                          beta1_power, beta2_power, self.beta1, self.beta2, self.eps, lr),
-                                gradients, params, moment1, moment2, self.ps_parameters, self.cache_enable)
+            if self.is_group_lr:
+                success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
+                                              self.use_locking, self.use_nesterov, self.use_amsgrad, self._is_device,
+                                              beta1_power, beta2_power, self.beta1, self.beta2, self.eps),
+                                    lr, gradients, params, moment1, moment2, vhat,
+                                    self.ps_parameters, self.cache_enable)
+            else:
+                success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
+                                              self.use_locking, self.use_nesterov, self.use_amsgrad, self._is_device,
+                                              beta1_power, beta2_power, self.beta1, self.beta2, self.eps, lr),
+                                    gradients, params, moment1, moment2, vhat, self.ps_parameters, self.cache_enable)
+
         return success
 
     @Optimizer.target.setter
@@ -417,6 +582,13 @@ class Adam(Optimizer):
         optimizer operation.
         """
         self._set_base_target(value)
+
+    def _init_distributed_opts(self, use_locking, use_nesterov):
+        self.use_dist_optimizer = self.use_distibuted_optimizer()
+        self.dense_adam_opts, self.use_dense_opt_flags = \
+            self.get_distributed_optimizer_list("adam", use_locking, use_nesterov)
+        self.sparse_adam_opts, self.use_sparse_opt_flags = \
+            self.get_distributed_optimizer_list("fused_sparse_adam", use_locking, use_nesterov)
 
 
 class AdamWeightDecay(Optimizer):
@@ -443,8 +615,6 @@ class AdamWeightDecay(Optimizer):
              \boldsymbol{g}_{t} \\
             &\hspace{5mm}\boldsymbol{v}_{t} \leftarrow \beta_{2} \boldsymbol{v}_{t-1}+\left(1-\beta_{2}\right)
              \boldsymbol{g}_{t}^{2} \\
-            &\hspace{5mm}\hat{\boldsymbol{m}}_{t} \leftarrow \boldsymbol{m}_{t} /\left(1-\beta_{1}^{t}\right) \\
-            &\hspace{5mm}\hat{\boldsymbol{v}}_{t} \leftarrow \boldsymbol{v}_{t} /\left(1-\beta_{2}^{t}\right) \\
             &\hspace{5mm}\boldsymbol{w}_{t} \leftarrow \boldsymbol{w}_{t-1}-\left(\gamma \hat{\boldsymbol{m}}_{t}
              /\left(\sqrt{\hat{\boldsymbol{v}}_{t}}+\epsilon\right)+\lambda \boldsymbol{w}_{t-1}\right) \\
             &\textbf{until}\text { stopping criterion is met } \\[-1.ex]
@@ -544,7 +714,8 @@ class AdamWeightDecay(Optimizer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -562,7 +733,7 @@ class AdamWeightDecay(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
    """
     _support_parallel_optimizer = True
 
@@ -574,28 +745,67 @@ class AdamWeightDecay(Optimizer):
         self.eps = Tensor(np.array([eps]).astype(np.float32))
         self.moments1 = self._parameters.clone(prefix="adam_m", init='zeros')
         self.moments2 = self._parameters.clone(prefix="adam_v", init='zeros')
+        self.fused_opt = P.AdamWeightDecay()
+        if context.get_context("device_target") == "CPU":
+            self.use_fused_opt = True
+        else:
+            self.use_fused_opt = False
 
+    @ms_function
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         weight_decay = self.get_weight_decay()
         lr = self.get_lr()
-        if self.is_group:
-            if self.is_group_lr:
-                optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps),
-                                              lr, weight_decay, self._parameters, self.moments1,
-                                              self.moments2, gradients, self.decay_flags, self.optim_filter)
+
+        if self.use_fused_opt:
+            if self.is_group:
+                if self.is_group_lr:
+                    optim_result = self.hyper_map(
+                        F.partial(_fused_adam_weight_decay, self.fused_opt, self.beta1, self.beta2, self.eps),
+                        lr, weight_decay, self._parameters, self.moments1,
+                        self.moments2, gradients, self.decay_flags, self.optim_filter)
+                else:
+                    optim_result = self.hyper_map(
+                        F.partial(_fused_adam_weight_decay, self.fused_opt, self.beta1, self.beta2, self.eps, lr),
+                        weight_decay, self._parameters, self.moments1, self.moments2,
+                        gradients, self.decay_flags, self.optim_filter)
             else:
-                optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps, lr),
-                                              weight_decay, self._parameters, self.moments1, self.moments2,
-                                              gradients, self.decay_flags, self.optim_filter)
+                optim_result = self.hyper_map(
+                    F.partial(_fused_adam_weight_decay, self.fused_opt, self.beta1, self.beta2, self.eps, lr,
+                              weight_decay),
+                    self._parameters, self.moments1, self.moments2,
+                    gradients, self.decay_flags, self.optim_filter)
         else:
-            optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps, lr, weight_decay),
-                                          self._parameters, self.moments1, self.moments2,
-                                          gradients, self.decay_flags, self.optim_filter)
+            if self.is_group:
+                if self.is_group_lr:
+                    optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps),
+                                                  lr, weight_decay, self._parameters, self.moments1,
+                                                  self.moments2, gradients, self.decay_flags, self.optim_filter)
+                else:
+                    optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps, lr),
+                                                  weight_decay, self._parameters, self.moments1, self.moments2,
+                                                  gradients, self.decay_flags, self.optim_filter)
+            else:
+                optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps, lr, weight_decay),
+                                              self._parameters, self.moments1, self.moments2,
+                                              gradients, self.decay_flags, self.optim_filter)
         if self.use_parallel:
             self.broadcast_params(optim_result)
 
         return optim_result
+
+    @Optimizer.target.setter
+    def target(self, value):
+        """
+        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+        optimizer operation.
+        """
+        self._set_base_target(value)
+        if value == 'CPU':
+            self.fused_opt.add_prim_attr("primitive_target", "CPU")
+            self.use_fused_opt = True
+        else:
+            self.use_fused_opt = False
 
 
 class AdamOffload(Optimizer):
@@ -715,7 +925,8 @@ class AdamOffload(Optimizer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -733,7 +944,7 @@ class AdamOffload(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
 
     def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
@@ -743,6 +954,7 @@ class AdamOffload(Optimizer):
         validator.check_value_type("use_locking", use_locking, [bool], self.cls_name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.cls_name)
 
+        self.params = self.parameters
         self.beta1 = Tensor(beta1, mstype.float32)
         self.beta2 = Tensor(beta2, mstype.float32)
         self.beta1_power = Parameter(initializer(1, [1], mstype.float32), name="beta1_power")
@@ -753,6 +965,7 @@ class AdamOffload(Optimizer):
         self.opt = P.AdamNoUpdateParam(use_locking, use_nesterov)
         self.opt.add_prim_attr("primitive_target", "CPU")
 
+    @ms_function
     def construct(self, gradients):
         params = self._parameters
         moment1 = self.moment1
@@ -775,3 +988,30 @@ class AdamOffload(Optimizer):
                                                  beta1_power, beta2_power, self.beta1, self.beta2, self.eps, lr),
                                        gradients, params, moment1, moment2)
         return success
+
+
+def create_distributed_adam(*args, **kwargs):
+    """
+    Create the distributed Adam op.
+    """
+    adam = P.Adam(*args, **kwargs)
+    adam.add_prim_attr("gradient_type", "dense_gradient")
+    adam.add_prim_attr("parameter_input_index", 0)
+    adam.add_prim_attr("gradient_input_index", 9)
+    return adam
+
+
+def create_distributed_fused_sparse_adam(*args, **kwargs):
+    """
+    Create the distributed FusedSparseAdam op.
+    """
+    sparse_adam = P.FusedSparseAdam(*args, **kwargs)
+    sparse_adam.add_prim_attr("gradient_type", "sparse_gradient")
+    sparse_adam.add_prim_attr("parameter_input_index", 0)
+    sparse_adam.add_prim_attr("gradient_input_index", 9)
+    sparse_adam.add_prim_attr("indices_input_index", 10)
+    return sparse_adam
+
+
+_register_dist_optimizer("adam", create_distributed_adam)
+_register_dist_optimizer("fused_sparse_adam", create_distributed_fused_sparse_adam)

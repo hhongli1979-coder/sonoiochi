@@ -33,15 +33,14 @@ class AscendMemoryManager : public MemoryManager {
   void ResetDynamicMemory() override;
   void ClearGlobalIdleMem() override;
   void *MallocMemFromMemPool(size_t size, bool from_persistent_mem) override;
-  void *MallocDevice(size_t size) override;
   void FreeMemFromMemPool(void *device_ptr) override;
   uint64_t GetMsMaxMemSize();
   void MallocSomasDynamicMem(const session::KernelGraph &graph) override;
   uint8_t *MallocCommunicationMemFromMemPool(size_t size) override;
   bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
                                       std::vector<size_t> size_list) override;
-  std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) override {
-    return AscendMemoryPool::GetInstance().AllocContinuousTensorMem(total_size, size_list);
+  std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) override {
+    return AscendMemoryPool::GetInstance().AllocContinuousTensorMem(size_list);
   }
 
   void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override;

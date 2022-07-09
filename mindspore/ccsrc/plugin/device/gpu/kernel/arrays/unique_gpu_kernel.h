@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/unique_helper.h"
@@ -50,9 +51,13 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
-  bool Reinit(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-              const std::shared_ptr<ReinitArgs> &args) override;
-  void Wait() override;
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+
+ protected:
+  void SyncData() override;
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 
   void ResetResource() noexcept {
@@ -72,11 +77,11 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
 
   std::vector<KernelAttr> GetOpSupport() override;
 
- private:
-  void *stream_ptr_;
-  bool is_null_input_;
+ protected:
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_ = nullptr;
   std::optional<bool> is_input_dynamic_shape_ = {};
+  bool is_null_input_;
+  void *stream_ptr_;
   BaseOperatorPtr base_operator_ = nullptr;
   std::vector<KernelTensorPtr> inputs_ = {};
   std::vector<KernelTensorPtr> outputs_ = {};

@@ -17,6 +17,7 @@
 import os
 from mindspore._checkparam import Validator, Rel
 from mindspore._c_expression import PSContext
+from mindspore import context
 from mindspore import log as logger
 
 _ps_context = None
@@ -34,10 +35,30 @@ def ps_context():
         _ps_context = PSContext.get_instance()
     return _ps_context
 
+
+def _need_reset_device_target_for_ps(target):
+    '''
+    For Ascend backend, the card can't be occupied by multiple processes in distributed traning,
+    so we need to reset the device target for some roles.
+    '''
+    is_server = (_get_ps_context("ms_role") in ["MS_PSERVER", "MS_SERVER", "MS_SCHED"])
+    return is_server and target == "Ascend"
+
+
+def set_ps_enable(enable):
+    """
+    Set ps enable flag.
+    """
+    ps_context().set_ps_enable(enable)
+    # If this is Server or Scheduler and device target is Ascend, reset the target to CPU
+    if _need_reset_device_target_for_ps(context.get_context("device_target")):
+        logger.info("Reset device target to CPU when set_ps_enable.")
+        context.set_context(device_target="CPU")
+
 _set_ps_context_func_map = {
     "server_mode": ps_context().set_server_mode,
     "ms_role": ps_context().set_ms_role,
-    "enable_ps": ps_context().set_ps_enable,
+    "enable_ps": set_ps_enable,
     "enable_fl": ps_context().set_ps_enable,
     "worker_num": ps_context().set_worker_num,
     "server_num": ps_context().set_server_num,
@@ -83,6 +104,9 @@ _set_ps_context_func_map = {
     "upload_compress_type": ps_context().set_upload_compress_type,
     "upload_sparse_rate": ps_context().set_upload_sparse_rate,
     "download_compress_type": ps_context().set_download_compress_type,
+    "instance_name": ps_context().set_instance_name,
+    "participation_time_level": ps_context().set_participation_time_level,
+    "continuous_failure_times": ps_context().set_continuous_failure_times,
 }
 
 _get_ps_context_func_map = {
@@ -134,6 +158,9 @@ _get_ps_context_func_map = {
     "upload_compress_type": ps_context().upload_compress_type,
     "upload_sparse_rate": ps_context().upload_sparse_rate,
     "download_compress_type": ps_context().download_compress_type,
+    "instance_name": ps_context().instance_name,
+    "participation_time_level": ps_context().participation_time_level,
+    "continuous_failure_times": ps_context().continuous_failure_times,
 }
 
 _check_positive_int_keys = ["server_num", "scheduler_port", "fl_server_port",
@@ -197,7 +224,8 @@ def _set_ps_context(**kwargs):
         ValueError: If input key is not the attribute in parameter server training mode context.
 
     Examples:
-        >>> context.set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
+        >>> import mindspore as ms
+        >>> ms.set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
     """
     kwargs = _check_conflict_value(kwargs)
     for key, value in kwargs.items():
@@ -249,8 +277,8 @@ def _is_role_sched():
     return ps_context().is_scheduler()
 
 
-def _insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size):
-    ps_context().insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size)
+def _insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size, param_key=-1):
+    ps_context().insert_hash_table_size(name, cache_vocab_size, embedding_size, vocab_size, param_key)
 
 
 def _reinsert_hash_table_size(new_name, cur_name, cache_vocab_size, embedding_size):
@@ -265,8 +293,8 @@ def _insert_accumu_init_info(name, init_val):
     ps_context().insert_accumu_init_info(name, init_val)
 
 
-def _clone_hash_table(dest_param_name, src_param_name):
-    ps_context().clone_hash_table(dest_param_name, src_param_name)
+def _clone_hash_table(dest_param_name, dest_param_key, src_param_name, src_param_key):
+    ps_context().clone_hash_table(dest_param_name, dest_param_key, src_param_name, src_param_key)
 
 
 def _set_cache_enable(cache_enable):
@@ -293,6 +321,14 @@ def _is_ps_mode():
 
 def _is_fl_mode():
     return _get_ps_context("server_mode") in ("FEDERATED_LEARNING", "HYBRID_TRAINING")
+
+
+def _enable_distributed_mindrt():
+    '''
+    Whether the distributed MindRT is enabled.
+    This method is used to distinguish from old distributed training mode.
+    '''
+    return ps_context().enable_distributed_mindrt()
 
 
 def _check_value(key, value):

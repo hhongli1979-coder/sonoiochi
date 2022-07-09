@@ -15,6 +15,7 @@
 
 """Parameter for cell."""
 from copy import copy
+import sys
 import numbers
 import numpy as np
 from mindspore import log as logger
@@ -29,7 +30,8 @@ from .._checkparam import Validator
 from .._c_expression import Tensor as Tensor_
 from ..parallel._tensor import _get_slice_index
 from ..parallel._auto_parallel_context import auto_parallel_context
-from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table, _is_fl_mode
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table,\
+                                   _is_fl_mode, _enable_distributed_mindrt
 from ..parallel._ps_context import _reinsert_hash_table_size
 from ..parallel._ps_context import _insert_weight_init_info, _insert_accumu_init_info
 from .seed import _get_global_and_op_seed
@@ -38,6 +40,9 @@ __all__ = ['Parameter', 'ParameterTuple']
 
 PARAMETER_NAME_DEFAULT = "Parameter"
 PARAMETER_NAME_PREFIX_MAX_LEN = 1024
+
+# Global variable for parameter unique key.
+_GLOBAL_PARAMETER_KEY = -1
 
 
 def _is_in_parallel_mode():
@@ -64,6 +69,19 @@ def init_to_value(init):
     if isinstance(init, numbers.Number):
         return float(init)
     raise ValueError("The argument 'init' should be number or string, but got {}.".format(type(init)))
+
+
+def _get_unique_parameter_key():
+    """
+    Get parameter unique key.
+    Used to identify the same Parameter for Worker and Server in the embedding cache scenario.
+
+    Returns:
+        Integer. The unique parameter key.
+    """
+    global _GLOBAL_PARAMETER_KEY
+    _GLOBAL_PARAMETER_KEY += 1
+    return _GLOBAL_PARAMETER_KEY
 
 
 class Parameter(Tensor_):
@@ -155,7 +173,8 @@ class Parameter(Tensor_):
 
     def __new__(cls, default_input, *args, **kwargs):
         init_data_flag = bool(isinstance(default_input, Tensor) and default_input.has_init)
-        input_class, *class_init_args = Parameter._get_parameter_new_args(default_input)
+        rc = sys.getrefcount(default_input)
+        input_class, *class_init_args = Parameter._get_parameter_new_args(default_input, rc)
         new_type = Parameter._get_base_class(input_class)
         obj = input_class.__new__(new_type)
         input_class.__init__(obj, *class_init_args)
@@ -179,7 +198,6 @@ class Parameter(Tensor_):
     def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True):
         self.param_info = ParamInfo()
         self.init_in_server = False
-        self.cache_enable = False
         self.name = name
         self.requires_grad = requires_grad
         self.layerwise_parallel = layerwise_parallel
@@ -217,6 +235,16 @@ class Parameter(Tensor_):
         new_obj._inited_param = self._inited_param
         return new_obj
 
+    def __str__(self):
+        return f'Parameter (name={self.name}, shape={self.shape}, dtype={self.dtype}, ' \
+               f'requires_grad={self.requires_grad})'
+
+    def __repr__(self):
+        return self.__str__()
+
+    def __parameter__(self):
+        """For parse check."""
+
     @staticmethod
     def _get_base_class(input_class):
         input_class_name = Parameter.__name__
@@ -228,34 +256,37 @@ class Parameter(Tensor_):
         return new_type
 
     @staticmethod
-    def _get_parameter_new_args(data):
+    def _not_init_data():
+        is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
+        if not _is_fl_mode() and (is_worker_or_server or _is_role_sched() or _is_in_parallel_mode()):
+            return True
+        return False
+
+    @staticmethod
+    def _get_parameter_new_args(data, rc):
         """Set `set_data` of current `Parameter`."""
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor):
             if not data.has_init:
+                if rc == 4:
+                    # when ref count is 4, means the input data is not referenced
+                    # in other place, so we can make a Tensor without copy data.
+                    return (Tensor, data)
                 # make a copy of Tensor to init the parameter.
                 return (Tensor, data.asnumpy())
-            if not _is_fl_mode():
-                if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched() or _is_role_pserver():
-                    # do not init data while in auto parallel.
-                    return (Tensor, None, data.dtype, data.shape, data.init)
+
+            is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
+            not_init_data = not _is_fl_mode() and (is_worker_or_server or _is_role_sched() or _is_in_parallel_mode())
+            if not_init_data:
+                # do not init data while in auto parallel.
+                return (Tensor, None, data.dtype, data.shape, data.init)
             return (Tensor, data.init_data())
         if isinstance(data, int):
             return (Tensor, data, mstype.int32)
         if isinstance(data, float):
             return (Tensor, data, mstype.float32)
         return (Tensor, data)
-
-    def __str__(self):
-        return f'Parameter (name={self.name}, shape={self.shape}, dtype={self.dtype}, ' \
-               f'requires_grad={self.requires_grad})'
-
-    def __repr__(self):
-        return self.__str__()
-
-    def __parameter__(self):
-        """For parse check."""
 
     def set_param_ps(self, init_in_server=False):
         """
@@ -420,6 +451,8 @@ class Parameter(Tensor_):
         x.is_param_ps = self.is_param_ps
         x.init_in_server = self.init_in_server
         x.cache_enable = self.cache_enable
+        if x.cache_enable:
+            x.key = _get_unique_parameter_key()
         x.requires_aggr = self.requires_aggr
         if self.cache_shape:
             x.cache_shape = self.cache_shape
@@ -482,6 +515,18 @@ class Parameter(Tensor_):
         if not isinstance(value, (tuple, list)):
             raise TypeError("The argument `cache_shape` must be tuple or list type.")
         self.param_info.cache_shape = value
+
+    @property
+    def key(self):
+        """Return the parameter unique key."""
+        return self.param_info.key
+
+    @key.setter
+    def key(self, value=-1):
+        """Set the parameter unique key."""
+        if not isinstance(value, int):
+            raise TypeError("The argument `key` must be int type.")
+        self.param_info.key = value
 
     @property
     def requires_grad(self):
@@ -651,7 +696,7 @@ class Parameter(Tensor_):
 
         init_data_args = self._get_init_data_args(layout)
 
-        if _is_role_pserver():
+        if _is_role_pserver() and not _enable_distributed_mindrt():
             return self
 
         if self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and \
@@ -727,7 +772,7 @@ class ParameterTuple(tuple):
                 continue
 
             if _is_role_worker():
-                _clone_hash_table(x.name, x1.name)
+                _clone_hash_table(x.name, x.key, x1.name, x1.key)
                 _insert_accumu_init_info(x1.name, init_to_value(init))
         return ParameterTuple(new)
 

@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_RL_BUFFER_SAMPLE_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_RL_BUFFER_SAMPLE_CPU_KERNEL_H_
-#include <stdlib.h>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -86,7 +86,7 @@ class BufferCPUSampleKernelMod : public DeprecatedNativeCpuKernelMod {
       std::shuffle(indexes.begin(), indexes.end(), generator_);
 #endif
     } else {
-      std::uniform_int_distribution<> distrib(0, count_addr[0]);
+      std::uniform_int_distribution<> distrib(0, count_addr[0] - 1);  //  random integers in a range [a,b]
       for (size_t i = 0; i < batch_size_; ++i) {
         (void)indexes.emplace_back(distrib(generator_));
       }

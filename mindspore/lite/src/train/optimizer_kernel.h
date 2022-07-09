@@ -21,8 +21,7 @@
 #include <algorithm>
 #include <string>
 #include <iostream>
-#include "src/kernel_exec.h"
-#include "include/ms_tensor.h"
+#include "src/runtime/kernel_exec.h"
 #include "include/errorcode.h"
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -64,13 +63,13 @@ class OptimizerKernel : public LiteKernel {
     return indices;
   }
 
-  std::vector<tensor::MSTensor *> GetOptimizerParams() const {
-    std::vector<tensor::MSTensor *> params;
+  std::vector<lite::Tensor *> GetOptimizerParams() const {
+    std::vector<lite::Tensor *> params;
     auto indices = GetOptimizerParamsIdxs();
     indices.push_back(lr_idx_);
     for (size_t ix = 0; ix < indices.size(); ix++) {
       auto param = in_tensors_.at(indices[ix]);
-      if (param->data() == nullptr) {
+      if (!param->IsConst()) {
         continue;
       }
       params.push_back(param);
@@ -78,7 +77,7 @@ class OptimizerKernel : public LiteKernel {
     return params;
   }
 
-  bool SetOptimizerParams(tensor::MSTensor *param) {
+  bool SetOptimizerParams(lite::Tensor *param) {
     if (param == nullptr) {
       return false;
     }

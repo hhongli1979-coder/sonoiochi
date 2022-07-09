@@ -29,7 +29,7 @@ namespace kernel {
 constexpr auto kUnkown = "Unknown";
 constexpr size_t kPoolingDilation = 1;
 
-class PoolingCpuKernelMod : public MKLCpuKernelMod {
+class PoolingCpuKernelMod : public DeprecatedMKLCpuKernelMod {
  public:
   PoolingCpuKernelMod() = default;
   explicit PoolingCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
@@ -48,7 +48,7 @@ class PoolingCpuKernelMod : public MKLCpuKernelMod {
   dnnl::algorithm algorithm_{dnnl::algorithm::pooling_max};
   bool ceil_mode_{false};
   int64_t divisor_override_{0};
-  std::vector<size_t> dst_shape_;
+  std::vector<int64_t> dst_shape_;
   std::vector<int64_t> kernel_;
   std::vector<int64_t> padding_invalid_;
 

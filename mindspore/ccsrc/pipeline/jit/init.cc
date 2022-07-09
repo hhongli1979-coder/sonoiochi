@@ -15,6 +15,7 @@
  */
 
 #include <pybind11/operators.h>
+#include <stack>
 #include "kernel/oplib/oplib.h"
 #include "pipeline/jit/pipeline.h"
 #include "frontend/operator/composite/composite.h"
@@ -71,8 +72,33 @@ PYBIND11_MODULE(_c_expression, m) {
   m.doc() = "MindSpore c plugin";
 
   auto fns = mindspore::PybindDefineRegister::AllFuncs();
+  auto inheritance_map = mindspore::PybindDefineRegister::GetInheritanceMap();
+  std::set<std::string> has_inited = {""};
+
+  auto get_inherit_stack = [&inheritance_map](const string &class_name) -> std::vector<std::string> {
+    std::vector<string> parent_names;
+    for (auto parent_name = inheritance_map.find(class_name); parent_name != inheritance_map.end();
+         parent_name = inheritance_map.find(parent_name->second)) {
+      parent_names.emplace_back(parent_name->second);
+    }
+    return parent_names;
+  };
+
   for (auto &item : fns) {
+    if (has_inited.find(item.first) != has_inited.end()) {
+      continue;
+    }
+    auto parent_names = get_inherit_stack(item.first);
+    // Init parent class
+    std::for_each(parent_names.rbegin(), parent_names.rend(), [&fns, &has_inited, &m](const std::string &parent_name) {
+      if (has_inited.find(parent_name) == has_inited.end()) {
+        fns[parent_name](&m);
+        has_inited.emplace(parent_name);
+      }
+    });
+    // Init current class
     item.second(&m);
+    has_inited.emplace(item.first);
   }
 
   mindspore::ScopedLongRunning::SetHook(std::make_unique<mindspore::GilScopedLongRunningHook>());
@@ -106,7 +132,6 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("build_data_graph", &GraphExecutorPy::BuildGraph, py::arg("build_params"), py::arg("phase") = py::str("train"),
          py::arg("broadcast_params") = py::dict(), "Build data graph.")
     .def("has_compiled", &GraphExecutorPy::HasCompiled, py::arg("phase") = py::str(""), "Get if cell compiled.")
-    .def("run_init_graph", &GraphExecutorPy::RunInitGraph, "Run init Graph.")
     .def("set_py_exe_path", &GraphExecutorPy::PyExePath, py::arg("py_exe_path") = py::str(""),
          "Set python executable path.")
     .def("set_kernel_build_server_dir", &GraphExecutorPy::KernelBuildServerDir,
@@ -126,6 +151,7 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)m.def("real_run_op", &mindspore::pynative::RealRunOp, "Run op pynatively.");
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
+  (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");
   (void)m.def("init_hccl", &mindspore::pipeline::InitHccl, "Init Hccl");
   (void)m.def("finalize_hccl", &mindspore::pipeline::FinalizeHccl, "Finalize Hccl");
   (void)m.def("get_hccl_rank_id", &mindspore::pipeline::GetHcclRankId, "Get Hccl Rank Id");
@@ -137,9 +163,11 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("_set_dataset_mode_config", &mindspore::ConfigManager::SetDatasetModeConfig, "API for set dataset mode.");
   (void)m.def("init_pipeline", &mindspore::pipeline::InitPipeline, "Init Pipeline.");
 
-  (void)m.def("export_graph", &mindspore::pipeline::ExportGraph, "Export Graph.");
+  (void)m.def("export_graph", &mindspore::pipeline::ExportGraph, py::arg("file_name"), py::arg("model_type"),
+              py::arg("phase"), py::arg("encrypt") = py::none(), py::arg("key") = nullptr, "Export Graph.");
   (void)m.def("load_mindir", &mindspore::pipeline::LoadMindIR, py::arg("file_name"), py::arg("dec_key") = nullptr,
-              py::arg("key_len") = py::int_(0), py::arg("dec_mode") = py::str("AES-GCM"), "Load model as Graph.");
+              py::arg("key_len") = py::int_(0), py::arg("dec_mode") = py::str("AES-GCM"),
+              py::arg("decrypt") = py::none(), "Load model as Graph.");
 
   (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
 
@@ -349,6 +377,9 @@ PYBIND11_MODULE(_c_expression, m) {
     (void)iterators.attr("_cleanup")();
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
+    // Finalize MindSpore cluster when this process exits.
+    mindspore::pipeline::FinalizeCluster();
+
     // only in case that c++ calling python interface, ClearResAtexit should be called.
     if (mindspore::python_adapter::IsPythonEnv()) {
       mindspore::pipeline::ClearResAtexit();
@@ -526,7 +557,14 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_download_compress_type", &PSContext::set_download_compress_type, "Set download compress type.")
     .def("download_compress_type", &PSContext::download_compress_type, "Get download compress type.")
     .def("set_checkpoint_dir", &PSContext::set_checkpoint_dir, "Set server checkpoint directory.")
-    .def("checkpoint_dir", &PSContext::checkpoint_dir, "Server checkpoint directory.");
+    .def("checkpoint_dir", &PSContext::checkpoint_dir, "Server checkpoint directory.")
+    .def("set_instance_name", &PSContext::set_instance_name, "Set instance name.")
+    .def("instance_name", &PSContext::instance_name, "Get instance name.")
+    .def("set_participation_time_level", &PSContext::set_participation_time_level, "Set participation time level.")
+    .def("participation_time_level", &PSContext::participation_time_level, "Get participation time level.")
+    .def("set_continuous_failure_times", &PSContext::set_continuous_failure_times, "Set continuous failure times")
+    .def("continuous_failure_times", &PSContext::continuous_failure_times, "Get continuous failure times.")
+    .def("enable_distributed_mindrt", &PSContext::enable_distributed_mindrt, "Whether distributed MindRT is enabled.");
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");

@@ -208,7 +208,8 @@ STATUS UnifyFormatToNHWC::DecideConvWeightSrcAndDstFormat(const CNodePtr &cnode,
     {converter::kFmkTypeTf, DecideTFConvWeightSrcFormat},
     {converter::kFmkTypeTflite, DecideTFLITEConvWeightSrcFormat},
     {converter::kFmkTypeCaffe, DecideCAFFEConvWeightSrcFormat},
-    {converter::kFmkTypeOnnx, DecideONNXConvWeightSrcFormat}};
+    {converter::kFmkTypeOnnx, DecideONNXConvWeightSrcFormat},
+    {converter::kFmkTypePytorch, DecideONNXConvWeightSrcFormat}};
   auto iter = decide_functions.find(fmk_type_);
   if (iter == decide_functions.end()) {
     MS_LOG(ERROR) << "current fmk don't support, please check.";
@@ -287,6 +288,7 @@ STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &fun
     return RET_ERROR;
   }
   status = InitParameterFromTensorInfo(new_shape_node, tensor_info);
+  new_shape_node->set_name(resize_shape_node->fullname_with_scope());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "init parameter from tensor info failed";
     return RET_ERROR;

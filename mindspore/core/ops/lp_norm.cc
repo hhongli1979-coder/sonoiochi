@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,7 +39,7 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
   auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axis"));
   auto keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
   if (input_rank == 0) {
-    CheckAndConvertUtils::CheckInteger("axis size", axis.size(), kEqual, input_rank + 1, prim_name);
+    CheckAndConvertUtils::CheckInteger("axis size", SizeToLong(axis.size()), kEqual, input_rank + 1, prim_name);
     return std::make_shared<abstract::Shape>(input_shape);
   } else {
     CheckAndConvertUtils::CheckInRange("axis size", axis.size(), kIncludeNeither, {0, input_rank + 1}, prim_name);
@@ -51,6 +51,7 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
         axis[i] += input_rank;
       }
     }
+    constexpr int64_t place_holder = INT64_MAX;
     for (size_t i = 0; i < axis.size(); ++i) {
       auto temp = axis;
       auto idx = std::find(temp.begin(), temp.end(), axis[i]);
@@ -58,17 +59,18 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
       auto re_idx = std::find(temp.begin(), temp.end(), axis[i]);
       if (re_idx != temp.end()) {
         MS_EXCEPTION(ValueError) << "For '" << prim_name
-                                 << "', The element of the axis should be different, but got axis: " << axis << ".";
+                                 << "', the element of the axis must be different, but got axis: " << axis << ".";
       }
       if (keep_dims == false) {
-        output_shape[axis[i]] = -1;
+        // Here, we need a place holder for infer shape, but dynamic shape using -1, so just change to INT64_MAX.
+        output_shape[axis[i]] = place_holder;
       } else {
         output_shape[axis[i]] = 1;
       }
     }
     if (keep_dims == false) {
       for (std::vector<int64_t>::iterator iter = output_shape.begin(); iter != output_shape.end(); ++iter) {
-        if (*iter == -1) {
+        if (*iter == place_holder) {
           iter = output_shape.erase(iter);
           iter -= 1;
         }
@@ -109,6 +111,42 @@ AbstractBasePtr LpNormInfer(const abstract::AnalysisEnginePtr &, const Primitive
   auto infer_shape = LpNormInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+void LpNorm::Init(const std::vector<int64_t> &axis, const int64_t p, const bool keep_dims, const float epsilon) {
+  this->set_axis(axis);
+  this->set_p(p);
+  this->set_keep_dims(keep_dims);
+  this->set_epsilon(epsilon);
+}
+
+void LpNorm::set_axis(const std::vector<int64_t> &axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
+
+std::vector<int64_t> LpNorm::get_axis() const {
+  auto value_ptr = this->GetAttr(kAxis);
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
+
+void LpNorm::set_p(const int64_t p) { (void)this->AddAttr(kP, api::MakeValue(p)); }
+
+int64_t LpNorm::get_p() const {
+  auto value_ptr = this->GetAttr(kP);
+  return GetValue<int64_t>(value_ptr);
+}
+
+void LpNorm::set_keep_dims(const bool keep_dims) { (void)this->AddAttr(kKeepDims, api::MakeValue(keep_dims)); }
+
+bool LpNorm::get_keep_dims() const {
+  auto value_ptr = this->GetAttr(kKeepDims);
+  return GetValue<bool>(value_ptr);
+}
+
+void LpNorm::set_epsilon(const float epsilon) { (void)this->AddAttr(kEpsilon, api::MakeValue(epsilon)); }
+
+float LpNorm::get_epsilon() const {
+  auto value_ptr = this->GetAttr(kEpsilon);
+  return GetValue<float>(value_ptr);
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(LpNorm, prim::kPrimLpNorm, LpNormInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

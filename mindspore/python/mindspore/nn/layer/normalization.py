@@ -35,7 +35,7 @@ from mindspore.parallel._utils import _is_in_auto_parallel_mode
 from ..cell import Cell
 
 __all__ = ['BatchNorm1d', 'BatchNorm2d', 'BatchNorm3d', 'LayerNorm', 'GroupNorm',
-           'GlobalBatchNorm', 'SyncBatchNorm', 'InstanceNorm2d']
+           'GlobalBatchNorm', 'SyncBatchNorm', 'InstanceNorm1d', 'InstanceNorm2d', 'InstanceNorm3d']
 
 SYNC_BN_GROUP_NAME = ""
 
@@ -65,7 +65,7 @@ class _BatchNorm(Cell):
             raise ValueError(f"For '{self.cls_name}', the 'num_features' must be at least 1, but got {num_features}.")
 
         if momentum < 0 or momentum > 1:
-            raise ValueError(f"For '{self.cls_name}', the 'momentum' should be a number in range [0, 1], "
+            raise ValueError(f"For '{self.cls_name}', the 'momentum' must be a number in range [0, 1], "
                              f"but got {momentum}.")
         self.input_dims = input_dims
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
@@ -74,10 +74,14 @@ class _BatchNorm(Cell):
                              f"target {context.get_context('device_target')}.")
         self.use_batch_statistics = use_batch_statistics
         if self.use_batch_statistics is not None and not isinstance(self.use_batch_statistics, bool):
-            raise ValueError(f"For '{self.cls_name}', the 'use_batch_statistics' should be a boolean value or None,"
+            raise ValueError(f"For '{self.cls_name}', the 'use_batch_statistics' must be a boolean value or None,"
                              f" but got {use_batch_statistics}.")
         self.num_features = num_features
         self.eps = eps
+        self.beta_init = beta_init
+        self.gamma_init = gamma_init
+        self.moving_mean_init = moving_mean_init
+        self.moving_var_init = moving_var_init
         self.moving_mean = Parameter(initializer(
             moving_mean_init, num_features), name="mean", requires_grad=False)
         self.moving_variance = Parameter(initializer(
@@ -169,7 +173,7 @@ class _BatchNorm(Cell):
                              f"local rank size, but got 'device_num_each_group': {group_size}, "
                              f"local rank size: {get_group_size()}.")
         if len(world_rank) % group_size != 0:
-            raise ValueError(f"For '{self.cls_name}', the dimension of device_list should be divisible by "
+            raise ValueError(f"For '{self.cls_name}', the dimension of device_list must be divisible by "
                              f"'device_num_each_group', but got the length of device_list: {len(world_rank)}, "
                              f"'device_num_each_group': {group_size}.")
         world_rank_list = zip(*(iter(world_rank),) * group_size)
@@ -181,7 +185,7 @@ class _BatchNorm(Cell):
         for rid in itertools.chain(*process_groups):
             validator.check_int_range(rid, 0, rank_size, Rel.INC_LEFT, "rank id in process_groups", self.cls_name)
             if rid in seen:
-                raise ValueError(f"For '{self.cls_name}', rank id in 'process_groups' should not be duplicated, "
+                raise ValueError(f"For '{self.cls_name}', rank id in 'process_groups' must not be duplicated, "
                                  f"but got {process_groups}.")
             seen.add(rid)
 
@@ -243,7 +247,7 @@ class _BatchNorm(Cell):
 def _channel_check(channel, num_channel, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if channel != num_channel:
-        raise ValueError(f"{msg_prefix} channel(the second dim of the input 'x') should be equal to num_channels, "
+        raise ValueError(f"{msg_prefix} channel(the second dim of the input 'x') must be equal to num_channels, "
                          f"but got channel: {channel}, num_channels: {num_channel}.")
 
 
@@ -267,6 +271,19 @@ def _shape_check_bn(in_shape, in_dims, prim_name=None):
         raise ValueError(f"{msg_prefix} in_shape must have 5 dims, but got {len(in_shape)}.")
     if in_dims == 'both' and dim != 2 and dim != 4:
         raise ValueError(f"{msg_prefix} in_shape must have 2 dims or 4 dims, but got {len(in_shape)}.")
+
+
+@constexpr
+def _shape_check_in(in_shape, in_dims, prim_name=None):
+    """check input dims of batch norm."""
+    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
+    dim = len(in_shape)
+    if in_dims == '1d' and dim != 3:
+        raise ValueError(f"{msg_prefix} in_shape must have 3 dims, but got {len(in_shape)}.")
+    if in_dims == '2d' and dim != 4:
+        raise ValueError(f"{msg_prefix} in_shape must have 4 dims, but got {len(in_shape)}.")
+    if in_dims == '3d' and dim != 5:
+        raise ValueError(f"{msg_prefix} in_shape must have 5 dims, but got {len(in_shape)}.")
 
 
 @constexpr
@@ -403,7 +420,7 @@ class BatchNorm2d(_BatchNorm):
 
     Args:
         num_features (int): The number of channels of the input tensor. Expected input size is (N, C, H, W),
-            `C` represents the number of channels
+            `C` represents the number of channels.
         eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
         momentum (float): A floating hyperparameter of the momentum for the
             running_mean and running_var computation. Default: 0.9.
@@ -711,17 +728,16 @@ class SyncBatchNorm(_BatchNorm):
         >>> # on mindspore.cn and focus on the contents of these three parts: Configuring Distributed Environment
         >>> # Variables, Calling the Collective Communication Library, Running the Script.
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> from mindspore.communication import init
-        >>> from mindspore import context
-        >>> from mindspore import ParallelMode
         >>> from mindspore import Tensor
         >>> from mindspore import nn
         >>> from mindspore import dtype as mstype
         >>>
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> init()
-        >>> context.reset_auto_parallel_context()
-        >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
+        >>> ms.reset_auto_parallel_context()
+        >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL)
         >>> sync_bn_op = nn.SyncBatchNorm(num_features=3, process_groups=[[0, 1], [2, 3]])
         >>> x = Tensor(np.ones([1, 3, 2, 2]), mstype.float32)
         >>> output = sync_bn_op(x)
@@ -828,7 +844,7 @@ class LayerNorm(Cell):
         """Initialize LayerNorm."""
         super(LayerNorm, self).__init__()
         if not isinstance(normalized_shape, (tuple, list)):
-            raise TypeError(f"For '{self.cls_name}', the type of 'normalized_shape' should be tuple[int] or list[int], "
+            raise TypeError(f"For '{self.cls_name}', the type of 'normalized_shape' must be tuple[int] or list[int], "
                             f"but got {normalized_shape} and the type is {type(normalized_shape)}.")
         self.normalized_shape = normalized_shape
         self.begin_norm_axis = begin_norm_axis
@@ -843,7 +859,7 @@ class LayerNorm(Cell):
                                       epsilon=self.epsilon)
 
     def construct(self, input_x):
-        y, _, _ = self.layer_norm(input_x, self.gamma, self.beta)
+        y, _, _ = self.layer_norm(input_x, self.gamma.astype(input_x.dtype), self.beta.astype(input_x.dtype))
         return y
 
     def extend_repr(self):
@@ -851,7 +867,157 @@ class LayerNorm(Cell):
             self.normalized_shape, self.begin_norm_axis, self.begin_params_axis, self.gamma, self.beta)
 
 
-class InstanceNorm2d(Cell):
+class _InstanceNorm(Cell):
+    """Instance Normalization base class."""
+
+    @cell_attr_register
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.1,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros',
+                 input_dims='2d'):
+        """Initialize InstanceNorm2d."""
+        super(_InstanceNorm, self).__init__()
+        validator.check_value_type('num_features', num_features, [int], self.cls_name)
+        validator.check_value_type('eps', eps, [float], self.cls_name)
+        validator.check_value_type('momentum', momentum, [float], self.cls_name)
+        validator.check_value_type('affine', affine, [bool], self.cls_name)
+        args_input = {"gamma_init": gamma_init, "beta_init": beta_init}
+        self.check_types_valid(args_input, 'InstanceNorm2d')
+        if num_features < 1:
+            raise ValueError(f"For '{self.cls_name}', the 'num_features' must be at least 1, but got {num_features}.")
+
+        if momentum < 0 or momentum > 1:
+            raise ValueError(f"For '{self.cls_name}', the 'momentum' must be a number in range [0, 1], "
+                             f"but got {momentum}.")
+        self.num_features = num_features
+        self.eps = eps
+        self.input_dims = input_dims
+        self.moving_mean = Parameter(initializer('zeros', num_features), name="mean", requires_grad=False)
+        self.moving_variance = Parameter(initializer('ones', num_features), name="variance", requires_grad=False)
+        self.gamma = Parameter(initializer(
+            gamma_init, num_features), name="gamma", requires_grad=affine)
+        self.beta = Parameter(initializer(
+            beta_init, num_features), name="beta", requires_grad=affine)
+
+        self.shape = P.Shape()
+        self.momentum = momentum
+        self.instance_bn = P.InstanceNorm(epsilon=self.eps, momentum=self.momentum)
+
+    def construct(self, x):
+        _shape_check_in(self.shape(x), self.input_dims, self.cls_name)
+        return self.instance_bn(x,
+                                self.gamma,
+                                self.beta,
+                                self.moving_mean,
+                                self.moving_variance)[0]
+
+    def extend_repr(self):
+        return 'num_features={}, eps={}, momentum={}, gamma={}, beta={}, moving_mean={}, moving_variance={}'.format(
+            self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
+
+    def check_types_valid(self, args_dict, name):
+        for key, _ in args_dict.items():
+            val = args_dict[key]
+            if not isinstance(val, (Tensor, numbers.Number, str, Initializer)):
+                raise TypeError(f"For '{self.cls_name}', the type of '{key}' must be in "
+                                f"[Tensor, numbers.Number, str, Initializer], but got type {type(val).__name__}.")
+            if isinstance(val, Tensor) and val.dtype != mstype.float32:
+                raise TypeError(f"For '{self.cls_name}', the type of '{key}' must be float32, "
+                                f"but got {val.dtype}.")
+
+
+class InstanceNorm1d(_InstanceNorm):
+    r"""
+    Instance Normalization layer over a 3D input.
+
+    This layer applies Instance Normalization over a 3D input (a mini-batch of 1D inputs with
+    additional channel dimension) as described in the paper `Instance Normalization: The Missing Ingredient for
+    Fast Stylization <https://arxiv.org/abs/1607.08022>`_. It rescales and recenters the feature using a mini-batch
+    of data and the learned parameters which can be described in the following formula.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    :math:`\gamma` and :math:`\beta` are learnable parameter vectors of size num_features if affine is True.
+    The standard-deviation is calculated via the biased estimator.
+
+    This layer uses instance statistics computed from input data in both training and evaluation modes.
+
+    InstanceNorm1d and BatchNorm1d are very similar, but have some differences. InstanceNorm1d is applied on each
+    channel of channeled data like RGB images, but BatchNorm1d is usually applied on each batch of batched data.
+
+    Note:
+        Note that the formula for updating the running_mean and running_var is
+        :math:`\hat{x}_\text{new} = (1 - \text{momentum}) \times x_t + \text{momentum} \times \hat{x}`,
+        where :math:`\hat{x}` is the estimated statistic and :math:`x_t` is the new observed value.
+
+    Args:
+        num_features (int): `C` from an expected input of size (N, C, L).
+        eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: 0.1.
+        affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C, L)`. Data type: float16 or float32.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, L)`. Same type and
+        shape as the `x`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Raises:
+        TypeError: If the type of `num_features` is not int.
+        TypeError: If the type of `eps` is not float.
+        TypeError: If the type of `momentum` is not float.
+        TypeError: If the type of `affine` is not bool.
+        TypeError: If the type of `gamma_init`/`beta_init` is not same, or if the initialized element type is not
+            float32.
+        ValueError: If `num_features` is less than 1.
+        ValueError: If `momentum` is not in range [0, 1].
+        KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
+            exists.
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> net = nn.InstanceNorm1d(3)
+        >>> x = Tensor(np.ones([2, 3, 5]), mindspore.float32)
+        >>> output = net(x)
+        >>> print(output.shape)
+        (2, 3, 5)
+    """
+
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.1,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros'):
+        """Initialize InstanceNorm2d."""
+        super(InstanceNorm1d, self).__init__(num_features,
+                                             eps,
+                                             momentum,
+                                             affine,
+                                             gamma_init,
+                                             beta_init,
+                                             input_dims='1d')
+
+
+class InstanceNorm2d(_InstanceNorm):
     r"""
     Instance Normalization layer over a 4D input.
 
@@ -863,8 +1029,8 @@ class InstanceNorm2d(Cell):
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
-    \gamma and \beta are learnable parameter vectors of size num_features if affine is True. The standard-deviation
-    is calculated via the biased estimator.
+    :math:`\gamma` and :math:`\beta` are learnable parameter vectors of size num_features if affine is True.
+    The standard-deviation is calculated via the biased estimator.
 
     This layer uses instance statistics computed from input data in both training and evaluation modes.
 
@@ -898,10 +1064,10 @@ class InstanceNorm2d(Cell):
         ``GPU``
 
     Raises:
-        TypeError: If `num_features` is not an int.
-        TypeError: If `eps` is not a float.
-        TypeError: If `momentum` is not a float.
-        TypeError: If `affine` is not a bool.
+        TypeError: If the type of `num_features` is not int.
+        TypeError: If the type of `eps` is not float.
+        TypeError: If the type of `momentum` is not float.
+        TypeError: If the type of `affine` is not bool.
         TypeError: If the type of `gamma_init`/`beta_init` is not same, or if the initialized element type is not
             float32.
         ValueError: If `num_features` is less than 1.
@@ -921,7 +1087,6 @@ class InstanceNorm2d(Cell):
         (2, 3, 2, 2)
     """
 
-    @cell_attr_register
     def __init__(self,
                  num_features,
                  eps=1e-5,
@@ -930,57 +1095,100 @@ class InstanceNorm2d(Cell):
                  gamma_init='ones',
                  beta_init='zeros'):
         """Initialize InstanceNorm2d."""
-        super(InstanceNorm2d, self).__init__()
-        validator.check_value_type('num_features', num_features, [int], self.cls_name)
-        validator.check_value_type('eps', eps, [float], self.cls_name)
-        validator.check_value_type('momentum', momentum, [float], self.cls_name)
-        validator.check_value_type('affine', affine, [bool], self.cls_name)
-        args_input = {"gamma_init": gamma_init, "beta_init": beta_init}
-        self.check_types_valid(args_input, 'InstanceNorm2d')
-        if num_features < 1:
-            raise ValueError(f"For '{self.cls_name}', the 'num_features' must be at least 1, but got {num_features}.")
+        super(InstanceNorm2d, self).__init__(num_features,
+                                             eps,
+                                             momentum,
+                                             affine,
+                                             gamma_init,
+                                             beta_init,
+                                             input_dims='2d')
 
-        if momentum < 0 or momentum > 1:
-            raise ValueError(f"For '{self.cls_name}', the 'momentum' should be a number in range [0, 1], "
-                             f"but got {momentum}.")
-        self.num_features = num_features
-        self.eps = eps
-        self.input_dims = '2d'
-        self.moving_mean = Parameter(initializer('zeros', num_features), name="mean", requires_grad=False)
-        self.moving_variance = Parameter(initializer('ones', num_features), name="variance", requires_grad=False)
-        self.gamma = Parameter(initializer(
-            gamma_init, num_features), name="gamma", requires_grad=affine)
-        self.beta = Parameter(initializer(
-            beta_init, num_features), name="beta", requires_grad=affine)
 
-        self.shape = P.Shape()
-        self.momentum = momentum
-        self.instance_bn = P.InstanceNorm(epsilon=self.eps, momentum=self.momentum)
+class InstanceNorm3d(_InstanceNorm):
+    r"""
+    Instance Normalization layer over a 5D input.
 
-    def _check_data_dim(self, x):
-        raise NotImplementedError
+    This layer applies Instance Normalization over a 5D input (a mini-batch of 3D inputs with
+    additional channel dimension) as described in the paper `Instance Normalization: The Missing Ingredient for
+    Fast Stylization <https://arxiv.org/abs/1607.08022>`_. It rescales and recenters the feature using a mini-batch
+    of data and the learned parameters which can be described in the following formula.
 
-    def construct(self, x):
-        _shape_check_bn(self.shape(x), self.input_dims, self.cls_name)
-        return self.instance_bn(x,
-                                self.gamma,
-                                self.beta,
-                                self.moving_mean,
-                                self.moving_variance)[0]
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
-    def extend_repr(self):
-        return 'num_features={}, eps={}, momentum={}, gamma={}, beta={}, moving_mean={}, moving_variance={}'.format(
-            self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
+    :math:`\gamma` and :math:`\beta` are learnable parameter vectors of size num_features if affine is True.
+    The standard-deviation is calculated via the biased estimator.
 
-    def check_types_valid(self, args_dict, name):
-        for key, _ in args_dict.items():
-            val = args_dict[key]
-            if not isinstance(val, (Tensor, numbers.Number, str, Initializer)):
-                raise TypeError(f"For '{self.cls_name}', the type of '{key}' should be in "
-                                f"[Tensor, numbers.Number, str, Initializer], but got type {type(val).__name__}.")
-            if isinstance(val, Tensor) and val.dtype != mstype.float32:
-                raise TypeError(f"For '{self.cls_name}', the type of '{key}' should be float32, "
-                                f"but got {val.dtype}.")
+    This layer uses instance statistics computed from input data in both training and evaluation modes.
+
+    InstanceNorm3d and BatchNorm3d are very similar, but have some differences. InstanceNorm3d is applied on each
+    channel of channeled data like RGB images, but BatchNorm3d is usually applied on each batch of batched data.
+
+    Note:
+        Note that the formula for updating the running_mean and running_var is
+        :math:`\hat{x}_\text{new} = (1 - \text{momentum}) \times x_t + \text{momentum} \times \hat{x}`,
+        where :math:`\hat{x}` is the estimated statistic and :math:`x_t` is the new observed value.
+
+    Args:
+        num_features (int): `C` from an expected input of size (N, C, D, H, W).
+        eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: 0.1.
+        affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C, D, H, W)`. Data type: float16 or float32.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, D, H, W)`. Same type and
+        shape as the `x`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Raises:
+        TypeError: If the type of `num_features` is not int.
+        TypeError: If the type of `eps` is not float.
+        TypeError: If the type of `momentum` is not float.
+        TypeError: If the type of `affine` is not bool.
+        TypeError: If the type of `gamma_init`/`beta_init` is not same, or if the initialized element type is not
+            float32.
+        ValueError: If `num_features` is less than 1.
+        ValueError: If `momentum` is not in range [0, 1].
+        KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
+            exists.
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> net = nn.InstanceNorm3d(3)
+        >>> x = Tensor(np.ones([2, 3, 5, 2, 2]), mindspore.float32)
+        >>> output = net(x)
+        >>> print(output.shape)
+        (2, 3, 5, 2, 2)
+    """
+
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.1,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros'):
+        """Initialize InstanceNorm2d."""
+        super(InstanceNorm3d, self).__init__(num_features,
+                                             eps,
+                                             momentum,
+                                             affine,
+                                             gamma_init,
+                                             beta_init,
+                                             input_dims='3d')
 
 
 class GroupNorm(Cell):
@@ -998,7 +1206,7 @@ class GroupNorm(Cell):
 
     Args:
         num_groups (int): The number of groups to be divided along the channel dimension.
-        num_channels (int): The number of channels per group.
+        num_channels (int): The number of input channels.
         eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
         affine (bool): A bool value, this layer will have learnable affine parameters when set to true. Default: True.
         gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
@@ -1045,7 +1253,7 @@ class GroupNorm(Cell):
         self.num_groups = validator.check_positive_int(num_groups, "num_groups", self.cls_name)
         self.num_channels = validator.check_positive_int(num_channels, "num_channels", self.cls_name)
         if num_channels % num_groups != 0:
-            raise ValueError(f"For '{self.cls_name}', the 'num_channels' should be divided by 'num_groups', "
+            raise ValueError(f"For '{self.cls_name}', the 'num_channels' must be divided by 'num_groups', "
                              f"but got 'num_channels': {num_channels}, 'num_groups': {num_groups}.")
         self.eps = validator.check_value_type('eps', eps, (float,), type(self).__name__)
         self.affine = validator.check_bool(affine, arg_name="affine", prim_name=self.cls_name)

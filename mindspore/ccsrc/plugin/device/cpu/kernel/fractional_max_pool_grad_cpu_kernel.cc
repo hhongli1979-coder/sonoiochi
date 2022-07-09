@@ -45,17 +45,17 @@ void FractionalMaxPoolGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) 
   overlapping_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "overlapping");
   tensor_in_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   if (tensor_in_shape_.size() != tensor_in_and_out_dims) {
-    MS_EXCEPTION(ValueError) << "orig_input should be a tensor of rank 4.";
+    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', input 'orig_input' must be a tensor of rank 4.";
   }
   tensor_out_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   if (tensor_out_shape_.size() != tensor_in_and_out_dims) {
-    MS_EXCEPTION(ValueError) << "orig_output should be a tensor of rank 4.";
+    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', input 'orig_output' must be a tensor of rank 4.";
   }
 
   auto kernel_attr = GetKernelAttrFromNode(kernel_node);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "FractionalMaxPoolGrad does not support this kernel data type: " << kernel_attr;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', does not support this kernel data type: " << kernel_attr;
   }
 
   kernel_func_ = func_list_[index].second;
@@ -150,7 +150,7 @@ bool FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradCompute(
         const int64_t input_index =
           (b * tensor_in_shape_[kInputShapeIndexH] + h) * tensor_in_shape_[kInputShapeIndexW] + w;
         // Walk through each channel (depth).
-        for (size_t d = 0; d < tensor_in_shape_[kInputShapeIndexC]; ++d) {
+        for (size_t d = 0; d < LongToSize(tensor_in_shape_[kInputShapeIndexC]); ++d) {
           const T &input_ref = tensor_in_mat.coeffRef(d, input_index);
           T &output_ref = output_mat.coeffRef(d, output_index);
           int64_t &output_index_ref = output_index_mat.coeffRef(d, output_index);
@@ -176,8 +176,8 @@ bool FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradOutput(int tensor_i
   for (int index = 0; index < back_in_nums; ++index) {
     int input_index = tensor_out_index[index];
     if (input_index < 0 || input_index >= output_nums)
-      MS_EXCEPTION(ValueError) << "Invalid input backprop index:[" << input_index
-                               << "], The maximum number of output is: [" << output_nums << "].";
+      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', invalid input 'out_backprop' index:[" << input_index
+                               << "], the maximum number of output is: [" << output_nums << "].";
     *(output + input_index) += *(out_backprop + index);
   }
   return true;

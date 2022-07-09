@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,7 +50,10 @@ void compare_dataset(std::shared_ptr<DatasetNode> ds) {
   return;
 }
 
-// test mnist dataset, and special cases of tensor operations (no input or tensor operation input)
+/// Feature: Deserialize
+/// Description: Test Deserialize on MNISTDataset and special cases of tensor operations
+///     (no input or tensor operation input)
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeMnist) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Minist.";
   std::string data_dir = "./data/dataset/testMnistData";
@@ -83,7 +86,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeMnist) {
   compare_dataset(ds);
 }
 
-// test celeba dataset and part of the tensor operation
+/// Feature: Deserialize
+/// Description: Test Deserialize on CelebADataset and part of the tensor operation
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeCelebA) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-CelebA.";
   std::string data_dir = "./data/dataset/testCelebAData/";
@@ -111,12 +116,13 @@ TEST_F(MindDataTestDeserialize, TestDeserializeCelebA) {
   std::shared_ptr<TensorOperation> operation2 = std::make_shared<vision::CenterCropOperation>(size);
   std::shared_ptr<TensorOperation> operation3 =
     std::make_shared<vision::CutMixBatchOperation>(ImageBatchFormat::kNHWC, 0.1, 0.1);
-  std::shared_ptr<TensorOperation> operation4 = std::make_shared<vision::CutOutOperation>(1, 1);
+  std::shared_ptr<TensorOperation> operation4 = std::make_shared<vision::CutOutOperation>(1, 1, true);
   std::shared_ptr<TensorOperation> operation5 = std::make_shared<vision::DecodeOperation>(true);
   std::shared_ptr<TensorOperation> operation6 = std::make_shared<vision::GaussianBlurOperation>(coordinates, sigma);
   std::shared_ptr<TensorOperation> operation7 = std::make_shared<vision::MixUpBatchOperation>(1.0);
-  std::shared_ptr<TensorOperation> operation8 = std::make_shared<vision::NormalizeOperation>(mean, std);
-  std::shared_ptr<TensorOperation> operation9 = std::make_shared<vision::NormalizePadOperation>(mean, std, "float");
+  std::shared_ptr<TensorOperation> operation8 = std::make_shared<vision::NormalizeOperation>(mean, std, true);
+  std::shared_ptr<TensorOperation> operation9 = std::make_shared<vision::NormalizePadOperation>(mean, std, "float",
+                                                                                                true);
   std::shared_ptr<TensorOperation> operation10 =
     std::make_shared<vision::PadOperation>(padding, fill_value, BorderType::kConstant);
   std::shared_ptr<TensorOperation> operation11 = std::make_shared<vision::RescaleOperation>(1.0, 0.5);
@@ -144,7 +150,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeCelebA) {
   compare_dataset(ds);
 }
 
-// test cifar10 dataset and random tensor operations
+/// Feature: Deserialize
+/// Description: Test Deserialize on Cifar10Dataset and random tensor operations
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeCifar10) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Cifar10.";
   std::string data_dir = "./data/dataset/testCifar10Data";
@@ -213,6 +221,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeCifar10) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on Cifar100Dataset and part of the tensor operations
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeCifar100) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Cifar100.";
   std::string data_dir = "./data/dataset/testCifar100Data";
@@ -237,7 +248,7 @@ TEST_F(MindDataTestDeserialize, TestDeserializeCifar100) {
   std::shared_ptr<TensorOperation> operation3 = std::make_shared<vision::RescaleOperation>(0.5, 0.0);
   std::vector<float> mean = {0.49, 0.48, 0.46};
   std::vector<float> std = {0.20, 0.199, 0.201};
-  std::shared_ptr<TensorOperation> operation4 = std::make_shared<vision::NormalizeOperation>(mean, std);
+  std::shared_ptr<TensorOperation> operation4 = std::make_shared<vision::NormalizeOperation>(mean, std, true);
   operations.push_back(operation1);
   operations.push_back(operation2);
   operations.push_back(operation3);
@@ -248,6 +259,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeCifar100) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on CSVDataset
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeCSV) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-CSV.";
   std::string data_file = "./data/dataset/testCSV/1.csv";
@@ -263,6 +277,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeCSV) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on ImageFolderDataset and some random tensor operations
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeImageFolder) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-ImageFolder.";
   std::string dataset_dir = "./data/dataset/testPK/data";
@@ -282,21 +299,21 @@ TEST_F(MindDataTestDeserialize, TestDeserializeImageFolder) {
   std::vector<float> center = {50.0, 50.0};
   std::vector<uint8_t> fill_value = {150, 150, 150};
   InterpolationMode interpolation = InterpolationMode::kLinear;
-  std::shared_ptr<TensorOperation> operation1 = std::make_shared<vision::SoftDvppDecodeResizeJpegOperation>(size);
-  std::vector<std::shared_ptr<TensorOperation>> ops = {operation1};
-  ds = std::make_shared<MapNode>(ds, ops);
   std::vector<std::shared_ptr<TensorOperation>> operations;
+  std::shared_ptr<TensorOperation> operation1 =
+    std::make_shared<vision::RandomCropDecodeResizeOperation>(size, scale, ratio, interpolation, 2);
   std::shared_ptr<TensorOperation> operation2 =
-    std::make_shared<vision::SoftDvppDecodeRandomCropResizeJpegOperation>(size, scale, ratio, 2);
-  std::shared_ptr<TensorOperation> operation3 =
     std::make_shared<vision::RotateOperation>(0.5, interpolation, true, center, fill_value);
+  operations.push_back(operation1);
   operations.push_back(operation2);
-  operations.push_back(operation3);
   ds = std::make_shared<MapNode>(ds, operations);
   ds = std::make_shared<BatchNode>(ds, 2, true);
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on ManifestDataset with some tensor operations
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeManifest) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Manifest.";
   std::string data_file = "./data/dataset/testManifestData/cpp.json";
@@ -327,6 +344,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeManifest) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on VOCDataset with RandomColorAdjust op
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeVOC) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-VOC.";
   std::string dataset_dir = "./data/dataset/testVOC2012";
@@ -350,6 +370,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeVOC) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on CLUEDataset with Decode op
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeCLUE) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-CLUE.";
   std::string train_file = "./data/dataset/testCLUE/afqmc/train.json";
@@ -365,6 +388,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeCLUE) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on CocoDataset with some random tensor operations
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeCoco) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Coco.";
   std::string folder_path = "./data/dataset/testCOCO/train";
@@ -397,6 +423,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeCoco) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on TFRecordDataset
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeTFRecord) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-TFRecord.";
   int num_samples = 12;
@@ -436,6 +465,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeTFRecord) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on TextFileDataset
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeTextfile) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Textfile.";
   std::vector<std::string> dataset_files = {"./data/dataset/testTextFileDataset/1.txt"};
@@ -448,6 +480,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeTextfile) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize with invalid json path or object
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestDeserialize, TestDeserializeInvalidJson) {
   std::shared_ptr<DatasetNode> ds;
   // check the invalid json path would return error
@@ -457,6 +492,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeInvalidJson) {
   EXPECT_EQ(ds, nullptr);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on TextFileDataset with Fill op
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeFill) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Fill.";
   std::vector<std::string> dataset_files = {"./data/dataset/testTextFileDataset/1.txt"};
@@ -472,6 +510,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeFill) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on Tensor
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeTensor) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Tensor.";
   std::shared_ptr<Tensor> test_tensor;
@@ -493,6 +534,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeTensor) {
 // Helper function to get the session id from SESSION_ID env variable
 Status GetSessionFromEnv(session_id_type *session_id);
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on created Dataset Cache
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, DISABLED_TestDeserializeCache) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-Cache.";
   std::string data_dir = "./data/dataset/testCache";
@@ -506,6 +550,9 @@ TEST_F(MindDataTestDeserialize, DISABLED_TestDeserializeCache) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize on AlbumDataset with Concat and Flickr
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializeConcatAlbumFlickr) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-ConcatAlbumFlickr.";
   std::string dataset_dir = "./data/dataset/testAlbum";
@@ -530,6 +577,9 @@ TEST_F(MindDataTestDeserialize, TestDeserializeConcatAlbumFlickr) {
   compare_dataset(ds);
 }
 
+/// Feature: Deserialize
+/// Description: Test Deserialize when Python is initialized
+/// Expectation: The data is processed successfully
 TEST_F(MindDataTestDeserialize, TestDeserializePyFunc) {
   MS_LOG(INFO) << "Doing MindDataTestDeserialize-PyFunc.";
   if (Py_IsInitialized() != 0) {

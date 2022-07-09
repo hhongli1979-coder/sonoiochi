@@ -19,6 +19,7 @@ from mindspore import Tensor, nn
 from mindspore.ops import operations as P
 from mindspore.rewrite import SymbolTree, ScopedValue, Node, NodeType, TreeNodeHelper
 from mindspore.common.api import _cell_graph_executor
+from .comp_network import CompNet, SubNet4, SubNet2
 
 
 class SubNet(nn.Cell):
@@ -100,10 +101,52 @@ def erase_relu_in_conv2(stree: SymbolTree):
             break
 
 
+def inset_subtree(stree: SymbolTree):
+    for node in stree.nodes():
+        if node.get_name() == "conv2":
+            position = stree.before(node)
+            subtree = SubNet()
+            new_node = Node.create_call_cell(subtree, targets=[ScopedValue.create_naming_value('x')], name='conv',
+                                             args=[ScopedValue.create_naming_value('x')], kwargs={})
+            stree.insert(position, new_node)
+            break
+
+
+def inset_subtree2(stree: SymbolTree):
+    for node in stree.nodes():
+        if node.get_name() == "conv2":
+            position = stree.before(node)
+            subtree = SubNet()
+            new_node = Node.create_call_cell(subtree, targets=[ScopedValue.create_naming_value('x')], name='conv11',
+                                             args=[ScopedValue.create_naming_value('x')], kwargs={})
+            stree.insert(position, new_node)
+            break
+
+
+def add_relu_in_conv11(stree: SymbolTree):
+    for node in stree.nodes():
+        if node.get_node_type() != NodeType.Tree:
+            continue
+        if node.get_name() == "conv11":
+            _stree: SymbolTree = TreeNodeHelper.get_sub_tree(node)
+            for inner_node in _stree.nodes():
+                if inner_node.get_node_type() != NodeType.Output:
+                    continue
+                position = _stree.before(inner_node)
+                new_relu = nn.ReLU()
+                new_relu_node = Node.create_call_cell(new_relu, targets=['x'], name='relu1',
+                                                      args=[ScopedValue.create_naming_value('x')])
+                _stree.insert(position, new_relu_node)
+                _stree.set_output(0, new_relu_node.get_targets()[0].value)
+                break
+            break
+
+
 def transform(stree: SymbolTree):
     add_relu_in_conv1(stree)
     replace_bn_in_conv2(stree)
     erase_relu_in_conv2(stree)
+    inset_subtree(stree)
 
 
 def test_subtree_net():
@@ -116,8 +159,91 @@ def test_subtree_net():
     net = MainNet()
     stree = SymbolTree.create(net)
     transform(stree)
-    print(stree.get_code())
-    print(stree.get_handler().get_global_vars().keys())
+    for node in stree.nodes():
+        print("after transform node name: ", node.get_name(), "; node type: ", node.get_node_type())
+        if node.get_node_type() != NodeType.Tree:
+            continue
+        if node.get_name() == "conv":
+            modify_stree: SymbolTree = TreeNodeHelper.get_sub_tree(node)
+            for inner_node in modify_stree.nodes():
+                print("inserted subtree node: ", inner_node.get_name())
+
+    inset_subtree2(stree)
+    add_relu_in_conv11(stree)
+
     net_opt = stree.get_network()
     data_in = Tensor(np.ones([1, 1, 32, 32]), mindspore.float32)
     _cell_graph_executor.compile(net_opt, data_in)
+
+
+def test_subtree_create_erase():
+    """
+    Feature: Test SymbolTree from a network with sub-tree.
+    Description: Create a SymbolTree from a network with sub-network.
+    Expectation: Rewrite can parse a network with sub-network and can erase node in sub-network successfully.
+    """
+    net = CompNet(mul_size=(16, 3, 8, 8), add_size=(16, 3, 8, 8))
+    stree = SymbolTree.create(net)
+    del_node = stree.get_node("mul")
+    input_node = del_node.get_inputs()[0]
+    output_nodes = del_node.get_users()
+    for node in output_nodes:
+        node.set_arg_by_node(0, input_node)
+    stree.erase_node(del_node)
+    assert stree.get_node("mul") is None
+    assert 'z_1 = self.relu(x_4)' in stree.get_code()
+    new_net = stree.get_network()
+    data_in = Tensor(np.ones([16, 3, 8, 8]), mindspore.float32)
+    _cell_graph_executor.compile(new_net, data_in)
+
+
+def test_insert_replace():
+    """
+    Feature: Test insert api of SymbolTree.
+    Description: Test insert a node after an input node.
+    Expectation: Success.
+    """
+    net = CompNet(mul_size=(16, 3, 8, 8), add_size=(16, 3, 8, 8))
+    stree = SymbolTree.create(net)
+    nodes = stree.nodes()
+    position = stree.after(next(nodes))
+    new_node = Node.create_call_cell(P.Mul(), targets=[ScopedValue.create_naming_value("inputs")],
+                                     args=[ScopedValue.create_naming_value("inputs"),
+                                           ScopedValue.create_naming_value("mul_weight", "self")],
+                                     name="mulnet")
+    stree.insert(position, new_node)
+    for node in stree.nodes():
+        if node.get_instance_type() == P.Add:
+            new_node2 = Node.create_call_cell(P.Mul(), targets=["mulnet"], args=node.get_args(),
+                                              kwargs=node.get_kwargs(), name="mulnet")
+            stree.replace(node, [new_node2])
+    new_net = stree.get_network()
+    data_in = Tensor(np.ones([16, 3, 8, 8]), mindspore.float32)
+    _cell_graph_executor.compile(new_net, data_in)
+
+
+def test_insert_replace2():
+    """
+    Feature: Test insert api of SymbolTree.
+    Description: Test insert a node after an input node.
+    Expectation: Success.
+    """
+    net = CompNet(mul_size=(16, 3, 8, 8), add_size=(16, 3, 8, 8))
+    stree = SymbolTree.create(net)
+    for node in stree.nodes():
+        if node.get_instance_type() == P.ReLU:
+            position = stree.after(node)
+            new_node = Node.create_call_cell(SubNet4(), targets=["subnet"],
+                                             args=ScopedValue.create_name_values(["z", "z_1"]), name="subnet")
+            stree.insert(position, new_node)
+            break
+
+    for node in stree.nodes():
+        if node.get_instance_type() == SubNet2:
+            new_node2 = Node.create_call_cell(SubNet2(), targets=node.get_targets(), args=node.get_args(),
+                                              kwargs=node.get_kwargs(), name=node.get_name() + "mod", is_sub_net=True)
+            stree.replace(node, [new_node2])
+            break
+    new_net = stree.get_network()
+    data_in = Tensor(np.ones([16, 3, 8, 8]), mindspore.float32)
+    _cell_graph_executor.compile(new_net, data_in)

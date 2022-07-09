@@ -28,9 +28,8 @@ namespace mindspore {
 namespace kernel {
 
 static const std::map<std::string, ScatterFunctorType> kScatterFunctorTypeMap = {
-  {"ScatterUpdate", SCATTER_FUNC_UPDATE},
-  {"ScatterAdd", SCATTER_FUNC_ADD},
-  {"ScatterSub", SCATTER_FUNC_SUB},
+  {"ScatterUpdate", SCATTER_FUNC_UPDATE}, {"ScatterAdd", SCATTER_FUNC_ADD}, {"ScatterSub", SCATTER_FUNC_SUB},
+  {"ScatterMax", SCATTER_FUNC_MAX},       {"ScatterMin", SCATTER_FUNC_MIN},
 };
 
 template <typename T, typename S>
@@ -45,8 +44,8 @@ class ScatterFunctorKernelMod : public DeprecatedNativeGpuKernelMod {
     S *indices = GetDeviceAddress<S>(inputs, 1);
     T *updates = GetDeviceAddress<T>(inputs, 2);
     T *output = GetDeviceAddress<T>(outputs, 0);
-
-    ScatterFunc(scatter_functor_type_, inner_size_, indices_size_, indices, updates, input,
+    S size_limit = static_cast<S>(first_dim_size_);
+    ScatterFunc(scatter_functor_type_, size_limit, inner_size_, indices_size_, indices, updates, input,
                 reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                cudaMemcpyAsync(&output[0], &input[0], input_size_ * sizeof(T), cudaMemcpyDeviceToDevice,
@@ -59,23 +58,25 @@ class ScatterFunctorKernelMod : public DeprecatedNativeGpuKernelMod {
     std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     auto iter = kScatterFunctorTypeMap.find(kernel_name);
     if (iter == kScatterFunctorTypeMap.end()) {
-      MS_LOG(EXCEPTION)
-        << "For '" << kernel_name
-        << "Only support these scatter functors: ScatterUpdate, ScatterAdd or ScatterSub currently, but got "
-        << kernel_name;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "Only support these scatter functors: ScatterUpdate, ScatterAdd, "
+                        << "ScatterSub, ScatterMax or ScatterMin currently, but got " << kernel_name;
     } else {
       scatter_functor_type_ = iter->second;
     }
     kernel_node_ = kernel_node;
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_num;
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
-    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
+    if (input_shape.empty()) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the input can not be empty";
+    }
+    first_dim_size_ = input_shape[0];
     input_size_ = 1;
     inner_size_ = 1;
     for (size_t i = 1; i < input_shape.size(); i++) {
@@ -83,10 +84,7 @@ class ScatterFunctorKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     input_size_ = input_shape[0] * inner_size_;
     auto indices_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    indices_size_ = 1;
-    for (size_t i = 0; i < indices_shape.size(); i++) {
-      indices_size_ *= indices_shape[i];
-    }
+    indices_size_ = SizeOf(indices_shape);
     updates_size_ = indices_size_ * inner_size_;
     InitSizeLists();
     return true;
@@ -112,6 +110,7 @@ class ScatterFunctorKernelMod : public DeprecatedNativeGpuKernelMod {
 
  private:
   ScatterFunctorType scatter_functor_type_;
+  size_t first_dim_size_;
   size_t input_size_;
   size_t inner_size_;
   size_t indices_size_;

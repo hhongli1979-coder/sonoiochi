@@ -26,7 +26,7 @@ namespace {
 constexpr size_t kConv2dShapeSize = 4;
 
 void InferHWConv2D(int64_t input, int64_t kernel, int64_t pad, int64_t stride, int64_t dilation,
-                   const std::vector<size_t> &out_dim_slice, std::vector<size_t> *in_dim_slice, int64_t *start_add_pad,
+                   const std::vector<int64_t> &out_dim_slice, std::vector<int64_t> *in_dim_slice, int64_t *start_add_pad,
                    int64_t *end_add_pad) {
   if (out_dim_slice.size() >= 2) {
     // calc start: (input_start + pad) / stride = output_start
@@ -46,11 +46,11 @@ void InferHWConv2D(int64_t input, int64_t kernel, int64_t pad, int64_t stride, i
     } else {
       *end_add_pad = 0;
     }
-    *in_dim_slice = std::vector<size_t>{static_cast<size_t>(input_start), static_cast<size_t>(input_end)};
+    *in_dim_slice = std::vector<int64_t>{input_start, input_end};
   }
 }
 
-bool CheckConv2DAttrs(const std::vector<size_t> &x_shape, const std::vector<size_t> &w_shape,
+bool CheckConv2DAttrs(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &w_shape,
                       const std::vector<int64_t> &strides, const std::vector<int64_t> &dilations,
                       const std::vector<int64_t> &pads, const std::string &format) {
   if (x_shape.size() < kConv2dShapeSize || w_shape.size() < kConv2dShapeSize || strides.size() < kConv2dShapeSize ||
@@ -96,8 +96,8 @@ bool Conv2dInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_sli
     MS_LOG(INFO) << "No output data slice, no need to infer input.";
     return false;
   }
-  std::vector<std::vector<size_t>> y_data_slice = output_slices.at(0);
-  std::vector<std::vector<size_t>> x_data_slice = {{}, {}, {}, {}, {}};
+  std::vector<std::vector<int64_t>> y_data_slice = output_slices.at(0);
+  std::vector<std::vector<int64_t>> x_data_slice = {{}, {}, {}, {}, {}};
   std::vector<int64_t> new_pads = pads;
   bool have_slice = false;
   for (size_t i = 0; i < y_data_slice.size(); ++i) {
@@ -108,7 +108,7 @@ bool Conv2dInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_sli
           MS_LOG(INFO) << "Input_x's dim h is dynamic, do not support split.";
           return false;
         }
-        std::vector<size_t> input_h_slice;
+        std::vector<int64_t> input_h_slice;
         int64_t top_add_pad = pads[kDim0];
         int64_t bom_add_pad = pads[kDim1];
         InferHWConv2D(input_h, kernel_h, pad_top, stride_h, dilation_h, y_data_slice[i], &input_h_slice, &top_add_pad,
@@ -121,7 +121,7 @@ bool Conv2dInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_sli
           MS_LOG(INFO) << "Input_x's dim w is dynamic, do not support split.";
           return false;
         }
-        std::vector<size_t> input_w_slice;
+        std::vector<int64_t> input_w_slice;
         int64_t left_add_pad = pads[kDim2];
         int64_t right_add_pad = pads[kDim3];
         InferHWConv2D(input_w, kernel_w, pad_left, stride_w, dilation_w, y_data_slice[i], &input_w_slice, &left_add_pad,

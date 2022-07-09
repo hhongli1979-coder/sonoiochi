@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_THREAD_POOL_H
-#define MINDSPORE_LITE_MICRO_THREAD_POOL_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_WRAPPER_THREAD_MICRO_THREAD_POOL_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_WRAPPER_THREAD_MICRO_THREAD_POOL_H_
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -24,7 +24,7 @@
 typedef struct Task {
   int (*func)(void *, int, float, float);
   void *content;
-  atomic_int finished;
+  volatile atomic_int finished;
   atomic_int status;  // return status, RET_OK
 } Task;
 
@@ -43,8 +43,6 @@ typedef struct ThreadPool {
   int shutdown;
 } ThreadPool;
 
-static ThreadPool *g_pool;
-
 int CreateThreadPool(int thread_num);
 
 int SetCoreAffinity(int bind_mode);
@@ -55,4 +53,4 @@ int ParallelLaunch(int (*func)(void *, int, float, float), void *content, int ta
 
 void ClearThreadPool();
 
-#endif  // MINDSPORE_LITE_MICRO_THREAD_POOL_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_WRAPPER_THREAD_MICRO_THREAD_POOL_H_

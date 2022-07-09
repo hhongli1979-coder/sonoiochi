@@ -25,19 +25,25 @@ ControlActor::ControlActor(const std::string &name, KernelTransformType type, co
   input_partials_.resize(parameters.size());
   input_device_tensors_.resize(parameters.size());
   backend_parameters_.resize(parameters.size());
+  output_data_by_output_index_.resize(parameters.size());
 }
 
 void ControlActor::Init() {
-  output_data_by_output_index_.resize(formal_parameters_.size());
+  InitOutputData();
+  if (output_data_.size() != output_data_arrows_.size()) {
+    MS_LOG(EXCEPTION) << "The output data size is wrong: " << GetAID().Name();
+  }
+
+  size_t output_data_index = 0;
   for (auto &data_arrow : output_data_arrows_) {
+    auto data = output_data_[output_data_index].first.get();
+    MS_EXCEPTION_IF_NULL(data);
     MS_EXCEPTION_IF_NULL(data_arrow);
-    if (IntToSize(data_arrow->from_output_index_) >= formal_parameters_.size()) {
+    if (IntToSize(data_arrow->from_output_index_) >= output_data_by_output_index_.size()) {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID();
     }
-
-    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data.get());
-    (void)output_data_.emplace_back(std::move(data));
+    (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data);
+    ++output_data_index;
   }
 }
 
@@ -207,9 +213,9 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
     if (device_tensors.empty()) {
       auto &device_context = device_contexts_[device_tensor_store_key.first];
       MS_EXCEPTION_IF_NULL(device_context);
-      std::string error_info =
-        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
-        ", device type:" + std::to_string(static_cast<int>(device_context->GetDeviceAddressType()));
+      std::string error_info = GetAID().Name() +
+                               " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
+                               ", device type:" + std::to_string(static_cast<int>(device_context->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
@@ -270,12 +276,12 @@ void ControlActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const conte
   MS_EXCEPTION_IF_NULL(context);
   // Increase dynamic ref count by the output data.
   for (size_t i = 0; i < output_data_.size(); ++i) {
-    MS_EXCEPTION_IF_NULL(output_data_[i]);
+    MS_EXCEPTION_IF_NULL(output_data_[i].first);
     std::string error_info = GetAID().Name() + " fetches data null, data index:" + std::to_string(i) +
-                             " to actor:" + output_data_[i]->op_id_.Name() +
-                             " index:" + std::to_string(output_data_[i]->index_);
-    MS_EXCEPTION_IF_CHECK_FAIL((output_data_[i]->data_ != nullptr), error_info);
-    IncreaseDynamicRefCount(output_data_[i].get());
+                             " to actor:" + output_data_[i].first->op_id_.Name() +
+                             " index:" + std::to_string(output_data_[i].first->index_);
+    MS_EXCEPTION_IF_CHECK_FAIL((output_data_[i].first->data_ != nullptr), error_info);
+    IncreaseDynamicRefCount(output_data_[i].first.get());
   }
 
   // Increase dynamic ref count by the output partial.
@@ -313,8 +319,13 @@ void ControlActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
 
   if (memory_free_list.size() > 0) {
     memory_free_lists_.push(memory_free_list);
-    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
-                          device_contexts_[0], context, GetAID());
+    if (ActorDispatcher::is_memory_free_sync()) {
+      ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
+                                device_contexts_[0], context, GetAID());
+    } else {
+      ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
+                            device_contexts_[0], context, GetAID());
+    }
   }
 }
 
@@ -382,18 +393,18 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
     }
 
     // Copy from the real parameter to formal parameter and insert the device tensor copy store.
-    if ((device_tensor->format() != data->format()) || (device_tensor->DeviceType() != data->DeviceType())) {
+    if ((device_tensor->format() != data->format()) || (device_tensor->GetDeviceType() != data->GetDeviceType())) {
       MS_LOG(INFO) << GetAID().Name() << " the input position:" << formal_parameter_position
-                   << " copy from real parameter address:" << data << ", type:" << data->DeviceType()
+                   << " copy from real parameter address:" << data << ", type:" << data->GetDeviceType()
                    << ", format:" << data->format() << " to formal parameter address:" << device_tensor.get()
-                   << ", type:" << device_tensor->DeviceType() << ", format:" << device_tensor->format()
+                   << ", type:" << device_tensor->GetDeviceType() << ", format:" << device_tensor->format()
                    << ", formal parameter name:" << formal_parameter.first->DebugString();
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {device_tensor->device_name(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther, 0);
       if ((device_tensor->GetPtr() == nullptr) &&
-          (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize()))) {
+          (!device_context->device_res_manager_->AllocateMemory(device_tensor.get()))) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                     formal_parameter.first->DebugString(), device_tensor->GetSize());
       }
@@ -445,12 +456,11 @@ void ControlActor::UpdateDynamicShapeInParameter() {
       continue;
     }
 
-    auto shape = input_device_tensors_[i]->host_shape();
-    std::vector<size_t> shape_tmp;
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_tmp), IntToSize);
-
+    auto node = input_device_tensors_[i]->GetNodeIndex().first;
+    MS_EXCEPTION_IF_NULL(node);
+    auto shape = trans::GetRuntimePaddingShape(node, input_device_tensors_[i]->GetNodeIndex().second);
     for (const auto &parameter : backend_parameters_[i]) {
-      common::AnfAlgo::SetOutputInferTypeAndShape({input_device_tensors_[i]->type_id()}, {shape_tmp}, parameter.get());
+      common::AnfAlgo::SetOutputInferTypeAndShape({input_device_tensors_[i]->type_id()}, {shape}, parameter.get());
     }
   }
 }

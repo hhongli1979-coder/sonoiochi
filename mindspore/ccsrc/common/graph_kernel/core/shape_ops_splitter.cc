@@ -32,13 +32,9 @@ AnfNodePtr CloneCNode(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(cnode);
   TraceGuard guard(std::make_shared<TraceOpt>(cnode->debug_info()));
   CNodePtr node = func_graph->NewCNode(cnode->inputs());
-  node->set_abstract(cnode->abstract());
-  node->set_forward(cnode->forward().first, cnode->forward().second);
   ScopePtr scope = (anf_node->scope() != kDefaultScope) ? anf_node->scope() : kDefaultScope;
   node->set_scope(scope);
-  node->set_kernel_info(cnode->kernel_info_ptr());
-  node->set_primal_attrs(cnode->primal_attrs());
-  node->set_primal_debug_infos(cnode->primal_debug_infos());
+  node->CloneCNodeInfo(cnode);
   return node;
 }
 
@@ -55,7 +51,7 @@ void SplitNode(const AnfNodePtr &node, const FuncGraphManagerPtr &mng) {
   }
 
   size_t i = 0;
-  for (auto [user, indices] : users_info) {
+  for (const auto [user, indices] : users_info) {
     auto user_node = user->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(user_node);
     for (auto index : indices) {
@@ -75,7 +71,7 @@ bool ShapeOpsSplitter::IsMultiUserShapeOps(const AnfNodePtr &node, const FuncGra
                                             [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
 }
 
-bool ShapeOpsSplitter::Process(const FuncGraphPtr &func_graph) {
+bool ShapeOpsSplitter::Process(const FuncGraphPtr &func_graph) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto mng = func_graph->manager();
   if (mng == nullptr) {

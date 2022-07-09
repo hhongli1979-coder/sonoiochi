@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_BENCHMARK_BENCHMARK_BASE_H_
-#define MINNIE_BENCHMARK_BENCHMARK_BASE_H_
+#ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_
+#define MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_
 
 #include <signal.h>
 #include <random>
@@ -29,6 +29,7 @@
 #include <memory>
 #include <cfloat>
 #include <utility>
+#include <mutex>
 #ifndef BENCHMARK_CLIP_JSON
 #include <nlohmann/json.hpp>
 #endif
@@ -120,7 +121,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::model_type_, "modelType", "Input model type. MindIR | MindIR_Lite", "MindIR");
     AddFlag(&BenchmarkFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
     AddFlag(&BenchmarkFlags::config_file_, "configFile", "Config file", "");
-    AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend710", "CPU");
+    AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend310P", "CPU");
     AddFlag(&BenchmarkFlags::cpu_bind_mode_, "cpuBindMode", "Input 0 for NO_BIND, 1 for HIGHER_CPU, 2 for MID_CPU.", 1);
     // MarkPerformance
     AddFlag(&BenchmarkFlags::loop_count_, "loopCount", "Run loop count", 10);
@@ -152,9 +153,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::workers_num_, "workersNum", "works num of parallel predict", 2);
     AddFlag(&BenchmarkFlags::inter_op_parallel_num_, "interOpParallelNum", "parallel number of operators in predict",
             1);
-#ifdef ENABLE_OPENGL_TEXTURE
     AddFlag(&BenchmarkFlags::enable_gl_texture_, "enableGLTexture", "Enable GlTexture2D", false);
-#endif
   }
 
   ~BenchmarkFlags() override = default;
@@ -182,9 +181,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   int loop_count_ = 10;
   int num_threads_ = 2;
   bool enable_fp16_ = false;
-#ifdef ENABLE_OPENGL_TEXTURE
   bool enable_gl_texture_ = false;
-#endif
   bool enable_parallel_ = false;
   int warm_up_loop_count_ = 3;
   // MarkAccuracy
@@ -264,8 +261,12 @@ class MS_API BenchmarkBase {
       std::vector<size_t> castedMSShape;
       size_t shapeSize = 1;
       for (ST dim : msShape) {
+        if (dim <= 0) {
+          MS_LOG(ERROR) << "Invalid shape.";
+          return RET_ERROR;
+        }
         castedMSShape.push_back(dim);
-        shapeSize *= dim;
+        shapeSize *= static_cast<size_t>(dim);
       }
 
       CheckTensor *calibTensor = iter->second;
@@ -364,8 +365,12 @@ class MS_API BenchmarkBase {
       std::vector<size_t> castedMSShape;
       size_t shapeSize = 1;
       for (int64_t dim : msShape) {
+        if (dim <= 0) {
+          MS_LOG(ERROR) << "Invalid shape.";
+          return RET_ERROR;
+        }
         castedMSShape.push_back(size_t(dim));
-        shapeSize *= dim;
+        shapeSize *= static_cast<size_t>(dim);
       }
 
       CheckTensor *calibTensor = iter->second;
@@ -442,6 +447,8 @@ class MS_API BenchmarkBase {
   float op_cost_total_ = 0.0f;
   std::map<std::string, std::pair<int, float>> op_times_by_type_;
   std::map<std::string, std::pair<int, float>> op_times_by_name_;
+  std::map<std::string, float> op_start_times_by_name_;
+  std::mutex op_times_mutex_;
 #ifndef BENCHMARK_CLIP_JSON
   // dump data
   nlohmann::json dump_cfg_json_;
@@ -462,4 +469,4 @@ int SvpSysExit();
 #endif
 
 }  // namespace mindspore::lite
-#endif  // MINNIE_BENCHMARK_BENCHMARK_BASE_H_
+#endif  // MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_

@@ -66,14 +66,17 @@ void BroadcastToCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  if (AnfAlgo::IsShapesDynamic({input_shape_, output_shape_})) {
+    return;
+  }
   size_t input_shape_size = input_shape_.size();
   size_t output_shape_size = output_shape_.size();
 
   for (size_t i = 0; i < input_shape_size; ++i) {
-    shape_info_.input_shape_[i] = SizeToInt(input_shape_[i]);
+    shape_info_.input_shape_[i] = LongToInt(input_shape_[i]);
   }
   for (size_t i = 0; i < output_shape_size; ++i) {
-    shape_info_.output_shape_[i] = SizeToInt(output_shape_[i]);
+    shape_info_.output_shape_[i] = LongToInt(output_shape_[i]);
   }
   shape_info_.input_shape_size_ = SizeToInt(input_shape_size);
   shape_info_.output_shape_size_ = SizeToInt(output_shape_size);
@@ -92,8 +95,8 @@ void BroadcastToCpuKernelMod::CheckArgs() {
   }
   if (output_shape_size > MAX_SHAPE_SIZE) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', input tensor 'input_x' and target shape 'shape' should be "
-                         "broadcast, and the dimension of target shape 'shape' should be at most 8. "
+                      << "', input tensor 'input_x' and target shape 'shape' must be "
+                         "broadcast, and the dimension of target shape 'shape' must be at most 8. "
                          "But got the dimension of 'input_x': "
                       << input_shape_size << ", and the dimension of target shape 'shape': " << output_shape_size;
   }
@@ -102,7 +105,7 @@ void BroadcastToCpuKernelMod::CheckArgs() {
     if (input_shape_[i] != output_shape_[i + offset] && input_shape_[i] != 1) {
       MS_LOG(EXCEPTION)
         << "For '" << kernel_name_ << "', when the " << i
-        << "'th, the shape of input should be 1 and equal to the shape of output, but got the shape of input: "
+        << "'th, the shape of input must be 1 and equal to the shape of output, but got the shape of input: "
         << Vector2Str(input_shape_) << ", and the shape of output: " << Vector2Str(output_shape_);
     }
   }
@@ -113,6 +116,12 @@ bool BroadcastToCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
                                            const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBroadcastToOutputsNum, kernel_name_);
   CheckArgs();
+
+  if (std::find(input_shape_.begin(), input_shape_.end(), 0) != input_shape_.end() &&
+      std::find(output_shape_.begin(), output_shape_.end(), 0) != output_shape_.end()) {
+    return true;
+  }
+
   const auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   int status = static_cast<int>(NNACL_OK);
@@ -124,13 +133,13 @@ bool BroadcastToCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
     status = BROADCAST_TO(float, input_addr, &shape_info_, output_addr);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', not supported data type, the dtype of input should be bool, int, or float.";
+                      << "', not supported data type, the dtype of input must be bool, int, or float.";
   }
 
   if (status != static_cast<int>(NNACL_OK)) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', each dimension pair, 'input_x' shape and target shape, "
-                         "should be either equal or input is one or the target dimension is -1. "
+                         "must be either equal or input is one or the target dimension is -1. "
                          "But got 'input_x' shape: "
                       << Vector2Str(input_shape_) << " and target shape: " << Vector2Str(output_shape_)
                       << ". Error code: " << status;

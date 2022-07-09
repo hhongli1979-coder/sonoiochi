@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "backend/common/optimizer/helper.h"
 #include "utils/trace_base.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -60,11 +61,19 @@ bool IsBottom(const std::vector<int64_t> &send_rank_ids) {
          send_rank_ids[kRankIdFive] != kInvalidId;
 }
 
+inline void UpdateMaxMinShape(std::vector<int64_t> *min_shape, std::vector<int64_t> *max_shape, bool is_dynamic,
+                              int64_t value, const size_t dim) {
+  if (!min_shape->empty() && !max_shape->empty()) {
+    (*min_shape)[dim] = (is_dynamic) ? value : (*min_shape)[dim];
+    (*max_shape)[dim] = (is_dynamic) ? value : (*max_shape)[dim];
+  }
+}
+
 // cal split attrs size_splits, shapes and num_split
-int64_t CalSplitAttrs(const std::vector<size_t> &base_shape, const bool is_first, const bool is_last,
-                      const size_t split_dim, const std::vector<int64_t> &send_lens, std::vector<int64_t> *size_splits,
-                      std::vector<std::vector<size_t>> *shapes, std::vector<int64_t> *min_shape,
-                      std::vector<int64_t> *max_shape, bool is_dynamic) {
+int64_t CalSplitAttrs(const ShapeVector &base_shape, const bool is_first, const bool is_last, const size_t split_dim,
+                      const std::vector<int64_t> &send_lens, std::vector<int64_t> *size_splits,
+                      std::vector<ShapeVector> *shapes, ShapeVector *min_shape, ShapeVector *max_shape,
+                      bool is_dynamic) {
   MS_EXCEPTION_IF_NULL(size_splits);
   MS_EXCEPTION_IF_NULL(shapes);
   MS_EXCEPTION_IF_NULL(max_shape);
@@ -76,8 +85,8 @@ int64_t CalSplitAttrs(const std::vector<size_t> &base_shape, const bool is_first
     MS_LOG(EXCEPTION) << "Wrong split_dim: " << split_dim << ", it should less than 4.";
   }
   int64_t num_split = 0;
-  int64_t split_middle_size = SizeToLong(base_shape[split_dim]);
-  std::vector<size_t> shape_tmp(base_shape);
+  int64_t split_middle_size = base_shape[split_dim];
+  ShapeVector shape_tmp(base_shape);
   // [top, bottom, left, right]
   int64_t first_size = split_dim == kWDim ? send_lens[kDim2] : send_lens[0];
   int64_t last_size = split_dim == kWDim ? send_lens[kDim3] : send_lens[1];
@@ -87,10 +96,10 @@ int64_t CalSplitAttrs(const std::vector<size_t> &base_shape, const bool is_first
     ++num_split;
     size_splits->push_back(first_size);
     split_middle_size -= first_size;
-    shape_tmp[split_dim] = static_cast<size_t>(first_size);
+    shape_tmp[split_dim] = first_size;
     shapes->push_back(shape_tmp);
-    (*min_shape)[split_dim] = (is_dynamic) ? first_size : (*min_shape)[split_dim];
-    (*max_shape)[split_dim] = (is_dynamic) ? first_size : (*max_shape)[split_dim];
+
+    UpdateMaxMinShape(min_shape, max_shape, is_dynamic, first_size, split_dim);
   }
   if (is_last) {
     // middle
@@ -99,8 +108,9 @@ int64_t CalSplitAttrs(const std::vector<size_t> &base_shape, const bool is_first
       ++num_split;
       size_splits->push_back(split_middle_size);
       shape_tmp[split_dim] = static_cast<size_t>(split_middle_size);
-      (*min_shape)[split_dim] = (is_dynamic) ? split_middle_size : (*min_shape)[split_dim];
-      (*max_shape)[split_dim] = (is_dynamic) ? split_middle_size : (*max_shape)[split_dim];
+
+      UpdateMaxMinShape(min_shape, max_shape, is_dynamic, split_middle_size, split_dim);
+
       shapes->push_back(shape_tmp);
     }
     // last
@@ -112,15 +122,16 @@ int64_t CalSplitAttrs(const std::vector<size_t> &base_shape, const bool is_first
     ++num_split;
     size_splits->push_back(split_middle_size);
     shape_tmp[split_dim] = static_cast<size_t>(split_middle_size);
-    (*min_shape)[split_dim] = (is_dynamic) ? split_middle_size : (*min_shape)[split_dim];
-    (*max_shape)[split_dim] = (is_dynamic) ? split_middle_size : (*max_shape)[split_dim];
+
+    UpdateMaxMinShape(min_shape, max_shape, is_dynamic, split_middle_size, split_dim);
+
     shapes->push_back(shape_tmp);
   }
   return num_split;
 }
 
 CNodePtr CreateSplitNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &split_input,
-                         const std::vector<size_t> &base_shape, bool is_first, bool is_last, size_t split_dim,
+                         const ShapeVector &base_shape, bool is_first, bool is_last, size_t split_dim,
                          const std::vector<int64_t> &send_lens, TypeId input_dtype,
                          std::pair<ShapeVector, ShapeVector> *shape_pair, int64_t *num_split,
                          const PatternProcessPass &pass) {
@@ -132,18 +143,16 @@ CNodePtr CreateSplitNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr
   auto split_v = pass.NewCNode(split_input, graph);
   MS_EXCEPTION_IF_NULL(split_v);
   std::vector<int64_t> size_splits = {};
-  std::vector<std::vector<size_t>> shapes = {};
-  auto is_dynamic = AnfUtils::IsShapeDynamic(base_shape);
+  std::vector<ShapeVector> shapes = {};
+  auto is_dynamic = IsDynamic(base_shape);
   *num_split = CalSplitAttrs(base_shape, is_first, is_last, split_dim, send_lens, &size_splits, &shapes,
-                             &shape_pair->first, &shape_pair->first, is_dynamic);
+                             &shape_pair->first, &shape_pair->second, is_dynamic);
 
   std::vector<TypeId> dtypes(*num_split, input_dtype);
   if (is_dynamic) {
     std::vector<BaseShapePtr> shapes_ptr;
     for (const auto &shape : shapes) {
-      ShapeVector shape_tmp;
-      std::transform(shape.begin(), shape.end(), std::back_inserter(shape_tmp), SizeToLong);
-      BaseShapePtr shape_ptr = std::make_shared<abstract::Shape>(shape_tmp, shape_pair->first, shape_pair->second);
+      BaseShapePtr shape_ptr = std::make_shared<abstract::Shape>(shape, shape_pair->first, shape_pair->second);
       shapes_ptr.push_back(shape_ptr);
     }
     common::AnfAlgo::SetOutputTypeAndDetailShape(dtypes, shapes_ptr, split_v.get());
@@ -157,26 +166,21 @@ CNodePtr CreateSplitNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr
   return split_v;
 }
 
-std::vector<std::vector<size_t>> CalAllToAllvOutputShape(const std::vector<size_t> &base_shape,
-                                                         const std::vector<int64_t> &recv_lens,
-                                                         const std::vector<int64_t> &recv_rank_ids) {
+std::vector<ShapeVector> CalAllToAllvOutputShape(const ShapeVector &base_shape, const std::vector<int64_t> &recv_lens,
+                                                 const std::vector<int64_t> &recv_rank_ids) {
   if (SizeToLong(base_shape.size()) != kShapeSize) {
     MS_LOG(EXCEPTION) << "Wrong base_shape size: " << base_shape.size() << ", it should be equal to 4.";
   }
-  std::vector<std::vector<size_t>> shapes = {};
-  std::vector<std::vector<size_t>> ori_shapes = {
-    {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[kLenTopIdx]), base_shape[kWDim]},
-    {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[kLenTopIdx]),
-     static_cast<size_t>(recv_lens[kLenRightIdx])},
-    {base_shape[0], base_shape[1], base_shape[kHDim], static_cast<size_t>(recv_lens[kLenRightIdx])},
-    {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[kLenBottomIdx]),
-     static_cast<size_t>(recv_lens[kLenRightIdx])},
-    {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[kLenBottomIdx]), base_shape[kWDim]},
-    {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[kLenBottomIdx]),
-     static_cast<size_t>(recv_lens[kLenLeftIdx])},
-    {base_shape[0], base_shape[1], base_shape[kHDim], static_cast<size_t>(recv_lens[kLenLeftIdx])},
-    {base_shape[0], base_shape[1], static_cast<size_t>(recv_lens[kLenTopIdx]),
-     static_cast<size_t>(recv_lens[kLenLeftIdx])}};
+  std::vector<ShapeVector> shapes = {};
+  std::vector<ShapeVector> ori_shapes = {
+    {base_shape[0], base_shape[1], recv_lens[kLenTopIdx], base_shape[kWDim]},
+    {base_shape[0], base_shape[1], recv_lens[kLenTopIdx], recv_lens[kLenRightIdx]},
+    {base_shape[0], base_shape[1], base_shape[kHDim], recv_lens[kLenRightIdx]},
+    {base_shape[0], base_shape[1], recv_lens[kLenBottomIdx], recv_lens[kLenRightIdx]},
+    {base_shape[0], base_shape[1], recv_lens[kLenBottomIdx], base_shape[kWDim]},
+    {base_shape[0], base_shape[1], recv_lens[kLenBottomIdx], recv_lens[kLenLeftIdx]},
+    {base_shape[0], base_shape[1], base_shape[kHDim], recv_lens[kLenLeftIdx]},
+    {base_shape[0], base_shape[1], recv_lens[kLenTopIdx], recv_lens[kLenLeftIdx]}};
 
   for (size_t idx = 0; idx < recv_rank_ids.size(); ++idx) {
     if (recv_rank_ids[idx] != kInvalidId) {
@@ -354,7 +358,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
   if (SizeToLong(base_shape.size()) != kShapeSize) {
     MS_LOG(EXCEPTION) << "Invalid shape size " << base_shape.size() << ", only support NCHW input now!";
   }
-  std::vector<std::vector<size_t>> shapes = CalAllToAllvOutputShape(base_shape, recv_lens, recv_rank_ids);
+  std::vector<ShapeVector> shapes = CalAllToAllvOutputShape(base_shape, recv_lens, recv_rank_ids);
 
   // erase -1 in send_rank_ids
   std::vector<int64_t> real_send_rank_ids(send_rank_ids.size());
@@ -378,6 +382,12 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
   common::AnfAlgo::SetNodeAttr(kAttrRecvType, TypeIdToType(base_dtype), all_to_all_v);
   common::AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue<std::string>(group), all_to_all_v);
   common::AnfAlgo::SetNodeAttr(kAttrGroupRankIds, MakeValue<std::vector<uint32_t>>(group_rank_ids), all_to_all_v);
+
+  if (neighbor_exchange_v2_or_grad->HasAttr(parallel::COMM_REUSE) &&
+      GetValue<bool>(neighbor_exchange_v2_or_grad->GetAttr(parallel::COMM_REUSE))) {
+    all_to_all_v->AddAttr(parallel::COMM_REUSE, MakeValue(true));
+  }
+
   // add depend for input & alltoallv in send_empty condition
   common::AnfAlgo::SetNodeAttr(kAttrNeedDropInput, MakeValue<bool>(need_drop_input), all_to_all_v);
   if (all_to_all_input_num == 0) {
@@ -428,7 +438,7 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
 
   auto dtype = common::AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);
   auto shape = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
-  auto is_dynamic = AnfUtils::IsShapeDynamic(shape);
+  auto is_dynamic = IsDynamic(shape);
   auto max_shape = common::AnfAlgo::GetOutputMaxShape(neighbor_exchange_v2_input, 0);
   auto min_shape = common::AnfAlgo::GetOutputMinShape(neighbor_exchange_v2_input, 0);
   auto shape_pair = std::make_pair(min_shape, max_shape);
@@ -489,14 +499,12 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
       std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
       if (corner_splitvs_is_input_top[i]) {
         (void)split_input.insert(split_input.end(), split_outputs_top.begin(), split_outputs_top.begin() + 1);
-        shape_tmp[kHDim] = LongToSize(send_lens[0]);
-        min_shape[kHDim] = (is_dynamic) ? send_lens[0] : min_shape[kHDim];
-        max_shape[kHDim] = (is_dynamic) ? send_lens[0] : max_shape[kHDim];
+        shape_tmp[kHDim] = send_lens[0];
+        UpdateMaxMinShape(&min_shape, &max_shape, is_dynamic, send_lens[0], kHDim);
       } else {
         (void)split_input.insert(split_input.end(), split_outputs_bottom.end() - 1, split_outputs_bottom.end());
-        shape_tmp[kHDim] = LongToSize(send_lens[1]);
-        min_shape[kHDim] = (is_dynamic) ? send_lens[1] : min_shape[kHDim];
-        max_shape[kHDim] = (is_dynamic) ? send_lens[1] : max_shape[kHDim];
+        shape_tmp[kHDim] = send_lens[1];
+        UpdateMaxMinShape(&min_shape, &max_shape, is_dynamic, send_lens[1], kHDim);
       }
       auto pair_tmp = std::make_pair(min_shape, max_shape);
       split_v = CreateSplitNode(graph, split_input, shape_tmp, corner_splitvs_is_first[i], !corner_splitvs_is_first[i],
@@ -542,18 +550,22 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateLeftRightConcat(const FuncGraphPtr
   auto min_shape =
     common::AnfAlgo::GetOutputMinShape(all_to_all_v_outputs[LongToSize(AllToAllRealIds(middle_ids, recv_rank_ids))], 0);
 
-  auto is_dynamic = AnfUtils::IsShapeDynamic(single_shape);
+  auto is_dynamic = IsDynamic(single_shape);
   if (recv_rank_ids[first_ids] != kInvalidId) {
     ++input_num;
-    single_shape[kDim2] += static_cast<size_t>(recv_lens[0]);  // H in NCHW
-    max_shape[kDim2] += (is_dynamic) ? recv_lens[0] : 0;
-    min_shape[kDim2] += (is_dynamic) ? recv_lens[0] : 0;
+    single_shape[kDim2] += recv_lens[0];  // H in NCHW
+    if (!min_shape.empty() && !max_shape.empty()) {
+      max_shape[kDim2] += (is_dynamic) ? recv_lens[0] : 0;
+      min_shape[kDim2] += (is_dynamic) ? recv_lens[0] : 0;
+    }
   }
   if (recv_rank_ids[last_ids] != kInvalidId) {
     ++input_num;
-    single_shape[kDim2] += static_cast<size_t>(recv_lens[1]);  // H in NCHW
-    max_shape[kDim2] += (is_dynamic) ? recv_lens[1] : 0;
-    min_shape[kDim2] += (is_dynamic) ? recv_lens[1] : 0;
+    single_shape[kDim2] += recv_lens[1];  // H in NCHW
+    if (!min_shape.empty() && !max_shape.empty()) {
+      max_shape[kDim2] += (is_dynamic) ? recv_lens[1] : 0;
+      min_shape[kDim2] += (is_dynamic) ? recv_lens[1] : 0;
+    }
   }
   if (is_left) {
     (void)concat_input.insert(concat_input.end(), all_to_all_v_outputs.rbegin(),
@@ -567,9 +579,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateLeftRightConcat(const FuncGraphPtr
     all_to_all_v_outputs[LongToSize(AllToAllRealIds(middle_ids, recv_rank_ids))], 0)};
   auto concat = CreateConcatNode(graph, concat_input, SizeToLong(kHDim), input_num);
   if (is_dynamic) {
-    ShapeVector shape;
-    std::transform(single_shape.begin(), single_shape.end(), std::back_inserter(shape), SizeToLong);
-    BaseShapePtr base_shape = std::make_shared<abstract::Shape>(shape, min_shape, max_shape);
+    BaseShapePtr base_shape = std::make_shared<abstract::Shape>(single_shape, min_shape, max_shape);
     common::AnfAlgo::SetOutputTypeAndDetailShape(concat_output_dtype, {base_shape}, concat.get());
   } else {
     common::AnfAlgo::SetOutputInferTypeAndShape(concat_output_dtype, {single_shape}, concat.get());
@@ -586,7 +596,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateMiddleConcat(
   auto single_shape = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
   auto max_shape = common::AnfAlgo::GetOutputMaxShape(neighbor_exchange_v2_input, 0);
   auto min_shape = common::AnfAlgo::GetOutputMinShape(neighbor_exchange_v2_input, 0);
-  auto is_dynamic = AnfUtils::IsShapeDynamic(single_shape);
+  auto is_dynamic = IsDynamic(single_shape);
   size_t first_idx = concat_dim == kWDim ? kIndex6 : kIndex0;
   size_t last_idx = concat_dim == kWDim ? kIndex2 : kIndex4;
   int64_t first_len = concat_dim == kWDim ? recv_lens[kDim2] : recv_lens[0];
@@ -602,9 +612,12 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateMiddleConcat(
     }
 
     ++input_num_all;
-    single_shape[concat_dim] += LongToSize(first_len);
-    max_shape[concat_dim] += (is_dynamic) ? first_len : 0;
-    min_shape[concat_dim] += (is_dynamic) ? first_len : 0;
+    single_shape[concat_dim] += first_len;
+
+    if (!min_shape.empty() && !max_shape.empty()) {
+      max_shape[concat_dim] += (is_dynamic) ? first_len : 0;
+      min_shape[concat_dim] += (is_dynamic) ? first_len : 0;
+    }
   }
 
   concat_input_all.push_back(neighbor_exchange_v2_input);
@@ -621,17 +634,17 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateMiddleConcat(
     }
 
     ++input_num_all;
-    single_shape[concat_dim] += LongToSize(last_len);
-    max_shape[concat_dim] += (is_dynamic) ? static_cast<int64_t>(last_len) : 0;
-    min_shape[concat_dim] += (is_dynamic) ? static_cast<int64_t>(last_len) : 0;
+    single_shape[concat_dim] += last_len;
+    if (!min_shape.empty() && !max_shape.empty()) {
+      max_shape[concat_dim] += (is_dynamic) ? static_cast<int64_t>(last_len) : 0;
+      min_shape[concat_dim] += (is_dynamic) ? static_cast<int64_t>(last_len) : 0;
+    }
   }
 
   std::vector<TypeId> concat_output_dtype = {common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0)};
   auto concat_all = CreateConcatNode(graph, concat_input_all, SizeToLong(concat_dim), input_num_all);
   if (is_dynamic) {
-    ShapeVector shape;
-    std::transform(single_shape.begin(), single_shape.end(), std::back_inserter(shape), SizeToLong);
-    BaseShapePtr base_shape = std::make_shared<abstract::Shape>(shape, min_shape, max_shape);
+    BaseShapePtr base_shape = std::make_shared<abstract::Shape>(single_shape, min_shape, max_shape);
     common::AnfAlgo::SetOutputTypeAndDetailShape(concat_output_dtype, {base_shape}, concat_all.get());
   } else {
     common::AnfAlgo::SetOutputInferTypeAndShape(concat_output_dtype, {single_shape}, concat_all.get());
@@ -699,11 +712,9 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
 
   std::vector<AnfNodePtr> concat_input_all = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
-  std::vector<size_t> shape_all = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
-  shape_all[kDim2] =
-    recv_rank_ids[kRankIdZero] != kInvalidId ? shape_all[kDim2] + static_cast<size_t>(recv_lens[0]) : shape_all[kDim2];
-  shape_all[kDim2] =
-    recv_rank_ids[kRankIdFour] != kInvalidId ? shape_all[kDim2] + static_cast<size_t>(recv_lens[1]) : shape_all[kDim2];
+  auto shape_all = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
+  shape_all[kDim2] = recv_rank_ids[kRankIdZero] != kInvalidId ? shape_all[kDim2] + recv_lens[0] : shape_all[kDim2];
+  shape_all[kDim2] = recv_rank_ids[kRankIdFour] != kInvalidId ? shape_all[kDim2] + recv_lens[1] : shape_all[kDim2];
   int64_t input_nums_all = 0;
   // left concat
   if (is_left) {
@@ -718,7 +729,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
     }
     (void)concat_input_all.insert(concat_input_all.end(), concat_left_outputs.begin(), concat_left_outputs.end());
     ++input_nums_all;
-    shape_all[kDim3] += static_cast<size_t>(recv_lens[kDim2]);
+    shape_all[kDim3] += recv_lens[kDim2];
   }
 
   // middle concat connect to concat_all
@@ -743,7 +754,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
     }
     (void)concat_input_all.insert(concat_input_all.end(), concat_right_outputs.begin(), concat_right_outputs.end());
     ++input_nums_all;
-    shape_all[kDim3] += LongToSize(recv_lens[kDim3]);
+    shape_all[kDim3] += recv_lens[kDim3];
   }
 
   std::vector<TypeId> concat_right_output_dtype = {common::AnfAlgo::GetOutputInferDataType(concat_input_all[1], 0)};
@@ -773,7 +784,7 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
   auto neighbor_exchange_v2_grad_input = neighbor_exchange_v2_grad->input(kNeighborExchangeV2InputIdx);
   auto dtype = common::AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_grad_input, 0);
   auto shape = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_grad_input, 0);
-  auto is_dynamic = AnfUtils::IsShapeDynamic(shape);
+  auto is_dynamic = IsDynamic(shape);
   auto max_shape = common::AnfAlgo::GetOutputMaxShape(neighbor_exchange_v2_grad_input, 0);
   auto min_shape = common::AnfAlgo::GetOutputMinShape(neighbor_exchange_v2_grad_input, 0);
 
@@ -791,7 +802,7 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
   if (is_top || is_bottom) {
     std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
                                            neighbor_exchange_v2_grad_input};
-    auto pair_tmp = std::make_pair(max_shape, min_shape);
+    auto pair_tmp = std::make_pair(min_shape, max_shape);
     split_v_top_bottom = CreateSplitNode(graph, split_input, shape, is_top, is_bottom, kHDim, send_lens, dtype,
                                          &pair_tmp, &num_split_h, *this);
   }
@@ -830,10 +841,11 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
                                              split_outputs_top_bottom[i]};
 
       int64_t num_split_w = 0;
-      std::vector<size_t> base_shape(shape);
-      base_shape[kHDim] = static_cast<size_t>(size_split_h[i]);
-      min_shape[kHDim] = (is_dynamic) ? size_split_h[i] : min_shape[kHDim];
-      max_shape[kHDim] = (is_dynamic) ? size_split_h[i] : max_shape[kHDim];
+      ShapeVector base_shape(shape);
+      base_shape[kHDim] = size_split_h[i];
+
+      UpdateMaxMinShape(&min_shape, &max_shape, is_dynamic, size_split_h[i], kHDim);
+
       auto pair_tmp = std::make_pair(min_shape, max_shape);
       auto split_v_left_right = CreateSplitNode(graph, split_input, base_shape, is_left, is_right, kWDim, send_lens,
                                                 dtype, &pair_tmp, &num_split_w, *this);
@@ -856,10 +868,11 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
   return split_nodes;
 }
 
-CNodePtr NeighborExchangeV2GradUnifyMindIR::CreatePadNode(
-  const FuncGraphPtr &graph, const AnfNodePtr &input, const std::vector<int64_t> &begin,
-  const std::vector<int64_t> &size, const std::pair<std::vector<size_t>, BaseShapePtr> &shape_info,
-  TypeId dtype) const {
+CNodePtr NeighborExchangeV2GradUnifyMindIR::CreatePadNode(const FuncGraphPtr &graph, const AnfNodePtr &input,
+                                                          const std::vector<int64_t> &begin,
+                                                          const std::vector<int64_t> &size,
+                                                          const std::pair<ShapeVector, BaseShapePtr> &shape_info,
+                                                          TypeId dtype) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(input);
   auto shape = shape_info.first;
@@ -869,7 +882,7 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreatePadNode(
   auto pad = NewCNode(pad_inputs, graph);
   std::vector<std::vector<int64_t>> paddings;
   for (size_t i = 0; i < shape.size(); ++i) {
-    (void)paddings.emplace_back(std::vector<int64_t>{begin[i], (static_cast<int64_t>(shape[i]) - begin[i]) - size[i]});
+    (void)paddings.emplace_back(std::vector<int64_t>{begin[i], (shape[i] - begin[i]) - size[i]});
   }
   common::AnfAlgo::SetOutputTypeAndDetailShape({dtype}, {shape_base}, pad.get());
   common::AnfAlgo::SetNodeAttr(kAttrPaddings, MakeValue(paddings), pad);
@@ -918,28 +931,24 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreateSplitGradNodes(const FuncGraph
   }
   // create pad nodes
   // slice begin & size
-  std::vector<std::vector<int64_t>> begins = {{0, 0, 0, 0},
-                                              {0, 0, 0, static_cast<int64_t>(centerx_shape[kDim3]) - recv_lens[kDim3]},
-                                              {0, 0, 0, static_cast<int64_t>(centerx_shape[kDim3]) - recv_lens[kDim3]},
-                                              {0, 0, static_cast<int64_t>(centerx_shape[kDim2]) - recv_lens[kDim1],
-                                               static_cast<int64_t>(centerx_shape[kDim3]) - recv_lens[kDim3]},
-                                              {0, 0, static_cast<int64_t>(centerx_shape[kDim2]) - recv_lens[kDim1], 0},
-                                              {0, 0, static_cast<int64_t>(centerx_shape[kDim2]) - recv_lens[kDim1], 0},
-                                              {0, 0, 0, 0},
-                                              {0, 0, 0, 0}};
+  std::vector<std::vector<int64_t>> begins = {
+    {0, 0, 0, 0},
+    {0, 0, 0, centerx_shape[kDim3] - recv_lens[kDim3]},
+    {0, 0, 0, centerx_shape[kDim3] - recv_lens[kDim3]},
+    {0, 0, centerx_shape[kDim2] - recv_lens[kDim1], centerx_shape[kDim3] - recv_lens[kDim3]},
+    {0, 0, centerx_shape[kDim2] - recv_lens[kDim1], 0},
+    {0, 0, centerx_shape[kDim2] - recv_lens[kDim1], 0},
+    {0, 0, 0, 0},
+    {0, 0, 0, 0}};
   std::vector<std::vector<int64_t>> sizes = {
-    {static_cast<int64_t>(centerx_shape[0]), static_cast<int64_t>(centerx_shape[1]), recv_lens[0],
-     static_cast<int64_t>(centerx_shape[kDim3])},
-    {static_cast<int64_t>(centerx_shape[0]), static_cast<int64_t>(centerx_shape[1]), recv_lens[0], recv_lens[kDim3]},
-    {static_cast<int64_t>(centerx_shape[0]), static_cast<int64_t>(centerx_shape[1]),
-     static_cast<int64_t>(centerx_shape[kDim2]), recv_lens[kDim3]},
-    {static_cast<int64_t>(centerx_shape[0]), static_cast<int64_t>(centerx_shape[1]), recv_lens[1], recv_lens[kDim3]},
-    {static_cast<int64_t>(centerx_shape[0]), static_cast<int64_t>(centerx_shape[1]), recv_lens[1],
-     static_cast<int64_t>(centerx_shape[kDim3])},
-    {static_cast<int64_t>(centerx_shape[0]), static_cast<int64_t>(centerx_shape[1]), recv_lens[1], recv_lens[kDim2]},
-    {static_cast<int64_t>(centerx_shape[0]), static_cast<int64_t>(centerx_shape[1]),
-     static_cast<int64_t>(centerx_shape[kDim2]), recv_lens[kDim2]},
-    {static_cast<int64_t>(centerx_shape[0]), static_cast<int64_t>(centerx_shape[1]), recv_lens[0], recv_lens[kDim2]}};
+    {centerx_shape[0], centerx_shape[1], recv_lens[0], centerx_shape[kDim3]},
+    {centerx_shape[0], centerx_shape[1], recv_lens[0], recv_lens[kDim3]},
+    {centerx_shape[0], centerx_shape[1], centerx_shape[kDim2], recv_lens[kDim3]},
+    {centerx_shape[0], centerx_shape[1], recv_lens[1], recv_lens[kDim3]},
+    {centerx_shape[0], centerx_shape[1], recv_lens[1], centerx_shape[kDim3]},
+    {centerx_shape[0], centerx_shape[1], recv_lens[1], recv_lens[kDim2]},
+    {centerx_shape[0], centerx_shape[1], centerx_shape[kDim2], recv_lens[kDim2]},
+    {centerx_shape[0], centerx_shape[1], recv_lens[0], recv_lens[kDim2]}};
   std::vector<CNodePtr> pad_nodes;
   size_t output_index = 0;
   for (size_t i = 0; i < recv_rank_ids.size(); ++i) {

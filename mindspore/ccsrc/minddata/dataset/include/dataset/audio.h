@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_AUDIO_H_
 
 #include <limits>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -240,8 +241,12 @@ class MS_API ComplexNorm final : public TensorTransform {
 class MS_API ComputeDeltas final : public TensorTransform {
  public:
   /// \brief Construct a new Compute Deltas object.
+  /// \f[
+  /// d_{t}=\frac{{\textstyle\sum_{n=1}^{N}}n(c_{t+n}-c_{t-n})}{2{\textstyle\sum_{n=1}^{N}}n^{2}}
+  /// \f]
   /// \param[in] win_length The window length used for computing delta, must be no less than 3 (Default: 5).
-  /// \param[in] pad_mode Mode parameter passed to padding (Default: BorderType::kEdge).
+  /// \param[in] pad_mode Padding mode. Can be one of BorderType::kConstant, BorderType::kEdge,
+  ///     BorderType::kReflect or BorderType::kSymmetric (Default: BorderType::kEdge).
   explicit ComputeDeltas(int32_t win_length = 5, BorderType pad_mode = BorderType::kEdge);
 
   /// \brief Destructor.
@@ -585,6 +590,43 @@ class MS_API HighpassBiquad final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief InverseMelScale TensorTransform
+/// \notes Solve for a normal STFT from a mel frequency STFT, using a conversion matrix.
+class MS_API InverseMelScale final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] n_stft Number of bins in STFT, must be positive.
+  /// \param[in] n_mels Number of mel filter, must be positive (Default: 128).
+  /// \param[in] sample_rate Sample rate of the signal, the value can't be zero (Default: 16000).
+  /// \param[in] f_min Minimum frequency, must be non-negative (Default: 0.0).
+  /// \param[in] f_max Maximum frequency, must be non-negative (Default: 0.0, will be set to sample_rate / 2).
+  /// \param[in] max_iter Maximum number of optimization iterations, must be positive (Default: 100000).
+  /// \param[in] tolerance_loss Value of loss to stop optimization at, must be non-negative (Default: 1e-5).
+  /// \param[in] tolerance_change Difference in losses to stop optimization at, must be non-negative (Default: 1e-8).
+  /// \param[in] sgdargs Parameters of SGD optimizer, including lr, momentum
+  ///     (Default: {{"sgd_lr", 0.1}, {"sgd_momentum", 0.0}}).
+  /// \param[in] norm Type of norm, value should be NormType::kSlaney or NormType::kNone. If norm is NormType::kSlaney,
+  ///     divide the triangle mel weight by the width of the mel band (Default: NormType::kNone).
+  /// \param[in] mel_type Type of mel, value should be MelType::kHtk or MelType::kSlaney (Default: MelType::kHtk).
+  explicit InverseMelScale(int32_t n_stft, int32_t n_mels = 128, int32_t sample_rate = 16000, float f_min = 0.0,
+                           float f_max = 0.0, int32_t max_iter = 100000, float tolerance_loss = 1e-5,
+                           float tolerance_change = 1e-8,
+                           const std::map<std::string, float> &sgdargs = {{"sgd_lr", 0.1}, {"sgd_momentum", 0.0}},
+                           NormType norm = NormType::kNone, MelType mel_type = MelType::kHtk);
+
+  /// \brief Destructor.
+  ~InverseMelScale() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Design filter. Similar to SoX implementation.
 class MS_API LFilter final : public TensorTransform {
  public:
@@ -857,6 +899,36 @@ class MS_API PhaseVocoder final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Resample TensorTransform.
+/// \notes Resample a signal from one frequency to another. A sampling method can be given.
+class MS_API Resample : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] orig_freq The original frequency of the signal, which must be positive (default=16000).
+  /// \param[in] new_freq The desired frequency, which must be positive (default=16000).
+  /// \param[in] resample_method The resampling method, which can be ResampleMethod::kSincInterpolation
+  ///     and ResampleMethod::kKaiserWindow (default=ResampleMethod::kSincInterpolation).
+  /// \param[in] lowpass_filter_width Controls the sharpness of the filter, more means sharper but less efficient,
+  ///     which must be positive (default=6).
+  /// \param[in] rolloff The roll-off frequency of the filter, as a fraction of the Nyquist. Lower values
+  ///     reduce anti-aliasing, but also reduce some of the highest frequencies, range: (0, 1] (default=0.99).
+  /// \param[in] beta The shape parameter used for kaiser window (default=14.769656459379492).
+  explicit Resample(float orig_freq = 16000, float new_freq = 16000,
+                    ResampleMethod resample_method = ResampleMethod::kSincInterpolation,
+                    int32_t lowpass_filter_width = 6, float rolloff = 0.99, float beta = 14.769656459379492);
+
+  /// \brief Destructor.
+  ~Resample() = default;
+
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Apply RIAA vinyl playback equalization.
 class MS_API RiaaBiquad final : public TensorTransform {
  public:
@@ -1046,6 +1118,57 @@ class MS_API TrebleBiquad final : public TensorTransform {
 
   /// \brief Destructor.
   ~TrebleBiquad() override = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Vad TensorTransform.
+/// \notes Attempt to trim silent background sounds from the end of the voice recording.
+class MS_API Vad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sample_rate Sample rate of audio signal.
+  /// \param[in] trigger_level The measurement level used to trigger activity detection (Default: 7.0).
+  /// \param[in] trigger_time The time constant (in seconds) used to help ignore short sounds (Default: 0.25).
+  /// \param[in] search_time The amount of audio (in seconds) to search for quieter/shorter sounds to include prior to
+  ///     the detected trigger point (Default: 1.0).
+  /// \param[in] allowed_gap The allowed gap (in seconds) between quiteter/shorter sounds to include prior to the
+  ///     detected trigger point (Default: 0.25).
+  /// \param[in] pre_trigger_time The amount of audio (in seconds) to preserve before the trigger point and any found
+  ///     quieter/shorter bursts (Default: 0.0).
+  /// \param[in] boot_time The time for the initial noise estimate (Default: 0.35).
+  /// \param[in] noise_up_time Time constant used by the adaptive noise estimator, when the noise level is increasing
+  ///     (Default: 0.1).
+  /// \param[in] noise_down_time Time constant used by the adaptive noise estimator, when the noise level is decreasing
+  ///     (Default: 0.01).
+  /// \param[in] noise_reduction_amount The amount of noise reduction used in the detection algorithm (Default: 1.35).
+  /// \param[in] measure_freq The frequency of the algorithm’s processing (Default: 20.0).
+  /// \param[in] measure_duration The duration of measurement (Default: 0, use twice the measurement period).
+  /// \param[in] measure_smooth_time The time constant used to smooth spectral measurements (Default: 0.4).
+  /// \param[in] hp_filter_freq The "Brick-wall" frequency of high-pass filter applied at the input to the detector
+  ///     algorithm (Default: 50.0).
+  /// \param[in] lp_filter_freq The "Brick-wall" frequency of low-pass filter applied at the input to the detector
+  ///     algorithm (Default: 6000.0).
+  /// \param[in] hp_lifter_freq The "Brick-wall" frequency of high-pass lifter applied at the input to the detector
+  ///     algorithm (Default: 150.0).
+  /// \param[in] lp_lifter_freq The "Brick-wall" frequency of low-pass lifter applied at the input to the detector
+  ///     algorithm (Default: 2000.0).
+  explicit Vad(int32_t sample_rate, float trigger_level = 7.0, float trigger_time = 0.25, float search_time = 1.0,
+               float allowed_gap = 0.25, float pre_trigger_time = 0.0, float boot_time = 0.35,
+               float noise_up_time = 0.1, float noise_down_time = 0.01, float noise_reduction_amount = 1.35,
+               float measure_freq = 20.0, float measure_duration = 0.0, float measure_smooth_time = 0.4,
+               float hp_filter_freq = 50.0, float lp_filter_freq = 6000.0, float hp_lifter_freq = 150.0,
+               float lp_lifter_freq = 2000.0);
+
+  /// \brief Destructor.
+  ~Vad() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.

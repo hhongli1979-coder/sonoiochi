@@ -34,7 +34,6 @@ def _init_allreduce_operators(length, split_indices, group=GlobalComm.WORLD_COMM
         if indices >= length:
             logger.warning(f"AllReduce's split index {indices} is greater than or equal to"
                            f"the total gradient's number of {length}")
-
     fusion_type = 2 ** 10
     split = 0
     fusion = ()
@@ -50,7 +49,11 @@ def _init_allreduce_operators(length, split_indices, group=GlobalComm.WORLD_COMM
     op_list = ()
     for i in range(length):
         op = AllReduce('sum', group)
-        op.add_prim_attr('fusion', fusion[i])
+        op_fusion_id = fusion[i]
+        # When running in ge and enabled all_reduce_fusion_config, hccl will check the allreduce' fusion id to be -1
+        if context.get_context("enable_ge") and context.get_auto_parallel_context("all_reduce_fusion_config"):
+            op_fusion_id = -1
+        op.add_prim_attr('fusion', op_fusion_id)
         op.add_prim_attr('index', index[i])
         op_list = op_list + (op,)
     return op_list
@@ -296,7 +299,7 @@ class DistributedGradReducer(Cell):
         degree (int): The mean coefficient. Usually it equals to device number. Default: None.
         fusion_type (int): The type of all reduce fusion. Default: 1.
         group (str): The communication group to work on. Normally, the group should be created by create_group,
-                     otherwise, using the default group. Default: WORLD_COMM_GROUP.
+                     otherwise, using the default group. Default: GlobalComm.WORLD_COMM_GROUP.
 
     Raises:
         ValueError: If degree is not an int or less than 0.
@@ -310,17 +313,16 @@ class DistributedGradReducer(Cell):
         >>> # on mindspore.cn and focus on the contents of these three parts: Configuring Distributed Environment
         >>> # Variables, Calling the Collective Communication Library, Running The Script.
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> from mindspore.communication import init
         >>> from mindspore import ops
-        >>> from mindspore import context
-        >>> from mindspore import ParallelMode
         >>> from mindspore import Parameter, Tensor
         >>> from mindspore import nn
         >>>
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> init()
-        >>> context.reset_auto_parallel_context()
-        >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
+        >>> ms.reset_auto_parallel_context()
+        >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL)
         >>>
         >>> class TrainingWrapper(nn.Cell):
         ...     def __init__(self, network, optimizer, sens=1.0):
@@ -335,7 +337,7 @@ class DistributedGradReducer(Cell):
         ...         self.grad_reducer = None
         ...         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
         ...         self.depend = ops.Depend()
-        ...         if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
+        ...         if self.parallel_mode in [ms.ParallelMode.DATA_PARALLEL, ms.ParallelMode.HYBRID_PARALLEL]:
         ...             self.reducer_flag = True
         ...         if self.reducer_flag:
         ...             mean = context.get_auto_parallel_context("gradients_mean")

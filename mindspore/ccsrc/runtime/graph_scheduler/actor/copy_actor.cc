@@ -34,15 +34,15 @@ void CopyActor::Init() {
   input_device_tensor_.resize(kDeviceTensorNum);
   output_device_tensor_.resize(kDeviceTensorNum);
 
-  // Init output data.
+  // Check output data index.
   for (auto &data_arrow : output_data_arrows_) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     if (IntToSize(data_arrow->from_output_index_) != 0) {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID().Name();
     }
-    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    (void)output_data_.emplace_back(std::move(data));
   }
+
+  InitOutputData();
 }
 
 void CopyActor::Run(OpContext<DeviceTensor> *const context) {
@@ -52,21 +52,37 @@ void CopyActor::Run(OpContext<DeviceTensor> *const context) {
 }
 
 void CopyActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
-  ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &output_device_tensor_,
-                        device_contexts_[kOutputDeviceContextIndex], context, GetAID());
+  if (ActorDispatcher::is_memory_allocation_sync()) {
+    ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &output_device_tensor_,
+                              device_contexts_[kOutputDeviceContextIndex], context, GetAID());
+    OnMemoryAllocFinish(context);
+  } else {
+    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &output_device_tensor_,
+                          device_contexts_[kOutputDeviceContextIndex], context, GetAID());
+  }
 }
 
 void CopyActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
-  ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensor_,
-                        device_contexts_[kInputDeviceContextIndex], context, GetAID());
-  ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &output_device_tensor_,
-                        device_contexts_[kOutputDeviceContextIndex], context, GetAID());
+  if (ActorDispatcher::is_memory_free_sync()) {
+    ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensor_,
+                              device_contexts_[kInputDeviceContextIndex], context, GetAID());
+    ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &output_device_tensor_,
+                              device_contexts_[kOutputDeviceContextIndex], context, GetAID());
+  } else {
+    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensor_,
+                          device_contexts_[kInputDeviceContextIndex], context, GetAID());
+    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &output_device_tensor_,
+                          device_contexts_[kOutputDeviceContextIndex], context, GetAID());
+  }
 }
 
 void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(output_device_tensor_[0]);
   MS_EXCEPTION_IF_NULL(input_device_tensor_[0]);
+  if (IsRunningFailed(context)) {
+    return;
+  }
 
   if (input_device_tensor_[0]->GetSize() != output_device_tensor_[0]->GetSize()) {
     MS_LOG(WARNING) << GetAID().Name() << " copy size is not equal, input size:" << input_device_tensor_[0]->GetSize()
@@ -91,21 +107,21 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
   if (device_tensor_store_keys_.size() > 0) {
     const auto &device_tensor_store_node = device_tensor_store_keys_[0].second;
     MS_EXCEPTION_IF_NULL(device_tensor_store_node);
-    input_device_tensor_[0] = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(),
-                                                                     input_device_context->GetDeviceAddressType());
+    input_device_tensor_[0] =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(), input_device_context->GetDeviceType());
     if (input_device_tensor_[0] == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_node->fullname_with_scope() +
-        ", device type:" + std::to_string(static_cast<int>(input_device_context->GetDeviceAddressType()));
+        ", device type:" + std::to_string(static_cast<int>(input_device_context->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
-    output_device_tensor_[0] = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(),
-                                                                      output_device_context->GetDeviceAddressType());
+    output_device_tensor_[0] =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(), output_device_context->GetDeviceType());
     if (output_device_tensor_[0] == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_node->fullname_with_scope() +
-        ", device type:" + std::to_string(static_cast<int>(output_device_context->GetDeviceAddressType()));
+        ", device type:" + std::to_string(static_cast<int>(output_device_context->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   } else {

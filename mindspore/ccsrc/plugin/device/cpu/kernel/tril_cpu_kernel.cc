@@ -32,12 +32,12 @@ constexpr size_t kDim = 2;
 void TrilCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  input_shape_ = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
 
   input_dims_ = input_shape_.size();
   if (input_dims_ < kDim) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'x' should be at least 1-D, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'x' must be at least 1-D, but got "
                       << input_dims_ << "-D.";
   }
   if (common::AnfAlgo::HasNodeAttr("diagonal", kernel_node)) {

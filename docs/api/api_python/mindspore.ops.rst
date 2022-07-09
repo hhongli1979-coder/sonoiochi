@@ -31,7 +31,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 
     mindspore.ops.constexpr
     mindspore.ops.custom_info_register
-    mindspore.ops.ms_hybrid
+    mindspore.ops.ms_kernel
     mindspore.ops.op_info_register
     mindspore.ops.prim_attr_register
 
@@ -77,6 +77,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Padding
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeBilinear
+    mindspore.ops.ResizeLinear1D
 
 损失函数
 ^^^^^^^^^^
@@ -434,6 +435,7 @@ Array操作
     mindspore.ops.Meshgrid
     mindspore.ops.ParallelConcat
     mindspore.ops.PopulationCount
+    mindspore.ops.Range
     mindspore.ops.Rank
     mindspore.ops.Reshape
     mindspore.ops.ReverseSequence
@@ -454,10 +456,12 @@ Array操作
     mindspore.ops.Stack
     mindspore.ops.StridedSlice
     mindspore.ops.TensorScatterAdd
+    mindspore.ops.TensorScatterDiv
     mindspore.ops.TensorScatterMax
     mindspore.ops.TensorScatterMin
     mindspore.ops.TensorScatterSub
     mindspore.ops.TensorScatterUpdate
+    mindspore.ops.TensorScatterElements
     mindspore.ops.TensorShape
     mindspore.ops.Tile
     mindspore.ops.Transpose

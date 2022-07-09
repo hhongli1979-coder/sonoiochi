@@ -37,7 +37,7 @@ bool SetFFTSIOIputSize(const std::shared_ptr<AnfNode> &anf_node, const size_t &i
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(input_size_list);
   for (size_t i = 0; i < input_num; i++) {
-    std::vector<size_t> shape_i = AnfAlgo::GetInputDeviceShape(anf_node, i);
+    const auto &shape_i = AnfAlgo::GetInputDeviceShape(anf_node, i);
     if (AnfAlgo::GetInputDeviceDataType(anf_node, i) == kObjectTypeString) {
       if (!anf_node->isa<CNode>()) {
         MS_LOG(EXCEPTION) << "anf_node is not CNode.";
@@ -84,7 +84,7 @@ bool SetFFTSNodeSize(const std::shared_ptr<AnfNode> &anf_node,
     output_num = 0;
   }
   for (size_t i = 0; i < output_num; i++) {
-    std::vector<size_t> shape_i = AnfAlgo::GetOutputDeviceShape(anf_node, i);
+    const auto &shape_i = AnfAlgo::GetOutputDeviceShape(anf_node, i);
     TypePtr type_ptr = TypeIdToType(AnfAlgo::GetOutputDeviceDataType(anf_node, i));
     int64_t size_i = 1;
     if (!GetShapeSize(shape_i, type_ptr, &size_i)) {

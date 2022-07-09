@@ -16,10 +16,13 @@
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.common.api import ms_function
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator
 from .optimizer import Optimizer
 from .optimizer import opt_init_args_register
+from ._dist_optimizer_registry import _register_dist_optimizer
+
 
 _momentum_opt = C.MultitypeFuncGraph("momentum_opt")
 
@@ -28,6 +31,24 @@ _momentum_opt = C.MultitypeFuncGraph("momentum_opt")
 def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, ps_parameter, cache_enable):
     """Apply momentum optimizer to the weight parameter using Tensor."""
     if ps_parameter and not cache_enable:
+        op_shape = P.Shape()
+        _ps_pull = P.Pull()
+        _ps_push = P.Push("ApplyMomentum", [])
+        shapes = (op_shape(learning_rate), op_shape(gradient), op_shape(momentum))
+        success = F.depend(True, _ps_pull(_ps_push((learning_rate, gradient, momentum), shapes), weight))
+    else:
+        success = F.depend(True, opt(weight, moment, learning_rate, gradient, momentum))
+    return success
+
+
+@_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool",
+                        "Function", "Bool")
+def _tensor_run_opt_ext_dist(opt, momentum, learning_rate, gradient, weight, moment, ps_parameter, cache_enable,
+                             distributed_opt, use_flag):
+    """Apply momentum optimizer to the weight parameter using Tensor."""
+    if use_flag:
+        success = F.depend(True, distributed_opt(weight, moment, learning_rate, gradient, momentum))
+    elif ps_parameter and not cache_enable:
         op_shape = P.Shape()
         _ps_pull = P.Pull()
         _ps_push = P.Push("ApplyMomentum", [])
@@ -145,7 +166,8 @@ class Momentum(Optimizer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -165,14 +187,14 @@ class Momentum(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
     """
     @opt_init_args_register
     def __init__(self, params, learning_rate, momentum, weight_decay=0.0, loss_scale=1.0, use_nesterov=False):
         super(Momentum, self).__init__(learning_rate, params, weight_decay, loss_scale)
         Validator.check_value_type("momentum", momentum, [float], self.cls_name)
         if isinstance(momentum, float) and momentum < 0.0:
-            raise ValueError("For 'Momentum', the argument 'momentum' should be at least 0.0, "
+            raise ValueError("For 'Momentum', the argument 'momentum' must be at least 0.0, "
                              "but got {}".format(momentum))
         self.momentum = Parameter(Tensor(momentum, mstype.float32), name="momentum")
         self.params = self._parameters
@@ -180,6 +202,11 @@ class Momentum(Optimizer):
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.opt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
 
+        self.distributed_opts, self.use_distributed_opt_flags =\
+        self.get_distributed_optimizer_list("momentum", use_nesterov=self.use_nesterov)
+        self.use_dist_optimizer = self.use_distibuted_optimizer()
+
+    @ms_function
     def construct(self, gradients):
         params = self.params
         moments = self.moments
@@ -188,10 +215,31 @@ class Momentum(Optimizer):
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
-        if self.is_group_lr:
-            success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum),
-                                             lr, gradients, params, moments, self.ps_parameters, self.cache_enable)
+        if self.use_dist_optimizer:
+            if self.is_group_lr:
+                success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum),
+                                                 lr, gradients, params, moments, self.ps_parameters, self.cache_enable,
+                                                 self.distributed_opts, self.use_distributed_opt_flags)
+            else:
+                success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum, lr),
+                                                 gradients, params, moments, self.ps_parameters, self.cache_enable,
+                                                 self.distributed_opts, self.use_distributed_opt_flags)
         else:
-            success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum, lr),
-                                             gradients, params, moments, self.ps_parameters, self.cache_enable)
+            if self.is_group_lr:
+                success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum),
+                                                 lr, gradients, params, moments, self.ps_parameters, self.cache_enable)
+            else:
+                success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum, lr),
+                                                 gradients, params, moments, self.ps_parameters, self.cache_enable)
         return success
+
+
+def _create_distributed_momentum(*args, **kwargs):
+    momentum = P.ApplyMomentum(*args, **kwargs)
+    momentum.add_prim_attr("gradient_type", "dense_gradient")
+    momentum.add_prim_attr("parameter_input_index", 0)
+    momentum.add_prim_attr("gradient_input_index", 3)
+    return momentum
+
+
+_register_dist_optimizer("momentum", _create_distributed_momentum)

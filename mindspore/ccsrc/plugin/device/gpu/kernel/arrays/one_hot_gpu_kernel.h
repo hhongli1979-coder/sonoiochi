@@ -56,8 +56,8 @@ class OneHotFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     int64_t axis = GetAttr<int64_t>(kernel_node, "axis");
-    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto input_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
+    auto output_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetOutputInferShape(kernel_node, 0));
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num == DynamicInputNum) {
       is_dynamic_shape_ = true;
@@ -70,9 +70,9 @@ class OneHotFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     int64_t input_dims = static_cast<int64_t>(input_shape.size());
     int64_t output_dims = static_cast<int64_t>(output_shape.size());
-    if (axis >= input_dims || axis >= output_dims) {
+    if (axis > input_dims || axis >= output_dims) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the 'axis' should be less than the dimension of input and output"
+                        << "', the 'axis' must be less than the dimension of input and output"
                         << ", but got 'axis': " << axis << ", the dimension of input: " << input_dims
                         << ", the dimension of output: " << output_dims;
     }

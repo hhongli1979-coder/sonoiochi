@@ -33,12 +33,23 @@ namespace mindspore {
 // OpActor data route.
 struct DataArrow {
   DataArrow(int from_output_index, const AID &to_op_id, int to_input_index)
-      : from_output_index_(from_output_index), to_op_id_(to_op_id), to_input_index_(to_input_index) {}
+      : from_output_index_(from_output_index), to_op_id_(to_op_id), to_input_index_(to_input_index), flag_{0} {}
   int from_output_index_;
   AID to_op_id_;
   int to_input_index_;
+  // Used to indicate the attribute of data arrow.
+  int flag_;
 };
 using DataArrowPtr = std::shared_ptr<DataArrow>;
+
+// OpActor control route.
+struct ControlArrow {
+  explicit ControlArrow(const AID &to_op_id) : to_op_id_(to_op_id), flag_{0} {}
+  AID to_op_id_;
+  // Used to indicate the attribute of control arrow.
+  int flag_;
+};
+using ControlArrowPtr = std::shared_ptr<ControlArrow>;
 
 // OpActor data.
 template <typename T>
@@ -104,7 +115,7 @@ class OpActor : public ActorBase {
   virtual void RunOpControl(AID *input_control, OpContext<T> *context = nullptr) {}
 
   const std::vector<DataArrowPtr> &output_data_arrows() const { return output_data_arrows_; }
-  const std::vector<AID> &output_control_arrows() const { return output_control_arrows_; }
+  const std::vector<ControlArrowPtr> &output_control_arrows() const { return output_control_arrows_; }
 
  protected:
   // The op data.
@@ -113,43 +124,8 @@ class OpActor : public ActorBase {
 
   // The op controls.
   mindspore::HashMap<int, std::vector<AID *>> input_op_controls_;
-  std::vector<AID> output_control_arrows_;
+  std::vector<ControlArrowPtr> output_control_arrows_;
 };
-
-template <typename T>
-Future<std::list<int>> MindrtAsyncRun(const std::vector<OpDataPtr<T>> &input_data, OpContext<T> *context) {
-  std::list<Future<int>> futures;
-  for (auto promise : *(context->results_)) {
-    futures.push_back(promise.GetFuture());
-  }
-  Future<std::list<int>> collect = mindspore::Collect<int>(futures);
-
-  for (auto data : input_data) {
-    Async(data->op_id_, &mindspore::OpActor<T>::RunOpData, data.get(), context);
-  }
-
-  return collect;
-}
-
-template <typename T>
-int MindrtRun(const std::vector<OpDataPtr<T>> &input_data, std::vector<OpDataPtr<T>> *output_data,
-              const void *kernel_call_back_before, const void *kernel_call_back_after) {
-  OpContext<T> context;
-  std::vector<Promise<int>> promises(output_data->size());
-  context.sequential_num_ = RandInt::Instance().Get();
-  context.results_ = &promises;
-  context.output_data_ = output_data;
-  context.kernel_call_back_before_ = kernel_call_back_before;
-  context.kernel_call_back_after_ = kernel_call_back_after;
-
-  auto collect = MindrtAsyncRun<T>(input_data, &context);
-  collect.Wait();
-  if (!collect.IsOK()) {
-    return -1;
-  }
-
-  return 0;
-}
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_OP_ACTOR_H

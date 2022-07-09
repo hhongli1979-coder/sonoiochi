@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include "abstract/utils.h"
+#include "utils/ms_context.h"
 #include "plugin/device/gpu/hal/device/gpu_event.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
@@ -42,8 +43,8 @@ size_t AlignMemorySize(size_t size) {
 }
 }  // namespace
 namespace mindspore::device::gpu {
-GPUBucket::GPUBucket(uint32_t id, uint32_t bucket_size)
-    : Bucket(id, bucket_size, kNcclWorldGroup, "GPU"), collective_handle_(nullptr) {}
+GPUBucket::GPUBucket(uint32_t id, uint32_t bucket_size, uint32_t device_id)
+    : Bucket(id, bucket_size, kNcclWorldGroup, kGPUDevice, device_id), collective_handle_(nullptr) {}
 
 DeviceAddressPtr GPUBucket::CreateDeviceAddress(size_t size, TypeId type_id, const std::string &format) const {
   return std::make_shared<GPUDeviceAddress>(nullptr, size, format, type_id, device_name_, device_id_);
@@ -51,13 +52,33 @@ DeviceAddressPtr GPUBucket::CreateDeviceAddress(size_t size, TypeId type_id, con
 
 size_t GPUBucket::GetAlignSize(size_t size) const { return AlignMemorySize(size); }
 
-void GPUBucket::AllocateContinousMemory(const std::vector<DeviceAddressPtr> &to_allocate_address, size_t total_size,
-                                        const std::vector<size_t> &size_list) const {
+void GPUBucket::AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &to_allocate_address, size_t total_size,
+                                         const std::vector<size_t> &size_list) const {
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
-  if (!device_context->AllocateContinuousMemory(to_allocate_address, total_size, size_list)) {
-    MS_LOG(EXCEPTION) << "Allocate memory for AllReduce input failed";
+  std::vector<void *> dev_ptr_list = device_context->device_res_manager_->AllocateContinuousMemory(size_list);
+  if (dev_ptr_list.empty() || dev_ptr_list.size() != to_allocate_address.size()) {
+    MS_LOG(EXCEPTION) << "Allocate continuous memory failed, device ptr list size: " << dev_ptr_list.size()
+                      << ", address list size:" << to_allocate_address.size();
+  }
+
+  for (size_t i = 0; i < to_allocate_address.size(); i++) {
+    if (to_allocate_address[i]->GetPtr() != nullptr) {
+      auto old_dev_addr = to_allocate_address[i];
+      auto old_size = old_dev_addr->GetSize();
+      if (old_size > size_list[i]) {
+        MS_LOG(EXCEPTION) << "Device size from old device address is larger than new device address, " << old_size
+                          << " vs " << size_list[i];
+      }
+      auto new_dev_addr = device_context->device_res_manager_->CreateDeviceAddress(
+        dev_ptr_list[i], old_size, old_dev_addr->format(), old_dev_addr->type_id(), old_dev_addr->host_shape());
+      new_dev_addr->SyncDeviceToDevice(old_dev_addr.get());
+      device_context->device_res_manager_->FreeMemory(old_dev_addr.get());
+    }
+    to_allocate_address[i]->set_ptr(dev_ptr_list[i]);
+    to_allocate_address[i]->SetSize(size_list[i]);
+    to_allocate_address[i]->set_from_mem_pool(true);
   }
 }
 
@@ -152,6 +173,5 @@ void GPUBucket::Init(const std::vector<void *> &compute_streams, const std::vect
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 }
 }  // namespace mindspore::device::gpu

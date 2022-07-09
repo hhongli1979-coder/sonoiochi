@@ -24,6 +24,8 @@
 #include <memory>
 #include "profiler/device/profiling.h"
 #include "utils/log_adapter.h"
+#include "mindspore/core/utils/file_utils.h"
+
 namespace mindspore {
 namespace profiler {
 struct OpDetailInfo {
@@ -118,11 +120,11 @@ class DataSaver {
 
   float GetTotalOpTime(const OpInfoMap &op_info_maps) const;
 
-  void WriteOpType(const std::string &saver_base_dir) const;
+  void WriteOpType(const std::string &saver_base_dir);
 
-  void WriteOpDetail(const std::string &saver_base_dir) const;
+  void WriteOpDetail(const std::string &saver_base_dir);
 
-  void WriteOpTimestamp(const std::string &saver_base_dir) const;
+  void WriteOpTimestamp(const std::string &saver_base_dir);
 
   void ChangeFileMode(const std::string &file_path) const;
 

@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/cpu/int8/transpose_int8.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "nnacl/int8/transpose_int8.h"
 #include "nnacl/int8/pack_int8.h"
 
@@ -53,4 +53,5 @@ int TransposeInt8CPUKernel::DoTransposeMultiThread(int task_id) {
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Transpose, LiteKernelCreator<TransposeInt8CPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Transpose, LiteKernelCreator<TransposeInt8CPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeUInt8, PrimitiveType_Transpose, LiteKernelCreator<TransposeInt8CPUKernel>)
 }  // namespace mindspore::kernel

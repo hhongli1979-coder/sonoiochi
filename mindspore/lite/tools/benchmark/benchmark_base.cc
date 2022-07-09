@@ -22,9 +22,6 @@
 #include <utility>
 #include <regex>
 #include <functional>
-#include "include/context.h"
-#include "include/ms_tensor.h"
-#include "include/version.h"
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/tensor.h"
@@ -176,7 +173,7 @@ int BenchmarkBase::ReadTensorData(std::ifstream &in_file_stream, const std::stri
   }
   std::vector<float> data;
   std::vector<std::string> strings_data;
-  size_t shape_size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<size_t>());
+  size_t shape_size = std::accumulate(dims.begin(), dims.end(), 1u, std::multiplies<size_t>());
   if (GetDataTypeByTensorName(tensor_name) == static_cast<int>(kObjectTypeString)) {
     strings_data.push_back(line);
     for (size_t i = 1; i < shape_size; i++) {
@@ -295,7 +292,7 @@ int BenchmarkBase::CheckThreadNumValid() {
 
 int BenchmarkBase::CheckDeviceTypeValid() {
   if (flags_->device_ != "CPU" && flags_->device_ != "GPU" && flags_->device_ != "NPU" &&
-      flags_->device_ != "Ascend310" && flags_->device_ != "Ascend710") {
+      flags_->device_ != "Ascend310" && flags_->device_ != "Ascend310P") {
     MS_LOG(ERROR) << "Device type:" << flags_->device_ << " is not supported.";
     std::cerr << "Device type:" << flags_->device_ << " is not supported." << std::endl;
     return RET_ERROR;
@@ -396,12 +393,12 @@ int BenchmarkBase::Init() {
   MS_LOG(INFO) << "CosineDistanceThreshold = " << this->flags_->cosine_distance_threshold_;
   MS_LOG(INFO) << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_;
   MS_LOG(INFO) << "NumThreads = " << this->flags_->num_threads_;
+  MS_LOG(INFO) << "InterOpParallelNum = " << this->flags_->inter_op_parallel_num_;
   MS_LOG(INFO) << "Fp16Priority = " << this->flags_->enable_fp16_;
   MS_LOG(INFO) << "EnableParallel = " << this->flags_->enable_parallel_;
   MS_LOG(INFO) << "calibDataPath = " << this->flags_->benchmark_data_file_;
-#ifdef ENABLE_OPENGL_TEXTURE
   MS_LOG(INFO) << "EnableGLTexture = " << this->flags_->enable_gl_texture_;
-#endif
+
   std::cout << "ModelPath = " << this->flags_->model_file_ << std::endl;
   std::cout << "ModelType = " << this->flags_->model_type_ << std::endl;
   std::cout << "InDataPath = " << this->flags_->in_data_file_ << std::endl;
@@ -413,24 +410,22 @@ int BenchmarkBase::Init() {
   std::cout << "CosineDistanceThreshold = " << this->flags_->cosine_distance_threshold_ << std::endl;
   std::cout << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_ << std::endl;
   std::cout << "NumThreads = " << this->flags_->num_threads_ << std::endl;
+  std::cout << "InterOpParallelNum = " << this->flags_->inter_op_parallel_num_ << std::endl;
   std::cout << "Fp16Priority = " << this->flags_->enable_fp16_ << std::endl;
   std::cout << "EnableParallel = " << this->flags_->enable_parallel_ << std::endl;
   std::cout << "calibDataPath = " << this->flags_->benchmark_data_file_ << std::endl;
-#ifdef ENABLE_OPENGL_TEXTURE
   std::cout << "EnableGLTexture = " << this->flags_->enable_gl_texture_ << std::endl;
-#endif
   if (this->flags_->loop_count_ < 1) {
     MS_LOG(ERROR) << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0";
     std::cerr << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0" << std::endl;
     return RET_ERROR;
   }
-#ifdef ENABLE_OPENGL_TEXTURE
+
   if (this->flags_->enable_gl_texture_ == true && this->flags_->device_ != "GPU") {
     MS_LOG(ERROR) << "device must be GPU if you want to enable GLTexture";
     std::cerr << "ERROR: device must be GPU if you want to enable GLTexture" << std::endl;
     return RET_ERROR;
   }
-#endif
 
   auto thread_ret = CheckThreadNumValid();
   if (thread_ret != RET_OK) {

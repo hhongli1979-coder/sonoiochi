@@ -38,7 +38,7 @@ def _check_summary_param(name, value, class_name):
     n_value = name['value']
     validator.check_value_type('name', n_type, [type(mstype.string)], class_name)
     if not n_value:
-        raise ValueError(f"For '{class_name}', the name should be valid string, but got '{n_value}'.")
+        raise ValueError(f"For '{class_name}', the name must be valid string, but got '{n_value}'.")
 
     v_type = value['dtype']
     validator.check_value_type('value', v_type, [type(mstype.tensor)], class_name)
@@ -144,7 +144,7 @@ class ImageSummary(PrimitiveWithInfer):
         v_shape = value['shape']
         image_dim = 4
         if len(v_shape) != image_dim:
-            raise ValueError(f"For '{self.name}', the dimension of 'value' should be {image_dim},"
+            raise ValueError(f"For '{self.name}', the dimension of 'value' must be {image_dim},"
                              f" but got {len(v_shape)}.")
 
         return SUMMARY_RETURN_VALUE
@@ -243,7 +243,7 @@ class HistogramSummary(PrimitiveWithInfer):
         v_shape = value['shape']
         # In the summary, the histogram value should be a tensor whose shape is not [].
         if not v_shape:
-            raise ValueError(f"For '{self.name}', the type of 'value' should be tensor, "
+            raise ValueError(f"For '{self.name}', the type of 'value' must be tensor, "
                              f"its shape should not be [], but got {v_shape}.")
 
         return SUMMARY_RETURN_VALUE
@@ -263,7 +263,7 @@ class InsertGradientOf(PrimitiveWithInfer):
         Tensor, returns `input_x` directly. `InsertGradientOf` does not affect the forward result.
 
     Raises:
-        TypeError: If `f` is not a function of mindspore.
+        TypeError: If `f` is not a function of MindSpore.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -355,12 +355,11 @@ class HookBackward(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore
+        >>> import mindspore as ms
         >>> from mindspore import ops
         >>> from mindspore import Tensor
-        >>> from mindspore import context
         >>> from mindspore.ops import GradOperation
-        >>> context.set_context(mode=context.PYNATIVE_MODE)
+        >>> ms.set_context(mode=ms.PYNATIVE_MODE)
         >>> def hook_fn(grad):
         ...     print(grad)
         ...
@@ -375,7 +374,7 @@ class HookBackward(PrimitiveWithInfer):
         >>> def backward(x, y):
         ...     return grad_all(hook_test)(x, y)
         ...
-        >>> output = backward(Tensor(1, mindspore.float32), Tensor(2, mindspore.float32))
+        >>> output = backward(Tensor(1, ms.float32), Tensor(2, ms.float32))
         (Tensor(shape=[], dtype=Float32, value= 2),)
         >>> print(output)
         (Tensor(shape=[], dtype=Float32, value= 4), Tensor(shape=[], dtype=Float32, value= 4))
@@ -385,7 +384,7 @@ class HookBackward(PrimitiveWithInfer):
         """Initialize HookBackward."""
         super(HookBackward, self).__init__(self.__class__.__name__)
         if not isinstance(hook_fn, (FunctionType, MethodType)):
-            raise TypeError(f"For '{self.name}', the type of 'hook_fn' should be python function, "
+            raise TypeError(f"For '{self.name}', the type of 'hook_fn' must be python function, "
                             f"but got {type(hook_fn)}.")
         if cell_id != "":
             logger.warning(f"The args 'cell_id' of HookBackward will be removed in a future version. If the value of "

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_INT8_MATMUL_INT8_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_INT8_MATMUL_INT8_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_MATMUL_INT8_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_MATMUL_INT8_CODER_H_
 
 #include <vector>
 #include "coder/opcoders/op_coder.h"
@@ -25,7 +25,7 @@ namespace mindspore::lite::micro::nnacl {
 class MatMulInt8Coder final : public MatMulBaseInt8Coder {
  public:
   MatMulInt8Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                  const Model::Node *node, size_t node_index, Target target)
+                  const LiteGraph::Node *node, size_t node_index, Target target)
       : MatMulBaseInt8Coder(in_tensors, out_tensors, node, node_index, target) {}
 
   ~MatMulInt8Coder() override = default;
@@ -38,4 +38,4 @@ class MatMulInt8Coder final : public MatMulBaseInt8Coder {
   int ReSize(CoderContext *const context) override;
 };
 }  // namespace mindspore::lite::micro::nnacl
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_INT8_MATMUL_INT8_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_MATMUL_INT8_CODER_H_

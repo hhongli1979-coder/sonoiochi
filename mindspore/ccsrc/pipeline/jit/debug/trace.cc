@@ -319,6 +319,11 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename, const Tra
     MS_LOG(ERROR) << "Open file '" << real_filepath.value() << "' failed!" << ErrnoToString(errno);
     return false;
   }
+  ofs << "#===============================================================================\n";
+  ofs << "#1.This file shows the parsed IR info when graph evaluating failed to help find the problem.\n";
+  ofs << "#2.You can search the last `------------------------>` to the node which is inferred failed.\n";
+  ofs << "#3.Refer to https://www.mindspore.cn/search?inputValue=analyze_fail.dat to get more instructions.\n";
+  ofs << "#===============================================================================\n\n";
 
   if (engine_ == nullptr) {
     engine_ = node_config_stack.front()->engine();
@@ -392,7 +397,9 @@ void GetEvalStackInfo(std::ostringstream &oss) {
   std::string file_name = GetEvalFailDatPath();
   auto ret = OutputAnalyzedGraphWithType(file_name);
   if (ret) {
-    oss << " (See file '" << file_name << "' for more details)";
+    oss << " (See file '" << file_name
+        << "' for more details. Get instructions about `analyze_fail.dat` at "
+           "https://www.mindspore.cn/search?inputValue=analyze_fail.dat)";
   }
 #endif
   oss << ":\n";
@@ -468,7 +475,22 @@ void ClearTraceStack() {
   cnode_debug_stack.clear();
 }
 
-void GetTraceStackInfo(std::ostringstream &oss) {
+void PrintMessage(std::ostringstream &oss, const std::string &content, bool add_title) {
+  if (add_title) {
+    const std::string &message = oss.str();
+    size_t length = message.length();
+    if ((length != 0) && (message[length - 1] != '\n')) {
+      oss << "\n";
+    }
+
+    oss << "\n----------------------------------------------------\n"
+        << "- The Traceback of Net Construct Code:"
+        << "\n----------------------------------------------------";
+  }
+  oss << content;
+}
+
+void GetTraceStackInfo(std::ostringstream &oss, bool add_title) {
   TraceGraphEval();
   std::ostringstream trace_info;
   GetEvalStackInfo(trace_info);
@@ -477,11 +499,13 @@ void GetTraceStackInfo(std::ostringstream &oss) {
     if (debug_info != nullptr && TraceManager::record_debug_info_flag() == true) {
       auto debug_str = trace::GetDebugInfo(debug_info);
       if (!debug_str.empty()) {
-        oss << "\n\n# " << debug_str;
+        std::ostringstream content;
+        content << "\n\n# " << debug_str;
+        PrintMessage(oss, content.str(), add_title);
       }
     }
   } else {
-    oss << trace_info.str();
+    PrintMessage(oss, trace_info.str(), add_title);
   }
 }
 

@@ -75,7 +75,7 @@ void MatrixDiagPartV3CpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   size_t k_dim_size = k_shape_.size();
   const size_t k_dim_size_max = 1;
   if (k_dim_size > k_dim_size_max) {
-    MS_LOG(EXCEPTION) << "For MatrixDiagPartV3, k_dim_size must not be greater than 1, received " << k_dim_size << ".";
+    MS_LOG(EXCEPTION) << "For MatrixDiagPartV3, k_dim_size can not be greater than 1, received " << k_dim_size << ".";
   }
 
   auto kernel_attr = GetKernelAttrFromNode(kernel_node);
@@ -107,7 +107,7 @@ bool MatrixDiagPartV3CpuKernelMod::LaunchKernel(const std::vector<kernel::Addres
     upper_diag_index_ = k_Data[1];
   }
   if (!(lower_diag_index <= upper_diag_index_)) {
-    MS_LOG(EXCEPTION) << "For MatrixDiagPartV3, k[0] must not be larger than k[1] . ,received " << lower_diag_index
+    MS_LOG(EXCEPTION) << "For MatrixDiagPartV3, k[0] can not be larger than k[1] . ,received " << lower_diag_index
                       << " is larger than " << upper_diag_index_;
   }
   // x
@@ -117,9 +117,9 @@ bool MatrixDiagPartV3CpuKernelMod::LaunchKernel(const std::vector<kernel::Addres
     MS_LOG(EXCEPTION) << "For MatrixDiagPartV3, input x dims must be greater equal than 2 while got " << input_dims
                       << ".";
   }
-  num_cols_ = SizeToLong(x_shape_[input_dims - 1]);
+  num_cols_ = x_shape_[input_dims - 1];
   const size_t toCalRow = 2;
-  num_rows_ = SizeToLong(x_shape_[input_dims - toCalRow]);
+  num_rows_ = x_shape_[input_dims - toCalRow];
   size_t input_numelements = static_cast<size_t>(inputs[0]->size / sizeof(T));
   num_array_ = (SizeToLong(input_numelements)) / (num_rows_ * num_cols_);
 

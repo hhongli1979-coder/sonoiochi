@@ -28,6 +28,7 @@
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_dump_utils.h"
+#include "mindspore/core/utils/file_utils.h"
 
 namespace mindspore {
 void PrintTupleNodeUsedFlags(std::ostringstream &buffer, const abstract::AbstractSequencePtr &sequence_abs) {
@@ -62,11 +63,15 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
   }
 
   ValuePtr tensor_value = nullptr;
+  StringImmPtr ref_key = nullptr;
   abstract::AbstractSequencePtr sequence_abs = nullptr;
   auto abstract = node->abstract();
   if (abstract != nullptr) {
     if (abstract->isa<abstract::AbstractTensor>()) {
       tensor_value = abstract->BuildValue();
+    }
+    if (abstract->isa<abstract::AbstractRefTensor>()) {
+      ref_key = abstract->cast<abstract::AbstractRefPtr>()->ref_key_value()->cast<StringImmPtr>();
     }
     sequence_abs = dyn_cast<abstract::AbstractSequence>(abstract);
   }
@@ -78,12 +83,18 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
     if (tensor_value != nullptr && tensor_value != kAnyValue) {
       buffer << ", value=...";
     }
+    if (ref_key != nullptr) {
+      buffer << ", ref_key=:" << ref_key->value();
+    }
     PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";
   } else if (type != nullptr) {
     buffer << "<" << type;
     if (tensor_value != nullptr && tensor_value != kAnyValue) {
       buffer << ", value=...";
+    }
+    if (ref_key != nullptr) {
+      buffer << ", ref_key=:" << ref_key->value();
     }
     PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";

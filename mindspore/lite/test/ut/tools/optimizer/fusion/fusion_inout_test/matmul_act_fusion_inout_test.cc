@@ -28,7 +28,7 @@ class MatMulActivationFusionInoutTest : public FusionInoutTest {
   MatMulActivationFusionInoutTest() = default;
 
  protected:
-  void InitPass() override { this->pass_ = std::make_shared<opt::MatMulActivationFusion>(); }
+  void InitPass() override { this->pass_ = std::make_shared<opt::MatMulActivationFusion>(nullptr); }
 
   void InitGraph() override {
     this->graph_ = std::make_shared<FuncGraph>();

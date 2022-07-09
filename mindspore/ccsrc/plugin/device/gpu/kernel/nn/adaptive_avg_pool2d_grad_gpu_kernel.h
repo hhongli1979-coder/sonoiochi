@@ -35,6 +35,7 @@ class AdaptiveAvgPool2DGradKernelMod : public DeprecatedNativeGpuKernelMod {
   AdaptiveAvgPool2DGradKernelMod()
       : input_size_(0),
         output_size_(0),
+        workspace_size_(0),
         input_height_(0),
         input_width_(0),
         output_height_(0),
@@ -44,16 +45,17 @@ class AdaptiveAvgPool2DGradKernelMod : public DeprecatedNativeGpuKernelMod {
         kernel_name_("AdaptiveAvgPool2DGrad") {}
   ~AdaptiveAvgPool2DGradKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
     T *dy_addr = GetDeviceAddress<T>(inputs, 1);
     T *dx_addr = GetDeviceAddress<T>(outputs, 0);
+    float *wk_addr = GetDeviceAddress<float>(workspace, 0);
 
     ApplyAdaptiveAvgPool2DGrad(size_, input_height_, input_width_, output_height_, output_width_, dy_addr, dx_addr,
-                               reinterpret_cast<cudaStream_t>(stream_ptr));
+                               wk_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
 
     return true;
   }
@@ -63,18 +65,19 @@ class AdaptiveAvgPool2DGradKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != kAdaptiveAvgPool2dGradInputNum) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be "
                         << kAdaptiveAvgPool2dGradInputNum << ", but got " << input_num;
     }
 
     input_size_ = sizeof(T);
     output_size_ = sizeof(T);
+    workspace_size_ = sizeof(float);  // used as float buffer when T is half
 
     auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);  // dy
     auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);         // dx
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shape, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
-    if (is_null_input_) {
+    if (is_null_input_ || AnfAlgo::IsShapesDynamic({input_shape, output_shape})) {
       InitSizeLists();
       return true;
     }
@@ -93,16 +96,13 @@ class AdaptiveAvgPool2DGradKernelMod : public DeprecatedNativeGpuKernelMod {
     input_width_ = static_cast<uint>(input_shape[input_rank - 1]);
     size_ = static_cast<uint>(input_rank == (kAdaptiveAvgPool2dGradMinRank + 1) ? input_shape[0]
                                                                                 : input_shape[0] * input_shape[1]);
-    for (uint i = 0; i < input_rank; i++) {
-      input_size_ *= input_shape[i];
-    }
+    input_size_ *= SizeOf(input_shape);
 
     output_height_ = static_cast<uint>(output_shape[output_rank - 2]);
     output_width_ = static_cast<uint>(output_shape[output_rank - 1]);
-    for (size_t i = 0; i < output_shape.size(); i++) {
-      output_size_ *= output_shape[i];
-    }
+    output_size_ *= SizeOf(output_shape);
 
+    workspace_size_ *= SizeOf(output_shape);
     InitSizeLists();
     return true;
   }
@@ -111,11 +111,13 @@ class AdaptiveAvgPool2DGradKernelMod : public DeprecatedNativeGpuKernelMod {
   void InitSizeLists() override {
     input_size_list_.push_back(input_size_);
     output_size_list_.push_back(output_size_);
+    workspace_size_list_.push_back(workspace_size_);
   }
 
  private:
   size_t input_size_;
   size_t output_size_;
+  size_t workspace_size_;
   uint input_height_;
   uint input_width_;
   uint output_height_;

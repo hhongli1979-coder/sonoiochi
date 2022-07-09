@@ -130,7 +130,11 @@ class LocalResponseNormGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     InitResource();
 
-    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    auto shape_signed = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    auto input_shape = Convert2SizeTClipNeg(shape_signed);
+    if (IsDynamic(shape_signed)) {
+      return true;
+    }
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
@@ -138,7 +142,7 @@ class LocalResponseNormGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     const size_t kInputNum = 4;
     if (input_shape.size() != kInputNum) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be 4, but got "
                         << input_shape.size();
     }
 
@@ -246,11 +250,11 @@ class LocalResponseNormGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   void CheckParam(const CNodePtr &kernel_node) {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 3, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 3, but got " << input_num;
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
   }
 

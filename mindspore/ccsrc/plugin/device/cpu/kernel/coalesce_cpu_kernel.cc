@@ -51,11 +51,11 @@ bool CoalesceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
   for (size_t i = 0; i < output_nm; i++) {
     dtypes[i] = AnfAlgo::GetOutputDeviceDataType(node_, i);
   }
-  std::vector<size_t> dims;
-  (void)dims.emplace_back(shape_size_);
-  (void)dims.emplace_back(jump + 1);
-  std::vector<size_t> dim;
-  (void)dim.emplace_back(jump + 1);
+  ShapeVector dims;
+  (void)dims.emplace_back(SizeToLong(shape_size_));
+  (void)dims.emplace_back(SizeToLong(jump) + 1);
+  ShapeVector dim;
+  (void)dim.emplace_back(SizeToLong(jump) + 1);
   common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {dims, dim, common::AnfAlgo::GetOutputInferShape(node_, 2)},
                                               node_.get());
   return true;
@@ -69,7 +69,7 @@ void CoalesceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   auto indices_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   values_size_ = indices_shape[1];
   shape_size_ = indices_shape[0];
-  is_need_wait_ = true;
+  is_need_retrieve_output_shape_ = true;
 }
 
 void CoalesceCpuKernelMod::Check(const std::vector<kernel::AddressPtr> &inputs) {
@@ -78,13 +78,13 @@ void CoalesceCpuKernelMod::Check(const std::vector<kernel::AddressPtr> &inputs) 
   for (size_t i = 0; i < values_size_; i++) {
     for (size_t j = 0; j < shape_size_; j++) {
       if (x_indices_addr[j * values_size_ + i] < 0) {
-        MS_EXCEPTION(ValueError) << "For Coalesce, values of elements of x_indices should be non-negative"
+        MS_EXCEPTION(ValueError) << "For Coalesce, values of elements of x_indices must be non-negative"
                                  << ", but got x_indices[" << j << "][" << i
                                  << "] = " << x_indices_addr[j * values_size_ + i];
       }
       if (x_indices_addr[j * values_size_ + i] >= x_shape_addr[j]) {
         MS_EXCEPTION(ValueError)
-          << "For Coalesce, values of elements of x_indices should not exceed the limit set by x_shape"
+          << "For Coalesce, values of elements of x_indices can not exceed the limit set by x_shape"
           << ", but got x_indices[" << j << "][" << i << "] = " << x_indices_addr[j * values_size_ + i]
           << ", got x_shape[" << j << "] = " << x_shape_addr[j];
       }

@@ -26,10 +26,10 @@
 #include <map>
 #include <set>
 #include "include/errorcode.h"
-#include "src/lite_model.h"
-#include "src/kernel_exec_util.h"
+#include "src/runtime/lite_model.h"
+#include "src/runtime/kernel_exec_util.h"
 #include "src/tensor.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "src/common/prim_util.h"
 #include "src/common/tensor_util.h"
 #include "src/common/utils.h"
@@ -117,14 +117,14 @@ void TrainSession::FreeWorkSpace() {
 }
 
 int TrainSession::InitCallBack() {
-  sched_mix_precision_callback_ = [&](const Model::Node *node) {
+  sched_mix_precision_callback_ = [&](const LiteGraph::Node *node) {
     if (!context_->IsCpuFloat16Enabled()) {
       return false;
     }
     bool force_fp16 = false;
     auto node_type = GetPrimitiveType(node->primitive_, SCHEMA_VERSION::SCHEMA_CUR);
     if (node_type == schema::PrimitiveType_Cast) {
-      schema::Tensor *tensor = model_.get()->all_tensors_.at(node->input_indices_[0]);
+      schema::Tensor *tensor = model_.get()->graph_.all_tensors_.at(node->input_indices_[0]);
       if (tensor->dataType() == kNumberTypeFloat16) {
         force_fp16 = true;
       } else if (tensor->dataType() == kNumberTypeFloat32) {
@@ -133,7 +133,7 @@ int TrainSession::InitCallBack() {
     } else {
       auto in_size = node->input_indices_.size();
       for (std::size_t k = 0; k < in_size; k++) {
-        schema::Tensor *tensor = model_->all_tensors_.at(node->input_indices_[k]);
+        schema::Tensor *tensor = model_->graph_.all_tensors_.at(node->input_indices_[k]);
         if ((tensor->dataType() == kNumberTypeFloat16) && (tensor->nodeType() == NodeType_ValueNode)) {
           force_fp16 = true;
           break;
@@ -169,7 +169,7 @@ int TrainSession::InitCallBack() {
   return RET_OK;
 }
 
-static int ReshapeWeightTensor(Tensor *orig_tensor, tensor::MSTensor *new_tensor) {
+static int ReshapeWeightTensor(Tensor *orig_tensor, lite::Tensor *new_tensor) {
   if (orig_tensor->data_type() != new_tensor->data_type()) {
     MS_LOG(ERROR) << "Cannot reshape tensor of different type: " << new_tensor->tensor_name();
     return RET_PARAM_INVALID;
@@ -212,7 +212,7 @@ static int ReshapeWeightTensor(Tensor *orig_tensor, tensor::MSTensor *new_tensor
   return RET_OK;
 }
 
-int TrainSession::UpdateWeights(std::vector<tensor::MSTensor *> modify_tensors) {
+int TrainSession::UpdateWeights(std::vector<lite::Tensor *> modify_tensors) {
   unsigned int num_of_found_tensors = 0;
   for (auto tensor : tensors_) {
     for (auto modify : modify_tensors) {
@@ -481,7 +481,7 @@ int TrainSession::MixPrecisionPostProcess(kernel::KernelExec *kernel) {
   }
 
   for (auto &tensor : kernel->in_tensors()) {
-    if ((tensor->IsScale() == true) && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || (all_scale == true))) {
+    if (tensor->IsScale() && ((!IsLossKernel(kernel) && IsLossTensor(tensor)) || all_scale)) {
       ScaleTensor(tensor, 1.0f / scale);
     }
   }
@@ -851,8 +851,8 @@ float TrainSession::GetLearningRate() {
   return 0.0;
 }
 
-std::vector<tensor::MSTensor *> TrainSession::GetOptimizerParams() const {
-  std::vector<tensor::MSTensor *> params;
+std::vector<lite::Tensor *> TrainSession::GetOptimizerParams() const {
+  std::vector<lite::Tensor *> params;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
@@ -876,7 +876,7 @@ std::vector<tensor::MSTensor *> TrainSession::GetOptimizerParams() const {
   return params;
 }
 
-int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &params) {
+int TrainSession::SetOptimizerParams(const std::vector<lite::Tensor *> &params) {
   for (size_t ix = 0; ix < params.size(); ix++) {
     auto param = params[ix];
     if (param == nullptr) {
@@ -900,8 +900,8 @@ int TrainSession::SetOptimizerParams(const std::vector<tensor::MSTensor *> &para
   return RET_OK;
 }
 
-std::vector<tensor::MSTensor *> TrainSession::GetGradients() const {
-  std::vector<tensor::MSTensor *> gradients;
+std::vector<lite::Tensor *> TrainSession::GetGradients() const {
+  std::vector<lite::Tensor *> gradients;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
@@ -914,7 +914,7 @@ std::vector<tensor::MSTensor *> TrainSession::GetGradients() const {
   return gradients;
 }
 
-int TrainSession::ApplyGradients(const std::vector<tensor::MSTensor *> &gradients) {
+int TrainSession::ApplyGradients(const std::vector<lite::Tensor *> &gradients) {
   auto current_gradients = GetGradients();
   if (current_gradients.size() != gradients.size()) {
     MS_LOG(ERROR) << "gradients vector has wrong size " << gradients.size() << " instead of "
@@ -1062,7 +1062,7 @@ bool TrainSession::IsBN(kernel::KernelExec *kernel) const {
           (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
-int TrainSession::Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) {
+int TrainSession::Resize(const std::vector<lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims) {
   FreeWorkSpace();
   if (tensors_data_ != nullptr) {
     free(tensors_data_);
@@ -1103,8 +1103,8 @@ int TrainSession::FindExportKernels(std::vector<kernel::KernelExec *> *export_ke
                                     const std::vector<std::string> &export_output_tensor_names,
                                     const std::vector<kernel::KernelExec *> &inference_kernels) {
   std::vector<std::string> all_kernel_name = {};
-  std::transform(inference_kernels.begin(), inference_kernels.end(), std::back_inserter(all_kernel_name),
-                 [](kernel::KernelExec *kernel) { return kernel->name(); });
+  (void)std::transform(inference_kernels.begin(), inference_kernels.end(), std::back_inserter(all_kernel_name),
+                       [](kernel::KernelExec *kernel) { return kernel->name(); });
   std::queue<std::string> need_kernel_names;
   // Find the kernel name according to the tensor name
   for (auto &kernel : inference_kernels) {
@@ -1157,7 +1157,7 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
   bool orig_train_state = IsTrain();
   Eval();
   TrainExport texport(file_name);
-  int status = texport.ExportInit(model_.get()->name_, model_.get()->version_);
+  int status = texport.ExportInit(model_.get()->graph_.name_, model_.get()->graph_.version_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "cannot init export";
     return status;
@@ -1172,9 +1172,18 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
     }
     status = texport.ExportNet(export_kernels, tensors_, out_put_tensor_name, model_.get(), quant_type);
   } else {
-    status = texport.ExportNet((model_type == MT_TRAIN) ? train_kernels_ : inference_kernels_, tensors_,
-                               (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_,
-                               model_.get(), quant_type);
+    if ((quant_type == QT_NONE) && (model_type == MT_TRAIN) &&
+        std::all_of(model_->graph_.all_nodes_.begin(), model_->graph_.all_nodes_.end(), [](const LiteGraph::Node *n) {
+          return n->quant_type_ == schema::QuantType::QuantType_QUANT_NONE;
+        })) {
+      status = texport.SaveModel(model_.get(), file_name);
+      if (orig_train_state) Train();
+      return status;
+    } else {
+      status = texport.ExportNet((model_type == MT_TRAIN) ? train_kernels_ : inference_kernels_, tensors_,
+                                 (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_,
+                                 model_.get(), quant_type);
+    }
   }
 
   if (status != RET_OK) {
@@ -1201,8 +1210,8 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
   if (orig_train_state) Train();
   return status;
 }
-std::vector<tensor::MSTensor *> TrainSession::GetFeatureMaps() const {
-  std::vector<tensor::MSTensor *> features;
+std::vector<lite::Tensor *> TrainSession::GetFeatureMaps() const {
+  std::vector<lite::Tensor *> features;
   for (auto cur_tensor : this->tensors_) {
     if (cur_tensor->IsConst() && cur_tensor->data_type() == kNumberTypeFloat32) {
       features.push_back(cur_tensor);
@@ -1211,7 +1220,7 @@ std::vector<tensor::MSTensor *> TrainSession::GetFeatureMaps() const {
   return features;
 }
 
-int TrainSession::UpdateFeatureMaps(const std::vector<tensor::MSTensor *> &features_map) {
+int TrainSession::UpdateFeatureMaps(const std::vector<lite::Tensor *> &features_map) {
   for (auto feature : features_map) {
     bool find = false;
     for (auto tensor : tensors_) {
@@ -1293,8 +1302,8 @@ size_t TrainSession::GetInplaceTensorOffset(kernel::KernelExec *kernel,
 }
 }  // namespace lite
 
-session::LiteSession *session::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
-                                                                bool train_mode, const lite::TrainCfg *cfg) {
+lite::LiteSession *lite::TrainSession::CreateTrainSession(const std::string &fn, const lite::Context *context,
+                                                          bool train_mode, const lite::TrainCfg *cfg) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "context cannot be nullptr";
     return nullptr;

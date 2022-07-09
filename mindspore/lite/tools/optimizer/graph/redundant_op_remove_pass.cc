@@ -20,7 +20,7 @@
 #include <vector>
 #include <utility>
 #include "include/errorcode.h"
-#include "tools/anf_exporter/fetch_content.h"
+#include "tools/lite_exporter/fetch_content.h"
 #include "ops/make_tuple.h"
 #include "ops/depend.h"
 #include "ops/fusion/pad_fusion.h"
@@ -220,7 +220,7 @@ int RemoveRedundantOpPass::ReplaceTupleGetItem(const AnfNodePtr &anf_node, const
   }
   MS_CHECK_TRUE_MSG(!CastToInt(index_vnode->cast<ValueNodePtr>()->value()).empty(), RET_ERROR, "value is empty");
   int index = CastToInt(index_vnode->cast<ValueNodePtr>()->value()).front();
-  int input_cnode_inputs_size = get_item_input_cnode->inputs().size();
+  int input_cnode_inputs_size = static_cast<int>(get_item_input_cnode->inputs().size());
   if ((index + 1) >= input_cnode_inputs_size) {
     MS_LOG(ERROR) << "value node index is out of range.";
     return lite::RET_ERROR;

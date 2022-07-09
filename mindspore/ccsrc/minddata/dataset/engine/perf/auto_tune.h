@@ -46,9 +46,13 @@ class AutoTune {
   Status LaunchThread();
 
  private:
-  /// The main loop in AutoTune, it iterates every interval
+  /// Main entry function for AT, triggers loop function.
   /// \return Status object
   Status Main();
+
+  /// Primary AT loop till exit
+  /// \return Status object
+  Status ATMainLoop(bool output_intermediate_config);
 
   /// \brief Helper to print the tree configuration
   void PrintTreeConfiguration() const;
@@ -96,6 +100,13 @@ class AutoTune {
   /// \return status code
   Status GetConnectorCapacity(std::vector<int32_t> *capacities);
 
+  /// Computes current connector queue util percentage
+  /// \param[out] usage_avg_last double return avg util percentage for connector queue
+  /// \param[out] avg_size double to return avg size (usage) of connector queue
+  /// \param[out] avg_capacity double to return avg capacity for connector queue
+  /// \return status code
+  Status GetConnectorUtil(double *usage_avg_last, double *avg_size, double *avg_capacity);
+
   /// Fetches Connector Queue empty frequency for steps or epoch based on mode
   /// \return status code
   Status GetEmptyQueueFrequency(float *empty_freq);
@@ -115,12 +126,18 @@ class AutoTune {
   const int32_t MIN_NUM_WORKERS = 1;
   const int32_t MAX_QUEUE_SIZE = 128;
   const int32_t MIN_QUEUE_SIZE = 1;
+  // Warmup specifics
+  const int32_t EPOCH_WARMUP = 1;
+  const int64_t STEP_WARMUP = 150;
   // Worker specifics
   const int32_t INCREMENT_WORKER = 2;
   const int32_t DECREMENT_WORKER = -1;
   // Queue Specifics
   const float_t INPUT_QUEUE_LOW = 0.5;
+
+  // Value to maintain checking for device_queue utlization at.
   const float_t DEVICE_CONNECTOR_UTIL_THRESHOLD = 0.75;
+
   const float_t LEAF_QUEUE_THRESHOLD = 0.9;
   const float_t INPUT_OUTPUT_QUEUE_DIFF_THRESHOLD = 0.35;
   const int64_t INCREMENT_QUEUE_SIZE = 4;
@@ -129,6 +146,15 @@ class AutoTune {
   const float_t MAP_OP_WORKER_LOW_THRESHOLD = 35;
   // Running mode specifics
   enum AutoTuneMode { kAutoTuneModeEpoch, kAutoTuneModeStep };
+  enum AutoTunePhase { kAutoTunePhaseTime, kAutoTunePhaseMemory, kAutoTuneEnd };
+  enum AutoTuneMemPhase { kAutoTuneMemInit, kAutoTuneMemSet, kAutotTuneMemCompare };
+  // Early stop specifics
+  const int32_t EARLY_STOP_TRIAL_THRESHOLD_EPOCH = 4;
+  const int32_t EARLY_STOP_TRIAL_THRESHOLD_STEP = 10;
+  // Memory specifics
+  const float MEMORY_COMPARISON_LOWER_BOUND_PERCENT = 0.02;
+  const float QUEUE_REDUCTION_PERCENTAGE_EPOCH = 0.5;
+  const float QUEUE_REDUCTION_PERCENTAGE_STEP = 0.8;
 
   /// Get the out connector capacity of the operator
   /// \param[in] op_id operator id
@@ -153,9 +179,18 @@ class AutoTune {
   /// \return Status code
   Status GetOpsNumWorker(std::map<int32_t, int32_t> *ops_num_workers);
 
+  /// Check whether an op is an unsupported by AutoTune
+  /// \param op_id ID to check
+  /// \return bool to skip or not
+  bool SkipOpsCheck(int op_id);
+
   /// Main AutoTune algorithm
   /// \return Status code
-  Status Analyse();
+  Status AnalyseTime();
+
+  /// AutoTune memory algorithm
+  /// \return Status code
+  Status AnalyseMemory();
 
   /// Send a ChangeRequest to the operator to update the number of workers
   /// \param op_id operator ID
@@ -171,9 +206,9 @@ class AutoTune {
   /// \return Status code
   Status RequestConnectorCapacityChange(int32_t op_id, int32_t old_size, int32_t new_size);
 
-  /// Record the pipeline time of the current epoch into avg_pipeline_times_
+  /// Track the pipeline time of the current epoch into avg_pipeline_times_
   /// \return Status code
-  Status RecordPipelineTime();
+  Status TrackPipelineTime();
 
   /// Utility function to calculate the mean/average of a list of numbers
   /// \tparam T type of the vector
@@ -181,6 +216,29 @@ class AutoTune {
   /// \return double the calculated mean
   template <typename T>
   double Mean(const std::vector<T> &items);
+
+  /// Get and update current epoch and step counts
+  /// \return Status Code
+  Status UpdateCurrentRunInfo();
+
+  /// Decide whether warmup period is complete to start AT
+  /// \return the decision for skipping further or not
+  bool WarmupSkipCheck();
+
+  /// Save current worker and queue size configurations
+  /// \return Status code
+  Status RegisterWorkersQueue();
+
+  /// Reset values of workers and queue sizes for ops to saved best config
+  /// \return  Status code
+  Status ResetWorkersQueue();
+
+  /// Compare current and previous metrics for memory performance in memory phase of
+  /// AT tuning. Logic can be changed without modification to primary function
+  /// \param prev_avg previous comparison value - normally pre-change in pipeline
+  /// \param cur_avg current comparison value - normally post-change in pipeline
+  /// \return decision on good (True) or bad (False) change in metric
+  bool MemoryPhaseCompareMetric(double prev_avg, double cur_avg);
 
   /// Pointer to the tree adapter to get tree info
   TreeAdapter *tree_adapter_;
@@ -204,13 +262,33 @@ class AutoTune {
   std::vector<double> avg_pipeline_times_;
 
   /// the current epoch and step indices (starts from 1)
-  int32_t cur_epoch_;
+  int32_t cur_epoch_running_;
+  int32_t last_epoch_autotuned_;
   // step based auto-tuning specifics
-  int32_t cur_step_;
+  int32_t cur_step_running_;
+  int64_t last_step_autotuned_;
+
   int32_t mode_;
   int64_t step_gap_;
-  int32_t last_step_profiled_;
-  bool skip_bool_;
+  bool skip_flag_;
+  int32_t AT_phase_;
+  // tracking whether AT makes a change
+  bool AT_change_;
+
+  // Phase 1 - Analyse Time
+  double phase_1_best_time_;
+  int32_t phase_1_no_improve_count_;
+  std::vector<int32_t> phase_1_best_workers;
+  std::vector<int32_t> phase_1_best_queue;
+
+  // phase 2 - Analyse Memory
+  int32_t count_down_;
+  int32_t phase_3_state_;
+  int32_t phase_3_ID_;
+  double avg_batch_time;
+  double phase_3_prev_avg_;
+  std::vector<int32_t> OP_values;
+
   /// True if should save AutoTune configuration
   bool save_autoconfig_;
 

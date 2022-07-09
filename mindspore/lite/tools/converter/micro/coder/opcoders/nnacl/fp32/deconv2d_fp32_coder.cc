@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,7 @@ int DeConvolutionFP32Coder::InitRunBuf() {
   packed_output_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, pack_output_size_, kWorkspace));
   MS_CHECK_PTR(packed_output_);
 
-  if (target_ == kARM32A) {
+  if (target_ == kARM32) {
     tmp_buffer_size_ = matmul_param_.row_4_ * matmul_param_.col_8_ * sizeof(float);
   } else {
     tmp_buffer_size_ = matmul_param_.row_12_ * matmul_param_.col_8_ * sizeof(float);
@@ -40,7 +40,7 @@ int DeConvolutionFP32Coder::InitRunBuf() {
   tmp_buffer_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, tmp_buffer_size_, kWorkspace));
   MS_CHECK_PTR(tmp_buffer_);
 
-  if (target_ == kARM32A) {
+  if (target_ == kARM32) {
     pack_input_size_ = matmul_param_.row_4_ * matmul_param_.deep_ * sizeof(float);
   } else {
     pack_input_size_ = matmul_param_.row_12_ * matmul_param_.deep_ * sizeof(float);
@@ -80,10 +80,8 @@ int DeConvolutionFP32Coder::Resize() {
 int DeConvolutionFP32Coder::InitWeightBias(CoderContext *const context) {
   int kernel_h = filter_tensor_->Height();
   int kernel_w = filter_tensor_->Width();
-  int in_channel = filter_tensor_->Channel();
-  int out_channel = filter_tensor_->Batch();
-  conv_param_->input_channel_ = in_channel;
-  conv_param_->output_channel_ = out_channel;
+  int in_channel = filter_tensor_->Batch();
+  int out_channel = filter_tensor_->Channel();
 
   if (input_tensors_.size() == kInputSize2) {
     bias_data_size_ = UP_ROUND(out_channel, C4NUM) * sizeof(float);
@@ -99,7 +97,6 @@ int DeConvolutionFP32Coder::InitWeightBias(CoderContext *const context) {
   MS_CHECK_PTR(packed_weight_);
 
   NNaclFp32Serializer init_code;
-  NNaclFp32Serializer w_init_size_code;
 
   size_t w_buf_size = 0;
   if (input_tensors_.size() == kInputSize2) {
@@ -112,9 +109,8 @@ int DeConvolutionFP32Coder::InitWeightBias(CoderContext *const context) {
                                        context->weight_size_name(), pack_weight_size_);
   w_buf_size += pack_weight_size_;
   init_code.CodeFunction("PackNHWCToC8HWN8Fp32", filter_tensor_, packed_weight_, in_channel, kernel_plane, out_channel);
-  w_init_size_code.CodeAddAssignExpression(context->weight_size_name(), w_buf_size);
 
-  context->AppendInitWeightSizeCode(w_init_size_code.str());
+  context->AppendInitWeightSizeCode(w_buf_size);
   context->AppendInitCode(init_code.str());
   return RET_OK;
 }
@@ -135,13 +131,14 @@ int DeConvolutionFP32Coder::DoCode(CoderContext *const context) {
           {
             "deconvolution_fp32_wrapper.c",
             "common_func.c",
+            "common_func_fp32.c",
             "conv_common_fp32.c",
             "matmul_fp32.c",
             "pack_fp32.c",
             "deconv_fp32.c",
             "minimal_filtering_generator.c",
           });
-  if (target_ == kARM32A) {
+  if (target_ == kARM32) {
     Collect(context, {}, {},
             {
               "MatmulFp32.S",
@@ -152,6 +149,7 @@ int DeConvolutionFP32Coder::DoCode(CoderContext *const context) {
               "IndirectGemmInt16to32_8x4.S",
               "MatmulInt8.S",
               "MatmulFp32Opt12x4.S",
+              "PostFuncBiasReluC8.S",
             });
   } else if (target_ == kARM64) {
     Collect(context, {}, {},
@@ -164,6 +162,7 @@ int DeConvolutionFP32Coder::DoCode(CoderContext *const context) {
               "PreSum4x16Int8Pert.S",
               "IndirectGemmInt16to32_8x4.S",
               "MatmulInt8.S",
+              "PostFuncBiasReluC8.S",
             });
   }
 
@@ -182,7 +181,7 @@ int DeConvolutionFP32Coder::DoCode(CoderContext *const context) {
     input_ptr_ = src_in_ptr_str + "+" + std::to_string(batch_index * input_plane_ * conv_param_->input_channel_);
     output_ptr_ = src_out_ptr_str + "+" + std::to_string(batch_index * output_plane_ * conv_param_->output_channel_);
 
-    if (target_ == kARM32A) {
+    if (target_ == kARM32) {
       code.CodeFunction("RowMajor2Col4Major", input_ptr_, packed_input_, matmul_param_.row_, matmul_param_.deep_);
     } else {
       code.CodeFunction("RowMajor2Col12Major", input_ptr_, packed_input_, matmul_param_.row_, matmul_param_.deep_);

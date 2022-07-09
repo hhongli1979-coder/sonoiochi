@@ -51,7 +51,7 @@ class SigmoidCrossEntropyWithLogitsGradGpuKernelMod : public DeprecatedNativeGpu
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_num;
     }
     logits_size_ = sizeof(T);
     labels_size_ = sizeof(S);
@@ -67,17 +67,9 @@ class SigmoidCrossEntropyWithLogitsGradGpuKernelMod : public DeprecatedNativeGpu
       InitSizeLists();
       return true;
     }
-    for (size_t i = 0; i < logits_shape.size(); i++) {
-      logits_size_ *= logits_shape[i];
-    }
-
-    for (size_t i = 0; i < labels_shape.size(); i++) {
-      labels_size_ *= labels_shape[i];
-    }
-
-    for (size_t i = 0; i < output_shape.size(); i++) {
-      outputs_size_ *= output_shape[i];
-    }
+    logits_size_ *= SizeOf(logits_shape);
+    labels_size_ *= SizeOf(labels_shape);
+    outputs_size_ *= SizeOf(output_shape);
 
     InitSizeLists();
     return true;
@@ -89,6 +81,16 @@ class SigmoidCrossEntropyWithLogitsGradGpuKernelMod : public DeprecatedNativeGpu
     input_size_list_.push_back(labels_size_);
     input_size_list_.push_back(logits_size_);
     output_size_list_.push_back(outputs_size_);
+  }
+
+  void ResetResource() override {
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+    logits_size_ = 0;
+    labels_size_ = 0;
+    outputs_size_ = 0;
+    is_null_input_ = false;
   }
 
  private:

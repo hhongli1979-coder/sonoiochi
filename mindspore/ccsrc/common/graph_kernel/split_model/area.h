@@ -56,7 +56,7 @@ class Area : public std::enable_shared_from_this<Area> {
     NodeHandle(Area *area, const PrimOpPtr &p) : PrimOp("", p->compute_type()), area_(area) {}
     ~NodeHandle() = default;
     using PrimOp::compute_type_;
-    AreaPtr area() { return area_->shared_from_this(); }
+    AreaPtr area() const { return area_->shared_from_this(); }
 
    private:
     Area *const area_;
@@ -83,6 +83,7 @@ class Area : public std::enable_shared_from_this<Area> {
   NodePattern pattern() const { return hd_->compute_type(); }
   const std::vector<PrimOpPtr> &ops() const { return ops_; }
   bool is_output() const { return is_output_; }
+  int64_t compute_size() const;
 
   // check whether the area is alive(true) or is fused(false)
   bool IsAlive() const { return !ops_.empty(); }

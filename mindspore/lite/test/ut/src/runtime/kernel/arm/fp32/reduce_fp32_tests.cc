@@ -19,7 +19,7 @@
 #include "nnacl/fp32/reduce_fp32.h"
 #include "schema/inner/model_generated.h"
 #include "src/tensor.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 #include "mindspore/lite/src/runtime/inner_allocator.h"
 
 using mindspore::lite::Tensor;
@@ -52,7 +52,7 @@ class TestReduceFp32 : public mindspore::CommonTest {
   Tensor out_tensor_;
   std::vector<Tensor *> inputs{&in_tensor_};
   std::vector<Tensor *> outputs{&out_tensor_};
-  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_ReduceFusion};
+  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, NHWC, schema::PrimitiveType_ReduceFusion};
   kernel::KernelCreator creator_ = nullptr;
   lite::InnerContext *ctx_ = nullptr;
   kernel::LiteKernel *kernel_ = nullptr;

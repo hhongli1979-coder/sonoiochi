@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -81,12 +81,12 @@ Transforms AutoAugmentOp::GetTransforms(AutoAugmentPolicy policy) {
 
 Status AutoAugmentOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
-  if (input->Rank() != DEFAULT_IMAGE_RANK) {
+  if (input->Rank() != kDefaultImageRank) {
     RETURN_STATUS_UNEXPECTED("AutoAugment: input tensor is not in shape of <H,W,C>, but got rank: " +
                              std::to_string(input->Rank()));
   }
   int num_channels = input->shape()[2];
-  if (num_channels != DEFAULT_IMAGE_CHANNELS) {
+  if (num_channels != kDefaultImageChannel) {
     RETURN_STATUS_UNEXPECTED("AutoAugment: channel of input image should be 3, but got: " +
                              std::to_string(num_channels));
   }
@@ -139,11 +139,33 @@ void AutoAugmentOp::GetParams(int transform_num, int *transform_id, std::vector<
   (*signs)[1] = sign_dist(rnd_);
 }
 
-std::vector<float> Linspace(float start, float end, int n, float scale = 1.0, float offset = 0) {
+// round half to even
+float Round(float value) {
+  const float kHalf = 0.5;
+  const int32_t kEven = 2;
+  float rnd = round(value);
+  float rnd_l = floor(value);
+  float rnd_h = ceil(value);
+  if (value - rnd_l == kHalf) {
+    if (fmod(rnd, kEven) == 0) {
+      return rnd;
+    } else if (value > 0) {
+      return rnd_l;
+    } else {
+      return rnd_h;
+    }
+  }
+  return rnd;
+}
+
+std::vector<float> Linspace(float start, float end, int n, float scale = 1.0, float offset = 0, bool round = false) {
   std::vector<float> linear(n);
   float step = (n == 1) ? 0 : ((end - start) / (n - 1));
   for (auto i = 0; i < linear.size(); ++i) {
     linear[i] = (start + i * step) * scale + offset;
+    if (round) {
+      linear[i] = Round(linear[i]);
+    }
   }
   return linear;
 }
@@ -151,14 +173,14 @@ std::vector<float> Linspace(float start, float end, int n, float scale = 1.0, fl
 Space AutoAugmentOp::GetSpace(int32_t num_bins, const std::vector<dsize_t> &image_size) {
   Space space = {{"ShearX", {Linspace(0.0, 0.3, num_bins), true}},
                  {"ShearY", {Linspace(0.0, 0.3, num_bins), true}},
-                 {"TranslateX", {Linspace(0.0, 150.0 / 331 * image_size[1], num_bins), true}},
-                 {"TranslateY", {Linspace(0.0, 150.0 / 331 * image_size[0], num_bins), true}},
+                 {"TranslateX", {Linspace(0.0, 150.0f / 331 * image_size[1], num_bins), true}},
+                 {"TranslateY", {Linspace(0.0, 150.0f / 331 * image_size[0], num_bins), true}},
                  {"Rotate", {Linspace(0.0, 30, num_bins), true}},
                  {"Brightness", {Linspace(0.0, 0.9, num_bins), true}},
                  {"Color", {Linspace(0.0, 0.9, num_bins), true}},
                  {"Contrast", {Linspace(0.0, 0.9, num_bins), true}},
                  {"Sharpness", {Linspace(0.0, 0.9, num_bins), true}},
-                 {"Posterize", {Linspace(0.0, num_bins - 1, num_bins, -4 / (num_bins - 1), 8), false}},
+                 {"Posterize", {Linspace(0.0, num_bins - 1.f, num_bins, -4.0f / (num_bins - 1.f), 8, true), false}},
                  {"Solarize", {Linspace(256.0, 0.0, num_bins), false}},
                  {"AutoContrast", {{0}, false}},
                  {"Equalize", {{0}, false}},
@@ -186,10 +208,10 @@ Status AutoAugmentOp::ApplyAugment(const std::shared_ptr<Tensor> &input, std::sh
     RETURN_IF_NOT_OK(affine.Compute(input, output));
   } else if (op_name == "Rotate") {
     const int kRIndex = 0;
-    const int kBIndex = 1;
-    const int kGIndex = 2;
+    const int kGIndex = 1;
+    const int kBIndex = 2;
     RETURN_IF_NOT_OK(Rotate(input, output, {}, magnitude, interpolation_, false, fill_value_[kRIndex],
-                            fill_value_[kBIndex], fill_value_[kGIndex]));
+                            fill_value_[kGIndex], fill_value_[kBIndex]));
   } else if (op_name == "Brightness") {
     RETURN_IF_NOT_OK(AdjustBrightness(input, output, 1 + magnitude));
   } else if (op_name == "Color") {

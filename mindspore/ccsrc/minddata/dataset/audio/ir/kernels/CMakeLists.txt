@@ -25,6 +25,7 @@ add_library(audio-ir-kernels OBJECT
         gain_ir.cc
         griffin_lim_ir.cc
         highpass_biquad_ir.cc
+        inverse_mel_scale_ir.cc
         lfilter_ir.cc
         lowpass_biquad_ir.cc
         magphase_ir.cc
@@ -36,6 +37,7 @@ add_library(audio-ir-kernels OBJECT
         overdrive_ir.cc
         phase_vocoder_ir.cc
         phaser_ir.cc
+        resample_ir.cc
         riaa_biquad_ir.cc
         sliding_window_cmn_ir.cc
         spectral_centroid_ir.cc
@@ -43,6 +45,7 @@ add_library(audio-ir-kernels OBJECT
         time_masking_ir.cc
         time_stretch_ir.cc
         treble_biquad_ir.cc
+        vad_ir.cc
         vol_ir.cc
         )
 

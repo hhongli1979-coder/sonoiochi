@@ -18,7 +18,7 @@
 #include <utility>
 #include <algorithm>
 #include "mindrt/include/mindrt.hpp"
-#include "src/kernel_exec_util.h"
+#include "src/runtime/kernel_exec_util.h"
 #include "src/common/tensor_util.h"
 #include "src/runtime/inner_allocator.h"
 #ifdef ENABLE_FP16
@@ -266,7 +266,8 @@ void LiteSwitchOpActor::AsyncBranchOutput(const size_t &index, OpContext<Tensor>
   }
   for (size_t i = 0; i < branch_output_data_arrows.size(); ++i) {
     auto &data = branch_outputs_data.at(i);
-    Async(branch_output_data_arrows[i]->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data.get(), context);
+    Async(branch_output_data_arrows[i]->to_op_id_, get_actor_mgr(), &mindspore::OpActor<Tensor>::RunOpData, data.get(),
+          context);
   }
 }
 

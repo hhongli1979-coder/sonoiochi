@@ -17,7 +17,7 @@
 #include <memory>
 #include "common/common_test.h"
 #include "nnacl/softmax_parameter.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 
 namespace mindspore {
 class TestSoftmaxFp32 : public mindspore::CommonTest {
@@ -36,7 +36,7 @@ TEST_F(TestSoftmaxFp32, 001) {
   std::vector<lite::Tensor *> outputs = {&out_tensor};
 
   SoftmaxParameter parameter = {{}, -1, {2, 1, 1, 5}, 10, 4};
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Softmax};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, NHWC, schema::PrimitiveType_Softmax};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);

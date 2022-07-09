@@ -39,7 +39,7 @@ void CumSumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   int input_dim_length = SizeToInt(shape_.size());
   if (axis_ >= input_dim_length) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", 'axis' should be less than the length of 'input' dimension, but got 'axis': " << axis_
+                      << ", 'axis' must be less than the length of 'input' dimension, but got 'axis': " << axis_
                       << " and the length of 'input' dimension: " << input_dim_length;
   }
   while (axis_ < 0) {
@@ -51,7 +51,7 @@ template <typename T>
 void CumSumCpuKernelMod::InitWorkspaceSize() {
   input_size_0_ = sizeof(T);
   for (size_t i = 0; i < shape_.size(); i++) {
-    input_size_0_ *= shape_[i];
+    input_size_0_ *= LongToSize(shape_[i]);
   }
   (void)workspace_size_list_.emplace_back(input_size_0_);
 }
@@ -70,7 +70,7 @@ void CumSumCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
     InitWorkspaceSize<uint8_t>();
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", the dtype of input should be in (float16, float32, uint8, int8, int32) on CPU, but got "
+                      << ", the dtype of input must be in (float16, float32, uint8, int8, int32) on CPU, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
 }
@@ -93,7 +93,7 @@ bool CumSumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
     LaunchKernel<uint8_t>(inputs, workspace, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", the dtype of input should be in (float16, float32, uint8, int8, int32) on CPU, but got "
+                      << ", the dtype of input must be in (float16, float32, uint8, int8, int32) on CPU, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
   return true;
@@ -101,13 +101,13 @@ bool CumSumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
 void CumSumCpuKernelMod::Reshape() {
   dims_[0] = 1;
-  dims_[1] = shape_[IntToSize(axis_)];
+  dims_[1] = LongToSize(shape_[IntToSize(axis_)]);
   dims_[2] = 1;
   for (size_t i = 0; i < IntToSize(axis_); i++) {
-    dims_[0] *= shape_[i];
+    dims_[0] *= LongToSize(shape_[i]);
   }
   for (size_t i = IntToSize(axis_) + 1; i < shape_.size(); i++) {
-    dims_[2] *= shape_[i];
+    dims_[2] *= LongToSize(shape_[i]);
   }
   stride_ = dims_[1] * dims_[2];
   stride2_ = dims_[2];

@@ -22,11 +22,13 @@
 #include <algorithm>
 #include "utils/log_adapter.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "include/common/utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore::runtime {
 namespace {
@@ -46,7 +48,7 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
     // node_address can't be null
     MS_EXCEPTION_IF_NULL(node_address);
     if (tensor_address != nullptr) {
-      if (tensor_address->DeviceType() != device_context->GetDeviceAddressType() ||
+      if (tensor_address->GetDeviceType() != device_context->GetDeviceType() ||
           tensor_address->format() != node_address->format()) {
         // Need wait for OpExecutor task finish
         tensor->data_sync();
@@ -71,10 +73,8 @@ void UpdateParameterShapeFromInputTensor(const AnfNodePtr &input_node, const ten
   }
 
   auto shape = input_tensor->shape();
-  std::vector<size_t> update_shape;
-  std::transform(shape.begin(), shape.end(), std::back_inserter(update_shape), IntToSize);
-  MS_LOG(DEBUG) << "Update input node shape to:" << update_shape;
-  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {update_shape},
+  MS_LOG(DEBUG) << "Update input node shape to:" << shape;
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape},
                                               input_node.get());
 }
 
@@ -103,7 +103,6 @@ void UpdateInputNodeDeviceAddress(const std::vector<AnfNodePtr> &input_nodes,
       input_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
       node_address->set_from_persistent_mem(input_tensor->is_parameter());
       node_address->SetNodeIndex(input_node, 0);
-      UpdateRefCount(node_address.get(), true);
     }
 
     // The DeviceType and format of DeviceAddress is always the same after UpdateInputTensor
@@ -140,10 +139,9 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   if ((device_address->GetPtr() == nullptr) &&
-      (!device_context->AllocateMemory(device_address.get(), device_address->GetSize()))) {
+      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
-
   // Copy data from host tensor to device.
   auto tensor_size = LongToSize(tensor->data().nbytes());
   auto tensor_type = tensor->data_type();
@@ -173,7 +171,6 @@ void CopyValueNodeTensorToDevice(const ValueNodePtr &node, const device::DeviceC
       return;
     }
     tensor->set_device_address(node_address);
-    UpdateRefCount(node_address.get(), true);
     CopyTensorDataToDevice(tensor, node, device_context);
   }
 }
@@ -187,7 +184,7 @@ void CopyValueNodeStringToDevice(const ValueNodePtr &node, const device::DeviceC
     return;
   }
 
-  if (!device_context->AllocateMemory(node_address.get(), node_address->GetSize())) {
+  if (!device_context->device_res_manager_->AllocateMemory(node_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
 
@@ -229,6 +226,15 @@ void CopyParameterDataToDevice(const std::vector<AnfNodePtr> &input_nodes,
   for (size_t i = 0; i < input_size; ++i) {
     MS_EXCEPTION_IF_NULL(input_tensors[i]);
     if (input_tensors[i]->NeedSyncHostToDeviceImmediately()) {
+      // First op in dynamic shape scenario(feed mode)
+      if (input_tensors[i]->base_shape_ptr() != nullptr) {
+        auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensors[i]->device_address());
+        MS_EXCEPTION_IF_NULL(device_address);
+        auto tensor_size = LongToSize(input_tensors[i]->data().nbytes());
+        if (tensor_size != device_address->GetSize()) {
+          device_address->SetSize(tensor_size);
+        }
+      }
       CopyTensorDataToDevice(input_tensors[i], input_nodes[i], device_context);
       input_tensors[i]->set_sync_status(kNoNeedSync);
     }
@@ -243,6 +249,10 @@ void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntim
     auto output_address = runtime_info->GetOutputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(output_address);
     auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(node, i);
+    auto host_shape = output_address->host_shape();
+    if (std::any_of(host_shape.begin(), host_shape.end(), [](int64_t s) { return s < 0; })) {
+      output_address->set_host_shape(trans::GetRuntimePaddingShape(node, 0));
+    }
     if (output_addr_size != output_address->GetSize()) {
       output_address->SetSize(output_addr_size);
     }
@@ -258,7 +268,7 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
     auto input_address = runtime_info->GetInputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(input_address);
     if (input_address->GetPtr() == nullptr &&
-        !device_context->AllocateMemory(input_address.get(), input_address->GetSize())) {
+        !device_context->device_res_manager_->AllocateMemory(input_address.get())) {
       return false;
     }
   }
@@ -298,25 +308,8 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
       }
     }
     if (device_address->GetPtr() == nullptr &&
-        !device_context->AllocateMemory(device_address.get(), device_address->GetSize())) {
+        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(ERROR) << "Allocate output memory failed, node:" << node->fullname_with_scope();
-      return false;
-    }
-  }
-  return true;
-}
-
-bool MallocForKernelWorkspace(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
-                              const device::DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(runtime_info);
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto workspace_size = runtime_info->GetWorkspaceSize();
-  for (size_t i = 0; i < workspace_size; ++i) {
-    auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
-    MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->AllocateMemory(device_address.get(), device_address->GetSize())) {
-      MS_LOG(ERROR) << "Allocate workspace memory failed";
       return false;
     }
   }
@@ -336,13 +329,58 @@ kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeI
   return inputs;
 }
 
-kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info) {
+kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
+                                                    const device::DeviceContext *device_context, const CNodePtr &kernel,
+                                                    bool is_dynamic_shape) {
   MS_EXCEPTION_IF_NULL(runtime_info);
   auto workspace_size = runtime_info->GetWorkspaceSize();
-  kernel::AddressPtrList workspaces;
-  for (size_t i = 0; i < workspace_size; ++i) {
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
+
+  std::vector<device::DeviceAddressPtr> add_workspaces;
+  if (is_dynamic_shape) {
+    // Resize of workspaces, because of the dynamic size of workspace.
+    if (workspace_size < workspace_sizes.size()) {
+      for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
+        auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_sizes[i], "",
+                                                                                       kTypeUnknown, ShapeVector());
+        MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
+                      << " addr:" << device_address;
+        AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());  // set to kernel_info
+        MS_EXCEPTION_IF_NULL(device_address);
+        (void)add_workspaces.emplace_back(device_address);
+      }
+    }
+  }
+
+  // Set workspace address new size
+  for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
     auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
+    device_address->SetSize(workspace_sizes[i]);
+  }
+
+  kernel::AddressPtrList workspaces;
+  for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
+    auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->GetPtr() == nullptr &&
+        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+    }
+    (void)workspaces.emplace_back(
+      std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
+    MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->addr << " size:" << workspaces.back()->size;
+  }
+
+  for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
+    auto device_address = add_workspaces[i];
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->GetPtr() == nullptr &&
+        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+    }
     workspaces.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->addr << " size:" << workspaces.back()->size;
@@ -369,6 +407,45 @@ void CopyDataToDevice(const KernelGraphPtr &graph, const std::vector<tensor::Ten
   CopyParameterDataToDevice(graph->input_nodes(), input_tensors, device_context);
 }
 
+// Change input node dynamic shape abstract to actual shape abstract
+void ChangeInputDynamicAbsToActualAbs(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto input_size = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 0; i < input_size; ++i) {
+    auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i);
+    auto real_input = input_node_with_index.first;
+    if (real_input->has_user_data(kActualAbstract)) {
+      const auto &actual_abs = real_input->user_data<abstract::AbstractTensor>(kActualAbstract);
+      real_input->set_abstract(actual_abs);
+    }
+  }
+}
+
+void UpdateDynamicShape(const CNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
+    MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
+  }
+  opt::dynamic_shape::InferOp(kernel);
+  auto args = kernel::GetArgsFromCNode(kernel);
+  if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
+      kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
+    auto update = kernel::AbstractArgsFromCNode(kernel);
+    if (args == nullptr) {
+      args = std::make_shared<kernel::KernelArgs>();
+    }
+    args->op = update.op;
+    update.depend_tensor_map = args->depend_tensor_map;
+    kernel::SetArgsToCNode(kernel, update);
+  }
+  if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
+      static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+    MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+  }
+}
+
 // kernel_mode launch
 void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -389,24 +466,22 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     auto inputs = CreateKernelInputAddress(runtime_info);
 
     if (is_dynamic_shape) {
-      device_context->UpdateDynamicShape(node);
+      ChangeInputDynamicAbsToActualAbs(node);
+      UpdateDynamicShape(node);
     }
 
-    if (!MallocForKernelWorkspace(runtime_info, device_context)) {
-      MS_LOG(EXCEPTION) << "Malloc for kernel workspace failed, Memory isn't enough, node:"
-                        << node->fullname_with_scope();
-    }
-    auto workspaces = CreateKernelWorkspaceAddress(runtime_info);
+    auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
 
     if (!MallocForKernelOutput(runtime_info, node, device_context)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
-    if (!device_context->LaunchKernel(node, inputs, workspaces, outputs, is_dynamic_shape)) {
+    if (!device_context->kernel_executor_->LaunchKernel(node, inputs, workspaces, outputs)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
     }
 
     if (is_dynamic_shape) {
+      kernel::UpdateNodeShape(node);
       UpdateOutputAddrSize(node, runtime_info);
     }
   }

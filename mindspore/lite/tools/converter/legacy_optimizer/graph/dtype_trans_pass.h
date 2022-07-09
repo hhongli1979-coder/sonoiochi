@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_PREDICT_DTYPE_TRANS_PASS_H
-#define MINDSPORE_PREDICT_DTYPE_TRANS_PASS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_DTYPE_TRANS_PASS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_DTYPE_TRANS_PASS_H_
 
 #include <memory>
 #include <utility>
 #include "tools/converter/optimizer.h"
 #include "tools/common/graph_util.h"
-#include "tools/converter/converter_flags.h"
 #include "tools/common/tensor_util.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
@@ -63,9 +63,11 @@ class DTypeTransPass : public GraphPass {
     newCNode->name = inCNode.name;
     newCNode->quantType = inCNode.quantType;
     newCNode->primitive = std::make_unique<schema::PrimitiveT>();
+    MS_CHECK_TRUE_MSG(inCNode.primitive != nullptr, nullptr, "Primitive of inCNode is nullptr.");
     newCNode->primitive->value.type = inCNode.primitive->value.type;
 
     auto oldQuantDTypeCastParam = inCNode.primitive->value.AsQuantDTypeCast();
+    MS_CHECK_TRUE_MSG(oldQuantDTypeCastParam != nullptr, nullptr, "Old quant dataType cast param is nullptr.");
     auto QuantDTypeCastParam = new (std::nothrow) QuantDTypeCastT;
     if (QuantDTypeCastParam == nullptr) {
       MS_LOG(ERROR) << "new QuantDTypeCast failed";
@@ -79,4 +81,4 @@ class DTypeTransPass : public GraphPass {
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_PREDICT_DTYPE_TRANS_PASS_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_LEGACY_OPTIMIZER_GRAPH_DTYPE_TRANS_PASS_H_

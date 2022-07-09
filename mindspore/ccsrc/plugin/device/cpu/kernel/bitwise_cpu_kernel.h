@@ -23,6 +23,8 @@
 #include <iostream>
 #include <string>
 #include <complex>
+#include <map>
+#include <utility>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
@@ -30,23 +32,67 @@
 
 namespace mindspore {
 namespace kernel {
-class BitwiseCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+constexpr size_t kBitwiseInitThreadNum = 50;
+constexpr float kBitwiseInitBlockSize = 100000;
+const size_t kBitwiseBigShapeNum = 5000000;
+class BitwiseCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<BitwiseCpuKernelMod> {
  public:
   BitwiseCpuKernelMod() = default;
   explicit BitwiseCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~BitwiseCpuKernelMod() override = default;
-  void InitKernel(const CNodePtr &kernel_node) override;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
-    return func_obj_->RunFunc(inputs, workspace, outputs);
+    return kernel_func_(this, inputs, workspace, outputs);
   }
 
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+
  protected:
-  std::vector<KernelAttr> GetOpSupport() override;
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
-  std::shared_ptr<CpuKernelFunc> func_obj_;
+  template <typename T>
+  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                    const std::vector<kernel::AddressPtr> &outputs);
+
+  template <typename T>
+  void InitFunc();
+
+  using BitwiseParallelFunc = std::function<void(BitwiseCpuKernelMod *, const CTask &task)>;
+  BitwiseParallelFunc bitwise_parallel_func_;
+
+  using BitwiseLaunchFunc = std::function<bool(BitwiseCpuKernelMod *, const std::vector<kernel::AddressPtr> &inputs,
+                                               const std::vector<kernel::AddressPtr> &outputs)>;
+  BitwiseLaunchFunc bitwise_launch_func_;
+  void BitwiseParallelSearch(const CTask &task);
+  void BitwiseParallelMaxThread(const CTask &task);
+
+  template <typename T, typename BitwiseFunT>
+  bool LaunchBroadcast(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  template <typename T, typename BitwiseFunT>
+  bool LaunchNoBroadcast(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+
   std::string kernel_type_{"Unknown"};
+  std::string kernel_name_;
+  TypeId input_type_1_{kTypeUnknown};
+  TypeId input_type_2_{kTypeUnknown};
+  ShapeVector input_shape_1_;
+  ShapeVector input_shape_2_;
+  ShapeVector output_shape_;
+  size_t output_size_ = 1;
+  const size_t max_dims_{7};
+  bool broadcast_ = false;
+  size_t thread_num_{kBitwiseInitThreadNum};
+  float block_size_{kBitwiseInitBlockSize};
 };
 }  // namespace kernel
 }  // namespace mindspore

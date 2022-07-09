@@ -60,12 +60,11 @@ def set_dump(target, enabled=True):
         >>> # running this example to actually get the dump data.
         >>> # See the document of this API for details.
         >>> import numpy as np
-        >>>
+        >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> import mindspore.context as context
         >>> from mindspore import Tensor, set_dump
         >>>
-        >>> context.set_context(device_target="Ascend", mode=context.GRAPH_MODE)
+        >>> ms.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
         >>>
         >>> class MyNet(nn.Cell):
         ...     def __init__(self):

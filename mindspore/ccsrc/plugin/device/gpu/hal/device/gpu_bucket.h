@@ -25,7 +25,7 @@
 namespace mindspore::device::gpu {
 class GPUBucket : public Bucket {
  public:
-  GPUBucket(uint32_t id, uint32_t bucket_size);
+  GPUBucket(uint32_t id, uint32_t bucket_size, uint32_t device_id);
   ~GPUBucket() override = default;
 
   void Init(const std::vector<void *> &compute_streams, const std::vector<void *> &communication_streams) override;
@@ -35,8 +35,8 @@ class GPUBucket : public Bucket {
   void LaunchAllReduce() override;
   DeviceAddressPtr CreateDeviceAddress(size_t size, TypeId type_id, const std::string &format) const override;
   size_t GetAlignSize(size_t size) const override;
-  void AllocateContinousMemory(const std::vector<DeviceAddressPtr> &to_allocate_address, size_t total_size,
-                               const std::vector<size_t> &size_list) const override;
+  void AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &to_allocate_address, size_t total_size,
+                                const std::vector<size_t> &size_list) const override;
 
   const void *collective_handle_;
 };

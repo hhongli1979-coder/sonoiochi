@@ -43,7 +43,7 @@ using Policy = FFTSNodeInfo;
 struct Tensor {
   size_t id;  // TODO(samuelbt) unique id
   TypeId type_id;
-  std::vector<size_t> shape;
+  std::vector<int64_t> shape;
   // std::vector<string> dimension; //TODO(samuelbt) what is dimension
   DataTypeSize dtype_size;
   int64_t GetMemSize();

@@ -183,11 +183,6 @@ TEST_F(TestOps, MakeListTest) {
   ASSERT_EQ(prim->name(), kPrimMakeList->name());
 }
 
-TEST_F(TestOps, MakeRecordTest) {
-  auto prim = std::make_shared<Primitive>("make_record");
-  ASSERT_EQ(prim->name(), kPrimMakeRecord->name());
-}
-
 TEST_F(TestOps, TupleGetItemTest) {
   auto prim = std::make_shared<Primitive>(kTupleGetItem);
   ASSERT_EQ(prim->name(), kPrimTupleGetItem->name());
@@ -243,11 +238,6 @@ TEST_F(TestOps, ArrayLenTest) {
   ASSERT_EQ(prim->name(), kPrimArrayLen->name());
 }
 
-TEST_F(TestOps, ListMapTest) {
-  auto prim = std::make_shared<Primitive>("list_map");
-  ASSERT_EQ(prim->name(), kPrimListMap->name());
-}
-
 TEST_F(TestOps, ListReduceTest) {
   auto prim = std::make_shared<Primitive>("list_reduce");
   ASSERT_EQ(prim->name(), kPrimListReduce->name());
@@ -290,12 +280,12 @@ TEST_F(TestOps, TransposeTest) {
 }
 
 TEST_F(TestOps, Im2ColTest) {
-  auto prim = std::make_shared<Primitive>("im2col");
+  auto prim = std::make_shared<Primitive>("Im2Col");
   ASSERT_EQ(prim->name(), kPrimIm2Col->name());
 }
 
 TEST_F(TestOps, Col2ImTest) {
-  auto prim = std::make_shared<Primitive>("col2im");
+  auto prim = std::make_shared<Primitive>("Col2Im");
   ASSERT_EQ(prim->name(), kPrimCol2Im->name());
 }
 

@@ -164,8 +164,8 @@ std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(const FuncGraphPtr &root) {
   return todo;
 }
 
-// PushSuccessors push cnode inputs to a vector as successors for topo sort.
-static void PushSuccessors(const CNodePtr &cnode, std::vector<AnfNodePtr> *vecs) {
+// To get CNode inputs to a vector as successors for TopoSort().
+static void FetchCNodeSuccessors(const CNodePtr &cnode, std::vector<AnfNodePtr> *vecs) {
   auto &inputs = cnode->inputs();
   vecs->reserve(vecs->size() + inputs.size());
 
@@ -195,7 +195,19 @@ std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node) {
     return vecs;
   } else if (node->func_graph() != nullptr) {
     if (node->isa<CNode>()) {
-      PushSuccessors(node->cast<CNodePtr>(), &vecs);
+      FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimFFTSOp)) {
+      auto prim = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(prim);
+      auto ffts_graph_value = prim->GetAttr(kAttrFftsGraph);
+      MS_EXCEPTION_IF_NULL(ffts_graph_value);
+      auto ffts_graph = GetValue<FuncGraphPtr>(ffts_graph_value);
+      MS_EXCEPTION_IF_NULL(ffts_graph);
+      auto &ffts_ret = ffts_graph->return_node();
+      if (ffts_ret != nullptr) {
+        vecs.push_back(ffts_ret);
+      }
     }
     if (IsPrimitiveCNode(node, prim::kPrimFFTSOp)) {
       auto prim = GetCNodePrimitive(node);
@@ -230,7 +242,7 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node) {
     return vecs;
   } else {
     if (node->isa<CNode>()) {
-      PushSuccessors(node->cast<CNodePtr>(), &vecs);
+      FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
       if (IsPrimitiveCNode(node, prim::kPrimFFTSOp)) {
         auto prim = GetCNodePrimitive(node);
         MS_EXCEPTION_IF_NULL(prim);
@@ -252,7 +264,7 @@ std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> vecs;
   auto cnode = dyn_cast<CNode>(node);
   if (cnode != nullptr) {
-    PushSuccessors(cnode, &vecs);
+    FetchCNodeSuccessors(cnode, &vecs);
   }
   return vecs;
 }
@@ -276,7 +288,7 @@ std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &
         }
       }
     }
-    PushSuccessors(cnode, &vecs);
+    FetchCNodeSuccessors(cnode, &vecs);
   }
   return vecs;
 }
@@ -300,7 +312,7 @@ std::vector<AnfNodePtr> SuccWithFilter(const GraphFilterFunc &graph_filter, cons
     return vecs;
   } else {
     if (node->isa<CNode>()) {
-      PushSuccessors(node->cast<CNodePtr>(), &vecs);
+      FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
     }
     return vecs;
   }

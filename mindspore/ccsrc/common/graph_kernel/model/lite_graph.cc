@@ -43,13 +43,17 @@ std::string LiteGraph::ToString(bool reset_node_name) const {
   os << name_ << "(";
   for (size_t i = 0; i < inputs_.size(); i++) {
     os << inputs_[i]->debug_name();
-    if (i != inputs_.size() - 1) os << ", ";
+    if (i != inputs_.size() - 1) {
+      os << ", ";
+    }
   }
   os << ") -> ";
   auto &outputs = GetOutputs();
   for (size_t i = 0; i < outputs.size(); i++) {
     os << outputs[i]->debug_name();
-    if (i != outputs.size() - 1) os << ", ";
+    if (i != outputs.size() - 1) {
+      os << ", ";
+    }
   }
   os << " {\n";
   for (const NodePtr &op : ops_) {
@@ -86,7 +90,9 @@ const NodePtrList &LiteGraph::GetOrderedNodes() {
     stack.pop_back();
     res.push_back(cur);
     for (auto &input : cur->inputs()) {
-      if (input->NodeType() != NType::Primitive) continue;
+      if (input->NodeType() != NType::Primitive) {
+        continue;
+      }
       --outdegrees[input];
       if (outdegrees[input] == 0) {
         stack.push_back(input);
@@ -108,27 +114,29 @@ const NodePtrList &LiteGraph::GetOrderedNodes() {
   return ops_;
 }
 
+PrimOpPtr CreateOp(const std::string &op, const std::string &debug_name) {
+  auto node = OpRegistry::Instance().NewOp(op);
+  node->SetDebugName(debug_name);
+  return node;
+}
+
 NodePtr LiteGraph::GraphBuilderBase::Emit(const std::string &op, const NodePtrList &inputs, const DAttrs &attrs) const {
-  PrimOpPtr op_ptr = CreateOp(op);
+  PrimOpPtr op_ptr = CreateOp(op, graph_->NodeName());
   auto baseinfo = op_ptr->Infer(inputs, attrs);
   op_ptr->SetInputs(inputs);
   op_ptr->SetAttrs(attrs);
   op_ptr->SetBaseInfo(baseinfo);
-  return graph_->Add(op_ptr);
+  (void)graph_->ops_.emplace_back(op_ptr);
+  return op_ptr;
 }
 
 NodePtr LiteGraph::GraphBuilderBase::Op(const std::string &op, const NodeBase &baseinfo, const NodePtrList &inputs,
                                         const DAttrs &attrs) const {
-  PrimOpPtr op_ptr = CreateOp(op);
+  PrimOpPtr op_ptr = CreateOp(op, graph_->NodeName());
   op_ptr->SetInputs(inputs);
   op_ptr->SetAttrs(attrs);
-  op_ptr->SetBaseInfo(baseinfo);
-  return graph_->Add(op_ptr);
-}
-
-PrimOpPtr LiteGraph::GraphBuilderBase::CreateOp(const std::string &op) const {
-  auto node = OpRegistry::Instance().NewOp(op);
-  node->SetDebugName(graph_->NodeName());
-  return node;
+  op_ptr->SetBaseInfo({baseinfo});
+  (void)graph_->ops_.emplace_back(op_ptr);
+  return op_ptr;
 }
 }  // namespace mindspore::graphkernel::inner

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #define USE_DEPRECATED_API
+
 #include "tools/converter/quantizer/parameter_tunner.h"
 #include <set>
 #include <functional>
@@ -27,6 +28,7 @@
 #include "tools/converter/export_model.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/parser/parser_utils.h"
+
 namespace mindspore::lite::quant {
 MinMax ParameterOptimizer::GetFineTuneRange(std::vector<float> *candidate_scales) {
   const int top_3 = 3;
@@ -42,12 +44,12 @@ MinMax ParameterOptimizer::GetFineTuneRange(std::vector<float> *candidate_scales
   return min_max;
 }
 
-int ParameterOptimizer::CloneFuncGraph(const FuncGraphPtr &func_graph, converter::Flags *flags,
+int ParameterOptimizer::CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
                                        FuncGraphPtr *func_graph_bak) {
   CHECK_NULL_RETURN(func_graph_bak);
-  CHECK_NULL_RETURN(flags);
+  CHECK_NULL_RETURN(param);
   std::map<FuncGraphPtr, FuncGraphPtr> cloned_func_graph;
-  *func_graph_bak = lite::CloneFuncGraph(func_graph, flags, &cloned_func_graph);
+  *func_graph_bak = lite::CloneFuncGraph(func_graph, param, &cloned_func_graph);
   CHECK_NULL_RETURN(*func_graph_bak);
   static auto root_func_manager = Manage(*func_graph_bak);
   std::set<FuncGraphPtr> all_func_graphs = {};
@@ -58,33 +60,35 @@ int ParameterOptimizer::CloneFuncGraph(const FuncGraphPtr &func_graph, converter
   return RET_OK;
 }
 
-int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph, converter::Flags *flags,
-                                                  session::LiteSession *origin_session, int origin_model_size,
-                                                  const InferenceParam &param, double *init_scale,
-                                                  std::vector<float> *candidate_scales, bool is_run_all) {
-  CHECK_NULL_RETURN(flags);
-  CHECK_NULL_RETURN(origin_session);
+int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph,
+                                                  const std::shared_ptr<ConverterPara> &param,
+                                                  std::shared_ptr<mindspore::Model> origin_model,
+                                                  size_t origin_model_size, const InferenceParam &infer_param,
+                                                  double *init_scale, std::vector<float> *candidate_scales,
+                                                  bool is_run_all) {
+  CHECK_NULL_RETURN(param);
+  CHECK_NULL_RETURN(origin_model);
   CHECK_NULL_RETURN(init_scale);
   CHECK_NULL_RETURN(candidate_scales);
-  auto origin_out_tensor = origin_session->GetOutputs();
+  auto origin_out_tensor = origin_model->GetOutputs();
   const float threshold = 0.995f;
   float best_compress_ratio = 0.0f;
   float best_compress_mean_error = 0.0f;
   float best_compress_cos_sim = 0.0f;
   int best_compress_model_size = 0;
   size_t over_error_count = 0;
-  for (size_t round = 0; round < param.rounds; round++) {
-    auto scale = param.start_scale + round * param.step;
-    flags->commonQuantParam.quant_type = schema::QuantType_QUANT_WEIGHT;
+  for (size_t round = 0; round < infer_param.rounds; round++) {
+    auto scale = infer_param.start_scale + round * infer_param.step;
+    param->commonQuantParam.quant_type = schema::QuantType_QUANT_WEIGHT;
     FuncGraphPtr func_graph_bak;
-    auto ret = CloneFuncGraph(func_graph, flags, &func_graph_bak);
+    auto ret = CloneFuncGraph(func_graph, param, &func_graph_bak);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Clone FuncGraph failed.";
       return ret;
     }
 
     // quant
-    auto quantizer = std::make_unique<quant::WeightQuantizer>(*flags);
+    auto quantizer = std::make_unique<quant::WeightQuantizer>(param);
     CHECK_NULL_RETURN(quantizer);
     auto status = quantizer->DoQuantize(func_graph_bak, scale);
     if (status != RET_OK) {
@@ -93,40 +97,32 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
     }
 
     MS_LOG(INFO) << "create quant session";
-    int weight_quant_size;
-    auto weight_quant_sm = CreateSessionByFuncGraph(func_graph_bak, *flags, param.thread_num, &weight_quant_size);
-    auto weight_quant_session = weight_quant_sm.session;
-    auto weight_quant_model = weight_quant_sm.model;
-    if (weight_quant_session == nullptr || weight_quant_model == nullptr) {
-      MS_LOG(WARNING) << "create session failed!";
+    size_t weight_quant_size = 0;
+    auto weight_quant_model = std::make_shared<mindspore::Model>();
+    CHECK_NULL_RETURN(weight_quant_model);
+    auto build_status = BuildModelByFuncGraph(weight_quant_model, func_graph_bak, param, &weight_quant_size);
+    if (build_status != kSuccess) {
+      MS_LOG(WARNING) << "build model failed!";
       continue;
     }
-    auto weight_quant_inputs = weight_quant_session->GetInputs();
+    auto weight_quant_inputs = weight_quant_model->GetInputs();
     for (auto input : weight_quant_inputs) {
-      auto origin_tensor = origin_session->GetInputsByTensorName(input->tensor_name());
-      auto weight_quant_tensor_data = input->MutableData();
-      if (memcpy_s(weight_quant_tensor_data, input->Size(), origin_tensor->data(), origin_tensor->Size()) != EOK) {
+      auto origin_tensor = origin_model->GetInputByTensorName(input.Name());
+      auto weight_quant_tensor_data = input.MutableData();
+      if (memcpy_s(weight_quant_tensor_data, input.DataSize(), origin_tensor.Data().get(), origin_tensor.DataSize()) !=
+          EOK) {
         MS_LOG(ERROR) << "memcpy data failed.";
-        delete weight_quant_session;
-        delete weight_quant_model;
         return RET_ERROR;
       }
     }
-    weight_quant_session->BindThread(true);
-    ret = weight_quant_session->RunGraph();
-    weight_quant_session->BindThread(false);
-    if (ret != RET_OK) {
+    auto weight_quant_outputs = weight_quant_model->GetOutputs();
+    auto model_status = weight_quant_model->Predict(weight_quant_inputs, &weight_quant_outputs);
+    if (model_status != kSuccess) {
       MS_LOG(ERROR) << "Run origin session failed.";
-      delete weight_quant_session;
-      delete weight_quant_model;
-      return ret;
+      return RET_ERROR;
     }
-    auto weight_quant_tensor = weight_quant_session->GetOutputs();
-    auto cos_sim = CompareDataByCosineDistance<float>(origin_out_tensor, weight_quant_tensor);
-    auto mean_error = CompareData<float>(origin_out_tensor, weight_quant_tensor);
-
-    delete weight_quant_session;
-    delete weight_quant_model;
+    auto cos_sim = CompareDataByCosineDistance<float>(origin_model, weight_quant_model);
+    auto mean_error = CompareData<float>(origin_model, weight_quant_model);
 
     if (!is_run_all) {
       const int tolerate_round = 3;
@@ -161,84 +157,79 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
   return RET_OK;
 }
 
-int ParameterOptimizer::OriginModelInference(const FuncGraphPtr &func_graph, converter::Flags *flags, SessionModel *sm,
-                                             int *origin_model_size) {
-  CHECK_NULL_RETURN(flags);
-  CHECK_NULL_RETURN(sm);
+int ParameterOptimizer::OriginModelInference(const FuncGraphPtr &func_graph,
+                                             const std::shared_ptr<ConverterPara> &param,
+                                             const std::shared_ptr<mindspore::Model> &origin_model,
+                                             size_t *origin_model_size) {
+  CHECK_NULL_RETURN(param);
+  CHECK_NULL_RETURN(origin_model);
   CHECK_NULL_RETURN(origin_model_size);
   FuncGraphPtr func_graph_bak;
-  auto ret = CloneFuncGraph(func_graph, flags, &func_graph_bak);
+  auto ret = CloneFuncGraph(func_graph, param, &func_graph_bak);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Clone FuncGraph failed.";
     return RET_ERROR;
   }
-  flags->commonQuantParam.quant_type = schema::QuantType_QUANT_NONE;
+  param->commonQuantParam.quant_type = schema::QuantType_QUANT_NONE;
   *origin_model_size = 0;
-  *sm = CreateSessionByFuncGraph(func_graph_bak, *flags, flags->commonQuantParam.thread_num, origin_model_size);
-  auto origin_session = sm->session;
-  auto origin_model = sm->model;
-  if (origin_session == nullptr || origin_model == nullptr) {
-    MS_LOG(ERROR) << "create session failed!";
+  auto status = BuildModelByFuncGraph(origin_model, func_graph_bak, param, origin_model_size);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "build model failed!";
     return RET_ERROR;
   }
-  auto origin_inputs = origin_session->GetInputs();
+  auto origin_inputs = origin_model->GetInputs();
   for (auto input : origin_inputs) {
-    if (flags->dataPreProcessParam.calibrate_size > 0) {
-      ret = preprocess::PreProcess(flags->dataPreProcessParam, input->tensor_name(), 0, input);
+    if (param->dataPreProcessParam.calibrate_size > 0) {
+      ret = preprocess::PreProcess(param->dataPreProcessParam, input.Name(), 0, &input);
     } else {
-      ret = GenerateRandomData(input);
+      ret = GenerateRandomData(&input);
     }
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << input->tensor_name() << ":"
+      MS_LOG(ERROR) << input.Name() << ":"
                     << "Generate random data failed.";
       return ret;
     }
   }
-  origin_session->BindThread(true);
-  ret = origin_session->RunGraph();
-  origin_session->BindThread(false);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Run origin session failed.";
-    return ret;
+  auto origin_outputs = origin_model->GetOutputs();
+  auto model_status = origin_model->Predict(origin_inputs, &origin_outputs);
+  if (model_status != kSuccess) {
+    MS_LOG(ERROR) << "Run origin predict failed.";
+    return RET_ERROR;
   }
   return RET_OK;
 }
 
-int ParameterOptimizer::GridSearchForScale(const FuncGraphPtr &func_graph, converter::Flags *flags,
+int ParameterOptimizer::GridSearchForScale(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
                                            double *init_scale) {
-  CHECK_NULL_RETURN(flags);
+  CHECK_NULL_RETURN(param);
   CHECK_NULL_RETURN(init_scale);
 
   double default_init_scale = *init_scale;
 
-  SessionModel sm;
-  int origin_model_size;
-  auto ret = OriginModelInference(func_graph, flags, &sm, &origin_model_size);
+  auto origin_model = std::make_shared<mindspore::Model>();
+  size_t origin_model_size;
+  auto ret = OriginModelInference(func_graph, param, origin_model, &origin_model_size);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Origin Model Inference failed.";
     return ret;
   }
-  auto origin_session = sm.session;
-  auto origin_model = sm.model;
 
   float start_scale = 0.005f;
   const int giant_rounds = 10;
   float step = 0.005f;
   std::vector<float> candidate_scales;
 
-  InferenceParam param{};
-  param.rounds = giant_rounds;
-  param.start_scale = start_scale;
-  param.step = step;
-  param.thread_num = flags->commonQuantParam.thread_num;
+  InferenceParam infer_param{};
+  infer_param.rounds = giant_rounds;
+  infer_param.start_scale = start_scale;
+  infer_param.step = step;
+  infer_param.thread_num = param->commonQuantParam.thread_num;
 
   std::cout << "==========Search with giant step==============\n";
-  ret = WeightQuantModelInference(func_graph, flags, origin_session, origin_model_size, param, init_scale,
+  ret = WeightQuantModelInference(func_graph, param, origin_model, origin_model_size, infer_param, init_scale,
                                   &candidate_scales, false);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Weight quant graph inference failed.";
-    delete origin_session;
-    delete origin_model;
     return ret;
   }
 
@@ -248,28 +239,22 @@ int ParameterOptimizer::GridSearchForScale(const FuncGraphPtr &func_graph, conve
   if (min_max.max - min_max.min <= 0) {
     MS_LOG(WARNING) << "search reach max step, init_scale return default " << *init_scale;
     *init_scale = default_init_scale;
-    delete origin_session;
-    delete origin_model;
     return RET_OK;
   }
   const int baby_step_rounds = 25;
   step = (min_max.max - min_max.min) / baby_step_rounds;
 
-  param.rounds = baby_step_rounds;
-  param.start_scale = start_scale;
-  param.step = step;
-  param.thread_num = flags->commonQuantParam.thread_num;
+  infer_param.rounds = baby_step_rounds;
+  infer_param.start_scale = start_scale;
+  infer_param.step = step;
+  infer_param.thread_num = param->commonQuantParam.thread_num;
   std::cout << "==========Search with baby step==============\n";
-  ret = WeightQuantModelInference(func_graph, flags, origin_session, origin_model_size, param, init_scale,
+  ret = WeightQuantModelInference(func_graph, param, origin_model, origin_model_size, infer_param, init_scale,
                                   &candidate_scales, true);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Weight quant graph inference failed.";
-    delete origin_session;
-    delete origin_model;
     return ret;
   }
-  delete origin_session;
-  delete origin_model;
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

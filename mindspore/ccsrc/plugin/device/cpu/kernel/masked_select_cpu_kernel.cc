@@ -27,12 +27,13 @@ constexpr size_t kMaskedSelectOutputsNum = 1;
 
 void MaskedSelectCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  tensor_size_ = 1;
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   input_shape_a_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   input_shape_b_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   output_shape_ = CPUKernelUtils::GetBroadcastShape(input_shape_a_, input_shape_b_);
   for (const uint64_t &d : output_shape_) {
-    tensor_size_ *= d;
+    tensor_size_ *= static_cast<uint64_t>(d);
   }
   node_wpt_ = kernel_node;
 
@@ -42,7 +43,7 @@ void MaskedSelectCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "MaskedSelect does not support this kernel data type: " << kernel_attr;
   }
   kernel_func_ = func_list_[index].second;
-  is_need_wait_ = true;
+  is_need_retrieve_output_shape_ = true;
 }
 
 template <typename T>
@@ -75,8 +76,8 @@ bool MaskedSelectCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
     if (!node_) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', node_wpt_(kernel_node) is expired. Error no: " << node_;
     }
-    std::vector<size_t> out_shape;
-    (void)out_shape.emplace_back(j);
+    ShapeVector out_shape;
+    (void)out_shape.emplace_back(UlongToLong(j));
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(node_);
     std::vector<TypeId> dtypes(output_num);
     for (size_t i = 0; i < output_num; i++) {

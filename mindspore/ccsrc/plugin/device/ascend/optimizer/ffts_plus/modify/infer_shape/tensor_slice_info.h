@@ -26,7 +26,7 @@ namespace opt {
 class TensorSliceInfo {
  public:
   explicit TensorSliceInfo(size_t tensor_idx) : idx_(tensor_idx) {}
-  TensorSliceInfo(size_t tensor_idx, const std::vector<size_t> shape);
+  TensorSliceInfo(size_t tensor_idx, const std::vector<int64_t> shape);
   ~TensorSliceInfo() = default;
 
   bool UpdateShapeRangeAndOthers(size_t cut_value, size_t axis, bool is_depth, std::vector<DimRange> *range_vec);
@@ -34,10 +34,10 @@ class TensorSliceInfo {
   bool CutShapeAndRangeWithOneNode(size_t cut_value, size_t axis);
 
   size_t GetTensorIdx() { return idx_; }
-  size_t GetCutNum();
-  std::vector<size_t> GetCutList() { return cut_list_; }
-  std::vector<size_t> GetShapeBySliceIdx(size_t slice_idx);
-  std::vector<size_t> GetShapeRangeStartBySliceIdx(size_t slice_idx);
+  int64_t GetCutNum();
+  std::vector<int64_t> GetCutList() { return cut_list_; }
+  std::vector<int64_t> GetShapeBySliceIdx(size_t slice_idx);
+  std::vector<int64_t> GetShapeRangeStartBySliceIdx(size_t slice_idx);
 
  private:
   void CutShapeAndRangeStart(size_t cut_value, size_t axis, const std::vector<DimRange> &range_vec);
@@ -47,11 +47,11 @@ class TensorSliceInfo {
   // if is depth
   bool is_depth_ = true;
   // cut length for each dim
-  std::vector<size_t> cut_list_;
+  std::vector<int64_t> cut_list_;
   // shapes after node sliced, size of total node slice num
-  std::vector<std::vector<size_t>> shapes_;
+  std::vector<std::vector<int64_t>> shapes_;
   // start index for sliced shapes in orig shape, size of total node slice num
-  std::vector<std::vector<size_t>> shape_range_start_;
+  std::vector<std::vector<int64_t>> shape_range_start_;
 };
 
 using TensorSliceInfoPtr = std::shared_ptr<TensorSliceInfo>;

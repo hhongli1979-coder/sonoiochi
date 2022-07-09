@@ -13,38 +13,52 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "plugin/device/cpu/kernel/lerp_cpu_kernel.h"
 #include <vector>
 #include <algorithm>
 #include <utility>
 #include <memory>
+#include <map>
+
 namespace mindspore {
 namespace kernel {
-void LerpCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << kernel_name_ << " does not support this kernel data type: " << kernel_attr;
+bool LerpCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                            const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  if (inputs.empty() || outputs.empty()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
+    return false;
   }
-  kernel_func_ = func_list_[index].second;
-  start_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kIndex0);
-  end_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kIndex1);
-  weight_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kIndex2);
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, kIndex0);
-  for (const auto &out_shape : output_shape_) {
-    output_size_ *= out_shape;
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
+    return false;
   }
+  return true;
+}
+
+int LerpCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                             const std::vector<KernelTensorPtr> &outputs,
+                             const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  start_shape_ = inputs.at(kIndex0)->GetShapeVector();
+  end_shape_ = inputs.at(kIndex1)->GetShapeVector();
+  weight_shape_ = inputs.at(kIndex2)->GetShapeVector();
+  output_shape_ = outputs.at(kIndex0)->GetShapeVector();
+  output_size_ = std::accumulate(output_shape_.begin(), output_shape_.end(), decltype(output_shape_)::value_type(1),
+                                 std::multiplies{});
+  return KRET_OK;
 }
 
 template <typename T>
-bool LerpCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+bool LerpCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                     const std::vector<kernel::AddressPtr> &outputs) {
+  auto input_start = GetDeviceAddress<T>(inputs, kIndex0);
+  auto input_end = GetDeviceAddress<T>(inputs, kIndex1);
+  auto input_weight = GetDeviceAddress<T>(inputs, kIndex2);
+  auto output = GetDeviceAddress<T>(outputs, kIndex0);
   if (start_shape_ == end_shape_ && start_shape_ == weight_shape_) {
-    auto *input_start = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
-    auto *input_end = reinterpret_cast<T *>(inputs.at(kIndex1)->addr);
-    auto *input_weight = reinterpret_cast<T *>(inputs.at(kIndex2)->addr);
-    T *output = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
     auto task = [&input_start, &input_end, &input_weight, &output](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         T start_value = input_start[i];
@@ -53,13 +67,9 @@ bool LerpCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
         output[i] = static_cast<T>(start_value + (end_value - start_value) * weight_value);
       }
     };
-    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_, pool_);
   } else {
     MultipleBroadcastIterator multi_broadcast_iterator({start_shape_, end_shape_, weight_shape_}, output_shape_);
-    auto *input_start = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
-    auto *input_end = reinterpret_cast<T *>(inputs.at(kIndex1)->addr);
-    auto *input_weight = reinterpret_cast<T *>(inputs.at(kIndex2)->addr);
-    T *output = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
     auto task = [&input_start, &input_end, &input_weight, &output, &multi_broadcast_iterator](size_t start,
                                                                                               size_t end) {
       auto iter = multi_broadcast_iterator;
@@ -72,32 +82,23 @@ bool LerpCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
         iter.GenNextPos();
       }
     };
-    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_, pool_);
   }
   return true;
 }
 
-std::vector<std::pair<KernelAttr, LerpCpuKernelMod::LerpFunc>> LerpCpuKernelMod::func_list_ = {
-  {KernelAttr()
-     .AddAllSameAttr(true)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddOutputAttr(kNumberTypeFloat16),
-   &LerpCpuKernelMod::LaunchKernel<float16>},
-  {KernelAttr()
-     .AddAllSameAttr(true)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &LerpCpuKernelMod::LaunchKernel<float>}};
-
-std::vector<KernelAttr> LerpCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, LerpFunc> &pair) { return pair.first; });
-  return support_list;
+const std::vector<std::pair<KernelAttr, LerpCpuKernelMod::KernelRunFunc>> &LerpCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, LerpCpuKernelMod::KernelRunFunc>> func_list = {
+    // Lerp support fp16 && fp32, but precision is too low in fp16.
+    // So we register fp32 and make use of ms framework to cast fp16 to fp32.
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32),
+     &LerpCpuKernelMod::LaunchKernel<float>},
+  };
+  return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Lerp, LerpCpuKernelMod);
 }  // namespace kernel

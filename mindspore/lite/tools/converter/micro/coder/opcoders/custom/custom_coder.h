@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_CUSTOM_CODER_H
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_CUSTOM_CODER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_CUSTOM_CUSTOM_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_CUSTOM_CUSTOM_CODER_H_
 
 #include <vector>
 #include <string>
@@ -25,7 +25,7 @@ namespace mindspore::lite::micro {
 class CustomCoder final : public OperatorCoder {
  public:
   CustomCoder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-              const Model::Node *node, size_t node_index, Target target)
+              const LiteGraph::Node *node, size_t node_index, Target target)
       : OperatorCoder(in_tensors, out_tensors, node, node_index, target) {}
 
   ~CustomCoder() override = default;
@@ -46,4 +46,4 @@ class CustomCoder final : public OperatorCoder {
   static std::map<Tensor *, void *> const_tensor_map_;
 };
 }  // namespace mindspore::lite::micro
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_CUSTOM_CODER_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_CUSTOM_CUSTOM_CODER_H_

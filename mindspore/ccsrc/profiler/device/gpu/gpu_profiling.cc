@@ -491,6 +491,7 @@ void GPUProfiler::StopCUPTI() {
       CHECK_CUPTI_RET_WITH_ERROR(CuptiActivityDisable(*it), "CuptiActivityDisable");
     }
     subscriber_ = nullptr;
+    CHECK_CUPTI_RET_WITH_ERROR(CuptiFinalize(), "CuptiFinalize");
   }
 }
 
@@ -517,8 +518,30 @@ void GPUProfiler::SaveProfileData() {
     dataSaver.ParseOpInfo(op_info_map_);
     dataSaver.ParseEvent(events_);
     dataSaver.WriteFile(profile_data_path_, base_time_);
+    if (!all_kernel_info_.empty()) {
+      dataSaver.WriteFrameWork(profile_data_path_, all_kernel_info_);
+    }
     SaveExtraProfileData();
   }
+}
+
+void GPUProfiler::RecordFrameWorkInfo(const CNodePtr &kernel) {
+  auto op_name = kernel->fullname_with_scope();
+  auto begin_iter = op_name.rfind('/') + 1;
+  auto end_iter = op_name.rfind('-');
+  if (begin_iter != std::string::npos && end_iter != std::string::npos && begin_iter < end_iter) {
+    cur_kernel_info_.op_type = op_name.substr(begin_iter, end_iter - begin_iter);
+    cur_kernel_info_.op_name = op_name.substr(begin_iter, op_name.length() - begin_iter);
+  }
+  for (uint32_t i = 0; i < (uint32_t)kernel->inputs().size(); i++) {
+    if (kernel->input(i)->Shape() != nullptr) {
+      cur_kernel_input_info_.input_id = i;
+      cur_kernel_input_info_.shape = kernel->input(i)->Shape()->DumpText();
+      cur_kernel_info_.cur_kernel_all_inputs_info.push_back(cur_kernel_input_info_);
+    }
+  }
+  all_kernel_info_.push_back(cur_kernel_info_);
+  cur_kernel_info_.cur_kernel_all_inputs_info.clear();
 }
 
 void GPUProfiler::ClearInst() {
@@ -526,8 +549,16 @@ void GPUProfiler::ClearInst() {
   op_name_map_.clear();
   events_.clear();
   activities_enable_.clear();
+  all_step_start_end_info_.clear();
+  step_start_end_info_vector_.clear();
+  all_kernel_info_.clear();
+  is_init_ = false;
+  is_dynamic_shape_net_ = false;
   enable_flag_ = false;
   sync_enable_flag_ = true;
+  init_flag_ = false;
+  enable_flag_ = false;
+  has_find = false;
   cupti_callback_events_count_ = 0l;
   cupti_callback_events_drop_count_ = 0l;
   cupti_activity_events_count_ = 0l;
@@ -768,7 +799,8 @@ REGISTER_PYBIND_DEFINE(GPUProfiler_, ([](const py::module *m) {
                            .def("step_profiling_enable", &GPUProfiler::StepProfilingEnable, py::arg("enable_flag"),
                                 "enable or disable step profiling")
                            .def("sync_enable", &GPUProfiler::SyncEnable, py::arg("enable_flag"),
-                                "enable or disable synchronization profiling");
+                                "enable or disable synchronization profiling")
+                           .def("dynamic_status", &GPUProfiler::GetNetDynamicShapeStatus, "dynamic_status");
                        }));
 }  // namespace gpu
 }  // namespace profiler

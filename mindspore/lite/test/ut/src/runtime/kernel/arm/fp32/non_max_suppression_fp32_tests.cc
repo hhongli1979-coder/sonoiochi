@@ -17,8 +17,8 @@
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/cpu/fp32/l2_norm_fp32.h"
 #include "mindspore/lite/src/runtime/kernel/cpu/fp32/non_max_suppression_fp32.h"
-#include "src/kernel_registry.h"
-#include "src/kernel_exec.h"
+#include "src/runtime/kernel_registry.h"
+#include "src/runtime/kernel_exec.h"
 
 namespace mindspore {
 class TestNMSFp32 : public mindspore::CommonTest {
@@ -43,7 +43,8 @@ class TestNMSFp32 : public mindspore::CommonTest {
                                       &iou_threshold_tensor_, &score_threshold_tensor_};
   std::vector<lite::Tensor *> outputs_{&out_tensor_};
   NMSParameter param_;
-  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_NonMaxSuppression};
+  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, NHWC,
+                             schema::PrimitiveType_NonMaxSuppression};
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelCreator creator_ = nullptr;
   kernel::LiteKernel *kernel_ = nullptr;

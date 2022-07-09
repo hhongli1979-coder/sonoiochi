@@ -65,12 +65,13 @@ std::vector<ShapeSliceInfo> InferNodeShape::InferNodeOutputShapeStub(const CNode
   return std::vector<ShapeSliceInfo>{output_shape_slice};
 }
 
-void InferNodeShape::GetShapeSlice(const std::vector<size_t> &shape, size_t axis, size_t cut_value,
+void InferNodeShape::GetShapeSlice(const std::vector<int64_t> &shape, size_t axis, size_t cut_value,
                                    ShapeSliceInfo *shape_slice) {
   if (axis >= shape.size()) {
     MS_LOG(EXCEPTION) << "Index out of range, shape is " << shape.size() << "-D, but got index " << axis;
   }
-  if (cut_value == 0 || shape[axis] < cut_value) {
+  // TODO(lqk), dynamic shape.
+  if (cut_value == 0 || shape[axis] < SizeToLong(cut_value)) {
     MS_LOG(EXCEPTION) << "Cut length error, shape dim is " << shape[axis] << ", but got cut length " << cut_value;
   }
   shape_slice->tensor_idx = 0;
@@ -174,7 +175,7 @@ bool InferNodeShape::GetReduceInputTensorShape(const CutPlan &cut_plan, size_t c
 
 bool InferNodeShape::GetNodeOutputCutSlices(
   const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx,
-  std::map<size_t, std::vector<std::vector<std::vector<size_t>>>> *node_output_slices) {
+  std::map<size_t, std::vector<std::vector<std::vector<int64_t>>>> *node_output_slices) {
   MS_EXCEPTION_IF_NULL(node_output_slices);
   // Transform output_shape_slices(tensor_idx, axis, cut_idx, range) to node_output_slices(tensor_idx, cut_idx, axis,
   // range)
@@ -188,7 +189,7 @@ bool InferNodeShape::GetNodeOutputCutSlices(
     }
     size_t tensor_idx = output_shape_slices[cut_output_idx].tensor_idx;
     const auto &output_shape = AnfAlgo::GetOutputDeviceShape(node_, tensor_idx);
-    std::vector<std::vector<size_t>> slice_shape_range;
+    std::vector<std::vector<int64_t>> slice_shape_range;
     for (auto [axis, range_vec] : output_shape_range) {
       // TODO(ycj): Currently only support one axis cut(output_shape_range.size = 1), if there is multi axis cut in one
       // cut plan, need op to support first, and then modify ConvertShapeRange2SliceShapeRange
@@ -211,7 +212,7 @@ bool InferNodeShape::GetNodeOutputCutSlices(
       InferShapeUtils::ConvertShapeRange2SliceShapeRange(range_vec[cut_idx], output_shape, axis, &slice_shape_range);
     }
     if (node_output_slices->find(tensor_idx) == node_output_slices->end()) {
-      std::vector<std::vector<std::vector<size_t>>> curr_slice_vec{slice_shape_range};
+      std::vector<std::vector<std::vector<int64_t>>> curr_slice_vec{slice_shape_range};
       (*node_output_slices)[tensor_idx] = curr_slice_vec;
     } else {
       (*node_output_slices)[tensor_idx].push_back(slice_shape_range);
@@ -221,8 +222,7 @@ bool InferNodeShape::GetNodeOutputCutSlices(
 }
 
 bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut,
-                                       size_t cut_idx,
-                                       std::map<size_t, std::vector<std::vector<size_t>>> *output_cut_slice) {
+                                       size_t cut_idx, SliceTensorMap *output_cut_slice) {
   MS_EXCEPTION_IF_NULL(output_cut_slice);
   // Collect cut slice from output_shape_slices(tensor_idx, axis, cut_idx, range) to output_cut_slice(tensor_idx, axis,
   // range)
@@ -235,7 +235,7 @@ bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output
     }
     size_t tensor_idx = output_shape_slices[cut_output_idx].tensor_idx;
     const auto &output_shape = AnfAlgo::GetOutputDeviceShape(node_, tensor_idx);
-    std::vector<std::vector<size_t>> slice_shape_range;
+    std::vector<std::vector<int64_t>> slice_shape_range;
     for (auto [axis, range_vec] : output_shape_range) {
       // TODO(ycj): Currently only support one axis cut(output_shape_range.size = 1), if there is multi axis cut in one
       // cut plan, need op to support first, and then modify ConvertShapeRange2SliceShapeRange
@@ -320,7 +320,7 @@ bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_
   // TODO(ycj): Axis slice method
   bool axis_type_ret = GetUsedAxisTypeInfoStub();
   // tensor_idx : cut_idx, axis, range
-  std::map<size_t, std::vector<std::vector<std::vector<size_t>>>> node_output_slices;
+  std::map<size_t, std::vector<std::vector<std::vector<int64_t>>>> node_output_slices;
   for (size_t cut_idx = 0; cut_idx < cut; ++cut_idx) {
     if (!GetNodeOutputCutSlices(output_shape_slices, cut, cut_idx, &node_output_slices)) {
       MS_LOG(WARNING) << "Get node output cut slice failed.";

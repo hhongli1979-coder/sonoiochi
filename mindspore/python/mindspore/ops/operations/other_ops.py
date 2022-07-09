@@ -77,6 +77,35 @@ class Load(PrimitiveWithCheck):
             validator.check_tensors_dtypes_same_and_valid({"variable": variable}, mstype.number_type, self.name)
 
 
+class _DynamicLossScale(PrimitiveWithInfer):
+    """
+    Dynamic multi layer loss scale operator.
+
+    Inputs:
+        - **input_x** (Tensor) - Output of last operator.
+        - **loss_scale** (Tensor) - Dynamic loss scale.
+
+    Outputs:
+        Tensor - The same as `input_x`.
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T),
+        sig.make_sig('loss_scale', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, layer=-1):
+        """Initialize DynamicLossScale."""
+        validator.check_value_type('layer', layer, (int,), self.name)
+        self.init_prim_io_names(inputs=['input_x', 'loss_scale'], outputs=['output'])
+
+    def infer_shape(self, input_x, loss_scale):
+        return input_x
+
+    def infer_dtype(self, input_x, loss_scale):
+        return input_x
+
+
 class BoundingBoxEncode(PrimitiveWithInfer):
     """
     Encodes bounding boxes locations.
@@ -139,6 +168,68 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         return anchor_box
 
 
+class BartlettWindow(Primitive):
+    r"""
+    Bartlett window function.
+
+    The input "window_length" is a tensor that datatype must be a integer, which controlling the returned window size.
+    In particular, If "window_length" = 1, the returned window contains a single value 1.
+
+    Attr "periodic" determines whether the returned window trims off the last duplicate value from the symmetric window
+    and is ready to be used as a periodic window with functions. Therefore, if attr "periodic" is true, the "N" in
+    formula is in fact "window_length" + 1.
+
+    .. math::
+
+        w[n] = 1 - \left| \frac{2n}{N-1} - 1 \right| = \begin{cases}
+        \frac{2n}{N - 1} & \text{if } 0 \leq n \leq \frac{N - 1}{2} \\
+        2 - \frac{2n}{N - 1} & \text{if } \frac{N - 1}{2} < n < N \\
+        \end{cases},
+
+        \text{where : N is the full window size.}
+
+    Args:
+        periodic(bool): If True, returns a window to be used as periodic function. If False, return a symmetric window.
+                        Default: True.
+        dtype(mindspore.dtype): The desired datatype of returned tensor. Only float16, float32 and float64 is allowed.
+                                Default: mstype.float32.
+
+    Inputs:
+        - **window_length** (Tensor) - The size of returned window, with data type int32, int64.
+          The input data should be an integer with a value of [0, 1000000].
+
+    Outputs:
+        A 1-D tensor of size "window_length" containing the window. Its datatype is set by the attr 'dtype'.
+
+    Raises:
+        TypeError: If "window_length" is not a Tensor.
+        TypeError: If the type of "window_length" is not one of: int32, int64.
+        TypeError: If "periodic" is not a bool.
+        TypeError: If "dtype" is not one of: float16, float32, float64.
+        ValueError: If the value range of "window_length" is not [0,1000000].
+        ValueError: If the dimension of "window_length" is not 0.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> window_length = Tensor(5, mstype.int32)
+        >>> bartlett_window = ops.BartlettWindow(periodic=True, dtype=mstype.float32)
+        >>> output = bartlett_window(window_length)
+        >>> print(output)
+        [0.  0.4 0.8 0.8 0.4]
+    """
+
+    @prim_attr_register
+    def __init__(self, periodic=True, dtype=mstype.float32):
+        """Initialize BartlettWindow"""
+        self.add_prim_attr("max_length", 1000000)
+        validator.check_value_type("periodic", periodic, [bool], self.name)
+        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
 class BoundingBoxDecode(Primitive):
     """
     Decodes bounding boxes locations.
@@ -194,6 +285,124 @@ class BoundingBoxDecode(Primitive):
         if max_shape is not None:
             validator.check_value_type('max_shape', max_shape, [tuple], self.name)
             validator.check_equal_int(len(max_shape), 2, "max_shape len", self.name)
+
+
+class SampleDistortedBoundingBoxV2(Primitive):
+    r"""
+    Generate a single randomly distorted bounding box for an image.
+
+    Bounding box annotations are often supplied in addition to ground-truth labels in image recognition or object
+    localization tasks. A common technique for training such a system is to randomly distort an image while preserving
+    its content, i.e. data augmentation. This Op outputs a randomly distorted localization of an object, i.e. bounding
+    box, given an `image_size`, `bounding_boxes` and a series of constraints. The output is returned as 3 tensors:
+    `begin`, `size` and `bboxes`. The first 2 tensors can be fed directly into mindspore.ops.Slice to crop the image.
+    The latter is the generated distorted bounding box.
+
+    Args:
+    seed (int): If either seed or seed2 are set to non-zero, the random number generator is seeded by the given seed.
+                Otherwise, it is seeded by a random seed. Default: 0.
+    seed2 (int): A second seed to avoid seed collision. Default: 0.
+    aspect_ratio_range (Union[list(float), tuple(float)]): The cropped area of the image must have an aspect ratio =
+                                                           width / height within this range. The value of this
+                                                           attribute should be positive. Default: (0.75, 1.33).
+    area_range (Union[list(float), tuple(float)]): The cropped area of the image must contain a fraction of the
+                                                   supplied image within this range. The value of this attribute should
+                                                   be in range (0.0, 1.0]. Default: (0.05, 1.0).
+    max_attempts (int): Number of attempts at generating a cropped region of the image of the specified constraints.
+                        After max_attempts failures, return the entire image. The value of this attribute should be
+                        positive. Default: 100.
+    use_image_if_no_bounding_boxes (bool): Controls behavior if no bounding boxes supplied. If no bounding boxes
+                                           supplied (`bounding_boxes` in shape [0, N, 4] or [batch, 0, 4]), and this
+                                           attribute is set True, then assume an implicit bounding box covering the
+                                           whole input, else if this attribute is set False, then raise an error.
+                                           Default: False.
+
+    Inputs:
+        - **image_size** (Tensor) - 1-D, containing [height, width, channels]. The value of this input tensor should be
+                                    positive.
+        - **bounding_boxes** (Tensor) - 3-D with shape [batch, N, 4] describing the N bounding boxes associated with
+                                        the image. The value of this input tensor should be in range [0.0, 1.0]. The
+                                        data type is float32.
+        - **min_object_covered** (Tensor) - The cropped area of the image must contain at least this fraction of any
+                                            bounding box supplied. The value of this parameter should be in range
+                                            [0.0, 1.0]. In the case of 0, the cropped area does not need to overlap any
+                                            of the bounding boxes supplied. The data type is float32.
+
+    Outputs:
+        - **begin** (Tensor) - A 1-D Tensor, containing [offset_height, offset_width, 0]. The data type is same as
+                               `image_size`.
+        - **size** (Tensor) - A 1-D Tensor, containing [target_height, target_width, -1]. The data type is same as
+                              `image_size`. When the data type of `image_size` is uint8, the last value of `size`,
+                              which is originally -1, will be forced to 255.
+        - **bboxes** (Tensor) - A 3-D Tensor with shape [1, 1, 4], containing the distorted bounding box. The data type
+                                is float32.
+
+    Raises:
+        TypeError: If `image_size` is not a Tensor.
+        TypeError: If `bounding_boxes` is not a Tensor.
+        TypeError: If `min_object_covered` is not a Tensor.
+        TypeError: If `seed` is not an int.
+        TypeError: If `seed2` is not an int.
+        TypeError: If `aspect_ratio_range` is not a list or a tuple with type float.
+        TypeError: If `area_range` is not a list or a tuple with type float.
+        TypeError: If `max_attempts` is not an int.
+        TypeError: If `use_image_if_no_bounding_boxes` is not a bool.
+        ValueError: If the dimension of `image_size` is not 1.
+        ValueError: If the elements of `image_size` is not 3.
+        ValueError: If the dimension of `bounding_boxes` is not 3.
+        ValueError: If the elements of each bounding box in `bounding_boxes` is not 4.
+        ValueError: If the dimension of `min_object_covered` is not 1.
+        ValueError: If the elements of `min_object_covered` is not 1.
+        ValueError: If the elements of `aspect_ratio_range` list or tuple is not 2.
+        ValueError: If the values of `aspect_ratio_range` is not positive.
+        ValueError: If the second value of `aspect_ratio_range` is less than or equal to the first one.
+        ValueError: If the elements of `area_range` list or tuple is not 2.
+        ValueError: If the values of `area_range` is out of range (0.0, 1.0].
+        ValueError: If the second value of `area_range` is less than or equal to the first one.
+        ValueError: If the value of `max_attempts` is not positive.
+        ValueError: If `use_image_if_no_bounding_boxes` is False and no bounding boxes supplied.
+        RuntimeError: If the values of `image_size` is not positive.
+        RuntimeError: If the values of `bounding_boxes` is out of range [0.0, 1.0].
+        RuntimeError: If the `bounding_boxes` cannot make up a bounding boxes.
+        RuntimeError: If the value of `min_object_covered` is out of range [0.0, 1.0].
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> image_size = Tensor([640, 480, 3], mindspore.int32)
+        >>> bounding_boxes = Tensor([[[0.38, 0.17, 0.95, 0.40]]], mindspore.float32)
+        >>> min_object_covered = Tensor([0.8], mindspore.float32)
+        >>> sample_distorted_bounding_box_v2 = \
+        ...   ops.SampleDistortedBoundingBoxV2(seed=1, seed2=1, aspect_ratio_range=(0.9, 1.1),
+        ...                                    area_range=(0.1,1.0), max_attempts=100,
+        ...                                    use_image_if_no_bounding_boxes=False)
+        >>> output = sample_distorted_bounding_box_v2(image_size, bounding_boxes, min_object_covered)
+        >>> begin, size, bboxes = output[0], output[1], output[2]
+        >>> print(begin)
+        [133   1   0]
+        >>> print(size)
+        [502 457  -1]
+        >>> print(bboxes)
+        [[[0.2078125  0.00208333 0.9921875  0.95416665]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0, \
+                  aspect_ratio_range=(0.75, 1.33), \
+                  area_range=(0.05, 1.0), \
+                  max_attempts=100, \
+                  use_image_if_no_bounding_boxes=False):
+        validator.check_is_int(seed, "seed", self.name)
+        validator.check_is_int(seed2, "seed2", self.name)
+        validator.check_value_type("aspect_ratio_range", aspect_ratio_range, [list, tuple], self.name)
+        validator.check_value_type("area_range", area_range, [list, tuple], self.name)
+        validator.check_positive_int(max_attempts, "max_attempts", self.name)
+        validator.check_bool(use_image_if_no_bounding_boxes, "use_image_if_no_bounding_boxes", self.name)
+        for i, value in enumerate(aspect_ratio_range):
+            validator.check_value_type("aspect_ratio_range[%d]" % i, value, [float], self.name)
+        for i, value in enumerate(area_range):
+            validator.check_value_type("area_range[%d]" % i, value, [float], self.name)
 
 
 class CheckValid(PrimitiveWithInfer):
@@ -494,7 +703,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xshapes, (tuple,), tips)
         validator.check_value_type('params', yshapes, (tuple,), tips)
         if not len(xshapes) == len(yshapes):
-            raise ValueError(f"For {tips} the number of return values(gradients) should be equal to "
+            raise ValueError(f"For {tips} the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(yshapes)} but got {len(xshapes)}.")
         checking_range = len(yshapes)
@@ -514,7 +723,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xdtypes, (tuple,), tips)
         validator.check_value_type('params', ydtypes, (tuple,), tips)
         if not len(xdtypes) == len(ydtypes):
-            raise ValueError(f"For {tips}, the number of return values(gradients) should be equal to "
+            raise ValueError(f"For {tips}, the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(ydtypes)} but got {len(xdtypes)}.")
         checking_range = len(ydtypes)
@@ -593,7 +802,7 @@ class ConfusionMatrix(PrimitiveWithInfer):
         return labels
 
 
-class PopulationCount(PrimitiveWithInfer):
+class PopulationCount(Primitive):
     r"""
     Computes element-wise population count(a.k.a bitsum, bitcount).
     For each entry in `input` , calculates the number of 1 bits in the binary representation of that entry.
@@ -608,7 +817,7 @@ class PopulationCount(PrimitiveWithInfer):
         TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> population_count = ops.PopulationCount()
@@ -616,18 +825,15 @@ class PopulationCount(PrimitiveWithInfer):
         >>> output = population_count(x_input)
         >>> print(output)
         [0 1 2]
+
+    def __call__(self, x_dtype):
+        return mstype.tensor_type(mstype.uint8)
     """
 
     @prim_attr_register
     def __init__(self):
-        pass
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.int16, mstype.uint16,), self.name)
-        return mstype.tensor_type(mstype.uint8)
+        """Initialize PopulationCount"""
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
 class Push(PrimitiveWithInfer):
@@ -962,3 +1168,63 @@ class PyFunc(PrimitiveWithInfer):
         logger.warning("The function output are empty tuple. Add a placeholder instead. "
                        "Do not use it as it could be any uninitialized data.")
         return (mstype.int32,)
+
+
+class BlackmanWindow(Primitive):
+    r"""
+    Blackman window function.
+
+    The input "window_length" is a tensor that datatype must be a integer, which
+    controlling the returned window size. In particular, If "window_length" =1,
+    the returned window contains a single value 1.
+    Attr "periodic" determines whether the returned window trims off the last duplicate value
+    from the symmetric window and is ready to be used as a periodic window with functions.
+    Therefore, if attr "periodic" is true, the "N" in formula is in fact "window_length" + 1.
+
+    .. math::
+
+        w[n] = 0.42 - 0.5 cos(\frac{2\pi n}{N - 1}) + 0.08 cos(\frac{4\pi n}{N - 1})
+
+        \text{where : N is the full window size.}
+
+    Args:
+        periodic (bool): If True, returns a window to be used as periodic function.
+            If False, return a symmetric window. Default: True.
+        dtype (mindspore.dtype): the desired data type of returned tensor. Only float16, float32 and float64 is allowed.
+            Default: mindspore.float32.
+
+    Inputs:
+        - **window_length** (Tensor) - the size of returned window, with data type int32, int64.
+          The input data should be an integer with a value of [0, 1000000].
+
+    Outputs:
+        A 1-D tensor of size "window_length" containing the window. Its datatype is set by the attr 'dtype'
+    Raises:
+        TypeError: If "window_length" is not a Tensor.
+        TypeError: If "periodic" is not a bool.
+        TypeError: If "dtype" is not one of: float16, float32, float64.
+        TypeError: If the type of "window_length" is not one of: int32, int64.
+        ValueError: If the value range of "window_length" is not [0,1000000].
+        ValueError: If the dimension of "window_length" is not 0.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> window_length = Tensor(10, mindspore.int32)
+        >>> blackman_window = ops.BlackmanWindow(periodic = True, dtype = mindspore.float32)
+        >>> output = blackman_window(window_length)
+        >>> print(output)
+        [-2.9802322e-08  4.0212840e-02  2.0077014e-01  5.0978714e-01
+          8.4922993e-01  1.0000000e+00  8.4922981e-01  5.0978690e-01
+          2.0077008e-01  4.0212870e-02]
+    """
+
+    @prim_attr_register
+    def __init__(self, periodic=True, dtype=mstype.float32):
+        """Initialize BlackmanWindow"""
+        self.add_prim_attr("max_length", 1000000)
+        validator.check_value_type("periodic", periodic, [bool], self.name)
+        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)

@@ -43,7 +43,7 @@ void MinimumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   size_t max_input_shape_size =
     input_x_shape_.size() > input_y_shape_.size() ? input_x_shape_.size() : input_y_shape_.size();
   for (size_t i = 0; i < output_shape_.size(); i++) {
-    output_num_ *= output_shape_[i];
+    output_num_ *= static_cast<size_t>(output_shape_[i]);
   }
   if ((input_x_shape_.size() == 0 && input_y_shape_.size() != 0) ||
       (input_x_shape_.size() != 0 && input_y_shape_.size() == 0)) {
@@ -52,7 +52,7 @@ void MinimumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     InitInputTensors(input_x_dtype, input_y_dtype);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', inputs should be two tensors or one tensor and one scalar, but got " << input_x_dtype
+                      << "', inputs must be two tensors or one tensor and one scalar, but got " << input_x_dtype
                       << " and " << input_y_dtype;
   }
 
@@ -70,7 +70,7 @@ void MinimumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 void MinimumCpuKernelMod::InitInputTensorAndScalar(size_t max_input_shape_size) {
   if (max_input_shape_size != output_shape_.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of output tensor should be equal to the max "
+                      << "', the dimension of output tensor must be equal to the max "
                          "dimension of inputs, but got the dimension of output tensor: "
                       << output_shape_.size() << " and the max dimension of inputs: " << max_input_shape_size;
   }
@@ -79,7 +79,7 @@ void MinimumCpuKernelMod::InitInputTensorAndScalar(size_t max_input_shape_size) 
 
 void MinimumCpuKernelMod::InitInputTensors(TypeId input_x_dtype, TypeId input_y_dtype) {
   if (input_x_dtype == kNumberTypeBool && input_y_dtype == kNumberTypeBool) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input tensor types should not be both bool.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input tensor types can not be both bool.";
   }
   // Check if the shape needs to be broadcast
   need_broadcast_ = IsBroadcast();
@@ -138,8 +138,7 @@ bool MinimumCpuKernelMod::IsBroadcast() const {
 void MinimumCpuKernelMod::InitTensorBroadcastShape() {
   if (output_shape_.size() > max_dims_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of output should be less than or equal to 7, but got "
-                      << output_shape_.size();
+                      << "', the dimension of output must be less than or equal to 7, but got " << output_shape_.size();
   }
   broadcast_input_x_shape_.resize(max_dims_, 1);
   broadcast_input_y_shape_.resize(max_dims_, 1);
@@ -150,13 +149,13 @@ void MinimumCpuKernelMod::InitTensorBroadcastShape() {
   size_t input_x_dim_offset = output_shape_.size() - input_x_shape_.size();
   for (size_t j = 0; j < input_x_shape_.size(); j++) {
     broadcast_input_x_shape_[j + input_x_dim_offset] = input_x_shape_[j];
-    input_x_num_ *= input_x_shape_[j];
+    input_x_num_ *= static_cast<size_t>(input_x_shape_[j]);
   }
   size_t input_y_dim_offset = output_shape_.size() - input_y_shape_.size();
   for (size_t k = 0; k < input_y_shape_.size(); k++) {
     if (need_broadcast_) {
       broadcast_input_y_shape_[k + input_y_dim_offset] = input_y_shape_[k];
-      input_y_num_ *= input_y_shape_[k];
+      input_y_num_ *= static_cast<size_t>(input_y_shape_[k]);
     }
   }
 }
@@ -166,20 +165,20 @@ size_t MinimumCpuKernelMod::Index(const size_t &index, const size_t &dim) const 
 
 // Broadcast Arithmetic
 template <typename T>
-void MinimumCpuKernelMod::BroadcastArithKernel(const size_t l0, const size_t l1, const size_t l2, const size_t l3,
-                                               const size_t l4, const size_t l5, const size_t l6, const size_t r0,
-                                               const size_t r1, const size_t r2, const size_t r3, const size_t r4,
-                                               const size_t r5, const size_t r6, const size_t d0, const size_t d1,
-                                               const size_t d2, const size_t d3, const size_t d4, const size_t d5,
-                                               const size_t d6, const T *input_x, const T *input_y, T *output) const {
+void MinimumCpuKernelMod::BroadcastArithKernel(const int64_t l0, const int64_t l1, const int64_t l2, const int64_t l3,
+                                               const int64_t l4, const int64_t l5, const int64_t l6, const int64_t r0,
+                                               const int64_t r1, const int64_t r2, const int64_t r3, const int64_t r4,
+                                               const int64_t r5, const int64_t r6, const int64_t d0, const int64_t d1,
+                                               const int64_t d2, const int64_t d3, const int64_t d4, const int64_t d5,
+                                               const int64_t d6, const T *input_x, const T *input_y, T *output) const {
   for (size_t pos = 0; pos < output_num_; pos++) {
-    size_t i = pos / (d1 * d2 * d3 * d4 * d5 * d6) % d0;
-    size_t j = pos / (d2 * d3 * d4 * d5 * d6) % d1;
-    size_t k = pos / (d3 * d4 * d5 * d6) % d2;
-    size_t l = pos / (d4 * d5 * d6) % d3;
-    size_t m = pos / (d5 * d6) % d4;
-    size_t n = pos / d6 % d5;
-    size_t o = pos % d6;
+    int64_t i = pos / (d1 * d2 * d3 * d4 * d5 * d6) % d0;
+    int64_t j = pos / (d2 * d3 * d4 * d5 * d6) % d1;
+    int64_t k = pos / (d3 * d4 * d5 * d6) % d2;
+    int64_t l = pos / (d4 * d5 * d6) % d3;
+    int64_t m = pos / (d5 * d6) % d4;
+    int64_t n = pos / d6 % d5;
+    int64_t o = pos % d6;
 
     size_t l_index = Index(i, l0) * l1 * l2 * l3 * l4 * l5 * l6;
     l_index += Index(j, l1) * l2 * l3 * l4 * l5 * l6;

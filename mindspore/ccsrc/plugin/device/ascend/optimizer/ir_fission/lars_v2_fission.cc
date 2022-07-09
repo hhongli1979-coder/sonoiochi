@@ -43,7 +43,7 @@ void LarsV2Fission::CreateOutputsOfSquareSumAll(const FuncGraphPtr &graph, const
   square_sum_all->set_scope(lars_v2->scope());
 
   auto types = {kNumberTypeFloat32, kNumberTypeFloat32};
-  std::vector<size_t> shape;
+  ShapeVector shape;
   auto shapes = {shape, shape};
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, square_sum_all.get());
   CreateMultipleOutputsOfAnfNode(graph, square_sum_all, kSquareSumOutputNum, square_sum_all_outputs);
@@ -83,6 +83,9 @@ const AnfNodePtr LarsV2Fission::Process(const FuncGraphPtr &graph, const AnfNode
   MS_EXCEPTION_IF_NULL(node);
   auto lars_v2 = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(lars_v2);
+  if (common::AnfAlgo::IsDynamicShape(lars_v2)) {
+    MS_LOG(EXCEPTION) << "LarsV2 don't support dynamic shape, node: " << lars_v2->fullname_with_scope();
+  }
 
   std::vector<AnfNodePtr> square_sum_all_outputs;
   CreateOutputsOfSquareSumAll(graph, lars_v2, &square_sum_all_outputs);

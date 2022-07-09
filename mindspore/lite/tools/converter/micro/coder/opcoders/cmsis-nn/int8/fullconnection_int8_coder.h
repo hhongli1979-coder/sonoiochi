@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_CMSIS_NN_FULLCONNECTION_INT8_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_CMSIS_NN_FULLCONNECTION_INT8_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_CMSIS_NN_INT8_FULLCONNECTION_INT8_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_CMSIS_NN_INT8_FULLCONNECTION_INT8_CODER_H_
 
 #include <string>
 #include <vector>
@@ -26,7 +26,7 @@ namespace mindspore::lite::micro::cmsis {
 class FullConnectionInt8Coder final : public FullConnectionBaseCoder {
  public:
   FullConnectionInt8Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                          const Model::Node *node, size_t node_index, Target target)
+                          const LiteGraph::Node *node, size_t node_index, Target target)
       : FullConnectionBaseCoder(in_tensors, out_tensors, node, node_index, target) {}
 
   int Prepare(CoderContext *const context) override;
@@ -51,4 +51,4 @@ class FullConnectionInt8Coder final : public FullConnectionBaseCoder {
   int32_t output_activation_max_{0};
 };
 }  // namespace mindspore::lite::micro::cmsis
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_CMSIS_NN_FULLCONNECTION_INT8_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_CMSIS_NN_INT8_FULLCONNECTION_INT8_CODER_H_

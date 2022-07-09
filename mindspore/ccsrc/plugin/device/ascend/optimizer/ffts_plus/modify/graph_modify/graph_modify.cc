@@ -223,27 +223,19 @@ void GraphModify::SetAbstractAndScopeForSliceNode(const CNodePtr &orig_node, con
   // set abstract
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(orig_node);
   std::vector<TypeId> types;
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<std::vector<int64_t>> shapes;
   for (size_t i = 0; i < output_num; ++i) {
     types.push_back(common::AnfAlgo::GetOutputInferDataType(orig_node, i));
     auto tensor_slice_info = slice_info->GetOutputTensorSlice(i);
-    std::vector<size_t> output_shape = common::AnfAlgo::GetOutputInferShape(orig_node, i);
+    auto output_shape = common::AnfAlgo::GetOutputInferShape(orig_node, i);
     if (tensor_slice_info->GetCutNum() != 1) {
       auto device_shape = slice_info->GetOutputShape(i, slice_idx);
-      // TODO(ycj): Use int64_t after merge master
-      std::vector<int64_t> devshape_signed;
-      std::transform(device_shape.begin(), device_shape.end(), std::back_inserter(devshape_signed), SizeToLong);
-      std::vector<int64_t> ori_outshape_signed;
-      std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(ori_outshape_signed), SizeToLong);
       auto format = AnfAlgo::GetOutputFormat(orig_node, i);
-      auto shape_transform = ShapeTransform{format, kOpFormat_NCHW, devshape_signed, ori_outshape_signed};
+      auto shape_transform = ShapeTransform{format, kOpFormat_NCHW, device_shape, output_shape};
       TuneShapeTransform::GetInstance().Progress(&shape_transform);
-      std::vector<size_t> outshape_unsigned;
-      std::transform(shape_transform.dst_shape.begin(), shape_transform.dst_shape.end(),
-                     std::back_inserter(outshape_unsigned), LongToSize);
-      output_shape = outshape_unsigned;
+      output_shape = shape_transform.dst_shape;
     }
-    shapes.push_back(output_shape);
+    shapes.push_back(std::move(output_shape));
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, slice_node.get());
 }

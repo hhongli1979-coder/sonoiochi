@@ -60,15 +60,15 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   if (data_format == Format::NCDHW && input_shape.size() != 5 && is_ascend) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "', NCDHW format only support 5-dims input in Ascend target, but got " << data_format
-                             << ".";
+                             << "', NCDHW format only support 5 dims input in Ascend target, but got "
+                             << input_shape.size() << " dims.";
   }
   auto x_channel = data_format == Format::NHWC ? input_shape[input_shape.size() - 1] : input_shape[1];
   bool x_not_dyn = std::all_of(input_shape.begin(), input_shape.end(),
                                [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
   if (x_not_dyn && bias_shape[0] != x_channel) {
     auto input_shape_channel = input_shape.size() - 1;
-    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', bias[0] shape should be equal to input_x["
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', bias[0] shape must be equal to input_x["
                              << input_shape_channel
                              << "] shape when data_format is NHWC or input_x[1] shape, but got bias[0] shape: "
                              << bias_shape[0] << ", input_x[" << input_shape_channel

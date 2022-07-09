@@ -60,14 +60,15 @@ DynamicTbeKernelMod::~DynamicTbeKernelMod() {
   }
 }
 
-void DynamicTbeKernelMod::Wait() {
+void DynamicTbeKernelMod::SyncData() {
   if (need_skip_execute_) {
-    AscendKernelMod::Wait();
+    AscendKernelMod::SyncData();
   }
 }
 
-bool DynamicTbeKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
-                                 const std::vector<KernelTensorPtr> &outputs, const std::shared_ptr<ReinitArgs> &args) {
+int DynamicTbeKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -77,19 +78,34 @@ bool DynamicTbeKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
     MS_LOG(EXCEPTION) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
   }
 
+  // update output size after InferShape.
+  // avoid atomic_clean memory violation, we need dynamic atomic_clean op.
+  AscendKernelMod::UpdateOutputSizeList();
+
+  // compute tiling of atomic_clean op.
+  device::tiling::OpTilingCalculateAdapter converter;
+  const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map = inputsOnHost;
+  ::ge::ComputeGraphPtr ge_graph = std::make_shared<::ge::ComputeGraph>("default");
+  ::ge::NodePtr ge_node = nullptr;
   if (!atomic_clean_nodes_.empty()) {
-    for (const auto &atomic_clean_node : atomic_clean_nodes_) {
-      (void)AnfAlgo::GetKernelMod(atomic_clean_node.lock())->Reinit({}, {}, nullptr);
+    atomic_compile_info_ = ParseCompileJson(atomic_clean_nodes_[0].lock());
+    ge_node = converter.AnfNodeToGeNodeAdapter(cnode, &ge_graph, depend_tensor_map, op_compile_info_);
+    MS_EXCEPTION_IF_NULL(ge_node);
+    optiling::utils::OpRunInfo atomic_op_info(-1, true, 0);
+    auto ret = optiling::OpAtomicCalculateV2(*ge_node, atomic_op_info);
+    if (ret != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "The node: " << cnode->fullname_with_scope() << " compute atomic tiling failed!";
     }
-  } else {
-    // update output size after InferShape.
-    // avoid atomic_clean memory violation, we need dynamic atomic_clean op.
-    AscendKernelMod::UpdateOutputSizeList();
+    for (const auto &atomic_clean_node : atomic_clean_nodes_) {
+      auto dynamic_kernel_mod = dynamic_cast<DynamicTbeKernelMod *>(AnfAlgo::GetKernelMod(atomic_clean_node.lock()));
+      MS_EXCEPTION_IF_NULL(dynamic_kernel_mod);
+      dynamic_kernel_mod->InitAtomicOps(atomic_op_info);
+    }
   }
 
   need_skip_execute_ = AnfAlgo::IsDynamicShapeSkipExecute(cnode);
   if (need_skip_execute_) {
-    return true;
+    return 0;
   }
 
   // gen FuncStub
@@ -108,16 +124,14 @@ bool DynamicTbeKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
   }
 
   // start compute tiling
-  MS_LOG(INFO) << "Start compute tiling of: " << cnode->fullname_with_scope();
   optiling::utils::OpRunInfo op_run_info_v2(-1, true, 0);
-  device::tiling::OpTilingCalculateAdapter converter;
-  ::ge::ComputeGraphPtr ge_graph = std::make_shared<::ge::ComputeGraph>("default");
-  const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map =
-    (args == nullptr) ? std::map<uint32_t, tensor::TensorPtr>{} : args->depend_tensor_map;
-  auto ge_node = converter.AnfNodeToGeNodeAdapter(cnode, &ge_graph, depend_tensor_map, op_compile_info_);
-  auto ret = optiling::OpParaCalculateV2(ge_node, op_run_info_v2);
+  MS_LOG(INFO) << "Start compute tiling of: " << cnode->fullname_with_scope();
+  auto ge_op = (ge_node != nullptr)
+                 ? converter.GeNodeToGeOperatorAdapter(ge_node)
+                 : converter.AnfNodeToGeOperatorAdapter(cnode, &ge_graph, depend_tensor_map, op_compile_info_);
+  auto ret = optiling::OpParaCalculateV2(ge_op, op_run_info_v2);
   if (ret != ::ge::GRAPH_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Compute tiling failed!";
+    MS_LOG(EXCEPTION) << "The node: " << cnode->fullname_with_scope() << " compute tiling failed!";
   }
 
   block_dim_ = op_run_info_v2.GetBlockDim();
@@ -130,7 +144,7 @@ bool DynamicTbeKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
   workspace_size_list_.resize(workspace_size_list.size());
   std::transform(workspace_size_list.begin(), workspace_size_list.end(), workspace_size_list_.begin(),
                  [](int64_t size) { return static_cast<size_t>(size); });
-  return true;
+  return 0;
 }
 
 std::string DynamicTbeKernelMod::ParseCompileJson(const CNodePtr &cnode) {
@@ -178,9 +192,9 @@ bool DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
     return true;
   }
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
-  auto ret = aclrtMemcpyAsync(tiling_data_ptr_, op_para_size, tiling_data_.c_str(), tiling_data_.size(),
-                              ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+  auto ret = rtMemcpyAsync(tiling_data_ptr_, op_para_size, tiling_data_.c_str(), tiling_data_.size(),
+                           RT_MEMCPY_HOST_TO_DEVICE_EX, stream_ptr);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Tiling aclrtMemcpyAsync failed, ret:" << ret;
   }
@@ -213,7 +227,7 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
   }
 
   if (!atomic_clean_nodes_.empty()) {
-    for (auto atomic_clean_node : atomic_clean_nodes_) {
+    for (const auto &atomic_clean_node : atomic_clean_nodes_) {
       KernelLaunchInfo kernel_launch_info;
       auto kernel_mod = AnfAlgo::GetKernelMod(atomic_clean_node.lock());
       MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -230,7 +244,7 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
     // Skip reduce if axis is a empty Tensor (shape = 0)
     MS_LOG(INFO) << "The node " << cnode->fullname_with_scope() << "Need Skip.";
     // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime();
+    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
     rtError_t status = aclrtMemcpyAsync(outputs[0]->addr, inputs[0]->size, inputs[0]->addr, inputs[0]->size,
                                         ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
     if (status != RT_ERROR_NONE) {
@@ -265,22 +279,21 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
   auto args_size = static_cast<uint32_t>(UlongToUint(sizeof(void *)) * runtimeargs.size());
   auto node_info = cnode->fullname_with_scope();
   if (kernel_pack_->kernel_json_info().has_kernel_list) {
-    const auto dev_func = std::to_string(tiling_key_);
     const auto kernel_info = node_info + "/" + std::to_string(tiling_key_);
     // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime();
+    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
     rtArgsEx_t args_info = {};
     args_info.args = runtimeargs.data();
     args_info.argsSize = args_size;
-    auto ret = rtKernelLaunchWithHandle(handle_, dev_func.c_str(), block_dim_, &args_info, l2ctrl, stream_ptr,
-                                        kernel_info.c_str());
+    auto ret =
+      rtKernelLaunchWithHandle(handle_, tiling_key_, block_dim_, &args_info, l2ctrl, stream_ptr, kernel_info.c_str());
     if (ret != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Call runtime rtKernelLaunchWithHandle error. Node info: " << node_info;
       return false;
     }
   } else {
     // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime();
+    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
     auto ret = rtKernelLaunch(func_stub_, block_dim_, runtimeargs.data(), args_size, l2ctrl, stream_ptr);
     if (ret != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Call runtime rtKernelLaunch error. Node info: " << node_info;
@@ -289,6 +302,34 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
   }
 
   return true;
+}
+
+void DynamicTbeKernelMod::InitAtomicOps(const optiling::utils::OpRunInfo &op_info) {
+  // gen FuncStub
+  if (func_stub_ == nullptr && handle_ == nullptr) {
+    MS_EXCEPTION_IF_NULL(kernel_pack_);
+    auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim_, &handle_, &origin_key_);
+    if (kernel_pack_->kernel_json_info().has_kernel_list) {
+      if (func_stub != 1) {
+        MS_LOG(EXCEPTION) << "GenFuncStub failed.";
+      }
+    } else {
+      if (func_stub == 0) {
+        MS_LOG(EXCEPTION) << "GenFuncStub failed.";
+      }
+      func_stub_ = reinterpret_cast<void *>(func_stub);
+    }
+  }
+  AscendKernelMod::UpdateOutputSizeList();
+  block_dim_ = op_info.GetBlockDim();
+  std::vector<int64_t> workspace_size_list;
+  op_info.GetAllWorkspaces(workspace_size_list);
+  tiling_data_ = op_info.GetAllTilingData().str();
+  tiling_key_ = op_info.GetTilingKey();
+
+  workspace_size_list_.clear();
+  workspace_size_list_.resize(workspace_size_list.size());
+  std::transform(workspace_size_list.begin(), workspace_size_list.end(), workspace_size_list_.begin(), LongToSize);
 }
 }  // namespace kernel
 }  // namespace mindspore

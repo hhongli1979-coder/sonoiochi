@@ -18,6 +18,7 @@
 #include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/kernels/image/image_utils.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
@@ -38,6 +39,7 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -68,8 +70,7 @@
 #include "minddata/dataset/kernels/ir/vision/rgb_to_bgr_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
-#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
-#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/to_tensor_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 
@@ -171,8 +172,8 @@ PYBIND_REGISTER(CutOutOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::CutOutOperation, TensorOperation, std::shared_ptr<vision::CutOutOperation>>(
                     *m, "CutOutOperation",
                     "Tensor operation to randomly erase a portion of the image. Takes height and width.")
-                    .def(py::init([](int32_t length, int32_t num_patches) {
-                      auto cut_out = std::make_shared<vision::CutOutOperation>(length, num_patches);
+                    .def(py::init([](int32_t length, int32_t num_patches, bool is_hwc) {
+                      auto cut_out = std::make_shared<vision::CutOutOperation>(length, num_patches, is_hwc);
                       THROW_IF_ERROR(cut_out->ValidateParams());
                       return cut_out;
                     }));
@@ -214,6 +215,25 @@ PYBIND_REGISTER(
         return gaussian_blur;
       }));
   }));
+
+PYBIND_REGISTER(GetImageNumChannels, 1, ([](py::module *m) {
+                  (void)m->def("get_image_num_channels", ([](const std::shared_ptr<Tensor> &image) {
+                                 int channels;
+                                 THROW_IF_ERROR(ImageNumChannels(image, &channels));
+                                 return channels;
+                               }));
+                }));
+
+PYBIND_REGISTER(GetImageSize, 1, ([](py::module *m) {
+                  (void)m->def("get_image_size", ([](const std::shared_ptr<Tensor> &image) {
+                                 auto size = std::vector<dsize_t>(2);
+                                 THROW_IF_ERROR(ImageSize(image, &size));
+                                 py::list size_list;
+                                 size_list.append(size[0]);
+                                 size_list.append(size[1]);
+                                 return size_list;
+                               }));
+                }));
 
 PYBIND_REGISTER(HorizontalFlipOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::HorizontalFlipOperation, TensorOperation,
@@ -261,8 +281,8 @@ PYBIND_REGISTER(
   NormalizeOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::NormalizeOperation, TensorOperation, std::shared_ptr<vision::NormalizeOperation>>(
       *m, "NormalizeOperation")
-      .def(py::init([](const std::vector<float> &mean, const std::vector<float> &std) {
-        auto normalize = std::make_shared<vision::NormalizeOperation>(mean, std);
+      .def(py::init([](const std::vector<float> &mean, const std::vector<float> &std, bool is_hwc) {
+        auto normalize = std::make_shared<vision::NormalizeOperation>(mean, std, is_hwc);
         THROW_IF_ERROR(normalize->ValidateParams());
         return normalize;
       }));
@@ -272,11 +292,12 @@ PYBIND_REGISTER(
   NormalizePadOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::NormalizePadOperation, TensorOperation, std::shared_ptr<vision::NormalizePadOperation>>(
       *m, "NormalizePadOperation")
-      .def(py::init([](const std::vector<float> &mean, const std::vector<float> &std, const std::string &dtype) {
-        auto normalize_pad = std::make_shared<vision::NormalizePadOperation>(mean, std, dtype);
-        THROW_IF_ERROR(normalize_pad->ValidateParams());
-        return normalize_pad;
-      }));
+      .def(py::init(
+        [](const std::vector<float> &mean, const std::vector<float> &std, const std::string &dtype, bool is_hwc) {
+          auto normalize_pad = std::make_shared<vision::NormalizePadOperation>(mean, std, dtype, is_hwc);
+          THROW_IF_ERROR(normalize_pad->ValidateParams());
+          return normalize_pad;
+        }));
   }));
 
 PYBIND_REGISTER(PadOperation, 1, ([](const py::module *m) {
@@ -289,6 +310,18 @@ PYBIND_REGISTER(PadOperation, 1, ([](const py::module *m) {
                       return pad;
                     }));
                 }));
+
+PYBIND_REGISTER(
+  PadToSizeOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::PadToSizeOperation, TensorOperation, std::shared_ptr<vision::PadToSizeOperation>>(
+      *m, "PadToSizeOperation")
+      .def(py::init([](const std::vector<int32_t> &size, const std::vector<int32_t> &offset,
+                       const std::vector<uint8_t> &fill_value, BorderType padding_mode) {
+        auto pad_to_size = std::make_shared<vision::PadToSizeOperation>(size, offset, fill_value, padding_mode);
+        THROW_IF_ERROR(pad_to_size->ValidateParams());
+        return pad_to_size;
+      }));
+  }));
 
 PYBIND_REGISTER(RandomAdjustSharpnessOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::RandomAdjustSharpnessOperation, TensorOperation,
@@ -667,30 +700,15 @@ PYBIND_REGISTER(
       }));
   }));
 
-PYBIND_REGISTER(SoftDvppDecodeRandomCropResizeJpegOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<vision::SoftDvppDecodeRandomCropResizeJpegOperation, TensorOperation,
-                                   std::shared_ptr<vision::SoftDvppDecodeRandomCropResizeJpegOperation>>(
-                    *m, "SoftDvppDecodeRandomCropResizeJpegOperation")
-                    .def(py::init([](const std::vector<int32_t> &size, const std::vector<float> &scale,
-                                     const std::vector<float> &ratio, int32_t max_attempts) {
-                      auto soft_dvpp_decode_random_crop_resize_jpeg =
-                        std::make_shared<vision::SoftDvppDecodeRandomCropResizeJpegOperation>(size, scale, ratio,
-                                                                                              max_attempts);
-                      THROW_IF_ERROR(soft_dvpp_decode_random_crop_resize_jpeg->ValidateParams());
-                      return soft_dvpp_decode_random_crop_resize_jpeg;
-                    }));
-                }));
-
-PYBIND_REGISTER(SoftDvppDecodeResizeJpegOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<vision::SoftDvppDecodeResizeJpegOperation, TensorOperation,
-                                   std::shared_ptr<vision::SoftDvppDecodeResizeJpegOperation>>(
-                    *m, "SoftDvppDecodeResizeJpegOperation")
-                    .def(py::init([](const std::vector<int32_t> &size) {
-                      auto soft_dvpp_decode_resize_jpeg =
-                        std::make_shared<vision::SoftDvppDecodeResizeJpegOperation>(size);
-                      THROW_IF_ERROR(soft_dvpp_decode_resize_jpeg->ValidateParams());
-                      return soft_dvpp_decode_resize_jpeg;
-                    }));
+PYBIND_REGISTER(ToTensorOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<vision::ToTensorOperation, TensorOperation, std::shared_ptr<vision::ToTensorOperation>>(
+                      *m, "ToTensorOperation")
+                      .def(py::init([](const std::string &output_type) {
+                        auto totensor = std::make_shared<vision::ToTensorOperation>(output_type);
+                        THROW_IF_ERROR(totensor->ValidateParams());
+                        return totensor;
+                      }));
                 }));
 
 PYBIND_REGISTER(

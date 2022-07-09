@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 9;
-template <typename T>
+template <typename T, typename S>
 class AdamWeightDecayGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   AdamWeightDecayGpuKernelMod()
@@ -48,7 +48,7 @@ class AdamWeightDecayGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     if (is_null_input_) {
       return true;
     }
-    T *variable = GetDeviceAddress<T>(inputs, 0);
+    S *variable = GetDeviceAddress<S>(inputs, 0);
     T *m = GetDeviceAddress<T>(inputs, 1);
     T *v = GetDeviceAddress<T>(inputs, 2);
     float *lr = GetDeviceAddress<float>(inputs, 3);
@@ -56,8 +56,8 @@ class AdamWeightDecayGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     float *beta2 = GetDeviceAddress<float>(inputs, 5);
     float *epsilon = GetDeviceAddress<float>(inputs, 6);
     float *decay = GetDeviceAddress<float>(inputs, 7);
-    T *gradient = GetDeviceAddress<T>(inputs, 8);
-    AdamWeightDecayOp(inputs[0]->size / sizeof(T), gradient, lr, beta1, beta2, epsilon, decay, variable, m, v,
+    S *gradient = GetDeviceAddress<S>(inputs, 8);
+    AdamWeightDecayOp(inputs[0]->size / sizeof(S), gradient, lr, beta1, beta2, epsilon, decay, variable, m, v,
                       reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
@@ -67,11 +67,11 @@ class AdamWeightDecayGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be " << INPUT_NUM << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
 
-    variable_size_ = sizeof(T);
+    variable_size_ = sizeof(S);
     m_size_ = sizeof(T);
     v_size_ = sizeof(T);
     learning_rate_size_ = sizeof(float);
@@ -79,7 +79,7 @@ class AdamWeightDecayGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     beta2_size_ = sizeof(float);
     epsilon_size_ = sizeof(float);
     decay_size_ = sizeof(float);
-    gradient_size_ = sizeof(T);
+    gradient_size_ = sizeof(S);
 
     auto variable_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto m_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
@@ -88,25 +88,14 @@ class AdamWeightDecayGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     is_null_input_ = CHECK_SHAPE_NULL(variable_shape, kernel_name_, "var") ||
                      CHECK_SHAPE_NULL(m_shape, kernel_name_, "m") || CHECK_SHAPE_NULL(v_shape, kernel_name_, "v") ||
                      CHECK_SHAPE_NULL(gradient_shape, kernel_name_, "gradient");
-    if (is_null_input_) {
+    if (is_null_input_ || AnfAlgo::IsShapesDynamic({variable_shape, m_shape, v_shape, gradient_shape})) {
       InitSizeLists();
       return true;
     }
-    for (size_t i = 0; i < variable_shape.size(); i++) {
-      variable_size_ *= variable_shape[i];
-    }
-
-    for (size_t i = 0; i < m_shape.size(); i++) {
-      m_size_ *= m_shape[i];
-    }
-
-    for (size_t i = 0; i < v_shape.size(); i++) {
-      v_size_ *= v_shape[i];
-    }
-
-    for (size_t i = 0; i < gradient_shape.size(); i++) {
-      gradient_size_ *= gradient_shape[i];
-    }
+    variable_size_ *= SizeOf(variable_shape);
+    m_size_ *= SizeOf(m_shape);
+    v_size_ *= SizeOf(v_shape);
+    gradient_size_ *= SizeOf(gradient_shape);
 
     InitSizeLists();
     return true;

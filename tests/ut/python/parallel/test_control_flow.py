@@ -99,7 +99,7 @@ def test_control_flow():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     strategy1 = ((2, 4), (4, 1))
-    strategy2 = ((8, 1),)
+    strategy2 = ((4, 1),)
     net = Net(strategy1, strategy2)
     data = Tensor(np.ones([128, 64]), dtype=ms.float32)
     label = Tensor(np.ones([8, 8]), dtype=ms.float32)

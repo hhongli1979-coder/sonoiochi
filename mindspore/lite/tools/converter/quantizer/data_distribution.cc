@@ -27,12 +27,9 @@ int DataDistribution::RecordMaxMinValueArray(const std::vector<float> &data) {
   if (data.empty()) {
     return RET_ERROR;
   }
-  float min_num = data.at(0);
-  float max_num = data.at(0);
-  for (float val : data) {
-    min_num = std::min(val, min_num);
-    max_num = std::max(val, max_num);
-  }
+  auto min_max = GetFloatMinMaxValue(data.data(), data.size());
+  float min_num = min_max.first;
+  float max_num = min_max.second;
   real_min_ = std::min(min_num, real_min_);
   real_max_ = std::max(max_num, real_max_);
   if (activation_quant_method_ == REMOVAL_OUTLIER) {
@@ -115,7 +112,7 @@ void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::v
     float left_scale = 0.0f;
     if (left_upper > start) {
       left_scale = left_upper - start;
-      if (this->histogram_[left_upper - 1] != 0) {
+      if (!IsZero(this->histogram_[left_upper - 1])) {
         count += left_scale;
       }
     }
@@ -123,12 +120,13 @@ void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::v
     double right_scale = 0.0f;
     if (right_lower < end) {
       right_scale = end - right_lower;
-      if (this->histogram_[right_lower] != 0) {
+      if (!IsZero(this->histogram_[right_lower])) {
         count += right_scale;
       }
     }
     std::for_each(this->histogram_.begin() + left_upper, this->histogram_.begin() + right_lower, [&count](float item) {
-      if (item != 0) {
+      bool is_zero = (item <= kEps && item >= -kEps);
+      if (!is_zero) {
         count += 1;
       }
     });
@@ -136,14 +134,14 @@ void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::v
       continue;
     }
     const float average_num = quantized_histogram->at(i) / count;
-    if (left_upper > start && this->histogram_[left_upper - 1] != 0) {
+    if (left_upper > start && !IsZero(this->histogram_[left_upper - 1])) {
       expanded_histogram->at(left_upper - 1) += average_num * left_scale;
     }
-    if (right_lower < end && this->histogram_[right_lower] != 0) {
+    if (right_lower < end && !IsZero(this->histogram_[right_lower])) {
       expanded_histogram->at(right_lower) += average_num * right_scale;
     }
     for (int k = left_upper; k < right_lower; ++k) {
-      if (this->histogram_[k] != 0) {
+      if (!IsZero(this->histogram_[k])) {
         expanded_histogram->at(k) += average_num;
       }
     }

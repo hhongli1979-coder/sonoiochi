@@ -76,7 +76,7 @@ class UnpackFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         return true;
       }
       for (size_t j = 0; j < _shape.size(); j++) {
-        _size *= _shape[j];
+        _size *= static_cast<size_t>(_shape[j]);
       }
       output_size_list_.push_back(_size * sizeof(T));
     }
@@ -89,9 +89,9 @@ class UnpackFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       return true;
     }
     for (size_t i = 0; i < input_shape.size(); i++) {
-      input_size_ *= input_shape[i];
+      input_size_ *= static_cast<size_t>(input_shape[i]);
       if (i > IntToSize(axis_)) {
-        dims_after_axis_ *= input_shape[i];
+        dims_after_axis_ *= static_cast<size_t>(input_shape[i]);
       }
     }
     input_size_list_.push_back(input_size_ * sizeof(T));
@@ -103,10 +103,21 @@ class UnpackFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   void InitSizeLists() override {}
 
  private:
+  void ResetResource() noexcept override {
+    axis_ = 0;
+    is_null_input_ = false;
+    output_num_ = 0;
+    input_size_ = 1;
+    dims_after_axis_ = 1;
+    outputs_host_ = nullptr;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+  }
   void CheckParam(const CNodePtr &kernel_node) {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << input_num;
     }
   }
   int axis_;

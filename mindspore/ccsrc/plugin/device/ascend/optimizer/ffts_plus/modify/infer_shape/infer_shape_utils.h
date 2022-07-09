@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace opt {
 // shape dim slice range for [start_dim, end_dim)
-using DimRange = std::pair<size_t, size_t>;
+using DimRange = std::pair<int64_t, int64_t>;
 
 class InferShapeUtils {
  public:
@@ -33,8 +33,8 @@ class InferShapeUtils {
   static std::vector<int64_t> GetAxisOfInputTensor(const CutPlan &cut_plan, int32_t input_idx);
   static std::vector<int64_t> GetAxisOfOutputTensor(const CutPlan &cut_plan, int32_t output_idx);
   static bool ConvertShape2ShapeRange(size_t dim_value, size_t cut, std::vector<DimRange> *dst_range_vec);
-  static void ConvertShapeRange2SliceShapeRange(const DimRange &range, const std::vector<size_t> &shape, size_t axis,
-                                                std::vector<std::vector<size_t>> *slice_range);
+  static void ConvertShapeRange2SliceShapeRange(const DimRange &range, const std::vector<int64_t> &shape, size_t axis,
+                                                std::vector<std::vector<int64_t>> *slice_range);
   static bool GetBroadShapeRange(const std::vector<DimRange> &orig_range, size_t target_cut,
                                  std::vector<DimRange> *target_range);
   static bool SeparateShapeRange(const std::vector<DimRange> &orig_range, size_t orig_cut, size_t target_cut,

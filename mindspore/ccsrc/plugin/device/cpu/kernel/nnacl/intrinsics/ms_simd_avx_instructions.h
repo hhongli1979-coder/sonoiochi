@@ -21,13 +21,17 @@
 #ifdef _MSC_VER
 #include <immintrin.h>
 #define MS_F32X8_GETI(src, i) src.m256_f32[i]
+#define MS256_F32_GETI(src, i) src.m256_f32[i]
 #else
 #include <x86intrin.h>
 #define MS_F32X8_GETI(src, i) src[i]
+#define MS256_F32_GETI(src, i) src[i]
 #endif
 
 #define MS_FLOAT32X8 __m256
+#define MS_FLOAT256_F32 __m256
 #define MS_INT32X8 __m256i
+#define MS_INT256_EPI32 __m256i
 #define MS_MASK256_TYPE MS_FLOAT32X8
 #define MS_LD256_F32 _mm256_loadu_ps
 #define MS_LD256_EPI32(src) _mm256_loadu_si256((__m256i const *)(src))
@@ -35,6 +39,7 @@
 #define MS_ADD256_EPI32 _mm256_add_epi32
 #define MS_MOV256_F32 _mm256_set1_ps
 #define MS_MOV256_EPI32 _mm256_set1_epi32
+#define MS_MOV256_VAL0_F32 _mm256_setzero_ps()
 #define MS_MLA256_F32(src1, src2, src3) _mm256_fmadd_ps(src2, src3, src1)
 #define MS_ST256_F32 _mm256_storeu_ps
 #define MS_ST256_EPI32(src1, src2) _mm256_storeu_si256((__m256i *)(src1), src2)
@@ -67,10 +72,38 @@
 #define MS_CMP256_F32(src1, src2, src3) _mm256_cmp_ps(src1, src2, src3)
 #define MS_CMPGT256_F32(src1, src2) _mm256_cmp_ps(src1, src2, 30)
 #define MS_CMPLE256_F32(src1, src2) _mm256_cmp_ps(src1, src2, 18)
+#define MS_CMPLT256_F32(src1, src2) _mm256_cmp_ps(src1, src2, 17)
 #define MS_CMPGT256_EPI32(src1, src2) _mm256_cmpgt_epi32(src1, src2)
 #define MS_BLEND256_F32(src1, src2, src3) _mm256_blendv_ps(src1, src2, src3)
 #define MS_BLEND256_EPI32(src1, src2, src3) _mm256_blendv_epi8(src1, src2, src3)
 #define MS_CAST256_F32_S32(src) _mm256_castsi256_ps(src)
+#define MS_AND256_MASK(src1, src2) _mm256_and_ps(src1, src2)
+
+static inline MS_FLOAT32X8 MS_POW256_F32(MS_FLOAT32X8 src1, MS_FLOAT32X8 src2) {
+  MS_FLOAT32X8 dst;
+  MS_F32X8_GETI(dst, 0) = powf(MS_F32X8_GETI(src1, 0), MS_F32X8_GETI(src2, 0));
+  MS_F32X8_GETI(dst, 1) = powf(MS_F32X8_GETI(src1, 1), MS_F32X8_GETI(src2, 1));
+  MS_F32X8_GETI(dst, 2) = powf(MS_F32X8_GETI(src1, 2), MS_F32X8_GETI(src2, 2));
+  MS_F32X8_GETI(dst, 3) = powf(MS_F32X8_GETI(src1, 3), MS_F32X8_GETI(src2, 3));
+  MS_F32X8_GETI(dst, 4) = powf(MS_F32X8_GETI(src1, 4), MS_F32X8_GETI(src2, 4));
+  MS_F32X8_GETI(dst, 5) = powf(MS_F32X8_GETI(src1, 5), MS_F32X8_GETI(src2, 5));
+  MS_F32X8_GETI(dst, 6) = powf(MS_F32X8_GETI(src1, 6), MS_F32X8_GETI(src2, 6));
+  MS_F32X8_GETI(dst, 7) = powf(MS_F32X8_GETI(src1, 7), MS_F32X8_GETI(src2, 7));
+  return dst;
+}
+
+static inline MS_FLOAT32X8 MS_ABS256_F32(MS_FLOAT32X8 src) {
+  MS_FLOAT32X8 dst;
+  MS_F32X8_GETI(dst, 0) = fabsf(MS_F32X8_GETI(src, 0));
+  MS_F32X8_GETI(dst, 1) = fabsf(MS_F32X8_GETI(src, 1));
+  MS_F32X8_GETI(dst, 2) = fabsf(MS_F32X8_GETI(src, 2));
+  MS_F32X8_GETI(dst, 3) = fabsf(MS_F32X8_GETI(src, 3));
+  MS_F32X8_GETI(dst, 4) = fabsf(MS_F32X8_GETI(src, 4));
+  MS_F32X8_GETI(dst, 5) = fabsf(MS_F32X8_GETI(src, 5));
+  MS_F32X8_GETI(dst, 6) = fabsf(MS_F32X8_GETI(src, 6));
+  MS_F32X8_GETI(dst, 7) = fabsf(MS_F32X8_GETI(src, 7));
+  return dst;
+}
 
 static inline float MS_GET_MAX256_F32(__m256 src) {
   float result = MS_F32X8_GETI(src, 0);
@@ -194,6 +227,31 @@ static inline MS_FLOAT32X8 MS_SQRTFX8_F32(MS_FLOAT32X8 src) {
   MS_ST256_F32(output_ptr + 14 * num, dst##15); \
   MS_ST256_F32(output_ptr + 15 * num, dst##16);
 
+static inline MS_FLOAT32X8 simd_exp256_f32(MS_FLOAT32X8 input) {
+  static MS_FLOAT32X8 maxv = {88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f};
+  static MS_FLOAT32X8 minv = {-88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f};
+  static MS_FLOAT32X8 param[] = {
+    {0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f},
+    {1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120},
+    {1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24},
+    {1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6},
+    {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f},
+    {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}};
+  input = MS_MAX256_F32(minv, MS_MIN256_F32(input, maxv));
+  MS_INT32X8 integer = MS_CVT256PS_EPI32(MS_DIV256_F32(input, param[0]));
+  MS_FLOAT32X8 decimal = MS_SUB256_F32(input, MS_MUL256_F32(MS_CVT256EPI32_PS(integer), param[0]));
+  MS_INT32X8 int_exp = MS_SLLI256_EPI32(MS_ADD256_EPI32(integer, MS_MOV256_EPI32(127)), 23);
+  MS_FLOAT32X8 tmp = MS_FMADD256_F32(decimal, MS_FMADD256_F32(decimal, param[1], param[2]), param[3]);
+  tmp = MS_FMADD256_F32(decimal, MS_FMADD256_F32(decimal, tmp, param[4]), param[5]);
+  MS_FLOAT32X8 decimal_exp = MS_FMADD256_F32(decimal, tmp, param[5]);
+  return MS_MUL256_F32(decimal_exp, MS_CAST256_F32_S32(int_exp));
+}
+
+static inline void simd_exp256(MS_FLOAT32X8 input, float *dst) {
+  MS_FLOAT32X8 res = simd_exp256_f32(input);
+  MS_ST256_F32(dst, res);
+}
+
 static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
   static const MS_FLOAT32X8 data0 = {378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f};
   static const MS_FLOAT32X8 data1 = {17325.0f, 17325.0f, 17325.0f, 17325.0f, 17325.0f, 17325.0f, 17325.0f, 17325.0f};
@@ -214,6 +272,21 @@ static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
                   square),
     data2);
   return MS_MIN256_F32(MS_MAX256_F32(MS_DIV256_F32(a, b), neg), pos);
+}
+
+#define MS_TANH256_F32 MS_TANHX8_F32
+
+static inline MS_FLOAT32X8 MS256_ERF_F32(MS_FLOAT32X8 src) {
+  MS_FLOAT32X8 dst;
+  MS_F32X8_GETI(dst, 0) = erff(MS_F32X8_GETI(src, 0));
+  MS_F32X8_GETI(dst, 1) = erff(MS_F32X8_GETI(src, 1));
+  MS_F32X8_GETI(dst, 2) = erff(MS_F32X8_GETI(src, 2));
+  MS_F32X8_GETI(dst, 3) = erff(MS_F32X8_GETI(src, 3));
+  MS_F32X8_GETI(dst, 4) = erff(MS_F32X8_GETI(src, 4));
+  MS_F32X8_GETI(dst, 5) = erff(MS_F32X8_GETI(src, 5));
+  MS_F32X8_GETI(dst, 6) = erff(MS_F32X8_GETI(src, 6));
+  MS_F32X8_GETI(dst, 7) = erff(MS_F32X8_GETI(src, 7));
+  return dst;
 }
 
 #define MS_FMADD256X8_F32(src, weight, dst)       \
@@ -247,4 +320,6 @@ static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
   MS_FLOAT32X8 dst##2 = _mm256_setzero_ps(); \
   MS_FLOAT32X8 dst##3 = _mm256_setzero_ps(); \
   MS_FLOAT32X8 dst##4 = _mm256_setzero_ps();
+
+#define MS_REDUCE_ADD256_F32(src) (src = _mm256_hadd_ps(src, src), src = _mm256_hadd_ps(src, src), src[0] + src[4]);
 #endif  // MINDSPORE_NNACL_AVX_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_

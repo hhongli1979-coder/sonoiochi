@@ -28,8 +28,9 @@
 #include "frontend/parallel/strategy.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
+#ifdef WITH_BACKEND
 #include "ps/ps_cache/ps_cache_manager.h"
+#include "distributed/embedding_cache/embedding_cache_utils.h"
 #endif
 
 namespace mindspore {
@@ -99,15 +100,20 @@ std::vector<StrategyPtr> UniqueInfo::GenerateOpStrategies(int64_t stage_id) {
 
   return sp_vector;
 }
-
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
+#ifdef WITH_BACKEND
 Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   GenerateGraph gen_g = GenerateGraph(attrs_);
   if (gen_g.Init(cnode) != SUCCESS) {
     MS_LOG(ERROR) << "GenerateGraph Init failed";
     return FAILED;
   }
-  auto bias = static_cast<int64_t>(ps::PsCacheManager::GetInstance().cache_indices_lower_bound());
+
+  int64_t bias = 0;
+  if (ps::PSContext::instance()->enable_distributed_mindrt()) {
+    bias = static_cast<int64_t>(embedding_cache_table_manager.cache_indices_lower_bound());
+  } else {
+    bias = static_cast<int64_t>(ps::PsCacheManager::GetInstance().cache_indices_lower_bound());
+  }
   auto slice_size = SizeToLong(ps::PsCacheManager::GetInstance().vocab_cache_size());
 
   auto sub = gen_g.PushBack({gen_g.NewOpInst(SUB), gen_g.virtual_input_node(), CreateInt32Tensor(bias)});
@@ -135,9 +141,8 @@ Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   return SUCCESS;
 }
 #endif
-
 ReplaceGraphPtr UniqueInfo::replace_graph(const CNodePtr &cnode) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
   if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
     auto inputs = cnode->inputs();
     if (inputs.empty()) {

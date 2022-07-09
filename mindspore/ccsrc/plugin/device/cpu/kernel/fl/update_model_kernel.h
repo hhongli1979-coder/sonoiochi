@@ -25,6 +25,7 @@
 #include "plugin/factory/ms_factory.h"
 #include "fl/worker/fl_worker.h"
 #include "fl/armour/secure_protocol/masking.h"
+#include "ps/core/comm_util.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,8 +38,8 @@ class UpdateModelKernelMod : public DeprecatedNativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(INFO) << "Launching client UpdateModelKernelMod";
     if (inputs.size() != weight_full_names_.size()) {
-      MS_LOG(EXCEPTION) << "Input number of UpdateModelKernelMod should be " << weight_full_names_.size()
-                        << ", but got " << inputs.size();
+      MS_LOG(EXCEPTION) << "Input number of UpdateModelKernelMod must be " << weight_full_names_.size() << ", but got "
+                        << inputs.size();
       return false;
     }
 
@@ -126,7 +127,7 @@ class UpdateModelKernelMod : public DeprecatedNativeCpuKernelMod {
       MS_LOG(INFO) << "Parameter name is " << weight_name;
       weight_full_names_.push_back(weight_name);
 
-      auto weight_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
+      auto weight_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i));
       size_t weight_size_ =
         std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(float), std::multiplies<float>());
       input_size_list_.push_back(weight_size_);
@@ -149,6 +150,9 @@ class UpdateModelKernelMod : public DeprecatedNativeCpuKernelMod {
     MS_EXCEPTION_IF_NULL(fbb_);
     auto fbs_fl_name = fbb->CreateString(fl_name_);
     auto fbs_fl_id = fbb->CreateString(fl_id_);
+    auto time = ps::core::CommUtil::GetNowTime();
+    MS_LOG(INFO) << "now time: " << time.time_str_mill;
+    auto fbs_timestamp = fbb->CreateString(std::to_string(time.time_stamp));
     std::vector<flatbuffers::Offset<schema::FeatureMap>> fbs_feature_maps;
     for (size_t i = 0; i < weight_full_names_.size(); i++) {
       const std::string &weight_name = weight_full_names_[i];
@@ -163,6 +167,7 @@ class UpdateModelKernelMod : public DeprecatedNativeCpuKernelMod {
     schema::RequestUpdateModelBuilder req_update_model_builder(*(fbb.get()));
     req_update_model_builder.add_fl_name(fbs_fl_name);
     req_update_model_builder.add_fl_id(fbs_fl_id);
+    req_update_model_builder.add_timestamp(fbs_timestamp);
     iteration_ = fl::worker::FLWorker::GetInstance().fl_iteration_num();
     req_update_model_builder.add_iteration(SizeToInt(iteration_));
     req_update_model_builder.add_feature_map(fbs_feature_maps_vector);

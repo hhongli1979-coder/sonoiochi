@@ -33,7 +33,7 @@ void SoftmaxCrossEntropyWithLogitsCpuKernelMod::InitInputOutputSize(const CNodeP
   DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_node);
   size_t type_size = sizeof(float);
-  std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   size_t tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
   (void)workspace_size_list_.emplace_back(tensor_size);
 }
@@ -41,14 +41,17 @@ void SoftmaxCrossEntropyWithLogitsCpuKernelMod::InitInputOutputSize(const CNodeP
 void SoftmaxCrossEntropyWithLogitsCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  if (AnfAlgo::IsShapesDynamic({shape})) {
+    return;
+  }
   dnnl::memory::dims mem_dims;
   (void)mem_dims.insert(mem_dims.end(), shape.begin(), shape.end());
   if (mem_dims.size() != 2) {
     MS_LOG(EXCEPTION) << "SoftmaxCrossEntropyWithLogits kernel dims invalid " << mem_dims.size();
   }
-  batch_size_ = shape[0];
-  class_num_ = shape[1];
+  batch_size_ = static_cast<size_t>(shape[0]);
+  class_num_ = static_cast<size_t>(shape[1]);
   if (batch_size_ == 0 || class_num_ == 0) {
     MS_LOG(EXCEPTION) << "Invalid batch size or class num input!";
   }
@@ -63,18 +66,21 @@ void SoftmaxCrossEntropyWithLogitsCpuKernelMod::InitKernel(const CNodePtr &kerne
 }
 
 void SoftmaxCrossEntropyWithLogitsCpuKernelMod::ForwardPostExecute(const float *logits, const float *labels,
-                                                                   float *output1, float *output2) const {
+                                                                   float *output1, float *output2) {
   float epsilon = std::numeric_limits<float>::min();
-  for (size_t i = 0; i < batch_size_; ++i) {
-    output1[i] = 0;
-    float loss = 0.0;
-    for (size_t j = 0; j < class_num_; ++j) {
-      float logit = logf(logits[i * class_num_ + j] <= 0.0 ? epsilon : logits[i * class_num_ + j]);
-      output2[i * class_num_ + j] = logits[i * class_num_ + j] - labels[i * class_num_ + j];
-      loss += labels[i * class_num_ + j] * logit;
+  auto task = [this, logits, labels, output1, output2, epsilon](size_t start, size_t end) {
+    for (size_t i = start; i < end; ++i) {
+      output1[i] = 0;
+      float loss = 0.0;
+      for (size_t j = 0; j < class_num_; ++j) {
+        float logit = logf(logits[i * class_num_ + j] <= 0.0 ? epsilon : logits[i * class_num_ + j]);
+        output2[i * class_num_ + j] = logits[i * class_num_ + j] - labels[i * class_num_ + j];
+        loss += labels[i * class_num_ + j] * logit;
+      }
+      output1[i] = -loss;
     }
-    output1[i] = -loss;
-  }
+  };
+  ParallelLaunchAutoSearch(task, batch_size_, this, &parallel_search_info_);
 }
 
 bool SoftmaxCrossEntropyWithLogitsCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,

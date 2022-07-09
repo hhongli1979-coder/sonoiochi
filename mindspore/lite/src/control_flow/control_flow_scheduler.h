@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_CONTROL_FLOW_SCHEDULER_H_
-#define MINDSPORE_LITE_SRC_CONTROL_FLOW_SCHEDULER_H_
+#ifndef MINDSPORE_LITE_SRC_CONTROL_FLOW_CONTROL_FLOW_SCHEDULER_H_
+#define MINDSPORE_LITE_SRC_CONTROL_FLOW_CONTROL_FLOW_SCHEDULER_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -27,12 +27,13 @@
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
 #include "nnacl/op_base.h"
-#include "src/inner_context.h"
+#include "src/runtime/inner_context.h"
 #include "src/tensor.h"
-#include "src/sub_graph_kernel.h"
+#include "src/runtime/sub_graph_kernel.h"
 #include "include/model.h"
 
 namespace mindspore::lite {
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 class ControlFlowScheduler {
  public:
   ControlFlowScheduler(InnerContext *ctx, const mindspore::Context *ms_ctx, std::vector<Tensor *> *src_tensors)
@@ -104,6 +105,26 @@ class ControlFlowScheduler {
   std::unordered_map<kernel::KernelExec *, size_t> *partial_kernel_subgraph_index_map_{};
 };
 
+#else
+
+class ControlFlowScheduler {
+ public:
+  ControlFlowScheduler(InnerContext *ctx, const mindspore::Context *ms_ctx, std::vector<Tensor *> *src_tensors)
+      : context_(ctx), src_tensors_(src_tensors) {}
+  ~ControlFlowScheduler() = default;
+  int Schedule(std::vector<kernel::KernelExec *> *dst_kernels);
+  void SetSubgraphForPartialNode(std::unordered_map<kernel::KernelExec *, size_t> *partial_kernel_subgraph_index_map,
+                                 std::unordered_map<size_t, kernel::KernelExec *> *subgraph_index_subgraph_kernel_map);
+  std::vector<kernel::KernelExec *> GetNonTailCalls() const { return {}; }
+  void RecordSubgraphCaller(const size_t &subgraph_index, kernel::KernelExec *partial_node);
+
+ private:
+  InnerContext *context_ = nullptr;
+  int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
+  std::vector<Tensor *> *src_tensors_ = nullptr;
+};
+#endif
+
 using ControlFlowSchedulerPtr = std::shared_ptr<ControlFlowScheduler>;
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_CONTROL_FLOW_SCHEDULER_H_
+#endif  // MINDSPORE_LITE_SRC_CONTROL_FLOW_CONTROL_FLOW_SCHEDULER_H_

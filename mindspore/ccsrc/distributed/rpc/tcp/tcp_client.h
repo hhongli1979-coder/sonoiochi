@@ -40,6 +40,9 @@ class TCPClient {
   // Connect to the specified server.
   bool Connect(const std::string &dst_url, size_t retry_count = 60);
 
+  // Check if the connection to dst_url has been established.
+  bool IsConnected(const std::string &dst_url);
+
   // Disconnect from the specified server.
   bool Disconnect(const std::string &dst_url, size_t timeout_in_sec = 5);
 
@@ -52,6 +55,9 @@ class TCPClient {
   // Retrieve a message from tcp server specified by the input message.
   // Returns nullptr after timeout.
   MessageBase *ReceiveSync(std::unique_ptr<MessageBase> &&msg, uint32_t timeout = 30);
+
+  // Force the data in the send buffer to be sent out.
+  bool Flush(const std::string &dst_url);
 
  private:
   // The basic TCP communication component used by the client.

@@ -20,10 +20,11 @@
 #include "include/errorcode.h"
 #include "tools/converter/converter.h"
 #include "tools/benchmark/run_benchmark.h"
-#include "src/mindrt_executor.h"
-#include "src/lite_session.h"
-#include "src/kernel_exec.h"
+#include "src/runtime/mindrt_executor.h"
+#include "src/runtime/lite_session.h"
+#include "src/runtime/kernel_exec.h"
 #include "src/common/file_utils.h"
+#include "include/converter.h"
 
 namespace mindspore {
 class MindrtParallelTest : public mindspore::CommonTest {
@@ -31,7 +32,7 @@ class MindrtParallelTest : public mindspore::CommonTest {
   MindrtParallelTest() {}
 };
 
-int CheckOffline1(session::LiteSession *session) {
+int CheckOffline1(lite::LiteSession *session) {
   /* -----------  start check -------------- */
   lite::LiteSession *lite_session = reinterpret_cast<lite::LiteSession *>(session);
   auto kernels = lite_session->get_kernels();
@@ -86,7 +87,7 @@ int CheckOffline1(session::LiteSession *session) {
   return lite::RET_OK;
 }
 
-int CheckRuntime1(session::LiteSession *session) {
+int CheckRuntime1(lite::LiteSession *session) {
   lite::LiteSession *lite_session = reinterpret_cast<lite::LiteSession *>(session);
   auto kernels = lite_session->get_kernels();
   if (kernels.size() != 6) {
@@ -96,12 +97,12 @@ int CheckRuntime1(session::LiteSession *session) {
 }
 
 TEST_F(MindrtParallelTest, offline1) {
-  const char *converter_argv[] = {"./converter", "--fmk=TFLITE",
-                                  "--modelFile=./mindrtParallel/mindrt_parallel_model.tflite",
-                                  "--outputFile=./mindrtParallel/mindrt_parallel_model_split",
-                                  "--configFile=./mindrtParallel/mindrt_parallel_model.config"};
-  int converter_ret = mindspore::lite::RunConverter(5, converter_argv);
-  ASSERT_EQ(converter_ret, lite::RET_OK);
+  mindspore::Converter converter(converter::kFmkTypeTflite, "./mindrtParallel/mindrt_parallel_model.tflite",
+                                 "./mindrtParallel/mindrt_parallel_model_split");
+  converter.SetConfigFile("./mindrtParallel/mindrt_parallel_model.config");
+
+  auto status = converter.Convert();
+  ASSERT_EQ(status, kSuccess);
 
   size_t size = 0;
   char *graph_buf = lite::ReadFile("./mindrtParallel/mindrt_parallel_model_split.ms", &size);
@@ -115,7 +116,7 @@ TEST_F(MindrtParallelTest, offline1) {
   ASSERT_NE(context, nullptr);
   context->enable_parallel_ = true;
 
-  session::LiteSession *session = session::LiteSession::CreateSession(context.get());
+  lite::LiteSession *session = lite::LiteSession::CreateSession(context.get());
   ASSERT_NE(session, nullptr);
 
   int benchmark_ret = session->CompileGraph(model.get());
@@ -135,11 +136,12 @@ TEST_F(MindrtParallelTest, offline1) {
 }
 
 TEST_F(MindrtParallelTest, runtime1) {
-  const char *converter_argv[] = {"./converter", "--fmk=TFLITE",
-                                  "--modelFile=./mindrtParallel/mindrt_parallel_model.tflite",
-                                  "--outputFile=./mindrtParallel/mindrt_parallel_model"};
-  int converter_ret = mindspore::lite::RunConverter(4, converter_argv);
-  ASSERT_EQ(converter_ret, lite::RET_OK);
+  mindspore::Converter converter(converter::kFmkTypeTflite, "./mindrtParallel/mindrt_parallel_model.tflite",
+                                 "./mindrtParallel/mindrt_parallel_model");
+  converter.SetConfigFile("./mindrtParallel/mindrt_parallel_model.config");
+
+  auto status = converter.Convert();
+  ASSERT_EQ(status, kSuccess);
 
   size_t size = 0;
   char *graph_buf = lite::ReadFile("./mindrtParallel/mindrt_parallel_model.ms", &size);
@@ -153,7 +155,7 @@ TEST_F(MindrtParallelTest, runtime1) {
   ASSERT_NE(context, nullptr);
   context->enable_parallel_ = true;
 
-  session::LiteSession *session = session::LiteSession::CreateSession(context.get());
+  lite::LiteSession *session = lite::LiteSession::CreateSession(context.get());
   ASSERT_NE(session, nullptr);
 
   int benchmark_ret = session->CompileGraph(model.get());

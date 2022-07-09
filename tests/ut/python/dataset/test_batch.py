@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import numpy as np
+
 import mindspore.dataset as ds
 from mindspore import log as logger
 from util import save_and_check_dict
@@ -23,7 +25,9 @@ GENERATE_GOLDEN = False
 
 def test_batch_01():
     """
-    Test batch: batch_size>1, drop_remainder=True, no remainder exists
+    Feature: Batch op
+    Description: Test Batch op with batch_size>1, drop_remainder=True, and no remainder exists
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_01")
     # define parameters
@@ -41,7 +45,9 @@ def test_batch_01():
 
 def test_batch_02():
     """
-    Test batch: batch_size>1, drop_remainder=True, remainder exists
+    Feature: Batch op
+    Description: Test Batch op with batch_size>1, drop_remainder=True, and remainder exists
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_02")
     # define parameters
@@ -59,7 +65,9 @@ def test_batch_02():
 
 def test_batch_03():
     """
-    Test batch: batch_size>1, drop_remainder=False, no remainder exists
+    Feature: Batch op
+    Description: Test Batch op with batch_size>1, drop_remainder=False, and no remainder exists
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_03")
     # define parameters
@@ -77,7 +85,9 @@ def test_batch_03():
 
 def test_batch_04():
     """
-    Test batch: batch_size>1, drop_remainder=False, remainder exists
+    Feature: Batch op
+    Description: Test Batch op with batch_size>1, drop_remainder=False, and remainder exists
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_04")
     # define parameters
@@ -95,7 +105,9 @@ def test_batch_04():
 
 def test_batch_05():
     """
-    Test batch: batch_size=1 (minimum valid size), drop_remainder default
+    Feature: Batch op
+    Description: Test Batch op with batch_size=1 (minimum valid size), drop_remainder default
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_05")
     # define parameters
@@ -112,7 +124,9 @@ def test_batch_05():
 
 def test_batch_06():
     """
-    Test batch: batch_size = number-of-rows-in-dataset, drop_remainder=True, reorder params
+    Feature: Batch op
+    Description: Test Batch op with batch_size = number-of-rows-in-dataset, drop_remainder=True, reorder parameters
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_06")
     # define parameters
@@ -130,7 +144,9 @@ def test_batch_06():
 
 def test_batch_07():
     """
-    Test batch: num_parallel_workers>1, drop_remainder=False, reorder params
+    Feature: Batch op
+    Description: Test Batch op with num_parallel_workers>1, drop_remainder=False, reorder parameters
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_07")
     # define parameters
@@ -150,7 +166,9 @@ def test_batch_07():
 
 def test_batch_08():
     """
-    Test batch: num_parallel_workers=1, drop_remainder default
+    Feature: Batch op
+    Description: Test Batch op with num_parallel_workers=1, drop_remainder default
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_08")
     # define parameters
@@ -168,7 +186,9 @@ def test_batch_08():
 
 def test_batch_09():
     """
-    Test batch: batch_size > number-of-rows-in-dataset, drop_remainder=False
+    Feature: Batch op
+    Description: Test Batch op with batch_size > number-of-rows-in-dataset, drop_remainder=False
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_09")
     # define parameters
@@ -186,7 +206,9 @@ def test_batch_09():
 
 def test_batch_10():
     """
-    Test batch: batch_size > number-of-rows-in-dataset, drop_remainder=True
+    Feature: Batch op
+    Description: Test Batch op with batch_size > number-of-rows-in-dataset, drop_remainder=True
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_10")
     # define parameters
@@ -204,7 +226,9 @@ def test_batch_10():
 
 def test_batch_11():
     """
-    Test batch: batch_size=1 and dataset-size=1
+    Feature: Batch op
+    Description: Test Batch op with batch_size=1 and dataset-size=1
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_11")
     # define parameters
@@ -223,7 +247,9 @@ def test_batch_11():
 
 def test_batch_12():
     """
-    Test batch: batch_size boolean value True, treated as valid value 1
+    Feature: Batch op
+    Description: Test Batch op with batch_size boolean value True, treated as valid value 1
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_batch_12")
     # define parameters
@@ -259,14 +285,17 @@ def test_batch_13():
 
 def test_batch_exception_01():
     """
-    Test batch exception: num_parallel_workers=0
+    Feature: Batch op
+    Description: Test Batch op with num_parallel_workers=0
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_01")
 
     # apply dataset operations
     data1 = ds.TFRecordDataset(DATA_DIR, shuffle=ds.Shuffle.FILES)
     try:
-        data1 = data1.batch(batch_size=2, drop_remainder=True, num_parallel_workers=0)
+        data1 = data1.batch(
+            batch_size=2, drop_remainder=True, num_parallel_workers=0)
         sum([1 for _ in data1])
 
     except Exception as e:
@@ -276,7 +305,9 @@ def test_batch_exception_01():
 
 def test_batch_exception_02():
     """
-    Test batch exception: num_parallel_workers<0
+    Feature: Batch op
+    Description: Test Batch op with num_parallel_workers<0
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_02")
 
@@ -293,7 +324,9 @@ def test_batch_exception_02():
 
 def test_batch_exception_03():
     """
-    Test batch exception: batch_size=0
+    Feature: Batch op
+    Description: Test Batch op with batch_size=0
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_03")
 
@@ -310,7 +343,9 @@ def test_batch_exception_03():
 
 def test_batch_exception_04():
     """
-    Test batch exception: batch_size<0
+    Feature: Batch op
+    Description: Test Batch op with batch_size<0
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_04")
 
@@ -327,7 +362,9 @@ def test_batch_exception_04():
 
 def test_batch_exception_05():
     """
-    Test batch exception: batch_size boolean value False, treated as invalid value 0
+    Feature: Batch op
+    Description: Test Batch op boolean value False, treated as invalid value 0
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_05")
 
@@ -344,7 +381,9 @@ def test_batch_exception_05():
 
 def test_batch_exception_07():
     """
-    Test batch exception: drop_remainder wrong type
+    Feature: Batch op
+    Description: Test Batch op with drop_remainder wrong type
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_07")
 
@@ -361,7 +400,9 @@ def test_batch_exception_07():
 
 def test_batch_exception_08():
     """
-    Test batch exception: num_parallel_workers wrong type
+    Feature: Batch op
+    Description: Test Batch op with num_parallel_workers wrong type
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_08")
 
@@ -378,7 +419,9 @@ def test_batch_exception_08():
 
 def test_batch_exception_09():
     """
-    Test batch exception: Missing mandatory batch_size
+    Feature: Batch op
+    Description: Test Batch op with missing mandatory batch_size
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_09")
 
@@ -395,7 +438,9 @@ def test_batch_exception_09():
 
 def test_batch_exception_10():
     """
-    Test batch exception: num_parallel_workers>>1
+    Feature: Batch op
+    Description: Test Batch op with num_parallel_workers>>1
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_10")
 
@@ -412,7 +457,9 @@ def test_batch_exception_10():
 
 def test_batch_exception_11():
     """
-    Test batch exception: wrong input order, num_parallel_workers wrongly used as drop_remainder
+    Feature: Batch op
+    Description: Test Batch op with wrong input order, num_parallel_workers wrongly used as drop_remainder
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_11")
     # define parameters
@@ -432,7 +479,9 @@ def test_batch_exception_11():
 
 def test_batch_exception_12():
     """
-    Test batch exception: wrong input order, drop_remainder wrongly used as batch_size
+    Feature: Batch op
+    Description: Test Batch op with wrong input order, drop_remainder wrongly used as batch_size
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_12")
     # define parameters
@@ -452,7 +501,9 @@ def test_batch_exception_12():
 
 def test_batch_exception_13():
     """
-    Test batch exception: invalid input parameter
+    Feature: Batch op
+    Description: Test Batch op with invalid input parameter
+    Expectation: Exception is raised as expected
     """
     logger.info("test_batch_exception_13")
     # define parameters
@@ -471,7 +522,9 @@ def test_batch_exception_13():
 
 def test_batch_exception_14():
     """
-    Test per_batch_map and input column name
+    Feature: Batch op
+    Description: Test per_batch_map and input column name
+    Expectation: Error is raised as expected
     """
     logger.info("test_batch_exception_14")
     batch_size = 2
@@ -480,12 +533,14 @@ def test_batch_exception_14():
     try:
         _ = data1.batch(batch_size=batch_size, input_columns=input_columns)
     except ValueError as e:
-        assert "per_batch_map and input_columns need to be passed in together." in str(e)
+        assert "input_columns can be specified only when per_batch_map is set." in str(e)
 
 
 def test_batch_exception_15():
     """
-    Test batch_size = int32 max value + 1
+    Feature: Batch op
+    Description: Test Batch op with batch_size = int32 max value + 1
+    Expectation: Error is raised as expected
     """
     logger.info("test_batch_exception_15")
     batch_size = 2147483647 + 1
@@ -497,6 +552,64 @@ def test_batch_exception_15():
     except ValueError as e:
         err_msg = str(e)
     assert "batch_size is not within the required interval of [1, 2147483647]" in err_msg
+
+
+def test_no_input_columns_01():
+    """
+    Feature: Batch op
+    Description: Test with per_batch_map has value but input_columns has no value
+    Expectation: Output is equal to the expected output
+    """
+    def gen_2_cols(num):
+        for i in range(1, 1 + num):
+            yield (np.array([i]), np.array([i ** 2]))
+
+    def swap_col(col1, col2, batch_info):
+        return ([np.copy(a) for a in col2], [np.copy(b) for b in col1])
+
+    def batch_map_config(num, s, f, col_order=None):
+        try:
+            dst = ds.GeneratorDataset((lambda: gen_2_cols(num)), ["col1", "col2"])
+            dst = dst.batch(batch_size=s, per_batch_map=f, column_order=col_order)
+            res = []
+            for row in dst.create_dict_iterator(num_epochs=1, output_numpy=True):
+                res.append(row)
+            return res
+        except (ValueError, RuntimeError, TypeError) as e:
+            return str(e)
+
+    res = batch_map_config(3, 3, swap_col)[0]
+    assert np.array_equal(res["col1"], [[1], [4], [9]]) and np.array_equal(res["col2"], [[1], [2], [3]])
+
+
+def test_no_input_columns_02():
+    """
+    Feature: Batch op
+    Description: Test per_batch_map has value but input_columns has no value and given output_columns parameter
+    Expectation: Output is equal to the expected output
+    """
+    def gen_2_cols(num):
+        for i in range(1, 1 + num):
+            yield (np.array([i]), np.array([i ** 2]))
+
+    def split_col(col1, col2, batch_info):
+        return (col1, [np.copy(arr) for arr in col2], [np.copy(-arr) for arr in col2])
+
+    def batch_map_config(num, s, f, out_nms, col_order=None):
+        try:
+            dst = ds.GeneratorDataset((lambda: gen_2_cols(num)), ["col1", "col2"])
+            dst = dst.batch(batch_size=s, per_batch_map=f, output_columns=out_nms, column_order=col_order)
+            res = []
+            for row in dst.create_dict_iterator(num_epochs=1, output_numpy=True):
+                res.append(row)
+            return res
+        except (ValueError, RuntimeError, TypeError) as e:
+            return str(e)
+
+    # split 2 col into 3 cols
+    res = batch_map_config(3, 3, split_col, ["col1", "col_x2", "col_y2"])[0]
+    assert np.array_equal(res["col1"], [[1], [2], [3]])
+    assert np.array_equal(res["col_x2"], [[1], [4], [9]]) and np.array_equal(res["col_y2"], [[-1], [-4], [-9]])
 
 
 if __name__ == '__main__':
@@ -527,4 +640,6 @@ if __name__ == '__main__':
     test_batch_exception_13()
     test_batch_exception_14()
     test_batch_exception_15()
+    test_no_input_columns_01()
+    test_no_input_columns_02()
     logger.info('\n')

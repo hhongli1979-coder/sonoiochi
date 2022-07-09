@@ -52,7 +52,7 @@ class FusedWeightDecayScaleMomentumGpuKernelMod : public DeprecatedNativeGpuKern
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be " << INPUT_NUM << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
 
@@ -62,9 +62,7 @@ class FusedWeightDecayScaleMomentumGpuKernelMod : public DeprecatedNativeGpuKern
       InitSizeLists();
       return true;
     }
-    for (size_t i = 0; i < variable_shape.size(); i++) {
-      element_num_ *= variable_shape[i];
-    }
+    element_num_ *= SizeOf(variable_shape);
 
     InitSizeLists();
     return true;

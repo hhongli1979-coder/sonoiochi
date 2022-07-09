@@ -80,7 +80,6 @@ ABSTRACT_REPORT_NAME_TRAITS(Slice)
 ABSTRACT_REPORT_NAME_TRAITS(Function)
 ABSTRACT_REPORT_NAME_TRAITS(Type)
 ABSTRACT_REPORT_NAME_TRAITS(KeywordArg)
-ABSTRACT_REPORT_NAME_TRAITS(Class)
 ABSTRACT_REPORT_NAME_TRAITS(RowTensor)
 ABSTRACT_REPORT_NAME_TRAITS(COOTensor)
 ABSTRACT_REPORT_NAME_TRAITS(CSRTensor)
@@ -100,7 +99,7 @@ std::shared_ptr<T> CheckArg(const std::string &op, const AbstractBasePtrList &ar
   return arg;
 }
 
-// check if each element in args_spec is type T, and can be joined.
+// check if each element in args_abs is type T, and can be joined.
 template <typename T>
 void CheckArgsSpec(const AbstractBasePtrList &args_list) {
   for (const auto &arg : args_list) {

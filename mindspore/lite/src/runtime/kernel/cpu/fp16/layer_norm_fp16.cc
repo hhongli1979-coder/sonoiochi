@@ -16,7 +16,7 @@
 #include "src/runtime/kernel/cpu/fp16/layer_norm_fp16.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "include/errorcode.h"
 #include "nnacl/fp16/layer_norm_fp16.h"
 
@@ -42,9 +42,9 @@ int LayerNormFp16CPUKernel::ReSize() {
   CHECK_NULL_RETURN(input);
   auto shape = input->shape();
   param_->begin_norm_axis_ =
-    param_->begin_norm_axis_ > 0 ? param_->begin_norm_axis_ : param_->begin_norm_axis_ + shape.size();
+    param_->begin_norm_axis_ >= 0 ? param_->begin_norm_axis_ : param_->begin_norm_axis_ + shape.size();
   param_->begin_params_axis_ =
-    param_->begin_params_axis_ > 0 ? param_->begin_params_axis_ : param_->begin_params_axis_ + shape.size();
+    param_->begin_params_axis_ >= 0 ? param_->begin_params_axis_ : param_->begin_params_axis_ + shape.size();
 
   param_->norm_outer_size_ = 1;
   for (int i = 0; i < param_->begin_norm_axis_; ++i) {

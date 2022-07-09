@@ -36,11 +36,14 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_ModelParallelRunner_init(J
     }
   } else {
     auto *c_runner_config = reinterpret_cast<mindspore::RunnerConfig *>(runner_config_ptr);
-    auto origin_context = c_runner_config->context;
+    auto origin_context = c_runner_config->GetContext();
     if (origin_context == nullptr) {
-      MS_LOGE("context is nullptr.");
-      delete runner;
-      return (jlong) nullptr;
+      auto ret = runner->Init(model_path_str);
+      if (ret != mindspore::kSuccess) {
+        delete runner;
+        return (jlong) nullptr;
+      }
+      return (jlong)runner;
     }
     auto copy_context = std::make_shared<mindspore::Context>();
     if (copy_context == nullptr) {
@@ -85,8 +88,8 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_ModelParallelRunner_init(J
       MS_LOGE("Make RunnerConfig failed");
       return (jlong) nullptr;
     }
-    runner_config->context = copy_context;
-    runner_config->workers_num = c_runner_config->workers_num;
+    runner_config->SetContext(copy_context);
+    runner_config->SetWorkersNum(c_runner_config->GetWorkersNum());
     auto ret = runner->Init(model_path_str, runner_config);
     if (ret != mindspore::kSuccess) {
       delete runner;
@@ -101,6 +104,7 @@ jobject GetParallelInOrOutTensors(JNIEnv *env, jobject thiz, jlong model_paralle
   jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
   jobject ret = env->NewObject(array_list, array_list_construct);
   jmethodID array_list_add = env->GetMethodID(array_list, "add", "(Ljava/lang/Object;)Z");
+  env->DeleteLocalRef(array_list);
 
   jclass long_object = env->FindClass("java/lang/Long");
   jmethodID long_object_construct = env->GetMethodID(long_object, "<init>", "(J)V");
@@ -123,6 +127,7 @@ jobject GetParallelInOrOutTensors(JNIEnv *env, jobject thiz, jlong model_paralle
     }
     jobject tensor_addr = env->NewObject(long_object, long_object_construct, jlong(tensor_ptr.release()));
     env->CallBooleanMethod(ret, array_list_add, tensor_addr);
+    env->DeleteLocalRef(tensor_addr);
   }
   return ret;
 }
@@ -137,6 +142,50 @@ Java_com_mindspore_ModelParallelRunner_getOutputs(JNIEnv *env, jobject thiz, jlo
   return GetParallelInOrOutTensors(env, thiz, model_parallel_runner_ptr, false);
 }
 
+extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_ModelParallelRunner_predictWithOutput(
+  JNIEnv *env, jobject thiz, jlong model_parallel_runner_ptr, jlongArray inputs, jlongArray outputs) {
+  auto *pointer = reinterpret_cast<mindspore::ModelParallelRunner *>(model_parallel_runner_ptr);
+  if (pointer == nullptr) {
+    MS_LOGE("Model runner pointer from java is nullptr");
+    return false;
+  }
+
+  auto input_size = static_cast<int>(env->GetArrayLength(inputs));
+  jlong *input_data = env->GetLongArrayElements(inputs, nullptr);
+  std::vector<mindspore::MSTensor> c_inputs;
+  for (int i = 0; i < input_size; i++) {
+    auto *tensor_pointer = reinterpret_cast<void *>(input_data[i]);
+    if (tensor_pointer == nullptr) {
+      MS_LOGE("input tensor pointer from java is nullptr");
+      return false;
+    }
+    auto &ms_tensor = *static_cast<mindspore::MSTensor *>(tensor_pointer);
+    c_inputs.push_back(ms_tensor);
+  }
+  env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
+
+  auto output_size = static_cast<int>(env->GetArrayLength(outputs));
+  jlong *output_data = env->GetLongArrayElements(outputs, nullptr);
+  std::vector<mindspore::MSTensor> c_outputs;
+  for (int i = 0; i < output_size; i++) {
+    auto *tensor_pointer = reinterpret_cast<void *>(output_data[i]);
+    if (tensor_pointer == nullptr) {
+      MS_LOGE("output tensor pointer from java is nullptr");
+      return false;
+    }
+    auto &ms_tensor = *static_cast<mindspore::MSTensor *>(tensor_pointer);
+    c_outputs.push_back(ms_tensor);
+  }
+  env->ReleaseLongArrayElements(outputs, output_data, JNI_ABORT);
+
+  auto ret = pointer->Predict(c_inputs, &c_outputs);
+  if (ret != mindspore::kSuccess) {
+    MS_LOGE("predict failed.");
+    return false;
+  }
+  return true;
+}
+
 extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_predict(JNIEnv *env, jobject thiz,
                                                                                     jlong model_parallel_runner_ptr,
                                                                                     jlongArray inputs) {
@@ -144,6 +193,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_pred
   jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
   jobject ret = env->NewObject(array_list, array_list_construct);
   jmethodID array_list_add = env->GetMethodID(array_list, "add", "(Ljava/lang/Object;)Z");
+  env->DeleteLocalRef(array_list);
   auto *pointer = reinterpret_cast<mindspore::ModelParallelRunner *>(model_parallel_runner_ptr);
   if (pointer == nullptr) {
     MS_LOGE("Model pointer from java is nullptr");
@@ -162,6 +212,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_pred
     auto &ms_tensor = *static_cast<mindspore::MSTensor *>(tensor_pointer);
     c_inputs.push_back(ms_tensor);
   }
+  env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
   std::vector<mindspore::MSTensor> outputs;
   pointer->Predict(c_inputs, &outputs);
   for (auto &tensor : outputs) {
@@ -173,7 +224,9 @@ extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_ModelParallelRunner_pred
     jclass long_object = env->FindClass("java/lang/Long");
     jmethodID long_object_construct = env->GetMethodID(long_object, "<init>", "(J)V");
     jobject tensor_addr = env->NewObject(long_object, long_object_construct, jlong(tensor_ptr.release()));
+    env->DeleteLocalRef(long_object);
     env->CallBooleanMethod(ret, array_list_add, tensor_addr);
+    env->DeleteLocalRef(tensor_addr);
   }
   return ret;
 }

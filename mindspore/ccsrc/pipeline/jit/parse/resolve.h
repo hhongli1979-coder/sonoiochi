@@ -93,7 +93,7 @@ class Script final : public Named {
   ~Script() override = default;
   MS_DECLARE_PARENT(Script, Named);
 
-  std::string script() { return script_; }
+  std::string script() const { return script_; }
   abstract::AbstractBasePtr ToAbstract() override {
     return std::make_shared<abstract::AbstractScript>(shared_from_base<Script>());
   }
@@ -141,16 +141,6 @@ class MsClassObject final : public PyObjectWrapper {
   abstract::AbstractBasePtr ToAbstract() override;
 };
 using MsClassObjectPtr = std::shared_ptr<MsClassObject>;
-
-// ClassObject class wrappers dataclass
-class ClassObject final : public PyObjectWrapper {
- public:
-  explicit ClassObject(const py::object &obj, const std::string &name = "Python dataclass")
-      : PyObjectWrapper(obj, name) {}
-  ~ClassObject() override = default;
-  MS_DECLARE_PARENT(ClassObject, PyObjectWrapper);
-  abstract::AbstractBasePtr ToAbstract() override;
-};
 
 // ClassType class wrappers class name in python
 class ClassType final : public PyObjectWrapper {

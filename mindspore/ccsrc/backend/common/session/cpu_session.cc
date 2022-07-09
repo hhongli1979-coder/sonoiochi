@@ -27,7 +27,9 @@
 #include "plugin/factory/ms_factory.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
+#ifdef ENABLE_AKG
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
+#endif
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pass_manager.h"
@@ -42,7 +44,7 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -87,7 +89,7 @@ void CPUSession::Reorder(std::vector<CNodePtr> *node_list) {
 void CPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode && ps::PSContext::instance()->is_ps_mode()) {
@@ -119,7 +121,7 @@ void CPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_
 
 GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   auto graph_id = graph_sum_;
-  auto graph = ConstructKernelGraph(lst, outputs, DeviceAddressType::kCPU);
+  auto graph = ConstructKernelGraph(lst, outputs, DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(graph);
   opt::AddDynamicShapeAttrPass(graph);
   MS_LOG(INFO) << "Set kernel info";
@@ -184,8 +186,7 @@ void CPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
     if (common::AnfAlgo::IsParameterWeight(input_param) && !tensor->IsUpdatedByDevice()) {
       continue;
     }
-    if (std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address)->DeviceType() !=
-        device::DeviceAddressType::kCPU) {
+    if (std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address)->GetDeviceType() != device::DeviceType::kCPU) {
       tensor->data_sync(false);
     }
   }
@@ -196,7 +197,7 @@ void CPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_grap
   MS_LOG(INFO) << "Bind input output address";
   runtime_.BindInputOutput(kernel_graph.get(), inputs, outputs);
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
   InitPSParamAndOptim(kernel_graph, inputs);
 #endif
 }
@@ -256,10 +257,8 @@ void CPUSession::UpdateDynamicOutputShape(const std::map<tensor::TensorPtr, Kern
       const auto &kernel = tensor_node.second.first;
       const auto &output_index = tensor_node.second.second;
       const auto &shape = common::AnfAlgo::GetOutputInferShape(kernel, output_index);
-      std::vector<int64_t> refresh_shape;
-      (void)std::copy(shape.begin(), shape.end(), std::back_inserter(refresh_shape));
       MS_EXCEPTION_IF_NULL(tensor_node.first);
-      tensor_node.first->set_shape(refresh_shape);
+      tensor_node.first->set_shape(shape);
     }
   }
 }
@@ -299,7 +298,7 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   }
   UpdateDynamicOutputShape(tensor_to_node);
   // update output abstract of dynamic op to op_run_info
-  if (op_run_info->is_dynamic_shape) {
+  if (op_run_info->output_is_dynamic_shape) {
     UpdateOutputAbstract(kernel_graph, op_run_info);
   }
   SetOutputFlags(*outputs);
@@ -393,12 +392,14 @@ void CPUSession::BuildKernel(const KernelGraph *kernel_graph) {
     } else {
       auto kernel_attrs = cpu_kernel_mod->GetOpSupport();
       SetCpuRefMapToKernelInfo(kernel_node, kernel_attrs);
-      auto [base_operator, input_tensors, output_tensors] = kernel::GetArgsFromCNode(kernel_node);
-      if (!cpu_kernel_mod->Init(base_operator, input_tensors, output_tensors)) {
+      auto args = kernel::AbstractArgsFromCNode(kernel_node);
+      auto ret = cpu_kernel_mod->Init(args.op, args.inputs, args.outputs);
+      if (!ret) {
         MS_LOG(EXCEPTION) << trace::DumpSourceLines(kernel_node);
       }
-      if (!cpu_kernel_mod->Reinit(input_tensors, output_tensors, kernel::GetReinitArgs(kernel_node))) {
-        MS_LOG(EXCEPTION) << "CPU kernel op [" << kernel_node->fullname_with_scope() << "] Reinit failed.";
+      if (cpu_kernel_mod->Resize(args.op, args.inputs, args.outputs, kernel::GetKernelDepends(kernel_node)) ==
+          kernel::KRET_RESIZE_FAILED) {
+        MS_LOG(EXCEPTION) << "CPU kernel op [" << kernel_node->fullname_with_scope() << "] Resize failed.";
       }
       AnfAlgo::SetKernelMod(cpu_kernel_mod, kernel_node.get());
       MS_LOG(INFO) << "Cpu build success operator[" << kernel_name << "].";

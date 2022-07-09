@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -65,8 +65,6 @@ const char PYTHON_MOD_GET_OBJ_ID[] = "get_obj_id";
 const char PYTHON_MOD_GET_CLASS_INSTANCE_TYPE[] = "get_class_instance_type";
 const char PYTHON_MOD_CREATE_INSTANCE[] = "create_instance";
 const char PYTHON_MOD_IS_SUPPORTED_CREATE_INSTANCE_TYPE[] = "is_supported_create_instance_type";
-const char PYTHON_MOD_GET_DATACLASS_ATTRS[] = "get_dataclass_attributes";
-const char PYTHON_MOD_GET_DATACLASS_METHODS[] = "get_dataclass_methods";
 const char PYTHON_MOD_IS_CLASS_TYPE[] = "is_class_type";
 const char PYTHON_MOD_GET_MS_CLASS_NAME[] = "get_ms_class_name";
 const char PYTHON_MOD_GET_MODULE_NAMESPACE[] = "get_module_namespace";
@@ -80,6 +78,7 @@ const char PYTHON_MOD_CONVERT_CELL_LIST_TO_SEQUENCE[] = "convert_cell_list_to_se
 const char PYTHON_MOD_GET_ITEM_FROM_SEQUENCE[] = "get_obj_from_sequence";
 const char PYTHON_MOD_CONVERT_TO_MS_TENSOR[] = "convert_to_ms_tensor";
 const char PYTHON_MOD_EVAL_PY_SCRIPT[] = "eval_script";
+const char PYTHON_MOD_GET_SCRIPT_IDS[] = "get_script_ids";
 const char PYTHON_MOD_PYTHON_ISINSTANCE[] = "python_isinstance";
 const char PYTHON_MOD_MS_ISINSTANCE[] = "ms_isinstance";
 
@@ -161,18 +160,21 @@ const char RESOLVE_NAMESPACE_NAME_MODULE[] = "Module";             // For Module
 
 // Define Resolve type.
 enum ResolveTypeDef : int64_t {
-  RESOLVE_TYPE_NONE = 0,            // Resolve None
-  RESOLVE_TYPE_FUNCTION = 1,        // Resolve function
-  RESOLVE_TYPE_METHOD = 2,          // Resolve class method
-  RESOLVE_TYPE_CLASS_TYPE = 3,      // Resolve class type
-  RESOLVE_TYPE_CLASS_INSTANCE = 4,  // Resolve the class instance of common class
-  RESOLVE_TYPE_INVALID = 0xFF       // Resolve invalid
+  RESOLVE_TYPE_NONE = 0,                // Resolve None
+  RESOLVE_TYPE_FUNCTION = 1,            // Resolve function
+  RESOLVE_TYPE_METHOD = 2,              // Resolve class method
+  RESOLVE_TYPE_CLASS_TYPE = 3,          // Resolve class type
+  RESOLVE_TYPE_CLASS_INSTANCE = 4,      // Resolve the class instance of common class
+  RESOLVE_TYPE_NUMPY_INT_NUMBER = 5,    // Resolve numpy number int type
+  RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 6,  // Resolve numpy number float type
+  RESOLVE_TYPE_INVALID = 0xFF           // Resolve invalid
 };
 
 // Define the class instance detail type When the type is RESOLVE_TYPE_CLASS_INSTANCE.
 enum ClassInstanceTypeDef {
-  CLASS_INSTANCE_TYPE_CELL = 0,       // Class instance type is Cell.
-  CLASS_INSTANCE_TYPE_PRIMITIVE = 1,  // Class instance type is Primitive.
+  CLASS_INSTANCE_TYPE_CELL = 0,         // Class instance type is Cell.
+  CLASS_INSTANCE_TYPE_PRIMITIVE = 1,    // Class instance type is Primitive.
+  CLASS_INSTANCE_TYPE_NUMPY_ARRAY = 2,  // Class instance type is Numpy Array.
   CLASS_INSTANCE_TYPE_INVALID = 0xFF
 };
 
@@ -181,16 +183,18 @@ enum SyntaxSupportDef : int {
   SYNTAX_SUPPORTED = 0,                  // supported syntax
   SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1,  // unsupported internal type
   SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2,  // unsupported external type
-  SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 3,   // unsupported special type
+  SYNTAX_HYBRID_TYPE = 3,                // hybrid type
   SYNTAX_UNSUPPORTED_NAMESPACE = 4       // unsupported namespace
 };
 
 // Convert python object to ValuePtr.
-bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature = false, const TypePtr &dtype = nullptr);
+bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature = false, const TypePtr &dtype = nullptr,
+                 bool forbid_reuse = false);
 
 // Convert python obj to graph.
 FuncGraphPtr ConvertToFuncGraph(const py::object &obj,
-                                const std::string &python_mod_get_parse_method = PYTHON_MOD_GET_PARSE_METHOD);
+                                const std::string &python_mod_get_parse_method = PYTHON_MOD_GET_PARSE_METHOD,
+                                bool forbid_reuse = false);
 
 // Parse the python object to graph.
 FuncGraphPtr ParsePythonCode(const py::object &obj,

@@ -156,11 +156,6 @@ int Calibrator::AddQuantizedOp(const CNodePtr &cnode) {
 }
 
 int Calibrator::GenerateInputData(const std::string &input_name, size_t image_index,
-                                  mindspore::tensor::MSTensor *tensor) const {
-  return preprocess::PreProcess(data_pre_process_param_, input_name, image_index, tensor);
-}
-
-int Calibrator::GenerateInputData(const std::string &input_name, size_t image_index,
                                   mindspore::MSTensor *tensor) const {
   return preprocess::PreProcess(data_pre_process_param_, input_name, image_index, tensor);
 }
@@ -178,12 +173,12 @@ int Calibrator::CollectDataDistribution(
     if (tensor.IsConst() || tensor.DataType() != DataType::kNumberTypeFloat32) {
       continue;
     }
-    const auto *tensor_data = reinterpret_cast<const float *>(tensor.Data().get());
+    const auto *tensor_data = static_cast<const float *>(tensor.Data().get());
     if (tensor_data == nullptr) {
       MS_LOG(ERROR) << tensor.Name() << " tensor_data is nullptr.";
       return RET_ERROR;
     }
-    size_t elem_count = tensor.ElementNum();
+    size_t elem_count = static_cast<size_t>(tensor.ElementNum());
     MS_CHECK_GT(elem_count, 0, RET_ERROR);
     std::vector<float> data(tensor_data, tensor_data + elem_count);
     if (collect_type == MIN_MAX) {

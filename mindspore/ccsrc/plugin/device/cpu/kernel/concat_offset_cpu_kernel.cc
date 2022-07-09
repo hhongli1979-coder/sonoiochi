@@ -39,7 +39,7 @@ void ConcatOffsetCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   }
   if (axis_ >= input_1_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the 'axis' should be less than the dimension of 'input_x', but got 'axis': " << axis_
+                      << "', the 'axis' must be less than the dimension of 'input_x', but got 'axis': " << axis_
                       << ", and the dimension of 'input_x': " << input_1_shape.size();
   }
 
@@ -61,15 +61,15 @@ bool ConcatOffsetCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   }
   auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->addr);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node_);
-  std::vector<size_t> offset{0};
-  size_t all_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node_, 0)[axis_];
+  ShapeVector offset{0};
+  auto all_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node_, 0)[axis_];
 
   // cal offset
   for (size_t i = 1; i < input_num; i++) {
     auto input_shape_i = common::AnfAlgo::GetPrevNodeOutputInferShape(node_, i);
     if (axis_ >= input_shape_i.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the 'axis' should be less than the dimension of input, but got 'axis': " << axis_
+                        << "', the 'axis' must be less than the dimension of input, but got 'axis': " << axis_
                         << ", and the dimension of the " << i << "'th input: " << input_shape_i.size();
     }
     offset.emplace_back(all_shape);
@@ -77,16 +77,16 @@ bool ConcatOffsetCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   }
   auto output_shape = common::AnfAlgo::GetOutputInferShape(node_, 0);
   if (output_shape.size() != kConcatOffsetOutputShapeSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output should be "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output must be "
                       << kConcatOffsetOutputShapeSize << ", but got:" << output_shape.size();
   }
-  if (output_shape[0] != input_num) {
+  if (LongToSize(output_shape[0]) != input_num) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the first dimension value of output should be equal to "
+                      << "', the first dimension value of output must be equal to "
                          "the number of input, but got the first dimension value of output: "
                       << output_shape[0] << ", and the number of input: " << input_num;
   }
-  size_t rank = output_shape[1];
+  size_t rank = LongToSize(output_shape[1]);
   size_t idx = 0;
   for (size_t i = 0; i < input_num; ++i) {
     for (size_t j = 0; j < rank; ++j) {

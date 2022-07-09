@@ -16,7 +16,7 @@
 This file contains contains basic classes that help users do flexible dataset loading.
 You can define your own dataset loading class, and use GeneratorDataset to help load data.
 You can refer to the
-`tutorial <https://www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/custom.html#loading-user-defined-dataset>`
+`tutorial <https://www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/custom.html>`_
 to help define your dataset loading.
 After declaring the dataset object, you can further apply dataset operations
 (e.g. filter, skip, concat, map, batch) on it.
@@ -205,10 +205,11 @@ class SamplerFn:
 
         if multi_process and get_enable_shared_mem():
             _check_shm_usage(num_worker, queue_size, max_rowsize)
+        count = multiprocessing.Value('i', 0)
         for _ in range(num_worker):
             if multi_process is True:
                 try:
-                    worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size, self.ppid)
+                    worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size, self.ppid, count)
                 except Exception:
                     raise RuntimeError("Init multiprocessing.Queue() failed, This might be caused by insufficient shm, "
                                        "and the recommended shm size is at least 5 GB.")
@@ -329,7 +330,7 @@ class SamplerFn:
         if hasattr(self, 'eot') and self.eot is not None and not self.eot.is_set():
             self.eot.set()
         if hasattr(self, 'cleaning_process') and self.cleaning_process is not None:
-            _PythonMultiprocessing._terminate_process([self.cleaning_process])  # pylint: disable=W0212
+            _PythonMultiprocessing._terminate_processes([self.cleaning_process])  # pylint: disable=W0212
 
     @classmethod
     def _finalize_join(cls, twr, eot):
@@ -360,7 +361,7 @@ def _main_process_already_exit(eof, is_multiprocessing, idx_queue, result_queue,
     Judge whether main process already exit.
     """
     if eof.is_set() or (is_multiprocessing and platform.system().lower() != 'windows' and
-                        not _PythonMultiprocessing.process_still_alive(ppid)):
+                        not _PythonMultiprocessing.is_process_alive(ppid)):
         if is_multiprocessing:
             idx_queue.cancel_join_thread()
             result_queue.cancel_join_thread()
@@ -451,10 +452,10 @@ class _GeneratorWorkerMp(multiprocessing.Process):
     Worker process for multiprocess Generator.
     """
 
-    def __init__(self, dataset, eof, max_rowsize, queue_size, ppid):
+    def __init__(self, dataset, eof, max_rowsize, queue_size, ppid, count):
         self.idx_queue = multiprocessing.Queue(queue_size)
         if get_enable_shared_mem():
-            self.res_queue = _SharedQueue(queue_size, max_rowsize=max_rowsize)
+            self.res_queue = _SharedQueue(queue_size, count, max_rowsize=max_rowsize)
         else:
             self.res_queue = multiprocessing.Queue(queue_size)
         self.idx_queue._joincancelled = True  # pylint: disable=W0212
@@ -712,10 +713,14 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         return new_op
 
     def is_shuffled(self):
-        return self.sampler.is_shuffled()
+        if self.sampler:
+            return self.sampler.is_shuffled()
+        return False
 
     def is_sharded(self):
-        return self.sampler.is_sharded()
+        if self.sampler:
+            return self.sampler.is_sharded()
+        return False
 
     def parse(self, children=None):
         if self.schema is None:

@@ -17,9 +17,8 @@ import pytest
 
 import mindspore.dataset as ds
 import mindspore.common.dtype as mstype
-import mindspore.dataset.vision.c_transforms as C
-import mindspore.dataset.transforms.c_transforms as C2
-
+import mindspore.dataset.vision as C
+import mindspore.dataset.transforms as C2
 
 DATA_DIR = "../data/dataset/testPK/data"
 BATCH_SIZE = 2
@@ -27,7 +26,7 @@ BATCH_SIZE = 2
 
 def test_offload():
     """
-    Feature: test map offload flag.
+    Feature: Test map offload flag.
     Description: Input is image dataset.
     Expectation: Output should be same with activated or deactivated offload.
     """
@@ -47,6 +46,30 @@ def test_offload():
                                       dataset_1.create_tuple_iterator(num_epochs=1, output_numpy=True)):
         np.testing.assert_array_equal(img_0, img_1)
         break
+
+
+def test_offload_string():
+    """
+    Feature: Test map offload flag with string tensors.
+    Description: Input is text dataset.
+    Expectation: Output should be same with activated or deactivated offload (incl. decoded text).
+    """
+
+    # Dataset with offload activated.
+    data0 = ds.TextFileDataset("../data/dataset/testVocab/words.txt", shuffle=False)
+
+    # Dataset with offload not activated.
+    data1 = ds.TextFileDataset("../data/dataset/testVocab/words.txt", shuffle=False)
+
+    # Use Data Transforms PadEnd op in operations list for Map
+    padend_op = C2.PadEnd([100], pad_value='<pad>')
+
+    data0 = data0.map(operations=[padend_op], input_columns=["text"], offload=True)
+    data1 = data1.map(operations=[padend_op], input_columns=["text"])
+
+    for d0, d1 in zip(data0.create_dict_iterator(num_epochs=1, output_numpy=True),
+                      data1.create_dict_iterator(num_epochs=1, output_numpy=True)):
+        np.testing.assert_array_equal(d0['text'], (d1['text']))
 
 
 def test_auto_offload():
@@ -104,6 +127,7 @@ def test_offload_multi_column():
     Description: Input is an image dataset, copy the image column and apply map operations to both images.
     Expectation: Output should be same with both offload activated and deactivated.
     """
+
     def copy_column(x, y):
         return x, x, y
 
@@ -141,6 +165,7 @@ def test_offload_column_mapping():
     Description: Input is an image dataset, copy the image column, then apply offload to only copied column.
     Expectation: The offload model dataset column index value is 1 (second column).
     """
+
     def copy_column(x, y):
         return x, x, y
 
@@ -159,7 +184,7 @@ def test_offload_column_mapping():
 
 def test_offload_concat_dataset_1():
     """
-    Feature: test map offload flag for concatenated dataset.
+    Feature: Test map offload flag for concatenated dataset.
     Description: Input is image dataset.
     Expectation: Should raise RuntimeError.
     """
@@ -185,7 +210,7 @@ def test_offload_concat_dataset_1():
 
 def test_offload_concat_dataset_2():
     """
-    Feature: test map offload flag for concatenated dataset.
+    Feature: Test map offload flag for concatenated dataset.
     Description: Input is image dataset.
     Expectation: Should raise RuntimeError.
     """
@@ -210,7 +235,7 @@ def test_offload_concat_dataset_2():
 
 def test_offload_normalize_op():
     """
-    Feature: test map offload Normalize op.
+    Feature: Test map offload Normalize op.
     Description: Input is image dataset.
     Expectation: Output should be same with activated or deactivated offload for Normalize op.
     """
@@ -239,7 +264,7 @@ def test_offload_normalize_op():
 
 def test_offload_rescale_op():
     """
-    Feature: test map offload Rescale op.
+    Feature: Test map offload Rescale op.
     Description: Input is image dataset.
     Expectation: Output should be same with activated or deactivated offload for Rescale op.
     """
@@ -268,20 +293,42 @@ def test_offload_rescale_op():
 
 def test_offload_typecast_op():
     """
-    Feature: test map offload TypeCast op.
+    Feature: Test map offload TypeCast op.
     Description: Input is image dataset.
     Expectation: Output should be the same with activated or deactivated offload for TypeCast op.
     """
     # Dataset without offload activated.
-    ds_baseline = ds.ImageFolderDataset(DATA_DIR)
+    ds_baseline = ds.ImageFolderDataset(DATA_DIR, num_samples=3)
     ds_baseline = ds_baseline.map(operations=[C.Decode(), C2.TypeCast(mstype.float32)], input_columns="image")
-    ds_baseline = ds_baseline.map(operations=[C2.TypeCast(mstype.int32)], input_columns="label")
+    ds_baseline = ds_baseline.map(operations=[C2.TypeCast("int32")], input_columns="label")
 
     # Dataset with offload activated.
-    ds_offload = ds.ImageFolderDataset(DATA_DIR)
+    ds_offload = ds.ImageFolderDataset(DATA_DIR, num_samples=10)
     ds_offload = ds_offload.map(operations=[C.Decode(), C2.TypeCast(mstype.float32)],
                                 input_columns="image", offload=True)
-    ds_offload = ds_offload.map(operations=[C2.TypeCast(mstype.int32)], input_columns="label", offload=True)
+    ds_offload = ds_offload.map(operations=[C2.TypeCast("int32")], input_columns="label", offload=True)
+
+    for (img_0, _), (img_1, _) in zip(ds_baseline.create_tuple_iterator(num_epochs=1, output_numpy=True),
+                                      ds_offload.create_tuple_iterator(num_epochs=1, output_numpy=True)):
+        np.testing.assert_almost_equal(img_0, img_1, decimal=6)
+
+
+def test_offload_typecast_op_2():
+    """
+    Feature: Test map offload TypeCast op.
+    Description: Test TypeCast op with numpy data type input, and alias ToType
+    Expectation: Output should be the same with activated or deactivated offload for TypeCast op.
+    """
+    # Dataset without offload activated.
+    ds_baseline = ds.ImageFolderDataset(DATA_DIR, num_samples=2)
+    ds_baseline = ds_baseline.map(operations=[C.Decode(), C2.TypeCast(np.float32)], input_columns="image")
+    ds_baseline = ds_baseline.map(operations=[C.ToType(mstype.int32)], input_columns="label")
+
+    # Dataset with offload activated.
+    ds_offload = ds.ImageFolderDataset(DATA_DIR, num_samples=5)
+    ds_offload = ds_offload.map(operations=[C.Decode(), C2.TypeCast(np.float32)],
+                                input_columns="image", offload=True)
+    ds_offload = ds_offload.map(operations=[C.ToType(mstype.int32)], input_columns="label", offload=True)
 
     for (img_0, _), (img_1, _) in zip(ds_baseline.create_tuple_iterator(num_epochs=1, output_numpy=True),
                                       ds_offload.create_tuple_iterator(num_epochs=1, output_numpy=True)):
@@ -330,7 +377,7 @@ def test_offload_not_end_of_pipeline():
 
 def test_offload_dim_check():
     """
-    Feature: test input has the required number of dimensions for offload operation.
+    Feature: Test input has the required number of dimensions for offload operation.
     Description: Input is image dataset.
     Expectation: Should raise ValueError.
     """
@@ -347,7 +394,7 @@ def test_offload_dim_check():
 
 def test_offload_random_sharpness_op():
     """
-    Feature: test map offload RandomSharpness op.
+    Feature: Test map offload RandomSharpness op.
     Description: Input is image dataset.
     Expectation: Output should be same with activated or deactivated offload for RandomSharpness op.
     """
@@ -372,8 +419,30 @@ def test_offload_random_sharpness_op():
         break
 
 
+def test_offload_with_dict_itr():
+    """
+    Feature: Test offload
+    Description: Test map offload with pyfuncs and dict iterator
+    Expectation: Test passes without hangs
+    """
+    dataset = ds.ImageFolderDataset(DATA_DIR, shuffle=False, decode=False, num_samples=3)
+    dataset = dataset.map(operations=[lambda x: x], input_columns="image", python_multiprocessing=False,
+                          num_parallel_workers=1)
+
+    type_cast_op = C2.TypeCast(mstype.int32)
+    dataset = dataset.map(operations=type_cast_op, input_columns="label", offload=True, python_multiprocessing=False,
+                          num_parallel_workers=1)
+    # the test is passing with no hangs when num_epochs is not set
+    num = 0
+    for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
+        num += 1
+
+    assert num == 3
+
+
 if __name__ == "__main__":
     test_offload()
+    test_offload_string()
     test_auto_offload()
     test_offload_column_validation()
     test_offload_column_mapping()
@@ -383,7 +452,9 @@ if __name__ == "__main__":
     test_offload_normalize_op()
     test_offload_rescale_op()
     test_offload_typecast_op()
+    test_offload_typecast_op_2()
     test_offload_different_column_end_of_pipeline()
     test_offload_not_end_of_pipeline()
     test_offload_dim_check()
     test_offload_random_sharpness_op()
+    test_offload_with_dict_itr()

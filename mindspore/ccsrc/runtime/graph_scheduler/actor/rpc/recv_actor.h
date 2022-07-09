@@ -36,8 +36,11 @@ class RecvActor : public RpcActor {
                      const std::set<size_t> &modifiable_ref_output_indexes)
       : RpcActor(name, kernel, device_context, memory_manager_aid, debug_aid, recorder_aid, strategy,
                  modifiable_ref_input_indexes, modifiable_ref_output_indexes, KernelTransformType::kRecvActor),
-        is_context_valid_(false) {}
-  ~RecvActor() override = default;
+        server_(nullptr),
+        is_context_valid_(false),
+        ip_(""),
+        port_(0) {}
+  ~RecvActor() override;
 
   // Besides set the op context, this method also notify the message handler to 'RunOpInterProcessData'.
   void SetOpcontext(OpContext<DeviceTensor> *const op_context) override;
@@ -64,13 +67,15 @@ class RecvActor : public RpcActor {
   // Besides erasing input data and input controls when finish actor running, inter-process inputs should be erased.
   void EraseInput(const OpContext<DeviceTensor> *context) override;
 
- private:
-  // The message callback of the tcp server.
-  MessageBase *HandleMessage(MessageBase *const msg);
+  // Before calling the Run method in KernelActor, some preprocess like inferring shape should be done. So rewrite the
+  // Run method.
+  void Run(OpContext<DeviceTensor> *const context) override;
 
-  // The network address of this recv actor. It's generated automatically by rpc module.
-  std::string ip_;
-  uint32_t port_;
+  // Set the message handler of the server.
+  virtual void SetMessageHandler();
+
+  // Parse finalize command message from received message.
+  virtual void ParseFinalizeReqData(size_t data_len, const MessageBase *const msg, bool *need_finalize) {}
 
   std::unique_ptr<TCPServer> server_;
 
@@ -78,6 +83,29 @@ class RecvActor : public RpcActor {
   bool is_context_valid_;
   std::mutex context_mtx_;
   std::condition_variable context_cv_;
+
+ private:
+  // Create abstract and add to the abstract list.
+  void AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const ShapeVector &shapes, TypeId data_type,
+                          size_t input_index);
+
+  // Parse the protobuf message from the given buffer. The format is as below.
+  // |--------22 bytes------|---4 bytes--|PB data size bytes| data size bytes |
+  // |RPC_DYNAMIC_SHAPE_DATA|PB data size|      PB data     | real data       |
+  // Return dynamic shape data length.
+  size_t ParseDynamicShapeData(const std::string &dynamic_shape_data, AbstractBasePtrList *args_spec_list,
+                               size_t count);
+
+  // After Recv actor receives data from a remote peer, the data could be with dynamic shape so we need to preprocess
+  // it, e.g., infer shape for RpcRecv kernel and call Resize().
+  void PreprocessRemoteInput(MessageBase *const msg, bool *need_finalize);
+
+  // The message callback of the tcp server.
+  MessageBase *HandleMessage(MessageBase *const msg);
+
+  // The network address of this recv actor. It's generated automatically by rpc module.
+  std::string ip_;
+  uint32_t port_;
 };
 
 using RecvActorPtr = std::shared_ptr<RecvActor>;

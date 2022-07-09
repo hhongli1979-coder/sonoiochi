@@ -24,7 +24,7 @@ from mindspore.dataset.core.validator_helpers import check_float32, check_float3
     check_int32_not_zero, check_list_same_size, check_non_negative_float32, check_non_negative_int32, \
     check_pos_float32, check_pos_int32, check_value, INT32_MAX, parse_user_args, type_check
 from .utils import BorderType, DensityFunction, FadeShape, GainType, Interpolation, MelType, Modulation, NormType, \
-    ScaleType, WindowType
+    ResampleMethod, ScaleType, WindowType
 
 
 def check_amplitude_to_db(method):
@@ -286,6 +286,87 @@ def check_gain(method):
     return new_method
 
 
+def check_mel_scale_n_mels(n_mels):
+    """Wrapper method to check the parameters of n_mels."""
+    type_check(n_mels, (int,), "n_mels")
+    check_pos_int32(n_mels, "n_mels")
+
+
+def check_mel_scale_sample_rate(sample_rate):
+    """Wrapper method to check the parameters of sample_rate."""
+    type_check(sample_rate, (int,), "sample_rate")
+    check_pos_int32(sample_rate, "sample_rate")
+
+
+def check_mel_scale_freq(f_min, f_max, sample_rate):
+    """Wrapper method to check the parameters of f_min and f_max."""
+    type_check(f_min, (int, float), "f_min")
+    check_float32(f_min, "f_min")
+
+    if f_max is not None:
+        type_check(f_max, (int, float), "f_max")
+        check_pos_float32(f_max, "f_max")
+        if f_min >= f_max:
+            raise ValueError("MelScale: f_max should be greater than f_min.")
+    else:
+        if f_min >= sample_rate // 2:
+            raise ValueError("MelScale: sample_rate // 2 should be greater than f_min when f_max is set to None.")
+
+
+def check_mel_scale_n_stft(n_stft):
+    """Wrapper method to check the parameters of n_stft."""
+    type_check(n_stft, (int,), "n_stft")
+    check_pos_int32(n_stft, "n_stft")
+
+
+def check_mel_scale_norm(norm):
+    """Wrapper method to check the parameters of norm."""
+    type_check(norm, (NormType,), "norm")
+
+
+def check_mel_scale_mel_type(mel_type):
+    """Wrapper method to check the parameters of mel_type."""
+    type_check(mel_type, (MelType,), "mel_type")
+
+
+def check_inverse_mel_scale(method):
+    """Wrapper method to check the parameters of InverseMelScale."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [n_stft, n_mels, sample_rate, f_min, f_max, max_iter, tolerance_loss, tolerance_change, sgdargs, norm,
+         mel_type], _ = parse_user_args(method, *args, **kwargs)
+        check_mel_scale_n_mels(n_mels)
+        check_mel_scale_sample_rate(sample_rate)
+        check_mel_scale_freq(f_min, f_max, sample_rate)
+        check_mel_scale_n_stft(n_stft)
+        check_mel_scale_norm(norm)
+        check_mel_scale_mel_type(mel_type)
+
+        type_check(max_iter, (int,), "max_iter")
+        check_pos_int32(max_iter, "max_iter")
+
+        type_check(tolerance_loss, (int, float), "tolerance_loss")
+        check_pos_float32(tolerance_loss, "tolerance_loss")
+
+        type_check(tolerance_change, (int, float), "tolerance_change")
+        check_pos_float32(tolerance_change, "tolerance_change")
+
+        if sgdargs is not None:
+            sgd_lr = sgdargs["sgd_lr"]
+            sgd_momentum = sgdargs["sgd_momentum"]
+
+            type_check(sgd_lr, (int, float), "sgd_lr")
+            check_non_negative_float32(sgd_lr, "sgd_lr")
+
+            type_check(sgd_momentum, (int, float), "sgd_momentum")
+            check_non_negative_float32(sgd_momentum, "sgd_momentum")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_lfilter(method):
     """Wrapper method to check the parameters of LFilter."""
 
@@ -519,31 +600,12 @@ def check_mel_scale(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [n_mels, sample_rate, f_min, f_max, n_stft, norm, mel_type], _ = parse_user_args(method, *args, **kwargs)
-
-        type_check(n_mels, (int,), "n_mels")
-        check_pos_int32(n_mels, "n_mels")
-
-        type_check(sample_rate, (int,), "sample_rate")
-        check_pos_int32(sample_rate, "sample_rate")
-
-        type_check(f_min, (int, float), "f_min")
-        check_float32(f_min, "f_min")
-
-        if f_max is not None:
-            type_check(f_max, (int, float), "f_max")
-            check_pos_float32(f_max, "f_max")
-            if f_min >= f_max:
-                raise ValueError("MelScale: f_max should be greater than f_min.")
-        else:
-            if f_min >= sample_rate // 2:
-                raise ValueError("MelScale: sample_rate // 2 should be greater than f_min when f_max is set to None.")
-
-        type_check(n_stft, (int,), "n_stft")
-        check_pos_int32(n_stft, "n_stft")
-
-        type_check(norm, (NormType,), "norm")
-
-        type_check(mel_type, (MelType,), "mel_type")
+        check_mel_scale_n_mels(n_mels)
+        check_mel_scale_sample_rate(sample_rate)
+        check_mel_scale_freq(f_min, f_max, sample_rate)
+        check_mel_scale_n_stft(n_stft)
+        check_mel_scale_norm(norm)
+        check_mel_scale_mel_type(mel_type)
 
         return method(self, *args, **kwargs)
 
@@ -652,6 +714,60 @@ def check_griffin_lim(method):
             type_check(length, (int,), "length")
             check_non_negative_int32(length, "length")
         type_check(rand_init, (bool,), "rand_init")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_vad(method):
+    """Wrapper method to check the parameters of Vad."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sample_rate, trigger_level, trigger_time, search_time, allowed_gap, pre_trigger_time,
+         boot_time, noise_up_time, noise_down_time, noise_reduction_amount, measure_freq,
+         measure_duration, measure_smooth_time, hp_filter_freq, lp_filter_freq,
+         hp_lifter_freq, lp_lifter_freq], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(sample_rate, (int,), "sample_rate")
+        check_pos_int32(sample_rate, "sample_rate")
+        type_check(trigger_level, (int, float), "trigger_level")
+        check_float32(trigger_level, "trigger_level")
+        type_check(trigger_time, (int, float), "trigger_time")
+        check_non_negative_float32(trigger_time, "trigger_time")
+        type_check(search_time, (int, float), "search_time")
+        check_non_negative_float32(search_time, "search_time")
+        type_check(allowed_gap, (int, float), "allowed_gap")
+        check_non_negative_float32(allowed_gap, "allowed_gap")
+        type_check(pre_trigger_time, (int, float), "pre_trigger_time")
+        check_non_negative_float32(pre_trigger_time, "pre_trigger_time")
+        type_check(boot_time, (int, float), "boot_time")
+        check_non_negative_float32(boot_time, "boot_time")
+        type_check(noise_up_time, (int, float), "noise_up_time")
+        check_non_negative_float32(noise_up_time, "noise_up_time")
+        type_check(noise_down_time, (int, float), "noise_down_time")
+        check_non_negative_float32(noise_down_time, "noise_down_time")
+        if noise_up_time < noise_down_time:
+            raise ValueError("Input noise_up_time should be greater than noise_down_time, but got noise_up_time: {0} "
+                             "and noise_down_time: {1}.".format(noise_up_time, noise_down_time))
+        type_check(noise_reduction_amount, (int, float), "noise_reduction_amount")
+        check_non_negative_float32(noise_reduction_amount, "noise_reduction_amount")
+        type_check(measure_freq, (int, float), "measure_freq")
+        check_pos_float32(measure_freq, "measure_freq")
+        if measure_duration:
+            type_check(measure_duration, (int, float), "measure_duration")
+            check_non_negative_float32(measure_duration, "measure_duration")
+        type_check(measure_smooth_time, (int, float), "measure_smooth_time")
+        check_non_negative_float32(measure_smooth_time, "measure_smooth_time")
+        type_check(hp_filter_freq, (int, float), "hp_filter_freq")
+        check_pos_float32(hp_filter_freq, "hp_filter_freq")
+        type_check(lp_filter_freq, (int, float), "lp_filter_freq")
+        check_pos_float32(lp_filter_freq, "lp_filter_freq")
+        type_check(hp_lifter_freq, (int, float), "hp_lifter_freq")
+        check_pos_float32(hp_lifter_freq, "hp_lifter_freq")
+        type_check(lp_lifter_freq, (int, float), "lp_lifter_freq")
+        check_pos_float32(lp_lifter_freq, "lp_lifter_freq")
+
         return method(self, *args, **kwargs)
 
     return new_method
@@ -805,6 +921,31 @@ def check_phase_vocoder(method):
         type_check(rate, (int, float), "rate")
         check_pos_float32(rate, "rate")
         type_check(phase_advance, (np.ndarray,), "phase_advance")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_resample(method):
+    """Wrapper method to check the parameters of Resample."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [orig_freq, new_freq, resample_method, lowpass_filter_width, rolloff, _], _ = parse_user_args(
+            method, *args, **kwargs)
+
+        type_check(orig_freq, (float, int), "orig_freq")
+        check_pos_float32(orig_freq, "orig_freq")
+
+        type_check(new_freq, (float, int), "new_freq")
+        check_pos_float32(new_freq, "new_freq")
+
+        type_check(resample_method, (ResampleMethod,), "resample_method")
+
+        check_pos_int32(lowpass_filter_width, "lowpass_filter_width")
+
+        type_check(rolloff, (float,), "rolloff")
+        check_value(rolloff, [0, 1.0], "rolloff", True, False)
         return method(self, *args, **kwargs)
 
     return new_method

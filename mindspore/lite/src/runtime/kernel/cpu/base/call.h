@@ -13,15 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CALL_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CALL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CALL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CALL_H_
 
 #include <vector>
 #include "src/tensor.h"
-#include "src/lite_kernel.h"
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-#include "src/tensorlist.h"
-#endif
+#include "src/runtime/lite_kernel.h"
 
 // this file is useless when move create actor before schedule.
 namespace mindspore::kernel {
@@ -37,4 +34,4 @@ class CallCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CALL_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CALL_H_

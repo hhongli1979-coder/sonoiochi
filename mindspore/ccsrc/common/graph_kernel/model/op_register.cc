@@ -35,7 +35,7 @@ class OpRegister {
 #define OP_REGISTER(name, cls)                                                     \
   static_assert(std::is_base_of<PrimOp, cls>::value, " should be base of PrimOp"); \
   static const OpRegister UNIQUE_NAME(g_graphkernel_op, __COUNTER__)(              \
-    name, [](const std::string &op) -> PrimOpPtr { return std::make_shared<cls>(op); })
+    name, [](const std::string &op) noexcept -> PrimOpPtr { return std::make_shared<cls>(op); })
 }  // namespace
 
 /* All nodes supported by GraphKernel are listed below. */
@@ -55,19 +55,19 @@ OP_REGISTER("Sqrt", ElemwiseOp);
 OP_REGISTER("Rsqrt", ElemwiseOp);
 OP_REGISTER("Neg", ElemwiseOp);
 OP_REGISTER("Reciprocal", ElemwiseOp);
-OP_REGISTER("Cast", CastOp);
+OP_REGISTER("Cast", ElemwiseOp);
 OP_REGISTER("Round", ElemwiseOp);
 OP_REGISTER("Maximum", ElemwiseOp);
 OP_REGISTER("Minimum", ElemwiseOp);
-OP_REGISTER("Select", SelectOp);
-OP_REGISTER("Less", CompareOp);
-OP_REGISTER("Equal", CompareOp);
-OP_REGISTER("NotEqual", CompareOp);
-OP_REGISTER("LessEqual", CompareOp);
-OP_REGISTER("GreaterEqual", CompareOp);
-OP_REGISTER("Greater", CompareOp);
-OP_REGISTER("CReal", CRealOp);
-OP_REGISTER("CImag", CImagOp);
+OP_REGISTER("Select", ElemwiseOp);
+OP_REGISTER("Less", ElemwiseOp);
+OP_REGISTER("Equal", ElemwiseOp);
+OP_REGISTER("NotEqual", ElemwiseOp);
+OP_REGISTER("LessEqual", ElemwiseOp);
+OP_REGISTER("GreaterEqual", ElemwiseOp);
+OP_REGISTER("Greater", ElemwiseOp);
+OP_REGISTER("CReal", CImagRealOp);
+OP_REGISTER("CImag", CImagRealOp);
 OP_REGISTER("Complex", ComplexOp);
 OP_REGISTER("StandardNormal", StandardNormalOp);
 OP_REGISTER("IsNan", ElemwiseOp);
@@ -94,18 +94,19 @@ OP_REGISTER("Atan", ElemwiseOp);
 OP_REGISTER("Atan2", ElemwiseOp);
 OP_REGISTER("Expm1", ElemwiseOp);
 // broadcast ops
-OP_REGISTER("BroadcastTo", BroadcastToOp);
+OP_REGISTER("BroadcastTo", BroadcastOp);
 OP_REGISTER("Tile", BroadcastOp);
 // reduce ops
 OP_REGISTER("ReduceSum", ReduceOp);
 OP_REGISTER("ReduceMax", ReduceOp);
 OP_REGISTER("ReduceMin", ReduceOp);
-OP_REGISTER("Argmax", ReduceOp);
-OP_REGISTER("Argmin", ReduceOp);
+OP_REGISTER("Argmax", ArgReduceOp);
+OP_REGISTER("Argmin", ArgReduceOp);
 // opaque ops
 OP_REGISTER("_opaque", OpaqueOp);  // default opaque node
 OP_REGISTER("Transpose", TransposeOp);
-OP_REGISTER("MatMul", MatMulOp);
+OP_REGISTER("LayoutTransform", LayoutTransformOp);
+OP_REGISTER("MatMul", OpaqueOp);
 OP_REGISTER("PadAkg", PadAkgOp);
 OP_REGISTER("UnPadAkg", UnPadAkgOp);
 OP_REGISTER("BatchMatMul", OpaqueOp);
@@ -118,6 +119,7 @@ OP_REGISTER("GatherNd", OpaqueOp);
 OP_REGISTER("UnsortedSegmentSum", OpaqueOp);
 OP_REGISTER("Conv2D", Conv2dOp);
 OP_REGISTER("TransData", OpaqueOp);
+OP_REGISTER("ElemAny", ElemAnyOp);
 // virtual ops
 OP_REGISTER("Assign", VirtualOp);
 OP_REGISTER("TupleGetItem", VirtualOp);

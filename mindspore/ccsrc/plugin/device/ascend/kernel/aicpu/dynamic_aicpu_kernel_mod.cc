@@ -52,9 +52,9 @@ DynamicAicpuOpKernelMod::~DynamicAicpuOpKernelMod() {
   }
 }
 
-bool DynamicAicpuOpKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
-                                     const std::vector<KernelTensorPtr> &outputs,
-                                     const std::shared_ptr<ReinitArgs> &args) {
+int DynamicAicpuOpKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs,
+                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -72,7 +72,7 @@ bool DynamicAicpuOpKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
   auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   if (input_num == 0 && output_num == 0) {
     MS_LOG(INFO) << "Node:" << cnode->fullname_with_scope() << " no need to update output shape";
-    return true;
+    return 0;
   }
 
   // Parse aicpu ext info
@@ -85,7 +85,7 @@ bool DynamicAicpuOpKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
 
   if (ext_info_.empty()) {
     MS_LOG(INFO) << "No need to copy to device, ext_info_ is empty. ";
-    return true;
+    return 0;
   }
 
   for (size_t i = 0; i < input_num; ++i) {
@@ -102,7 +102,7 @@ bool DynamicAicpuOpKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
     }
   }
 
-  return true;
+  return 0;
 }
 
 void DynamicAicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode) {
@@ -160,7 +160,7 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
     flag = RT_KERNEL_CUSTOM_AICPU;
   }
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
+  auto lock = device::KernelRuntime::LockRuntime(stream_);
   rtArgsEx_t argsInfo = {};
   argsInfo.args = args_.data();
   argsInfo.argsSize = static_cast<uint32_t>(args_.length());
@@ -172,19 +172,10 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
     return false;
   }
 
-  if (unknow_type_ == device::ascend::UnknowShapeOpType::DEPEND_COMPUTE) {
-    ret = aclrtMemcpyAsync(ext_info_handler_->GetExtInfo(), ext_info_handler_->GetExtInfoLen(), ext_info_addr_dev_,
-                           ext_info_size_, ACL_MEMCPY_DEVICE_TO_HOST, stream_);
-    if (ret != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "AclrtMemcpyAsync output shape failed. Op name: " << cnode->fullname_with_scope();
-      return false;
-    }
-  }
-
   return true;
 }
 
-void DynamicAicpuOpKernelMod::Wait() {
+void DynamicAicpuOpKernelMod::SyncData() {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -200,8 +191,13 @@ void DynamicAicpuOpKernelMod::Wait() {
     return;
   }
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
-  auto ret = rtStreamSynchronize(stream_);
+  auto lock = device::KernelRuntime::LockRuntime(stream_);
+  auto ret = aclrtMemcpyAsync(ext_info_handler_->GetExtInfo(), ext_info_handler_->GetExtInfoLen(), ext_info_addr_dev_,
+                              ext_info_size_, ACL_MEMCPY_DEVICE_TO_HOST, stream_);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "AclrtMemcpyAsync output shape failed. Op name: " << cnode->fullname_with_scope();
+  }
+  ret = rtStreamSynchronize(stream_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call runtime rtStreamSynchronize failed. Op name: " << cnode->fullname_with_scope();
   }
@@ -216,16 +212,14 @@ bool DynamicAicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode
   MS_EXCEPTION_IF_NULL(ext_info_handler_);
 
   std::vector<TypeId> type_ids;
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<ShapeVector> shapes;
   auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   for (size_t i = 0; i < output_num; ++i) {
     std::vector<int64_t> shape;
     TypeId type_id;
     (void)ext_info_handler_->GetOutputShapeAndType(SizeToUint(i), NOT_NULL(&shape), NOT_NULL(&type_id));
     type_ids.emplace_back(type_id);
-    std::vector<size_t> size_t_shape;
-    std::transform(shape.begin(), shape.end(), std::back_inserter(size_t_shape), LongToSize);
-    shapes.emplace_back(size_t_shape);
+    shapes.emplace_back(shape);
   }
 
   common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get());

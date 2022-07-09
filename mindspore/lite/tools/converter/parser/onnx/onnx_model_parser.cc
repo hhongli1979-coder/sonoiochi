@@ -27,12 +27,12 @@
 #include "tools/common/tensor_util.h"
 #include "ops/tensor_list_stack.h"
 #include "ir/func_graph.h"
-#include "tools/converter/converter_flags.h"
 #include "tools/converter/quant_param_holder.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/parser/onnx/onnx_inputs_adjust.h"
 #include "tools/converter/parser/onnx/onnx_pad_adjust.h"
 #include "tools/converter/parser/onnx/onnx_nonzero_adjust.h"
+#include "tools/converter/parser/onnx/onnx_einsum_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/parser/lite_model_parser_creator.h"
 #include "tools/converter/parser/unify_format.h"
@@ -66,6 +66,11 @@ int Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
     }
     if (!OnnxNonZeroAdjust::Adjust(func_graph)) {
       MS_LOG(ERROR) << "onnx nonzero adjust failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
+    }
+    if (!OnnxEinsumAdjust::Adjust(func_graph)) {
+      MS_LOG(ERROR) << "onnx einsum adjust failed.";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
       return RET_ERROR;
     }
@@ -956,7 +961,7 @@ STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, const FuncG
     MS_LOG(ERROR) << "new cnode error";
     return RET_ERROR;
   }
-  new_cnode->set_fullname_with_scope(onnx_node.op_type() + "_" + onnx_node.output(0));
+  new_cnode->set_fullname_with_scope(onnx_node.name());
   auto status = BuildOpOutputs(onnx_node, anf_graph, anf_nodes_map, new_cnode);
   return status;
 }

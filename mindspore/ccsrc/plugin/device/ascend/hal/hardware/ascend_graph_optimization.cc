@@ -20,6 +20,8 @@
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
+#include "common/graph_kernel/adapter/expander.h"
+#include "common/graph_kernel/value_graph_binder.h"
 #include "backend/common/session/ascend_auto_monad.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
@@ -35,6 +37,22 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 using AscendAutoMonad = mindspore::session::AscendAutoMonad;
+
+namespace {
+void RemoveUnusedValueNode(const KernelGraphPtr &graph) {
+  auto m = graph->manager();
+  auto node_users = m->node_users();
+  mindspore::HashSet<ValueNodePtr> unused_value_nodes;
+  for (auto &value_node : graph->graph_value_nodes()) {
+    if (node_users.find(value_node) == node_users.end()) {
+      unused_value_nodes.insert(value_node);
+    }
+  }
+  for (auto &value_node : unused_value_nodes) {
+    graph->RemoveNodeFromGraph(value_node);
+  }
+}
+}  // namespace
 
 void AscendGraphOptimization::Reset() {
   MS_LOG(INFO) << "Clear Ascend Graph Optimization Resource.";
@@ -59,7 +77,7 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   OptimizeGraphWithDeviceInfo(graph);
   OptimizeExecutionOrder(graph);
   PostOptimization(graph);
-  // must clear memo_ which holds kernelgraph after using AscendGraphOptimization class.
+
   memo_.clear();
   // clear and reset graph_manager_ after optimization
   graph_manager_ = MakeManager();
@@ -78,6 +96,9 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
   // If there is more than one node in the graph,
   // and one of the nodes is a nop node, the node will be hidden.
   // The DAG of Actors will be invalid(lack an input edge).
+
+  // must clear memo_ which holds kernel graph after using AscendGraphOptimization class.
+  memo_.clear();
 }
 
 void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) {
@@ -105,6 +126,7 @@ void AscendGraphOptimization::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &
   memo_.clear();
   UpdateRefOutputMap(graph);
   AnfAlgo::InsertMakeTupleForOutput(NOT_NULL(graph));
+  RemoveUnusedValueNode(graph);
 }
 
 void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph) {
@@ -123,7 +145,7 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   }
 #endif
 
-  if (graph->is_executing_sink()) {
+  if (graph->is_graph_run_mode()) {
     opt::HideNopNode(graph.get());
   }
 
@@ -243,7 +265,7 @@ void AscendGraphOptimization::RecurseSelectKernelInfo(const KernelGraphPtr &grap
   }
   memo_.insert(graph);
   MS_LOG(INFO) << "Status record: start select kernel info. graph id: " << graph->graph_id();
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
   MS_LOG(INFO) << "Status record: end select kernel info. graph id: " << graph->graph_id();
 
 #ifdef ENABLE_DUMP_IR
@@ -315,23 +337,52 @@ void AscendGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
   opt::CommonUnifyMindIR(graph);
   opt::AscendUnifyMindIR(graph);
   PROF_END(unify_mindir);
+  // must clear memo_ which holds kernelgraph after using AscendGraphOptimization class.
+  memo_.clear();
   MS_LOG(INFO) << "Status record: end unify mindir. graph id: " << graph->graph_id();
 }
 
-void AscendGraphOptimization::SetOperatorInfo(const std::vector<CNodePtr> &nodes) {
-  for (const auto &node : nodes) {
-    auto status = device::ascend::SelectKernelInfo(node);
+void AscendGraphOptimization::SetOperatorInfo(const KernelGraphPtr &graph) {
+  auto mng = graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(graph, true);
+    graph->set_manager(mng);
+  }
+  bool do_expand = false;
+  auto &node_list = graph->execution_order();
+  for (auto &node : node_list) {
+    auto [status, msg, etype] = device::ascend::SelectKernelInfoWithMsg(node);
     common::AnfAlgo::EraseNodeAttr(kAttrPynativeNextOpName, node);
     common::AnfAlgo::EraseNodeAttr(kAttrPynativeNextIndex, node);
-    if (status == device::ascend::kStatusRaisePrecision) {
-      raise_precision_count_++;
-    } else if (status == device::ascend::kStatusReducePrecision) {
-      reduce_precision_count_++;
+    if (status != device::ascend::kNoMatched) {
+      if (status == device::ascend::kStatusRaisePrecision) {
+        raise_precision_count_++;
+      } else if (status == device::ascend::kStatusReducePrecision) {
+        reduce_precision_count_++;
+      }
+      MS_LOG(DEBUG) << "Select ApplyKernel: " << node->DebugString();
+    } else {
+      auto f = [](const CNodePtr &n) {
+        auto res = device::ascend::SelectKernelInfoWithMsg(n);
+        constexpr int one = 1;
+        return std::get<one>(res).empty();
+      };
+      auto cnode = graphkernel::TryExpandCNode(node, f);
+      if (cnode == nullptr) {
+        MS_EXCEPTION(etype) << msg;
+      }
+      (void)mng->Replace(node, cnode);
+      MS_LOG(INFO) << msg << " but expand success.";
+      auto expand_fg = GetCNodeFuncGraph(cnode);
+      graphkernel::InlineExpandFuncGraph(cnode, expand_fg);
+      do_expand = true;
     }
-    MS_LOG(DEBUG) << "Select ApplyKernel: " << node->DebugString();
+  }
+  if (do_expand) {
+    graphkernel::BindValueToGraph().Run(graph);
+    graph->SetExecOrderByDefault();
   }
 }
-
 void AscendGraphOptimization::GetAllGraphs(const KernelGraphPtr &root_graph) {
   if (memo_.find(root_graph) != memo_.end()) {
     return;

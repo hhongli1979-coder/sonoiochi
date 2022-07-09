@@ -20,6 +20,7 @@
 #ifndef _MSC_VER
 #include <dirent.h>
 #endif
+
 #include <sys/stat.h>
 #include <memory>
 #include <string>
@@ -46,11 +47,13 @@
 #include "tools/converter/quantizer/huffman_encode.h"
 #include "tools/converter/quantizer/bitpacking.h"
 #include "tools/converter/quantizer/mixed_bit_weight_quantizer.h"
-#include "src/lite_session.h"
+#include "src/runtime/lite_session.h"
 #include "tools/converter/graphdef_transform.h"
 #include "src/common/file_utils.h"
 #include "src/common/quant_utils.h"
 #include "include/api/model.h"
+#include "tools/converter/cxx_api/converter_para.h"
+#include "tools/common/string_util.h"
 
 namespace mindspore::lite::quant {
 enum WeightQuantType {
@@ -64,19 +67,10 @@ constexpr size_t k10Bit = 10;
 constexpr size_t k16Bit = 16;
 constexpr size_t k32Bit = 32;
 constexpr size_t kMaxNum1024 = 1024;
-constexpr float kPercentBase = 100.0;
 constexpr size_t kMillisecondsBase = 10;
 constexpr float kDelta = 0.1;
 constexpr float kRatio = 10.0;
-constexpr int kPercent = 10;
 constexpr int kCpuBindMode = 1;
-constexpr int kAnfWeightIndex = 2;
-constexpr int kAnfBiasIndex = 3;
-
-struct SessionModel {
-  session::LiteSession *session{nullptr};
-  Model *model{nullptr};
-};
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
@@ -102,7 +96,7 @@ std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
 int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive);
 
-int DeQuantData(mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
+int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
 
 int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input);
 
@@ -177,16 +171,6 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
     MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
     return RET_ERROR;
   }
-
-#ifdef HUFFMAN_ENCODE
-  auto huffman_encode = std::make_unique<lite::HuffmanEncode>();
-  ret = huffman_encode->DoHuffmanEncode(weight, primitive, quant_datas.data(), bit_num);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Do huffman encode failed.";
-    return ret;
-  }
-#endif
-
   if (quant_params.empty()) {
     MS_LOG(ERROR) << "quant_params empty";
     return RET_ERROR;
@@ -199,16 +183,12 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
 
 std::string NodePrimitiveType(const CNodePtr &cnode);
 
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num);
-
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num,
-                                      int *size);
-
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const converter::Flags &flags);
+                             const std::shared_ptr<mindspore::ConverterPara> &param, size_t *size);
 
-Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const converter::Flags &flags, int *size);
+mindspore::lite::Tensor *MSTensorToLiteTensor(const mindspore::MSTensor &tensor);
+
+std::vector<mindspore::lite::Tensor *> MSTensorToLiteTensors(const std::vector<mindspore::MSTensor> &src_tensors);
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
 
@@ -235,9 +215,9 @@ bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_
     bits[index++] = (unique_value_cnt >> (bit_num - i - 1)) & (0x1);
   }
   // write the unique value set: each value has bit_num bit signed
-  for (auto unique_value : quant_data_set) {
+  for (auto iter = quant_data_set.cbegin(); iter != quant_data_set.cend(); ++iter) {
     for (size_t i = 0; i < bit_num; i++) {
-      bits[index++] = ((unique_value + (1 << (bit_num - 1))) >> (bit_num - i - 1)) & (0x1);
+      bits[index++] = ((*iter + (1 << (bit_num - 1))) >> (bit_num - i - 1)) & (0x1);
     }
   }
   // write the index: each index has unique_value_bit unsigned
@@ -347,15 +327,15 @@ size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt,
   size_t min_len_in_bit = std::numeric_limits<size_t>::max();
   for (size_t bit = k2Bit; bit <= k10Bit; bit++) {
     // search
-    size_t nn_cnt = 0;
-    size_t prev_index = -1;
+    int nn_cnt = 0;
+    int prev_index = -1;
     auto channel_cnt = quant_params.size();
     MS_ASSERT(channel_cnt > 0);
     auto elem_perchannel = elem_cnt / channel_cnt;
     for (size_t i = 0; i < elem_cnt; i++) {
       auto cur_channel = i / elem_perchannel;
       auto zp = quant_params[cur_channel]->zeroPoint;
-      if (quant_data[i] != zp || (i - prev_index) >= static_cast<size_t>((1 << bit))) {
+      if (quant_data[i] != zp || (static_cast<int>(i) - prev_index) >= ((1 << bit))) {
         nn_cnt++;
         prev_index = i;
       }
@@ -395,8 +375,8 @@ bool PackRepetition(size_t bit_num, schema::TensorT *tensor) {
   }
   std::map<T, size_t> unique_value_index_map;
   auto index = 0;
-  for (auto value : quant_data_set) {
-    unique_value_index_map[value] = index++;
+  for (auto iter = quant_data_set.cbegin(); iter != quant_data_set.cend(); ++iter) {
+    unique_value_index_map[*iter] = index++;
   }
 
   auto unique_value_cnt = quant_data_set.size();

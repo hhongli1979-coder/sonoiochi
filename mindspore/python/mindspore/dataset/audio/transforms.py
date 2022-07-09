@@ -22,23 +22,28 @@ their training models.
 import numpy as np
 
 import mindspore._c_dataengine as cde
-from ..transforms.c_transforms import TensorOperation
 from .utils import BorderType, DensityFunction, FadeShape, GainType, Interpolation, MelType, Modulation, NormType, \
-    ScaleType, WindowType
+    ResampleMethod, ScaleType, WindowType
 from .validators import check_allpass_biquad, check_amplitude_to_db, check_band_biquad, check_bandpass_biquad, \
     check_bandreject_biquad, check_bass_biquad, check_biquad, check_complex_norm, check_compute_deltas, \
     check_contrast, check_db_to_amplitude, check_dc_shift, check_deemph_biquad, check_detect_pitch_frequency, \
     check_dither, check_equalizer_biquad, check_fade, check_flanger, check_gain, check_griffin_lim, \
-    check_highpass_biquad, check_lfilter, check_lowpass_biquad, check_magphase, check_mask_along_axis, \
-    check_mask_along_axis_iid, check_masking, check_mel_scale, check_mu_law_coding, check_overdrive, \
-    check_phase_vocoder, check_phaser, check_riaa_biquad, check_sliding_window_cmn, check_spectral_centroid, \
-    check_spectrogram, check_time_stretch, check_treble_biquad, check_vol
+    check_highpass_biquad, check_inverse_mel_scale, check_lfilter, check_lowpass_biquad, check_magphase, \
+    check_mask_along_axis, check_mask_along_axis_iid, check_masking, check_mel_scale, check_mu_law_coding, \
+    check_overdrive, check_phase_vocoder, check_phaser, check_resample, check_riaa_biquad, check_sliding_window_cmn, \
+    check_spectral_centroid, check_spectrogram, check_time_stretch, check_treble_biquad, check_vad, check_vol
+from ..transforms.py_transforms_util import Implementation
+from ..transforms.transforms import TensorOperation
 
 
 class AudioTensorOperation(TensorOperation):
     """
     Base class of Audio Tensor Ops.
     """
+
+    def __init__(self):
+        super().__init__()
+        self.implementation = Implementation.C
 
     def __call__(self, *input_tensor_list):
         for tensor in input_tensor_list:
@@ -93,12 +98,13 @@ class AllpassBiquad(AudioTensorOperation):
 
     @check_allpass_biquad
     def __init__(self, sample_rate, central_freq, Q=0.707):
+        super().__init__()
         self.sample_rate = sample_rate
         self.central_freq = central_freq
-        self.Q = Q
+        self.quality_factor = Q
 
     def parse(self):
-        return cde.AllpassBiquadOperation(self.sample_rate, self.central_freq, self.Q)
+        return cde.AllpassBiquadOperation(self.sample_rate, self.central_freq, self.quality_factor)
 
 
 DE_C_SCALE_TYPE = {ScaleType.POWER: cde.ScaleType.DE_SCALE_TYPE_POWER,
@@ -149,13 +155,14 @@ class AmplitudeToDB(AudioTensorOperation):
 
     @check_amplitude_to_db
     def __init__(self, stype=ScaleType.POWER, ref_value=1.0, amin=1e-10, top_db=80.0):
+        super().__init__()
         self.stype = stype
         self.ref_value = ref_value
         self.amin = amin
         self.top_db = top_db
 
     def parse(self):
-        return cde.AmplitudeToDBOperation(DE_C_SCALE_TYPE[self.stype], self.ref_value, self.amin, self.top_db)
+        return cde.AmplitudeToDBOperation(DE_C_SCALE_TYPE.get(self.stype), self.ref_value, self.amin, self.top_db)
 
 
 class Angle(AudioTensorOperation):
@@ -229,13 +236,14 @@ class BandBiquad(AudioTensorOperation):
 
     @check_band_biquad
     def __init__(self, sample_rate, central_freq, Q=0.707, noise=False):
+        super().__init__()
         self.sample_rate = sample_rate
         self.central_freq = central_freq
-        self.Q = Q
+        self.quality_factor = Q
         self.noise = noise
 
     def parse(self):
-        return cde.BandBiquadOperation(self.sample_rate, self.central_freq, self.Q, self.noise)
+        return cde.BandBiquadOperation(self.sample_rate, self.central_freq, self.quality_factor, self.noise)
 
 
 class BandpassBiquad(AudioTensorOperation):
@@ -289,13 +297,15 @@ class BandpassBiquad(AudioTensorOperation):
 
     @check_bandpass_biquad
     def __init__(self, sample_rate, central_freq, Q=0.707, const_skirt_gain=False):
+        super().__init__()
         self.sample_rate = sample_rate
         self.central_freq = central_freq
-        self.Q = Q
+        self.quality_factor = Q
         self.const_skirt_gain = const_skirt_gain
 
     def parse(self):
-        return cde.BandpassBiquadOperation(self.sample_rate, self.central_freq, self.Q, self.const_skirt_gain)
+        return cde.BandpassBiquadOperation(self.sample_rate, self.central_freq, self.quality_factor,
+                                           self.const_skirt_gain)
 
 
 class BandrejectBiquad(AudioTensorOperation):
@@ -343,12 +353,13 @@ class BandrejectBiquad(AudioTensorOperation):
 
     @check_bandreject_biquad
     def __init__(self, sample_rate, central_freq, Q=0.707):
+        super().__init__()
         self.sample_rate = sample_rate
         self.central_freq = central_freq
-        self.Q = Q
+        self.quality_factor = Q
 
     def parse(self):
-        return cde.BandrejectBiquadOperation(self.sample_rate, self.central_freq, self.Q)
+        return cde.BandrejectBiquadOperation(self.sample_rate, self.central_freq, self.quality_factor)
 
 
 class BassBiquad(AudioTensorOperation):
@@ -396,13 +407,14 @@ class BassBiquad(AudioTensorOperation):
 
     @check_bass_biquad
     def __init__(self, sample_rate, gain, central_freq=100.0, Q=0.707):
+        super().__init__()
         self.sample_rate = sample_rate
         self.gain = gain
         self.central_freq = central_freq
-        self.Q = Q
+        self.quality_factor = Q
 
     def parse(self):
-        return cde.BassBiquadOperation(self.sample_rate, self.gain, self.central_freq, self.Q)
+        return cde.BassBiquadOperation(self.sample_rate, self.gain, self.central_freq, self.quality_factor)
 
 
 class Biquad(TensorOperation):
@@ -427,6 +439,7 @@ class Biquad(TensorOperation):
 
     @check_biquad
     def __init__(self, b0, b1, b2, a0, a1, a2):
+        super().__init__()
         self.b0 = b0
         self.b1 = b1
         self.b2 = b2
@@ -468,6 +481,7 @@ class ComplexNorm(AudioTensorOperation):
 
     @check_complex_norm
     def __init__(self, power=1.0):
+        super().__init__()
         self.power = power
 
     def parse(self):
@@ -483,8 +497,11 @@ DE_C_BORDER_TYPE = {
 
 
 class ComputeDeltas(AudioTensorOperation):
-    """
+    r"""
     Compute delta coefficients of a spectrogram.
+
+    .. math::
+        d_{t}=\frac{{\textstyle\sum_{n=1}^{N}}n(c_{t+n}-c_{t-n})}{2{\textstyle\sum_{n=1}^{N}}n^{2}}
 
     Args:
         win_length (int): The window length used for computing delta, must be no less than 3 (default=5).
@@ -513,11 +530,12 @@ class ComputeDeltas(AudioTensorOperation):
 
     @check_compute_deltas
     def __init__(self, win_length=5, pad_mode=BorderType.EDGE):
+        super().__init__()
         self.win_len = win_length
         self.pad_mode = pad_mode
 
     def parse(self):
-        return cde.ComputeDeltasOperation(self.win_len, DE_C_BORDER_TYPE[self.pad_mode])
+        return cde.ComputeDeltasOperation(self.win_len, DE_C_BORDER_TYPE.get(self.pad_mode))
 
 
 class Contrast(AudioTensorOperation):
@@ -527,6 +545,7 @@ class Contrast(AudioTensorOperation):
     Comparable with compression, this effect modifies an audio signal to make it sound louder.
 
     Similar to `SoX <http://sox.sourceforge.net/sox.html>`_ implementation.
+
 
     Note:
         The dimension of the audio waveform to be processed needs to be (..., time).
@@ -555,6 +574,7 @@ class Contrast(AudioTensorOperation):
 
     @check_contrast
     def __init__(self, enhancement_amount=75.0):
+        super().__init__()
         self.enhancement_amount = enhancement_amount
 
     def parse(self):
@@ -580,6 +600,7 @@ class DBToAmplitude(AudioTensorOperation):
 
     @check_db_to_amplitude
     def __init__(self, ref, power):
+        super().__init__()
         self.ref = ref
         self.power = power
 
@@ -607,6 +628,7 @@ class DCShift(AudioTensorOperation):
 
     @check_dc_shift
     def __init__(self, shift, limiter_gain=None):
+        super().__init__()
         self.shift = shift
         self.limiter_gain = limiter_gain if limiter_gain else shift
 
@@ -633,6 +655,7 @@ class DeemphBiquad(AudioTensorOperation):
 
     @check_deemph_biquad
     def __init__(self, sample_rate):
+        super().__init__()
         self.sample_rate = sample_rate
 
     def parse(self):
@@ -667,6 +690,7 @@ class DetectPitchFrequency(AudioTensorOperation):
 
     @check_detect_pitch_frequency
     def __init__(self, sample_rate, frame_time=0.01, win_length=30, freq_low=85, freq_high=3400):
+        super().__init__()
         self.sample_rate = sample_rate
         self.frame_time = frame_time
         self.win_length = win_length
@@ -708,11 +732,12 @@ class Dither(AudioTensorOperation):
 
     @check_dither
     def __init__(self, density_function=DensityFunction.TPDF, noise_shaping=False):
+        super().__init__()
         self.density_function = density_function
         self.noise_shaping = noise_shaping
 
     def parse(self):
-        return cde.DitherOperation(DE_C_DENSITY_FUNCTION[self.density_function], self.noise_shaping)
+        return cde.DitherOperation(DE_C_DENSITY_FUNCTION.get(self.density_function), self.noise_shaping)
 
 
 class EqualizerBiquad(AudioTensorOperation):
@@ -736,13 +761,14 @@ class EqualizerBiquad(AudioTensorOperation):
 
     @check_equalizer_biquad
     def __init__(self, sample_rate, center_freq, gain, Q=0.707):
+        super().__init__()
         self.sample_rate = sample_rate
         self.center_freq = center_freq
         self.gain = gain
-        self.Q = Q
+        self.quality_factor = Q
 
     def parse(self):
-        return cde.EqualizerBiquadOperation(self.sample_rate, self.center_freq, self.gain, self.Q)
+        return cde.EqualizerBiquadOperation(self.sample_rate, self.center_freq, self.gain, self.quality_factor)
 
 
 DE_C_FADE_SHAPE = {FadeShape.QUARTER_SINE: cde.FadeShape.DE_FADE_SHAPE_QUARTER_SINE,
@@ -789,12 +815,13 @@ class Fade(AudioTensorOperation):
 
     @check_fade
     def __init__(self, fade_in_len=0, fade_out_len=0, fade_shape=FadeShape.LINEAR):
+        super().__init__()
         self.fade_in_len = fade_in_len
         self.fade_out_len = fade_out_len
         self.fade_shape = fade_shape
 
     def parse(self):
-        return cde.FadeOperation(self.fade_in_len, self.fade_out_len, DE_C_FADE_SHAPE[self.fade_shape])
+        return cde.FadeOperation(self.fade_in_len, self.fade_out_len, DE_C_FADE_SHAPE.get(self.fade_shape))
 
 
 DE_C_MODULATION = {Modulation.SINUSOIDAL: cde.Modulation.DE_MODULATION_SINUSOIDAL,
@@ -831,8 +858,9 @@ class Flanger(AudioTensorOperation):
     """
 
     @check_flanger
-    def __init__(self, sample_rate, delay=0.0, depth=2.0, regen=0.0, width=71.0, speed=0.5,
-                 phase=25.0, modulation=Modulation.SINUSOIDAL, interpolation=Interpolation.LINEAR):
+    def __init__(self, sample_rate, delay=0.0, depth=2.0, regen=0.0, width=71.0, speed=0.5, phase=25.0,
+                 modulation=Modulation.SINUSOIDAL, interpolation=Interpolation.LINEAR):
+        super().__init__()
         self.sample_rate = sample_rate
         self.delay = delay
         self.depth = depth
@@ -845,8 +873,8 @@ class Flanger(AudioTensorOperation):
 
     def parse(self):
         return cde.FlangerOperation(self.sample_rate, self.delay, self.depth, self.regen, self.width, self.speed,
-                                    self.phase, DE_C_MODULATION[self.modulation],
-                                    DE_C_INTERPOLATION[self.interpolation])
+                                    self.phase, DE_C_MODULATION.get(self.modulation),
+                                    DE_C_INTERPOLATION.get(self.interpolation))
 
 
 class FrequencyMasking(AudioTensorOperation):
@@ -862,7 +890,7 @@ class FrequencyMasking(AudioTensorOperation):
             from [0, freq_mask_param]; When `iid_masks` is False, directly use it as length of the mask.
             The value should be in range of [0, freq_length], where `freq_length` is the length of audio waveform
             in frequency domain. Default: 0.
-        mask_start (int): Starting point to apply mask, only works when `iid_masks` is True. The value should
+        mask_start (int, optional): Starting point to apply mask, only works when `iid_masks` is True. The value should
             be in range of [0, freq_length - freq_mask_param], where `freq_length` is the length of audio waveform
             in frequency domain. Default: 0.
         mask_value (float, optional): Value to assign to the masked columns. Default: 0.0.
@@ -895,6 +923,7 @@ class FrequencyMasking(AudioTensorOperation):
 
     @check_masking
     def __init__(self, iid_masks=False, freq_mask_param=0, mask_start=0, mask_value=0.0):
+        super().__init__()
         self.iid_masks = iid_masks
         self.frequency_mask_param = freq_mask_param
         self.mask_start = mask_start
@@ -923,6 +952,7 @@ class Gain(AudioTensorOperation):
 
     @check_gain
     def __init__(self, gain_db=1.0):
+        super().__init__()
         self.gain_db = gain_db
 
     def parse(self):
@@ -964,8 +994,9 @@ class GriffinLim(AudioTensorOperation):
     """
 
     @check_griffin_lim
-    def __init__(self, n_fft=400, n_iter=32, win_length=None, hop_length=None, window_type=WindowType.HANN,
-                 power=2, momentum=0.99, length=None, rand_init=True):
+    def __init__(self, n_fft=400, n_iter=32, win_length=None, hop_length=None, window_type=WindowType.HANN, power=2,
+                 momentum=0.99, length=None, rand_init=True):
+        super().__init__()
         self.n_fft = n_fft
         self.n_iter = n_iter
         self.win_length = win_length if win_length else self.n_fft
@@ -1002,12 +1033,66 @@ class HighpassBiquad(AudioTensorOperation):
 
     @check_highpass_biquad
     def __init__(self, sample_rate, cutoff_freq, Q=0.707):
+        super().__init__()
         self.sample_rate = sample_rate
         self.cutoff_freq = cutoff_freq
-        self.Q = Q
+        self.quality_factor = Q
 
     def parse(self):
-        return cde.HighpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.Q)
+        return cde.HighpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.quality_factor)
+
+
+class InverseMelScale(AudioTensorOperation):
+    """
+    Solve for a normal STFT form a mel frequency STFT, using a conversion matrix.
+
+    Args:
+        n_stft (int): Number of bins in STFT.
+        n_mels (int, optional): Number of mel filterbanks (default=128).
+        sample_rate (int, optional): Sample rate of audio signal (default=16000).
+        f_min (float, optional): Minimum frequency (default=0.0).
+        f_max (float, optional): Maximum frequency (default=None, will be set to sample_rate // 2).
+        max_iter (int, optional): Maximum number of optimization iterations (default=100000).
+        tolerance_loss (float, optional): Value of loss to stop optimization at (default=1e-5).
+        tolerance_change (float, optional): Difference in losses to stop optimization at (default=1e-8).
+        sgdargs (dict, optional): Arguments for the SGD optimizer (default=None, will be set to
+            {'sgd_lr': 0.1, 'sgd_momentum': 0.9}).
+        norm (NormType, optional): Normalization method, can be NormType.SLANEY or NormType.NONE
+            (default=NormType.NONE).
+        mel_type (MelType, optional): Mel scale to use, can be MelType.SLANEY or MelType.HTK (default=MelType.HTK).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.randn(2, 2, 3, 2)
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.InverseMelScale(20, 3, 16000, 0, 8000, 10)]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_inverse_mel_scale
+    def __init__(self, n_stft, n_mels=128, sample_rate=16000, f_min=0.0, f_max=None, max_iter=100000,
+                 tolerance_loss=1e-5, tolerance_change=1e-8, sgdargs=None, norm=NormType.NONE, mel_type=MelType.HTK):
+        super().__init__()
+        self.n_stft = n_stft
+        self.n_mels = n_mels
+        self.sample_rate = sample_rate
+        self.f_min = f_min
+        self.f_max = f_max if f_max is not None else sample_rate // 2
+        self.max_iter = max_iter
+        self.tolerance_loss = tolerance_loss
+        self.tolerance_change = tolerance_change
+        if sgdargs is None:
+            self.sgdargs = {'sgd_lr': 0.1, 'sgd_momentum': 0.9}
+        else:
+            self.sgdargs = sgdargs
+        self.norm = norm
+        self.mel_type = mel_type
+
+    def parse(self):
+        return cde.InverseMelScaleOperation(self.n_stft, self.n_mels, self.sample_rate, self.f_min, self.f_max,
+                                            self.max_iter, self.tolerance_loss, self.tolerance_change, self.sgdargs,
+                                            DE_C_NORM_TYPE.get(self.norm), DE_C_MEL_TYPE.get(self.mel_type))
 
 
 class LFilter(AudioTensorOperation):
@@ -1036,6 +1121,7 @@ class LFilter(AudioTensorOperation):
 
     @check_lfilter
     def __init__(self, a_coeffs, b_coeffs, clamp=True):
+        super().__init__()
         self.a_coeffs = a_coeffs
         self.b_coeffs = b_coeffs
         self.clamp = clamp
@@ -1088,12 +1174,13 @@ class LowpassBiquad(AudioTensorOperation):
 
     @check_lowpass_biquad
     def __init__(self, sample_rate, cutoff_freq, Q=0.707):
+        super().__init__()
         self.sample_rate = sample_rate
         self.cutoff_freq = cutoff_freq
-        self.Q = Q
+        self.quality_factor = Q
 
     def parse(self):
-        return cde.LowpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.Q)
+        return cde.LowpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.quality_factor)
 
 
 class Magphase(AudioTensorOperation):
@@ -1114,6 +1201,7 @@ class Magphase(AudioTensorOperation):
 
     @check_magphase
     def __init__(self, power=1.0):
+        super().__init__()
         self.power = power
 
     def parse(self):
@@ -1141,6 +1229,7 @@ class MaskAlongAxis(AudioTensorOperation):
 
     @check_mask_along_axis
     def __init__(self, mask_start, mask_width, mask_value, axis):
+        super().__init__()
         self.mask_start = mask_start
         self.mask_width = mask_width
         self.mask_value = mask_value
@@ -1173,6 +1262,7 @@ class MaskAlongAxisIID(AudioTensorOperation):
 
     @check_mask_along_axis_iid
     def __init__(self, mask_param, mask_value, axis):
+        super().__init__()
         self.mask_param = mask_param
         self.mask_value = mask_value
         self.axis = axis
@@ -1216,6 +1306,7 @@ class MelScale(AudioTensorOperation):
     @check_mel_scale
     def __init__(self, n_mels=128, sample_rate=16000, f_min=0, f_max=None, n_stft=201, norm=NormType.NONE,
                  mel_type=MelType.HTK):
+        super().__init__()
         self.n_mels = n_mels
         self.sample_rate = sample_rate
         self.f_min = f_min
@@ -1226,7 +1317,7 @@ class MelScale(AudioTensorOperation):
 
     def parse(self):
         return cde.MelScaleOperation(self.n_mels, self.sample_rate, self.f_min, self.f_max, self.n_stft,
-                                     DE_C_NORM_TYPE[self.norm], DE_C_MEL_TYPE[self.mel_type])
+                                     DE_C_NORM_TYPE.get(self.norm), DE_C_MEL_TYPE.get(self.mel_type))
 
 
 class MuLawDecoding(AudioTensorOperation):
@@ -1247,6 +1338,7 @@ class MuLawDecoding(AudioTensorOperation):
 
     @check_mu_law_coding
     def __init__(self, quantization_channels=256):
+        super().__init__()
         self.quantization_channels = quantization_channels
 
     def parse(self):
@@ -1271,6 +1363,7 @@ class MuLawEncoding(AudioTensorOperation):
 
     @check_mu_law_coding
     def __init__(self, quantization_channels=256):
+        super().__init__()
         self.quantization_channels = quantization_channels
 
     def parse(self):
@@ -1297,6 +1390,7 @@ class Overdrive(AudioTensorOperation):
 
     @check_overdrive
     def __init__(self, gain=20.0, color=20.0):
+        super().__init__()
         self.gain = gain
         self.color = color
 
@@ -1331,8 +1425,9 @@ class Phaser(AudioTensorOperation):
     """
 
     @check_phaser
-    def __init__(self, sample_rate, gain_in=0.4, gain_out=0.74,
-                 delay_ms=3.0, decay=0.4, mod_speed=0.5, sinusoidal=True):
+    def __init__(self, sample_rate, gain_in=0.4, gain_out=0.74, delay_ms=3.0, decay=0.4, mod_speed=0.5,
+                 sinusoidal=True):
+        super().__init__()
         self.decay = decay
         self.delay_ms = delay_ms
         self.gain_in = gain_in
@@ -1357,20 +1452,70 @@ class PhaseVocoder(AudioTensorOperation):
     Examples:
         >>> import numpy as np
         >>>
-        >>> waveform = np.random.randn(2, 44, 10, 2)
+        >>> waveform = np.random.random([2, 44, 10, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> phase_advance = np.random.randn(44, 1)
+        >>> phase_advance = np.random.random([44, 1])
         >>> transforms = [audio.PhaseVocoder(rate=2, phase_advance=phase_advance)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
     """
 
     @check_phase_vocoder
     def __init__(self, rate, phase_advance):
+        super().__init__()
         self.rate = rate
         self.phase_advance = cde.Tensor(phase_advance)
 
     def parse(self):
         return cde.PhaseVocoderOperation(self.rate, self.phase_advance)
+
+
+DE_C_RESAMPLE_METHOD = {ResampleMethod.SINC_INTERPOLATION: cde.ResampleMethod.DE_RESAMPLE_SINC_INTERPOLATION,
+                        ResampleMethod.KAISER_WINDOW: cde.ResampleMethod.DE_RESAMPLE_KAISER_WINDOW}
+
+
+class Resample(AudioTensorOperation):
+    """
+    Resample a signal from one frequency to another. A resample method can be given.
+
+    Args:
+        orig_freq (float, optional): The original frequency of the signal, which must be positive (default=16000).
+        new_freq (float, optional): The desired frequency, which must be positive (default=16000).
+        resample_method (ResampleMethod, optional): The resample method, which can be
+            ResampleMethod.SINC_INTERPOLATION and ResampleMethod.KAISER_WINDOW
+            (default=ResampleMethod.SINC_INTERPOLATION).
+        lowpass_filter_width (int, optional): Controls the shaperness of the filter, more means sharper but less
+            efficient, which must be positive (default=6).
+        rolloff (float, optional): The roll-off frequency of the filter, as a fraction of the Nyquist. Lower values
+            reduce anti-aliasing, but also reduce some of the highest frequencies, range: (0, 1] (default=0.99).
+        beta (float, optional): The shape parameter used for kaiser window (default=None, will use 14.769656459379492).
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore.dataset.audio import ResampleMethod
+        >>>
+        >>> waveform = np.random.random([1, 30])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.Resample(orig_freq=48000, new_freq=16000,
+        ...                              resample_method=ResampleMethod.SINC_INTERPOLATION,
+        ...                              lowpass_filter_width=6, rolloff=0.99, beta=None)]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_resample
+    def __init__(self, orig_freq=16000, new_freq=16000, resample_method=ResampleMethod.SINC_INTERPOLATION,
+                 lowpass_filter_width=6, rolloff=0.99, beta=None):
+        super().__init__()
+        self.orig_freq = orig_freq
+        self.new_freq = new_freq
+        self.resample_method = resample_method
+        self.lowpass_filter_width = lowpass_filter_width
+        self.rolloff = rolloff
+        kaiser_beta = 14.769656459379492
+        self.beta = beta if beta is not None else kaiser_beta
+
+    def parse(self):
+        return cde.ResampleOperation(self.orig_freq, self.new_freq, DE_C_RESAMPLE_METHOD.get(self.resample_method),
+                                     self.lowpass_filter_width, self.rolloff, self.beta)
 
 
 class RiaaBiquad(AudioTensorOperation):
@@ -1392,6 +1537,7 @@ class RiaaBiquad(AudioTensorOperation):
 
     @check_riaa_biquad
     def __init__(self, sample_rate):
+        super().__init__()
         self.sample_rate = sample_rate
 
     def parse(self):
@@ -1421,6 +1567,7 @@ class SlidingWindowCmn(AudioTensorOperation):
 
     @check_sliding_window_cmn
     def __init__(self, cmn_window=600, min_cmn_window=100, center=False, norm_vars=False):
+        super().__init__()
         self.cmn_window = cmn_window
         self.min_cmn_window = min_cmn_window
         self.center = center
@@ -1462,6 +1609,7 @@ class SpectralCentroid(TensorOperation):
 
     @check_spectral_centroid
     def __init__(self, sample_rate, n_fft=400, win_length=None, hop_length=None, pad=0, window=WindowType.HANN):
+        super().__init__()
         self.sample_rate = sample_rate
         self.pad = pad
         self.window = window
@@ -1471,7 +1619,7 @@ class SpectralCentroid(TensorOperation):
 
     def parse(self):
         return cde.SpectralCentroidOperation(self.sample_rate, self.n_fft, self.win_length, self.hop_length,
-                                             self.pad, DE_C_WINDOW_TYPE[self.window])
+                                             self.pad, DE_C_WINDOW_TYPE.get(self.window))
 
 
 class Spectrogram(TensorOperation):
@@ -1507,6 +1655,7 @@ class Spectrogram(TensorOperation):
     @check_spectrogram
     def __init__(self, n_fft=400, win_length=None, hop_length=None, pad=0, window=WindowType.HANN, power=2.0,
                  normalized=False, center=True, pad_mode=BorderType.REFLECT, onesided=True):
+        super().__init__()
         self.n_fft = n_fft
         self.win_length = win_length if win_length else n_fft
         self.hop_length = hop_length if hop_length else self.win_length // 2
@@ -1520,8 +1669,8 @@ class Spectrogram(TensorOperation):
 
     def parse(self):
         return cde.SpectrogramOperation(self.n_fft, self.win_length, self.hop_length, self.pad,
-                                        DE_C_WINDOW_TYPE[self.window], self.power, self.normalized,
-                                        self.center, DE_C_BORDER_TYPE[self.pad_mode], self.onesided)
+                                        DE_C_WINDOW_TYPE.get(self.window), self.power, self.normalized,
+                                        self.center, DE_C_BORDER_TYPE.get(self.pad_mode), self.onesided)
 
 
 class TimeMasking(AudioTensorOperation):
@@ -1533,20 +1682,20 @@ class TimeMasking(AudioTensorOperation):
 
     Args:
         iid_masks (bool, optional): Whether to apply different masks to each example/channel. Default: False.
-        time_mask_param (int): When `iid_masks` is True, length of the mask will be uniformly sampled
+        time_mask_param (int, optional): When `iid_masks` is True, length of the mask will be uniformly sampled
             from [0, time_mask_param]; When `iid_masks` is False, directly use it as length of the mask.
             The value should be in range of [0, time_length], where `time_length` is the length of audio waveform
             in time domain. Default: 0.
-        mask_start (int): Starting point to apply mask, only works when `iid_masks` is True. The value should
+        mask_start (int, optional): Starting point to apply mask, only works when `iid_masks` is True. The value should
             be in range of [0, time_length - time_mask_param], where `time_length` is the length of audio waveform
             in time domain. Default: 0.
         mask_value (float, optional): Value to assign to the masked columns. Default: 0.0.
 
     Raises:
         TypeError: If `iid_masks` is not of type bool.
-        TypeError: If `time_mask_param` is not of type integer.
+        TypeError: If `time_mask_param` is not of type int.
         ValueError: If `time_mask_param` is greater than the length of audio waveform in time domain.
-        TypeError: If `mask_start` is not of type integer.
+        TypeError: If `mask_start` is not of type int.
         ValueError: If `mask_start` a negative number.
         TypeError: If `mask_value` is not of type float.
         ValueError: If `mask_value` is a negative number.
@@ -1558,7 +1707,7 @@ class TimeMasking(AudioTensorOperation):
     Examples:
         >>> import numpy as np
         >>>
-        >>> waveform = np.random.random([1, 3, 2])
+        >>> waveform = np.random.random([4, 3, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.TimeMasking(time_mask_param=1)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
@@ -1570,6 +1719,7 @@ class TimeMasking(AudioTensorOperation):
 
     @check_masking
     def __init__(self, iid_masks=False, time_mask_param=0, mask_start=0, mask_value=0.0):
+        super().__init__()
         self.iid_masks = iid_masks
         self.time_mask_param = time_mask_param
         self.mask_start = mask_start
@@ -1609,7 +1759,7 @@ class TimeStretch(AudioTensorOperation):
     Examples:
         >>> import numpy as np
         >>>
-        >>> waveform = np.random.random([1, 30])
+        >>> waveform = np.random.random([44, 10, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.TimeStretch()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
@@ -1623,6 +1773,7 @@ class TimeStretch(AudioTensorOperation):
 
     @check_time_stretch
     def __init__(self, hop_length=None, n_freq=201, fixed_rate=None):
+        super().__init__()
         self.n_freq = n_freq
         self.fixed_rate = fixed_rate
 
@@ -1655,13 +1806,89 @@ class TrebleBiquad(AudioTensorOperation):
 
     @check_treble_biquad
     def __init__(self, sample_rate, gain, central_freq=3000, Q=0.707):
+        super().__init__()
         self.sample_rate = sample_rate
         self.gain = gain
         self.central_freq = central_freq
-        self.Q = Q
+        self.quality_factor = Q
 
     def parse(self):
-        return cde.TrebleBiquadOperation(self.sample_rate, self.gain, self.central_freq, self.Q)
+        return cde.TrebleBiquadOperation(self.sample_rate, self.gain, self.central_freq, self.quality_factor)
+
+
+class Vad(AudioTensorOperation):
+    """
+    Attempt to trim silent background sounds from the end of the voice recording.
+
+    Args:
+        sample_rate (int): Sample rate of audio signal.
+        trigger_level (float, optional): The measurement level used to trigger activity detection (default=7.0).
+        trigger_time (float, optional): The time constant (in seconds) used to help ignore short sounds (default=0.25).
+        search_time (float, optional): The amount of audio (in seconds) to search for quieter/shorter sounds to include
+            prior to the detected trigger point (default=1.0).
+        allowed_gap (float, optional): The allowed gap (in seconds) between quiteter/shorter sounds to include prior to
+            the detected trigger point (default=0.25).
+        pre_trigger_time (float, optional): The amount of audio (in seconds) to preserve before the trigger point and
+            any found quieter/shorter bursts (default=0.0).
+        boot_time (float, optional): The time for the initial noise estimate (default=0.35).
+        noise_up_time (float, optional): Time constant used by the adaptive noise estimator, when the noise level is
+            increasing (default=0.1).
+        noise_down_time (float, optional): Time constant used by the adaptive noise estimator, when the noise level is
+            decreasing (default=0.01).
+        noise_reduction_amount (float, optional): The amount of noise reduction used in the detection algorithm
+            (default=1.35).
+        measure_freq (float, optional): The frequency of the algorithm’s processing (default=20.0).
+        measure_duration (float, optional): The duration of measurement (default=None, use twice the measurement
+            period).
+        measure_smooth_time (float, optional): The time constant used to smooth spectral measurements (default=0.4).
+        hp_filter_freq (float, optional): The "Brick-wall" frequency of high-pass filter applied at the input to the
+            detector algorithm (default=50.0).
+        lp_filter_freq (float, optional): The "Brick-wall" frequency of low-pass filter applied at the input to the
+            detector algorithm (default=6000.0).
+        hp_lifter_freq (float, optional): The "Brick-wall" frequency of high-pass lifter applied at the input to the
+            detector algorithm (default=150.0).
+        lp_lifter_freq (float, optional): The "Brick-wall" frequency of low-pass lifter applied at the input to the
+            detector algorithm (default=2000.0).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.random([2, 1000])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.Vad(sample_rate=600)]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_vad
+    def __init__(self, sample_rate, trigger_level=7.0, trigger_time=0.25, search_time=1.0, allowed_gap=0.25,
+                 pre_trigger_time=0.0, boot_time=0.35, noise_up_time=0.1, noise_down_time=0.01,
+                 noise_reduction_amount=1.35, measure_freq=20.0, measure_duration=None, measure_smooth_time=0.4,
+                 hp_filter_freq=50.0, lp_filter_freq=6000.0, hp_lifter_freq=150.0, lp_lifter_freq=2000.0):
+        super().__init__()
+        self.sample_rate = sample_rate
+        self.trigger_level = trigger_level
+        self.trigger_time = trigger_time
+        self.search_time = search_time
+        self.allowed_gap = allowed_gap
+        self.pre_trigger_time = pre_trigger_time
+        self.boot_time = boot_time
+        self.noise_up_time = noise_up_time
+        self.noise_down_time = noise_down_time
+        self.noise_reduction_amount = noise_reduction_amount
+        self.measure_freq = measure_freq
+        self.measure_duration = measure_duration if measure_duration else 2.0 / measure_freq
+        self.measure_smooth_time = measure_smooth_time
+        self.hp_filter_freq = hp_filter_freq
+        self.lp_filter_freq = lp_filter_freq
+        self.hp_lifter_freq = hp_lifter_freq
+        self.lp_lifter_freq = lp_lifter_freq
+
+    def parse(self):
+        return cde.VadOperation(self.sample_rate, self.trigger_level, self.trigger_time, self.search_time,
+                                self.allowed_gap, self.pre_trigger_time, self.boot_time, self.noise_up_time,
+                                self.noise_down_time, self.noise_reduction_amount, self.measure_freq,
+                                self.measure_duration, self.measure_smooth_time, self.hp_filter_freq,
+                                self.lp_filter_freq, self.hp_lifter_freq, self.lp_lifter_freq)
 
 
 DE_C_GAIN_TYPE = {GainType.AMPLITUDE: cde.GainType.DE_GAIN_TYPE_AMPLITUDE,
@@ -1693,8 +1920,9 @@ class Vol(AudioTensorOperation):
 
     @check_vol
     def __init__(self, gain, gain_type=GainType.AMPLITUDE):
+        super().__init__()
         self.gain = gain
         self.gain_type = gain_type
 
     def parse(self):
-        return cde.VolOperation(self.gain, DE_C_GAIN_TYPE[self.gain_type])
+        return cde.VolOperation(self.gain, DE_C_GAIN_TYPE.get(self.gain_type))

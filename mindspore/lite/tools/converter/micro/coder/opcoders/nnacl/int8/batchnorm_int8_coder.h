@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_BATCHNORM_INT8_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_BATCHNORM_INT8_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_BATCHNORM_INT8_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_BATCHNORM_INT8_CODER_H_
 
 #include <cstring>
 #include <vector>
@@ -26,7 +26,7 @@ namespace mindspore::lite::micro::nnacl {
 class BatchNormInt8Coder final : public OperatorCoder {
  public:
   BatchNormInt8Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                     const Model::Node *node, size_t node_index, Target target)
+                     const LiteGraph::Node *node, size_t node_index, Target target)
       : OperatorCoder(in_tensors, out_tensors, node, node_index, target) {
     batchnorm_param_ = reinterpret_cast<BatchNormParameter *>(parameter_);
   }
@@ -46,4 +46,4 @@ class BatchNormInt8Coder final : public OperatorCoder {
   BatchNormParameter *batchnorm_param_;
 };
 }  // namespace mindspore::lite::micro::nnacl
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_NNACL_BATCHNORM_INT8_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_BATCHNORM_INT8_CODER_H_

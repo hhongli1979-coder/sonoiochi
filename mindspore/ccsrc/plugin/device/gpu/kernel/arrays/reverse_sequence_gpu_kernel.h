@@ -69,11 +69,11 @@ class ReverseSequenceFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     seq_dim_ = GetAttr<int64_t>(kernel_node, "seq_dim");
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 2, but got " << input_num;
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
     input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto seq_len_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
@@ -87,11 +87,8 @@ class ReverseSequenceFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input cannot be less than 1, but got "
                         << input_shape_.size();
     }
-    input_size_ = 1;
     shape_size_ = input_shape_.size();  // required for calls
-    for (size_t i = 0; i < shape_size_; i++) {
-      input_size_ *= input_shape_[i];
-    }
+    input_size_ = SizeOf(input_shape_);
     // get seq len shape
     seq_len_size_ = seq_len_shape.size();
     output_size_ = input_size_;  // size does not change
@@ -122,7 +119,7 @@ class ReverseSequenceFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   size_t total_index_dim_;
   size_t output_size_;
   size_t workspace_size_;
-  std::vector<size_t> input_shape_;
+  ShapeVector input_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore

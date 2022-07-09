@@ -20,19 +20,14 @@
 #include "common/common_test.h"
 #include "include/api/context.h"
 #include "include/api/model.h"
-#include "include/lite_session.h"
 #include "include/context.h"
-#include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include "src/lite_session.h"
+#include "src/runtime/lite_session.h"
 #include "include/registry/register_kernel_interface.h"
 #include "include/registry/register_kernel.h"
 
 using mindspore::kernel::Kernel;
 using mindspore::kernel::KernelInterface;
-using mindspore::lite::RET_ERROR;
-using mindspore::lite::RET_OK;
-using mindspore::lite::RET_PARAM_INVALID;
 using mindspore::schema::PrimitiveType_AddFusion;
 
 namespace mindspore {
@@ -56,11 +51,11 @@ class TestCustomOp : public Kernel {
   TestCustomOp(const std::vector<mindspore::MSTensor> &inputs, const std::vector<mindspore::MSTensor> &outputs,
                const schema::Primitive *primitive, const mindspore::Context *ctx)
       : Kernel(inputs, outputs, primitive, ctx) {}
-  int Prepare() override { return 0; }
+  int Prepare() override { return kSuccess; }
 
   int Execute() override;
 
-  int ReSize() override { return 0; }
+  int ReSize() override { return kSuccess; }
 
  private:
   int PreProcess() {
@@ -69,10 +64,10 @@ class TestCustomOp : public Kernel {
       auto data = output.MutableData();
       if (data == nullptr) {
         MS_LOG(ERROR) << "Get data failed";
-        return RET_ERROR;
+        return kLiteError;
       }
     }
-    return RET_OK;
+    return kSuccess;
   }
 
   void GetAttrData() {
@@ -93,7 +88,7 @@ class TestCustomOp : public Kernel {
 
 int TestCustomOp::Execute() {
   if (inputs_.size() != 2) {
-    return RET_PARAM_INVALID;
+    return kLiteParamInvalid;
   }
   PreProcess();
   GetAttrData();
@@ -104,7 +99,7 @@ int TestCustomOp::Execute() {
   for (int i = 0; i < num; ++i) {
     out[i] = in0[i] + in1[i];
   }
-  return RET_OK;
+  return kSuccess;
 }
 
 class TestCustomOpInfer : public KernelInterface {

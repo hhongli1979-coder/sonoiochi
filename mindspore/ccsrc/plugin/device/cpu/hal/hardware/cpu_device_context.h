@@ -27,48 +27,50 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
-class CPUDeviceContext : public DeviceContext {
+class CPUDeviceResManager : public DeviceResManager {
  public:
-  explicit CPUDeviceContext(const DeviceContextKey &device_context_key)
-      : DeviceContext(device_context_key), mem_manager_(nullptr), initialized_(false) {}
-  ~CPUDeviceContext() override = default;
+  CPUDeviceResManager() : mem_manager_(nullptr) {}
+  ~CPUDeviceResManager() override = default;
 
   void Initialize() override;
 
   void Destroy() override;
 
-  bool AllocateMemory(DeviceAddress *const &address, size_t size) const override;
-  void FreeMemory(DeviceAddress *const &address) const override;
-  // Relevant function to allocate and free device memory of raw ptr.
-  void *AllocateMemory(size_t size) const override;
-  void FreeMemory(void *const ptr) const override;
-
-  bool AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
-                                const std::vector<size_t> &size_list) const override;
+  std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const override;
 
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
                                        const ShapeVector &shape = ShapeVector()) const override;
-  DeviceAddressType GetDeviceAddressType() const override { return DeviceAddressType::kCPU; }
-
-  void OptimizeGraph(const KernelGraphPtr &graph) const override;
-  void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const override;
-
-  void SetOperatorInfo(const KernelGraphPtr &graph) const override;
-  void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
-  void UpdateDynamicShape(const CNodePtr &kernel) const override;
-
-  void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const override;
-
-  bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                    bool is_dynamic_shape) const override;
 
   bool LoadCollectiveCommLib() override;
 
-  bool LaunchCustomFunc(const AnfNodePtr &kernel) const override;
+ protected:
+  // Relevant function to allocate and free device memory of raw ptr.
+  void *AllocateMemory(size_t size) const override;
+  void FreeMemory(void *ptr) const override;
 
  private:
-  DISABLE_COPY_AND_ASSIGN(CPUDeviceContext);
+  std::shared_ptr<MemoryManager> mem_manager_;
+};
+
+class CPUKernelExecutor : public KernelExecutor {
+ public:
+  CPUKernelExecutor() = default;
+  ~CPUKernelExecutor() override = default;
+
+  void OptimizeGraph(const FuncGraphPtr &graph) const override;
+
+  void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
+
+  void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
+
+  bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
+                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const override;
+
+ private:
+  // Select the matching backend kernels according to the data type and format of input and output for all
+  // execution operators, and set final device data type and format information for backend kernels, device
+  // data type and format which replace original data type and format will use for executing kernels.
+  void SetOperatorInfo(const KernelGraphPtr &graph) const;
 
   void OptimizeGraphImpl(const KernelGraphPtr &graph) const;
 #ifndef ENABLE_SECURITY
@@ -81,8 +83,25 @@ class CPUDeviceContext : public DeviceContext {
   bool DoLaunchKernel(KernelMod *const kernel_mod, const std::vector<AddressPtr> &inputs,
                       const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const;
 
+  void UpdateKernelRefInfo(const KernelGraphPtr &graph) const;
+
   mutable std::mutex launch_mutex_;
-  std::shared_ptr<MemoryManager> mem_manager_;
+};
+
+class CPUDeviceContext : public DeviceInterface<CPUKernelExecutor, CPUDeviceResManager> {
+ public:
+  explicit CPUDeviceContext(const DeviceContextKey &device_context_key)
+      : DeviceInterface(device_context_key), initialized_(false) {}
+  ~CPUDeviceContext() override = default;
+
+  void Initialize() override;
+
+  void Destroy() override;
+
+  RunMode GetRunMode(const FuncGraphPtr &func_graph) const override { return RunMode::kKernelMode; }
+
+ private:
+  DISABLE_COPY_AND_ASSIGN(CPUDeviceContext);
   bool initialized_;
 };
 }  // namespace cpu

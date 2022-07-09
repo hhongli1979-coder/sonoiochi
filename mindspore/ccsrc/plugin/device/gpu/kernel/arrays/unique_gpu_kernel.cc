@@ -71,7 +71,7 @@ bool UniqueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   input_shapes.emplace_back(inputs[0]->GetDeviceShapeAdaptively());
   helper_ptr_->CalMemSize(input_shapes, output_shapes);
   InitSizeLists();
-  is_need_wait_ = true;
+  is_need_retrieve_output_shape_ = true;
   if (!is_input_dynamic_shape_.has_value()) {
     bool is_input_dynamic_shape = false;
     for (const auto &input : inputs) {
@@ -86,21 +86,25 @@ bool UniqueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   return true;
 }
 
-bool UniqueGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-                                const std::shared_ptr<ReinitArgs> &args) {
+int UniqueGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs,
+                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
     DestroyResource();
     ResetResource();
-    return Init(args->base_operator, inputs, outputs);
+    if (!Init(base_operator, inputs, outputs)) {
+      return KRET_RESIZE_FAILED;
+    }
+    return 0;
   } else {
-    base_operator_ = args->base_operator;
+    base_operator_ = base_operator;
     inputs_ = inputs;
     outputs_ = outputs;
-    return true;
+    return 0;
   }
 }
 
-void UniqueGpuKernelMod::Wait() {
+void UniqueGpuKernelMod::SyncData() {
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                                      "cudaStreamSynchronized failed");
   size_t output_num = outputs_.size();

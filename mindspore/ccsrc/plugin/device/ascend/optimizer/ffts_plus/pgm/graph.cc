@@ -48,7 +48,7 @@ std::vector<Tensor> CollectTensors(const CNodePtr &node) {
       dtype_size = kernel::UnitSizeInBytes(dtype);
     }
     MS_LOG(DEBUG) << "Tensor idx: " << input_idx << " dtype: " << dtype_size;
-    std::vector<size_t> shape = IsInput ? common::AnfAlgo::GetPrevNodeOutputInferShape(node, input_idx)
+    auto shape = IsInput ? common::AnfAlgo::GetPrevNodeOutputInferShape(node, input_idx)
                                         : common::AnfAlgo::GetOutputInferShape(node, input_idx);
     MS_LOG(DEBUG) << "shape len: " << shape;
     tensors.push_back(Tensor{input_idx, dtype, std::move(shape), dtype_size});

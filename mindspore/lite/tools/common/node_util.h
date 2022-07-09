@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H
-#define MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H
+#ifndef MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H_
+#define MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H_
 
 #include <memory>
 #include <vector>
@@ -80,8 +80,6 @@ std::unordered_map<schema::PrimitiveType, std::vector<int>> GetExtNhwcIndexes();
 std::vector<schema::PrimitiveType> Getfp32FullOpList();
 
 std::vector<schema::PrimitiveType> GetUint8NhwcOpList();
-
-const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb);
 
 size_t GetTensorInputIndexInCNode(const uint32_t &tensor_index, const schema::CNodeT &cnode);
 
@@ -437,4 +435,4 @@ inline bool IsGraphInput(const AnfNodePtr &cnode) {
 int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type);
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H
+#endif  // MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H_

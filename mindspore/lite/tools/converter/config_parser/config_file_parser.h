@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_CONFIG_FILE_PARSER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_CONFIG_FILE_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_CONFIG_FILE_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_CONFIG_FILE_PARSER_H_
 #include <string>
 #include <map>
 #include <vector>
@@ -54,6 +54,7 @@ struct FullQuantString {
   std::string activation_quant_method;
   std::string bias_correction;
   std::string target_device;
+  std::string per_channel;
 };
 
 struct RegistryInfoString {
@@ -87,6 +88,7 @@ struct MicroParamString {
 class ConfigFileParser {
  public:
   int ParseConfigFile(const std::string &config_file_path);
+  int ParseConfigParam(std::map<std::string, std::map<std::string, std::string>> *maps);
 
   DataPreProcessString GetDataPreProcessString() const { return this->data_pre_process_string_; }
   CommonQuantString GetCommonQuantString() const { return this->common_quant_string_; }
@@ -120,4 +122,4 @@ class ConfigFileParser {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_CONFIG_FILE_PARSER_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONFIG_PARSER_CONFIG_FILE_PARSER_H_

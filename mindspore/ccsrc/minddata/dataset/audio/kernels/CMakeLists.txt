@@ -26,6 +26,7 @@ add_library(audio-kernels OBJECT
         gain_op.cc
         griffin_lim_op.cc
         highpass_biquad_op.cc
+        inverse_mel_scale_op.cc
         lfilter_op.cc
         lowpass_biquad_op.cc
         magphase_op.cc
@@ -37,6 +38,7 @@ add_library(audio-kernels OBJECT
         overdrive_op.cc
         phase_vocoder_op.cc
         phaser_op.cc
+        resample_op.cc
         riaa_biquad_op.cc
         sliding_window_cmn_op.cc
         spectral_centroid_op.cc
@@ -44,6 +46,7 @@ add_library(audio-kernels OBJECT
         time_masking_op.cc
         time_stretch_op.cc
         treble_biquad_op.cc
+        vad_op.cc
         vol_op.cc
         )
 

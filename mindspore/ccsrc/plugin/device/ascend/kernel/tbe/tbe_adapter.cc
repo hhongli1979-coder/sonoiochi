@@ -144,11 +144,8 @@ std::string TbeAdapter::FormatPass(const std::string &format, const size_t &orig
       return kOpFormat_NCHW;
     }
     return origin_shape_size == kNCHWShapeSize ? kOpFormat_NCHW : kOpFormat_ND;
-  } else if (format == kOpFormat_FRAC_Z) {
-    return kOpFormat_FRACTAL_Z;
-  } else {
-    return format;
   }
+  return format;
 }
 
 bool TbeAdapter::GetSpecDataInput(const FusionScopeInfo &fusion_scope_info,
@@ -212,7 +209,14 @@ void TbeAdapter::CastAttrJsonPrePass(const AnfNodePtr &anf_node, std::vector<OpA
     return;
   }
   auto attr_name = (*op_info_attrs)[0]->name();
-  auto type_ptr = std::make_shared<TensorType>(TypeIdToType(AnfAlgo::GetOutputDeviceDataType(anf_node, 0)));
+  TensorTypePtr type_ptr;
+  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
+  if (build_info) {
+    type_ptr = std::make_shared<TensorType>(TypeIdToType(AnfAlgo::GetOutputDeviceDataType(anf_node, 0)));
+  } else {
+    // use infer shape during select kernel
+    type_ptr = std::make_shared<TensorType>(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(anf_node, 0)));
+  }
   MS_EXCEPTION_IF_NULL(type_ptr);
   auto type_element = type_ptr->element();
   MS_EXCEPTION_IF_NULL(type_element);

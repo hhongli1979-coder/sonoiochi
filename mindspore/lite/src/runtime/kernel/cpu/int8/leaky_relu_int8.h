@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_PRELU_INT8_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_PRELU_INT8_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_INT8_LEAKY_RELU_INT8_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_INT8_LEAKY_RELU_INT8_H_
 
 #include <vector>
 #include <limits>
@@ -23,7 +23,7 @@
 #include "include/context.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/int8/leaky_relu_int8.h"
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 
 namespace mindspore::kernel {
 class LeakyReluInt8CPUKernel : public LiteKernel {
@@ -43,4 +43,4 @@ class LeakyReluInt8CPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_PRELU_INT8_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_INT8_LEAKY_RELU_INT8_H_

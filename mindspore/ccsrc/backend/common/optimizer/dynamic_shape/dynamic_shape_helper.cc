@@ -183,18 +183,13 @@ AnfNodePtr GenInitNode(const AnfNodePtr &node) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   AnfUtils::CustomActorCallback actor_func = [kernel_mod, cnode](void *) {
-    auto reinit_args = kernel::GetReinitArgs(cnode);
-    if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-        kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
-      auto [op, inputs, outputs] = kernel::GetArgsFromCNode(cnode);
-      if (reinit_args == nullptr) {
-        reinit_args = std::make_shared<kernel::ReinitArgs>();
-      }
-      reinit_args->base_operator = op;
-      kernel::SetInitOpArgs(cnode, inputs, outputs, reinit_args);
+    auto args = cnode->user_data<kernel::KernelArgs>();
+    if (args == nullptr) {
+      args = std::make_shared<kernel::KernelArgs>();
     }
-    if (!kernel_mod->Reinit(kernel::GetReinitInputs(cnode), kernel::GetReinitOutputs(cnode), reinit_args)) {
-      MS_LOG(EXCEPTION) << "Node " << cnode->fullname_with_scope() << " Reinit failed.";
+    if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
+        kernel::KRET_RESIZE_FAILED) {
+      MS_LOG(EXCEPTION) << "Node " << cnode->fullname_with_scope() << " Resize failed.";
     }
   };
 
@@ -211,13 +206,21 @@ void InferOp(const CNodePtr &cnode) {
     MS_LOG(WARNING) << "The node " << cnode->fullname_with_scope() << " is not dynamic shape.";
     return;
   }
+  kernel::KernelArgs args;
   if (AnfAlgo::IsDynamicShapeSkipExecute(cnode)) {
     std::vector<TypeId> dtypes{common::AnfAlgo::GetOutputInferDataType(cnode, 0)};
     common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {AnfAlgo::GetInputDeviceShape(cnode, 0)}, cnode.get());
   } else {
-    auto reinit_args = std::make_shared<kernel::ReinitArgs>();
-    InferShape(cnode, &reinit_args->depend_tensor_map);
-    kernel::SetInitOpArgs(cnode, {}, {}, reinit_args);
+    InferShape(cnode, &args.depend_tensor_map);
+  }
+
+  if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
+      kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
+    auto update = kernel::AbstractArgsFromCNode(cnode);
+    update.depend_tensor_map = std::move(args.depend_tensor_map);
+    kernel::SetArgsToCNode(cnode, update);
+  } else {
+    kernel::SetArgsToCNode(cnode, args);
   }
 }
 

@@ -54,7 +54,7 @@ class AscendDeviceAddress : public DeviceAddress {
                            const std::string &format) const override;
   bool SyncDeviceToDevice(const DeviceSync *src_device_addr) const override;
   void ClearDeviceMemory() override;
-  DeviceAddressType DeviceType() const override { return DeviceAddressType::kAscend; }
+  DeviceType GetDeviceType() const override { return DeviceType::kAscend; }
 #ifndef ENABLE_SECURITY
   bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
                      TypeId host_type, bool trans_flag) const override;
@@ -65,18 +65,23 @@ class AscendDeviceAddress : public DeviceAddress {
                      uint32_t root_graph_id, bool force_update, bool trans_flag) const override;
 #endif
 
+  // Asynchronously copy host memory to device side.
+  bool AsyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr, void *stream) const;
+
+  // Asynchronously copy device memory to host side.
+  bool AsyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr, void *stream) const;
+
  private:
   bool SyncDeviceToHostAndConvertFormat(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const;
   bool ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const;
-  bool SyncDeviceToHostAndConvertFormatBasedOnTransData(const std::vector<size_t> &host_shape, size_t size,
+  bool SyncDeviceToHostAndConvertFormatBasedOnTransData(const ShapeVector &host_shape, size_t size,
                                                         mindspore::TypeId type, void *host_ptr) const;
   bool SyncDeviceToDeviceWithSameFormatType(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                                             const std::string &format) const;
   bool SyncDeviceToDeviceWithDiffFormatType(const DeviceSync *src_device_addr) const;
   void SyncStream() const;
   ShapeVector GetDeviceShape(ShapeVector *host_shape) const;
-  std::shared_ptr<LaunchKernel> CreateLaunchTransData(const std::vector<size_t> &host_shape,
-                                                      const std::string &ori_format,
+  std::shared_ptr<LaunchKernel> CreateLaunchTransData(const ShapeVector &host_shape, const std::string &ori_format,
                                                       const std::string &dst_format) const;
   mutable std::shared_ptr<LaunchKernel> launch_transdata_{nullptr};
   void BindDevice() const;

@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@ Testing Rotate Python API
 import cv2
 
 import mindspore.dataset as ds
-import mindspore.dataset.vision.c_transforms as c_vision
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from mindspore.dataset.vision.utils import Inter
 from util import visualize_image, diff_mse
@@ -30,14 +30,16 @@ IMAGE_FILE = "../data/dataset/apple.jpg"
 
 def test_rotate_pipeline_with_expanding(plot=False):
     """
-    Test Rotate of c_transforms with expanding
+    Feature: Rotate
+    Description: Test Rotate of Cpp implementation in pipeline mode with expanding
+    Expectation: Output is the same as expected output
     """
     logger.info("test_rotate_pipeline_with_expanding")
 
     # First dataset
     dataset1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
-    decode_op = c_vision.Decode()
-    rotate_op = c_vision.Rotate(90, expand=True)
+    decode_op = vision.Decode()
+    rotate_op = vision.Rotate(90, expand=True)
     dataset1 = dataset1.map(operations=decode_op, input_columns=["image"])
     dataset1 = dataset1.map(operations=rotate_op, input_columns=["image"])
 
@@ -63,15 +65,17 @@ def test_rotate_pipeline_with_expanding(plot=False):
 
 def test_rotate_pipeline_without_expanding():
     """
-    Test Rotate of c_transforms without expanding
+    Feature: Rotate
+    Description: Test Rotate of Cpp implementation in pipeline mode without expanding
+    Expectation: Output is the same as expected output
     """
     logger.info("test_rotate_pipeline_without_expanding")
 
     # Create a Dataset then decode and rotate the image
     dataset = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
-    decode_op = c_vision.Decode()
-    resize_op = c_vision.Resize((64, 128))
-    rotate_op = c_vision.Rotate(30)
+    decode_op = vision.Decode()
+    resize_op = vision.Resize((64, 128))
+    rotate_op = vision.Rotate(30)
     dataset = dataset.map(operations=decode_op, input_columns=["image"])
     dataset = dataset.map(operations=resize_op, input_columns=["image"])
     dataset = dataset.map(operations=rotate_op, input_columns=["image"])
@@ -83,32 +87,36 @@ def test_rotate_pipeline_without_expanding():
 
 def test_rotate_eager():
     """
-    Test Rotate with eager mode
+    Feature: Rotate
+    Description: Test Rotate in eager mode
+    Expectation: Output is the same as expected output
     """
     logger.info("test_rotate_eager")
     img = cv2.imread(IMAGE_FILE)
-    resize_img = c_vision.Resize((32, 64))(img)
-    rotate_img = c_vision.Rotate(-90, expand=True)(resize_img)
+    resize_img = vision.Resize((32, 64))(img)
+    rotate_img = vision.Rotate(-90, expand=True)(resize_img)
     assert rotate_img.shape == (64, 32, 3)
 
 
 def test_rotate_exception():
     """
-    Test Rotate with invalid parameters
+    Feature: Rotate
+    Description: Test Rotate with invalid parameters
+    Expectation: Correct error is raised as expected
     """
     logger.info("test_rotate_exception")
     try:
-        _ = c_vision.Rotate("60")
+        _ = vision.Rotate("60")
     except TypeError as e:
         logger.info("Got an exception in Rotate: {}".format(str(e)))
         assert "not of type [<class 'float'>, <class 'int'>]" in str(e)
     try:
-        _ = c_vision.Rotate(30, Inter.BICUBIC, False, (0, 0, 0))
+        _ = vision.Rotate(30, Inter.BICUBIC, False, (0, 0, 0))
     except ValueError as e:
         logger.info("Got an exception in Rotate: {}".format(str(e)))
         assert "Value center needs to be a 2-tuple." in str(e)
     try:
-        _ = c_vision.Rotate(-120, Inter.NEAREST, False, (-1, -1), (255, 255))
+        _ = vision.Rotate(-120, Inter.NEAREST, False, (-1, -1), (255, 255))
     except TypeError as e:
         logger.info("Got an exception in Rotate: {}".format(str(e)))
         assert "fill_value should be a single integer or a 3-tuple." in str(e)

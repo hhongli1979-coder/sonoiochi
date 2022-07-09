@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -33,6 +33,9 @@ from mindspore.ops.primitive import constexpr, Primitive
 from . import operations as P
 from .operations import _grad_ops
 from .operations import _csr_ops
+from .operations import linalg_ops
+from .operations.array_ops import UniqueConsecutive
+from .operations.nn_ops import AdaptiveMaxPool2D
 from .composite import _Grad, Shard, _Vmap, _TaylorOperation
 from .._c_expression import security
 
@@ -56,27 +59,14 @@ reduce_sum = P.ReduceSum()
 reduce_max = P.ReduceMax()
 reduce_min = P.ReduceMin()
 reduce_mean = P.ReduceMean()
-reduce_prod = P.ReduceProd()
 sort = P.Sort()
 tensor_range = P.Range()
 if not security.enable_security():
     print_ = P.Print()
 squeeze = P.Squeeze()
-scatter_nd_mul = P.ScatterNdMul()
-scatter_nd_sub = P.ScatterNdSub()
-scatter_nd_add = P.ScatterNdAdd()
-scatter_nd_max = P.ScatterNdMax()
-scatter_nd_min = P.ScatterNdMin()
-scatter_update = P.ScatterUpdate()
 tensor_scatter_update = P.TensorScatterUpdate()
-tensor_scatter_min = P.TensorScatterMin()
-tensor_scatter_max = P.TensorScatterMax()
-tensor_scatter_add = P.TensorScatterAdd()
-tensor_scatter_sub = P.TensorScatterSub()
-tensor_scatter_mul = P.TensorScatterMul()
 scatter_nd_update = P.ScatterNdUpdate()
 stack = P.Stack()
-mish = P.Mish()
 
 
 def csr_mul(x, y):
@@ -99,7 +89,7 @@ def csr_mul(x, y):
     Supported Platforms:
         ``GPU`` ``CPU``
     """
-    return _csr_ops.CSRMul()(x, y)
+    return _csr_ops.CSRMul()(x.indptr, x.indices, x.values, x.shape, y)
 
 
 def csr_div(x, y):
@@ -122,16 +112,46 @@ def csr_div(x, y):
     Supported Platforms:
         ``GPU`` ``CPU``
     """
-    return _csr_ops.CSRDiv()(x, y)
+    return _csr_ops.CSRDiv()(x.indptr, x.indices, x.values, x.shape, y)
 
 
-csr_mv = _csr_ops.CSRMV()
-csr_reduce_sum = _csr_ops.CSRReduceSum()
+def csr_mv(csr_tensor, dense):
+    """
+    Sparse matrix-vector multiplication.
+
+    Args:
+        csr_tensor (CSRTensor): Sparse CSR Tensor.
+        dense (Tensor): Dense Tensor.
+
+    Returns:
+        Dense Tensor, represents the non-zero values of the result.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+    """
+    return _csr_ops.CSRMV()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, dense)
+
+
+def csr_reduce_sum(csr_tensor, axis):
+    """
+    Reduces a dimension of a CSRTensor by summing all elements in the dimension.
+
+    Args:
+        csr_tensor (CSRTensor): Sparse CSR Tensor.
+        axis (int): Axis to be reduced.
+
+    Returns:
+        Dense Tensor, represents the non-zero values of the result.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+    """
+    return _csr_ops.CSRReduceSum()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, axis)
+
+
 csr_gather = _csr_ops.CSRGather()
 csr2coo = _csr_ops.CSR2COO()
 coo2csr = _csr_ops.COO2CSR()
-
-_select = P.Select()
 
 
 def pack(x):
@@ -139,6 +159,7 @@ def pack(x):
     print("WARNING: 'pack' is deprecated from version 1.1 and will be removed in a future version, use 'stack' instead"
           ".")
     return stack(x)
+
 
 partial = P.Partial()
 # depend: mount a node to another node
@@ -152,8 +173,7 @@ def _convert_grad_position_type(grad_position):
     if isinstance(grad_position, tuple):
         for gp in grad_position:
             if not isinstance(gp, int):
-                raise TypeError(f"For 'F.grad', the element in 'grad_position' should be int, "
-                                f"but got {type(gp).__name__}")
+                raise TypeError(f"For 'F.grad', the element in 'grad_position' must be int.")
             if gp < 0:
                 raise ValueError("The element in grad_position must be >= 0.")
     elif isinstance(grad_position, int):
@@ -161,8 +181,7 @@ def _convert_grad_position_type(grad_position):
             raise ValueError("grad_position must be >= 0.")
         grad_position = (grad_position,)
     else:
-        raise TypeError(f"For 'F.grad', the 'grad_position' should be int or tuple, "
-                        f"but got {type(grad_position).__name__}")
+        raise TypeError(f"For 'F.grad', the 'grad_position' must be int or tuple.")
     return grad_position
 
 
@@ -189,11 +208,11 @@ def grad(fn, grad_position=0, sens_param=False):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> import mindspore.context as context
         >>> from mindspore import Tensor
         >>> from mindspore.ops.functional import grad
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> class Net(nn.Cell):
         ...     def construct(self, x, y, z):
         ...         return x*y*z
@@ -215,42 +234,45 @@ def grad(fn, grad_position=0, sens_param=False):
     return grad_by_position(fn, None, grad_position)
 
 
-@constexpr
 def _trans_jet_inputs(primals_item, series_item):
     """Trans inputs of jet"""
     value_type = [mstype.int32, mstype.int64, mstype.float32, mstype.float64]
     if not dtype(primals_item) in value_type or dtype(primals_item) != dtype(series_item):
-        raise TypeError(f"For `F.jet`, the elements' types of primals and series should be the same and belong to "
-                        f"`mstype.int32, mstype.int64, mstype.float32, mstype.float64`, but got"
-                        f" {dtype(primals_item).__name__} and {dtype(series_item).__name__}.")
+        raise TypeError(f"For `F.jet`, the elements' types of primals and series must be the same and belong to "
+                        f"`mstype.int32, mstype.int64, mstype.float32, mstype.float64`, but got other dtype.")
     if dtype(primals_item) in [mstype.int32, mstype.int64]:
-        return cast(primals_item, mstype.float64), cast(series_item, mstype.float64)
+        return cast(primals_item, mstype.float32), cast(series_item, mstype.float32)
     return primals_item, series_item
 
 
-@constexpr
 def _check_jet_inputs(primals, series):
     """Check inputs of jet"""
-    if not isinstance(primals, type(series)) or not isinstance(primals, (Tensor, tuple)):
-        raise TypeError(f"For 'F.jet', the 'primals' and `series` should be both Tensor or tuple, "
-                        f"but got {type(primals).__name__} and {type(series).__name__}.")
+    if not (isinstance(primals, Tensor) and isinstance(series, Tensor)) and \
+            not (isinstance(primals, tuple) and isinstance(series, tuple)):
+        raise TypeError(f"For 'F.jet', the 'primals' and `series` must be both Tensor or tuple.")
     if isinstance(primals, Tensor):
-        if primals.shape != series.shape[1:]:
-            raise ValueError("The shape of each element should be the same as the primals.")
-        return _trans_jet_inputs(primals, series)
-    if isinstance(primals, tuple):
-        if len(primals) != len(series):
-            raise ValueError("The lengths of primals and series should be the same.")
-        check_primals = []
-        check_series = []
-        for i, j in zip(primals, series):
-            trans_primals_item, trans_series_item = _trans_jet_inputs(i, j)
-            check_primals.append(trans_primals_item)
-            check_series.append(trans_series_item)
+        if primals.shape == series.shape[1:]:
+            return _trans_jet_inputs(primals, series)
+        if primals.shape == series.shape:
+            return _trans_jet_inputs(primals, series.expand_dims(axis=0))
+        raise ValueError("In series, the shape of each element must be the same as the primals.")
+    if len(primals) != len(series):
+        raise ValueError("The lengths of primals and series must be the same.")
+    check_primals = []
+    check_series = []
+    for i, j in zip(primals, series):
+        trans_primals_item, trans_series_item = _trans_jet_inputs(i, j)
+        check_primals.append(trans_primals_item)
+        check_series.append(trans_series_item)
     return check_primals, check_series
 
 
 _taylor = _TaylorOperation()
+
+
+def _preprocess_jet(x, y):
+    concat_op = P.Concat()
+    return concat_op((expand_dims(x, 0), y))
 
 
 def jet(fn, primals, series):
@@ -258,21 +280,25 @@ def jet(fn, primals, series):
     This function is designed to calculate the higher order differentiation of given composite function. To figure out
     first to `n`-th order differentiations, original inputs and first to `n`-th order derivative of original inputs
     must be provided together. Generally, it is recommended to set the values of given first order derivative to 1,
-    while the other to 0.
+    while the other to 0, which is like the derivative of origin input with respect to itself.
 
     Args:
-        fn (Union(Cell, function)): Function to do TaylorOperation.
-        primals (Union(Tensor, Tuple of Tensors)): The inputs to `fn`.
-        series (Union(Tensor, Tuple of Tensors)): If tuple, the length and type of series should be the same as inputs.
+        fn (Union[Cell, function]): Function to do TaylorOperation.
+        primals (Union[Tensor, tuple[Tensor]]): The inputs to `fn`.
+        series (Union[Tensor, tuple[Tensor]]): If tuple, the length and type of series should be the same as inputs.
             For each Tensor, the length of first dimension `i` represents the `1` to `i+1`-th order of derivative of
             output with respect to the inputs will be figured out.
 
     Returns:
         Tuple, tuple of out_primals and out_series.
 
-        - **out_primals** (Tensors or List of Tensors) - The output of `fn(primals)`.
-        - **out_series** (Tensors or List of Tensors) - The `1` to `i+1`-th order of derivative of output with respect
-            to the inputs.
+        - **out_primals** (Union[Tensor, list[Tensor]]) - The output of `fn(primals)`.
+        - **out_series** (Union[Tensor, list[Tensor]]) - The `1` to `i+1`-th order of derivative of output with respect
+          to the inputs.
+
+    Raises:
+        TypeError: If `primals` is not a tensor or tuple of tensors.
+        TypeError: If type of `primals` is not the same as type of `series`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -280,11 +306,11 @@ def jet(fn, primals, series):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> import mindspore.context as context
+        >>> import mindspore as ms
         >>> import mindspore.ops as P
         >>> from mindspore import Tensor
         >>> from mindspore.ops.functional import jet
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
@@ -299,36 +325,63 @@ def jet(fn, primals, series):
         >>> net = Net()
         >>> out_primals, out_series = jet(net, primals, series)
         >>> print(out_primals, out_series)
+        [[2.319777  2.4825778]
+         [1.1515628 0.4691642]] [[[ 1.2533808  -1.0331168 ]
+          [-1.1400385  -0.3066662 ]]
+         [[-1.2748207  -1.8274734 ]
+          [ 0.966121    0.55551505]]
+         [[-4.0515366   3.6724353 ]
+          [ 0.5053504  -0.52061415]]]
     """
     primals, series = _check_jet_inputs(primals, series)
     derivative_fn = _taylor(fn)
-    concat_op = P.Concat()
     if isinstance(primals, list) and list_len(primals) > 1:
-        inputs = list(map(lambda x, y: concat_op(((expand_dims(x, 0), y))), primals, series))
+        inputs = map(_preprocess_jet, primals, series)
         outputs = derivative_fn(*inputs)
     else:
-        inputs = concat_op((expand_dims(primals, 0), series))
+        inputs = _preprocess_jet(primals, series)
         outputs = derivative_fn(inputs)
-    if isinstance(outputs, list) and list_len(outputs) > 1:
-        out_primals = [element[0] for element in outputs]
-        out_series = [element[1:] for element in outputs]
+    if isinstance(outputs, tuple) and tuple_len(outputs) > 1:
+        out_primals = []
+        out_series = []
+        for element in outputs:
+            out_primals.append(element[0])
+            out_series.append(element[1:])
     else:
         out_primals = outputs[0]
         out_series = outputs[1:]
     return out_primals, out_series
 
 
-@constexpr
 def _trans_derivative_inputs(primals_item):
     """Trans inputs of derivative"""
     value_type = [mstype.int32, mstype.int64, mstype.float32, mstype.float64]
     if not dtype(primals_item) in value_type:
-        raise TypeError(f"For `F.derivative`, the elements of primals should belong to "
-                        f"`mstype.int32, mstype.int64, mstype.float32, mstype.float64`, but got"
-                        f" {dtype(primals_item).__name__}.")
+        raise TypeError(f"For `F.derivative`, the elements of primals must belong to "
+                        f"`mstype.int32, mstype.int64, mstype.float32, mstype.float64`, but got other dtype.")
     if dtype(primals_item) in [mstype.int32, mstype.int64]:
-        return cast(primals_item, mstype.float64)
+        return cast(primals_item, mstype.float32)
     return primals_item
+
+
+@constexpr
+def _check_derivative_order(order):
+    """check input order of derivative"""
+    if not isinstance(order, int):
+        raise TypeError(f"For `F.derivative`, the type of order must be int.")
+    if order < 1:
+        raise ValueError(f"For `F.derivative`, value of order should not be less than 1, but got {order}.")
+    return True
+
+
+def _preprocess_derivate_order_one(x):
+    concat_op = P.Concat()
+    return concat_op((expand_dims(x, 0), ones((1,) + x.shape, dtype(x))))
+
+
+def _preprocess_derivate_order_more(x, order):
+    concat_op = P.Concat()
+    return concat_op((x, zeros((order - 1,) + x[0].shape, dtype(x))))
 
 
 def derivative(fn, primals, order):
@@ -338,29 +391,34 @@ def derivative(fn, primals, order):
     input first order derivative is set to 1, while the other to 0.
 
     Args:
-        fn (Union(Cell, function)): Function to do TaylorOperation.
-        primals (Union(Tensor, Tuple of Tensors)): The inputs to `fn`.
+        fn (Union[Cell, function]): Function to do TaylorOperation.
+        primals (Union[Tensor, tuple[Tensor]]): The inputs to `fn`.
         order (int): For each Tensor, the `order`-th order of derivative of output with respect to the inputs will be
             figured out.
 
     Returns:
         Tuple, tuple of out_primals and out_series.
 
-        - **out_primals** (Tensors or List of Tensors) - The output of `fn(primals)`.
-        - **out_series** (Tensors or List of Tensors) - The `order`-th order of derivative of output with respect
-            to the inputs.
+        - **out_primals** (Union[Tensor, list[Tensor]]) - The output of `fn(primals)`.
+        - **out_series** (Union[Tensor, list[Tensor]]) - The `order`-th order of derivative of output with respect
+          to the inputs.
+
+    Raises:
+        TypeError: If `primals` is not a tensor or tuple of tensors.
+        TypeError: If `order` is not int.
+        ValueError: If `order` is less than 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> import mindspore.context as context
         >>> import mindspore.ops as P
         >>> from mindspore import Tensor
         >>> from mindspore.ops.functional import derivative
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
@@ -375,16 +433,24 @@ def derivative(fn, primals, order):
         >>> net = Net()
         >>> out_primals, out_series = derivative(net, primals, order)
         >>> print(out_primals, out_series)
+        [[2.319777  2.4825778]
+         [1.1515628 0.4691642]] [[-4.0515366   3.6724353 ]
+         [ 0.5053504  -0.52061415]]
     """
     derivative_fn = _taylor(fn)
     concat_op = P.Concat()
     series_one = 1
+    _check_derivative_order(order)
     if isinstance(primals, tuple):
-        trans_primals = [_trans_derivative_inputs(item) for item in primals]
-        inputs = list(map(lambda x: concat_op((expand_dims(x, 0), ones((1,) + x.shape, dtype(x)))), trans_primals))
+        trans_primals = map(_trans_derivative_inputs, primals)
+        inputs = map(_preprocess_derivate_order_one, trans_primals)
         if order > 1:
-            inputs = list(map(lambda x: concat_op((x, zeros((order - 1,) + x[0].shape, dtype(x)))), inputs))
-        outputs = derivative_fn(*inputs)
+            processed_inputs = []
+            for element in inputs:
+                processed_inputs.append(_preprocess_derivate_order_more(element, order))
+            outputs = derivative_fn(*processed_inputs)
+        else:
+            outputs = derivative_fn(*inputs)
     else:
         primals = _trans_derivative_inputs(primals)
         series = zeros((order,) + primals.shape, dtype(primals))
@@ -392,8 +458,11 @@ def derivative(fn, primals, order):
         inputs = concat_op((expand_dims(primals, 0), series))
         outputs = derivative_fn(inputs)
     if isinstance(outputs, tuple) and tuple_len(outputs) > 1:
-        out_primals = [element[0] for element in outputs]
-        out_series = [element[-1] for element in outputs]
+        out_primals = []
+        out_series = []
+        for element in outputs:
+            out_primals.append(element[0])
+            out_series.append(element[-1])
     else:
         out_primals = outputs[0]
         out_series = outputs[-1]
@@ -661,130 +730,7 @@ def narrow(inputs, axis, start, length):
 
 @constexpr
 def _raise_type_error():
-    raise TypeError("The inputs type should be a Tensor, tuple or list of Tensors.")
-
-
-@constexpr
-def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
-    if isinstance(scalar, int) and tensor_type != mstype.int32:
-        raise TypeError(f"For functional operator[select], the input[{scalar_name}] is int, "
-                        f"then the input[{tensor_name}] must be a Tensor of int32.")
-    if isinstance(scalar, float) and tensor_type != mstype.float32:
-        raise TypeError(f"For functional operator[select], the input[{scalar_name}] is float, "
-                        f"then the input[{tensor_name}] must be a Tensor of float32.")
-
-
-@constexpr
-def _check_select_shape_match(input_shape, cond_shape, tensor_name):
-    if input_shape != cond_shape:
-        raise ValueError(f"For functional operator[select], the cond shape must be same as {tensor_name} shape.")
-
-
-@constexpr
-def _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor):
-    if not is_cond_tensor:
-        raise TypeError(f"For functional operator[select], the input[cond] must be a Tensor.")
-    if is_x_scalar and not is_y_tensor:
-        raise TypeError(f"For functional operator[select], the input[x] is int or float, "
-                        f"then the input[y] must be a Tensor.")
-    if is_y_scalar and not is_x_tensor:
-        raise TypeError(f"For functional operator[select], the input[y] is int or float, "
-                        f"then the input[x] must be a Tensor.")
-
-
-def select(cond, x, y):
-    r"""
-    Returns the selected elements, either from input :math:`x` or input :math:`y`, depending on the condition `cond`.
-
-    Given a tensor as input, this operation inserts a dimension of 1 at the dimension,
-    it was invalid when both :math:`x` and :math:`y` are none.
-    Keep in mind that the shape of the output tensor can vary depending
-    on how many true values are in the input. Indexes are output in row-first
-    order.
-
-    The conditional tensor acts as an optional compensation (mask), which
-    determines whether the corresponding element / row in the output must be
-    selected from :math:`x` (if true) or :math:`y` (if false) based on the value of each
-    element.
-
-    It can be defined as:
-
-    .. math::
-        out_i = \begin{cases}
-        x_i, & \text{if } condition_i \\
-        y_i, & \text{otherwise}
-        \end{cases}
-
-    If condition is a vector, then :math:`x` and :math:`y` are higher-dimensional matrices, then it
-    chooses to copy that row (external dimensions) from :math:`x` and :math:`y`. If condition has
-    the same shape as :math:`x` and :math:`y`, you can choose to copy these elements from :math:`x`
-    and :math:`y`.
-
-    Inputs:
-        - **cond** (Tensor[bool]) - The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
-          The condition tensor, decides which element is chosen.
-        - **x** (Union[Tensor, int, float]) - The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
-          The first input tensor. If x is int or float, it will be cast to the type of int32 or float32, and broadcast
-          to the same shape as y. One of x and y must be a Tensor.
-        - **y** (Union[Tensor, int, float]) - The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
-          The second input tensor. If y is int or float, it will be cast to the type of int32 or float32, and broadcast
-          to the same shape as x. One of x and y must be a Tensor.
-
-    Outputs:
-        Tensor, has the same shape as `cond`. The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
-
-    Raises:
-        TypeError: If `x` or `y` is not a Tensor, int or float.
-        ValueError: The shapes of inputs not equal.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> # 1) Both inputs are Tensor
-        >>> import mindspore
-        >>> from mindspore import Tensor, ops
-        >>>
-        >>> cond = Tensor([True, False])
-        >>> x = Tensor([2,3], mindspore.float32)
-        >>> y = Tensor([1,2], mindspore.float32)
-        >>> output = ops.select(cond, x, y)
-        >>> print(output)
-        [2. 2.]
-        >>> # 2) y is a float
-        >>> cond = Tensor([True, False])
-        >>> x = Tensor([2,3], mindspore.float32)
-        >>> y = 2.0
-        >>> output = ops.select(cond, x, y)
-        >>> print(output)
-        [2. 2.]
-    """
-    is_x_scalar = isinstance(x, (int, float))
-    is_y_scalar = isinstance(y, (int, float))
-    is_x_tensor = isinstance(x, Tensor)
-    is_y_tensor = isinstance(y, Tensor)
-    is_cond_tensor = isinstance(cond, Tensor)
-    _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor)
-    input_x = x
-    input_y = y
-    if is_x_scalar:
-        _check_select_shape_match(y.shape, cond.shape, "y")
-        _check_select_type_match(x, y.dtype, "x", "y")
-        input_x = zeros_like(y) + x
-        if isinstance(x, int):
-            input_x = cast(input_x, mstype.int32)
-        else:
-            input_x = cast(input_x, mstype.float32)
-
-    if is_y_scalar:
-        _check_select_shape_match(x.shape, cond.shape, "x")
-        _check_select_type_match(y, x.dtype, "y", "x")
-        input_y = zeros_like(x) + y
-        if isinstance(y, int):
-            input_y = cast(input_y, mstype.int32)
-        else:
-            input_y = cast(input_y, mstype.float32)
-    return _select(cond, input_x, input_y)
+    raise TypeError("The inputs type must be a Tensor, tuple or list of Tensors.")
 
 
 vmap_instance = _Vmap()
@@ -792,47 +738,57 @@ vmap_instance = _Vmap()
 
 def vmap(fn, in_axes=0, out_axes=0):
     r"""
-    Vectorizing map (vmap) is a higher-order function to map `fn` over argument axes, which is pioneered by Jax.
-    Vmap allows users to map functions along the array axis, it removes the restriction of batch dimension on the
-    operator, and provides a more convenient and unified operator expression, moreover, it allows users to composite
-    with other functional modules such as `grad`, to improve the development efficiency. In addition, the vectorizing
-    map does not execute loops outside the function,but sinks loops into the primitive operations of the function
-    for better performance. When combined with `Graph Kernel Fusion`, operational efficiency would further improved.
+    Vectorizing map (vmap) is a kind of higher-order function to map `fn` along the parameter axes.
+
+    Vmap is pioneered by Jax and it removes the restriction of batch dimension on the operator, and provides a
+    more convenient and unified operator expression. Moreover, it allows users to composite with other functional
+    modules such as :func:`mindspore.ops.grad`, to improve the development efficiency. In addition, the vectorizing
+    map does not execute loops outside the function, but sinks loops into the primitive operations of the function
+    for better performance. When combined with `Graph Kernel Fusion`, operational efficiency would be further improved.
 
     .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
+        This is an experimental prototype that is subject to change and/or delete.
 
     Note:
-        1. The power of Vmap comes from the implementation of VmapRules of primitives. Although we have designed a
-        generalized rule, we do not guarantee that it can work well for all operators, please use at your own risk.
-        If you want to achieve a better performance, please refer to the tutorial to implement the specific VmapRule
-        for the custom operator, which won't take too much time.
+        1. The power of vmap comes from the implementation of VmapRules of primitives. Although we have designed a
+        generalized rule for user custom operators, we can not guarantee that it works well for all operators,
+        please be aware the risk of use. If you want to achieve a better performance, please refer to the tutorial to
+        implement the specific VmapRule for the custom operator, which won't take too much time.
         2. When calling the random number generation methods within the scope of vmap, the same random number is
-        generated among vector elements each time. If you expect each vector branch to use different random numbers,
+        generated among vector functions each time. If you expect each vector branch to use different random numbers,
         you need to generate batch random numbers externally in advance and then transfer them to vmap.
 
     Args:
-        fn (Function or Cell): Function to be mapped over batch axes, which takes at least one argument and returns
-            one or more Tensors or the type of data supported by the MindSpore Tensor.
-        in_axes (int or nested structure): Specifies which dimensions (axes) of the inputs should be mapped over.
-            If `in_axes` is an integer, all arguments of `fn` are mapped over according to this axis. If `in_axes`
-            is a tuple or list, which composed of integers or Nones and the length should equal to the number of
+        fn (Union[Cell, Function]): Function to be mapped along the parameter axes, which takes at least one argument
+            and returns one or more Tensors or the type of data supported by the MindSpore Tensor.
+        in_axes (Union[int, list, tuple]): Specifies which dimensions (axes) of the inputs should be mapped over.
+            If `in_axes` is an integer, all arguments of `fn` are mapped over according to this axis index. If `in_axes`
+            is a tuple or list, which only composed of integers or Nones and the length should equal to the number of
             positional arguments to `fn`, indicates which axis to map for each corresponding positional argument.
-            Note that, axis integers must be in range [-ndim, ndim) for each argument, where `ndim` is the number
-            of dimensions of the corresponding argument. `None` indicationg not to map any axis, at least one
-            positional argument must have `in_axes` not None. The sizes of the mapped axes (`axis_size`) for all
-            arguments must all be equal. Default: 0.
-        out_axes (int or nested structure): Specifies where the mapped dimensions (axes) should appear in the outputs.
-            If `out_axes` is an integer, all outputs of `fn` are specified according to this axis. If `out_axes`
-            is a tuple or list, which composed of integers or Nones and the length also should equal to the number of
-            outputs of `fn`. Note that, axis integers must be in range [-ndim, ndim) for each output, where `ndim` is
-            the number of dimensions of the output returned by `vmap`-ed function. All outputs with a non-None mapped
-            axis must have a non-None `out_axes` specification, and if outputs with none mapped axis specifies a
-            non-None `out_axes`, the result is broadcast across the mapped axis. Default: 0.
+            Note that, axis integers must be in range :math:`[-ndim, ndim)` for each argument, where `ndim` is the
+            number of dimensions of the corresponding argument.  None means not mapping along any axis. Also the
+            mapping axis index of the `in_axes` must have at least one positional parameter not None. The sizes of
+            the mapped axes (`axis_size`) for all arguments must be equal. Default: 0.
+        out_axes (Union[int, list, tuple]): Specifies where the mapped dimensions (axes) should appear in the
+            outputs. If `out_axes` is an integer, all outputs of `fn` are specified according to this axis. If
+            `out_axes` is a tuple or list, which only composed of integers or Nones. And its length also should be equal
+            to the number of outputs of `fn`. Note that, axis integers must be in range :math:`[-ndim, ndim)` for each
+            output, where `ndim` is the dimension of the output of the `vmap`-mapped function. All outputs with a
+            non-None mapped axis must specify a non-None `out_axes`, and if outputs with None mapped axis specifies
+            a non-None `out_axes`, the result broadcasts across the mapped axis. Default: 0.
 
     Returns:
-        Vectorized/Batched version function of `fn`. The arguments and outputs of this function correspond to those of
-        'fn', but it adds a extra batch dimension at positions specified by `in_axes` and `out_axes`.
+        Function, returns the Vectorized/Batched version function of `fn`. The arguments and outputs of this function
+        correspond to those of `fn`, but it adds an extra batch dimension at positions specified by `in_axes` and
+        `out_axes`.
+
+    Raises:
+        RuntimeError: If base elements in `in_axes` or `out_axes` are not a None or an integer.
+            If the all base elements in `in_axes` or `out_axes` are None.
+            If `in_axes` is not single integer, and the length of `in_axes` is not equal to the arguments sizes.
+            If `out_axes` is not single integer, and the length of `out_axes` is not equal to the outputs sizes.
+            If the `axis_size` of each arguments in the scope of `vmap` are not equal.
+            If the axis in `in_axes` or `out_axes` is out of bounds.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -898,7 +854,6 @@ logical_or = P.LogicalOr()
 logical_not = P.LogicalNot()
 cumsum = P.CumSum()
 cumprod = P.CumProd()
-tensor_scatter_add = P.TensorScatterAdd()
 array_to_scalar = Primitive('array_to_scalar')
 is_ = Primitive("is_")
 is_not = Primitive("is_not")
@@ -947,9 +902,63 @@ def print_info(info):
 
 def make_sparse_tensor(indices, values, dense_shape):
     """Call make_coo_tensor in this function."""
-    print_info("WARNING: 'SparseTensor' is deprecated from version 1.7 and will be removed in a future version. " + \
+    print_info("WARNING: 'SparseTensor' is deprecated from version 1.7 and will be removed in a future version. " +
                "Please use 'COOTensor' instead.")
     return make_coo_tensor(indices, values, dense_shape)
+
+
+def coalesce(x_indices, x_values, x_shape):
+    """
+    Returns the coalesced sparse tensor of the input.
+
+    Args:
+        - **x_indices** (Tensor) - A 2-D Tensor, represents the indices of the nonzero elements of the sparse tensor.
+          Supported data type is int64. It's elements should be non-negative. The shape is :math:`(y, x)`.
+        - **x_values** (Tensor) - A 1-D Tensor, represents the values corresponding to the indices in `x_indices`.
+          Supported data types are float16 and float32. The shape is :math:`(x,)`.
+        - **x_shape** (Tensor) - A 1-D Tensor, specifies the shape of the sparse tensor.
+          Supported data type is int64. The shape is :math:`(y,)`.
+
+    Returns:
+        - **y_indices** (Tensor) - A 2-D Tensor, represents the indices of the nonzero elements of the sparse tensor.
+          Data type is int64. It's elements are non-negative. The shape is :math:`(y, z)`.
+          `z` represents the number of different indices in `x_indices`.
+        - **y_values** (Tensor) - A 1-D Tensor, represents the values corresponding to the indices in `y_indices`.
+          Data type is the same as `x_values`'s. The shape is :math:`(z,)`.
+        - **y_shape** (Tensor) - A 1-D Tensor, specifies the shape of the sparse tensor.
+          Data type is int64. The shape is :math:`(y,)`.
+
+    Raises:
+        TypeError: If the data type of `x_values` is neither float32 nor float16.
+        TypeError: If any of the data types of `x_indices` and `x_shape` is not int64.
+        ValueError: If any of `x_values` and `x_shape` is not a 1-D tensor.
+        ValueError: If `x_indices` is not a 2-D tensor.
+        ValueError: If sizes of second dimension of `x_indices` and first dimension of `x_values` are not the same.
+        ValueError: If sizes of first dimension of `x_indices` and first dimension of `x_shape` are not the same.
+        ValueError: If any of the values of elements of `x_indices` is negative.
+        ValueError: If any of the values of elements of `x_indices` exceed the limit set by `x_shape`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.ops import functional as F
+        >>> from mindspore import Tensor
+        >>> x_indices = Tensor([[0, 0, 1], [1, 1, 2]], dtype=ms.int64)
+        >>> x_values = Tensor([1, 5, 4], dtype=ms.float32)
+        >>> x_shape = Tensor([3, 3], dtype=ms.int64)
+        >>> coalesce = F.coalesce()
+        >>> y_indices, y_values, y_shape = coalesce(x_indices, x_values, x_shape)
+        >>> print(y_indices)
+        [[0 1]
+         [1 2]]
+        >>> print(y_values)
+        [6. 4.]
+        >>> print(y_shape)
+        [3 3]
+    """
+    return P.Coalesce()(x_indices, x_values, x_shape)
 
 
 make_csr_tensor = Primitive('MakeCSRTensor')
@@ -961,22 +970,61 @@ csr_tensor_get_dense_shape = Primitive('CSRTensorGetDenseShape')
 tensor_operator_registry.register('all', P.ReduceAll)
 tensor_operator_registry.register('any', P.ReduceAny)
 tensor_operator_registry.register('abs', P.Abs)
+tensor_operator_registry.register('tan', P.Tan)
+tensor_operator_registry.register('cosh', P.Cosh)
+tensor_operator_registry.register('pow', P.Pow)
 tensor_operator_registry.register('mean', P.ReduceMean)
+tensor_operator_registry.register('reduce_prod', reduce_prod)
+tensor_operator_registry.register('round', P.Round)
 tensor_operator_registry.register('reshape', P.Reshape)
+tensor_operator_registry.register('xlogy', P.Xlogy)
+tensor_operator_registry.register('flatten', P.Flatten)
 tensor_operator_registry.register('transpose', P.Transpose)
 tensor_operator_registry.register('broadcast_to', P.BroadcastTo)
-tensor_operator_registry.register('matmul', P.MatMul)
+tensor_operator_registry.register('matmul', matmul)
+tensor_operator_registry.register('xdivy', P.Xdivy)
 tensor_operator_registry.register('argmax', P.Argmax)
 tensor_operator_registry.register('cumsum', P.CumSum)
+tensor_operator_registry.register('cummin', cummin)
+tensor_operator_registry.register('cummax', cummax)
+tensor_operator_registry.register('index_fill', index_fill)
+tensor_operator_registry.register('bitwise_and', bitwise_and)
+tensor_operator_registry.register('bitwise_or', bitwise_or)
+tensor_operator_registry.register('bitwise_xor', bitwise_xor)
+tensor_operator_registry.register('ger', ger)
 tensor_operator_registry.register('reduce_max', P.ReduceMax)
 tensor_operator_registry.register('reduce_min', P.ReduceMin)
+tensor_operator_registry.register('random_categorical', random_categorical)
 tensor_operator_registry.register('maximum', P.Maximum)
 tensor_operator_registry.register('minimum', P.Minimum)
+tensor_operator_registry.register('matrix_determinant', matrix_determinant)
+tensor_operator_registry.register('log_matrix_determinant', log_matrix_determinant)
+tensor_operator_registry.register('ceil', P.Ceil)
 tensor_operator_registry.register('fill', P.Fill)
 tensor_operator_registry.register('tile', P.Tile)
 tensor_operator_registry.register('logical_not', P.LogicalNot)
 tensor_operator_registry.register('sum', P.ReduceSum)
 tensor_operator_registry.register('split', P.Split)
+tensor_operator_registry.register('select', P.Select)
+tensor_operator_registry.register('zeros_like', P.ZerosLike)
+tensor_operator_registry.register('masked_fill', masked_fill)
+tensor_operator_registry.register('masked_select', masked_select)
+tensor_operator_registry.register('nonzero', nonzero)
+tensor_operator_registry.register('isclose', isclose)
+tensor_operator_registry.register('inv', inv)
+tensor_operator_registry.register('invert', invert)
+tensor_operator_registry.register('hardshrink', P.HShrink)
+tensor_operator_registry.register('soft_shrink', P.SoftShrink)
+tensor_operator_registry.register('svd', linalg_ops.Svd)
+tensor_operator_registry.register('diag', P.Diag)
+tensor_operator_registry.register('unique_consecutive', UniqueConsecutive)
+tensor_operator_registry.register('unique_with_pad', P.UniqueWithPad)
+tensor_operator_registry.register('inplace_update', P.InplaceUpdate)
+tensor_operator_registry.register('col2im', col2im)
+tensor_operator_registry.register('standard_laplace', P.StandardLaplace)
+tensor_operator_registry.register('split', P.Split)
+tensor_operator_registry.register('erf', P.Erf)
+tensor_operator_registry.register('erfc', P.Erfc)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
@@ -993,15 +1041,19 @@ tensor_operator_registry.register('expand_dims', expand_dims)
 tensor_operator_registry.register('cast', cast)
 tensor_operator_registry.register('shape_mul', shape_mul)
 tensor_operator_registry.register('fill', fill)
+tensor_operator_registry.register('fills', fills)
 tensor_operator_registry.register('concatenate', P.Concat)
 tensor_operator_registry.register('eye', eye)
 tensor_operator_registry.register('reduce_sum', reduce_sum)
 tensor_operator_registry.register('tensor_slice', tensor_slice)
 tensor_operator_registry.register('select', select)
+tensor_operator_registry.register('gather', gather)
 tensor_operator_registry.register('gather_d', gather_d)
+tensor_operator_registry.register('gather_elements', gather_elements)
 tensor_operator_registry.register('gather_nd', gather_nd)
 tensor_operator_registry.register('stack', P.Stack)
 tensor_operator_registry.register('log', log)
+tensor_operator_registry.register('lerp', lerp)
 tensor_operator_registry.register('floor', floor)
 # support sparse tensor operators
 tensor_operator_registry.register('csr_mul', csr_mul)
@@ -1009,11 +1061,28 @@ tensor_operator_registry.register('csr2coo', csr2coo)
 tensor_operator_registry.register('coo2csr', coo2csr)
 tensor_operator_registry.register('csr_div', csr_div)
 tensor_operator_registry.register('csr_mv', csr_mv)
+tensor_operator_registry.register('csr_mm', _csr_ops.CSRMM)
 tensor_operator_registry.register('csr_reduce_sum', csr_reduce_sum)
+tensor_operator_registry.register('dense_to_sparse_csr', dense_to_sparse_csr)
+tensor_operator_registry.register('dense_to_sparse_coo', dense_to_sparse_coo)
 tensor_operator_registry.register('narrow', narrow)
 tensor_operator_registry.register('sort', sort)
+tensor_operator_registry.register('csr_to_coo', csr_to_coo)
 tensor_operator_registry.register('zeros', zeros)
+tensor_operator_registry.register('unsorted_segment_min', unsorted_segment_min)
+tensor_operator_registry.register('unsorted_segment_max', unsorted_segment_max)
+tensor_operator_registry.register('unsorted_segment_prod', unsorted_segment_prod)
 tensor_operator_registry.register('tensor_scatter_update', tensor_scatter_update)
-tensor_operator_registry.register('tensor_scatter_add', tensor_scatter_add)
+tensor_operator_registry.register('tensor_scatter_mul', tensor_scatter_mul)
+tensor_operator_registry.register('tensor_scatter_div', tensor_scatter_div)
+tensor_operator_registry.register('tensor_scatter_min', P.TensorScatterMin)
+tensor_operator_registry.register('tensor_scatter_max', P.TensorScatterMax)
+tensor_operator_registry.register('tensor_scatter_sub', P.TensorScatterSub)
+tensor_operator_registry.register('tensor_scatter_add', P.TensorScatterAdd)
+tensor_operator_registry.register('bernoulli', bernoulli)
+tensor_operator_registry.register('norm', norm)
+tensor_operator_registry.register('renorm', renorm)
+tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
+tensor_operator_registry.register('coalesce', coalesce)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

@@ -30,8 +30,8 @@ abstract::AbstractBasePtr TensorShapeInfer(const abstract::AnalysisEnginePtr &, 
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, 1, primitive->name());
   auto input = input_args[0]->cast<abstract::AbstractTensorPtr>();
   if (input == nullptr) {
-    MS_EXCEPTION(TypeError) << "For the input['input_x'] of primitive[" << primitive->name() << "] should be a Tensor"
-                            << ", but got " << input_args[0]->BuildType()->ToString() << ".";
+    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "' input must be a Tensor, but got "
+                            << input_args[0]->BuildType()->ToString() << ".";
   }
   MS_EXCEPTION_IF_NULL(input->shape());
   auto shape = input->shape()->shape();
@@ -43,7 +43,9 @@ abstract::AbstractBasePtr TensorShapeInfer(const abstract::AnalysisEnginePtr &, 
     auto min_value = MakeValue(input->shape()->min_shape());
     auto max_value = MakeValue(input->shape()->max_shape());
     auto abs_tensor = std::make_shared<abstract::AbstractTensor>(elem, std::make_shared<abstract::Shape>(tensor_shp));
-    abs_tensor->set_value_range(min_value, max_value);
+    if (!input->shape()->min_shape().empty() && !input->shape()->max_shape().empty()) {
+      abs_tensor->set_value_range(min_value, max_value);
+    }
     return abs_tensor;
   }
   auto shp_buf_size = sizeof(int64_t) * shape.size();

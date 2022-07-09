@@ -50,7 +50,7 @@ class FusedPushWeightKernelMod : public DeprecatedNativeCpuKernelMod {
     total_iteration_++;
     uint64_t step_num_per_iteration = fl::worker::FLWorker::GetInstance().worker_step_num_per_iteration();
     if (step_num_per_iteration == 0) {
-      MS_LOG(EXCEPTION) << "step number per iterationb should not be 0";
+      MS_LOG(EXCEPTION) << "step number per iterationb can not be 0";
     }
     MS_LOG(INFO) << "Try to push weights. Local step number: " << total_iteration_
                  << ", step number needs to run per iteration: " << step_num_per_iteration;
@@ -153,7 +153,7 @@ class FusedPushWeightKernelMod : public DeprecatedNativeCpuKernelMod {
     MS_EXCEPTION_IF_NULL(kernel_node);
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     for (size_t i = 0; i < input_num; i++) {
-      auto weight_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
+      auto weight_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i));
       size_t weight_size_ = std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(T), std::multiplies<T>());
       input_size_list_.push_back(weight_size_);
     }

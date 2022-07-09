@@ -20,6 +20,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <set>
 #include <utility>
 #include <unordered_map>
 #include <unordered_set>
@@ -43,11 +44,9 @@ class AscendKernelRuntime : public KernelRuntime {
   bool Init() override;
   bool LoadData(const session::KernelGraph &graph) override;
   bool GenTask(const session::KernelGraph &graph);
-  void GenKernelEventsForMindRT(const session::KernelGraph &graph);
   void GenKernelEvents(const session::KernelGraph &graph) override;
-  std::pair<vector<std::function<void()>>, vector<std::function<void()>>> GetKernelEventFuncs(
-    const CNodePtr &kernel) const;
   void SetKernelModStream(const std::vector<CNodePtr> &kernels, std::vector<size_t> *last_stream_nodes);
+  void SetKernelModRtStream(const NotNull<KernelGraphPtr> &graph_ptr);
   void ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
                             std::map<AnfNodePtr, std::vector<std::function<void()>>> *kernel_run_events,
                             const std::vector<size_t> &last_stream_nodes);
@@ -70,7 +69,7 @@ class AscendKernelRuntime : public KernelRuntime {
   void PreInit() override;
 #endif
   uint64_t GetAvailableMemMaxSize() const override;
-  DeviceAddressType GetTargetDeviceAddressType() const override { return DeviceAddressType::kAscend; };
+  DeviceType GetTargetDeviceType() const override { return DeviceType::kAscend; };
   std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
   std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() override;
   void *compute_stream() const override { return stream_; }
@@ -92,6 +91,7 @@ class AscendKernelRuntime : public KernelRuntime {
 
  private:
   bool InitDevice();
+  bool SetRtDevice(uint32_t device_id);
   bool ResetDevice(uint32_t device_id);
   static bool HcclInit();
   static bool NeedDestroyHccl();
@@ -125,7 +125,10 @@ class AscendKernelRuntime : public KernelRuntime {
   std::map<std::pair<uint32_t, uint32_t>, std::string> stream_id_task_id_op_name_map_;
   static std::map<std::string, uint32_t> overflow_tasks_;
   static std::vector<rtExceptionInfo> task_fail_infoes_;
+  std::map<uint32_t, std::shared_ptr<std::map<uint32_t, void *>>> device_stream_id_map_;
   std::map<uint32_t, void *> stream_id_map_;
+  std::set<uint32_t> initialized_device_set_{};
+  bool CreateDefaultStream(uint32_t device_id);
 };
 
 MS_REG_KERNEL_RUNTIME(kAscendDevice, AscendKernelRuntime);

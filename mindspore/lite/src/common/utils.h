@@ -43,9 +43,6 @@ uint64_t GetTimeUs();
 bool IsSupportSDot();
 
 size_t GetMaxMallocSize();
-#ifdef BFC_MEMORY
-int64_t GetFreeMemory();
-#endif
 
 #ifdef __ANDROID__
 uint32_t getHwCap(int hwcap_type);
@@ -172,7 +169,7 @@ bool ConvertStrToInt(const std::string &str, int *value);
 
 // tokenize string
 std::vector<std::string> Tokenize(const std::string &src, const std::string &delimiters,
-                                  const Option<size_t> &maxTokenNum = Option<size_t>(None()));
+                                  const Option<size_t> &max_token_num = Option<size_t>(None()));
 
 enum RemoveSubStrMode { PREFIX, SUFFIX, ANY };
 

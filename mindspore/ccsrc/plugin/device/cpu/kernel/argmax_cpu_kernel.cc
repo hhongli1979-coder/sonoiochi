@@ -25,13 +25,7 @@ constexpr size_t kArgMaxInputsNum = 1;
 constexpr size_t kArgMaxOutputsNum = 1;
 constexpr char kKernelName[] = "ArgMax";
 
-int64_t get_element_num(const std::vector<int64_t> &shape) {
-  int64_t size = 1;
-  for (int64_t i = 0; i < static_cast<int64_t>(shape.size()); i++) {
-    size *= shape[i];
-  }
-  return size;
-}
+int64_t get_element_num(const std::vector<int64_t> &shape) { return SizeToLong(SizeOf(shape)); }
 
 template <typename T>
 bool check_validation(const std::vector<int64_t> &shape, const int64_t num_before_axis, const int64_t num_after_axis,
@@ -43,11 +37,11 @@ bool check_validation(const std::vector<int64_t> &shape, const int64_t num_befor
   int64_t output_num = num_before_axis * num_after_axis;
   int64_t output_size = output_num * static_cast<int64_t>(sizeof(int));
   if (static_cast<int64_t>(inputs[0]->size) != input_size) {
-    MS_LOG(EXCEPTION) << "For '" << kKernelName << "', the memory size of 'input_x' should be equal to " << input_size
+    MS_LOG(EXCEPTION) << "For '" << kKernelName << "', the memory size of 'input_x' must be equal to " << input_size
                       << ", but got the memory size is " << inputs[0]->size;
   }
   if (static_cast<int64_t>(outputs[0]->size) != output_size) {
-    MS_LOG(EXCEPTION) << "For '" << kKernelName << "', the memory size of output should be equal to " << output_size
+    MS_LOG(EXCEPTION) << "For '" << kKernelName << "', the memory size of output must be equal to " << output_size
                       << ", but got the memory size is " << outputs[0]->size;
   }
   return true;
@@ -82,6 +76,7 @@ bool ArgmaxCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
   }
   return true;
 }
+
 bool ArgmaxCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::ArgMax>(base_operator);
@@ -90,7 +85,7 @@ bool ArgmaxCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
     return false;
   }
   if (inputs.size() < 1) {
-    MS_LOG(ERROR) << "Argmax input size should not less than 1!";
+    MS_LOG(ERROR) << "Argmax input size can not less than 1!";
     return false;
   }
 
@@ -111,23 +106,24 @@ bool ArgmaxCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   return true;
 }
 
-bool ArgmaxCpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-                                const std::shared_ptr<ReinitArgs> &args) {
-  if (!NativeCpuKernelMod::Reinit(inputs, outputs, args)) {
-    MS_LOG(WARNING) << kernel_name_ << " reinit failed.";
-    return false;
+int ArgmaxCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs,
+                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  int ret = 0;
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != 0) {
+    return ret;
   }
   shape_ = inputs[0]->GetShapeVector();
   size_t shape_len = shape_.size();
   if (shape_len == 0) {
-    MS_LOG(WARNING) << "For '" << kernel_name_ << "', the dimension of 'input_x' should be at least 1, but got 0.";
-    return false;
+    MS_LOG(WARNING) << "For '" << kernel_name_ << "', the dimension of 'input_x' must be at least 1, but got 0.";
+    return KRET_RESIZE_FAILED;
   }
   axis_ += SizeToLong(shape_len);
   if (axis_ < 0) {
-    MS_LOG(WARNING) << "For '" << kernel_name_ << "', the 'axis' should be in range [-1, " << (shape_len - 1)
+    MS_LOG(WARNING) << "For '" << kernel_name_ << "', the 'axis' must be in range [-1, " << (shape_len - 1)
                     << "], but got " << axis_;
-    return false;
+    return KRET_RESIZE_FAILED;
   }
   axis_ = axis_ % SizeToLong(shape_len);
   num_before_axis_ = 1;
@@ -140,7 +136,7 @@ bool ArgmaxCpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs, cons
     }
   }
   dim_axis_ = shape_[LongToSize(axis_)];
-  return true;
+  return 0;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Argmax, ArgmaxCpuKernelMod);

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/ms_tensor.h"
+#include "src/tensor.h"
 #include "tools/common/tensor_util.h"
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
@@ -242,7 +242,11 @@ size_t GetShapeSize(const TensorT &tensor) {
   auto shape = tensor.dims;
   size_t shapeSize = 1;
   for (auto dim : shape) {
-    shapeSize *= dim;
+    if (dim <= 0) {
+      MS_LOG(WARNING) << "Dim value less than or equal to 0 found in tensor's shape.";
+      return 0;
+    }
+    shapeSize *= static_cast<size_t>(dim);
   }
   return shapeSize;
 }
@@ -277,10 +281,15 @@ size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx) {
   }
   return refCount;
 }
+
 size_t GetShapeSize(const std::vector<int32_t> &shape) {
   size_t shapeSize = 1;
   for (auto dim : shape) {
-    shapeSize *= dim;
+    if (dim <= 0) {
+      MS_LOG(WARNING) << "Dim value: " << dim << " is less than or equal to 0 found in tensor's shape.";
+      return 0;
+    }
+    shapeSize *= static_cast<size_t>(dim);
   }
   return shapeSize;
 }
@@ -321,27 +330,6 @@ int GenerateRandomData(size_t size, void *data, int data_type) {
       for (size_t i = 0; i < size; i++) {
         casted_data[i] = static_cast<char>(i);
       }
-  }
-  return RET_OK;
-}
-
-int GenerateRandomData(mindspore::tensor::MSTensor *tensor) {
-  MS_ASSERT(tensor != nullptr);
-  auto input_data = tensor->MutableData();
-  if (input_data == nullptr) {
-    MS_LOG(ERROR) << "MallocData for inTensor failed";
-    return RET_ERROR;
-  }
-  int status;
-  if (tensor->data_type() == kObjectTypeString) {
-    status = StringsToMSTensor({"you're the best."}, tensor);
-  } else {
-    status = GenerateRandomData(tensor->Size(), input_data, static_cast<int>(tensor->data_type()));
-  }
-  if (status != RET_OK) {
-    std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
-    MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
-    return status;
   }
   return RET_OK;
 }

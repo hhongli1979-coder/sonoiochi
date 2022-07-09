@@ -19,133 +19,154 @@
 #include <random>
 #include <utility>
 #include <set>
+#include <map>
+#include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "mindspore/core/ops/dropout_nd.h"
 
 namespace mindspore {
 namespace kernel {
-void DropoutNdCpuKernelMod::CheckDropOutNdShape() {
+bool DropoutNdCpuKernelMod::CheckDropOutNdShape() {
+  constexpr size_t k4d = 4;
+  constexpr size_t k5d = 5;
+  constexpr size_t k4d_remain_dim = 2;
+  constexpr size_t k5d_remain_dim = 3;
   size_t nd_dims = input_shape_.size();
-  size_t expected_dims = 0;
+  size_t expected_dims;
+  size_t last_remain_dim;
   if (kernel_name_ == prim::kPrimDropout2D->name()) {
     // Dropout2D ---> data format NCHW(4 dims)
-    expected_dims = 4;
+    expected_dims = k4d;
+    last_remain_dim = k4d_remain_dim;
   } else if (kernel_name_ == prim::kPrimDropout3D->name()) {
     // Dropout3D ---> data format NCDHW(5 dims)
-    expected_dims = 5;
+    expected_dims = k5d;
+    last_remain_dim = k5d_remain_dim;
   } else {
-    MS_LOG(EXCEPTION) << "For 'DropoutNd' should only support Dropout2D or Dropout3D, right now, but got "
-                      << kernel_name_;
+    MS_LOG(ERROR) << "For 'DropoutNd', it only support Dropout2D or Dropout3D, right now, but got " << kernel_name_;
+    return false;
   }
-  if (expected_dims != nd_dims) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " input dims should be " << expected_dims << "D, but got  "
-                      << nd_dims << "D.";
+  if (nd_dims != expected_dims) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << ", it's input dims must equal to " << expected_dims << "D, but got  "
+                  << nd_dims << "D.";
+    return false;
   }
+  // Flatten input shape to [channels, XHW].
+  channels_ = 1;
+  for (size_t i = 0; i < nd_dims - last_remain_dim; ++i) {
+    channels_ *= input_shape_.at(i);
+  }
+  return true;
 }
 
-void DropoutNdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kIndex0);
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, kIndex0);
-  mask_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, kIndex1);
-  CheckDropOutNdShape();
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
+bool DropoutNdCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  if (inputs.empty() || outputs.empty()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
+    return false;
   }
-  kernel_func_ = func_list_[index].second;
-  const auto keep_prob_attr = "keep_prob";
-  if (!common::AnfAlgo::HasNodeAttr(keep_prob_attr, kernel_node)) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " has no attribute of  'keep_prob' please check. ";
+  // Get Self primitive attribute by primitive.
+  if (kernel_name_ == prim::kPrimDropout2D->name()) {
+    auto kernel_ptr = std::make_shared<ops::Dropout2D>(base_operator->GetPrim());
+    keep_prob_ = kernel_ptr->get_keep_prob();
+  } else if (kernel_name_ == prim::kPrimDropout3D->name()) {
+    auto kernel_ptr = std::make_shared<ops::Dropout3D>(base_operator->GetPrim());
+    keep_prob_ = kernel_ptr->get_keep_prob();
+  } else {
+    MS_LOG(ERROR) << "For 'DropoutNDGpuKernelMod', it's must be Dropout2D or Dropout3D, but get invalid kernel name : "
+                  << kernel_name_;
+    return false;
   }
-  keep_prob_ = common::AnfAlgo::GetNodeAttr<float>(kernel_node, keep_prob_attr);
-  if (keep_prob_ < 0.0 || keep_prob_ > 1.0) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the 'keep_prob' should be in [0.0, 1.0], but got " << keep_prob_;
+  if ((keep_prob_ < 0.0f) || (keep_prob_ > 1.0f)) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'keep_prob' should be in range [0.0, 1.0], "
+                  << "but got " << keep_prob_;
+    return false;
   }
-  input_data_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex0);
-  n_ = input_shape_.at(kDim0);
-  c_ = input_shape_.at(kDim1);
-  for (const auto &shape : input_shape_) {
-    element_nums_ *= shape;
-  }
-  channels_ = n_ * c_;
-  element_per_channel_ = element_nums_ / channels_;
+  std::bernoulli_distribution::param_type dis_param(keep_prob_);
+  distribution_.param(dis_param);
+  return MatchKernelFunc(base_operator, inputs, outputs);
+}
 
-  size_t unit_size = GetTypeByte(TypeIdToType(input_data_dtype_));
-  size_t input_size = element_nums_ * unit_size;
-  size_t workspace_size = channels_ * sizeof(float);
-  size_t mask_output_size = element_nums_ * sizeof(bool);
-  input_size_list_.emplace_back(input_size);
-  workspace_size_list_.emplace_back(workspace_size);
-  output_size_list_.emplace_back(input_size);
-  output_size_list_.emplace_back(mask_output_size);
+int DropoutNdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs,
+                                  const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  input_shape_ = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
+  input_elements_ =
+    std::accumulate(input_shape_.begin(), input_shape_.end(), decltype(input_shape_)::value_type(1), std::multiplies{});
+  if (!CheckDropOutNdShape()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input dims is invalid, should be 4D or 5D "
+                  << " but got " << input_shape_.size() << "D";
+    return KRET_RESIZE_FAILED;
+  }
+  return KRET_OK;
 }
 
 template <typename T>
 bool DropoutNdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
+                                         const std::vector<AddressPtr> &workspaces,
                                          const std::vector<AddressPtr> &outputs) {
-  const auto input_addr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
-  const auto workspace_addr = reinterpret_cast<float *>(workspace.at(kIndex0)->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
-  auto mask_addr = reinterpret_cast<bool *>(outputs.at(kIndex1)->addr);
-
+  const T *input = GetDeviceAddress<T>(inputs, kIndex0);
+  T *output = GetDeviceAddress<T>(outputs, kIndex0);
+  auto mask = GetDeviceAddress<bool>(outputs, kIndex1);
   // When keep_prob equal to 0.0, output default to zero, mask default to false.
-  if (keep_prob_ == 0.0) {
-    auto ret = memset_s(output_addr, outputs.at(kIndex0)->size, 0, outputs.at(kIndex0)->size);
+  if (keep_prob_ == 0.0f) {
+    auto ret = memset_s(output, outputs.at(kIndex0)->size, 0, outputs.at(kIndex0)->size);
     if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " memset_s error.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset_s error.";
     }
-    ret = memset_s(mask_addr, outputs.at(kIndex1)->size, 0, outputs.at(kIndex1)->size);
+    ret = memset_s(mask, outputs.at(kIndex1)->size, 0, outputs.at(kIndex1)->size);
     if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " memset_s error.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset_s error.";
     }
     return true;
   }
-
-  double scale = 1.f / keep_prob_;
-  // Generate random data for every channel
-  std::random_device rd;
-  std::mt19937 gen(rd());
-  std::bernoulli_distribution dis(keep_prob_);
-  for (size_t channel = 0; channel < channels_; ++channel) {
-    workspace_addr[channel] = static_cast<float>(dis(gen));
-  }
-  auto task = [this, &input_addr, &workspace_addr, &output_addr, &mask_addr, &scale](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      // Get channel index over all samples
-      size_t channel_index = i / element_per_channel_;
-      auto drop_f = static_cast<double>(workspace_addr[channel_index] <= keep_prob_);
-      output_addr[i] = static_cast<T>(scale * static_cast<double>(input_addr[i]) * drop_f);
-      mask_addr[i] = static_cast<bool>(drop_f);
+  size_t inner_size = input_elements_ / channels_;
+  float scale = 1.0f / keep_prob_;
+  // Get channel index over all samples.
+  auto task_generate_rand = [this, &inner_size, &mask](size_t start, size_t end) {
+    for (size_t i = start; i < end; ++i) {
+      bool drop = static_cast<float>(distribution_(generator_)) <= keep_prob_;
+      std::fill(mask + i * inner_size, mask + (i + 1) * inner_size, drop);
     }
   };
-  ParallelLaunchAutoSearch(task, element_nums_, this, &parallel_search_info_);
+  ParallelLaunchAutoSearch(task_generate_rand, channels_, this, &parallel_search_info_, pool_);
+
+  auto task = [this, &scale, &input, &output, &mask](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      if constexpr (std::is_same<T, float16>::value) {
+        output[i] = static_cast<T>(scale) * input[i] * static_cast<T>(mask[i]);
+      } else {
+        output[i] = scale * input[i] * mask[i];
+      }
+    }
+  };
+  ParallelLaunchAutoSearch(task, input_elements_, this, &parallel_search_info_, pool_);
   return true;
 }
 
-std::vector<std::pair<KernelAttr, DropoutNdCpuKernelMod::DropoutNdFunc>> DropoutNdCpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool),
-   &DropoutNdCpuKernelMod::LaunchKernel<int8_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool),
-   &DropoutNdCpuKernelMod::LaunchKernel<int16_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
-   &DropoutNdCpuKernelMod::LaunchKernel<int>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
-   &DropoutNdCpuKernelMod::LaunchKernel<int64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool),
-   &DropoutNdCpuKernelMod::LaunchKernel<float16>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
-   &DropoutNdCpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
-   &DropoutNdCpuKernelMod::LaunchKernel<double>}};
-
-std::vector<KernelAttr> DropoutNdCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, DropoutNdFunc> &pair) { return pair.first; });
-  return support_list;
+const std::vector<std::pair<KernelAttr, DropoutNdCpuKernelMod::KernelRunFunc>> &DropoutNdCpuKernelMod::GetFuncList()
+  const {
+  static const std::vector<std::pair<KernelAttr, DropoutNdCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool),
+     &DropoutNdCpuKernelMod::LaunchKernel<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool),
+     &DropoutNdCpuKernelMod::LaunchKernel<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+     &DropoutNdCpuKernelMod::LaunchKernel<int>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+     &DropoutNdCpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool),
+     &DropoutNdCpuKernelMod::LaunchKernel<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
+     &DropoutNdCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
+     &DropoutNdCpuKernelMod::LaunchKernel<double>},
+  };
+  return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Dropout2D, DropoutNdCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Dropout3D, DropoutNdCpuKernelMod);

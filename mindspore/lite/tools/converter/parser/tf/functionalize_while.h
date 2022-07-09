@@ -14,18 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_PASS_FUNCTIONALIZE_WHILE_H_
-#define MINDSPORE_LITE_SRC_PASS_FUNCTIONALIZE_WHILE_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_FUNCTIONALIZE_WHILE_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_FUNCTIONALIZE_WHILE_H_
 #include <string>
 #include <set>
 #include <vector>
 #include <map>
 #include "backend/common/optimizer/pass.h"
-#include "tools/converter/converter_flags.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/parser/tf/functionalize_control_op_pass.h"
 
-using mindspore::converter::FmkType;
 namespace mindspore::opt {
 
 constexpr const int POS_INVALID = -1;

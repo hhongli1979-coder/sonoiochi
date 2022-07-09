@@ -74,7 +74,7 @@ bool ParseEncryptData(const Byte *encrypt_data, size_t encrypt_len, std::vector<
   }
   int_buf.assign(encrypt_data, encrypt_data + sizeof(int32_t));
   auto iv_len = ByteToInt(int_buf.data(), int_buf.size());
-  if (iv_len <= 0 || iv_len + sizeof(int32_t) + sizeof(int32_t) > encrypt_len) {
+  if (iv_len <= 0 || static_cast<size_t>(iv_len) + sizeof(int32_t) + sizeof(int32_t) > encrypt_len) {
     MS_LOG(ERROR) << "assign len is invalid.";
     return false;
   }
@@ -87,7 +87,8 @@ bool ParseEncryptData(const Byte *encrypt_data, size_t encrypt_len, std::vector<
   }
 
   (*iv).assign(encrypt_data + sizeof(int32_t), encrypt_data + sizeof(int32_t) + iv_len);
-  if (cipher_len <= 0 || sizeof(int32_t) + iv_len + sizeof(int32_t) + cipher_len > encrypt_len) {
+  if (cipher_len <= 0 ||
+      sizeof(int32_t) + static_cast<size_t>(iv_len) + sizeof(int32_t) + static_cast<size_t>(cipher_len) > encrypt_len) {
     MS_LOG(ERROR) << "assign len is invalid.";
     return false;
   }
@@ -154,24 +155,22 @@ EVP_CIPHER_CTX *GetEvpCipherCtx(const std::string &work_mode, const Byte *key, i
     (int (*)(EVP_CIPHER_CTX *, const EVP_CIPHER *, ENGINE *, const unsigned char *,
              const unsigned char *))loader.GetFunc("EVP_DecryptInit_ex");
   ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, NULL, NULL);
-  int (*EVP_CIPHER_CTX_ctrl)(EVP_CIPHER_CTX *, int, int, void *) =
-    (int (*)(EVP_CIPHER_CTX * ctx, int type, int arg, void *ptr)) loader.GetFunc("EVP_CIPHER_CTX_ctrl");
+  void (*EVP_CIPHER_CTX_free)(EVP_CIPHER_CTX *) = (void (*)(EVP_CIPHER_CTX *))loader.GetFunc("EVP_CIPHER_CTX_free");
   if (ret != 1) {
     MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
-    void (*EVP_CIPHER_CTX_free)(EVP_CIPHER_CTX *) = (void (*)(EVP_CIPHER_CTX *))loader.GetFunc("EVP_CIPHER_CTX_free");
     EVP_CIPHER_CTX_free(ctx);
     return nullptr;
   }
+  int (*EVP_CIPHER_CTX_ctrl)(EVP_CIPHER_CTX *, int, int, void *) =
+    (int (*)(EVP_CIPHER_CTX * ctx, int type, int arg, void *ptr)) loader.GetFunc("EVP_CIPHER_CTX_ctrl");
   if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, NULL) != 1) {
     MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
-    void (*EVP_CIPHER_CTX_free)(EVP_CIPHER_CTX *) = (void (*)(EVP_CIPHER_CTX *))loader.GetFunc("EVP_CIPHER_CTX_free");
     EVP_CIPHER_CTX_free(ctx);
     return nullptr;
   }
   ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, key, iv);
   if (ret != 1) {
     MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
-    void (*EVP_CIPHER_CTX_free)(EVP_CIPHER_CTX *) = (void (*)(EVP_CIPHER_CTX *))loader.GetFunc("EVP_CIPHER_CTX_free");
     EVP_CIPHER_CTX_free(ctx);
     return nullptr;
   }
@@ -201,10 +200,12 @@ bool BlockDecrypt(Byte *plain_data, int32_t *plain_len, const Byte *encrypt_data
   }
   int (*EVP_DecryptUpdate)(EVP_CIPHER_CTX *, unsigned char *, int *, const unsigned char *, int) =
     (int (*)(EVP_CIPHER_CTX *, unsigned char *, int *, const unsigned char *, int))loader.GetFunc("EVP_DecryptUpdate");
+  void (*EVP_CIPHER_CTX_free)(EVP_CIPHER_CTX *) = (void (*)(EVP_CIPHER_CTX *))loader.GetFunc("EVP_CIPHER_CTX_free");
   auto ret =
     EVP_DecryptUpdate(ctx, plain_data, plain_len, cipher_data.data(), static_cast<int32_t>(cipher_data.size()));
   if (ret != 1) {
     MS_LOG(ERROR) << "EVP_DecryptUpdate failed";
+    EVP_CIPHER_CTX_free(ctx);
     return false;
   }
 
@@ -212,6 +213,7 @@ bool BlockDecrypt(Byte *plain_data, int32_t *plain_len, const Byte *encrypt_data
     (int (*)(EVP_CIPHER_CTX *, int, int, void *))loader.GetFunc("EVP_CIPHER_CTX_ctrl");
   if (!EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, Byte16, tag)) {
     MS_LOG(ERROR) << "EVP_CIPHER_CTX_ctrl failed";
+    EVP_CIPHER_CTX_free(ctx);
     return false;
   }
 
@@ -221,11 +223,11 @@ bool BlockDecrypt(Byte *plain_data, int32_t *plain_len, const Byte *encrypt_data
   ret = EVP_DecryptFinal_ex(ctx, plain_data + *plain_len, &mlen);
   if (ret != 1) {
     MS_LOG(ERROR) << "EVP_DecryptFinal_ex failed";
+    EVP_CIPHER_CTX_free(ctx);
     return false;
   }
   *plain_len += mlen;
 
-  void (*EVP_CIPHER_CTX_free)(EVP_CIPHER_CTX *) = (void (*)(EVP_CIPHER_CTX *))loader.GetFunc("EVP_CIPHER_CTX_free");
   EVP_CIPHER_CTX_free(ctx);
   iv.assign(iv.size(), 0);
   return true;
@@ -297,7 +299,7 @@ std::unique_ptr<Byte[]> Decrypt(const std::string &lib_path, size_t *decrypt_len
       MS_LOG(ERROR) << "The block_size read from the cipher data must be not negative, but got " << block_size;
       return nullptr;
     }
-    if (offset + block_size > data_size) {
+    if (offset + static_cast<size_t>(block_size) > data_size) {
       MS_LOG(ERROR) << "assign len is invalid.";
       return nullptr;
     }

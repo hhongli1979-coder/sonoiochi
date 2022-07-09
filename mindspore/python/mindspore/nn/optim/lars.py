@@ -18,6 +18,7 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore._checkparam import Validator as validator
 from mindspore.common import Tensor, Parameter, dtype as mstype
+from mindspore.common.api import ms_function
 from .optimizer import _grad_scale, Optimizer
 from .optimizer import opt_init_args_register
 
@@ -102,13 +103,14 @@ class LARS(Optimizer):
         ``Ascend``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> opt = nn.Momentum(net.trainable_params(), 0.1, 0.9)
         >>> opt_lars = nn.LARS(opt, epsilon=1e-08, coefficient=0.02)
-        >>> model = Model(net, loss_fn=loss, optimizer=opt_lars, metrics=None)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=opt_lars, metrics=None)
     """
 
     @opt_init_args_register
@@ -169,6 +171,7 @@ class LARS(Optimizer):
 
         return lr
 
+    @ms_function
     def construct(self, gradients):
         params = self._parameters
         gradients = self.flatten_gradients(gradients)

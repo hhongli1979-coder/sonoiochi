@@ -32,7 +32,9 @@ namespace mindspore {
 namespace kernel {
 using NvidiaCollectiveCommLib = device::gpu::NvidiaCollectiveCommLib;
 static std::map<std::string, ncclDataType_t> kNcclDtypeMap = {
-  {"kNumberTypeFloat32", ncclFloat}, {"kNumberTypeFloat16", ncclHalf}, {"kNumberTypeInt32", ncclInt}};
+  {"Bool", ncclUint8},      {"Int8", ncclInt8},      {"Int32", ncclInt32},   {"Int64", ncclInt64},
+  {"UInt8", ncclUint8},     {"UInt32", ncclUint32},  {"UInt64", ncclUint64}, {"Float16", ncclFloat16},
+  {"Float32", ncclFloat32}, {"Float64", ncclFloat64}};
 
 typedef ncclResult_t (*AllReduce)(const void *, void *, size_t, ncclDataType_t, ncclRedOp_t, cudaStream_t,
                                   const std::string &);

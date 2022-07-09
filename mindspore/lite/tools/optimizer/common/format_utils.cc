@@ -65,7 +65,7 @@
 #include "ops/space_to_depth.h"
 #include "ops/split.h"
 #include "ops/strided_slice.h"
-#include "tools/anf_exporter/fetch_content.h"
+#include "tools/lite_exporter/fetch_content.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore {
@@ -97,8 +97,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
   {ops::kNameSGD, {2}},
   {ops::kNameSpaceToBatch, {1}},
   {ops::kNameSpaceToBatchND, {1}},
-  {ops::kNameSpaceToDepth, {1}},
-  {ops::kNameTopKFusion, {1}}};
+  {ops::kNameSpaceToDepth, {1}}};
 
 static const std::unordered_map<std::string, std::vector<size_t>> NCHWOpMap = {};
 

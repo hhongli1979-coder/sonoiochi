@@ -43,6 +43,7 @@
 #include "minddata/dataset/audio/ir/kernels/gain_ir.h"
 #include "minddata/dataset/audio/ir/kernels/griffin_lim_ir.h"
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/inverse_mel_scale_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
@@ -54,6 +55,7 @@
 #include "minddata/dataset/audio/ir/kernels/overdrive_ir.h"
 #include "minddata/dataset/audio/ir/kernels/phase_vocoder_ir.h"
 #include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
+#include "minddata/dataset/audio/ir/kernels/resample_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/sliding_window_cmn_ir.h"
 #include "minddata/dataset/audio/ir/kernels/spectral_centroid_ir.h"
@@ -61,6 +63,7 @@
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
 #include "minddata/dataset/audio/ir/kernels/treble_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/vad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/vol_ir.h"
 
 namespace mindspore {
@@ -359,6 +362,20 @@ PYBIND_REGISTER(
       }));
   }));
 
+PYBIND_REGISTER(InverseMelScaleOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::InverseMelScaleOperation, TensorOperation,
+                                   std::shared_ptr<audio::InverseMelScaleOperation>>(*m, "InverseMelScaleOperation")
+                    .def(py::init([](int32_t n_stft, int32_t n_mels, int32_t sample_rate, float f_min, float f_max,
+                                     int32_t max_iter, float tolerance_loss, float tolerance_change,
+                                     const py::dict &sgdargs, NormType norm, MelType mel_type) {
+                      auto inverse_mel_scale = std::make_shared<audio::InverseMelScaleOperation>(
+                        n_stft, n_mels, sample_rate, f_min, f_max, max_iter, tolerance_loss, tolerance_change,
+                        toStringFloatMap(sgdargs), norm, mel_type);
+                      THROW_IF_ERROR(inverse_mel_scale->ValidateParams());
+                      return inverse_mel_scale;
+                    }));
+                }));
+
 PYBIND_REGISTER(LFilterOperation, 1, ([](const py::module *m) {
                   (void)py::class_<audio::LFilterOperation, TensorOperation, std::shared_ptr<audio::LFilterOperation>>(
                     *m, "LFilterOperation")
@@ -483,6 +500,26 @@ PYBIND_REGISTER(
       }));
   }));
 
+PYBIND_REGISTER(ResampleMethod, 0, ([](const py::module *m) {
+                  (void)py::enum_<ResampleMethod>(*m, "ResampleMethod", py::arithmetic())
+                    .value("DE_RESAMPLE_SINC_INTERPOLATION", ResampleMethod::kSincInterpolation)
+                    .value("DE_RESAMPLE_KAISER_WINDOW", ResampleMethod::kKaiserWindow)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(ResampleOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<audio::ResampleOperation, TensorOperation, std::shared_ptr<audio::ResampleOperation>>(
+                      *m, "ResampleOperation")
+                      .def(py::init([](float orig_freq, float new_freq, ResampleMethod resample_method,
+                                       int32_t lowpass_filter_width, float rolloff, float beta) {
+                        auto resample = std::make_shared<audio::ResampleOperation>(orig_freq, new_freq, resample_method,
+                                                                                   lowpass_filter_width, rolloff, beta);
+                        THROW_IF_ERROR(resample->ValidateParams());
+                        return resample;
+                      }));
+                }));
+
 PYBIND_REGISTER(
   RiaaBiquadOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::RiaaBiquadOperation, TensorOperation, std::shared_ptr<audio::RiaaBiquadOperation>>(
@@ -574,6 +611,23 @@ PYBIND_REGISTER(
         return treble_biquad;
       }));
   }));
+
+PYBIND_REGISTER(VadOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::VadOperation, TensorOperation, std::shared_ptr<audio::VadOperation>>(
+                    *m, "VadOperation")
+                    .def(py::init([](int32_t sample_rate, float trigger_level, float trigger_time, float search_time,
+                                     float allowed_gap, float pre_trigger_time, float boot_time, float noise_up_time,
+                                     float noise_down_time, float noise_reduction_amount, float measure_freq,
+                                     float measure_duration, float measure_smooth_time, float hp_filter_freq,
+                                     float lp_filter_freq, float hp_lifter_freq, float lp_lifter_freq) {
+                      auto vad = std::make_shared<audio::VadOperation>(
+                        sample_rate, trigger_level, trigger_time, search_time, allowed_gap, pre_trigger_time, boot_time,
+                        noise_up_time, noise_down_time, noise_reduction_amount, measure_freq, measure_duration,
+                        measure_smooth_time, hp_filter_freq, lp_filter_freq, hp_lifter_freq, lp_lifter_freq);
+                      THROW_IF_ERROR(vad->ValidateParams());
+                      return vad;
+                    }));
+                }));
 
 PYBIND_REGISTER(VolOperation, 1, ([](const py::module *m) {
                   (void)py::class_<audio::VolOperation, TensorOperation, std::shared_ptr<audio::VolOperation>>(

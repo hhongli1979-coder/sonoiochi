@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,12 +13,13 @@
 # limitations under the License.
 # ==============================================================================
 """
-Testing RandomApply op in DE
+Test RandomApply op in Dataset
 """
 import numpy as np
+import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.py_transforms as py_transforms
-import mindspore.dataset.vision.py_transforms as py_vision
+import mindspore.dataset.transforms as data_trans
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import visualize_list, config_get_set_seed, \
     config_get_set_num_parallel_workers, save_and_check_md5
@@ -29,25 +30,70 @@ DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 
+def test_random_apply_c():
+    """
+    Feature: RandomApply Op
+    Description: Test C++ implementation, both valid and invalid input
+    Expectation: Dataset pipeline runs successfully and results are verified for valid input.
+        Invalid input is detected.
+    """
+    original_seed = config_get_set_seed(0)
+
+    def test_config(arr, op_list, prob=0.5):
+        try:
+            data = ds.NumpySlicesDataset(arr, column_names="col", shuffle=False)
+            data = data.map(operations=data_trans.RandomApply(op_list, prob), input_columns=["col"])
+            res = []
+            for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
+                res.append(i["col"].tolist())
+            return res
+        except (TypeError, ValueError) as e:
+            return str(e)
+
+    res1 = test_config([[0, 1]], [data_trans.Duplicate(), data_trans.Concatenate()])
+    assert res1 in [[[0, 1]], [[0, 1, 0, 1]]]
+    # test single nested compose
+    assert test_config([[0, 1, 2]], [
+        data_trans.Compose([data_trans.Duplicate(), data_trans.Concatenate(), data_trans.Slice([0, 1, 2])])]) == \
+           [[0, 1, 2]]
+    assert test_config([[0, 1, 2]], [
+        data_trans.Compose(
+            [data_trans.Duplicate(), data_trans.Concatenate(), lambda x: x, data_trans.Slice([0, 1, 2])])]) == \
+           [[0, 1, 2]]
+    # test exception
+    assert "is not of type [<class 'list'>]" in test_config([1, 0], data_trans.TypeCast(mstype.int32))
+    assert "Input prob is not within the required interval" in test_config([0, 1], [data_trans.Slice([0, 1])], 1.1)
+    assert "is not of type [<class 'float'>, <class 'int'>]" in test_config([1, 0], [data_trans.TypeCast(mstype.int32)],
+                                                                            None)
+    assert "transforms list with value None is not of type [<class 'list'>]" in test_config([1, 0], None)
+    assert "is neither a transforms op (TensorOperation) nor a callable pyfunc" in \
+           test_config([[0, 1, 2]], [data_trans.Duplicate(), data_trans.Concatenate(), "zyx"])
+
+    # Restore configuration
+    ds.config.set_seed(original_seed)
+
+
 def test_random_apply_op(plot=False):
     """
-    Test RandomApply in python transformations
+    Feature: RandomApply op
+    Description: Test RandomApply in Python transformations
+    Expectation: The dataset is processed as expected
     """
     logger.info("test_random_apply_op")
     # define map operations
-    transforms_list = [py_vision.CenterCrop(64), py_vision.RandomRotation(30)]
+    transforms_list = [vision.CenterCrop(64), vision.RandomRotation(30)]
     transforms1 = [
-        py_vision.Decode(),
-        py_transforms.RandomApply(transforms_list, prob=0.6),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomApply(transforms_list, prob=0.6),
+        vision.ToTensor()
     ]
-    transform1 = py_transforms.Compose(transforms1)
+    transform1 = data_trans.Compose(transforms1)
 
     transforms2 = [
-        py_vision.Decode(),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        vision.ToTensor()
     ]
-    transform2 = py_transforms.Compose(transforms2)
+    transform2 = data_trans.Compose(transforms2)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -70,20 +116,22 @@ def test_random_apply_op(plot=False):
 
 def test_random_apply_md5():
     """
-    Test RandomApply op with md5 check
+    Feature: RandomApply op
+    Description: Test RandomApply op with md5 check
+    Expectation: Passes the md5 check test
     """
     logger.info("test_random_apply_md5")
     original_seed = config_get_set_seed(10)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
     # define map operations
-    transforms_list = [py_vision.CenterCrop(64), py_vision.RandomRotation(30)]
+    transforms_list = [vision.CenterCrop(64), vision.RandomRotation(30)]
     transforms = [
-        py_vision.Decode(),
+        vision.Decode(True),
         # Note: using default value "prob=0.5"
-        py_transforms.RandomApply(transforms_list),
-        py_vision.ToTensor()
+        data_trans.RandomApply(transforms_list),
+        vision.ToTensor()
     ]
-    transform = py_transforms.Compose(transforms)
+    transform = data_trans.Compose(transforms)
 
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -100,22 +148,23 @@ def test_random_apply_md5():
 
 def test_random_apply_exception_random_crop_badinput():
     """
-    Test RandomApply: test invalid input for one of the transform functions,
-    expected to raise error
+    Feature: RandomApply op
+    Description: Test RandomApply with invalid input for one of the transform functions
+    Expectation: Correct error is raised as expected
     """
     logger.info("test_random_apply_exception_random_crop_badinput")
     original_seed = config_get_set_seed(200)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
     # define map operations
-    transforms_list = [py_vision.Resize([32, 32]),
-                       py_vision.RandomCrop(100),  # crop size > image size
-                       py_vision.RandomRotation(30)]
+    transforms_list = [vision.Resize([32, 32]),
+                       vision.RandomCrop(100),  # crop size > image size
+                       vision.RandomRotation(30)]
     transforms = [
-        py_vision.Decode(),
-        py_transforms.RandomApply(transforms_list, prob=0.6),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomApply(transforms_list, prob=0.6),
+        vision.ToTensor()
     ]
-    transform = py_transforms.Compose(transforms)
+    transform = data_trans.Compose(transforms)
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data = data.map(operations=transform, input_columns=["image"])
@@ -130,6 +179,7 @@ def test_random_apply_exception_random_crop_badinput():
 
 
 if __name__ == '__main__':
+    test_random_apply_c()
     test_random_apply_op(plot=True)
     test_random_apply_md5()
     test_random_apply_exception_random_crop_badinput()

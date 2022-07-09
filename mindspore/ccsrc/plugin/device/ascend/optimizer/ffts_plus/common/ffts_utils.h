@@ -42,14 +42,14 @@ struct ThreadSliceInfo {
   uint32_t window_size;        // window size
   size_t slice_id;             // slice index of sliced nodes
   std::vector<size_t> cut_type;
-  std::vector<std::vector<size_t>> orig_input_shapes;           // input shapes of orig node
-  std::vector<std::vector<size_t>> orig_output_shapes;          // output shapes of orig node
-  std::vector<std::vector<std::vector<size_t>>> input_shapes;   // input shapes of sliced nodes
-  std::vector<std::vector<std::vector<size_t>>> output_shapes;  // output shapes of sliced nodes
+  std::vector<std::vector<int64_t>> orig_input_shapes;           // input shapes of orig node
+  std::vector<std::vector<int64_t>> orig_output_shapes;          // output shapes of orig node
+  std::vector<std::vector<std::vector<int64_t>>> input_shapes;   // input shapes of sliced nodes
+  std::vector<std::vector<std::vector<int64_t>>> output_shapes;  // output shapes of sliced nodes
   // input tensor slice of sliced nodes
-  std::vector<std::vector<std::vector<std::pair<size_t, size_t>>>> input_tensor_slices;
+  std::vector<std::vector<std::vector<std::pair<int64_t, int64_t>>>> input_tensor_slices;
   // output tensor slice of sliced nodes
-  std::vector<std::vector<std::vector<std::pair<size_t, size_t>>>> output_tensor_slices;
+  std::vector<std::vector<std::vector<std::pair<int64_t, int64_t>>>> output_tensor_slices;
   // control dependencies, vector size of slice_num : vector size of input_control_num : {input_node_name,
   // input_node_sliceidx}
   std::vector<std::vector<std::pair<std::string, size_t>>> dependencies;

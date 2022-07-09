@@ -14,14 +14,9 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/util/random.h"
 #include "minddata/mindrecord/include/shard_task_list.h"
 #include "utils/ms_utils.h"
 #include "minddata/mindrecord/include/common/shard_utils.h"
-
-using mindspore::LogStream;
-using mindspore::ExceptionType::NoExceptionType;
-using mindspore::MsLogLevel::DEBUG;
 
 namespace mindspore {
 namespace mindrecord {
@@ -78,7 +73,9 @@ void ShardTaskList::PopBack() { task_list_.pop_back(); }
 int64_t ShardTaskList::Size() const { return static_cast<int64_t>(task_list_.size()); }
 
 int64_t ShardTaskList::SizeOfRows() const {
-  if (task_list_.size() == 0) return static_cast<int64_t>(0);
+  if (task_list_.size() == 0) {
+    return static_cast<int64_t>(0);
+  }
 
   // 1 task is 1 page
   const size_t kBlobInfoIndex = 2;
@@ -92,13 +89,13 @@ ShardTask &ShardTaskList::GetTaskByID(int64_t id) { return task_list_[id]; }
 int64_t ShardTaskList::GetTaskSampleByID(int64_t id) { return sample_ids_[id]; }
 
 int64_t ShardTaskList::GetRandomTaskID() {
-  std::mt19937 gen = mindspore::dataset::GetRandomDevice();
+  std::mt19937 gen = GetRandomDevice();
   std::uniform_int_distribution<> dis(0, sample_ids_.size() - 1);
   return dis(gen);
 }
 
 ShardTask &ShardTaskList::GetRandomTask() {
-  std::mt19937 gen = mindspore::dataset::GetRandomDevice();
+  std::mt19937 gen = GetRandomDevice();
   std::uniform_int_distribution<> dis(0, task_list_.size() - 1);
   return task_list_[dis(gen)];
 }
@@ -106,7 +103,9 @@ ShardTask &ShardTaskList::GetRandomTask() {
 ShardTaskList ShardTaskList::Combine(std::vector<ShardTaskList> &category_tasks, bool replacement, int64_t num_elements,
                                      int64_t num_samples) {
   ShardTaskList res;
-  if (category_tasks.empty()) return res;
+  if (category_tasks.empty()) {
+    return res;
+  }
   auto total_categories = category_tasks.size();
   res.categories = static_cast<int64_t>(total_categories);
   if (replacement == false) {
@@ -117,7 +116,9 @@ ShardTaskList ShardTaskList::Combine(std::vector<ShardTaskList> &category_tasks,
     int64_t count = 0;
     for (int64_t task_no = 0; task_no < minTasks; task_no++) {
       for (int64_t i = 0; i < total_categories; i++) {
-        if (num_samples != 0 && count == num_samples) break;
+        if (num_samples != 0 && count == num_samples) {
+          break;
+        }
         res.InsertTask(std::move(category_tasks[i].GetTaskByID(task_no)));
         count++;
       }
@@ -133,7 +134,9 @@ ShardTaskList ShardTaskList::Combine(std::vector<ShardTaskList> &category_tasks,
     int64_t count = 0;
     for (int64_t i = 0; i < total_categories; i++) {
       for (int64_t j = 0; j < maxTasks; j++) {
-        if (num_samples != 0 && count == num_samples) break;
+        if (num_samples != 0 && count == num_samples) {
+          break;
+        }
         res.InsertTask(category_tasks[i].GetRandomTask());
         count++;
       }

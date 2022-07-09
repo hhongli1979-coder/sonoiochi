@@ -26,7 +26,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "runtime/device/device_address.h"
 #include "ir/tensor.h"
-
+#include "register/op_tiling.h"
 namespace mindspore {
 namespace kernel {
 class DynamicTbeKernelMod : public TbeKernelMod {
@@ -38,9 +38,16 @@ class DynamicTbeKernelMod : public TbeKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 
-  bool Reinit(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-              const std::shared_ptr<ReinitArgs> &args) override;
-  void Wait() override;
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+
+ protected:
+  void SyncData() override;
+
+  // Called only by atomic clean ops
+  void InitAtomicOps(const optiling::utils::OpRunInfo &op_info);
 
  private:
   void InferShapeRecursive();

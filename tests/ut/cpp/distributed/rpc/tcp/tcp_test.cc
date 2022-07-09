@@ -328,24 +328,18 @@ TEST_F(TCPTest, SendLargeMessages) {
   server->Finalize();
 }
 
-/// Feature: test creating many TCP connections.
-/// Description: create many servers and clients, then connect each client to a server.
-/// Expectation: all the servers and clients are created successfully.
-TEST_F(TCPTest, CreateManyConnectionPairs) {
-  Init();
+/// Feature: test delete invalid tcp connection used in connection pool in tcp client when some socket error happened.
+/// Description: start a socket server and tcp client pair and stop the tcp server.
+/// Expectation: the connection from the tcp client to the tcp server will be deleted automatically.
+TEST_F(TCPTest, DeleteInvalidConnectionForTcpClient) {
+  pid_t pid = fork();
+  EXPECT_LE(0, pid);
 
-  std::vector<std::shared_ptr<TCPServer>> servers;
-  std::vector<std::shared_ptr<TCPClient>> clients;
-  std::vector<std::string> server_urls;
-
-  size_t total_connection_num = 10;
-
-  for (size_t i = 0; i < total_connection_num; ++i) {
+  auto server_url = "127.0.0.1:8081";
+  if (pid == 0) {
     // Start the tcp server.
-    std::shared_ptr<TCPServer> server = std::make_shared<TCPServer>();
-    bool ret = server->Initialize();
-    auto ip = server->GetIP();
-    auto port = server->GetPort();
+    std::unique_ptr<TCPServer> server = std::make_unique<TCPServer>();
+    bool ret = server->Initialize(server_url);
     ASSERT_TRUE(ret);
 
     server->SetMessageHandler([](MessageBase *const message) -> MessageBase *const {
@@ -353,80 +347,46 @@ TEST_F(TCPTest, CreateManyConnectionPairs) {
       return NULL_MSG;
     });
 
-    // Start the tcp client.
-    auto client_url = "127.0.0.1:1234";
-    std::shared_ptr<TCPClient> client = std::make_shared<TCPClient>();
-    ret = client->Initialize();
-    ASSERT_TRUE(ret);
-
-    // Send the message.
-    auto server_url = ip + ":" + std::to_string(port);
-    server_urls.push_back(server_url);
-    auto success = client->Connect(server_url);
-    EXPECT_EQ(true, success);
-
-    size_t msg_cnt = 100;
-    size_t large_msg_size = 10240;
-    for (int i = 0; i < msg_cnt; ++i) {
-      auto message = CreateMessage(server_url, client_url, large_msg_size);
-      client->SendAsync(std::move(message));
-    }
+    // Wait timeout: 30s
+    WaitForDataMsg(1, 30);
 
     // Check result
-    servers.push_back(server);
-    clients.push_back(client);
-  }
+    EXPECT_EQ(1, GetDataMsgNum());
 
-  // Check result
-  EXPECT_EQ(total_connection_num, servers.size());
-  EXPECT_EQ(total_connection_num, clients.size());
+    sleep(60 * 60);
 
-  // Destroy
-  for (size_t i = 0; i < total_connection_num; ++i) {
-    while (!clients[i]->Disconnect(server_urls[i]))
-      ;
-    clients[i]->Finalize();
-    servers[i]->Finalize();
-  }
-}
-
-/// Feature: test multi clients connecting to one single server.
-/// Description: start a socket server and multi clients.
-/// Expectation: these clients connected to the server successfully.
-TEST_F(TCPTest, SingleServerMultiClients) {
-  Init();
-
-  // Start the tcp server.
-  auto server_url = "127.0.0.1:8081";
-  std::unique_ptr<TCPServer> server = std::make_unique<TCPServer>();
-  bool ret = server->Initialize(server_url);
-  ASSERT_TRUE(ret);
-
-  server->SetMessageHandler([](MessageBase *const message) -> MessageBase *const {
-    IncrDataMsgNum(1);
-    return NULL_MSG;
-  });
-
-  // Start the tcp client.
-  std::vector<std::shared_ptr<TCPClient>> clients;
-  uint32_t client_num = 8;
-
-  for (uint32_t i = 0; i < client_num; ++i) {
-    std::shared_ptr<TCPClient> client = std::make_shared<TCPClient>();
-    clients.push_back(client);
-
+  } else {
+    // Start the tcp client.
+    auto client_url = "127.0.0.1:1234";
+    std::unique_ptr<TCPClient> client = std::make_unique<TCPClient>();
     auto ret = client->Initialize();
     ASSERT_TRUE(ret);
-    ret = client->Connect(server_url);
-    ASSERT_TRUE(ret);
-  }
 
-  // Destroy
-  for (uint32_t i = 0; i < client_num; ++i) {
-    clients[i]->Disconnect(server_url);
-    clients[i]->Finalize();
+    // Create the message.
+    auto message = CreateMessage(server_url, client_url);
+
+    // Send the message.
+    client->Connect(server_url);
+    client->SendAsync(std::move(message));
+
+    // Kill the tcp server process.
+    kill(pid, 9);
+
+    bool disconnected = false;
+    size_t retry = 20;
+    size_t interval = 3;
+    while (!disconnected && retry-- > 0) {
+      if (!client->IsConnected(server_url)) {
+        disconnected = true;
+        continue;
+      }
+      sleep(interval);
+    }
+    // Destroy the tcp client.
+    client->Finalize();
+
+    ASSERT_TRUE(disconnected);
   }
-  server->Finalize();
 }
 }  // namespace rpc
 }  // namespace distributed

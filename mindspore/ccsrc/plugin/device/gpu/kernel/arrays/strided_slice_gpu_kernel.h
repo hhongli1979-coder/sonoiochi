@@ -53,7 +53,7 @@ class StridedSliceGpuKernelMod : public DeprecatedNativeGpuKernelMod, public Str
     if (input_num == DynamicInputNum) {
       is_dynamic_attr_ = true;
     }
-    input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    input_shape_ = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
     kernel_node_ = kernel_node;
     null_output_ = CHECK_SHAPE_NULL(input_shape_, kernel_name, "input");
     if (null_output_) {
@@ -65,9 +65,9 @@ class StridedSliceGpuKernelMod : public DeprecatedNativeGpuKernelMod, public Str
                         << ", but got " << input_shape_.size();
     }
     if (!is_dynamic_attr_) {
-      GetDynamicAttrIntValue(kernel_node, kBeginIndex_, &begin_, kernel::GetReinitArgs(kernel_node));
-      GetDynamicAttrIntValue(kernel_node, kEndIndex_, &end_, kernel::GetReinitArgs(kernel_node));
-      GetDynamicAttrIntValue(kernel_node, kStrideIndex_, &strides_, kernel::GetReinitArgs(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kBeginIndex_, &begin_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kEndIndex_, &end_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kStrideIndex_, &strides_, kernel::GetKernelDepends(kernel_node));
     }
     CollectInfo(kernel_node, is_dynamic_attr_);
     InitSizeLists();

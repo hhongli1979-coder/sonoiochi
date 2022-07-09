@@ -41,8 +41,8 @@ using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
 using AicAivCtxPtr = std::shared_ptr<FftsPlusTaskInfo::AicAivCtx>;
 using DataCtxPtr = std::shared_ptr<FftsPlusTaskInfo::DataCtx>;
 
-std::vector<size_t> GetParamsFromShape(const std::vector<size_t> &orig_shape, const std::vector<size_t> &slice_shape) {
-  std::vector<size_t> dma_params(5, 1);
+std::vector<int64_t> GetParamsFromShape(const std::vector<int64_t> &orig_shape, const std::vector<int64_t> &slice_shape) {
+  std::vector<int64_t> dma_params(5, 1);
   size_t dim = orig_shape.size();
   if (dim == 0) {
     return std::move(dma_params);
@@ -62,10 +62,10 @@ std::vector<size_t> GetParamsFromShape(const std::vector<size_t> &orig_shape, co
 }
 
 // Calculate dma param from origin shape and slice shape.
-std::vector<size_t> GetDmaParams(const AnfNodePtr &node, bool is_output, size_t index) {
+std::vector<int64_t> GetDmaParams(const AnfNodePtr &node, bool is_output, size_t index) {
   opt::ThreadSliceInfo thread_slice_info;
-  std::vector<size_t> orig_shape;
-  std::vector<size_t> slice_shape;
+  std::vector<int64_t> orig_shape;
+  std::vector<int64_t> slice_shape;
   if (!opt::GetThreadSliceInfoFromNode(node, &thread_slice_info)) {
     MS_LOG(INFO) << "Get thread slice info form node:" << node->DebugString() << " failed.";
     if (is_output) {

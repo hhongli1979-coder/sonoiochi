@@ -16,6 +16,7 @@
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.common.api import ms_function
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
 from .optimizer import Optimizer
@@ -117,7 +118,8 @@ class SGD(Optimizer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -137,7 +139,7 @@ class SGD(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
 
     @opt_init_args_register
@@ -149,21 +151,21 @@ class SGD(Optimizer):
         if isinstance(momentum, int):
             momentum = float(momentum)
         if not isinstance(momentum, float):
-            raise TypeError("For 'SGD', the argument 'momentum' should be float type, "
+            raise TypeError("For 'SGD', the argument 'momentum' must be float type, "
                             "but got {}.".format(type(momentum)))
 
         if isinstance(momentum, float) and momentum < 0.0:
-            raise ValueError("For 'SGD', the argument 'momentum' should be at least 0.0, "
+            raise ValueError("For 'SGD', the argument 'momentum' must be at least 0.0, "
                              "but got {}".format(momentum))
 
         if isinstance(dampening, int):
             dampening = float(dampening)
         if not isinstance(dampening, float):
-            raise TypeError("For 'SGD', the argument 'dampening' should be float type, "
+            raise TypeError("For 'SGD', the argument 'dampening' must be float type, "
                             "but got {}.".format(type(dampening)))
 
         if dampening < 0.0:
-            raise ValueError("For 'SGD', the argument 'dampening' should be at least 0.0, "
+            raise ValueError("For 'SGD', the argument 'dampening' must be at least 0.0, "
                              "but got 'dampening' {}".format(dampening))
         self.dampening = dampening
 
@@ -183,6 +185,7 @@ class SGD(Optimizer):
         self.accum = self._parameters.clone(prefix="accum", init='zeros')
         self.stat = self._parameters.clone(prefix="stat", init='ones')
 
+    @ms_function
     def construct(self, gradients):
         params = self._parameters
         accum = self.accum

@@ -45,16 +45,21 @@
 #include "common/graph_kernel/axis_normalizer.h"
 #include "common/graph_kernel/decrease_compute_precision.h"
 #include "common/graph_kernel/decrease_transfer_precision.h"
+#include "common/graph_kernel/csr_atomic_add.h"
 #include "common/graph_kernel/tsa_atomic_add_to_first_tensor.h"
 #include "common/graph_kernel/uss_atomic_add.h"
 #include "backend/common/pass/getitem_tuple.h"
 #include "common/graph_kernel/core/graph_kernel_pass_manager.h"
-#include "common/graph_kernel/transform_op_optimizer.h"
+#include "common/graph_kernel/core/transform_op_optimizer.h"
 #include "common/graph_kernel/rewrite_output_shape.h"
 #include "common/graph_kernel/graph_kernel_recompute.h"
 #include "common/graph_kernel/reduce_fake_out_mem.h"
 #include "common/graph_kernel/depend_elimination.h"
+#include "common/graph_kernel/tensor_inplace.h"
+#include "common/graph_kernel/floatstatus_addn_fusion.h"
+#include "common/graph_kernel/parallel_optimizer.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "common/graph_kernel/compact_tensor_liveness.h"
 #include "common/graph_kernel/graph_kernel_build.h"
 
 namespace mindspore::graphkernel {
@@ -84,6 +89,9 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   // Spread the MakeTuple input of UpdateState
   pm->Add(std::make_shared<SpreadUpdateState>(), OptLevel_1);
 
+  // Parallel optimizer by UpdateState reorganization
+  pm->Add(std::make_shared<ParallelOptimizer>(PARALLEL_OPS_LIMIT), OptLevel_2);
+
   // Eliminate the common nodes that generated in SpreadUpdateState
   pm->Add(std::make_shared<GraphKernelCSE>(), OptLevel_1);
   return pm;
@@ -91,6 +99,9 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
 
 PassManagerPtr GraphKernelOptimizer::Cluster() const {
   auto pm = std::make_shared<GraphKernelPassManager>(1, "cluster");
+
+  // Expand FloatStatus(AddN)
+  pm->Add(std::make_shared<FloatStatusAddNFusion>(), OptLevel_2, is_gpu);
 
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderWithPy>(), OptLevel_1);
@@ -128,8 +139,7 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
   pm->Add(std::make_shared<GraphKernelCSE>(), OptLevel_2);
 
   // Eliminate unnecessary transform ops
-  auto level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_trans_op_optimize);
-  pm->Add(std::make_shared<TransformOpOptimizer>(), level, is_gpu);
+  pm->Add(std::make_shared<TransformOpOptimizer>(), OptLevel_2, is_gpu || is_cpu);
   return pm;
 }
 
@@ -161,7 +171,8 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
 
   auto &flags = GraphKernelFlags::GetInstance();
   // Auto recompute according to local memory burst.
-  auto recompute_lv = GetPassLevelByFlag(flags.recompute_increment_threshold > 0 || flags.recompute_peak_threshold > 0);
+  auto recompute_lv = GetPassLevelByFlag(flags.recompute_increment_threshold > 0 ||
+                                         flags.recompute_peak_threshold > 0 || flags.enable_csr_fusion);
   pm->Add(std::make_shared<GraphKernelRecompute>(), recompute_lv);
 
   // Enable atomic add
@@ -176,9 +187,14 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   pm->Add(std::make_shared<DecreaseTransferPrecision>(), level_low_precision);
   pm->Add(std::make_shared<DecreaseComputePrecision>(), level_low_precision, is_ascend);
 
+  // Optimize memory
+  auto memory_optimize_level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_auto_tensor_inplace);
+  pm->Add(std::make_shared<TensorInplace>(), memory_optimize_level);
+
   // Enable tsa and uss
   pm->Add(std::make_shared<TsaAtomicAddToFirstTensor>(), OptLevel_1, is_gpu);
   pm->Add(std::make_shared<UssAtomicAdd>(), OptLevel_1, is_gpu);
+  pm->Add(std::make_shared<CsrAtomicAdd>(), OptLevel_1, is_gpu);
 
   // Replace Assign with InplaceAssign, and replace original output with overridden parameters
   pm->Add(std::make_shared<OptimizeAssign>(), OptLevel_2);
@@ -200,12 +216,16 @@ PassManagerPtr GraphKernelOptimizer::Combine() const {
   pm->Add(std::make_shared<SpreadUpdateState>(), level);
   pm->Add(std::make_shared<ParallelOpFusion>(target, ParallelConfig(PARALLEL_OPS_LIMIT)), level, is_gpu || is_ascend);
 
+  // For memory efficiency, insert UpdateState for op with no cnode/param inputs to avoid early launching
+  pm->Add(std::make_shared<CompactTensorLiveness>(), OptLevel_2);
   return pm;
 }
 
 PassManagerPtr GraphKernelOptimizer::Build() const {
   auto pm = std::make_shared<GraphKernelPassManager>(6, "build");
   pm->Add(std::make_shared<ExtendOutputForUpdateState>(), OptLevel_1);
+  // Reduce fake output memory.
+  pm->Add(std::make_shared<ReduceFakeOutMem>(), OptLevel_1);
   // Compile graph kernel nodes, and inline nodes if compile failed.
   pm->Add(std::make_shared<GraphKernelBuild>(), OptLevel_1);
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
@@ -221,9 +241,6 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
   // Recover the original output info
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
   pm->Add(std::make_shared<RewriteOutputShape>(), OptLevel_1);
-
-  // Reduce fake output memory.
-  pm->Add(std::make_shared<ReduceFakeOutMem>(), OptLevel_1);
 
   // Add the new tensors to the kernel_graph
   pm->Add(std::make_shared<BindValueToGraph>(), OptLevel_1);

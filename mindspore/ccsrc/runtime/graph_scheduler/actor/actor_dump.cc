@@ -27,8 +27,93 @@ std::string GetSplitName(const std::string &name) {
   return name;
 }
 
+void DumpBaseInputInfo(const AbstractActor *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  // Dump device tensor store.
+  if (actor->device_tensor_store_keys().size() > 0) {
+    ofs << "\t\tdevice_tensor_store_keys:" << actor->device_tensor_store_keys().size() << "\n ";
+    for (const auto &device_tensor_store_key : actor->device_tensor_store_keys()) {
+      MS_EXCEPTION_IF_NULL(device_tensor_store_key.second);
+      ofs << "\t\t\tto_input_index:" << device_tensor_store_key.first
+          << "\tfrom_node_name:" << device_tensor_store_key.second->fullname_with_scope() << "\n";
+    }
+  }
+
+  // Dump input data arrow.
+  if (actor->input_data_arrow_aids().size() > 0) {
+    ofs << "\t\tinput_data_arrow_actors:" << actor->input_data_arrow_aids().size() << "\n ";
+    for (const auto &input_data_arrow_aid : actor->input_data_arrow_aids()) {
+      ofs << "\t\t\tfrom_actor_name:" << input_data_arrow_aid.first.Name() << "\n";
+    }
+  }
+
+  // Dump input control arrow.
+  if (actor->input_control_arrow_aids().size() > 0) {
+    ofs << "\t\tinput_control_arrow_actors:" << actor->input_control_arrow_aids().size() << "\n ";
+    for (const auto &input_control_arrow_aid : actor->input_control_arrow_aids()) {
+      ofs << "\t\t\tfrom_actor_name:" << input_control_arrow_aid.first.Name() << "\n";
+    }
+  }
+}
+
+void DumpBaseOutputInfo(const AbstractActor *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  // Dump batch output data arrow.
+  size_t batch_output_data_size = 0;
+  if (actor->batch_output_data_arrows().size() > 0) {
+    ofs << "\t\tbatch_output_data_arrows:" << actor->batch_output_data_arrows().size() << "\n ";
+    for (const auto &batch_output_data_arrow : actor->batch_output_data_arrows()) {
+      batch_output_data_size += batch_output_data_arrow.second.size();
+      ofs << "\t\t\tbatch_to_actor_name:" << batch_output_data_arrow.first
+          << "\tbatch_size:" << batch_output_data_arrow.second.size() << "\n";
+      for (const auto &data_arrow : batch_output_data_arrow.second) {
+        MS_EXCEPTION_IF_NULL(data_arrow);
+        ofs << "\t\t\t\tfrom_output_index:" << data_arrow->from_output_index_
+            << "\tto_actor_name:" << data_arrow->to_op_id_.Name() << "\tto_input_index:" << data_arrow->to_input_index_
+            << "\tflag:" << data_arrow->flag_ << "\n";
+      }
+    }
+  }
+
+  // Dump output data arrow.
+  if (actor->output_data_arrows().size() != actor->output_data_nodes().size()) {
+    MS_LOG(EXCEPTION) << "The size of output data arrows is not equal to the output nodes, arrow num:"
+                      << actor->output_data_arrows().size() << " node num:" << actor->output_data_nodes().size()
+                      << " for actor:" << actor->GetAID().Name();
+  }
+  if (actor->output_data_arrows().size() > 0) {
+    ofs << "\t\toutput_data_arrows:" << actor->output_data_arrows().size() - batch_output_data_size << "\n ";
+    for (size_t i = 0; i < actor->output_data_arrows().size(); ++i) {
+      auto data_arrow = actor->output_data_arrows()[i];
+      auto output_node = actor->output_data_nodes()[i];
+      MS_EXCEPTION_IF_NULL(data_arrow);
+      if (!TEST_FLAG(data_arrow->flag_, kOutputDataFlagBatch)) {
+        std::string node_name = (output_node != nullptr) ? GetSplitName(output_node->fullname_with_scope()) : "";
+        ofs << "\t\t\tfrom_output_node:" << node_name << "\tfrom_output_index:" << data_arrow->from_output_index_
+            << "\tto_actor_name:" << data_arrow->to_op_id_.Name() << "\tto_input_index:" << data_arrow->to_input_index_
+            << "\tflag:" << data_arrow->flag_ << "\n";
+      }
+    }
+  }
+
+  // Dump output control arrow.
+  const auto &output_control_arrows = actor->output_control_arrows();
+  if (output_control_arrows.size() > 0) {
+    ofs << "\t\toutput_control_arrows:" << output_control_arrows.size() << "\n ";
+    for (const auto &output_control_arrow : output_control_arrows) {
+      MS_EXCEPTION_IF_NULL(output_control_arrow);
+      ofs << "\t\t\tto_actor_name:" << output_control_arrow->to_op_id_.Name()
+          << "\tflag:" << output_control_arrow->flag_ << "\n";
+    }
+  }
+}
+
 void DumpAbstractActor(const AbstractActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
+  if (actor->parent_fusion_actor() != nullptr) {
+    ofs << "\t\tparent_fusion_actor:" << actor->parent_fusion_actor()->GetAID().Name() << "\n ";
+  }
+  // Dump device context.
   if (actor->device_contexts().size() > 0) {
     ofs << "\t\tdevice_contexts:" << actor->device_contexts().size() << "\n ";
     for (const auto &device_context : actor->device_contexts()) {
@@ -40,62 +125,27 @@ void DumpAbstractActor(const AbstractActor *actor, std::ofstream &ofs) {
     }
   }
 
-  if (actor->device_tensor_store_keys().size() > 0) {
-    ofs << "\t\tdevice_tensor_store_keys:" << actor->device_tensor_store_keys().size() << "\n ";
-    for (const auto &device_tensor_store_key : actor->device_tensor_store_keys()) {
-      MS_EXCEPTION_IF_NULL(device_tensor_store_key.second);
-      ofs << "\t\t\tto_input_index:" << device_tensor_store_key.first
-          << "\tfrom_node_name:" << device_tensor_store_key.second->fullname_with_scope() << "\n";
-    }
-  }
+  DumpBaseInputInfo(actor, ofs);
+  DumpBaseOutputInfo(actor, ofs);
 
-  if (actor->input_data_arrow_aids().size() > 0) {
-    ofs << "\t\tinput_data_arrow_actors:" << actor->input_data_arrow_aids().size() << "\n ";
-    for (const auto &input_data_arrow_aid : actor->input_data_arrow_aids()) {
-      ofs << "\t\t\tfrom_actor_name:" << input_data_arrow_aid.Name() << "\n";
-    }
-  }
-
-  if (actor->input_control_arrow_aids().size() > 0) {
-    ofs << "\t\tinput_control_arrow_actors:" << actor->input_control_arrow_aids().size() << "\n ";
-    for (const auto &input_control_arrow_aid : actor->input_control_arrow_aids()) {
-      ofs << "\t\t\tfrom_actor_name:" << input_control_arrow_aid.Name() << "\n";
-    }
-  }
-
-  if (actor->output_data_arrows().size() != actor->output_data_nodes().size()) {
-    MS_LOG(EXCEPTION) << "The size of output data arrows is not equal to the output nodes, arrow num:"
-                      << actor->output_data_arrows().size() << " node num:" << actor->output_data_nodes().size()
-                      << " for actor:" << actor->GetAID().Name();
-  }
-  if (actor->output_data_arrows().size() > 0) {
-    ofs << "\t\toutput_data_arrows:" << actor->output_data_arrows().size() << "\n ";
-    for (size_t i = 0; i < actor->output_data_arrows().size(); ++i) {
-      auto data_arrow = actor->output_data_arrows()[i];
-      auto output_node = actor->output_data_nodes()[i];
-      MS_EXCEPTION_IF_NULL(data_arrow);
-      std::string node_name = (output_node != nullptr) ? GetSplitName(output_node->fullname_with_scope()) : "";
-      ofs << "\t\t\tfrom_output_node:" << node_name << "\tfrom_output_index:" << data_arrow->from_output_index_
-          << "\tto_actor_name:" << data_arrow->to_op_id_.Name() << "\tto_input_index:" << data_arrow->to_input_index_
-          << "\n";
-    }
-  }
-
-  const auto &output_control_arrows = actor->output_control_arrows();
-  if (output_control_arrows.size() > 0) {
-    ofs << "\t\toutput_control_arrows:" << output_control_arrows.size() << "\n ";
-    for (const auto &aid : output_control_arrows) {
-      ofs << "\t\t\tto_actor_name:" << aid.Name() << "\n";
-    }
-  }
-
+  // Dump internal parameters.
   if (actor->internal_parameters().size() > 0) {
     ofs << "\t\tinternal_parameters:" << actor->internal_parameters().size() << "\n ";
     for (auto &internal_parameter_iter : actor->internal_parameters()) {
-      auto internal_parameter = internal_parameter_iter.second.lock();
-      MS_EXCEPTION_IF_NULL(internal_parameter);
-      ofs << "\t\t\toutput_index:" << internal_parameter_iter.first
-          << "\tinternal_parameter:" << internal_parameter->DebugString() << "\n";
+      for (auto &internal_parameter_weakptr : internal_parameter_iter.second) {
+        auto internal_parameter = internal_parameter_weakptr.lock();
+        MS_EXCEPTION_IF_NULL(internal_parameter);
+        ofs << "\t\t\toutput_index:" << internal_parameter_iter.first
+            << "\tinternal_parameter:" << internal_parameter->DebugString() << "\n";
+      }
+    }
+  }
+
+  // Dump dependent actors.
+  if (actor->dependent_actors().size() > 0) {
+    ofs << "\t\tdependent_actors:" << actor->dependent_actors().size() << "\n ";
+    for (auto &dependent_actor : actor->dependent_actors()) {
+      ofs << "\t\t\tdependent_actor_name:" << dependent_actor << "\n ";
     }
   }
 }
@@ -192,7 +242,7 @@ void DumpSuperKernelActor(const SuperKernelActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(graph);
 
   ofs << "\t\tgraph_id:" << graph->graph_id() << "\tgraphl_name:" << graph->ToString()
-      << "\tis_executing_sink:" << graph->is_executing_sink() << "\tis_loop_count_sink:" << graph->is_loop_count_sink()
+      << "\tis_graph_run_mode:" << graph->is_graph_run_mode() << "\tis_loop_count_sink:" << graph->is_loop_count_sink()
       << "\tinputs_num:" << (graph->input_nodes()).size() << "\tkernels_num:" << (graph->execution_order()).size()
       << "\n";
 
@@ -214,6 +264,39 @@ void DumpCopyActor(const CopyActor *actor, std::ofstream &ofs) {
   DumpAbstractActor(actor, ofs);
 
   ofs << "\t\tis_need_update_output_size:" << actor->is_need_update_output_size() << "\n ";
+  ofs << "\n";
+}
+
+void DumpFusionActor(const FusionActor *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  ofs << "\tactor_name:" << actor->GetAID().Name() << "\n";
+  ofs << "\t\tsub actors:" << actor->sub_actors().size() << "\n";
+  for (auto &sub_actor : actor->sub_actors()) {
+    ofs << "\t\t\tsub_actor_name:" << sub_actor.first << "\n";
+  }
+
+  DumpAbstractActor(actor, ofs);
+
+  if (actor->real_input_data().size() > 0) {
+    ofs << "\t\treal_input_data:" << actor->real_input_data().size() << "\n";
+    for (auto &real_input_data : actor->real_input_data()) {
+      MS_EXCEPTION_IF_NULL(real_input_data.first);
+      ofs << "\t\t\treal_input_data_actor:" << real_input_data.first->GetAID().Name()
+          << "\tinput_index:" << real_input_data.second << "\n";
+    }
+  }
+
+  if (actor->real_input_controls().size() > 0) {
+    ofs << "\t\treal_input_controls:" << actor->real_input_controls().size() << "\n";
+    for (auto &batch_real_input_control : actor->real_input_controls()) {
+      ofs << "\t\t\torigin_input_control_actor:" << batch_real_input_control.first << "\n";
+      for (auto &real_input_control : batch_real_input_control.second) {
+        MS_EXCEPTION_IF_NULL(real_input_control);
+        ofs << "\t\t\t\tto_real_control_actor:" << real_input_control->GetAID().Name() << "\n";
+      }
+    }
+  }
+
   ofs << "\n";
 }
 
@@ -535,6 +618,13 @@ void DumpCopyActors(const std::vector<CopyActorPtr> &actors, std::ofstream &ofs)
   ofs << "\n\n[Copy actors:" << actors.size() << "]\n";
   for (const auto &copy_actor : actors) {
     DumpCopyActor(copy_actor.get(), ofs);
+  }
+}
+
+void DumpFusionActors(const std::vector<FusionActorPtr> &actors, std::ofstream &ofs) {
+  ofs << "\n\n[Fusion actors:" << actors.size() << "]\n";
+  for (const auto &fusion_actor : actors) {
+    DumpFusionActor(fusion_actor.get(), ofs);
   }
 }
 

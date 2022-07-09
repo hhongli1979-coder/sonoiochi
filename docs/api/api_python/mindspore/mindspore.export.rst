@@ -1,7 +1,7 @@
 mindspore.export
 =================
 
-.. py:class:: mindspore.export(net, *inputs, file_name, file_format="AIR", **kwargs)
+.. py:function:: mindspore.export(net, *inputs, file_name, file_format="AIR", **kwargs)
 
     将MindSpore网络模型导出为指定格式的文件。
 
@@ -12,7 +12,7 @@ mindspore.export
     **参数：**
 
     - **net** (Cell) – MindSpore网络结构。
-    - **inputs** (Union[Tensor, Dasaset) – 网络的输入，如果网络有多个输入，需要一同传入。当传入的类型为 `Dataset` 时，将会把数据预处理行为同步保存起来。需要手动调整batch的大小，当前仅支持获取 `Dataset` 的 `image` 列。
+    - **inputs** (Union[Tensor, Dasaset, List, Tuple, Number, Bool) – 网络的输入，如果网络有多个输入，需要一同传入。当传入的类型为 `Dataset` 时，将会把数据预处理行为同步保存起来。需要手动调整batch的大小，当前仅支持获取 `Dataset` 的 `image` 列。
     - **file_name** (str) – 导出模型的文件名称。
     - **file_format** (str) – MindSpore目前支持导出"AIR"，"ONNX"和"MINDIR"格式的模型。
 
@@ -26,5 +26,8 @@ mindspore.export
       - **mean** (float) - 预处理后输入数据的平均值，用于量化网络的第一层。默认值：127.5。
       - **std_dev** (float) - 预处理后输入数据的方差，用于量化网络的第一层。默认值：127.5。
       - **enc_key** (str) - 用于加密的字节类型密钥，有效长度为16、24或者32。
-      - **enc_mode** (str) - 指定加密模式，当设置 `enc_key` 时，选项有："AES-GCM"，"AES-CBC"。默认值："AES-GCM"。
+      - **enc_mode** (Union[str, function]) - 指定加密模式，当设置 `enc_key` 时启用。
+        - 对于'AIR'和'ONNX'格式的模型，当前仅支持自定义加密导出。
+        - 对于'MINDIR'格式的模型，支持的加密选项有：'AES-GCM'，'AES-CBC'和用户自定义加密算法。默认值："AES-GCM"。
+        - 关于使用自定义加密导出的详情, 请查看 `教程 <https://www.mindspore.cn/mindarmour/docs/zh-CN/master/model_encrypt_protection.html>`_。
       - **dataset** (Dataset) - 指定数据集的预处理方法，用于将数据集的预处理导入MindIR。

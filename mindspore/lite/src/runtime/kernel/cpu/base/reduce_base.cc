@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/cpu/base/reduce_base.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "src/runtime/kernel/cpu/fp32/reduce_fp32.h"
@@ -83,7 +83,7 @@ int ReduceBaseCPUKernel::CheckParameters() {
 
   if (num_axes_ == 0) {
     for (size_t i = 0; i < input_rank; i++) {
-      axes_[i] = i;
+      axes_[i] = static_cast<int>(i);
     }
     num_axes_ = static_cast<int>(input_rank);
   }
@@ -112,7 +112,7 @@ int ReduceBaseCPUKernel::Prepare() {
       return RET_ERROR;
     }
     if (axes_tensor->data() == nullptr) {
-      num_axes_ = in_tensors_.at(0)->shape().size();
+      num_axes_ = static_cast<int>(in_tensors_.at(0)->shape().size());
       for (auto i = 0; i < num_axes_; i++) {
         axes_[i] = i;
       }
@@ -161,7 +161,7 @@ void ReduceBaseCPUKernel::CalculateTmpBufferSize() {
     size_t size = 1;
     for (size_t j = 0; j < input_shape.size(); j++) {
       if (axis != static_cast<int>(j)) {
-        size *= input_shape.at(j);
+        size *= static_cast<size_t>(input_shape.at(j));
       }
     }
     buffer_sizes_.emplace_back(size);
@@ -200,8 +200,7 @@ int ReduceBaseCPUKernel::CopyInputToOutput() {
   auto out_tensor = out_tensors().front();
   CHECK_NULL_RETURN(out_tensor);
   if (in_tensor->allocator() == nullptr || in_tensor->allocator() != out_tensor->allocator() ||
-      in_tensor->allocator() != ms_context_->allocator || op_parameter_->is_train_session_ ||
-      ((in_tensor->IsGraphInput() || in_tensor->IsGraphOutput()) && out_tensor->IsGraphOutput())) {
+      in_tensor->allocator() != ms_context_->allocator || op_parameter_->is_train_session_) {
     CHECK_NULL_RETURN(out_tensor->data());
     CHECK_NULL_RETURN(in_tensor->data());
     MS_CHECK_FALSE(in_tensor->Size() == 0, RET_ERROR);
@@ -213,7 +212,6 @@ int ReduceBaseCPUKernel::CopyInputToOutput() {
 
   out_tensor->FreeData();
   out_tensor->ResetRefCount();
-  in_tensor->allocator()->IncRefCount(in_tensor->data(), out_tensor->ref_count());
   out_tensor->set_data(in_tensor->data());
   out_tensor->set_own_data(in_tensor->own_data());
   return RET_OK;

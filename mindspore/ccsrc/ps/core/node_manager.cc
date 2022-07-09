@@ -185,7 +185,9 @@ void NodeManager::UpdateHeartbeat(const std::string &node_id) {
   std::lock_guard<std::mutex> lock(heartbeat_mutex_);
   struct timeval current_time {};
   (void)gettimeofday(&current_time, nullptr);
-  heartbeats_[node_id] = current_time;
+  if (registered_nodes_info_.count(node_id) > 0) {
+    heartbeats_[node_id] = current_time;
+  }
 }
 
 std::vector<ServersMeta> NodeManager::FetchServersMeta() {
@@ -251,7 +253,7 @@ void NodeManager::UpdateCluster(bool is_cluster_ready) {
         finish_nodes_id_.insert(iter->first);
       }
     }
-    if (cluster_state_ != ClusterState::CLUSTER_DISABLE_FLS) {
+    if (cluster_state_ != ClusterState::CLUSTER_DISABLE_FLS && cluster_state_ != ClusterState::CLUSTER_SCALE_OUT) {
       UpdateClusterState(ClusterState::NODE_TIMEOUT);
     }
   } else if (SizeToUint(heartbeats_.size()) == total_node_num_ && cluster_state_ == ClusterState::NODE_TIMEOUT) {

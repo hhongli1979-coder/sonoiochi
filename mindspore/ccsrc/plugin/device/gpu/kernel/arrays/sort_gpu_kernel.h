@@ -117,12 +117,12 @@ class SortGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t input_count = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_count != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 1, but got " << input_count;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 1, but got " << input_count;
     }
 
     size_t output_count = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_count != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 2, but got " << output_count;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 2, but got " << output_count;
     }
 
     input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -141,7 +141,7 @@ class SortGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     input_size_ = 1;
     for (size_t i = 0; i < input_rank_; i++) {
-      input_size_ *= input_shape_[i];
+      input_size_ *= static_cast<size_t>(input_shape_[i]);
     }
 
     descending_ = GetAttr<bool>(kernel_node, "descending");
@@ -151,7 +151,7 @@ class SortGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       axis_ += input_rank_;
     }
     if ((size_t)axis_ >= input_rank_) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'axis' should be less than the dimension of input"
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'axis' must be less than the dimension of input"
                         << ", but got the dimension of input: " << input_rank_
                         << ", got the value of 'axis': " << (size_t)axis_;
     }
@@ -163,7 +163,7 @@ class SortGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     transposed_shape_ = input_shape_;
     std::swap(transposed_shape_[input_rank_ - 1], transposed_shape_[axis_]);
 
-    inner_size_ = input_shape_[axis_];
+    inner_size_ = static_cast<size_t>(input_shape_[axis_]);
     outer_size_ = input_size_ / inner_size_;
 
     if (std::is_same<T, half>::value) {
@@ -218,11 +218,11 @@ class SortGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   int64_t axis_;
   bool descending_;
   bool is_null_input_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   size_t input_rank_;
 
   // for transpose
-  std::vector<size_t> transposed_shape_;
+  std::vector<int64_t> transposed_shape_;
   std::vector<size_t> perm_;
 
   // for topk

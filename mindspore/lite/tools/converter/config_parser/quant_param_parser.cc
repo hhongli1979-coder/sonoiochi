@@ -19,6 +19,7 @@
 #include "src/common/log_adapter.h"
 #include "mindspore/lite/tools/common/string_util.h"
 #include "include/errorcode.h"
+
 namespace mindspore {
 namespace lite {
 namespace {
@@ -110,7 +111,6 @@ int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_str
   if (!common_quant->debug_info_save_path.empty()) {
     common_quant->is_debug = true;
   }
-
   return RET_OK;
 }
 
@@ -152,6 +152,10 @@ int QuantParamParser::ParseFullQuant(const FullQuantString &full_quant_string, q
       return ret;
     }
   }
+  if (!full_quant_string.per_channel.empty() && !ConvertBool(full_quant_string.per_channel, &full_quant->per_channel)) {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: per_channel should be true or false.";
+    return RET_INPUT_PARAM_INVALID;
+  }
   return RET_OK;
 }
 
@@ -181,8 +185,11 @@ int QuantParamParser::ParseTargetDevice(const std::string &target_device_str, qu
   } else if (target_device_str == "NVGPU") {
     (*target_device) = quant::NVGPU;
     return RET_OK;
+  } else if (target_device_str == "DSP") {
+    (*target_device) = quant::DSP;
+    return RET_OK;
   } else {
-    MS_LOG(ERROR) << "INPUT ILLEGAL: target_device must be KIRIN or NVGPU.";
+    MS_LOG(ERROR) << "INPUT ILLEGAL: target_device must be KIRIN, NVGPU or DSP.";
     return RET_INPUT_PARAM_INVALID;
   }
 }

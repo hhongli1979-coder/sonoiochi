@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@ Testing VerticalFlip Python API
 import cv2
 
 import mindspore.dataset as ds
-import mindspore.dataset.vision.c_transforms as c_vision
+import mindspore.dataset.vision as vision
 
 from mindspore import log as logger
 from util import visualize_image, diff_mse
@@ -30,14 +30,16 @@ IMAGE_FILE = "../data/dataset/apple.jpg"
 
 def test_vertical_flip_pipeline(plot=False):
     """
-    Test VerticalFlip of c_transforms
+    Feature: VerticalFlip
+    Description: Test VerticalFlip of Cpp implementation
+    Expectation: Output is the same as expected output
     """
     logger.info("test_vertical_flip_pipeline")
 
     # First dataset
     dataset1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
-    decode_op = c_vision.Decode()
-    vertical_flip_op = c_vision.VerticalFlip()
+    decode_op = vision.Decode()
+    vertical_flip_op = vision.VerticalFlip()
     dataset1 = dataset1.map(operations=decode_op, input_columns=["image"])
     dataset1 = dataset1.map(operations=vertical_flip_op, input_columns=["image"])
 
@@ -63,12 +65,14 @@ def test_vertical_flip_pipeline(plot=False):
 
 def test_vertical_flip_eager():
     """
-    Test VerticalFlip with eager mode
+    Feature: VerticalFlip
+    Description: Test VerticalFlip in eager mode
+    Expectation: Output is the same as expected output
     """
     logger.info("test_vertical_flip_eager")
     img = cv2.imread(IMAGE_FILE)
 
-    img_ms = c_vision.VerticalFlip()(img)
+    img_ms = vision.VerticalFlip()(img)
     img_cv = cv2.flip(img, 0)
     mse = diff_mse(img_ms, img_cv)
     assert mse == 0

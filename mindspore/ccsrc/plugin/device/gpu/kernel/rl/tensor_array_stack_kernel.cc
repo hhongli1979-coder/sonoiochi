@@ -39,7 +39,7 @@ bool TensorArrayStackKernelMod::Init(const CNodePtr &kernel_node) {
   is_dynamic_ = GetAttr<bool>(kernel_node, "is_dynamic_shape");
   auto size = GetAttr<int64_t>(kernel_node, "size");
   for (auto i : shape) {
-    shapes_.push_back(LongToSize(i));
+    shapes_.push_back(LongToSizeClipNeg(i));
   }
   type_ = GetAttr<TypePtr>(kernel_node, "dtype");
   ele_size_ = GetTypeByte(type_);
@@ -48,7 +48,7 @@ bool TensorArrayStackKernelMod::Init(const CNodePtr &kernel_node) {
   }
   if (is_dynamic_) {
     value_size_ = ele_size_ * LongToSize(max_element);
-    is_need_wait_ = true;
+    is_need_retrieve_output_shape_ = true;
   } else {
     if (size <= 0) {
       MS_LOG(EXCEPTION) << "Size should larger than 0 when is_dynamic_shape = false, but get " << size;
@@ -59,7 +59,7 @@ bool TensorArrayStackKernelMod::Init(const CNodePtr &kernel_node) {
   return true;
 }
 
-void TensorArrayStackKernelMod::Wait() {
+void TensorArrayStackKernelMod::SyncData() {
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                              "TensorArrayStack cudaStreamSynchronized failed");
   TensorArrayPtr tensors_ = TensorArrayMgr::GetInstance().GetTensorArray(handle_);
@@ -68,7 +68,7 @@ void TensorArrayStackKernelMod::Wait() {
   auto shape = shapes_;
   shape.insert(shape.begin(), tensor_size);
   MS_LOG(DEBUG) << "After postexecute, the real shape of TensorArrayStack is " << shape;
-  common::AnfAlgo::SetOutputInferTypeAndShape({type_->type_id()}, {shape}, kernel_node_.lock().get());
+  common::AnfAlgo::SetOutputInferTypeAndShape({type_->type_id()}, {Convert2Long(shape)}, kernel_node_.lock().get());
 }
 
 void TensorArrayStackKernelMod::ResetResource() noexcept {

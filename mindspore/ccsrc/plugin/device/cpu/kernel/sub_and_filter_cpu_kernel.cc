@@ -30,7 +30,7 @@ void SubAndFilterCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   node_wpt_ = kernel_node;
   input_x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  is_need_wait_ = true;
+  is_need_retrieve_output_shape_ = true;
 }
 
 bool SubAndFilterCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -43,7 +43,7 @@ bool SubAndFilterCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inp
   } else if (input_x_dtype_ == kNumberTypeInt64) {
     LaunchKernel<int64_t>(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be int32 or int64, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input must be int32 or int64, but got "
                       << TypeIdToType(input_x_dtype_)->ToString();
   }
   return true;
@@ -56,10 +56,7 @@ void SubAndFilterCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   MS_EXCEPTION_IF_NULL(node);
   auto indices_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
 
-  batch_size_ = 1;
-  for (size_t i = 0; i < indices_shape.size(); ++i) {
-    batch_size_ *= indices_shape[i];
-  }
+  batch_size_ = SizeOf(indices_shape);
   MS_LOG(INFO) << "SubAndFilter batch_size:" << batch_size_;
 
   T *input_x = reinterpret_cast<T *>(inputs[0]->addr);
@@ -68,7 +65,7 @@ void SubAndFilterCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   T *filter_res = reinterpret_cast<T *>(outputs[0]->addr);
   T *filter_idx = reinterpret_cast<T *>(outputs[1]->addr);
 
-  size_t count = 0;
+  int64_t count = 0;
   for (size_t i = 0; i < batch_size_; ++i) {
     T temp = input_x[i] - offset;
     if (temp < 0 || temp >= max_num) continue;
@@ -77,7 +74,7 @@ void SubAndFilterCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
     count++;
   }
   MS_LOG(INFO) << "SubAndFilter output count is " << count;
-  std::vector<size_t> out_shape;
+  ShapeVector out_shape;
   (void)out_shape.emplace_back(count);
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
   std::vector<TypeId> dtypes(output_num);

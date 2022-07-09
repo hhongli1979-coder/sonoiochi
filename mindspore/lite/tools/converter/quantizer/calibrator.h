@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CALIBRATOR_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CALIBRATOR_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CALIBRATOR_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_CALIBRATOR_H_
 #include <string>
 #include <map>
 #include <unordered_map>
@@ -42,8 +42,6 @@ class Calibrator {
         data_pre_process_param_(data_pre_process_param) {}
 
   ~Calibrator() = default;
-
-  int GenerateInputData(const std::string &input_name, size_t image_index, mindspore::tensor::MSTensor *tensor) const;
 
   int GenerateInputData(const std::string &input_name, size_t image_index, mindspore::MSTensor *tensor) const;
 

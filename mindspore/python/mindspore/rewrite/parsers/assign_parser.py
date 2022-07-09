@@ -20,6 +20,7 @@ import astunparse
 from mindspore import log as logger
 from mindspore._extends.parse.namespace import CellNamespace
 from mindspore.nn import Cell
+from mindspore.ops import operations as P
 from mindspore.ops import Primitive
 from ..symbol_tree import SymbolTree
 from ..node import Node, TreeNode
@@ -28,6 +29,8 @@ from ..parser_register import reg_parser
 from ..api.scoped_value import ScopedValue, ValueType
 from ..symbol_tree_builder import SymbolTreeBuilder
 from ..ast_helpers import AstReplacer, AstModifier
+from ..common.event import Event
+from ..namespace import is_subtree
 
 
 class AssignParser(Parser):
@@ -94,6 +97,10 @@ class AssignParser(Parser):
             return AssignParser._create_scopedvalue_from_tuple_ast(node)
         if isinstance(node, ast.Constant):
             return ScopedValue.create_variable_value(node.value)
+        if isinstance(node, ast.Num):
+            return ScopedValue.create_variable_value(node.n)
+        if isinstance(node, (ast.Str, ast.Bytes)):
+            return ScopedValue.create_variable_value(node.s)
         raise RuntimeError("Unsupported ast type to argument:", node)
 
     @staticmethod
@@ -184,10 +191,6 @@ class AssignParser(Parser):
             results[keyword.arg] = AssignParser._create_scopedvalue(keyword.value)
         return results
 
-    def _is_subtree_cell(self, cell: Cell) -> bool:
-        assert isinstance(cell, Cell)
-        return not type(cell).__name__ in self._cell_namespce
-
     @staticmethod
     def _find_op_and_type(func_scope, func_name, stree: SymbolTree):
         """
@@ -203,7 +206,8 @@ class AssignParser(Parser):
         """
 
         if func_scope != "self":
-            raise NotImplementedError("Not support parse operator which is instantiated at runtime now")  # todo
+            logger.warning("Not support parse operator which is instantiated at runtime now: %s; name: %s", func_scope,
+                           func_name)
         var_dict = stree.get_origin_network().__dict__
         for key, value in var_dict["_cells"].items():
             if key == func_name:
@@ -227,7 +231,8 @@ class AssignParser(Parser):
             targets.append(all_targets)
         return targets
 
-    def _update_field_in_init(self, func_scope, func_name, stree: SymbolTree, sub_tree: SymbolTree):
+    @staticmethod
+    def _update_field_in_init(func_scope, func_name, stree: SymbolTree, sub_tree: SymbolTree) -> bool:
         """
         When node is an invoking to sub-network, update value of ast.Assign of corresponding field in `__init__` method.
 
@@ -254,8 +259,10 @@ class AssignParser(Parser):
             NotImplementedError: If targets of ast.Assign of corresponding field in `__init__` method.
         """
 
+        changed = False
         if func_scope != "self":
-            raise NotImplementedError("Not support parse operator which is instantiated at runtime now")
+            logger.warning("Not support parse operator which is instantiated at runtime now: %s; name: %s", func_scope,
+                           func_name)
         init_func_ast = stree.get_init_func_ast()
         class_name = sub_tree.get_opt_cls_name()
         for body in init_func_ast.body:
@@ -264,16 +271,32 @@ class AssignParser(Parser):
             if len(body.targets) > 1:
                 raise NotImplementedError("Not support multi-targets in assign now!")
             target = body.targets[0]
-            if not isinstance(target, ast.Attribute) or not(target.value, ast.Name) or target.value.id != "self":
+            if not isinstance(target, ast.Attribute) or not (target.value, ast.Name) or target.value.id != "self":
                 continue
             if target.attr != func_name:
                 continue
+            changed = True
             global_vars_key = func_name + "_args"
             stree.add_global_vars(global_vars_key, sub_tree.get_global_vars())
             args_call = AstModifier.create_call(ScopedValue.create_naming_value("get", "global_vars"),
                                                 [ScopedValue.create_variable_value(global_vars_key)])
             body.value = ast.Call(func=ast.Name(class_name, ast.Store()), args=[args_call], keywords=[])
             break
+        return changed
+
+    @staticmethod
+    def _convert_ast_binop_to_node(ast_node: ast.BinOp, father_ast_node: ast.Assign) -> Node:
+        """convert ast.BinOp to Node"""
+
+        # only support ast.Add now
+        op = P.Add()
+        func_ast = ast.Attribute(value=ast.Name(id='F', ctx=ast.Load()), attr='add', ctx=ast.Load())
+        func = ScopedValue.create_naming_value('add', 'F')
+
+        father_ast_node.value = ast.Call(func=func_ast, args=[ast_node.left, ast_node.right], keywords=[])
+        targets = AssignParser._get_targets(AssignParser._create_scopedvalue(father_ast_node.targets[0]))
+        call_args = [AssignParser._create_scopedvalue(arg) for arg in father_ast_node.value.args]
+        return Node.create_call_buildin_op(op, father_ast_node, targets, func, call_args, {})
 
     def _convert_ast_call_to_node(self, ast_node: ast.Call, father_ast_node: ast.Assign, stree: SymbolTree) -> Node:
         """
@@ -301,30 +324,66 @@ class AssignParser(Parser):
 
         _, op = AssignParser._find_op_and_type(func_scope, func_name, stree)
         if op is None:
-            raise RuntimeError("Operator instance undefined: '", ast.unparse(ast_node.func), "' of '",
-                               ast.unparse(ast_node), "'")
+            raise RuntimeError("Operator instance undefined: '", astunparse.unparse(ast_node.func), "' of '",
+                               astunparse.unparse(ast_node), "'")
         if isinstance(op, Primitive):
             return Node.create_call_buildin_op(op, father_ast_node, targets, func, call_args, call_kwargs, func_name)
         if isinstance(op, Cell):
-            is_sub_tree = self._is_subtree_cell(op)
+            is_sub_tree = is_subtree(type(op).__name__)
             if is_sub_tree:
                 stb = SymbolTreeBuilder(op)
                 new_stree = stb.build()
-                self._update_field_in_init(func_scope, func_name, stree, new_stree)
+                changed = AssignParser._update_field_in_init(func_scope, func_name, stree, new_stree)
+                if changed:
+                    # class SubSubNet:
+                    #     def __init__(self, global_vars):
+                    #         self._handler = global_vars.get("handler")
+                    #
+                    # class SubNet:
+                    #     def __init__(self, global_vars):
+                    #         self._handler = global_vars.get("handler")
+                    #         self._subsubnet = None
+                    #         if xxx:
+                    #             self._subsubnet = SubSubNet(xxx)
+                    #
+                    # Assuming there are two instance of SubNet A and B. "if xxx" in A is True, and in B is False.
+                    # So self._subsubnet in A is an instance of SubSubNet, and in B is None.
+                    # So After rewrite, A's code:
+                    # class SubNetA:
+                    #     def __init__(self, global_vars):
+                    #         self._handler = global_vars.get("handler")
+                    #         self._subsubnet = SubSubNet(global_vars.get("subsubnet_args"))
+                    # while B's code:
+                    # class SubNetB:
+                    #     def __init__(self, global_vars):
+                    #         self._handler = global_vars.get("handler")
+                    #         self._subsubnet = getattr(self._handler, "_subsubnet")
+                    # So SubNet should use SubNetA as its code when _update_field_in_init return True.
+                    # So SubNet should use SubNetB as its code when _update_field_in_init return False or undefined
+                    # error will occur to "global_vars.get("subsubnet_args")".
+                    stree.on_change(Event.CodeChangeEvent)
+                # Sub-network in main-network is expressed as:
+                # self._subnet = SubNet(global_vars.get("subnet_args"))
+                # when subnet is changed, its class will change, take SubNet1 as new class-name, so code main-network
+                # also need to change:
+                # self._subnet = SubNet1(global_vars.get("subnet_args"))
+                # so a change in sub-network should also be identified as a change in main-network.
+                # so main-network should observe sub-network
                 replacer = AstReplacer(new_stree.get_class_ast())
                 replacer.replace_all(new_stree.get_ori_cls_name(), new_stree.get_opt_cls_name())
-                return TreeNode(new_stree, father_ast_node, targets, func, call_args, call_kwargs, func_name,
-                                new_stree.get_origin_network())
+                return TreeNode.create_tree_node(new_stree, father_ast_node, targets, func, call_args, call_kwargs,
+                                                 func_name, new_stree.get_origin_network())
             return Node.create_call_buildin_op(op, father_ast_node, targets, func, call_args, call_kwargs, func_name)
         raise RuntimeError("Only support Cell operator or Primitive operator, got ", type(op).__name__)
 
     def process(self, stree: SymbolTree, node: ast.Assign):
         """
         Parse ast.Assign and create a node in symbol tree.
-        Will create node when value of ast.Assign is in [ast.Call, ast.Name, ast.Constant, ast.Attribute].
-        Will create python node when value of ast.Assign is in
-        [ast.BinOp, ast.BoolOp, ast.Subscript, ast.List, ast.Tuple, ast.Dict].
-        Other value types are not supported.
+
+        - Create node when value of ast.Assign is in [ast.Call, ast.Name, ast.Constant, ast.Attribute].
+        - Create python node when value of ast.Assign is in [ast.BinOp, ast.BoolOp, ast.Subscript, ast.List, ast.Tuple,
+          ast.Dict].
+        - Other value types are not supported.
 
         Args:
             stree ([SymbolTree]): Symbol Tree under parsing.
@@ -342,9 +401,17 @@ class AssignParser(Parser):
         if isinstance(value, ast.Call):
             node_ = self._convert_ast_call_to_node(value, node, stree)
             stree.append_origin_field(node_)
-        elif isinstance(value, (ast.BinOp, ast.BoolOp, ast.Subscript)):
-            logger.warning(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
-                           f"ignored as a python node now")
+        elif isinstance(value, ast.BinOp):
+            if isinstance(value.op, ast.Add):
+                node_ = AssignParser._convert_ast_binop_to_node(value, node)
+                stree.append_origin_field(node_)
+            else:
+                logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
+                            f"ignored as a python node now")
+                stree.try_append_python_node(node, node)
+        elif isinstance(value, (ast.BoolOp, ast.Subscript)):
+            logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
+                        f"ignored as a python node now")
             stree.try_append_python_node(node, node)
         elif isinstance(value, (ast.Name, ast.Constant, ast.Attribute, ast.Num, ast.NameConstant, ast.Bytes, ast.Str)):
             if isinstance(value, ast.Name):
@@ -357,7 +424,14 @@ class AssignParser(Parser):
             call_args = [AssignParser._create_scopedvalue(value)]
             node_ = Node.create_call_pass_through_method(node, targets, call_args, {}, node_name)
             stree.append_origin_field(node_)
-        elif isinstance(value, (ast.List, ast.Tuple, ast.Dict)):
+        elif isinstance(value, ast.Tuple):
+            targets = AssignParser._get_targets(AssignParser._create_scopedvalue(node.targets[0]))
+            args = []
+            for elt in value.elts:
+                args.append(AssignParser._create_scopedvalue(elt))
+            node_ = Node.create_call_method(node, targets, ScopedValue.create_naming_value("tuple"), args, {}, "tuple")
+            stree.append_origin_field(node_)
+        elif isinstance(value, (ast.List, ast.Dict)):
             # add these as callmethod node if necessary
             stree.try_append_python_node(node, node)
         else:

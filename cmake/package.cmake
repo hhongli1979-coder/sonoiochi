@@ -100,17 +100,6 @@ if(USE_GLOG)
       DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_glog.so.0 COMPONENT mindspore)
 endif()
 
-install(FILES ${libevent_LIBPATH}/libevent-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_core-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_core-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_extra-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_extra-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_openssl-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_openssl-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_pthreads-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_pthreads-2.1.so.7 COMPONENT mindspore)
-
 if(ENABLE_MINDDATA)
     install(
         TARGETS _c_dataengine _c_mindrecord
@@ -208,11 +197,6 @@ if(ENABLE_GPU)
         endif()
     endif()
     install(
-        TARGETS gpu_queue
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-    install(
             TARGETS cuda_ops
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
@@ -278,14 +262,6 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     file(GLOB SQLITE_LIB_LIST ${sqlite_LIBPATH}/*.dll)
     install(
         FILES ${CXX_LIB_LIST} ${JPEG_LIB_LIST} ${SQLITE_LIB_LIST} ${VC_LIB_LIST}
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-endif()
-
-if(ENABLE_CLOUD_AND_LITE)
-    install(
-        TARGETS mindspore-lite mslite_converter_plugin
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )

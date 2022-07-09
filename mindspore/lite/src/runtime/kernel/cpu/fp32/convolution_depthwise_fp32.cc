@@ -16,9 +16,7 @@
 
 #include "src/runtime/kernel/cpu/fp32/convolution_depthwise_fp32.h"
 #include "include/errorcode.h"
-#ifdef SERVER_INFERENCE
-#include "src/pack_weight_manager.h"
-#endif
+#include "src/runtime/pack_weight_manager.h"
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
@@ -127,10 +125,12 @@ int ConvolutionDepthwiseCPUKernel::MallocWeightBiasData() {
     }
   }
   CHECK_LESS_RETURN(MAX_MALLOC_SIZE, channel * sizeof(float));
-  bias_data_ = malloc(channel * sizeof(float));
   if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc buffer failed.";
-    return RET_ERROR;
+    bias_data_ = malloc(channel * sizeof(float));
+    if (bias_data_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc buffer failed.";
+      return RET_ERROR;
+    }
   }
   memset(bias_data_, 0, channel * sizeof(float));
   return RET_OK;

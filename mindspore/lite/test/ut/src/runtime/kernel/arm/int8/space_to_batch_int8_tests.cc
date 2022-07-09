@@ -16,7 +16,7 @@
 #include <iostream>
 #include "common/common_test.h"
 #include "nnacl/fp32/space_to_batch_fp32.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 
 namespace mindspore {
 class SpaceToBatchTestInt8 : public mindspore::CommonTest {
@@ -35,7 +35,7 @@ TEST_F(SpaceToBatchTestInt8, test1) {
   std::vector<lite::Tensor *> outputs = {&out_tensor};
 
   SpaceToBatchParameter parameter = {{}, {2, 2}, {1, 1, 1, 1}, false, 2};
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_SpaceToBatchND};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, NHWC, schema::PrimitiveType_SpaceToBatchND};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);

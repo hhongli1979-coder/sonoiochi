@@ -26,12 +26,7 @@
 #include "kernel/akg/akg_kernel_json_generator.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
-#if ENABLE_D
-#include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_build.h"
-#elif ENABLE_GPU
-#include "plugin/device/gpu/kernel/akg/akg_gpu_kernel_build.h"
-#endif
-#include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
+#include "kernel/akg/akg_kernel_build_manager.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -40,7 +35,9 @@ void GetTopoValidNodes(const FuncGraphPtr &func_graph, CNodePtrList *topo_valid_
   MS_EXCEPTION_IF_NULL(topo_valid_nodes);
   auto nodes = TopoSort(func_graph->get_return());
   for (auto &node : nodes) {
-    if (node == nullptr || !node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) continue;
+    if (node == nullptr || !node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
+      continue;
+    }
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     topo_valid_nodes->push_back(cnode);
@@ -51,7 +48,7 @@ bool IsAkgOp(const AnfNodePtr &node) {
   if (node == nullptr || !node->isa<CNode>()) {
     return false;
   }
-  static std::unordered_set<std::string> ops{"UnPadAkg", "PadAkg"};
+  static std::unordered_set<std::string> ops{"UnPadAkg", "PadAkg", "ElemAny"};
   auto name = AnfUtils::GetCNodeName(node);
   return ops.find(name) != ops.end();
 }
@@ -126,11 +123,11 @@ void SafeSplitSchemer::GroupReturnNode() {
   MS_EXCEPTION_IF_NULL(ret_node);
   auto output = func_graph_->output();
   MS_EXCEPTION_IF_NULL(output);
-  // set the make_tuple node to a new group.
   if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
+    // set the make_tuple node to a new group.
     auto group_id = split_plan_.size();
-    (void)split_plan_.emplace_back(AnfNodePtrList{output, ret_node});
     need_inline_.push_back(1);
+    (void)split_plan_.emplace_back(AnfNodePtrList{output, ret_node});
     node_group_[output] = group_id;
     node_group_[ret_node] = group_id;
   } else {
@@ -144,47 +141,42 @@ void GraphKernelBuild::Init() {
   // Init KernelMeta.
   if (bin_map_ == nullptr) {
     bin_map_ = kernel::KernelMeta::GetInstance();
-    MS_EXCEPTION_IF_NULL(bin_map_);
     if (!bin_map_->initialized()) {
       bin_map_->Initialize();
     }
   }
 
   // Init AkgKernelBuilder.
-#if ENABLE_D
-  if (Callback::Instance()->GetTargetFromContext() == kCPUDevice) {
-    kernel_builder_ = std::make_shared<kernel::AkgCpuKernelBuilder>();
+  if (Callback::Instance()->GetTargetFromContext() == kGPUDevice) {
+    kernel_builder_ = kernel::AkgKernelBuildManager::Instance().GetAkgKernelBuilder(kGPUDevice);
+  } else if (Callback::Instance()->GetTargetFromContext() == kAscendDevice) {
+    kernel_builder_ = kernel::AkgKernelBuildManager::Instance().GetAkgKernelBuilder(kAscendDevice);
   } else {
-    kernel_builder_ = std::make_shared<kernel::AkgAscendKernelBuilder>();
+    kernel_builder_ = kernel::AkgKernelBuildManager::Instance().GetAkgKernelBuilder(kCPUDevice);
   }
-#elif ENABLE_GPU
-  if (Callback::Instance()->GetTargetFromContext() == kCPUDevice) {
-    kernel_builder_ = std::make_shared<kernel::AkgCpuKernelBuilder>();
-  } else {
-    kernel_builder_ = std::make_shared<kernel::AkgGpuKernelBuilder>();
-  }
-#elif ENABLE_CPU
-  kernel_builder_ = std::make_shared<kernel::AkgCpuKernelBuilder>();
-#endif
 }
 
-bool GraphKernelBuild::Process(const FuncGraphPtr &func_graph) {
+bool GraphKernelBuild::Process(const FuncGraphPtr &func_graph, int iter) {
   bool changed = false;
   std::vector<kernel::JsonNodePair> nodes;
   CollectNodes(func_graph, &nodes);
   // No nodes need to be compiled.
   if (nodes.empty()) {
+    MS_LOG(DEBUG) << "There are no Akg kernel to be compiled.";
     return changed;
   }
   // Update cache before compiling. Some nodes may already have compiled cache(e.g. compiled from previous network
   // running), these nodes do not need to be compiled again.
   auto need_compile_nodes = CollectNotCachedNodes(nodes);
+  MS_LOG(INFO) << "Iter " << iter << ": Total Akg kernel number is " << nodes.size() << ", "
+               << need_compile_nodes.size() << " of them need to be compiled, and "
+               << (nodes.size() - need_compile_nodes.size()) << " of them use the compilation cache.";
   // Parallel compile.
   ParallelBuild(need_compile_nodes);
   // Update cache after compiling. Nodes that still not have compile cache means they compiled failed.
   auto remaining_nodes = CollectNotCachedNodes(need_compile_nodes);
   // Split nodes that compile failed.
-  changed = SplitNodes(func_graph, remaining_nodes);
+  changed = SplitNodes(remaining_nodes);
 
   return changed;
 }
@@ -202,7 +194,7 @@ kernel::JsonNodePair GraphKernelBuild::CollectNode(const AnfNodePtr &node) const
   AnfNodePtrList output_list;
   kernel::GetValidKernelNodes(sub_func_graph, &node_list, &input_list, &output_list);
   DumpOption option;
-  option.get_compute_capability = true;
+  option.get_target_info = true;
   AkgKernelJsonGenerator akg_kernel_json_generator(option);
   if (!akg_kernel_json_generator.CollectFusedJson(node_list, input_list, output_list)) {
     MS_EXCEPTION(UnknownError) << "Collect op info file failed. op[" << node->fullname_with_scope() << "].";
@@ -210,7 +202,7 @@ kernel::JsonNodePair GraphKernelBuild::CollectNode(const AnfNodePtr &node) const
   return std::make_pair(akg_kernel_json_generator, node);
 }
 
-void GraphKernelBuild::CollectNodes(const FuncGraphPtr &func_graph, std::vector<kernel::JsonNodePair> *nodes) {
+void GraphKernelBuild::CollectNodes(const FuncGraphPtr &func_graph, std::vector<kernel::JsonNodePair> *nodes) const {
   if (func_graph == nullptr) {
     return;
   }
@@ -235,13 +227,19 @@ std::vector<kernel::JsonNodePair> GraphKernelBuild::CollectNotCachedNodes(
   MS_EXCEPTION_IF_NULL(kernel_builder_);
   std::vector<kernel::JsonNodePair> res;
   for (const auto &[json_generator, node] : nodes) {
-    if (node == nullptr) continue;
+    if (node == nullptr) {
+      continue;
+    }
     // Skip node that already set kernel mod(created from compile cache).
-    if (AnfAlgo::GetKernelMod(node) != nullptr) continue;
+    if (AnfAlgo::GetKernelMod(node) != nullptr) {
+      continue;
+    }
     const auto &kernel_name = json_generator.kernel_name();
     // Skip node that already has cache.
     if (kernel_pack_.find(kernel_name) != kernel_pack_.end()) {
       kernel_builder_->AkgSetKernelMod(kernel_pack_[kernel_name], json_generator, node);
+      MS_LOG(DEBUG) << "Set cached kernel for node [" << node->fullname_with_scope() << "] with kernel name ["
+                    << kernel_name << "]";
       continue;
     }
     std::string json_path = bin_map_->kernel_meta_path() + kernel_name + kernel::kJsonSuffix;
@@ -259,6 +257,8 @@ std::vector<kernel::JsonNodePair> GraphKernelBuild::CollectNotCachedNodes(
     if (cached_kernel_pack != nullptr) {
       kernel_pack_[kernel_name] = cached_kernel_pack;
       kernel_builder_->AkgSetKernelMod(cached_kernel_pack, json_generator, node);
+      MS_LOG(DEBUG) << "Set cached kernel for node [" << node->fullname_with_scope() << "] with kernel name ["
+                    << kernel_name << "]";
       continue;
     }
     // Node cache not found.
@@ -284,7 +284,7 @@ void GraphKernelBuild::ParallelBuild(const std::vector<kernel::JsonNodePair> &no
   }
 }
 
-bool GraphKernelBuild::SplitNodes(const FuncGraphPtr &func_graph, const std::vector<kernel::JsonNodePair> &nodes) {
+bool GraphKernelBuild::SplitNodes(const std::vector<kernel::JsonNodePair> &nodes) {
   bool result = false;
   std::unordered_set<std::string> kernel_names;
   for (const auto &[json_generator, node] : nodes) {
@@ -320,8 +320,10 @@ bool GraphKernelBuild::Run(const FuncGraphPtr &func_graph) {
 
   bool changed = false;
   bool need_traverse = true;
+  int iter = 1;
   while (need_traverse) {
-    need_traverse = Process(func_graph);
+    need_traverse = Process(func_graph, iter);
+    iter++;
     changed = need_traverse || changed;
     if (need_traverse) {
       mng->RemoveRoots();

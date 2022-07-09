@@ -87,13 +87,13 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     auto type_name = TypeIdLabel(type_id);
     auto node_name = common::AnfAlgo::GetCNodeName(kernel_node);
     if ((node_name == kReduceAnyOpName || node_name == kReduceAllOpName) && type_id != kNumberTypeBool) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input data type should be bool, but got " << type_name;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input data type must be bool, but got " << type_name;
     }
     data_type_ = GetCudnnDataType(type_name);
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     constexpr size_t kDynamicAxisInputNum = 2;
     if (input_num != 1 && input_num != kDynamicAxisInputNum) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1 or " << kDynamicAxisInputNum
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1 or " << kDynamicAxisInputNum
                         << ", but got " << input_num;
     }
     if (input_num == kDynamicAxisInputNum) {
@@ -101,7 +101,7 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
     auto inputA_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
     if (is_dynamic_axis_ && AnfAlgo::IsDynamicShapeSkipExecute(kernel_node)) {
@@ -115,7 +115,7 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     std::vector<int64_t> attr_axis;
     if (is_dynamic_axis_) {
       get_dynamic_axis_value_ =
-        GetDynamicAttrIntValue(kernel_node, kAxisIndex_, &attr_axis, kernel::GetReinitArgs(kernel_node));
+        GetDynamicAttrIntValue(kernel_node, kAxisIndex_, &attr_axis, kernel::GetKernelDepends(kernel_node));
       if (!get_dynamic_axis_value_) {
         InitSizeLists();
         return true;
@@ -244,22 +244,22 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                                 "cudnnSetReduceTensorDescriptor failed");
     return;
   }
-  void InferInAndOutDesc(const std::vector<size_t> &input_shape, const std::vector<size_t> &output_shape) {
-    std::vector<size_t> inputA;
-    std::vector<size_t> outputC_shape = output_shape;
+  void InferInAndOutDesc(const ShapeVector &input_shape, const ShapeVector &output_shape) {
+    ShapeVector inputA;
+    ShapeVector outputC_shape = output_shape;
     const int split_dim = 4;
     CheckTensorSize({input_shape, output_shape});
     if (input_shape.size() <= split_dim) {
       ShapeNdTo4d(input_shape, &inputA);
       CHECK_CUDNN_RET_WITH_EXCEPT(
         kernel_node_,
-        cudnnSetTensor4dDescriptor(inputA_descriptor_, CUDNN_TENSOR_NCHW, data_type_, SizeToInt(inputA[0]),
-                                   SizeToInt(inputA[1]), SizeToInt(inputA[2]), SizeToInt(inputA[3])),
+        cudnnSetTensor4dDescriptor(inputA_descriptor_, CUDNN_TENSOR_NCHW, data_type_, LongToInt(inputA[0]),
+                                   LongToInt(inputA[1]), LongToInt(inputA[2]), LongToInt(inputA[3])),
         "cudnnSetTensor4dDescriptor failed");
     } else {
       CudnnSetTensorNdDescriptor(input_shape, inputA_descriptor_, data_type_, kernel_node_);
       for (auto dim : input_shape) {
-        inputA.emplace_back(SizeToInt(dim));
+        inputA.emplace_back(dim);
       }
     }
 
@@ -283,7 +283,7 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       return;
     }
 
-    std::vector<size_t> outputC;
+    ShapeVector outputC;
     if (!keep_dims_) {
       for (auto i : axis_) {
         (void)(outputC_shape.insert(outputC_shape.begin() + i, 1));
@@ -300,7 +300,7 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     } else {
       CudnnSetTensorNdDescriptor(outputC_shape, outputC_descriptor_, data_type_, kernel_node_);
       for (auto dim : outputC_shape) {
-        outputC.emplace_back(SizeToInt(dim));
+        outputC.emplace_back(dim);
       }
     }
 

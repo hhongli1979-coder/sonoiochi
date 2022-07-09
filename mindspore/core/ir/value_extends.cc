@@ -31,12 +31,6 @@ abstract::AbstractBasePtr StringImm::ToAbstract() {
   return std::make_shared<abstract::AbstractScalar>(shared_from_base<Value>(), std::make_shared<String>());
 }
 
-abstract::AbstractBasePtr RefKey::ToAbstract() {
-  auto refkey = std::make_shared<abstract::AbstractRefKey>();
-  refkey->set_value(shared_from_base<Value>());
-  return refkey;
-}
-
 abstract::AbstractBasePtr AnyValue::ToAbstract() { return std::make_shared<abstract::AbstractScalar>(); }
 
 abstract::AbstractBasePtr ValueTuple::ToAbstract() {

@@ -20,12 +20,13 @@
 #include "nnacl/fp32/exp_fp32.h"
 #include "nnacl/fp32_grad/activation_grad.h"
 #include "nnacl/errorcode.h"
+#include "nnacl/intrinsics/ms_simd_instructions.h"
 
 int ReluGrad(const float *src0, const float *src1, size_t length, float *dst) {
-  int i = 0;
+  size_t i = 0;
 #ifdef ENABLE_ARM
   float32x4_t zero_4 = vdupq_n_f32(0.0f);
-  for (; i < (int)length - C4NUM; i += C4NUM) {
+  for (; i < length - C4NUM; i += C4NUM) {
     float32x4_t src1_4 = vld1q_f32(src1 + i);
     float32x4_t src0_4 = vld1q_f32(src0 + i);
     uint32x4_t mask_4 = vcleq_f32(src1_4, zero_4);
@@ -40,16 +41,16 @@ int ReluGrad(const float *src0, const float *src1, size_t length, float *dst) {
 }
 
 int Relu6Grad(const float *src0, const float *src1, size_t length, float *dst) {
-  int i = 0;
+  size_t i = 0;
 #ifdef ENABLE_ARM
   float32x4_t zero_4 = vdupq_n_f32(0.0f);
   float32x4_t six_4 = vdupq_n_f32(6.0f);
-  for (; i < (int)length - C4NUM; i += C4NUM) {
+  for (; i < length - C4NUM; i += C4NUM) {
     float32x4_t src1_4 = vld1q_f32(src1 + i);
     float32x4_t src0_4 = vld1q_f32(src0 + i);
-    float32x4_t max_4 = vmaxq_f32(src1_4, zero_4);
-    float32x4_t min_max_4 = vminq_f32(max_4, six_4);
-    uint32x4_t mask_4 = vceqq_f32(min_max_4, src1_4);
+    uint32x4_t gt_4 = vcgtq_f32(src1_4, zero_4);
+    uint32x4_t le_4 = vcleq_f32(src1_4, six_4);
+    uint32x4_t mask_4 = vandq_u32(gt_4, le_4);
     float32x4_t dst_4 = vbslq_f32(mask_4, src0_4, zero_4);
     vst1q_f32(dst + i, dst_4);
   }
@@ -132,6 +133,33 @@ int SoftplusGrad(const float *src0, const float *src1, int length, float *dst) {
   for (; i < length; ++i) {
     simd_exp32(-src1[i], dst + i);
     dst[i] = src0[i] / (1.0f + dst[i]);
+  }
+  return NNACL_OK;
+}
+
+int HShrinkGrad(const float *src0, const float *src1, int length, float *dst, float lambd) {
+  int i = 0;
+  const float neg_lambd = -1 * lambd;
+#if defined(ENABLE_AVX)
+  for (; i <= length - C8NUM; i += C8NUM) {
+    MS_FLOAT256_F32 src_tmp = MS_LD256_F32(src1 + i);
+    MS_MASK256_TYPE mask = MS_AND256_MASK(MS_CMPLE256_F32(src_tmp, MS_MOV256_F32(lambd)),
+                                          MS_CMPLE256_F32(MS_MOV256_F32(neg_lambd), src_tmp));
+    MS_ST256_F32(dst + i, MS_BLEND256_F32(MS_LD256_F32(src0 + i), MS_MOV256_F32(0.0f), mask));
+  }
+#endif
+
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+  for (; i <= length - C4NUM; i += C4NUM) {
+    MS_FLOAT128_F32 src_tmp = MS_LD128_F32(src1 + i);
+    MS_MASK128_TYPE mask = MS_AND128_MASK(MS_CMPLE128_F32(src_tmp, MS_MOV128_F32(lambd)),
+                                          MS_CMPLE128_F32(MS_MOV128_F32(neg_lambd), src_tmp));
+    MS_ST128_F32(dst + i, MS_BLEND128_F32(MS_LD128_F32(src0 + i), MS_MOV128_F32(0.0f), mask));
+  }
+#endif
+
+  for (; i < length; ++i) {
+    dst[i] = src1[i] >= neg_lambd && src1[i] <= lambd ? 0 : src0[i];
   }
   return NNACL_OK;
 }

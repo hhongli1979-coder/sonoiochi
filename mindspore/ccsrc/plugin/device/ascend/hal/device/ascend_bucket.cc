@@ -35,8 +35,8 @@ DeviceAddressPtr AscendBucket::CreateDeviceAddress(size_t size, TypeId type_id, 
 
 size_t AscendBucket::GetAlignSize(size_t size) const { return MemoryManager::GetCommonAlignSize(size); }
 
-void AscendBucket::AllocateContinousMemory(const std::vector<DeviceAddressPtr> &to_allocate_address, size_t total_size,
-                                           const std::vector<size_t> &size_list) const {
+void AscendBucket::AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &to_allocate_address, size_t total_size,
+                                            const std::vector<size_t> &size_list) const {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
   MS_EXCEPTION_IF_NULL(runtime_instance);
   if (!runtime_instance->MallocContinuousMemFromMemPool(to_allocate_address, total_size, size_list)) {
@@ -111,9 +111,9 @@ void AscendBucket::LaunchAllReduce() {
   }
   MS_EXCEPTION_IF_NULL(ar_input_address_list_[0]);
   MS_EXCEPTION_IF_NULL(ar_output_address_list_[0]);
-  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllReduce(ar_input_address_list_[0]->GetMutablePtr(),
-                                                                    ar_output_address_list_[0]->GetMutablePtr(),
-                                                                    hccl_count, iter->second, op_type, stream_);
+  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllReduce(
+    ar_input_address_list_[0]->GetMutablePtr(), ar_output_address_list_[0]->GetMutablePtr(), hccl_count, iter->second,
+    op_type, stream_, kHcclWorldGroup);
   if (hccl_result != HCCL_SUCCESS) {
     MS_LOG(EXCEPTION) << "HCCL AllReduce failed, ret:" << hccl_result;
   }

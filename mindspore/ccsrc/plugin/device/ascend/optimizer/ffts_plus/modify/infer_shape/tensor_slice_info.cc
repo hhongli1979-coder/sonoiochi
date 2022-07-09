@@ -21,9 +21,9 @@
 
 namespace mindspore {
 namespace opt {
-TensorSliceInfo::TensorSliceInfo(size_t tensor_idx, const std::vector<size_t> shape) {
+TensorSliceInfo::TensorSliceInfo(size_t tensor_idx, const std::vector<int64_t> shape) {
   idx_ = tensor_idx;
-  cut_list_ = std::vector<size_t>(shape.size(), 1);
+  cut_list_ = std::vector<int64_t>(shape.size(), 1);
   shapes_.push_back(shape);
   shape_range_start_.emplace_back(shape.size(), 0);
 }
@@ -62,7 +62,7 @@ void TensorSliceInfo::CutShapeAndRangeStart(size_t cut_value, size_t axis, const
     MS_LOG(EXCEPTION) << "The size of shape range vec should be same with cut value, but got shape range vec size: "
                       << range_vec.size() << ", cut value: " << cut_value;
   }
-  std::vector<std::vector<size_t>> new_shapes;
+  std::vector<std::vector<int64_t>> new_shapes;
   for (auto &shape : shapes_) {
     for (size_t i = 0; i < cut_value; ++i) {
       shape[axis] = range_vec[i].second - range_vec[i].first;
@@ -71,7 +71,7 @@ void TensorSliceInfo::CutShapeAndRangeStart(size_t cut_value, size_t axis, const
   }
   shapes_ = new_shapes;
 
-  std::vector<std::vector<size_t>> new_shape_range_start;
+  std::vector<std::vector<int64_t>> new_shape_range_start;
   for (auto &range_start : shape_range_start_) {
     for (size_t i = 0; i < cut_value; ++i) {
       range_start[axis] = range_vec[i].first;
@@ -83,7 +83,7 @@ void TensorSliceInfo::CutShapeAndRangeStart(size_t cut_value, size_t axis, const
 
 void TensorSliceInfo::CopyShapeAndRangeStart(size_t cut_value) {
   // tensor not sliced, just copy slice_num of shape and shape_range_start
-  std::vector<std::vector<size_t>> new_shapes;
+  std::vector<std::vector<int64_t>> new_shapes;
   for (auto &shape : shapes_) {
     for (size_t i = 0; i < cut_value; ++i) {
       new_shapes.push_back(shape);
@@ -91,7 +91,7 @@ void TensorSliceInfo::CopyShapeAndRangeStart(size_t cut_value) {
   }
   shapes_ = new_shapes;
 
-  std::vector<std::vector<size_t>> new_shape_range_start;
+  std::vector<std::vector<int64_t>> new_shape_range_start;
   for (auto &range_start : shape_range_start_) {
     for (size_t i = 0; i < cut_value; ++i) {
       new_shape_range_start.push_back(range_start);
@@ -122,11 +122,11 @@ bool TensorSliceInfo::CutShapeAndRangeWithOneNode(size_t cut_value, size_t axis)
   return true;
 }
 
-size_t TensorSliceInfo::GetCutNum() {
-  return std::accumulate(cut_list_.begin(), cut_list_.end(), static_cast<size_t>(1), std::multiplies<size_t>());
+int64_t TensorSliceInfo::GetCutNum() {
+  return std::accumulate(cut_list_.begin(), cut_list_.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
 }
 
-std::vector<size_t> TensorSliceInfo::GetShapeBySliceIdx(size_t slice_idx) {
+std::vector<int64_t> TensorSliceInfo::GetShapeBySliceIdx(size_t slice_idx) {
   size_t slice_size = shapes_.size();
   if (slice_idx < slice_size) {
     return shapes_[slice_idx];
@@ -137,7 +137,7 @@ std::vector<size_t> TensorSliceInfo::GetShapeBySliceIdx(size_t slice_idx) {
   }
 }
 
-std::vector<size_t> TensorSliceInfo::GetShapeRangeStartBySliceIdx(size_t slice_idx) {
+std::vector<int64_t> TensorSliceInfo::GetShapeRangeStartBySliceIdx(size_t slice_idx) {
   size_t slice_size = shape_range_start_.size();
   if (slice_idx < slice_size) {
     return shape_range_start_[slice_idx];

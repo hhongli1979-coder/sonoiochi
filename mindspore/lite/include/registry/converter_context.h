@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_INCLUDE_REGISTRY_PARSER_CONTEXT_H_
-#define MINDSPORE_LITE_INCLUDE_REGISTRY_PARSER_CONTEXT_H_
+#ifndef MINDSPORE_LITE_INCLUDE_REGISTRY_CONVERTER_CONTEXT_H_
+#define MINDSPORE_LITE_INCLUDE_REGISTRY_CONVERTER_CONTEXT_H_
 
 #include <map>
 #include <string>
@@ -32,6 +32,7 @@ enum MS_API FmkType : int {
   kFmkTypeOnnx = 2,
   kFmkTypeMs = 3,
   kFmkTypeTflite = 4,
+  kFmkTypePytorch = 5,
 };
 
 /// \brief ConverterParameters defined read-only converter parameters used by users in ModelParser.
@@ -82,4 +83,4 @@ class MS_API ConverterContext {
 }  // namespace converter
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_INCLUDE_REGISTRY_PARSER_CONTEXT_H_
+#endif  // MINDSPORE_LITE_INCLUDE_REGISTRY_CONVERTER_CONTEXT_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef DPICO_SRC_GRAPH_SPLIT_ENUM_H_
-#define DPICO_SRC_GRAPH_SPLIT_ENUM_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_GRAPH_SPLIT_INFO_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_GRAPH_SPLIT_INFO_H_
 
 #include <utility>
 #include <vector>
 #include <map>
+#include "mindapi/ir/common.h"
 
 using ShapeVector = std::vector<int64_t>;
 namespace mindspore {
@@ -44,4 +45,4 @@ struct GraphSplitInfo {
 };
 }  // namespace dpico
 }  // namespace mindspore
-#endif  // DPICO_SRC_GRAPH_SPLIT_ENUM_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_GRAPH_SPLIT_INFO_H_

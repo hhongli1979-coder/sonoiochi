@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,9 +18,8 @@ Testing Equalize op in DE
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.py_transforms
-import mindspore.dataset.vision.c_transforms as C
-import mindspore.dataset.vision.py_transforms as F
+import mindspore.dataset.transforms
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 from util import visualize_list, visualize_one_channel_dataset, diff_mse, save_and_check_md5
 
@@ -30,18 +29,37 @@ MNIST_DATA_DIR = "../data/dataset/testMnistData"
 GENERATE_GOLDEN = False
 
 
+def test_equalize_callable():
+    """
+    Feature: Equalize Op
+    Description: Test op in eager mode
+    Expectation: Output image shape from op is verified
+    """
+    logger.info("Test Equalize is callable")
+    img = np.fromfile("../data/dataset/apple.jpg", dtype=np.uint8)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+
+    img = vision.Decode()(img)
+    img = vision.Equalize()(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+
+    assert img.shape == (2268, 4032, 3)
+
+
 def test_equalize_py(plot=False):
     """
-    Test Equalize py op
+    Feature: Equalize Op
+    Description: Test Python implementation
+    Expectation: Dataset pipeline runs successfully and results are visually verified
     """
     logger.info("Test Equalize")
 
     # Original Images
     data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_original = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
-                                                                              F.Resize((224, 224)),
-                                                                              F.ToTensor()])
+    transforms_original = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                                vision.Resize((224, 224)),
+                                                                vision.ToTensor()])
 
     ds_original = data_set.map(operations=transforms_original, input_columns="image")
 
@@ -58,10 +76,10 @@ def test_equalize_py(plot=False):
             # Color Equalized Images
     data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_equalize = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
-                                                                              F.Resize((224, 224)),
-                                                                              F.Equalize(),
-                                                                              F.ToTensor()])
+    transforms_equalize = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                                vision.Resize((224, 224)),
+                                                                vision.Equalize(),
+                                                                vision.ToTensor()])
 
     ds_equalize = data_set.map(operations=transforms_equalize, input_columns="image")
 
@@ -87,14 +105,16 @@ def test_equalize_py(plot=False):
 
 def test_equalize_c(plot=False):
     """
-    Test Equalize Cpp op
+    Feature: Equalize Op
+    Description: Test C++ implementation
+    Expectation: Dataset pipeline runs successfully and results are verified
     """
-    logger.info("Test Equalize cpp op")
+    logger.info("Test Equalize C++ implementation")
 
     # Original Images
     data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_original = [C.Decode(), C.Resize(size=[224, 224])]
+    transforms_original = [vision.Decode(), vision.Resize(size=[224, 224])]
 
     ds_original = data_set.map(operations=transforms_original, input_columns="image")
 
@@ -111,8 +131,8 @@ def test_equalize_c(plot=False):
     # Equalize Images
     data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transform_equalize = [C.Decode(), C.Resize(size=[224, 224]),
-                          C.Equalize()]
+    transform_equalize = [vision.Decode(), vision.Resize(size=[224, 224]),
+                          vision.Equalize()]
 
     ds_equalize = data_set.map(operations=transform_equalize, input_columns="image")
 
@@ -137,15 +157,17 @@ def test_equalize_c(plot=False):
 
 def test_equalize_py_c(plot=False):
     """
-    Test Equalize Cpp op and python op
+    Feature: Equalize Op
+    Description: Test C++ implementation and Python implementation
+    Expectation: Dataset pipeline runs successfully and results are verified
     """
-    logger.info("Test Equalize cpp and python op")
+    logger.info("Test Equalize C++ and Python implementation")
 
     # equalize Images in cpp
     data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
-    data_set = data_set.map(operations=[C.Decode(), C.Resize((224, 224))], input_columns=["image"])
+    data_set = data_set.map(operations=[vision.Decode(), vision.Resize((224, 224))], input_columns=["image"])
 
-    ds_c_equalize = data_set.map(operations=C.Equalize(), input_columns="image")
+    ds_c_equalize = data_set.map(operations=vision.Equalize(), input_columns="image")
 
     ds_c_equalize = ds_c_equalize.batch(512)
 
@@ -157,14 +179,14 @@ def test_equalize_py_c(plot=False):
                                           image.asnumpy(),
                                           axis=0)
 
-    # Equalize images in python
+    # Equalize images in Python
     data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
-    data_set = data_set.map(operations=[C.Decode(), C.Resize((224, 224))], input_columns=["image"])
+    data_set = data_set.map(operations=[vision.Decode(), vision.Resize((224, 224))], input_columns=["image"])
 
-    transforms_p_equalize = mindspore.dataset.transforms.py_transforms.Compose([lambda img: img.astype(np.uint8),
-                                                                                F.ToPIL(),
-                                                                                F.Equalize(),
-                                                                                np.array])
+    transforms_p_equalize = mindspore.dataset.transforms.Compose([lambda img: img.astype(np.uint8),
+                                                                  vision.ToPIL(),
+                                                                  vision.Equalize(),
+                                                                  np.array])
 
     ds_p_equalize = data_set.map(operations=transforms_p_equalize, input_columns="image")
 
@@ -190,15 +212,17 @@ def test_equalize_py_c(plot=False):
 
 def test_equalize_one_channel():
     """
-     Test Equalize cpp op with one channel image
-     """
-    logger.info("Test Equalize C Op With One Channel Images")
+    Feature: Equalize Op
+    Description: Test Equalize C++ implementation with one channel images
+    Expectation: Invalid input is detected
+    """
+    logger.info("Test Equalize C++ implementation with One Channel Images")
 
-    c_op = C.Equalize()
+    c_op = vision.Equalize()
 
     try:
         data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
-        data_set = data_set.map(operations=[C.Decode(), C.Resize((224, 224)),
+        data_set = data_set.map(operations=[vision.Decode(), vision.Resize((224, 224)),
                                             lambda img: np.array(img[:, :, 0])], input_columns=["image"])
 
         data_set.map(operations=c_op, input_columns="image")
@@ -210,11 +234,13 @@ def test_equalize_one_channel():
 
 def test_equalize_mnist_c(plot=False):
     """
-    Test Equalize C op with MNIST dataset (Grayscale images)
+    Feature: Equalize Op
+    Description: Test Equalize C++ implementation with MNIST dataset (Grayscale images)
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
-    logger.info("Test Equalize C Op With MNIST Images")
+    logger.info("Test Equalize C++ implementation with MNIST Images")
     data_set = ds.MnistDataset(dataset_dir=MNIST_DATA_DIR, num_samples=2, shuffle=False)
-    ds_equalize_c = data_set.map(operations=C.Equalize(), input_columns="image")
+    ds_equalize_c = data_set.map(operations=vision.Equalize(), input_columns="image")
     ds_orig = ds.MnistDataset(dataset_dir=MNIST_DATA_DIR, num_samples=2, shuffle=False)
 
     images = []
@@ -237,43 +263,48 @@ def test_equalize_mnist_c(plot=False):
 
 def test_equalize_md5_py():
     """
-    Test Equalize py op with md5 check
+    Feature: Equalize Op
+    Description: Test Python implementation with md5 check
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
     logger.info("Test Equalize")
 
     # First dataset
     data1 = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
-    transforms = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
-                                                                     F.Equalize(),
-                                                                     F.ToTensor()])
+    transforms = mindspore.dataset.transforms.Compose([vision.Decode(True),
+                                                       vision.Equalize(),
+                                                       vision.ToTensor()])
 
     data1 = data1.map(operations=transforms, input_columns="image")
     # Compare with expected md5 from images
-    filename = "equalize_01_result.npz"
+    filename = "equalize_01_result_py_unified.npz"
     save_and_check_md5(data1, filename, generate_golden=GENERATE_GOLDEN)
 
 
 def test_equalize_md5_c():
     """
-    Test Equalize cpp op with md5 check
+    Feature: Equalize Op
+    Description: Test C++ implementation with md5 check
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
-    logger.info("Test Equalize cpp op with md5 check")
+    logger.info("Test Equalize C++ implementation with md5 check")
 
     # Generate dataset
     data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_equalize = [C.Decode(),
-                           C.Resize(size=[224, 224]),
-                           C.Equalize(),
-                           F.ToTensor()]
+    transforms_equalize = [vision.Decode(),
+                           vision.Resize(size=[224, 224]),
+                           vision.Equalize(),
+                           vision.ToTensor()]
 
     data = data_set.map(operations=transforms_equalize, input_columns="image")
     # Compare with expected md5 from images
-    filename = "equalize_01_result_c.npz"
+    filename = "equalize_01_result_c_unified.npz"
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)
 
 
 if __name__ == "__main__":
+    test_equalize_callable()
     test_equalize_py(plot=False)
     test_equalize_c(plot=False)
     test_equalize_py_c(plot=False)

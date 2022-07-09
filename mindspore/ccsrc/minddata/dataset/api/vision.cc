@@ -40,6 +40,7 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -74,16 +75,13 @@
 #include "minddata/dataset/kernels/ir/vision/rgba_to_rgb_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
-#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
-#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
+#include "minddata/dataset/util/log_adapter.h"
 
 #ifndef ENABLE_ANDROID
-#include "utils/log_adapter.h"
-#else
-#include "mindspore/lite/src/common/log_adapter.h"
+#include "minddata/dataset/kernels/image/image_utils.h"
 #endif
 #include "minddata/dataset/kernels/ir/validators.h"
 
@@ -276,7 +274,7 @@ struct CutOut::Data {
 CutOut::CutOut(int32_t length, int32_t num_patches) : data_(std::make_shared<Data>(length, num_patches)) {}
 
 std::shared_ptr<TensorOperation> CutOut::Parse() {
-  return std::make_shared<CutOutOperation>(data_->length_, data_->num_patches_);
+  return std::make_shared<CutOutOperation>(data_->length_, data_->num_patches_, true);
 }
 #endif  // not ENABLE_ANDROID
 
@@ -303,6 +301,33 @@ std::shared_ptr<TensorOperation> Decode::Parse(const MapTargetDevice &env) {
 }
 
 #ifdef ENABLE_ACL
+// DvppDecodeVideo Transform Operation.
+struct DvppDecodeVideo::Data {
+  Data(const std::vector<uint32_t> &size, VdecStreamFormat type, VdecOutputFormat out_format, const std::string &output)
+      : size_(size), format_(out_format), en_type_(type), output_(output) {}
+
+  std::vector<uint32_t> size_;
+  VdecOutputFormat format_;
+  VdecStreamFormat en_type_;
+  std::string output_;
+};
+
+DvppDecodeVideo::DvppDecodeVideo(const std::vector<uint32_t> &size, VdecStreamFormat type, VdecOutputFormat out_format,
+                                 const std::vector<char> &output)
+    : data_(std::make_shared<Data>(size, type, out_format, CharToString(output))) {}
+
+std::shared_ptr<TensorOperation> DvppDecodeVideo::Parse() {
+  return std::make_shared<DvppDecodeVideoOperation>(data_->size_, data_->en_type_, data_->format_, data_->output_);
+}
+
+std::shared_ptr<TensorOperation> DvppDecodeVideo::Parse(const MapTargetDevice &env) {
+  if (env == MapTargetDevice::kAscend310) {
+    return std::make_shared<DvppDecodeVideoOperation>(data_->size_, data_->en_type_, data_->format_, data_->output_);
+  }
+  MS_LOG(ERROR) << "Unsupported MapTargetDevice, only kAscend310 is supported.";
+  return nullptr;
+}
+
 // DvppDecodeResize Transform Operation.
 struct DvppDecodeResizeJpeg::Data {
   explicit Data(const std::vector<uint32_t> &resize) : resize_(resize) {}
@@ -384,6 +409,27 @@ std::shared_ptr<TensorOperation> GaussianBlur::Parse() {
 }
 
 #ifndef ENABLE_ANDROID
+// GetImageNumChannels Function.
+Status GetImageNumChannels(const mindspore::MSTensor &image, int *channels) {
+  std::shared_ptr<dataset::Tensor> input;
+  Status rc = Tensor::CreateFromMSTensor(image, &input);
+  if (rc.IsError()) {
+    RETURN_STATUS_UNEXPECTED("GetImageNumChannels: failed to create image tensor.");
+  }
+  return ImageNumChannels(input, channels);
+}
+
+// GetImageSize Function.
+Status GetImageSize(const mindspore::MSTensor &image, std::vector<dsize_t> *size) {
+  RETURN_UNEXPECTED_IF_NULL(size);
+  std::shared_ptr<Tensor> input;
+  Status rc = Tensor::CreateFromMSTensor(image, &input);
+  if (rc.IsError()) {
+    RETURN_STATUS_UNEXPECTED("GetImageSize: failed to create image tensor.");
+  }
+  return ImageSize(input, size);
+}
+
 // HorizontalFlip Transform Operation.
 HorizontalFlip::HorizontalFlip() = default;
 
@@ -423,7 +469,7 @@ Normalize::Normalize(const std::vector<float> &mean, const std::vector<float> &s
     : data_(std::make_shared<Data>(mean, std)) {}
 
 std::shared_ptr<TensorOperation> Normalize::Parse() {
-  return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_);
+  return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_, true);
 }
 
 std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
@@ -432,7 +478,7 @@ std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
     return std::make_shared<DvppNormalizeOperation>(data_->mean_, data_->std_);
 #endif  // ENABLE_ACL
   } else if (env == MapTargetDevice::kCpu) {
-    return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_);
+    return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_, true);
   }
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kCpu and kAscend310.";
   return nullptr;
@@ -453,7 +499,7 @@ NormalizePad::NormalizePad(const std::vector<float> &mean, const std::vector<flo
     : data_(std::make_shared<Data>(mean, std, CharToString(dtype))) {}
 
 std::shared_ptr<TensorOperation> NormalizePad::Parse() {
-  return std::make_shared<NormalizePadOperation>(data_->mean_, data_->std_, data_->dtype_);
+  return std::make_shared<NormalizePadOperation>(data_->mean_, data_->std_, data_->dtype_, true);
 }
 
 // Pad Transform Operation.
@@ -470,6 +516,25 @@ Pad::Pad(const std::vector<int32_t> &padding, const std::vector<uint8_t> &fill_v
 
 std::shared_ptr<TensorOperation> Pad::Parse() {
   return std::make_shared<PadOperation>(data_->padding_, data_->fill_value_, data_->padding_mode_);
+}
+
+// PadToSize Transform Operation.
+struct PadToSize::Data {
+  Data(const std::vector<int32_t> &size, const std::vector<int32_t> &offset, const std::vector<uint8_t> &fill_value,
+       BorderType padding_mode)
+      : size_(size), offset_(offset), fill_value_(fill_value), padding_mode_(padding_mode) {}
+  std::vector<int32_t> size_;
+  std::vector<int32_t> offset_;
+  std::vector<uint8_t> fill_value_;
+  BorderType padding_mode_;
+};
+
+PadToSize::PadToSize(const std::vector<int32_t> &size, const std::vector<int32_t> &offset,
+                     const std::vector<uint8_t> &fill_value, BorderType padding_mode)
+    : data_(std::make_shared<Data>(size, offset, fill_value, padding_mode)) {}
+
+std::shared_ptr<TensorOperation> PadToSize::Parse() {
+  return std::make_shared<PadToSizeOperation>(data_->size_, data_->offset_, data_->fill_value_, data_->padding_mode_);
 }
 
 // RandomAdjustSharpness Transform Operation.
@@ -1050,41 +1115,6 @@ SlicePatches::SlicePatches(int32_t num_height, int32_t num_width, SliceMode slic
 std::shared_ptr<TensorOperation> SlicePatches::Parse() {
   return std::make_shared<SlicePatchesOperation>(data_->num_height_, data_->num_width_, data_->slice_mode_,
                                                  data_->fill_value_);
-}
-
-// SoftDvppDecodeRandomCropResizeJpeg Transform Operation.
-struct SoftDvppDecodeRandomCropResizeJpeg::Data {
-  Data(const std::vector<int32_t> &size, const std::vector<float> &scale, const std::vector<float> &ratio,
-       int32_t max_attempts)
-      : size_(size), scale_(scale), ratio_(ratio), max_attempts_(max_attempts) {}
-  std::vector<int32_t> size_;
-  std::vector<float> scale_;
-  std::vector<float> ratio_;
-  int32_t max_attempts_;
-};
-
-SoftDvppDecodeRandomCropResizeJpeg::SoftDvppDecodeRandomCropResizeJpeg(const std::vector<int32_t> &size,
-                                                                       const std::vector<float> &scale,
-                                                                       const std::vector<float> &ratio,
-                                                                       int32_t max_attempts)
-    : data_(std::make_shared<Data>(size, scale, ratio, max_attempts)) {}
-
-std::shared_ptr<TensorOperation> SoftDvppDecodeRandomCropResizeJpeg::Parse() {
-  return std::make_shared<SoftDvppDecodeRandomCropResizeJpegOperation>(data_->size_, data_->scale_, data_->ratio_,
-                                                                       data_->max_attempts_);
-}
-
-// SoftDvppDecodeResizeJpeg Transform Operation.
-struct SoftDvppDecodeResizeJpeg::Data {
-  explicit Data(const std::vector<int32_t> &size) : size_(size) {}
-  std::vector<int32_t> size_;
-};
-
-SoftDvppDecodeResizeJpeg::SoftDvppDecodeResizeJpeg(const std::vector<int32_t> &size)
-    : data_(std::make_shared<Data>(size)) {}
-
-std::shared_ptr<TensorOperation> SoftDvppDecodeResizeJpeg::Parse() {
-  return std::make_shared<SoftDvppDecodeResizeJpegOperation>(data_->size_);
 }
 
 // SwapRedBlue Transform Operation.

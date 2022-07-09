@@ -16,50 +16,51 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_DROPOUT_ND_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_DROPOUT_ND_CPU_KERNEL_H_
+
 #include <memory>
 #include <vector>
 #include <utility>
+#include <map>
+#include <random>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class DropoutNdCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class DropoutNdCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<DropoutNdCpuKernelMod> {
  public:
   DropoutNdCpuKernelMod() = default;
   ~DropoutNdCpuKernelMod() override = default;
-  void InitKernel(const CNodePtr &kernel_node) override;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+
  protected:
-  std::vector<KernelAttr> GetOpSupport() override;
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
+  bool CheckDropOutNdShape();
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
 
-  using DropoutNdFunc =
-    std::function<bool(DropoutNdCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
-
-  void CheckDropOutNdShape();
-
   std::vector<size_t> input_shape_;
   std::vector<size_t> output_shape_;
-  std::vector<size_t> mask_shape_;
-  size_t n_{1};
-  size_t c_{1};
   size_t channels_{1};
-  size_t element_nums_{1};
-  size_t element_per_channel_{1};
-  TypeId input_data_dtype_{kTypeUnknown};
-  float keep_prob_{0.0};
-  DropoutNdFunc kernel_func_;
-  static std::vector<std::pair<KernelAttr, DropoutNdFunc>> func_list_;
+  size_t input_elements_{1};
+  float keep_prob_{0.0f};
+  std::default_random_engine generator_;
+  std::bernoulli_distribution distribution_;
 };
 }  // namespace kernel
 }  // namespace mindspore

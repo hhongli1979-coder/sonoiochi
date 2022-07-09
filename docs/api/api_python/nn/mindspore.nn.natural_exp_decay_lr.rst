@@ -1,7 +1,7 @@
 mindspore.nn.natural_exp_decay_lr
 =================================
 
-.. py:class:: mindspore.nn.natural_exp_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, is_stair=False)
+.. py:function:: mindspore.nn.natural_exp_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, is_stair=False)
 
     基于自然指数衰减函数计算学习率。每个step的学习率将会被存放在一个列表中。
 
@@ -29,5 +29,5 @@ mindspore.nn.natural_exp_decay_lr
 
     - **TypeError** - `total_step` 或 `step_per_epoch` 或 `decay_epoch` 不是int。
     - **TypeError** - `is_stair` 不是bool。
-    - **ValueError** - `learning_rate` 或 `decay_rate` 不是float。
+    - **TypeError** - `learning_rate` 或 `decay_rate` 不是float。
     - **ValueError** - `learning_rate` 或 `decay_rate` 小于等于0。

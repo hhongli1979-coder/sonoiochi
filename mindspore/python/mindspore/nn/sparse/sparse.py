@@ -27,7 +27,7 @@ class SparseToDense(Cell):
     before being passed to the OPS below.
 
     Inputs:
-        - **coo_tensor** (:class:`mindspore.COOTensor`): the sparse COOTensor to convert.
+        - **coo_tensor** (:class:`mindspore.COOTensor`) - the sparse COOTensor to convert.
 
     Outputs:
         Tensor, converted from sparse tensor.
@@ -44,8 +44,7 @@ class SparseToDense(Cell):
         >>> import mindspore as ms
         >>> from mindspore import Tensor, COOTensor
         >>> import mindspore.nn as nn
-        >>> import mindspore.context as context
-        >>> context.set_context(mode=context.PYNATIVE_MODE)
+        >>> ms.set_context(mode=ms.PYNATIVE_MODE)
         >>> indices = Tensor([[0, 1], [1, 2]])
         >>> values = Tensor([1, 2], dtype=ms.int32)
         >>> dense_shape = (3, 4)

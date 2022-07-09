@@ -97,6 +97,15 @@ bool ParseListIntValue(const mindspore::ValuePtr &value, std::vector<int64_t> *a
   return true;
 }
 
+void ParseFloat(const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
+  auto attr_value = GetValue<float>(value);
+  if (std::isinf(attr_value)) {
+    (*attr_obj)[kJValue] = (attr_value < 0) ? "-inf" : "inf";
+    return;
+  }
+  (*attr_obj)[kJValue] = attr_value;
+}
+
 bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
   MS_EXCEPTION_IF_NULL(attr_obj);
   if (value == nullptr) {
@@ -132,7 +141,7 @@ bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, n
       (*attr_obj)[kJValue] = GetValue<bool>(value);
       break;
     case ATTR_DTYPE::ATTR_FLOAT32:
-      (*attr_obj)[kJValue] = GetValue<float>(value);
+      ParseFloat(value, attr_obj);
       break;
     case ATTR_DTYPE::ATTR_LIST_INT32: {
       std::vector<int64_t> attr_value;
@@ -303,11 +312,14 @@ void TbeJsonCreator::GenAttrsJson(const AnfNodePtr &anf_node, const OpInfoPtr &o
   AttrsJsonPreProcessing(anf_node, &attrs_ptr, attrs_json);
 
   std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
+  MS_LOG(INFO) << "GenAttrsJson:" << anf_node->DebugString();
   auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
+  MS_LOG(INFO) << "GenAttrsJson:" << primitive->DebugString();
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_info_name = op_info->op_name();
   for (const auto &attr_ptr : attrs_ptr) {
     auto op_attr_name = attr_ptr->name();
+    MS_LOG(INFO) << "GenAttrsJson:" << op_attr_name;
     auto attr_name = SuperBar::GetSBNodeAttr(op_info_name, op_attr_name);
     nlohmann::json attr_obj;
     attr_obj[kJName] = attr_name;
@@ -387,10 +399,14 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
     python_module_path = kPyPath;
   }
 
+  auto dynamic_compile_static = op_info_ptr->dynamic_compile_static();
+  auto is_dynamic = op_info_ptr->dynamic_shape() && tbe::TbeDynamicShapeUtil::GetDynamicShapeAttr(anf_node);
+  auto is_dynamic_impl = is_dynamic || dynamic_compile_static;
   auto iter = tbe::opTypeAdapter.find(op_name);
   (*compute_json)[kJType] = (iter != tbe::opTypeAdapter.end()) ? iter->second : op_name;
   (*compute_json)[kJPyModulePath] = python_module_path;
-  (*compute_json)[kJDynamicCompileStatic] = op_info_ptr->dynamic_compile_static();
+  (*compute_json)[kJDynamicCompileStatic] = dynamic_compile_static;
+  (*compute_json)[kJIsDynamicImpl] = is_dynamic_impl;
   (*compute_json)[kJInt64Mode] = false;
   (*compute_json)[kJName] = cnode->fullname_with_scope();
   (*compute_json)[kJPattern] = kernel::GetFusionNameByType(AnfAlgo::GetFusionType(cnode));
@@ -524,7 +540,7 @@ void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, size_t real_
   }
   MS_EXCEPTION_IF_NULL(input_node);
   if (input_node->isa<ValueNode>()) {
-    MS_LOG(INFO) << "Const Input value node info : " << GetValueNode(input_node)->ToString();
+    MS_LOG(DEBUG) << "Const Input value node info : " << GetValueNode(input_node)->ToString();
     auto value_node = input_node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
     auto value = value_node->value();

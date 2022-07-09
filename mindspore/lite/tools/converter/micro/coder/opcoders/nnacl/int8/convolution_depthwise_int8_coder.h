@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODER_CONVOLUTION_DEPTHWISE_INT8_CODER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODER_CONVOLUTION_DEPTHWISE_INT8_CODER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_CONVOLUTION_DEPTHWISE_INT8_CODER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_CONVOLUTION_DEPTHWISE_INT8_CODER_H_
 
 #include <vector>
 #include "coder/opcoders/base/conv2d_base_coder.h"
@@ -25,7 +25,7 @@ namespace mindspore::lite::micro {
 class ConvolutionDepthwiseINT8Coder : public Conv2DBaseCoder {
  public:
   ConvolutionDepthwiseINT8Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                const Model::Node *node, size_t node_index, Target target)
+                                const LiteGraph::Node *node, size_t node_index, Target target)
       : Conv2DBaseCoder(in_tensors, out_tensors, node, node_index, target) {}
 
   ~ConvolutionDepthwiseINT8Coder() override = default;
@@ -48,4 +48,4 @@ class ConvolutionDepthwiseINT8Coder : public Conv2DBaseCoder {
   int32_t *bias_data_{nullptr};
 };
 }  // namespace mindspore::lite::micro
-#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODER_CONVOLUTION_DEPTHWISE_INT8_CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_INT8_CONVOLUTION_DEPTHWISE_INT8_CODER_H_

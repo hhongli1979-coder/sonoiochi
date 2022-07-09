@@ -70,36 +70,41 @@ void AdamDeltaCpuKernelMod::LaunchAdamDelta(T *delta, T *m, T *v, float lr, floa
 void AdamDeltaCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  std::vector<size_t> delta_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  std::vector<size_t> m_shape = AnfAlgo::GetInputDeviceShape(kernel_node, kMIndex);
-  std::vector<size_t> v_shape = AnfAlgo::GetInputDeviceShape(kernel_node, kVIndex);
-  std::vector<size_t> grad_shape = AnfAlgo::GetInputDeviceShape(kernel_node, kGradIndex);
+  auto delta_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  auto m_shape = AnfAlgo::GetInputDeviceShape(kernel_node, kMIndex);
+  auto v_shape = AnfAlgo::GetInputDeviceShape(kernel_node, kVIndex);
+  auto grad_shape = AnfAlgo::GetInputDeviceShape(kernel_node, kGradIndex);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+
+  if (AnfAlgo::IsShapesDynamic({delta_shape, m_shape, v_shape})) {
+    return;
+  }
+
   if (!IsSameShape(delta_shape, m_shape)) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the shape of 'delta' should be same with the shape of 'm', but got the shape of 'delta': "
+                      << "', the shape of 'delta' must be the same as the shape of 'm', but got the shape of 'delta': "
                       << Vector2Str(delta_shape) << " and 'm': " << Vector2Str(m_shape);
   }
   if (!IsSameShape(delta_shape, v_shape)) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the shape of 'delta' should be same with the shape of 'v', but got the shape of 'delta': "
+                      << "', the shape of 'delta' must be the same as the shape of 'v', but got the shape of 'delta': "
                       << Vector2Str(delta_shape) << " and 'v': " << Vector2Str(v_shape);
   }
   if (!IsSameShape(delta_shape, grad_shape)) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the shape of 'delta' should be same with the shape of 'grad', "
+                      << "', the shape of 'delta' must be the same as the shape of 'grad', "
                          "but got the shape of 'delta': "
                       << Vector2Str(delta_shape) << " and 'grad': " << Vector2Str(grad_shape);
   }
   if (delta_shape.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'delta' should be at least 1-D, but got empty shape!";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'delta' must be at least 1-D, but got empty shape!";
   }
   elem_num_ = 1;
   for (size_t i = 0; i < delta_shape.size(); ++i) {
-    elem_num_ *= delta_shape[i];
+    elem_num_ *= static_cast<size_t>(delta_shape[i]);
   }
   if (elem_num_ < 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'delta' should be at least 1-D, but got empty shape!";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'delta' must be at least 1-D, but got empty shape!";
   }
   if (common::AnfAlgo::HasNodeAttr(USE_NESTEROV, kernel_node)) {
     use_nesterov_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "use_nesterov");
@@ -119,16 +124,16 @@ void AdamDeltaCpuKernelMod::CheckParams(const std::vector<kernel::AddressPtr> &i
   for (size_t i = 0; i < kAdamDeltaInputsNum; ++i) {
     if (inputs[i]->size != expect_sizes[i]) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of input '" << input_names[i]
-                        << "' should be equal to " << expect_sizes[i] << ", but got address size: " << inputs[i]->size;
+                        << "' must be equal to " << expect_sizes[i] << ", but got address size: " << inputs[i]->size;
     }
   }
   if (outputs.size() < 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of outputs should be at least 1, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of outputs must be at least 1, but got "
                       << outputs.size();
   }
   if (outputs[0]->size != elem_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of 'outputs[0]' should be equal to "
-                      << elem_size << ", but got " << outputs[0]->size;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of 'outputs[0]' must be equal to " << elem_size
+                      << ", but got " << outputs[0]->size;
   }
 }
 
@@ -140,7 +145,7 @@ bool AdamDeltaCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
   auto v = reinterpret_cast<float *>(inputs[kVIndex]->addr);
   auto beta1_power = reinterpret_cast<float *>(inputs[kBeta1PowIndex]->addr)[0];
   if (beta1_power == 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'beta1_power' should not be 1.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'beta1_power' can not be 1.";
   }
   auto beta2_power = reinterpret_cast<float *>(inputs[kBeta2PowIndex]->addr)[0];
   auto lr = reinterpret_cast<float *>(inputs[kLRIndex]->addr)[0];

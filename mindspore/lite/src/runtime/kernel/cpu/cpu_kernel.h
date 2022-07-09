@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_KERNEL_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_KERNEL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_CPU_KERNEL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_CPU_KERNEL_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 #include "nnacl/kernel.h"
-#include "src/kernel_exec.h"
+#include "src/runtime/kernel_exec.h"
 
 namespace mindspore::kernel {
 class CPUKernel : public LiteKernel {
@@ -33,7 +33,8 @@ class CPUKernel : public LiteKernel {
   int ReSize() override;
   int Run() override;
 
-  int Registry(const KernelKey &key);
+ public:
+  int InitKernel(const KernelKey &key);
 
  private:
   void UpdateTensorC();
@@ -45,6 +46,10 @@ class CPUKernel : public LiteKernel {
   size_t in_size_ = 0;
   size_t out_size_ = 0;
 };
+
+CPUKernel *CPUKernelRegistry(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                             const KernelKey &key);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_EXP_H_

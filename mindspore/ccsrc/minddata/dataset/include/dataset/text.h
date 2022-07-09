@@ -188,11 +188,12 @@ class SentencePieceVocab {
   ///              - SentencePieceModel.kChar, refers to char based sentencePiece Model type.
   ///              - SentencePieceModel.kWord, refers to word based sentencePiece Model type.
   /// \param[in] params A dictionary with no incoming parameters(The parameters are derived from SentencePiece library).
+  /// \param[out] vocab A SentencePieceVocab object.
   /// \return SentencePieceVocab, vocab built from the file.
   /// \par Example
   /// \code
   ///     std::string dataset_path;
-  ///     dataset_path = datasets_root_path_ + "/test_sentencepiece/botchan.txt";
+  ///     dataset_path = datasets_root_path_ + "/test_sentencepiece/vocab.txt";
   ///     std::vector<std::string> path_list;
   ///     path_list.emplace_back(dataset_path);
   ///     std::unordered_map<std::string, std::string> param_map;

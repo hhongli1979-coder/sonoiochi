@@ -32,7 +32,6 @@
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "ir/variable.h"
 
 namespace mindspore {
 namespace parse {
@@ -250,15 +249,6 @@ ValuePtr ConvertModuleNameSpace(const py::object &obj) {
   return converted;
 }
 
-ValuePtr ConvertDataClass(const py::object &obj) {
-  MS_LOG(DEBUG) << "Converting dataclass";
-  // Maybe the obj is dataclass define
-  auto desc = py::cast<std::string>(python_adapter::CallPyObjMethod(obj, PYTHON_GET_OBJ_DESC, obj));
-  // desc has format "<class xxxx>", strip the '<' and '>' by offset 1
-  auto converted = std::make_shared<ClassObject>(obj, std::string(desc.begin() + 1, desc.end() - 1));
-  return converted;
-}
-
 ValuePtr ConvertMsClass(const py::object &obj) {
   MS_LOG(DEBUG) << "Converting ms class";
   // Convert class instance decorated with ms_class.
@@ -371,7 +361,19 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
   return func_graph;
 }
 
-ValuePtr ConvertOtherObj(const py::object &obj) {
+ValuePtr ConvertConstantNumpyNumber(const py::object &obj, ResolveTypeDef obj_type) {
+  if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER) {
+    MS_LOG(INFO) << "Convert constant numpy int64_t number:" << (std::string)py::str(obj);
+    return MakeValue(py::cast<int64_t>(obj));
+  } else if (obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER) {
+    MS_LOG(INFO) << "Convert constant numpy float number::" << (std::string)py::str(obj);
+    return MakeValue(py::cast<float>(obj));
+  }
+  MS_LOG(ERROR) << "Convert numpy number type is invalid, obj: " << py::str(obj);
+  return nullptr;
+}
+
+ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
   auto obj_type = data_converter::GetObjType(obj);
   MS_LOG(DEBUG) << "Converting the object(" << ((std::string)py::str(obj)) << ") detail type: " << obj_type << " ";
   if (obj_type == RESOLVE_TYPE_CLASS_TYPE) {
@@ -382,7 +384,7 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
   }
   if (obj_type == RESOLVE_TYPE_FUNCTION || obj_type == RESOLVE_TYPE_METHOD) {
     MS_LOG(DEBUG) << "Convert the obj to func graph, type is " << obj_type;
-    FuncGraphPtr func_graph = ConvertToFuncGraph(obj);
+    FuncGraphPtr func_graph = ConvertToFuncGraph(obj, PYTHON_MOD_GET_PARSE_METHOD, forbid_reuse);
     if (func_graph == nullptr) {
       MS_LOG(ERROR) << "Parse resolve function error.";
       return nullptr;
@@ -404,6 +406,9 @@ ValuePtr ConvertOtherObj(const py::object &obj) {
   static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
   static const auto use_fallback = (support_fallback != "0");
   if (use_fallback) {
+    if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER || obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER) {
+      return ConvertConstantNumpyNumber(obj, obj_type);
+    }
     auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
     MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
     return res;
@@ -507,7 +512,6 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
     std::make_shared<ByTypeDataConverter<COOTensor>>(ObjCast<COOTensorPtr>),
-    std::make_shared<ByTypeDataConverter<Variable>>(ObjCast<VariablePtr>),
     std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),
@@ -517,7 +521,6 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
     std::make_shared<ByTypeDataConverter<py::none>>(kNone),
     std::make_shared<ByTypeDataConverter<py::ellipsis>>(kEllipsis),
     std::make_shared<ByTypeDataConverter<py::module>>(ConvertModuleNameSpace),
-    std::make_shared<ByAttrDataConverter>(PYTHON_DATACLASS_FIELDS, ConvertDataClass),
     std::make_shared<ByAttrDataConverter>(PYTHON_MS_CLASS, ConvertMsClass),
     std::make_shared<ByTypeDataConverter<Type>>(ObjCast<TypePtr>),
     std::make_shared<ByTypeDataConverter<UMonad>>(ObjCast<UMonadPtr>),
@@ -541,7 +544,7 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
 }
 }  // namespace
 
-bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, const TypePtr &dtype) {
+bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, const TypePtr &dtype, bool forbid_reuse) {
   // Check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "The value pointer should not be null.";
@@ -558,14 +561,15 @@ bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, cons
     }
   }
   if (!matched) {
-    converted = ConvertOtherObj(obj);
+    converted = ConvertOtherObj(obj, forbid_reuse);
   }
   *data = converted;
   return converted != nullptr;
 }
 
 // Convert data to graph
-FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python_mod_get_parse_method) {
+FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python_mod_get_parse_method,
+                                bool forbid_reuse) {
   std::vector<std::string> results = data_converter::GetObjKey(obj);
   std::string obj_id = results[0] + python_mod_get_parse_method;
   std::string obj_key = results[1];
@@ -576,8 +580,8 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
     MS_LOG(DEBUG) << "Get the cache data, obj: " << obj_id;
     func_graph = value->cast<FuncGraphPtr>();
     if (!func_graph->dropped()) {
-      bool forbid_reuse = py::hasattr(obj, PYTHON_FUNCTION_FORBID_REUSE);
-      if (forbid_reuse || pipeline::GetJitLevel() == "o0") {
+      bool has_forbid_reuse_attr = py::hasattr(obj, PYTHON_FUNCTION_FORBID_REUSE);
+      if (forbid_reuse || has_forbid_reuse_attr || pipeline::GetJitLevel() == "O0") {
         return BasicClone(func_graph);
       }
       return func_graph;
@@ -664,8 +668,13 @@ ClassInstanceTypeDef GetClassInstanceType(const py::object &obj) {
 // Check if the object is Cell instance.
 bool IsCellInstance(const py::object &obj) {
   auto class_type = GetClassInstanceType(obj);
-  bool is_cell = (class_type == CLASS_INSTANCE_TYPE_CELL);
-  return is_cell;
+  return class_type == CLASS_INSTANCE_TYPE_CELL;
+}
+
+// Check if the object is Numpy Array instance.
+bool IsNumpyArrayInstance(const py::object &obj) {
+  auto class_type = GetClassInstanceType(obj);
+  return class_type == CLASS_INSTANCE_TYPE_NUMPY_ARRAY;
 }
 
 // Check if the object is MsClass instance.
@@ -691,6 +700,12 @@ py::object CallPythonScript(const py::object &script, const py::tuple &args_kwar
   // `args_kwargs` is a tuple(dict(global), dict(local)).
   return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, script)
                              : python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, script, args_kwargs);
+}
+
+// Get the ids of python script string.
+py::set GetPythonScriptIds(const py::object &script) {
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  return python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_SCRIPT_IDS, script);
 }
 
 // Generate an appropriate name and set to graph debuginfo,
@@ -724,46 +739,5 @@ void ClearObjectCache() {
   object_graphs_map_.clear();
 }
 }  // namespace data_converter
-
-static mindspore::HashMap<std::string, ClassPtr> g_dataClassToClass = {};
-
-// Parse dataclass to mindspore Class type
-ClassPtr ParseDataClass(const py::object &cls_obj) {
-  std::string cls_name = py::cast<std::string>(python_adapter::GetPyObjAttr(cls_obj, "__name__"));
-  std::string cls_module = py::cast<std::string>(python_adapter::GetPyObjAttr(cls_obj, "__module__"));
-  std::string cls = cls_module + "." + cls_name;
-  auto iterator = g_dataClassToClass.find(cls);
-  if (iterator != g_dataClassToClass.end()) {
-    return iterator->second;
-  }
-
-  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-  ClassAttrVector attributes;
-  py::dict names = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_DATACLASS_ATTRS, cls_obj);
-  for (auto &item : names) {
-    auto type_value = item.second.cast<TypePtr>();
-    MS_EXCEPTION_IF_NULL(type_value);
-    MS_LOG(DEBUG) << "(Name: " << py::cast<std::string>(item.first) << ", type: " << type_value->ToString() << ")";
-    attributes.push_back(std::make_pair(py::cast<std::string>(item.first), type_value));
-  }
-
-  mindspore::HashMap<std::string, ValuePtr> methods_map;
-  py::dict methods = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_DATACLASS_METHODS, cls_obj);
-  for (auto &item : methods) {
-    auto fun_name = item.first.cast<std::string>();
-    auto obj = py::cast<py::object>(item.second);
-    std::shared_ptr<PyObjectWrapper> method_obj = std::make_shared<PyObjectWrapper>(obj, fun_name);
-    methods_map[fun_name] = method_obj;
-  }
-
-  std::shared_ptr<Class> me_class = std::make_shared<Class>(Named(cls_name), attributes, methods_map);
-  // static Variable for cache
-  // cppcheck-suppress unreadVariable
-  g_dataClassToClass[cls] = me_class;
-
-  return me_class;
-}
-
-void CleanDataClassToClassMap() { g_dataClassToClass.clear(); }
 }  // namespace parse
 }  // namespace mindspore

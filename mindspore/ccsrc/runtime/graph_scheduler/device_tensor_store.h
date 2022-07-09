@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <vector>
+#include <shared_mutex>
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
 #include "runtime/device/device_address.h"
@@ -26,7 +27,7 @@
 namespace mindspore {
 namespace runtime {
 using DeviceTensor = mindspore::device::DeviceAddress;
-using DeviceTensorType = mindspore::device::DeviceAddressType;
+using DeviceTensorType = mindspore::device::DeviceType;
 using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 
 // The device tensor mainly includes address ptr, size and reference count,
@@ -43,6 +44,7 @@ class DeviceTensorStore {
   //  Support value modifiable.
   void Insert(AnfNode *key, const DeviceTensorPtr &value) {
     MS_EXCEPTION_IF_NULL(key);
+    std::unique_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
     if (iter == device_tensors_.end()) {
       device_tensors_[key].emplace_back(value);
@@ -50,7 +52,7 @@ class DeviceTensorStore {
     }
 
     for (size_t i = 0; i < iter->second.size(); ++i) {
-      if (iter->second[i]->DeviceType() == value->DeviceType()) {
+      if (iter->second[i]->GetDeviceType() == value->GetDeviceType()) {
         iter->second[i] = value;
         return;
       }
@@ -60,6 +62,7 @@ class DeviceTensorStore {
 
   void Remove(AnfNode *key) {
     MS_EXCEPTION_IF_NULL(key);
+    std::unique_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
     if (iter != device_tensors_.end()) {
       (void)device_tensors_.erase(iter);
@@ -68,6 +71,7 @@ class DeviceTensorStore {
 
   std::vector<DeviceTensorPtr> Fetch(AnfNode *key) const {
     MS_EXCEPTION_IF_NULL(key);
+    std::shared_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
     if (iter != device_tensors_.end()) {
       return iter->second;
@@ -79,11 +83,12 @@ class DeviceTensorStore {
 
   DeviceTensor *Fetch(AnfNode *key, DeviceTensorType value_type) const {
     MS_EXCEPTION_IF_NULL(key);
+    std::shared_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
     if (iter != device_tensors_.end()) {
       for (const auto &device_tensor : iter->second) {
         MS_EXCEPTION_IF_NULL(device_tensor);
-        if (device_tensor->DeviceType() == value_type) {
+        if (device_tensor->GetDeviceType() == value_type) {
           return device_tensor.get();
         }
       }
@@ -91,7 +96,10 @@ class DeviceTensorStore {
     return nullptr;
   }
 
-  void Clear() { device_tensors_.clear(); }
+  void Clear() {
+    std::unique_lock<std::shared_mutex> lock(map_mutex_);
+    device_tensors_.clear();
+  }
 
  private:
   DeviceTensorStore() = default;
@@ -101,6 +109,8 @@ class DeviceTensorStore {
   // The data storage of device tensor. Key is the anf node, value is the vector which may contains the device
   // tensors from different devices.
   mindspore::HashMap<AnfNode *, std::vector<DeviceTensorPtr>> device_tensors_;
+  // Read/Write lock for map.
+  mutable std::shared_mutex map_mutex_;
 };
 }  // namespace runtime
 }  // namespace mindspore

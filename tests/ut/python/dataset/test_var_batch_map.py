@@ -19,6 +19,13 @@ from mindspore import log as logger
 
 
 def test_batch_corner_cases():
+    """
+    Feature: Batch op
+    Description: Test batch variations using corner cases:
+        - where batch_size is greater than the entire epoch, with drop equals to both val
+        - where Batch op is done before Repeat op with different drop
+    Expectation: Output is equal to the expected output
+    """
     def gen(num):
         for i in range(num):
             yield (np.array([i]),)
@@ -171,7 +178,32 @@ def test_variable_size_batch():
         4, 4, False, add_one_by_epoch, 2, 2)), "\nMULTIPROC2 MAP FAILED\n"
 
 
+def test_get_batchsize_on_callable_batchsize():
+    """
+    Feature: Test get_batch_size() func which can get batch size of pipeline.
+    Description: Use get_batch_size() func on dataset pipeline with dynamic batch size.
+    Expectation: Return -1 which means the batch size is unknown.
+    """
+    def gen(num):
+        for i in range(num):
+            yield (np.array([i]),)
+
+    def add_one_by_batch_num(batch_info):
+        return batch_info.get_batch_num() + 1
+
+    data1 = ds.GeneratorDataset((lambda: gen(10)), ["num"])
+    data1 = data1.batch(batch_size=add_one_by_batch_num, drop_remainder=True)
+
+    batchsize = data1.get_batch_size()
+    assert batchsize == -1
+
+
 def test_basic_batch_map():
+    """
+    Feature: Batch op
+    Description: Test basic map Batch op with per_batch_map
+    Expectation: Output is equal to the expected output
+    """
     def check_res(arr1, arr2):
         for ind, _ in enumerate(arr1):
             if not np.array_equal(arr1[ind], np.array(arr2[ind])):
@@ -205,6 +237,11 @@ def test_basic_batch_map():
 
 
 def test_batch_multi_col_map():
+    """
+    Feature: Batch op
+    Description: Test map Batch op with multiple columns input with per_batch_map
+    Expectation: Output is equal to the expected output
+    """
     def check_res(arr1, arr2):
         for ind, _ in enumerate(arr1):
             if not np.array_equal(arr1[ind], np.array(arr2[ind])):
@@ -254,6 +291,11 @@ def test_batch_multi_col_map():
 
 
 def test_var_batch_multi_col_map():
+    """
+    Feature: Batch op
+    Description: Test Batch op with a function arg for batch_size using multiple columns input with per_batch_map
+    Expectation: Output is equal to the expected output
+    """
     def check_res(arr1, arr2):
         for ind, _ in enumerate(arr1):
             if not np.array_equal(arr1[ind], np.array(arr2[ind])):
@@ -275,9 +317,9 @@ def test_var_batch_multi_col_map():
         return (batchInfo.get_batch_num() + 1) * (batchInfo.get_epoch_num() + 1)
 
     # multiply first col by batch_num, multiply second col by -batch_num
-    def map_func(col1, col2, batchInfo):
-        return ([np.copy((1 + batchInfo.get_batch_num()) * arr) for arr in col1],
-                [np.copy(-(1 + batchInfo.get_batch_num()) * arr) for arr in col2])
+    def map_func(col1, col2, batch_info):
+        return ([np.copy((1 + batch_info.get_batch_num()) * arr) for arr in col1],
+                [np.copy(-(1 + batch_info.get_batch_num()) * arr) for arr in col2])
 
     def batch_map_config(num, r, fbatch, fmap, col_names, res):
         data1 = ds.GeneratorDataset((lambda: gen_3_cols(num)), ["col1", "col2", "col3"]) \
@@ -294,6 +336,11 @@ def test_var_batch_multi_col_map():
 
 
 def test_var_batch_var_resize():
+    """
+    Feature: Batch op
+    Description: Test Batch op with a function arg for batch_size with resize as per_batch_map
+    Expectation: Output is equal to the expected output
+    """
     # fake resize image according to its batch number, if it's 5-th batch, resize to (5^2, 5^2) = (25, 25)
     def np_psedo_resize(col, batchInfo):
         s = (batchInfo.get_batch_num() + 1) ** 2
@@ -312,6 +359,11 @@ def test_var_batch_var_resize():
 
 
 def test_exception():
+    """
+    Feature: Batch op
+    Description: Test Batch op with bad batch size and bad map function
+    Expectation: Error is raised as expected
+    """
     def gen(num):
         for i in range(num):
             yield (np.array([i]),)
@@ -342,6 +394,11 @@ def test_exception():
 
 
 def test_multi_col_map():
+    """
+    Feature: Batch op
+    Description: Test Batch op with multiple columns with various per_batch_map args with valid and invalid inputs
+    Expectation: Output is equal to the expected output for valid input and error is raised otherwise
+    """
     def gen_2_cols(num):
         for i in range(1, 1 + num):
             yield (np.array([i]), np.array([i ** 2]))
@@ -407,6 +464,11 @@ def test_multi_col_map():
 
 
 def test_exceptions_2():
+    """
+    Feature: Batch op
+    Description: Test Batch op with invalid column name and invalid per_batch_map function argument
+    Expectation: Error is raised as expected
+    """
     def gen(num):
         for i in range(num):
             yield (np.array([i]),)
@@ -444,6 +506,9 @@ if __name__ == '__main__':
 
     logger.info("Running test_var_batch_map.py test_variable_size_batch() function")
     test_variable_size_batch()
+
+    logger.info("Running test_var_batch_map.py test_get_batchsize_on_callable_batchsize() function")
+    test_get_batchsize_on_callable_batchsize()
 
     logger.info("Running test_var_batch_map.py test_basic_batch_map() function")
     test_basic_batch_map()

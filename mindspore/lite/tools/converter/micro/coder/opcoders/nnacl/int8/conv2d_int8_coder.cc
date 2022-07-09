@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,12 +24,13 @@
 #include "coder/opcoders/nnacl/int8/convolution_depthwise_int8_coder.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_int8_serializer.h"
 #include "src/runtime/kernel/cpu/base/convolution_base.h"
-#include "src/ops/populate/populate_register.h"
+#include "src/common/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"
 #include "coder/log.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/parallel.h"
 #include "coder/utils/common.h"
+#include "coder/wrapper/int8/conv_init_int8_wrapper.h"
 
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 
@@ -63,7 +64,7 @@ void Conv2DINT8Coder::CheckSupportOptimize() {
   matmul_func_ = "NULL";
 
   switch (target_) {
-    case kARM32A:
+    case kARM32:
       support_optimize_ = false;
       tile_num_ = kFour;
       matmul_func_ = "NULL";
@@ -115,7 +116,7 @@ int Conv2DINT8Coder::InitWeightBias(CoderContext *const context) {
 
   int up_round_oc;
   switch (target_) {
-    case kARM32A:
+    case kARM32:
       up_round_oc = UP_ROUND(output_channel, C2NUM);
       break;
     case kARM64:
@@ -164,16 +165,16 @@ int Conv2DINT8Coder::InitWeightBias(CoderContext *const context) {
     w_init_size_code << context->weight_size_name() << " += ";
     w_init_size_code.CodeFunction("ConvPackWeightSize", input_channel, output_channel, kernel_h * kernel_w,
                                   "GetSupportOptFlag()");
+    context->AppendInitWeightSizeCode(w_init_size_code.str());
   } else {
     code.CodeFunctionWithCheck("ConvInit", filter_tensor_str, bias_tensor_str, filter_zp_str, kernel_h, kernel_w,
                                input_channel, output_channel, input_zp, filter_peroc_, support_optimize_,
                                packed_weight_str, bias_data_str, context->weight_name(),
                                ("&" + context->weight_offset_name()), context->weight_size_name());
     w_init_size_code << context->weight_size_name() << " += ";
-    w_init_size_code.CodeFunction("ConvPackWeightSize", input_channel, output_channel, kernel_h * kernel_w,
-                                  support_optimize_);
+    size_t w_buf_size = ConvPackWeightSize(input_channel, output_channel, kernel_h * kernel_w, support_optimize_);
+    context->AppendInitWeightSizeCode(w_buf_size);
   }
-  context->AppendInitWeightSizeCode(w_init_size_code.str());
   context->AppendInitCode(code.str());
   return RET_OK;
 }
@@ -195,7 +196,7 @@ int Conv2DINT8Coder::Resize() {
 }
 
 int Conv2DINT8Coder::DoCode(CoderContext *const context) {
-  if (target_ == kARM32A) {
+  if (target_ == kARM32) {
     Collect(context, {}, {},
             {
               "PreSum4x16Int8Peroc.S",
@@ -261,7 +262,7 @@ int Conv2DINT8Coder::DoCode(CoderContext *const context) {
 
 std::unique_ptr<OperatorCoder> CPUConv2DINT8CoderCreator(const std::vector<Tensor *> &in_tensors,
                                                          const std::vector<Tensor *> &out_tensors,
-                                                         const Model::Node *node, size_t node_index, Target target,
+                                                         const LiteGraph::Node *node, size_t node_index, Target target,
                                                          int schema_version) {
   const void *primitive = node->primitive_;
   if (primitive == nullptr) {
@@ -299,7 +300,7 @@ std::unique_ptr<OperatorCoder> CPUConv2DINT8CoderCreator(const std::vector<Tenso
 
 std::unique_ptr<OperatorCoder> CPUConv2DFusionINT8CoderCreator(const std::vector<Tensor *> &in_tensors,
                                                                const std::vector<Tensor *> &out_tensors,
-                                                               const Model::Node *node, size_t node_index,
+                                                               const LiteGraph::Node *node, size_t node_index,
                                                                Target target, int schema_version) {
   const void *primitive = node->primitive_;
   if (primitive == nullptr) {
@@ -331,6 +332,6 @@ std::unique_ptr<OperatorCoder> CPUConv2DFusionINT8CoderCreator(const std::vector
 }
 
 REG_OPERATOR_CODER(kX86, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DFusionINT8CoderCreator)
-REG_OPERATOR_CODER(kARM32A, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DFusionINT8CoderCreator)
+REG_OPERATOR_CODER(kARM32, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DFusionINT8CoderCreator)
 REG_OPERATOR_CODER(kARM64, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CPUConv2DFusionINT8CoderCreator)
 }  // namespace mindspore::lite::micro::nnacl

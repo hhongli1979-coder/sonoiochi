@@ -18,7 +18,7 @@
 #include <memory>
 #include <set>
 #include <vector>
-#include "src/ops/populate/populate_register.h"
+#include "src/common/ops/populate/populate_register.h"
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/graph_util.h"
@@ -44,17 +44,6 @@ std::vector<CNodePtr> GetInputCNode(const CNodePtr &cnode) {
     inputs.emplace_back(utils::cast<CNodePtr>(input));
   }
   return inputs;
-}
-
-const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb) {
-  if (primitive_t == nullptr || fbb == nullptr) {
-    MS_LOG(ERROR) << "primitiveT or fbb is nullptr.";
-    return nullptr;
-  }
-  auto prim_offset = schema::CreatePrimitive(*fbb, primitive_t);
-  fbb->Finish(prim_offset);
-  auto prim_buf = fbb->GetBufferPointer();
-  return flatbuffers::GetRoot<schema::Primitive>(prim_buf);
 }
 
 STATUS NodeUtils::ConvertDims(mindspore::schema::Format src_format, const std::vector<int32_t> &src_dims,

@@ -28,8 +28,9 @@
 #include "utils/system/sha256.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
+#include "mindspore/core/utils/file_utils.h"
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
 #include "ps/ps_context.h"
 #include "ps/core/node.h"
 #include "distributed/cluster/cluster_context.h"
@@ -69,7 +70,7 @@ std::string GetCompileCacheDir() {
 }
 
 std::string GetRole() {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
   const std::string &server_mode = ps::PSContext::instance()->server_mode();
   if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
       ps::PSContext::instance()->is_server()) {
@@ -84,15 +85,10 @@ std::string GetRole() {
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     auto node = distributed::cluster::ClusterContext::instance()->node();
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(INFO) << "Cluster is initialized. This node role is " << node->role();
-    switch (node->role()) {
-      case ps::core::NodeRole::SERVER:
-        return kRolePServer;
-      case ps::core::NodeRole::SCHEDULER:
-        return kRolePScheduler;
-      default:
-        break;
-    }
+    const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();
+    MS_EXCEPTION_IF_NULL(cluster_ctx);
+    MS_LOG(INFO) << "Cluster is initialized. This node role is " << cluster_ctx->node_role();
+    return cluster_ctx->node_role();
   }
 #endif
   return "";

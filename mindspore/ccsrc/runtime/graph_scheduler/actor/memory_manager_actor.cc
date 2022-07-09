@@ -22,6 +22,14 @@
 
 namespace mindspore {
 namespace runtime {
+namespace {
+void OnMemoryAllocFinish(const AID &from_aid, OpContext<DeviceTensor> *const op_context) {
+  if (!ActorDispatcher::is_memory_allocation_sync()) {
+    ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
+  }
+}
+}  // namespace
+
 void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc_list,
                                         const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
                                         const AID &from_aid) {
@@ -37,7 +45,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
     try {
       // Allocate memory through the device context.
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
-      if (!device_context->AllocateMemory(device_tensor, device_tensor->GetSize())) {
+      if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
       }
@@ -48,7 +56,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
   }
 
   // Call back to the from actor to process after memory allocation finished.
-  ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
+  OnMemoryAllocFinish(from_aid, op_context);
 }
 
 void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<DeviceTensorPtr>> *alloc_list_list,
@@ -71,19 +79,40 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
   for (size_t i = 0; i < (*alloc_list_list).size(); ++i) {
     auto &alloc_list = (*alloc_list_list)[i];
     auto &size_list = (*size_list_list)[i];
-    auto &total_size = (*total_size_list)[i];
     auto &device_context = (*device_contexts)[i];
     MS_EXCEPTION_IF_NULL(device_context);
     // Allocate memory through the device context.
     device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
-    if (!device_context->AllocateContinuousMemory(alloc_list, total_size, size_list)) {
+    auto dev_ptr_list = device_context->device_res_manager_->AllocateContinuousMemory(size_list);
+    if (dev_ptr_list.empty() || dev_ptr_list.size() != alloc_list.size()) {
+      MS_LOG(ERROR) << "Allocate continuous memory failed, device ptr list size: " << dev_ptr_list.size()
+                    << ", address list size:" << alloc_list.size();
+      auto &total_size = (*total_size_list)[i];
       SetOpContextMemoryAllocFail(from_aid.Name(), device_context, total_size, op_context);
       return;
+    }
+
+    for (size_t index = 0; index < alloc_list.size(); index++) {
+      if (alloc_list[index]->GetPtr() != nullptr) {
+        auto old_dev_addr = alloc_list[index];
+        auto old_size = old_dev_addr->GetSize();
+        if (old_size > size_list[index]) {
+          MS_LOG(EXCEPTION) << "Device size of old device address is larger than new device address, " << old_size
+                            << " vs " << size_list[index];
+        }
+        auto new_dev_addr = device_context->device_res_manager_->CreateDeviceAddress(
+          dev_ptr_list[index], old_size, old_dev_addr->format(), old_dev_addr->type_id(), old_dev_addr->host_shape());
+        new_dev_addr->SyncDeviceToDevice(old_dev_addr.get());
+        device_context->device_res_manager_->FreeMemory(old_dev_addr.get());
+      }
+      alloc_list[index]->set_ptr(dev_ptr_list[index]);
+      alloc_list[index]->SetSize(size_list[index]);
+      alloc_list[index]->set_from_mem_pool(true);
     }
   }
 
   // Call back to the from actor to process after memory allocation finished.
-  ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
+  OnMemoryAllocFinish(from_aid, op_context);
 }
 
 void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *alloc_list,
@@ -109,7 +138,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *
     try {
       // Allocate memory through the device context.
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
-      if (!device_context->AllocateMemory(device_tensor, device_tensor->GetSize())) {
+      if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
       }
@@ -120,7 +149,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *
   }
 
   // Call back to the from actor to process after memory allocation finished.
-  ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
+  OnMemoryAllocFinish(from_aid, op_context);
 }
 
 void MemoryManagerActor::FreeMemory(const std::vector<DeviceTensor *> *free_list, const DeviceContext *device_context,
@@ -154,12 +183,43 @@ void MemoryManagerActor::Wait(OpContext<DeviceTensor> *const op_context, const A
   ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
 }
 
+// Only one of the static and dynamic reference counts will take effect.
+void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
+                                              const std::string &op_name) {
+  MS_EXCEPTION_IF_NULL(device_tensor);
+
+  std::lock_guard<std::mutex> locker(mem_free_mutex_);
+  if (device_tensor->original_ref_count() != SIZE_MAX) {
+    // The static reference count is decremented to zero to free memory, and reset to the original count.
+    device_tensor->DecreaseRefCount();
+    if (device_tensor->ref_count() == 0) {
+      device_tensor->ResetRefCount();
+      if (device_tensor->GetPtr() != nullptr) {
+        auto held_by_nodes = device_tensor->held_by_nodes();
+        if (held_by_nodes.empty()) {
+          FreeMemoryByDeviceContext(device_tensor, device_context);
+        } else {
+          FreeMemoryByValueNode(held_by_nodes, device_tensor);
+        }
+      }
+    }
+  } else if (device_tensor->dynamic_ref_count() != INT32_MAX) {
+    // The dynamic reference count is decremented to zero to free memory.
+    device_tensor->DecreaseDynamicRefCount(op_name);
+    if ((device_tensor->dynamic_ref_count() == 0) && (device_tensor->GetPtr() != nullptr)) {
+      MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr();
+      FreeMemoryByDeviceContext(device_tensor, device_context);
+    }
+  }
+}
+
 void MemoryManagerActor::SetOpContextMemoryAllocFail(const std::string &kernel_name,
                                                      const DeviceContext *device_context, size_t alloc_size,
                                                      OpContext<DeviceTensor> *const op_context) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
 
+  std::lock_guard<std::mutex> locker(mem_alloc_failed_mutex_);
   int step_id = op_context->sequential_num_;
   // First occur allocating memory failed.
   if (mem_alloc_failed_step_ids_.find(step_id) == mem_alloc_failed_step_ids_.end()) {

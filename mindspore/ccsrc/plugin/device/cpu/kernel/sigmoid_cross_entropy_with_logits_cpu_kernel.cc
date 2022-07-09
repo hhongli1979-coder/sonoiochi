@@ -28,10 +28,8 @@ void SigmoidCrossEntropyWithLogitsCpuKernelMod::InitKernel(const CNodePtr &kerne
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  std::vector<size_t> x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  for (const uint64_t &d : x_shape) {
-    tensor_size_ *= d;
-  }
+  auto x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  tensor_size_ = SizeOf(x_shape);
 }
 
 bool SigmoidCrossEntropyWithLogitsCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -43,8 +41,7 @@ bool SigmoidCrossEntropyWithLogitsCpuKernelMod::Launch(const std::vector<kernel:
     LaunchKernel<float>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of input should be float16, float32, or float64, but got "
-                      << TypeIdLabel(dtype_);
+                      << "', the dtype of input must be float16, float32, or float64, but got " << TypeIdLabel(dtype_);
   }
   return true;
 }

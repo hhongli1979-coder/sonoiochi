@@ -230,11 +230,21 @@ bool CheckPythonIsInstance(const py::object &x, const AbstractBasePtr &cmp, cons
   if (std::find(kSparsePrimStr.begin(), kSparsePrimStr.end(), cmp->ToString()) != kSparsePrimStr.end()) {
     return false;
   }
-  auto cmp_value = cmp->BuildValue();
-  if (cmp_value == kAnyValue) {
-    return false;
+
+  py::object cmp_type;
+  if (cmp->isa<abstract::PartialAbstractClosure>()) {
+    const auto &cmp_closure_args = cmp->cast<abstract::PartialAbstractClosurePtr>()->args();
+    // CheckCmpValid ensures size of cmp_closure_args to be 1.
+    auto cmp_closure_first_input = cmp_closure_args[0];
+    cmp_type = ValueToPyData(cmp_closure_first_input->BuildValue());
+  } else {
+    auto cmp_value = cmp->BuildValue();
+    if (cmp_value == kAnyValue) {
+      return false;
+    }
+    cmp_type = ValueToPyData(cmp_value);
   }
-  py::object cmp_type = ValueToPyData(cmp_value);
+
   py::object result = is_const ? python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_PYTHON_ISINSTANCE, x, cmp_type)
                                : python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_MS_ISINSTANCE, x, cmp_type);
   return result.cast<bool>();
@@ -343,7 +353,11 @@ AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePt
   bool result = false;
 
   if (!CheckCmpValid(cmp)) {
-    MS_LOG(EXCEPTION) << "isinstance() arg 2 must be a type or tuple of types.";
+    auto cmp_type = cmp->BuildType();
+    MS_EXCEPTION_IF_NULL(cmp_type);
+    MS_LOG(ERROR) << "cmp: " << cmp->ToString() << ", cmp_type: " << cmp_type->ToString()
+                  << ", cmp_type_id: " << TypeIdToType(cmp_type->type_id());
+    MS_EXCEPTION(TypeError) << "isinstance() arg 2 must be a type or tuple of types.";
   }
 
   // x is Cell object.
@@ -489,37 +503,6 @@ AbstractBasePtr InferImplBroadcastGradientArgs(const AnalysisEnginePtr &, const 
     return std::make_shared<AbstractTuple>(elem_list);
   }
   return BroadcastGradientArgsDiff(x_shape, y_shape);
-}
-
-AbstractBasePtr InferImplListMap(const AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                 const AbstractBasePtrList &args_spec_list) {
-  // Inputs: fn, list1, list2, ...
-  MS_EXCEPTION_IF_NULL(engine);
-  MS_EXCEPTION_IF_NULL(primitive);
-  if (args_spec_list.size() <= 1) {
-    MS_LOG(EXCEPTION) << "The ListMap operator requires at least 1 list. But the input size is "
-                      << args_spec_list.size() << ".";
-  }
-  AbstractFunctionPtr fn = CheckArg<AbstractFunction>(primitive->name(), args_spec_list, 0);
-  // check args from 1.
-  CheckArgsSpec<AbstractList>(AbstractBasePtrList(args_spec_list.begin() + 1, args_spec_list.end()));
-
-  AbstractBasePtrList subargs;
-  for (std::size_t i = 1; i < args_spec_list.size(); i++) {
-    AbstractListPtr l_ptr = dyn_cast<AbstractList>(args_spec_list[i]);
-    if (l_ptr == nullptr) {
-      MS_LOG(EXCEPTION) << "The " << i << "th argument of ListMap should be a list, but got "
-                        << args_spec_list[i]->ToString() << ".";
-    }
-    subargs.push_back(AbstractJoin(l_ptr->elements()));
-  }
-  EvalResultPtr engin_exc = engine->Execute(fn, subargs);
-  MS_EXCEPTION_IF_NULL(engin_exc);
-  AbstractBasePtrList result;
-  for (std::size_t i = 1; i < args_spec_list.size(); i++) {
-    result.push_back(engin_exc->abstract());
-  }
-  return std::make_shared<AbstractList>(result);
 }
 
 AbstractBasePtr InferImplListReduce(const AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
@@ -1006,51 +989,9 @@ AbstractBasePtr InferImplFakeBprop(const AnalysisEnginePtr &, const PrimitivePtr
   return args_spec_list[0]->Broaden();
 }
 
-// Eval the return type of make_record
-AbstractBasePtr InferImplMakeRecord(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
-  // Inputs: at lease two objects of a subclass of AbstractBase.
-  const size_t args_num = 2;
-  if (args_spec_list.size() < args_num) {
-    MS_LOG(EXCEPTION) << "The size of arguments of MakeRecord operator must greater than 1, but the input size is "
-                      << args_spec_list.size() << ".";
-  }
-
-  // args_spec_list[0] maybe AbstractScalarPtr or AbstractTypePtr
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  TypePtr type = args_spec_list[0]->GetTypeTrack();
-  MS_EXCEPTION_IF_NULL(type);
-  if (type->type_id() != kMetaTypeTypeType) {
-    MS_LOG(EXCEPTION) << "The type of first argument of MakeRecord must be TypeType, but got " << type->ToString();
-  }
-
-  auto value_track = args_spec_list[0]->GetValueTrack();
-  MS_EXCEPTION_IF_NULL(value_track);
-  auto type_ptr = value_track->cast<TypePtr>();
-  if (type_ptr == nullptr) {
-    MS_LOG(EXCEPTION) << "The value type of first argument of MakeRecord is wrong, the type is "
-                      << value_track->ToString();
-  }
-
-  auto cls = dyn_cast<Class>(type_ptr);
-  MS_EXCEPTION_IF_NULL(cls);
-  ClassAttrVector attributes = cls->GetAttributes();
-  CheckArgsSize(primitive->name(), args_spec_list, attributes.size() + 1);
-
-  std::vector<AbstractAttribute> abs_attributes;
-  for (size_t i = 0; i < attributes.size(); i++) {
-    AbstractAttribute elem(attributes[i].first, args_spec_list[i + 1]);
-    abs_attributes.push_back(elem);
-  }
-
-  return std::make_shared<AbstractClass>(cls->tag(), abs_attributes, cls->methods());
-}
-
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TypeOf, prim::kPrimTypeOf, InferImplTypeof, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(HasType, prim::kPrimHasType, InferImplHasType, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(IsInstance, prim::kPrimIsInstance, InferImplIsInstance, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(MakeRecord, prim::kPrimMakeRecord, InferImplMakeRecord, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ListMap, prim::kPrimListMap, InferImplListMap, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ListReduce, prim::kPrimListReduce, InferImplListReduce, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TupleReversed, prim::kPrimTupleReversed, InferImplTupleReversed, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ReducedShape, prim::kPrimReducedShape, InferImplReduceShape, nullptr);

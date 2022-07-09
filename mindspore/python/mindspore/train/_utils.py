@@ -22,6 +22,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype, pytype_to_dtype
 from mindspore.common import dtype as mstype
 from mindspore import log as logger
+from mindspore._checkparam import Validator
 from mindspore.common.api import _cell_graph_executor
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
 from mindspore.train.checkpoint_pb2 import Checkpoint
@@ -56,26 +57,24 @@ def _get_types_and_shapes(dataset):
     return dataset_types, dataset_shapes
 
 
-def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_info_queue=False):
+def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_info_queue=False, is_dynamic_shape=False):
     """Initialize and execute the dataset graph."""
     batch_size = exec_dataset.get_batch_size()
     input_indexs = exec_dataset.input_indexs
 
     # transform data format
     dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
-    if exec_dataset.dynamic_setting[0]:
-        _, dataset_shapes = exec_dataset.dynamic_min_max_shapes()
     send_epoch_end = bool(dataset_size == -1)
     exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
-
+    need_run = not is_dynamic_shape
     _cell_graph_executor.init_dataset(exec_dataset.queue_name,
                                       dataset_size,
                                       batch_size,
                                       dataset_types,
                                       dataset_shapes,
                                       input_indexs,
-                                      phase=phase)
-
+                                      phase=phase,
+                                      need_run=need_run)
     return exec_dataset
 
 
@@ -238,7 +237,8 @@ def read_proto(file_name, proto_format="MINDIR", display_data=False):
     Returns:
         Object, proto object.
     """
-
+    Validator.check_file_name_by_regular(file_name)
+    file_name = os.path.realpath(file_name)
     if proto_format == "MINDIR":
         model = mindir_model()
     elif proto_format == "CKPT":
@@ -253,7 +253,8 @@ def read_proto(file_name, proto_format="MINDIR", display_data=False):
             pb_content = f.read()
             model.ParseFromString(pb_content)
     except BaseException as e:
-        logger.critical("Failed to read the file `%s`, please check the correct of the file.", file_name)
+        logger.critical(f"Failed to phase the file: {file_name} as format: {proto_format},"
+                        f" please check the correct file and format.")
         raise ValueError(e.__str__())
     finally:
         pass

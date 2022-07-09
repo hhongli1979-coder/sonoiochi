@@ -51,13 +51,19 @@ class GPUDeviceAddress : public DeviceAddress {
   void ClearDeviceMemory() override;
   void set_status(DeviceAddressStatus status) { status_ = status; }
   DeviceAddressStatus status() const { return status_; }
-  DeviceAddressType DeviceType() const override { return DeviceAddressType::kGPU; }
+  DeviceType GetDeviceType() const override { return DeviceType::kGPU; }
 
 #ifdef ENABLE_DEBUGGER
   bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
                      uint32_t root_graph_id, bool force_update, bool trans_flag) const override;
 #endif
+
+  // Asynchronously copy host memory to device side.
+  bool AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr, void *stream) const override;
+
+  // Asynchronously copy device memory to host side.
+  bool AsyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr, void *stream) const override;
 
  private:
   DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};

@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 import mindspore.dataset as ds
-import mindspore.dataset.vision.c_transforms as c_vision
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 
 IMAGE_DATA_DIR = "../data/dataset/testPK/data"
@@ -29,8 +29,8 @@ WRONG_DIR = "../data/dataset/notExist"
 def test_caltech256_basic():
     """
     Feature: Caltech256Dataset
-    Description: basic test of Caltech256Dataset
-    Expectation: the data is processed successfully
+    Description: Basic test of Caltech256Dataset
+    Expectation: The data is processed successfully
     """
     logger.info("Test Caltech256Dataset Op")
 
@@ -72,28 +72,28 @@ def test_caltech256_basic():
     assert num_iter == 8
 
     # case 5: test get_dataset_size, resize and batch
-    all_data = ds.Caltech256Dataset(IMAGE_DATA_DIR, num_samples=4)
-    all_data = all_data.map(operations=[c_vision.Decode(), c_vision.Resize((224, 224))], input_columns=["image"],
+    all_data = ds.Caltech256Dataset(IMAGE_DATA_DIR, num_samples=8)
+    all_data = all_data.map(operations=[vision.Decode(), vision.Resize((256, 256))], input_columns=["image"],
                             num_parallel_workers=1)
 
-    assert all_data.get_dataset_size() == 4
+    assert all_data.get_dataset_size() == 8
     assert all_data.get_batch_size() == 1
     # drop_remainder is default to be False
     all_data = all_data.batch(batch_size=3)
     assert all_data.get_batch_size() == 3
-    assert all_data.get_dataset_size() == 2
+    assert all_data.get_dataset_size() == 3
 
     num_iter = 0
     for _ in all_data.create_dict_iterator(num_epochs=1):
         num_iter += 1
-    assert num_iter == 2
+    assert num_iter == 3
 
 
 def test_caltech256_decode():
     """
     Feature: Caltech256Dataset
-    Description: validate Caltech256Dataset with decode
-    Expectation: the data is processed successfully
+    Description: Validate Caltech256Dataset with decode
+    Expectation: The data is processed successfully
     """
     logger.info("Validate Caltech256Dataset with decode")
     # define parameters
@@ -117,8 +117,8 @@ def test_caltech256_decode():
 def test_caltech256_sequential_sampler():
     """
     Feature: Caltech256Dataset
-    Description: test Caltech256Dataset with SequentialSampler
-    Expectation: the data is processed successfully
+    Description: Test Caltech256Dataset with SequentialSampler
+    Expectation: The data is processed successfully
     """
     logger.info("Test Caltech256Dataset Op with SequentialSampler")
     num_samples = 4
@@ -139,8 +139,8 @@ def test_caltech256_sequential_sampler():
 def test_caltech256_random_sampler():
     """
     Feature: Caltech256Dataset
-    Description: test Caltech256Dataset with RandomSampler
-    Expectation: the data is processed successfully
+    Description: Test Caltech256Dataset with RandomSampler
+    Expectation: The data is processed successfully
     """
     logger.info("Test Caltech256Dataset Op with RandomSampler")
     # define parameters
@@ -166,8 +166,8 @@ def test_caltech256_random_sampler():
 def test_caltech256_exception():
     """
     Feature: Caltech256Dataset
-    Description: test error cases for Caltech256Dataset
-    Expectation: throw correct error and message
+    Description: Test error cases for Caltech256Dataset
+    Expectation: Throw correct error and message
     """
     logger.info("Test error cases for Caltech256Dataset")
     error_msg_1 = "sampler and shuffle cannot be specified at the same time"

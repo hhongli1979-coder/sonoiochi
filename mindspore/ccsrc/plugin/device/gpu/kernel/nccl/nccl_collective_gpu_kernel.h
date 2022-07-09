@@ -92,7 +92,7 @@ class NcclCollectiveGpuKernel : public NcclGpuKernelMod {
       }
       size_t size = sizeof(T);
       for (size_t j = 0; j < shape.size(); j++) {
-        size *= IntToSize(shape[j]);
+        size *= LongToSizeClipNeg(shape[j]);
       }
       size_t aligned_size = (nccl_kernel_type_ != NCCL_ALL_REDUCE) ? size : AlignMemorySize(size);
       input_size_list_.push_back(aligned_size);
@@ -107,7 +107,7 @@ class NcclCollectiveGpuKernel : public NcclGpuKernelMod {
       }
       size_t size = sizeof(T);
       for (size_t j = 0; j < shape.size(); j++) {
-        size *= IntToSize(shape[j]);
+        size *= LongToSizeClipNeg(shape[j]);
       }
       size_t aligned_size = (nccl_kernel_type_ != NCCL_ALL_REDUCE) ? size : AlignMemorySize(size);
       output_size_list_.push_back(aligned_size);
@@ -212,6 +212,12 @@ class NcclCollectiveGpuKernel : public NcclGpuKernelMod {
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", only support these types: sum, max, min, prod currently, "
                           << "but got " << type;
       }
+    }
+
+    // The boolean is not supported by NCCL. Convert boolean + reducesum to uint8_t + reducemax will get same result.
+    if ((nccl_reduce_type_ == ncclSum && std::is_same<T, bool>::value)) {
+      nccl_reduce_type_ = ncclMax;
+      nccl_data_type_ = ncclUint8;
     }
 
     auto root_rank = prim->GetAttr(kAttrRootRank);

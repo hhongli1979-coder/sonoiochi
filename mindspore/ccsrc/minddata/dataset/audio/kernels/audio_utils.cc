@@ -197,170 +197,6 @@ Status Phase(const std::shared_ptr<Tensor> &angle_0, const std::shared_ptr<Tenso
   return Status::OK();
 }
 
-template <typename T>
-Status CreateTriangularFilterbank(std::shared_ptr<Tensor> *output, const std::shared_ptr<Tensor> &all_freqs,
-                                  const std::shared_ptr<Tensor> &f_pts) {
-  // calculate the difference between each mel point and each stft freq point in hertz.
-  std::vector<T> f_diff;
-  auto iter_fpts1 = f_pts->begin<T>();
-  auto iter_fpts2 = f_pts->begin<T>();
-  ++iter_fpts2;
-  for (size_t i = 1; i < f_pts->Size(); i++) {
-    f_diff.push_back(*iter_fpts2 - *iter_fpts1);
-    ++iter_fpts2;
-    ++iter_fpts1;
-  }
-
-  std::vector<T> slopes;
-  TensorShape slopes_shape({all_freqs->Size(), f_pts->Size()});
-  auto iter_all_freq = all_freqs->begin<T>();
-  for (; iter_all_freq != all_freqs->end<T>(); ++iter_all_freq) {
-    auto iter_f_pts = f_pts->begin<T>();
-    for (; iter_f_pts != f_pts->end<T>(); ++iter_f_pts) {
-      slopes.push_back(*iter_f_pts - *iter_all_freq);
-    }
-  }
-
-  // calculate up and down slopes for creating overlapping triangles.
-  std::vector<T> down_slopes;
-  TensorShape down_slopes_shape({all_freqs->Size(), f_pts->Size() - 2});
-  for (size_t row = 0; row < down_slopes_shape[0]; row++)
-    for (size_t col = 0; col < down_slopes_shape[1]; col++) {
-      down_slopes.push_back(-slopes[col + row * f_pts->Size()] / f_diff[col]);
-    }
-  std::vector<T> up_slopes;
-  TensorShape up_slopes_shape({all_freqs->Size(), f_pts->Size() - 2});
-  for (size_t row = 0; row < up_slopes_shape[0]; row++)
-    for (size_t col = 2; col < f_pts->Size(); col++) {
-      up_slopes.push_back(slopes[col + row * f_pts->Size()] / f_diff[col - 1]);
-    }
-
-  // clip the value of triangles and save into fb.
-  std::vector<T> fb;
-  TensorShape fb_shape({all_freqs->Size(), f_pts->Size() - 2});
-  for (size_t i = 0; i < down_slopes.size(); i++) {
-    fb.push_back(std::max(0.0f, std::min(down_slopes[i], up_slopes[i])));
-  }
-
-  std::shared_ptr<Tensor> fb_tensor;
-  RETURN_IF_NOT_OK(Tensor::CreateFromVector(fb, fb_shape, &fb_tensor));
-  *output = fb_tensor;
-  return Status::OK();
-}
-
-Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_min, float f_max, int32_t n_mels,
-                    int32_t sample_rate, NormType norm, MelType mel_type) {
-  // min_log_hz, min_log_mel, logstep and f_sp are the const of the mel value equation.
-  const double min_log_hz = 1000.0;
-  const double min_log_mel = 1000 / (200.0 / 3);
-  const double logstep = log2(6.4) / 27.0;
-  const double f_sp = 200.0 / 3;
-
-  // hez_to_mel_c and mel_to_hz_c are the const coefficient of mel frequency cepstrum.
-  const double hz_to_mel_c = 2595.0;
-  const double mel_to_hz_c = 700.0;
-
-  // all_freqs is equivalent filterbank construction.
-  std::shared_ptr<Tensor> all_freqs;
-  // the sampling frequency is at least twice the highest frequency of the signal.
-  const double signal_times = 2;
-  RETURN_IF_NOT_OK(Linspace<float>(&all_freqs, 0, sample_rate / signal_times, n_freqs));
-
-  // calculate mel value by f_min and f_max.
-  double m_min = 0.0;
-  double m_max = 0.0;
-  if (mel_type == MelType::kHtk) {
-    m_min = hz_to_mel_c * log10(1.0 + (f_min / mel_to_hz_c));
-    m_max = hz_to_mel_c * log10(1.0 + (f_max / mel_to_hz_c));
-  } else {
-    m_min = (f_min - 0.0) / f_sp;
-    m_max = (f_max - 0.0) / f_sp;
-    if (m_min >= min_log_hz) {
-      m_min = min_log_mel + log2(f_min / min_log_hz) / logstep;
-    }
-    if (m_max >= min_log_hz) {
-      m_max = min_log_mel + log2(f_max / min_log_hz) / logstep;
-    }
-  }
-
-  // m_pts is mel value sequence in linspace of  (m_min, m_max).
-  std::shared_ptr<Tensor> m_pts;
-  const int32_t bias = 2;
-  RETURN_IF_NOT_OK(Linspace<float>(&m_pts, m_min, m_max, n_mels + bias));
-
-  // f_pts saves hertz(mel) though 700.0 * (10.0 **(mel/ 2595.0) - 1.).
-  std::shared_ptr<Tensor> f_pts;
-  const double htk_mel_c = 10.0;
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(m_pts->shape(), DataType(DataType::DE_FLOAT32), &f_pts));
-
-  if (mel_type == MelType::kHtk) {
-    auto iter_f = f_pts->begin<float>();
-    auto iter_m = m_pts->begin<float>();
-    for (; iter_m != m_pts->end<float>(); ++iter_m) {
-      *iter_f = mel_to_hz_c * (pow(htk_mel_c, *iter_m / hz_to_mel_c) - 1.0);
-      ++iter_f;
-    }
-  } else {
-    auto iter_f = f_pts->begin<float>();
-    auto iter_m = m_pts->begin<float>();
-    for (; iter_m != m_pts->end<float>(); iter_m++, iter_f++) {
-      *iter_f = f_sp * (*iter_m);
-    }
-    iter_f = f_pts->begin<float>();
-    iter_m = m_pts->begin<float>();
-    for (; iter_m != m_pts->end<float>(); iter_m++, iter_f++) {
-      if (*iter_m >= min_log_mel) {
-        *iter_f = min_log_hz * exp(logstep * (*iter_m - min_log_mel));
-      }
-    }
-  }
-
-  // create filterbank
-  TensorShape fb_shape({all_freqs->Size(), f_pts->Size() - 2});
-  std::shared_ptr<Tensor> fb;
-  RETURN_IF_NOT_OK(CreateTriangularFilterbank<float>(&fb, all_freqs, f_pts));
-
-  // normalize with Slaney
-  std::vector<float> enorm;
-  if (norm == NormType::kSlaney) {
-    auto iter_f_pts_0 = f_pts->begin<float>();
-    auto iter_f_pts_2 = f_pts->begin<float>();
-    iter_f_pts_2++;
-    iter_f_pts_2++;
-    for (; iter_f_pts_2 != f_pts->end<float>(); iter_f_pts_0++, iter_f_pts_2++) {
-      enorm.push_back(2.0f / (*iter_f_pts_2 - *iter_f_pts_0));
-    }
-    auto iter_fb = fb->begin<float>();
-    for (size_t row = 0; row < fb_shape[0]; row++) {
-      for (size_t col = 0; col < fb_shape[1]; col++) {
-        *iter_fb = (*iter_fb) * enorm[col];
-        iter_fb++;
-      }
-    }
-    enorm.clear();
-  }
-
-  // anomaly detection.
-  auto iter_fb = fb->begin<float>();
-  std::vector<float> max_val(fb_shape[1], 0);
-  for (size_t row = 0; row < fb_shape[0]; row++) {
-    for (size_t col = 0; col < fb_shape[1]; col++) {
-      max_val[col] = std::max(max_val[col], *iter_fb);
-      iter_fb++;
-    }
-  }
-  for (size_t col = 0; col < fb_shape[1]; col++) {
-    CHECK_FAIL_RETURN_UNEXPECTED(
-      max_val[col] >= 1e-8,
-      "MelscaleFbanks: at least one mel filterbank is all zeros, check if the value for 'n_mels' " +
-        std::to_string(n_mels) + " is set too high or the value for 'n_freqs' " + std::to_string(n_freqs) +
-        " is set too low.");
-  }
-
-  *output = fb;
-  return Status::OK();
-}
-
 /// \brief Calculate magnitude.
 /// \param[in] alphas - The alphas.
 /// \param[in] abs_0 - The norm.
@@ -1016,13 +852,13 @@ Status ReadWaveFile(const std::string &wav_file_dir, std::vector<float> *wavefor
   in.read(reinterpret_cast<char *>(header), sizeof(WavHeader));
   *sample_rate = header->sample_rate;
   float bytes_per_sample = header->bits_per_sample / 8;
+  auto sub_chunk2_size = header->sub_chunk2_size;
   if (bytes_per_sample == 0) {
     in.close();
     delete header;
-    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
-                  "ReadWaveFile: zero division error, bits per sample of the audio can not be zero.");
+    RETURN_STATUS_UNEXPECTED("ReadWaveFile: zero division error, bits per sample of the audio can not be zero.");
   }
-  int num_samples = header->sub_chunk2_size / bytes_per_sample;
+  int num_samples = sub_chunk2_size / bytes_per_sample;
   std::unique_ptr<int16_t[]> data = std::make_unique<int16_t[]>(num_samples);
   in.read(reinterpret_cast<char *>(data.get()), sizeof(int16_t) * num_samples);
   waveform_vec->resize(num_samples);
@@ -2049,6 +1885,283 @@ Status GriffinLim(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> 
     return GriffinLimImpl<double>(input_tensor, output, n_fft, n_iter, win_length, hop_length, window_type, power,
                                   momentum, length, rand_init, rnd);
   }
+}
+
+template <typename T>
+Status InverseMelScaleImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_stft,
+                           int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t max_iter,
+                           float tolerance_loss, float tolerance_change, float sgd_lr, float sgd_momentum,
+                           NormType norm, MelType mel_type, std::mt19937 rnd) {
+  f_max = f_max == 0 ? static_cast<T>(std::floor(sample_rate / 2)) : f_max;
+  // create fb mat <freq, n_mels>
+  std::shared_ptr<Tensor> freq_bin_mat;
+  RETURN_IF_NOT_OK(CreateFbanks<T>(&freq_bin_mat, n_stft, f_min, f_max, n_mels, sample_rate, norm, mel_type));
+
+  auto fb_ptr = &*freq_bin_mat->begin<float>();
+  Eigen::Map<Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic>> matrix_fb(fb_ptr, n_mels, n_stft);
+  // pack melspec <n, n_mels, time>
+  TensorShape input_shape = input->shape();
+  TensorShape input_reshape({input->Size() / input_shape[-1] / input_shape[-2], input_shape[-2], input_shape[-1]});
+  RETURN_IF_NOT_OK(input->Reshape(input_reshape));
+  CHECK_FAIL_RETURN_UNEXPECTED(n_mels == input_shape[-1 * TWO],
+                               "InverseMelScale: n_mels must be equal to the penultimate dimension of input.");
+
+  int time = input_shape[-1];
+  int freq = matrix_fb.cols();
+  // input matrix 3d
+  std::vector<T> specgram;
+  // engine for random matrix
+  std::uniform_real_distribution<T> dist(0, 1);
+  for (int channel = 0; channel < input_reshape[0]; channel++) {
+    // slice by first dimension
+    auto data_ptr = &*input->begin<T>();
+    Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> input_channel(data_ptr + time * n_mels * channel, time,
+                                                                               n_mels);
+    // init specgram at n=channel
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_channel =
+      Eigen::MatrixXd::Zero(time, freq).unaryExpr([&rnd, &dist](double dummy) { return dist(rnd); });
+    std::vector<T> vec_channel(mat_channel.data(), mat_channel.data() + mat_channel.size());
+    std::shared_ptr<Tensor> param_channel;
+    TensorShape output_shape = TensorShape({freq, time});
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(vec_channel, TensorShape({freq * time}), &param_channel));
+    // sgd
+    T loss = std::numeric_limits<T>::max();
+    for (int epoch = 0; epoch < max_iter; epoch++) {
+      auto pred = mat_channel * (matrix_fb.transpose().template cast<T>());
+      // cal loss with pred and gt
+      auto diff = input_channel - pred;
+      T new_loss = diff.array().square().mean();
+      // cal grad
+      auto grad = diff * (matrix_fb.template cast<T>()) * (-1) / time;
+      Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_grad = grad;
+      std::vector<T> vec_grad(mat_grad.data(), mat_grad.data() + mat_grad.size());
+      std::shared_ptr<Tensor> tensor_grad;
+      RETURN_IF_NOT_OK(Tensor::CreateFromVector(vec_grad, TensorShape({grad.size()}), &tensor_grad));
+
+      std::shared_ptr<Tensor> nspec;
+      RETURN_IF_NOT_OK(SGD<T>(param_channel, &nspec, tensor_grad, sgd_lr, sgd_momentum));
+
+      T diff_loss = std::abs(loss - new_loss);
+      if ((new_loss < tolerance_loss) || (diff_loss < tolerance_change)) {
+        break;
+      }
+      loss = new_loss;
+      data_ptr = &*nspec->begin<T>();
+      mat_channel = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>>(data_ptr, time, freq);
+      // use new mat_channel to update param_channel
+      RETURN_IF_NOT_OK(Tensor::CreateFromTensor(nspec, &param_channel));
+    }
+    // clamp and transpose
+    auto res = mat_channel.cwiseMax(0);
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_res = res;
+    std::vector<T> spec_channel(mat_res.data(), mat_res.data() + mat_res.size());
+    specgram.insert(specgram.end(), spec_channel.begin(), spec_channel.end());
+  }
+  std::shared_ptr<Tensor> final_out;
+  if (input_shape.Size() > TWO) {
+    std::vector<int64_t> out_shape_vec = input_shape.AsVector();
+    out_shape_vec[input_shape.Size() - 1] = time;
+    out_shape_vec[input_shape.Size() - TWO] = freq;
+    TensorShape output_shape(out_shape_vec);
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(specgram, output_shape, &final_out));
+  } else {
+    TensorShape output_shape = TensorShape({input_reshape[0], freq, time});
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(specgram, output_shape, &final_out));
+  }
+  *output = final_out;
+  return Status::OK();
+}
+
+Status InverseMelScale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_stft,
+                       int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t max_iter,
+                       float tolerance_loss, float tolerance_change, float sgd_lr, float sgd_momentum, NormType norm,
+                       MelType mel_type, std::mt19937 rnd) {
+  std::shared_ptr<Tensor> input_tensor;
+  if (input->type() != DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
+    return InverseMelScaleImpl<float>(input_tensor, output, n_stft, n_mels, sample_rate, f_min, f_max, max_iter,
+                                      tolerance_loss, tolerance_change, sgd_lr, sgd_momentum, norm, mel_type, rnd);
+  } else {
+    input_tensor = input;
+    return InverseMelScaleImpl<double>(input_tensor, output, n_stft, n_mels, sample_rate, f_min, f_max, max_iter,
+                                       tolerance_loss, tolerance_change, sgd_lr, sgd_momentum, norm, mel_type, rnd);
+  }
+}
+
+template <typename T>
+Status GetSincResampleKernel(int32_t orig_freq, int32_t des_freq, ResampleMethod resample_method,
+                             int32_t lowpass_filter_width, float rolloff, float beta, DataType datatype,
+                             std::shared_ptr<Tensor> *kernel, int32_t *width) {
+  float base_freq = static_cast<float>(std::min(orig_freq, des_freq));
+  // Removing the highest frequencies to perform antialiasing filtering. This is needed in both upsampling and
+  // downsampling
+  base_freq *= rolloff;
+  // The key idea of the algorithm is that x(t) can be exactly reconstructed from x[i] (tensor) using the sinc
+  // interpolation formula:
+  //  x(t) = sum_i x[i] sinc(pi * orig_freq * (i / orig_freq - t))
+  // We can then sample the function x(t) with a different sample rate:
+  //  y[j] = sum_i x[i] sinc(pi * orig_freq * (i / orig_freq - j / des_freq))
+  *width = static_cast<int32_t>(ceil(static_cast<float>(lowpass_filter_width * orig_freq) / base_freq));
+  int32_t kernel_length = 2 * (*width) + orig_freq;
+  std::shared_ptr<Tensor> idx;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1, kernel_length}), datatype, &idx));
+  auto idx_it = idx->begin<T>();
+  for (int32_t i = -(*width); i < (*width + orig_freq); i++) {
+    *idx_it = static_cast<T>(i);
+    idx_it++;
+  }
+  std::vector<std::shared_ptr<Tensor>> kernels_vec;
+  std::shared_ptr<Tensor> filter;
+  RETURN_IF_NOT_OK(Tensor::CreateFromTensor(idx, &filter));
+  auto filter_begin = filter->begin<T>();
+  auto filter_end = filter->end<T>();
+  std::shared_ptr<Tensor> window;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(filter->shape(), filter->type(), &window));
+  auto window_it = window->begin<T>();
+  idx_it = idx->begin<T>();
+  // Compute the filter for resample, sinc interpolation
+  for (int32_t i = 0; i < des_freq; i++) {
+    while (filter_begin != filter_end) {
+      *filter_begin = (static_cast<T>(-i) / des_freq + *idx_it / orig_freq) * base_freq;
+      *filter_begin =
+        std::clamp(*filter_begin, static_cast<T>(-lowpass_filter_width), static_cast<T>(lowpass_filter_width));
+      // Build window
+      if (resample_method == ResampleMethod::kSincInterpolation) {
+        *window_it = *filter_begin * PI / lowpass_filter_width / 2.0;
+        *window_it = pow(cos(*window_it), 2);
+      } else {
+#ifdef __APPLE__
+        RETURN_STATUS_ERROR(StatusCode::kMDNotImplementedYet,
+                            "Resample: ResampleMethod of Kaiser Window is not supported on MacOS yet.");
+#else
+        *window_it =
+          static_cast<T>(std::cyl_bessel_i(3.0, beta * sqrt(1 - pow((*filter_begin / lowpass_filter_width), 2)))) /
+          (static_cast<T>(std::cyl_bessel_if(3.0, beta)));
+#endif
+      }
+      *filter_begin *= PI;
+      // sinc function
+      if (*filter_begin == 0) {
+        *filter_begin = 1.0;
+      } else {
+        *filter_begin = sin(*filter_begin) / *filter_begin;
+      }
+      *filter_begin *= (*window_it);
+      ++window_it;
+      ++filter_begin;
+      ++idx_it;
+    }
+    std::shared_ptr<Tensor> temp_filter;
+    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(filter, &temp_filter));
+    kernels_vec.emplace_back(temp_filter);
+    window_it = window->begin<T>();
+    filter_begin = filter->begin<T>();
+    idx_it = idx->begin<T>();
+  }
+  T scale = static_cast<T>(base_freq) / orig_freq;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({des_freq, kernel_length}), datatype, kernel));
+  T temp;
+  for (int32_t i = 0; i < des_freq; i++) {
+    for (int32_t j = 0; j < kernel_length; j++) {
+      RETURN_IF_NOT_OK(kernels_vec.at(i)->GetItemAt<T>(&temp, {0, j}));
+      temp *= scale;
+      RETURN_IF_NOT_OK((*kernel)->SetItemAt<T>({i, j}, temp));
+    }
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status ResampleSingle(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+                      const std::shared_ptr<Tensor> &kernel, int32_t orig_freq, int32_t target_length) {
+  int32_t pad_length = input->shape()[-1];
+  RETURN_IF_NOT_OK(input->Reshape(TensorShape({pad_length})));
+  int32_t kernel_x = kernel->shape()[0];
+  int32_t kernel_y = kernel->shape()[1];
+  std::shared_ptr<Tensor> multi_input;
+  int32_t resample_num = static_cast<int32_t>(ceil(static_cast<float>(target_length) / kernel_x));
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({resample_num, kernel_y}), input->type(), &multi_input));
+  int x_dim = 0;
+  // Slice the waveform with stride orig_freq and length kernel_y
+  for (int i = 0; i + kernel_y < pad_length && x_dim < resample_num; i += orig_freq) {
+    std::vector<dsize_t> slice_idx(kernel_y);
+    std::iota(slice_idx.begin(), slice_idx.end(), i);
+    std::shared_ptr<Tensor> input_slice;
+    RETURN_IF_NOT_OK(input->Slice(&input_slice, std::vector<SliceOption>({SliceOption(slice_idx)})));
+    RETURN_IF_NOT_OK(multi_input->InsertTensor({x_dim}, input_slice));
+    ++x_dim;
+  }
+  auto multi_input_ptr = &*multi_input->begin<T>();
+  auto kernel_ptr = &*kernel->begin<T>();
+  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> multi_input_matrix(multi_input_ptr, kernel_y,
+                                                                                  resample_num);
+  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> kernel_matrix(kernel_ptr, kernel_y, kernel_x);
+  Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mul_matrix =
+    (multi_input_matrix.transpose() * (kernel_matrix)).transpose();
+  std::vector<T> mul_mat(mul_matrix.data(), mul_matrix.data() + mul_matrix.size());
+  std::shared_ptr<Tensor> resampled;
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(mul_mat, &resampled));
+  std::vector<dsize_t> resampled_idx(target_length);
+  std::iota(resampled_idx.begin(), resampled_idx.end(), 0);
+  RETURN_IF_NOT_OK(resampled->Slice(output, std::vector<SliceOption>({SliceOption(resampled_idx)})));
+  return Status::OK();
+}
+
+template <typename T>
+Status Resample(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float orig_freq, float des_freq,
+                ResampleMethod resample_method, int32_t lowpass_filter_width, float rolloff, float beta) {
+  TensorShape input_shape = input->shape();
+  int32_t waveform_length = input_shape[-1];
+  int32_t num_waveform = input->Size() / waveform_length;
+  TensorShape to_shape = TensorShape({num_waveform, waveform_length});
+  RETURN_IF_NOT_OK(input->Reshape(to_shape));
+
+  int32_t gcd = std::gcd(static_cast<int32_t>(orig_freq), static_cast<int32_t>(des_freq));
+  CHECK_FAIL_RETURN_UNEXPECTED(gcd != 0, "Resample: gcd cannet be equal to 0.");
+  int32_t orig_freq_prime = static_cast<int32_t>(floor(orig_freq / gcd));
+  int32_t des_freq_prime = static_cast<int32_t>(floor(des_freq / gcd));
+  std::shared_ptr<Tensor> kernel;
+  int32_t width = 0;
+  RETURN_IF_NOT_OK(GetSincResampleKernel<T>(orig_freq_prime, des_freq_prime, resample_method, lowpass_filter_width,
+                                            rolloff, beta, input->type(), &kernel, &width));
+  // padding
+  int32_t pad_length = waveform_length + 2 * width + orig_freq_prime;
+  std::shared_ptr<Tensor> waveform_pad;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1, pad_length}), input->type(), &waveform_pad));
+  RETURN_IF_NOT_OK(Pad<T>(input, &waveform_pad, width, width + orig_freq_prime, BorderType::kConstant));
+
+  int32_t target_length =
+    static_cast<int32_t>(std::ceil(static_cast<double>(des_freq_prime * waveform_length) / orig_freq_prime));
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({num_waveform, target_length}), input->type(), output));
+  for (int32_t i = 0; i < num_waveform; i++) {
+    std::shared_ptr<Tensor> single_waveform;
+    RETURN_IF_NOT_OK(waveform_pad->Slice(
+      &single_waveform, std::vector<SliceOption>({SliceOption(std::vector<dsize_t>{i}), SliceOption(true)})));
+    std::shared_ptr<Tensor> resampled_single;
+    RETURN_IF_NOT_OK(ResampleSingle<T>(single_waveform, &resampled_single, kernel, orig_freq_prime, target_length));
+    RETURN_IF_NOT_OK((*output)->InsertTensor({i}, resampled_single));
+  }
+  std::vector<dsize_t> shape_vec = input_shape.AsVector();
+  shape_vec.at(shape_vec.size() - 1) = static_cast<dsize_t>(target_length);
+  TensorShape output_shape(shape_vec);
+  RETURN_IF_NOT_OK((*output)->Reshape(output_shape));
+  return Status::OK();
+}
+
+Status Resample(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float orig_freq, float des_freq,
+                ResampleMethod resample_method, int32_t lowpass_filter_width, float rolloff, float beta) {
+  RETURN_IF_NOT_OK(ValidateLowRank("Resample", input, kMinAudioDim, "<..., time>"));
+  RETURN_IF_NOT_OK(ValidateTensorNumeric("Resample", input));
+  if (input->type().value() == DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(
+      Resample<double>(input, output, orig_freq, des_freq, resample_method, lowpass_filter_width, rolloff, beta));
+  } else {
+    std::shared_ptr<Tensor> waveform;
+    RETURN_IF_NOT_OK(TypeCast(input, &waveform, DataType(DataType::DE_FLOAT32)));
+    RETURN_IF_NOT_OK(
+      Resample<float>(waveform, output, orig_freq, des_freq, resample_method, lowpass_filter_width, rolloff, beta));
+  }
+  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore

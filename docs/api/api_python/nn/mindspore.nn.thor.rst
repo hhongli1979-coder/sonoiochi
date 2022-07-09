@@ -1,7 +1,7 @@
 mindspore.nn.thor
 ==================
 
-.. py:class:: mindspore.nn.thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0, batch_size=32, use_nesterov=False, decay_filter=<function <lambda> at 0x0000029724CFA048>, split_indices=None, enable_clip_grad=False, frequency=100)
+.. py:function:: mindspore.nn.thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0, batch_size=32, use_nesterov=False, decay_filter=lambda x: x.name not in [], split_indices=None, enable_clip_grad=False, frequency=100)
 
     通过二阶算法THOR更新参数。
 
@@ -55,11 +55,11 @@ mindspore.nn.thor
     - **gradients** （tuple[Tensor]） - 训练参数的梯度，矩阵维度与训练参数相同。
 
     **输出：**
-    
+
     tuple[bool]，所有元素都为True。
 
     **异常：**
-    
+
     - **TypeError** - `learning_rate` 不是张量。
     - **TypeError** - `loss_scale` 、 `momentum` 或 `frequency` 不是浮点数。
     - **TypeError** - `weight_decay` 既不是浮点数也不是整数。

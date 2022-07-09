@@ -32,8 +32,15 @@
 
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
+constexpr auto kFractionalAvgPoolGradOpName = "FractionalAvgPoolGrad";
+constexpr auto kSegmentMaxOpName = "SegmentMax";
+constexpr auto kSegmentMinOpName = "SegmentMin";
+constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kConcatOpName = "Concat";
+constexpr auto kListDiffOpName = "ListDiff";
 constexpr auto kUniqueOpName = "Unique";
+constexpr auto kUniqueWithPadOpName = "UniqueWithPad";
+constexpr auto kUniqueConsecutiveOpName = "UniqueConsecutive";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
 constexpr auto kCTCGreedyDecoderOpName = "CTCGreedyDecoder";
@@ -62,6 +69,7 @@ constexpr auto kBatchNormGradWithActivation = "BatchNormGradWithActivation";
 constexpr auto kBatchNormGradWithAddAndActivation = "BatchNormGradWithAddAndActivation";
 constexpr auto kClearZeroOpName = "ClearZero";
 constexpr auto kAtomicAddrCleanOpName = "AtomicAddrClean";
+constexpr auto kDynamicAtomicAddrCleanOpName = "DynamicAtomicAddrClean";
 constexpr auto kGetNextOpName = "GetNext";
 constexpr auto kInitDatasetQueueOpName = "InitDataSetQueue";
 constexpr auto kEndOfSequence = "EndOfSequence";
@@ -92,6 +100,7 @@ constexpr auto kTileOpName = "Tile";
 constexpr auto kScatterNdOpName = "ScatterNd";
 constexpr auto kStridedSliceAssignOpName = "StridedSliceAssign";
 constexpr auto kStridedSliceOpName = "StridedSlice";
+constexpr auto kEyeOpName = "Eye";
 constexpr auto kStridedSliceGradOpName = "StridedSliceGrad";
 constexpr auto kSparseGatherV2OpName = "SparseGatherV2";
 constexpr auto kUnsortedSegmentProdOpName = "UnsortedSegmentProd";
@@ -142,6 +151,7 @@ constexpr auto kSqrtOpName = "Sqrt";
 constexpr auto kRsqrtOpName = "Rsqrt";
 constexpr auto kRsqrtGradOpName = "RsqrtGrad";
 constexpr auto kErfOpName = "Erf";
+constexpr auto kDivOpName = "Div";
 constexpr auto kRealDivOpName = "RealDiv";
 constexpr auto kLambUpdateWithLROpName = "LambUpdateWithLR";
 constexpr auto kLambNextMVWithDecayOpName = "LambNextMVWithDecay";
@@ -171,10 +181,13 @@ constexpr auto kConfusionMulGradOpName = "ConfusionMulGrad";
 constexpr auto kStreamSwitchOpName = "StreamSwitch";
 constexpr auto kStreamActiveOpName = "StreamActive";
 constexpr auto kAssignAddOpName = "AssignAdd";
+constexpr auto kAssignSubOpName = "AssignSub";
 constexpr auto kSendOpName = "StreamSend";
 constexpr auto kRecvOpName = "StreamRecv";
 constexpr auto kRpcSendOpName = "RpcSend";
 constexpr auto kRpcRecvOpName = "RpcRecv";
+constexpr auto kReluOpName = "ReLU";
+constexpr auto kReluGradOpName = "ReluGrad";
 constexpr auto kReluV2OpName = "ReLUV2";
 constexpr auto kReluGradV2OpName = "ReluGradV2";
 constexpr auto kAddOpName = "Add";
@@ -251,6 +264,7 @@ constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
 constexpr auto kGatherV2OpName = "Gather";
 constexpr auto kPaddingOpName = "Padding";
+constexpr auto kPoolingOpName = "Pooling";
 constexpr auto kAvgPoolOpName = "AvgPool";
 constexpr auto kAvgPoolGradOpName = "AvgPoolGrad";
 constexpr auto kAvgPool3DOpName = "AvgPool3D";
@@ -287,6 +301,7 @@ constexpr auto kReduceMaxOpName = "ReduceMax";
 constexpr auto kReduceMeanOpName = "ReduceMean";
 constexpr auto kReduceAnyOpName = "ReduceAny";
 constexpr auto kReduceAllOpName = "ReduceAll";
+constexpr auto kRenormOpName = "Renorm";
 constexpr auto kFusedWeightScaleApplyMomentum = "FusedWeightScaleApplyMomentum";
 constexpr auto kFusedWeightApplyMomentum = "FusedWeightApplyMomentum";
 constexpr auto kFusedScaleApplyMomentum = "FusedScaleApplyMomentum";
@@ -333,6 +348,7 @@ constexpr auto kSubAndFilterOpName = "SubAndFilter";
 constexpr auto kPadAndShiftOpName = "PadAndShift";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsOpName = "SparseSoftmaxCrossEntropyWithLogits";
 constexpr auto kOneHotOpName = "OneHot";
+constexpr auto kSigmoidOpName = "Sigmoid";
 constexpr auto kSoftmaxCrossEntropyWithLogitsOpName = "SoftmaxCrossEntropyWithLogits";
 constexpr auto kUniformCandidateSamplerOpName = "UniformCandidateSampler";
 constexpr auto kLogSoftmaxGradOpName = "LogSoftmaxGrad";
@@ -355,11 +371,37 @@ constexpr auto kEnvironSetOpName = "EnvironSet";
 constexpr auto kEnvironGetOpName = "EnvironGet";
 constexpr auto kEnvironDestroyAllOpName = "EnvironDestroyAll";
 constexpr auto kNonDeterministicInts = "NonDeterministicInts";
+constexpr auto kResizeBicubicOpName = "ResizeBicubic";
 constexpr auto kUpdateStateOpName = "UpdateState";
+constexpr auto kTruncatedNormal = "TruncatedNormal";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
+constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
+constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kNonZeroOpName = "NonZero";
+constexpr auto kExtractGlimpse = "ExtractGlimpse";
+constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
+constexpr auto kParallelResizeBilinearGradOpName = "ParallelResizeBilinearGrad";
+constexpr auto kArgminV2OpName = "ArgminV2";
+constexpr auto kCentralizationOpName = "Centralization";
+constexpr auto kGatherOpName = "Gather";
+constexpr auto kGatherDOpName = "GatherD";
+constexpr auto kEmbeddingLookupCommGradOpName = "EmbeddingLookupCommGrad";
+constexpr auto kSubscalarOpName = "Subscalar";
+constexpr auto kUnsortedSegmentSumOpName = "UnsortedSegmentSum";
+constexpr auto kCumSumOpName = "CumSum";
+constexpr auto kCumProdOpName = "CumProd";
+constexpr auto kUnsortedSegmentMaxOpName = "UnsortedSegmentMax";
+constexpr auto kCSRReduceSumOpName = "CSRReduceSum";
+constexpr auto kCSRMVOpName = "CSRMV";
+constexpr auto kCSRMMOpName = "CSRMM";
+constexpr auto kCSRMulOpName = "CSRMul";
+constexpr auto kCSRDivOpName = "CSRDiv";
+constexpr auto kCSRGatherOpName = "CSRGather";
+constexpr auto kCSR2COOOpName = "CSR2COO";
+constexpr auto kCOO2CSROpName = "COO2CSR";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -376,14 +418,21 @@ constexpr auto kHcomOpTypeReceive = "HcomReceive";
 constexpr auto kHcomOpTypeReduceScatter = "HcomReduceScatter";
 
 // attr key name
+constexpr auto kAttrAlignCorners = "align_corners";
+constexpr auto kAttrHalfPixelCenters = "half_pixel_centers";
 constexpr auto kAttrInputNames = "input_names";
 constexpr auto kAttrAttrNames = "attr_names";
+constexpr auto kAttrBins = "bins";
+constexpr auto kAttrMin = "min";
+constexpr auto kAttrMax = "max";
 constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
 constexpr auto kAttrAsync = "async";
 constexpr auto kAttrOffload = "offload";
+constexpr auto kAttrOutIdx = "out_idx";
 constexpr auto kAttrVisited = "visited";
+constexpr auto kAttrReshapePaddingAxis = "reshape_padding_axis";
 constexpr auto kAttrShape = "shape";
 constexpr auto kAttrMomentum = "momentum";
 constexpr auto kAttrEps = "eps";
@@ -431,6 +480,7 @@ constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
+constexpr auto kAttrRankList = "rank_list";
 constexpr auto kAttrGroups = "groups";
 constexpr auto kAttrGroupBack = "group_back";
 constexpr auto kAttrFracZGroup = "fracz_group";
@@ -440,6 +490,7 @@ constexpr auto kAttrDestRank = "dest_rank";
 constexpr auto kAttrSrcRank = "src_rank";
 constexpr auto kAttrSrTag = "sr_tag";
 constexpr auto kAttrRootRank = "root_rank";
+constexpr auto kAttrComm = "comm";
 constexpr auto kAttrIsTraining = "is_training";
 constexpr auto kAttrFusionId = "fusion_id";
 constexpr auto kAttrDuplicated = "duplicated";
@@ -456,18 +507,22 @@ constexpr auto kAttrDatadumpOriginalNames = "_datadump_original_names";
 constexpr auto kAttrDatadumpIsMultiop = "_datadump_is_multiop";
 constexpr auto kAttrNeedRecordEvent = "need_record_event";
 constexpr auto kAttrStreamId = "stream_id";
+constexpr auto kAttrRecomputeId = "recompute_id";
 constexpr auto kAttrRecordEvent = "record_event";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
 constexpr auto kAttrWaitEventStream = "wait_event_stream";
+constexpr auto kAttrStream = "stream";
 constexpr auto kAttrIndex = "index";
 constexpr auto kAttrSplitDim = "split_dim";
 constexpr auto kAttrNumSplit = "num_split";
 constexpr auto kAttrReduction = "reduction";
 constexpr auto kAttrOutputNum = "output_num";
+constexpr auto kAttrOutputSize = "output_size";
 constexpr auto kAttrSizeSplits = "size_splits";
 constexpr auto kAttrOutputDefault = "output_default";
 constexpr auto kAttrPrimitiveTarget = "primitive_target";
+constexpr auto kAttrNotSupportOpForDevice = "not_support_op_for_device";
 constexpr auto kAttrUseLocking = "use_locking";
 constexpr auto kAttrReduceScatterFlag = "reduce_scatter_flag";
 constexpr auto kAttrOffset = "offset";
@@ -507,6 +562,10 @@ constexpr auto kAttrDilation = "dilation";
 constexpr auto kAttrPadMode = "pad_mode";
 constexpr auto kAttrPad = "pad";
 constexpr auto kAttrPadding = "padding";
+constexpr auto kAttrMode = "mode";
+constexpr auto kAttrWindow = "window";
+constexpr auto kAttrCeilMode = "ceil_mode";
+constexpr auto kAttrGlobalPooling = "global_pooling";
 constexpr auto kAttrNonTask = "non_task";
 constexpr auto kAttrIsGrad = "is_grad";
 constexpr auto kAttrRecompute = "recompute";
@@ -537,6 +596,7 @@ constexpr auto kAttrFixedOutputFormat = "fixed_output_format";
 constexpr auto kAttrFixedInputDeviceShape = "fixed_input_device_shape";
 constexpr auto kAttrFixedOutputDeviceShape = "fixed_output_device_shape";
 constexpr auto kAttrFuncType = "func_type";
+constexpr auto kNonMaxSuppressionWithOverlapsOpName = "NonMaxSuppressionWithOverlaps";
 constexpr auto kAttrCustAicpu = "cust_aicpu";
 constexpr auto kAttrIsInternalOutputNopNode = "is_internal_output_nop_node";
 constexpr auto kAttrIsUBFusionOp = "is_ub_fusion_op";
@@ -560,11 +620,30 @@ constexpr auto kAttrRecvSrcNodeName = "recv_src_node_name";
 constexpr auto kAttrRecvDstNodeName = "recv_dst_node_name";
 constexpr auto kAttrRecvSrcRanks = "recv_src_ranks";
 constexpr auto kAttrRecvSrcRoles = "recv_src_roles";
-constexpr auto kAttrInterProcessEdgeName = "inter_process_edge_name";
-constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
+constexpr auto kAttrInterProcessEdgeNames = "inter_process_edge_names";
+constexpr auto kAttrInterProcessEdgeLabel = "inter_process_edge_label";
+constexpr auto kAttrIsMuxRpcKernel = "is_mux_rpc_kernel";
 constexpr auto kAttrGroupRankIds = "group_rank_ids";
 constexpr auto kAttrReuseCommunication = "reuse_communication_node";
 constexpr auto kAttrPrecisionFlag = "precision_flag";
+constexpr auto kAttrDfmGroup = "deformable_groups";
+constexpr auto kAttrModulated = "modulated";
+constexpr auto kAttrDilations = "dilations";
+constexpr auto kAttrDataFormat = "data_format";
+constexpr auto kAttrPads = "pads";
+constexpr auto kAttrKsize = "ksize";
+constexpr auto kActualAbstract = "actual_abstract";
+constexpr auto kAttrZeroInfinity = "zero_infinity";
+constexpr auto kAttrBlank = "blank";
+constexpr auto kAttrUpdateSlots = "update_slots";
+constexpr auto kAttrLr = "lr";
+
+// FuncGraph Flags
+constexpr auto kFlagsIsCutGraph = "is_cut_graph";
+constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
+constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
+constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
+constexpr auto kFlagNeedRenormalize = "need_renormalize";
 constexpr auto kAttrGraphInputIdx = "graph_input_idx";
 constexpr auto kAttrFftsGraph = "ffts_graph";
 constexpr auto kAttrFftsPlus = "ffts_plus";
@@ -572,8 +651,6 @@ constexpr auto kAttrOpSliceInfo = "_op_slice_info";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
-// mark func_graph for the dynamic shape customop pass
-constexpr auto kAttrHasCustomOp = "graph_has_custom_op";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -631,6 +708,12 @@ constexpr auto kSwitchTrueBranchIndex = 2;
 constexpr auto kSwitchFalseBranchIndex = 3;
 constexpr auto kSwitchBranchesNum = 2;
 
+// index define of GridSampler & GridSamplerGrad
+constexpr int kGridSamplerInputNum = 2;
+constexpr int kGridSamplerOutputNum = 1;
+constexpr int kGridSamplerGradInputNum = 3;
+constexpr int kGridSamplerGradOutputNum = 2;
+
 // index define of switch_layer
 constexpr auto kSwitchLayerInputSize = 3;
 constexpr auto kSwitchLayerSelectIndex = 1;
@@ -685,7 +768,7 @@ constexpr auto kOpFormat_NCHW = "NCHW";
 constexpr auto kOpFormat_NHWC = "NHWC";
 constexpr auto kOpFormat_HWCN = "HWCN";
 constexpr auto kOpFormat_NC1HWC0 = "NC1HWC0";
-constexpr auto kOpFormat_FRAC_Z = "FracZ";
+constexpr auto kOpFormat_FRAC_Z = "FRACTAL_Z";
 constexpr auto kOpFormat_FRACTAL_Z = "FRACTAL_Z";
 constexpr auto kOpFormat_FRAC_NZ = "FRACTAL_NZ";
 constexpr auto kOpFormat_C1HWNCoC0 = "C1HWNCoC0";
@@ -793,10 +876,29 @@ const std::set<std::string> kHWSpecialFormatSet = {
 
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
-const std::set<std::string> kComputeDepend = {
-  kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
-  kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
-  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kNonDeterministicInts};
+const std::set<std::string> kComputeDepend = {kUniqueOpName,
+                                              kUniqueWithPadOpName,
+                                              kUniqueConsecutiveOpName,
+                                              kComputeAccidentalHitsOpName,
+                                              kSubAndFilterOpName,
+                                              kPadAndShiftOpName,
+                                              kCTCGreedyDecoderOpName,
+                                              kMaskedSelectOpName,
+                                              kDynamicStitchOpName,
+                                              kGetNextOpName,
+                                              kListDiffOpName,
+                                              kNonMaxSuppressionV3OpName,
+                                              kNonMaxSuppressionWithOverlapsOpName,
+                                              kCoalesceOpName,
+                                              kTruncatedNormal,
+                                              kNonDeterministicInts,
+                                              kFractionalAvgPoolGradOpName,
+                                              kDenseToDenseSetOperation,
+                                              kSegmentMaxOpName,
+                                              kSegmentMinOpName,
+                                              kSegmentSumOpName,
+                                              kResizeBicubicOpName,
+                                              kNonZeroOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -806,36 +908,22 @@ const std::set<std::string> kServerNotSupportFormat = {kOpFormat_NC1HWC0_C04, kO
 const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFormat_FRAC_NZ, kOpFormat_FRACTAL_ZN_RNN,
                                                    kOpFormat_ND_RNN_BIAS};
 
-const std::set<std::string> DynamicShapeConstInputToAttr = {kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName,
-                                                            kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
-                                                            kReduceAllOpName, kReduceAnyOpName,  kConcatOpName};
-
-const std::set<std::string> NeedConvertToValueNodeSet = {kStridedSliceGradOpName};
+const std::set<std::string> DynamicShapeConstInputToAttr = {
+  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
+  kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kTransposeOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
-  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
-  kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kReduceSumOpName};
+  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
+  kReduceAllOpName, kReduceAnyOpName,  kConcatOpName,          kReduceSumOpName, kTransposeOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
-  kCastOpName,      kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kTransposeOpName, kReduceSumOpName,
-  kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName, kReduceAllOpName,       kReduceAnyOpName, kConcatOpName};
+  kCastOpName,      kExpandDimsOpName, kReshapeOpName,    kEmbeddingLookupOpName, kTransposeOpName,
+  kReduceSumOpName, kReduceMinOpName,  kReduceMeanOpName, kReduceMaxOpName,       kReduceAllOpName,
+  kReduceAnyOpName, kConcatOpName,     kScatterNdOpName,  kGatherV2OpName,        kAvgPool3DGradOpName};
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.
 using OutputInputRefMap = std::map<size_t, size_t>;
-
-static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
-  if (access(file_name.c_str(), F_OK) == -1) {
-    return;
-  }
-  try {
-    if (chmod(common::SafeCStr(file_name), mode) != 0) {
-      MS_LOG(WARNING) << "Change file `" << file_name << "` to mode " << std::oct << mode << " fail.";
-    }
-  } catch (std::exception &e) {
-    MS_LOG(WARNING) << "File `" << file_name << "` change mode failed! May be not exist.";
-  }
-}
 
 static inline uint64_t GetCurrentUSec() {
   struct timeval tv;

@@ -21,7 +21,7 @@
 #include "mindspore/lite/src/runtime/kernel/cpu/fp32/activation_fp32.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "mindspore/lite/src/runtime/kernel/cpu/int8/hswish_int8.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 #include "mindspore/lite/include/context.h"
 
 namespace mindspore {
@@ -51,7 +51,7 @@ TEST_F(TestHSwishInt8, HSwish) {
   parameter.op_parameter_.type_ = schema::PrimitiveType_Activation;
   parameter.type_ = schema::ActivationType_HSWISH;
 
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_Activation};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, NHWC, schema::PrimitiveType_Activation};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);

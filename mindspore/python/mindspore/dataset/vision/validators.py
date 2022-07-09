@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,12 +17,15 @@
 import numbers
 from functools import wraps
 import numpy as np
-from mindspore._c_dataengine import TensorOp, TensorOperation
 
+from mindspore._c_dataengine import TensorOp, TensorOperation
+from mindspore._c_expression import typing
 from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER, \
     check_pos_float32, check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, \
     parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, check_value_normalize_std, \
-    check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32
+    check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32, check_non_negative_int32, \
+    check_pos_int32, check_tensor_op, deprecator_factory
+from mindspore.dataset.transforms.validators import check_transform_op_type
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
 
 
@@ -94,6 +97,17 @@ def check_mix_up_batch_c(method):
     return new_method
 
 
+def check_normalize_param(mean, std):
+    type_check(mean, (list, tuple), "mean")
+    type_check(std, (list, tuple), "std")
+    if len(mean) != len(std):
+        raise ValueError("Length of mean and std must be equal.")
+    for mean_value in mean:
+        check_value(mean_value, [0, 255], "mean_value")
+    for std_value in std:
+        check_value_normalize_std(std_value, [0, 255], "std_value")
+
+
 def check_normalize_c_param(mean, std):
     type_check(mean, (list, tuple), "mean")
     type_check(std, (list, tuple), "std")
@@ -118,10 +132,10 @@ def check_normalize_py_param(mean, std):
 
 def check_fill_value(fill_value):
     if isinstance(fill_value, int):
-        check_uint8(fill_value)
+        check_uint8(fill_value, "fill_value")
     elif isinstance(fill_value, tuple) and len(fill_value) == 3:
-        for value in fill_value:
-            check_uint8(value)
+        for i, value in enumerate(fill_value):
+            check_uint8(value, "fill_value[{0}]".format(i))
     else:
         raise TypeError("fill_value should be a single integer or a 3-tuple.")
 
@@ -270,7 +284,7 @@ def check_resize(method):
 
 
 def check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts):
-    """Wrapper method to check the parameters of RandomCropDecodeResize and SoftDvppDecodeRandomCropResizeJpeg."""
+    """Wrapper method to check the parameters of RandomCropDecodeResize."""
 
     check_crop_size(size)
     if scale is not None:
@@ -286,14 +300,12 @@ def check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts)
         type_check(ratio, (tuple, list), "ratio")
         if len(ratio) != 2:
             raise TypeError("ratio should be a list/tuple of length 2.")
-        type_check_list(ratio, (float, int), "ratio")
+        check_pos_float32(ratio[0], "ratio[0]")
+        check_pos_float32(ratio[1], "ratio[1]")
         if ratio[0] > ratio[1]:
             raise ValueError("ratio should be in (min,max) format. Got (max,min).")
-        check_range(ratio, [0, FLOAT_MAX_INTEGER])
-        check_positive(ratio[0], "ratio[0]")
-        check_positive(ratio[1], "ratio[1]")
     if max_attempts is not None:
-        check_value(max_attempts, (1, FLOAT_MAX_INTEGER))
+        check_pos_int32(max_attempts, "max_attempts")
 
 
 def check_random_adjust_sharpness(method):
@@ -379,6 +391,32 @@ def check_alpha(method):
     return new_method
 
 
+def check_normalize(method):
+    """A wrapper that wraps a parameter checker around the original function."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [mean, std, is_hwc], _ = parse_user_args(method, *args, **kwargs)
+        check_normalize_param(mean, std)
+        type_check(is_hwc, (bool,), "is_hwc")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_normalize_py(method):
+    """A wrapper that wraps a parameter checker around the original function(normalize operation written in Python)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [mean, std], _ = parse_user_args(method, *args, **kwargs)
+        check_normalize_py_param(mean, std)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_normalize_c(method):
     """A wrapper that wraps a parameter checker around the original function(normalize operation written in C++)."""
 
@@ -392,13 +430,18 @@ def check_normalize_c(method):
     return new_method
 
 
-def check_normalize_py(method):
-    """A wrapper that wraps a parameter checker around the original function(normalize operation written in Python)."""
+def check_normalizepad(method):
+    """A wrapper that wraps a parameter checker around the original function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [mean, std], _ = parse_user_args(method, *args, **kwargs)
-        check_normalize_py_param(mean, std)
+        [mean, std, dtype, is_hwc], _ = parse_user_args(method, *args, **kwargs)
+        check_normalize_param(mean, std)
+        type_check(is_hwc, (bool,), "is_hwc")
+        if not isinstance(dtype, str):
+            raise TypeError("dtype should be string.")
+        if dtype not in ["float32", "float16"]:
+            raise ValueError("dtype only supports float32 or float16.")
 
         return method(self, *args, **kwargs)
 
@@ -537,10 +580,10 @@ def check_num_channels(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [num_output_channels], _ = parse_user_args(method, *args, **kwargs)
-        if num_output_channels is not None:
-            if num_output_channels not in (1, 3):
-                raise ValueError("Number of channels of the output grayscale image"
-                                 "should be either 1 or 3. Got {0}.".format(num_output_channels))
+        type_check(num_output_channels, (int,), "num_output_channels")
+        if num_output_channels not in (1, 3):
+            raise ValueError("Number of channels of the output grayscale image"
+                             "should be either 1 or 3. Got {0}.".format(num_output_channels))
 
         return method(self, *args, **kwargs)
 
@@ -554,6 +597,40 @@ def check_pad(method):
     def new_method(self, *args, **kwargs):
         [padding, fill_value, padding_mode], _ = parse_user_args(method, *args, **kwargs)
         check_padding(padding)
+        check_fill_value(fill_value)
+        type_check(padding_mode, (Border,), "padding_mode")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_pad_to_size(method):
+    """Wrapper method to check the parameters of PadToSize."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [size, offset, fill_value, padding_mode], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(size, (int, list, tuple), "size")
+        if isinstance(size, int):
+            check_pos_int32(size, "size")
+        else:
+            if len(size) != 2:
+                raise ValueError("The size must be a sequence of length 2.")
+            for i, value in enumerate(size):
+                check_pos_int32(value, "size{0}".format(i))
+
+        if offset is not None:
+            type_check(offset, (int, list, tuple), "offset")
+            if isinstance(offset, int):
+                check_non_negative_int32(offset, "offset")
+            else:
+                if len(offset) not in [0, 2]:
+                    raise ValueError("The offset must be empty or a sequence of length 2.")
+                for i, value in enumerate(offset):
+                    check_non_negative_int32(offset[i], "offset{0}".format(i))
+
         check_fill_value(fill_value)
         type_check(padding_mode, (Border,), "padding_mode")
 
@@ -695,6 +772,23 @@ def check_random_erasing(method):
     return new_method
 
 
+def check_cutout_new(method):
+    """Wrapper method to check the parameters of cutout operation."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [length, num_patches, is_hwc], _ = parse_user_args(method, *args, **kwargs)
+        type_check(length, (int,), "length")
+        type_check(num_patches, (int,), "num_patches")
+        type_check(is_hwc, (bool,), "is_hwc")
+        check_value(length, (1, FLOAT_MAX_INTEGER))
+        check_value(num_patches, (1, FLOAT_MAX_INTEGER))
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_cutout(method):
     """Wrapper method to check the parameters of cutout operation."""
 
@@ -705,6 +799,19 @@ def check_cutout(method):
         type_check(num_patches, (int,), "num_patches")
         check_value(length, (1, FLOAT_MAX_INTEGER))
         check_value(num_patches, (1, FLOAT_MAX_INTEGER))
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_decode(method):
+    """Wrapper method to check the parameters of decode operation."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [to_pil], _ = parse_user_args(method, *args, **kwargs)
+        type_check(to_pil, (bool,), "to_pil")
 
         return method(self, *args, **kwargs)
 
@@ -791,8 +898,8 @@ def check_rescale(method):
         [rescale, shift], _ = parse_user_args(method, *args, **kwargs)
         type_check(rescale, (numbers.Number,), "rescale")
         type_check(shift, (numbers.Number,), "shift")
-        check_float32(rescale)
-        check_float32(shift)
+        check_float32(rescale, "rescale")
+        check_float32(shift, "shift")
 
         return method(self, *args, **kwargs)
 
@@ -820,6 +927,30 @@ def check_uniform_augment_cpp(method):
         for index, arg in enumerate(parsed_transforms):
             if not isinstance(arg, (TensorOp, TensorOperation)):
                 raise TypeError("Type of Transforms[{0}] must be c_transform, but got {1}".format(index, type(arg)))
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_uniform_augment(method):
+    """Wrapper method to check the parameters of UniformAugment Unified op."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [transforms, num_ops], _ = parse_user_args(method, *args, **kwargs)
+        type_check(num_ops, (int,), "num_ops")
+        check_positive(num_ops, "num_ops")
+
+        if num_ops > len(transforms):
+            raise ValueError("num_ops is greater than transforms list size.")
+
+        type_check(transforms, (list, tuple,), "transforms list")
+        if not transforms:
+            raise ValueError("transforms list can not be empty.")
+        for ind, op in enumerate(transforms):
+            check_tensor_op(op, "transforms[{0}]".format(ind))
+            check_transform_op_type(ind, op)
 
         return method(self, *args, **kwargs)
 
@@ -950,19 +1081,6 @@ def check_random_select_subpolicy_op(method):
     return new_method
 
 
-def check_soft_dvpp_decode_random_crop_resize_jpeg(method):
-    """Wrapper method to check the parameters of SoftDvppDecodeRandomCropResizeJpeg."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [size, scale, ratio, max_attempts], _ = parse_user_args(method, *args, **kwargs)
-        check_size_scale_ration_max_attempts_paras(size, scale, ratio, max_attempts)
-
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
 def check_random_solarize(method):
     """Wrapper method to check the parameters of RandomSolarizeOp."""
 
@@ -1026,8 +1144,7 @@ def check_convert_color(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [convert_mode], _ = parse_user_args(method, *args, **kwargs)
-        if convert_mode is not None:
-            type_check(convert_mode, (ConvertMode,), "convert_mode")
+        type_check(convert_mode, (ConvertMode,), "convert_mode")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -1046,3 +1163,53 @@ def check_auto_augment(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def check_to_tensor(method):
+    """Wrapper method to check the parameters of ToTensor."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [output_type], _ = parse_user_args(method, *args, **kwargs)
+
+        # Check if output_type is mindspore.dtype
+        if isinstance(output_type, (typing.Type,)):
+            return method(self, *args, **kwargs)
+
+        # Special case: Check if output_type is None (which is invalid)
+        if output_type is None:
+            # Use type_check to raise error with descriptive error message
+            type_check(output_type, (typing.Type, np.dtype,), "output_type")
+
+        try:
+            # Check if output_type can be converted to numpy type
+            _ = np.dtype(output_type)
+        except (TypeError, ValueError):
+            # Use type_check to raise error with descriptive error message
+            type_check(output_type, (typing.Type, np.dtype,), "output_type")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def deprecated_c_vision(substitute_name=None, substitute_module=None):
+    """Decorator for version 1.8 deprecation warning for legacy mindspore.dataset.vision.c_transforms operator.
+
+    Args:
+        substitute_name (str, optional): The substitute name for deprecated operator.
+        substitute_module (str, optional): The substitute module for deprecated operator.
+    """
+    return deprecator_factory("1.8", "mindspore.dataset.vision.c_transforms", "mindspore.dataset.vision",
+                              substitute_name, substitute_module)
+
+
+def deprecated_py_vision(substitute_name=None, substitute_module=None):
+    """Decorator for version 1.8 deprecation warning for legacy mindspore.dataset.vision.py_transforms operator.
+
+    Args:
+        substitute_name (str, optional): The substitute name for deprecated operator.
+        substitute_module (str, optional): The substitute module for deprecated operator.
+    """
+    return deprecator_factory("1.8", "mindspore.dataset.vision.py_transforms", "mindspore.dataset.vision",
+                              substitute_name, substitute_module)

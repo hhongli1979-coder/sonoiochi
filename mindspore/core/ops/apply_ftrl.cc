@@ -36,16 +36,35 @@ abstract::ShapePtr ApplyFtrlInferShape(const PrimitivePtr &primitive, const std:
   auto var_shape = input_args[kInputIndex0]->BuildShape();
   auto accum_shape = input_args[kInputIndex1]->BuildShape();
   auto linear_shape = input_args[kInputIndex2]->BuildShape();
-  if (var_shape->IsDynamic() || accum_shape->IsDynamic() || linear_shape->IsDynamic()) {
+  auto grad_shape = input_args[kInputIndex3]->BuildShape();
+  auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->BuildShape())[kShape];
+  auto l1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex5]->BuildShape())[kShape];
+  auto l2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex6]->BuildShape())[kShape];
+  auto lr_power_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex7]->BuildShape())[kShape];
+  size_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    auto value_ptr = primitive->GetAttr(kBatchRank);
+    batch_rank = GetValue<int64_t>(value_ptr);
+  }
+  (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape.size(), kGreaterEqual, batch_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("l1_shape size", l1_shape.size(), kGreaterEqual, batch_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape.size(), kGreaterEqual, batch_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("lr_power_shape size", lr_power_shape.size(), kGreaterEqual, batch_rank,
+                                           prim_name);
+
+  if (var_shape->IsDynamic() || accum_shape->IsDynamic() || linear_shape->IsDynamic() || grad_shape->IsDynamic()) {
     return var_shape->cast<abstract::ShapePtr>();
   }
   std::map<std::string, abstract::BaseShapePtr> same_shape_args_map;
-  same_shape_args_map.insert({"accum", accum_shape});
-  same_shape_args_map.insert({"linear", linear_shape});
+  (void)same_shape_args_map.insert(std::make_pair("accum", accum_shape));
+  (void)same_shape_args_map.insert(std::make_pair("linear", linear_shape));
+  (void)same_shape_args_map.insert(std::make_pair("grad", grad_shape));
   for (auto &elem : same_shape_args_map) {
     if (*elem.second != *var_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg " << elem.first << " shape " << elem.second->ToString()
-                               << " are not consistent with var shape " << var_shape->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', evaluator arg '" << elem.first
+                               << "' must have the same shape as 'var'. But got '" << elem.first
+                               << "' shape:  " << elem.second->ToString() << ", 'var' shape: " << var_shape->ToString()
+                               << ".";
     }
   }
   auto shape_ptr = var_shape->cast<abstract::ShapePtr>();
@@ -63,10 +82,10 @@ TypePtr ApplyFtrlInferType(const PrimitivePtr &prim, const std::vector<AbstractB
   auto grad_type = input_args[kInputIndex3]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   std::map<std::string, TypePtr> args;
-  (void)args.insert({"var_type", var_type});
-  (void)args.insert({"accum_type", accum_type});
-  (void)args.insert({"linear_type", linear_type});
-  (void)args.insert({"grad_type", grad_type});
+  (void)args.insert(std::make_pair("var_type", var_type));
+  (void)args.insert(std::make_pair("accum_type", accum_type));
+  (void)args.insert(std::make_pair("linear_type", linear_type));
+  (void)args.insert(std::make_pair("grad_type", grad_type));
   // var accum linear grad must have same dtypes
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
 
@@ -78,10 +97,10 @@ TypePtr ApplyFtrlInferType(const PrimitivePtr &prim, const std::vector<AbstractB
   std::map<std::string, TypePtr> args_l1;
   std::map<std::string, TypePtr> args_l2;
   std::map<std::string, TypePtr> args_lr_power;
-  (void)args_lr.insert({"lr_type", lr_type});
-  (void)args_l1.insert({"l1_type", l1_type});
-  (void)args_l2.insert({"l2_type", l2_type});
-  (void)args_lr_power.insert({"lr_power_type", lr_power_type});
+  (void)args_lr.insert(std::make_pair("lr_type", lr_type));
+  (void)args_l1.insert(std::make_pair("l1_type", l1_type));
+  (void)args_l2.insert(std::make_pair("l2_type", l2_type));
+  (void)args_lr_power.insert(std::make_pair("lr_power_type", lr_power_type));
 
   // lr, l1, l2, lr_power type must be float or scalar tensor with float
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_lr, valid_types, prim_name);

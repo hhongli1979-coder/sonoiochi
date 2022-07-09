@@ -111,6 +111,10 @@ def check_imagefolderdataset(method):
         dataset_dir = param_dict.get('dataset_dir')
         check_dir(dataset_dir)
 
+        decrypt = param_dict.get('decrypt')
+        if decrypt is not None and not callable(decrypt):
+            raise TypeError("Argument decrypt is not a callable object, but got " + str(type(decrypt)))
+
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
         validate_dataset_param_value(nreq_param_list, param_dict, list)
@@ -731,6 +735,10 @@ def check_vocdataset(method):
         else:
             raise ValueError("Invalid task : " + task + ".")
 
+        decrypt = param_dict.get('decrypt')
+        if decrypt is not None and not callable(decrypt):
+            raise TypeError("Argument decrypt is not a callable object, but got " + str(type(decrypt)))
+
         check_file(imagesets_file)
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
@@ -768,6 +776,10 @@ def check_cocodataset(method):
         if task not in {'Detection', 'Stuff', 'Panoptic', 'Keypoint', 'Captioning'}:
             raise ValueError("Invalid task type: " + task + ".")
 
+        decrypt = param_dict.get('decrypt')
+        if decrypt is not None and not callable(decrypt):
+            raise TypeError("Argument decrypt is not a callable object, but got " + str(type(decrypt)))
+
         validate_dataset_param_value(nreq_param_int, param_dict, int)
 
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
@@ -800,6 +812,10 @@ def check_celebadataset(method):
         dataset_dir = param_dict.get('dataset_dir')
 
         check_dir(dataset_dir)
+
+        decrypt = param_dict.get('decrypt')
+        if decrypt is not None and not callable(decrypt):
+            raise TypeError("Argument decrypt is not a callable object, but got " + str(type(decrypt)))
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
@@ -1242,9 +1258,9 @@ def check_batch(method):
             for k, v in param_dict.get('pad_info').items():
                 check_pad_info(k, v)
 
-        if (per_batch_map is None) != (input_columns is None):
-            # These two parameters appear together.
-            raise ValueError("per_batch_map and input_columns need to be passed in together.")
+        if (input_columns is not None) and (per_batch_map is None):
+            # input_columns must be None when per_batch_map is not set
+            raise ValueError("input_columns can be specified only when per_batch_map is set.")
 
         if input_columns is not None:
             check_columns(input_columns, "input_columns")
@@ -1321,6 +1337,14 @@ def check_map(method):
                         break
             except OSError:
                 pass
+
+        operations = operations if isinstance(operations, list) else [operations]
+        # import nn and ops locally for type check
+        from mindspore import nn, ops
+        for item in operations:
+            if isinstance(item, (nn.Cell, ops.Primitive)):
+                raise ValueError("Input operations should not contain network computing operator like in "
+                                 "mindspore.nn or mindspore.ops, got operation: ", str(item))
 
         nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
 
@@ -1510,6 +1534,20 @@ def check_rename(method):
             output_size = len(output_columns)
         if input_size != output_size:
             raise ValueError("Number of column in input_columns and output_columns is not equal.")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_output_shape(method):
+    """check the input arguments of output_shape."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+        estimate = param_dict.get('estimate')
+        type_check(estimate, (bool,), "estimate")
 
         return method(self, *args, **kwargs)
 

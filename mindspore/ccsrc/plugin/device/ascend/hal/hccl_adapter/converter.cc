@@ -26,7 +26,8 @@
 #include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "include/transform/graph_ir/util.h"
+#include "include/transform/graph_ir/utils.h"
+#include "include/common/utils/comm_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/all_to_all_v_calc_param.h"
 
 namespace mindspore::hccl {
@@ -132,9 +133,8 @@ static void SetAllToAllvAttr(const CNodePtr &cnode, const ge::OpDescPtr &ge_op, 
     return;
   }
   uint32_t rank_size = 0;
-  ::HcclResult hccl_ret = hccl::HcclAdapter::GetInstance().HcclGetRankSize(group, &rank_size);
-  if (hccl_ret != ::HcclResult::HCCL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Get hccl rank size for group " << group << " failed, ret = " << hccl_ret;
+  if (!CommManager::GetInstance().GetRankSize(group, &rank_size)) {
+    MS_LOG(EXCEPTION) << "Get hccl rank size for group " << group << " failed.";
   }
   mindspore::hccl::AllToAllvCalcParam calc(cnode, rank_size);
   calc.CalcOpParam();
@@ -176,22 +176,14 @@ std::tuple<ge::NodePtr, ge::ComputeGraphPtr> GenerateStubGeNode(const AnfNodePtr
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   for (size_t i = 0; i < input_num; ++i) {
-    std::vector<int64_t> ge_shape;
-    auto ms_shape = AnfAlgo::GetInputDeviceShape(cnode, i);
-    std::transform(ms_shape.begin(), ms_shape.end(), std::back_inserter(ge_shape),
-                   [](size_t in) { return static_cast<int64_t>(in); });
-    op_desc->AddInputDesc(
-      ge::GeTensorDesc(ge::GeShape(ge_shape), ge::Format::FORMAT_NCHW,
-                       transform::TransformUtil::ConvertDataType(AnfAlgo::GetInputDeviceDataType(cnode, i))));
+    auto ge_shape = AnfAlgo::GetInputDeviceShape(cnode, i);
+    op_desc->AddInputDesc(ge::GeTensorDesc(ge::GeShape(ge_shape), ge::Format::FORMAT_NCHW,
+                                           transform::ConvertDataType(AnfAlgo::GetInputDeviceDataType(cnode, i))));
   }
   for (size_t i = 0; i < output_num; ++i) {
-    std::vector<int64_t> ge_shape;
-    auto ms_shape = AnfAlgo::GetOutputDeviceShape(cnode, i);
-    std::transform(ms_shape.begin(), ms_shape.end(), std::back_inserter(ge_shape),
-                   [](size_t in) { return static_cast<int64_t>(in); });
-    op_desc->AddOutputDesc(
-      ge::GeTensorDesc(ge::GeShape(ge_shape), ge::Format::FORMAT_NCHW,
-                       transform::TransformUtil::ConvertDataType(AnfAlgo::GetOutputDeviceDataType(cnode, i))));
+    auto ge_shape = AnfAlgo::GetOutputDeviceShape(cnode, i);
+    op_desc->AddOutputDesc(ge::GeTensorDesc(ge::GeShape(ge_shape), ge::Format::FORMAT_NCHW,
+                                            transform::ConvertDataType(AnfAlgo::GetOutputDeviceDataType(cnode, i))));
   }
 
   // set node data type
@@ -207,6 +199,7 @@ std::tuple<ge::NodePtr, ge::ComputeGraphPtr> GenerateStubGeNode(const AnfNodePtr
   (void)ConvertAttr<int64_t>(cnode, op_desc, kAttrSrcRank, ge::HCOM_ATTR_SRC_RANK);
   (void)ConvertAttr<int64_t>(cnode, op_desc, kAttrDestRank, ge::HCOM_ATTR_DEST_RANK);
   (void)ConvertAttr<int64_t>(cnode, op_desc, kAttrSrTag, ge::HCOM_ATTR_SR_TAG);
+  (void)ConvertAttr<int64_t>(cnode, op_desc, kAttrComm, "comm");
   (void)ConvertAttr<std::vector<int64_t>>(cnode, op_desc, kAttrShape, ge::HCOM_ATTR_SHAPE);
   SetAllToAllvAttr(cnode, op_desc, group);
 

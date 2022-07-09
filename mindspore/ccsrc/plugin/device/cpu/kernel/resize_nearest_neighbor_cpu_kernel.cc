@@ -30,18 +30,18 @@ constexpr size_t kResizeNearestNeighborAttrSize = 2;
 void ResizeNearestNeighborCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  std::vector<size_t> input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto input_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
   std::vector<int64_t> output_size = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, SIZE);
   align_corners_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (input_shape.size() != kResizeNearestNeighborInputsShapeSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'input_x' should be "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'input_x' must be "
                       << kResizeNearestNeighborInputsShapeSize << ", but got " << input_shape.size();
   }
 
   if (output_size.size() != kResizeNearestNeighborAttrSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'size' should be "
-                      << kResizeNearestNeighborAttrSize << ", but got " << output_size.size();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'size' must be " << kResizeNearestNeighborAttrSize
+                      << ", but got " << output_size.size();
   }
 
   batch_size_ = input_shape[0];
@@ -72,7 +72,7 @@ bool ResizeNearestNeighborCpuKernelMod::Launch(const std::vector<kernel::Address
     LaunchKernel<int64_t>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of 'input_x' should be float16, float32, float64, int32, or int64, but got "
+                      << "', the dtype of 'input_x' must be float16, float32, float64, int32, or int64, but got "
                       << TypeIdLabel(dtype_);
   }
   return true;

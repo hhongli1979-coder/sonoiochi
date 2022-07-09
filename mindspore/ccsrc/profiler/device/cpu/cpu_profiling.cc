@@ -29,7 +29,6 @@ namespace mindspore {
 namespace profiler {
 namespace cpu {
 std::shared_ptr<CPUProfiler> CPUProfiler::profiler_inst_ = std::make_shared<CPUProfiler>();
-
 std::shared_ptr<CPUProfiler> &CPUProfiler::GetInstance() { return profiler_inst_; }
 
 void CPUProfiler::Init(const std::string &profileDataPath = "") {
@@ -121,6 +120,27 @@ void CPUProfiler::OpDataProducerBeginParallel(const std::string op_name, const u
 #endif
 }
 
+void CPUProfiler::RecordFrameWorkInfo(const CNodePtr &kernel) {
+  CurKernelInputInfo cur_kernel_input_info;
+  CurKernelInfo cur_kernel_info;
+  auto op_name = kernel->fullname_with_scope();
+  auto begin_iter = op_name.rfind('/') + 1;
+  auto end_iter = op_name.rfind('-');
+  if (begin_iter != std::string::npos && end_iter != std::string::npos && begin_iter < end_iter) {
+    cur_kernel_info.op_type = op_name.substr(begin_iter, end_iter - begin_iter);
+    cur_kernel_info.op_name = op_name.substr(begin_iter, op_name.length() - begin_iter);
+  }
+  for (uint32_t i = 0; i < (uint32_t)kernel->inputs().size(); i++) {
+    if (kernel->input(i)->Shape() != nullptr) {
+      cur_kernel_input_info.input_id = i;
+      cur_kernel_input_info.shape = kernel->input(i)->Shape()->DumpText();
+      cur_kernel_info.cur_kernel_all_inputs_info.push_back(cur_kernel_input_info);
+    }
+  }
+  std::lock_guard<std::mutex> locker(kernel_mutex_);
+  all_kernel_info_.push_back(cur_kernel_info);
+}
+
 void CPUProfiler::OpDataProducerEndParallel(const std::string op_name) {
   auto stop_timestamp = GetHostMonoTimeStamp();
   float op_time_elapsed = SetRuntimeEnd(op_name, stop_timestamp);
@@ -168,10 +188,21 @@ void CPUProfiler::SaveProfileData() {
     MS_EXCEPTION_IF_NULL(cpu_data_saver_inst);
     cpu_data_saver_inst->ParseOpInfo(op_info_map_);
     cpu_data_saver_inst->WriteFile(profile_data_path_);
+    if (!all_kernel_info_.empty()) {
+      cpu_data_saver_inst->WriteFrameWork(profile_data_path_, all_kernel_info_);
+    }
   }
 }
 
-void CPUProfiler::ClearInst() { op_info_map_.clear(); }
+void CPUProfiler::ClearInst() {
+  op_info_map_.clear();
+  all_step_start_end_info_.clear();
+  step_start_end_info_vector_.clear();
+  all_kernel_info_.clear();
+  init_flag_ = false;
+  enable_flag_ = false;
+  has_find = false;
+}
 
 REGISTER_PYBIND_DEFINE(CPUProfiler_, ([](const py::module *m) {
                          (void)py::class_<CPUProfiler, std::shared_ptr<CPUProfiler>>(*m, "CPUProfiler")
@@ -179,7 +210,8 @@ REGISTER_PYBIND_DEFINE(CPUProfiler_, ([](const py::module *m) {
                            .def("init", &CPUProfiler::Init, py::arg("profile_data_path"), "init")
                            .def("stop", &CPUProfiler::Stop, "stop")
                            .def("step_profiling_enable", &CPUProfiler::StepProfilingEnable, py::arg("enable_flag"),
-                                "enable or disable step profiling");
+                                "enable or disable step profiling")
+                           .def("dynamic_status", &CPUProfiler::GetNetDynamicShapeStatus, "dynamic_status");
                        }));
 }  // namespace cpu
 }  // namespace profiler

@@ -41,6 +41,9 @@ abstract::ShapePtr PowInferShape(const PrimitivePtr &primitive, const std::vecto
     return std::make_shared<abstract::Shape>(x1_shape, x1_min_shape, x1_max_shape);
   }
   auto broadcast_shape = CalBroadCastShape(x1_shape, x2_shape, prim_name);
+  if (x1_min_shape.empty() || x1_max_shape.empty() || x2_min_shape.empty() || x2_max_shape.empty()) {
+    return std::make_shared<abstract::Shape>(broadcast_shape);
+  }
   auto min_broadcast_shape = CalBroadCastShape(x1_min_shape, x2_min_shape, prim_name);
   auto max_broadcast_shape = CalBroadCastShape(x1_max_shape, x2_max_shape, prim_name);
   return std::make_shared<abstract::Shape>(broadcast_shape, min_broadcast_shape, max_broadcast_shape);
@@ -65,6 +68,11 @@ TypePtr PowInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
                               << "[complex64, float32], [float32, complex64], [complex128, complex128],"
                               << "[complex128, float64], [float64, complex128],"
                               << "but got : " << x1_type->meta_type() << "," << x2_type->meta_type();
+      MS_EXCEPTION(TypeError) << "For '" << prim->name()
+                              << "', complex math binary op expecting Tensor [complex64, complex64],"
+                              << "[complex64, float32], [float32, complex64], [complex128, complex128],"
+                              << "[complex128, float64], [float64, complex128],"
+                              << "but got : [" << x1_type->meta_type() << "," << x2_type->meta_type() << "].";
       return type_infer_dict[std::make_pair(x1_type, x2_type)];
     }
   }

@@ -109,21 +109,26 @@ class BatchNormGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN) {
       if (input_num != CUDNN_BATCHNORM_OPS_BN_INPUT_NUM) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be "
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be "
                           << CUDNN_BATCHNORM_OPS_BN_INPUT_NUM << ", but got " << input_num;
       }
     } else {
       if (input_num != NO_CUDNN_BATCHNORM_OPS_BN_INPUT_NUM) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be "
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be "
                           << NO_CUDNN_BATCHNORM_OPS_BN_INPUT_NUM << ", but got " << input_num;
       }
     }
 
     auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     if (shape.size() != 4 && shape.size() != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be 2 or 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input must be 2 or 4, but got "
                         << shape.size();
     }
+
+    if (IsDynamic(shape)) {
+      return true;
+    }
+
     is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
     if (is_null_input_) {
       InitSizeLists();
@@ -245,25 +250,25 @@ class BatchNormGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   }
 
  private:
-  void SetTensorDescriptor(const std::string &format, const std::vector<size_t> &shape) {
+  void SetTensorDescriptor(const std::string &format, const ShapeVector &shape) {
     cudnnTensorFormat_t cudnn_format;
     if (shape.size() == 2) {
-      batch_ = SizeToInt(shape[0]);
-      channel_ = SizeToInt(shape[1]);
+      batch_ = LongToInt(shape[0]);
+      channel_ = LongToInt(shape[1]);
       height_ = 1;
       width_ = 1;
       cudnn_format = CUDNN_TENSOR_NCHW;
     } else if (format == kOpFormat_NHWC) {
-      batch_ = SizeToInt(shape[0]);
-      height_ = SizeToInt(shape[1]);
-      width_ = SizeToInt(shape[2]);
-      channel_ = SizeToInt(shape[3]);
+      batch_ = LongToInt(shape[0]);
+      height_ = LongToInt(shape[1]);
+      width_ = LongToInt(shape[2]);
+      channel_ = LongToInt(shape[3]);
       cudnn_format = CUDNN_TENSOR_NHWC;
     } else {
-      batch_ = SizeToInt(shape[0]);
-      channel_ = SizeToInt(shape[1]);
-      height_ = SizeToInt(shape[2]);
-      width_ = SizeToInt(shape[3]);
+      batch_ = LongToInt(shape[0]);
+      channel_ = LongToInt(shape[1]);
+      height_ = LongToInt(shape[2]);
+      width_ = LongToInt(shape[3]);
       cudnn_format = CUDNN_TENSOR_NCHW;
     }
 

@@ -17,7 +17,7 @@
 #include <iostream>
 #include "src/runtime/kernel/cpu/string/skip_gram.h"
 #include "src/runtime/kernel/cpu/string/normalize.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 #include "nnacl/skip_gram_parameter.h"
 #include "src/common/file_utils.h"
 #include "common/common_test.h"
@@ -41,7 +41,8 @@ class TestNormalize : public mindspore::CommonTest {
   std::vector<Tensor *> outputs_{&output_tensor_};
   OpParameter parameter_ = {};
   lite::InnerContext ctx_ = lite::InnerContext();
-  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_CustomNormalize};
+  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, NHWC,
+                             schema::PrimitiveType_CustomNormalize};
   kernel::KernelCreator creator_ = nullptr;
   kernel::LiteKernel *kernel_ = nullptr;
 };

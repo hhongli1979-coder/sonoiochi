@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_NNACL_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_
 #define MINDSPORE_NNACL_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_
 #include <math.h>
+#include "nnacl/intrinsics/ms_simd_cpu_info.h"
 
 #ifdef ENABLE_AVX512
 #include "nnacl/intrinsics/ms_simd_avx512_instructions.h"
@@ -33,6 +34,207 @@
 #ifdef ENABLE_ARM
 #include "nnacl/intrinsics/ms_simd_neon_instructions.h"
 #endif
+
+#define MS_SIMD_AVX512_INSTRUCTION(instruction, suffix) instruction##512##suffix
+#define MS_SIMD_AVX_INSTRUCTION(instruction, suffix) instruction##256##suffix
+#define MS_SIMD_SSE_INSTRUCTION(instruction, suffix) instruction##128##suffix
+#define MS_SIMD_NEON_INSTRUCTION(instruction, suffix) instruction##128##suffix
+
+#define MS_SIMD_INSTRUCTION_F32(instruction) MS_SIMD_INSTRUCTION(instruction, _F32)
+#define MS_SIMD_INSTRUCTION_EPI32(instruction) MS_SIMD_INSTRUCTION(instruction, _EPI32)
+#define MS_SIMD_INSTRUCTION_MASK(instruction) MS_SIMD_INSTRUCTION(instruction, _MASK)
+
+// define (float/int) data
+#define SIMD_F32 MS_SIMD_INSTRUCTION_F32(MS_FLOAT)
+#define SIMD_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_INT)
+#define SIMD_MASK MS_SIMD_INSTRUCTION(MS_MASK, _TYPE)
+
+// read scaler data
+#define SIMD_F32_GETI MS_SIMD_INSTRUCTION(MS, _F32_GETI)
+
+// move (float/int) data
+#define SIMD_MOV_F32 MS_SIMD_INSTRUCTION_F32(MS_MOV)
+#define SIMD_MOV_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_MOV)
+#define SIMD_SET0_F32 MS_SIMD_INSTRUCTION(MS_MOV, _VAL0_F32)
+
+// load (float/int) data
+#define SIMD_LD_F32 MS_SIMD_INSTRUCTION_F32(MS_LD)
+#define SIMD_LD_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_LD)
+#define SIMD_LD_HALF_EPI32 MS_SIMD_INSTRUCTION(MS_LD, _HALF_EPI32)
+
+// load 4 (float/int) data
+#define SIMD_LDX4_F32 MS_SIMD_INSTRUCTION(MS_LOAD, X4_F32)
+#define SIMD_LDX4_EPI32 MS_SIMD_INSTRUCTION(MS_LOAD, X4_EPI32)
+
+// stored (float/int) data
+#define SIMD_ST_F32 MS_SIMD_INSTRUCTION_F32(MS_ST)
+#define SIMD_ST_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_ST)
+#define SIMD_ST_HALF_EPI32 MS_SIMD_INSTRUCTION(MS_ST, _HALF_EPI32)
+
+// add (float/int) op
+#define SIMD_ADD_F32 MS_SIMD_INSTRUCTION_F32(MS_ADD)
+#define SIMD_ADD_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_ADD)
+#define SIMD_ADD_N_F32(val1, val2) MS_EXPAND(SIMD_ADD_F32(val1, SIMD_MOV_F32(val2)))
+#define SIMD_ADD_N_EPI32(val1, val2) MS_EXPAND(SIMD_ADD_EPI32(val1, SIMD_MOV_EPI32(val2)))
+
+// sub (float/int) op
+#define SIMD_SUB_F32 MS_SIMD_INSTRUCTION_F32(MS_SUB)
+#define SIMD_SUB_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_SUB)
+#define SIMD_SUB_N_F32(val1, val2) MS_EXPAND(SIMD_SUB_F32(val1, SIMD_MOV_F32(val2)))
+#define SIMD_SUB_N_EPI32(val1, val2) MS_EXPAND(SIMD_SUB_EPI32(val1, SIMD_MOV_EPI32(val2)))
+
+// div (float/int) op
+#define SIMD_DIV_F32 MS_SIMD_INSTRUCTION_F32(MS_DIV)
+#define SIMD_DIV_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_DIV)
+#define SIMD_DIV_N_F32(val1, val2) MS_EXPAND(SIMD_DIV_F32(val1, SIMD_MOV_F32(val2)))
+#define SIMD_DIV_N_EPI32(val1, val2) MS_EXPAND(SIMD_DIV_EPI32(val1, SIMD_MOV_EPI32(val2)))
+
+// sqrt (float) op
+#define SIMD_SQRT_F32 MS_SIMD_INSTRUCTION_F32(MS_SQRT)
+
+// rsqrt (float) op
+#define SIMD_RSQRT_F32 MS_SIMD_INSTRUCTION_F32(MS_RSQRT)
+
+// log (float) op
+#define SIMD_LOG_F32 MS_SIMD_INSTRUCTION_F32(MS_LOG)
+
+// cos (float) op
+#define SIMD_COS_F32 MS_SIMD_INSTRUCTION_F32(MS_COS)
+
+// sin (float) op
+#define SIMD_SIN_F32 MS_SIMD_INSTRUCTION_F32(MS_SIN)
+
+// erf (float) op
+#define SIMD_ERF_F32 MS_SIMD_INSTRUCTION(MS, _ERF_F32)
+
+// log (float) op
+#define SIMD_ABS_F32 MS_SIMD_INSTRUCTION_F32(MS_ABS)
+
+// round (float) op
+#define SIMD_ROUND_F32 MS_SIMD_INSTRUCTION_F32(MS_ROUND)
+
+// ceil (float) op
+#define SIMD_CEIL_F32 MS_SIMD_INSTRUCTION_F32(MS_CEIL)
+
+// floor (float) op
+#define SIMD_FLOOR_F32 MS_SIMD_INSTRUCTION_F32(MS_FLOOR)
+
+// tanh (float) op
+#define SIMD_TANH_F32 MS_SIMD_INSTRUCTION_F32(MS_TANH)
+
+// min (float/int) op
+#define SIMD_MIN_F32 MS_SIMD_INSTRUCTION_F32(MS_MIN)
+#define SIMD_MIN_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_MIN)
+#define SIMD_MIN_N_F32(val1, val2) MS_EXPAND(SIMD_MIN_F32(val1, SIMD_MOV_F32(val2)))
+#define SIMD_MIN_N_EPI32(val1, val2) MS_EXPAND(SIMD_MIN_EPI32(val1, SIMD_MOV_EPI32(val2)))
+
+// max (float/int) op
+#define SIMD_MAX_F32 MS_SIMD_INSTRUCTION_F32(MS_MAX)
+#define SIMD_MAX_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_MAX)
+#define SIMD_MAX_N_F32(val1, val2) MS_EXPAND(SIMD_MAX_F32(val1, SIMD_MOV_F32(val2)))
+#define SIMD_MAX_N_EPI32(val1, val2) MS_EXPAND(SIMD_MAX_EPI32(val1, SIMD_MOV_EPI32(val2)))
+
+// get max (float/int) op
+#define SIMD_GET_MAX_F32 MS_SIMD_INSTRUCTION_F32(MS_GET_MAX)
+#define SIMD_GET_MAX_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_GET_MAX)
+
+// get max (float/int) op
+#define SIMD_GET_SUM_F32 MS_SIMD_INSTRUCTION_F32(MS_GET_SUM)
+#define SIMD_REDUCE_ADD_F32 MS_SIMD_INSTRUCTION(MS_REDUCE_ADD, _F32)
+
+// clamp (float/int) op
+#define SIMD_CLAMP_F32(val, min_val, max_val) SIMD_MIN_F32(SIMD_MAX_F32(val, min_val), max_val)
+#define SIMD_CLAMP_EPI32(val, min_val, max_val) SIMD_MIN_EPI32(SIMD_MAX_EPI32(val, min_val), max_val)
+#define SIMD_CLAMP_N_F32(val, min_val, max_val) \
+  SIMD_MIN_F32(SIMD_MAX_F32(val, SIMD_MOV_F32(min_val)), SIMD_MOV_F32(max_val))
+#define SIMD_CLAMP_N_EPI32(val, min_val, max_val) \
+  SIMD_MIN_EPI32(SIMD_MAX_EPI32(val, SIMD_MOV_EPI32(min_val)), SIMD_MOV_EPI32(max_val))
+
+// mul (float/int) op
+#define SIMD_MUL_F32 MS_SIMD_INSTRUCTION_F32(MS_MUL)
+#define SIMD_MUL_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_MUL)
+#define SIMD_MUL_N_F32(val1, val2) MS_EXPAND(SIMD_MUL_F32(val1, SIMD_MOV_F32(val2)))
+#define SIMD_MUL_N_EPI32(val1, val2) MS_EXPAND(SIMD_MUL_EPI32(val1, SIMD_MOV_EPI32(val2)))
+
+// pow (float) op
+#define SIMD_POW_F32 MS_SIMD_INSTRUCTION_F32(MS_POW)
+
+// fma (float/int) op
+#define SIMD_FMADD_F32 MS_SIMD_INSTRUCTION_F32(MS_FMADD)
+
+// fms (float/int) op
+#define SIMD_FMSUB_F32 MS_SIMD_INSTRUCTION_F32(MS_FMSUB)
+
+// square (float/int) op
+#define SIMD_MUL_SQUARE_F32(val1) SIMD_MUL_F32(val1, val1)
+#define SIMD_MUL_SQUARE_EPI32(val1) SIMD_MUL_EPI32(val1, val1)
+
+// exp (float) op
+#define SIMD_EXP_ST_F32 MS_SIMD_INSTRUCTION(simd_exp, )
+#define SIMD_EXP_F32 MS_SIMD_INSTRUCTION(simd_exp, _f32)
+
+// cmp (float/int) op
+#define SIMD_CMPLT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLT)
+#define SIMD_CMPLE_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLE)
+#define SIMD_CMPGT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPGT)
+#define SIMD_BLEND_F32 MS_SIMD_INSTRUCTION_F32(MS_BLEND)
+
+// logical op
+#define SIMD_AND_MASK MS_SIMD_INSTRUCTION_MASK(MS_AND)
+
+// int32/float mutual conversion
+#define SIMD_EPI32_TO_F32 MS_SIMD_INSTRUCTION(MS, _INT32_TO_FLOAT32)
+#define SIMD_F32_TO_EPI32 MS_SIMD_INSTRUCTION(MS, _FLOAT32_TO_INT32)
+#define SIMD_F16_TO_F32 MS_SIMD_INSTRUCTION(MS, _FLOAT16_TO_FLOAT32)
+#define SIMD_F32_TO_F16 MS_SIMD_INSTRUCTION(MS, _FLOAT32_TO_FLOAT16)
+
+// enable avx512
+#if defined(ENABLE_AVX512)
+#define SIMD_RUN_AVX512(function, index, ...)     \
+  do {                                            \
+    AVX512_HARDWARE_SELF_AWARENESS_BEGIN          \
+    index = function##AVX512(index, __VA_ARGS__); \
+    AVX512_HARDWARE_SELF_AWARENESS_END            \
+  } while (0)
+#else
+#define SIMD_RUN_AVX512(function, index, ...)
+#endif
+
+// enable avx256
+#if defined(ENABLE_AVX)
+#define SIMD_RUN_AVX(function, index, ...) index = function##AVX(index, __VA_ARGS__)
+#else
+#define SIMD_RUN_AVX(function, index, ...)
+#endif
+
+// enable sse
+#if defined(ENABLE_SSE)
+#define SIMD_RUN_SSE(function, index, ...) index = function##SSE(index, __VA_ARGS__)
+#else
+#define SIMD_RUN_SSE(function, index, ...)
+#endif
+
+// enable neon
+#if defined(ENABLE_NEON)
+#define SIMD_RUN_NEON(function, index, ...) index = function##NEON(index, __VA_ARGS__)
+#else
+#define SIMD_RUN_NEON(function, index, ...)
+#endif
+
+#define SIMD_RUN_NO_SCALAR(function, index, ...)   \
+  do {                                             \
+    SIMD_RUN_AVX512(function, index, __VA_ARGS__); \
+    SIMD_RUN_AVX(function, index, __VA_ARGS__);    \
+    SIMD_RUN_SSE(function, index, __VA_ARGS__);    \
+    SIMD_RUN_NEON(function, index, __VA_ARGS__);   \
+  } while (0)
+
+#define SIMD_RUN_X86_NO_SCALAR(function, index, ...) \
+  do {                                               \
+    SIMD_RUN_AVX512(function, index, __VA_ARGS__);   \
+    SIMD_RUN_AVX(function, index, __VA_ARGS__);      \
+    SIMD_RUN_SSE(function, index, __VA_ARGS__);      \
+  } while (0)
 
 #define SIMD512_BLOCK16 32  // SIMD : 512 = 16 x 32
 #define SIMD256_BLOCK16 16  // SIMD : 256 = 16 x 16
@@ -69,6 +271,48 @@
 #define MS_MIN32_EPI32(value1, value2) ((value1) < (value2) ? (value1) : (value2))
 #define MS_MAX32_F32(value1, value2) (fmax((value1), (value2)))
 #define MS_MAX32_EPI32(value1, value2) ((value1) > (value2) ? (value1) : (value2))
+#define MS_SQRT32_F32(value) (sqrt(value))
+
+static inline float simd_exp32_f32(float data) {
+  typedef union {
+    float f;
+    int i;
+  } fi;
+  static float param[] = {0.693147f, 1.0f / 120, 1.0f / 24, 1.0f / 6, 1.0f / 2, 1.0f};  // Approximate calculation param
+#ifdef _WIN32
+  if (data < -88.0f) {
+    return 0.0f;
+  } else if (data > 88.0f) {
+    return 1.6516363e+38;  // e^88 = 1.6516363e+38
+  }
+#else
+  data = MS_MAX32_F32(-88.0f, MS_MIN32_F32(88.0f, data));  // clamp(-88, 88)
+#endif
+  int integer = data / param[0];
+  float decimal = data - integer * param[0];
+  fi int_exp;
+  int_exp.i = (integer + 127) << 23;  // Approximate calculation : (integer + 127) << 23
+  // Approximate calculation
+  const float decimal_exp =
+    1.0f + decimal * (1.0f + decimal * (0.5f + decimal * (param[3] + decimal * (param[2] + decimal * param[1]))));
+  return int_exp.f * decimal_exp;
+}
+
+static inline void simd_exp32(float src, float *dst) {
+  typedef union {
+    float f;
+    int i;
+  } fi;
+  static float param[] = {0.693147f, 1.0f / 120, 1.0f / 24, 1.0f / 6, 1.0f / 2, 1.0f};  // log(2.0f)
+  src = MS_MAX32_F32(-88.0f, MS_MIN32_F32(88.0f, src));                                 // clamp(-88.0f, 88.0f)
+  int integer = src / param[0];
+  float decimal = src - integer * param[0];
+  fi int_exp;
+  int_exp.i = (integer + 127) << 23;  // integer num approximate calculation : (x + 127) << 23
+  const float decimal_exp =
+    1.0f + decimal * (1.0f + decimal * (0.5f + decimal * (param[3] + decimal * (param[2] + decimal * param[1]))));
+  *dst = int_exp.f * decimal_exp;
+}
 
 // define (float/int) data
 #define MS_FLOAT_32xN(byte_num) MS_FLOAT32##X##byte_num
@@ -190,6 +434,7 @@
 #define MS_EXP_ST_F32(bit_num, ...) MS_EXPAND((simd_exp##bit_num(__VA_ARGS__)))
 #define MS_EXP_F32(bit_num, ...) MS_EXPAND((simd_exp##bit_num##_f32(__VA_ARGS__)))
 
+#define MS_CMPLT_F32(bit_num, ...) MS_EXPAND((MS_CMPLT##bit_num##_F32(__VA_ARGS__)))
 #define MS_CMPLE_F32(bit_num, ...) MS_EXPAND((MS_CMPLE##bit_num##_F32(__VA_ARGS__)))
 #define MS_CMPGT_F32(bit_num, ...) MS_EXPAND((MS_CMPGT##bit_num##_F32(__VA_ARGS__)))
 #define MS_BLEND_F32(bit_num, ...) MS_EXPAND((MS_BLEND##bit_num##_F32(__VA_ARGS__)))

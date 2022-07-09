@@ -21,6 +21,7 @@ from contextlib import contextmanager
 import pytest
 import numpy as np
 import mindspore.nn as nn
+import mindspore as ms
 from mindspore import Tensor, ms_function, context
 from tests.security_utils import security_off_wrap
 
@@ -349,3 +350,103 @@ def test_print_string_add_string():
 
     patterns = {"I'm MindSpore. I'm 3 years old.\n"}
     check_output(cap.output, patterns)
+
+
+@security_off_wrap
+def test_print_list():
+    """
+    Feature: JIT Fallback
+    Description: Support print(list).
+    Expectation: No exception.
+    """
+    @ms_function
+    def print_func():
+        list_x = [1, 2, 3, 4, 5]
+        print("list_x:", list_x)
+        return 0
+
+    cap = Capture()
+    with capture(cap):
+        res = print_func()
+        assert res == 0
+        time.sleep(0.1)
+
+    patterns = {"list_x:\nTensor(shape=[5], dtype=Int64, value=[1 2 3 4 5])\n"}
+    check_output(cap.output, patterns)
+
+
+@security_off_wrap
+def test_print_tuple():
+    """
+    Feature: JIT Fallback
+    Description: Support print(tuple).
+    Expectation: No exception.
+    """
+    @ms_function
+    def print_func():
+        tuple_x = (6, 7, 8, 9, 10)
+        print("tuple_x:", tuple_x)
+        return 0
+
+    cap = Capture()
+    with capture(cap):
+        res = print_func()
+        assert res == 0
+        time.sleep(0.1)
+
+    patterns = {"tuple_x:\nTensor(shape=[5], dtype=Int64, value=[ 6,  7,  8,  9, 10])\n"}
+    check_output(cap.output, patterns)
+
+
+@security_off_wrap
+def test_print_dict():
+    """
+    Feature: JIT Fallback
+    Description: Support print(dict).
+    Expectation: No exception.
+    """
+    @ms_function
+    def print_func():
+        dict_x1 = dict(zip(['one', 'two', 'three'], [1, 2, 3]))
+        dict_x2 = dict([("one", 1), ("two", 2)])
+        print("dict_x1:", dict_x1)
+        print("dict_x2:", dict_x2)
+        return 0
+
+    cap = Capture()
+    with capture(cap):
+        res = print_func()
+        assert res == 0
+        time.sleep(0.1)
+
+    patterns = {"dict_x1: {'one': 1, 'two': 2, 'three': 3}\n"
+                "dict_x2: {'one': 1, 'two': 2}\n"}
+    check_output(cap.output, patterns)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_print_exception():
+    """
+    Feature: graph print.
+    Description: Test print.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def construct(self, input_x, input_y):
+            tensor_sum = input_x + input_y
+            x = np.array([1, 2, 3, 4, 5])
+            y = np.array([1, 2, 3, 4, 5])
+            np_sum = x + y
+            print("np_sum: ", np_sum, "tensor_sum: ", tensor_sum)
+            return tensor_sum, ms.Tensor(np_sum)
+
+    with pytest.raises(ValueError,
+                       match="the inputs should be constant, but found variable 'tensor_sum' to be nonconstant."):
+        ms.set_context(mode=ms.GRAPH_MODE)
+        x = ms.Tensor(np.array([1, 2, 3, 4, 5]))
+        y = ms.Tensor(np.array([1, 2, 3, 4, 5]))
+        net = Net()
+        net(x, y)

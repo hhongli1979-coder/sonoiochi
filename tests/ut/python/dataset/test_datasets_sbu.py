@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,7 +23,7 @@ import pytest
 from PIL import Image
 
 import mindspore.dataset as ds
-import mindspore.dataset.vision.c_transforms as vision
+import mindspore.dataset.vision as vision
 from mindspore import log as logger
 
 DATA_DIR = "../data/dataset/testSBUDataset"
@@ -65,7 +65,9 @@ def visualize_dataset(images, captions):
 
 def test_sbu_content_check():
     """
-    Validate SBUDataset image readings
+    Feature: SBUDataset
+    Description: Test SBUDataset image readings with content check
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test SBUDataset Op with content check")
     dataset = ds.SBUDataset(DATA_DIR, decode=True, num_samples=50, shuffle=False)
@@ -81,7 +83,9 @@ def test_sbu_content_check():
 
 def test_sbu_case():
     """
-    Validate SBUDataset cases
+    Feature: SBUDataset
+    Description: Test SBUDataset cases
+    Expectation: The dataset is processed as expected
     """
     dataset = ds.SBUDataset(DATA_DIR, decode=True)
 
@@ -99,7 +103,7 @@ def test_sbu_case():
 
     dataset = ds.SBUDataset(DATA_DIR, decode=False)
 
-    dataset = dataset.map(operations=[vision.Decode(rgb=True), vision.Resize((224, 224))], input_columns=["image"])
+    dataset = dataset.map(operations=[vision.Decode(), vision.Resize((224, 224))], input_columns=["image"])
     repeat_num = 4
     dataset = dataset.repeat(repeat_num)
     batch_size = 2
@@ -114,7 +118,9 @@ def test_sbu_case():
 
 def test_sbu_basic():
     """
-    Validate SBUDataset
+    Feature: SBUDataset
+    Description: Test SBUDataset basic usage
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test SBUDataset Op")
 
@@ -162,7 +168,9 @@ def test_sbu_basic():
 
 def test_sbu_sequential_sampler():
     """
-    Test SBUDataset with SequentialSampler
+    Feature: SBUDataset
+    Description: Test SBUDataset wtih SequentialSampler
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test SBUDataset Op with SequentialSampler")
     num_samples = 5
@@ -180,7 +188,9 @@ def test_sbu_sequential_sampler():
 
 def test_sbu_exception():
     """
-    Test error cases for SBUDataset
+    Feature: SBUDataset
+    Description: Test error cases for SBUDataset
+    Expectation: Correct error is thrown as expected
     """
     logger.info("Test error cases for SBUDataset")
     error_msg_1 = "sampler and shuffle cannot be specified at the same time"
@@ -250,7 +260,9 @@ def test_sbu_exception():
 
 def test_sbu_visualize(plot=False):
     """
-    Visualize SBUDataset results
+    Feature: SBUDataset
+    Description: Test SBUDataset visualized results
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test SBUDataset visualization")
 
@@ -274,13 +286,15 @@ def test_sbu_visualize(plot=False):
 
 def test_sbu_decode():
     """
-    Validate SBUDataset image readings
+    Feature: SBUDataset
+    Description: Test SBUDataset image readings with decode flag
+    Expectation: The dataset is processed as expected
     """
     logger.info("Test SBUDataset decode flag")
 
     sampler = ds.SequentialSampler(num_samples=50)
     dataset = ds.SBUDataset(dataset_dir=DATA_DIR, decode=False, sampler=sampler)
-    dataset_1 = dataset.map(operations=[vision.Decode(rgb=True)], input_columns=["image"])
+    dataset_1 = dataset.map(operations=[vision.Decode()], input_columns=["image"])
 
     dataset_2 = ds.SBUDataset(dataset_dir=DATA_DIR, decode=True, sampler=sampler)
 

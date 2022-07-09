@@ -191,6 +191,45 @@ class NotOperation(nn.Cell):
         return not x_sum
 
 
+class SimpleCell(nn.Cell):
+    def __init__(self, i):
+        super().__init__()
+        self.i = i
+
+    def construct(self, x):
+        return self.i * x
+
+
+class CellListInWhileByWhile(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.cell_list = nn.CellList()
+        self.cell_list.append(SimpleCell(4))
+        self.cell_list.append(SimpleCell(5))
+        self.cell_list.append(SimpleCell(6))
+
+    def construct(self, t, x):
+        out = t
+        while x < 3:
+            out += 4
+            x += 1
+        x = 0
+        while x < 3:
+            add = self.cell_list[x](t)
+            out = out + add
+            x += 1
+        return out
+
+
+def cell_list_in_while_by_while():
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    net = CellListInWhileByWhile()
+    t = Tensor(10, mstype.int32)
+    x = Tensor(0, mstype.int32)
+    out = net(t, x)
+    return out
+
+
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -257,7 +296,7 @@ def test_if_by_if_by_if():
     assert np.allclose(expect, output.asnumpy(), 0.0001, 0.0001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -290,7 +329,7 @@ def test_mixed_while_if():
     assert np.allclose(expect, output.asnumpy(), 0.0001, 0.0001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

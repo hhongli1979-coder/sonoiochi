@@ -24,7 +24,6 @@ import com.mindspore.flclient.model.ClientManager;
 import com.mindspore.flclient.model.DataSet;
 import com.mindspore.flclient.model.LossCallback;
 import com.mindspore.flclient.model.RunType;
-import com.mindspore.lite.config.MSConfig;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,16 +49,16 @@ public class AlbertClient extends Client {
     public List<Callback> initCallbacks(RunType runType, DataSet dataSet) {
         List<Callback> callbacks = new ArrayList<>();
         if (runType == RunType.TRAINMODE) {
-            Callback lossCallback = new LossCallback(trainSession);
+            Callback lossCallback = new LossCallback(model);
             callbacks.add(lossCallback);
         } else if (runType == RunType.EVALMODE) {
             if (dataSet instanceof AlbertDataSet) {
-                Callback evalCallback = new ClassifierAccuracyCallback(trainSession, dataSet.batchSize, NUM_OF_CLASS,
+                Callback evalCallback = new ClassifierAccuracyCallback(model, dataSet.batchSize, NUM_OF_CLASS,
                         ((AlbertDataSet) dataSet).getTargetLabels());
                 callbacks.add(evalCallback);
             }
         } else {
-            Callback inferCallback = new PredictCallback(trainSession, dataSet.batchSize, NUM_OF_CLASS);
+            Callback inferCallback = new PredictCallback(model, dataSet.batchSize, NUM_OF_CLASS);
             callbacks.add(inferCallback);
         }
         return callbacks;

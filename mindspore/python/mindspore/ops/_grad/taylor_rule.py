@@ -15,32 +15,40 @@
 
 """Define the taylor rules of operations."""
 
-from mindspore import nn
 import mindspore as ms
+import mindspore.nn as nn
+import mindspore.ops as ops
 from ..primitive import Primitive
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from .grad_base import taylor_fprop_getters
 
-ones_op = P.Ones()
-concat_op = P.Concat()
-mul_op = P.Mul()
-div_op = P.Div()
-sin_op = P.Sin()
-cos_op = P.Cos()
-exp_op = P.Exp()
-log_op = P.Log()
-
 
 def _factorial(order):
     """Return [0!, 1!, 2!,..., order!]."""
     range_op = nn.Range(1, order + 1)
-    factorial_zero = ones_op(1, ms.float32)
+    factorial_zero = ops.ones(1, ms.float32)
     factorial_positive = range_op().astype(ms.float32)
     for i in range(1, order):
         factorial_positive[i] *= factorial_positive[i - 1]
-    factorial = concat_op((factorial_zero, factorial_positive))
+    factorial = ops.concat((factorial_zero, factorial_positive))
     return factorial
+
+
+def _trans_scalar_inputs(x, y):
+    """
+    If an op accepts multiple inputs and support scalar input by broadcasting it to another input, it requires
+    special process(like Mul op) or different broadcast in taylor rule.
+    """
+    if not x.shape:
+        trans_x = zeros_like(y)
+        trans_x[0] = x
+        return trans_x, y
+    if not y.shape:
+        trans_y = zeros_like(x)
+        trans_y[0] = y
+        return x, trans_y
+    return x, y
 
 
 @taylor_fprop_getters.register(P.Add)
@@ -53,22 +61,26 @@ def taylor_add_or_sub(self):
         prim = self
 
     def taylor_fprop_add_or_sub(input_x, input_y):
-        series = prim(input_x, input_y)
-        return series
+        if not input_x.shape and not input_y.shape:
+            return prim(input_x, input_y)
+        input_x, input_y = _trans_scalar_inputs(input_x, input_y)
+        return prim(input_x, input_y)
 
     return taylor_fprop_add_or_sub
 
 
 def _taylor_fprop_mul(input_x, input_y):
     """The rule to generate `Mul` taylor rule."""
-    primals = mul_op(input_x[0], input_y[0])
+    if not input_x.shape or not input_y.shape:
+        return input_x * input_y
+    primals = ops.mul(input_x[0], input_y[0])
     series_num = len(input_x) - 1
     factorial = _factorial(series_num)
     series = zeros_like(input_x)
     series[0] = primals
     for k in range(1, series_num + 1):
         for i in range(0, k + 1):
-            tmp = input_x[i] * input_y[k - i] / (factorial[k - i] * factorial[i])
+            tmp = ops.div(input_x[i] * input_y[k - i], (factorial[k - i] * factorial[i]))
             series[k] += tmp
         series[k] *= factorial[k]
     return series
@@ -87,16 +99,19 @@ def taylor_mul(self):
 
 def _taylor_fprop_realdiv(input_x, input_y):
     """The rule to generate `RealDiv` taylor rule."""
-    primals = div_op(input_x[0], input_y[0])
+    if not input_y.shape:
+        return ops.div(input_x, input_y)
+    input_x, input_y = _trans_scalar_inputs(input_x, input_y)
+    primals = ops.div(input_x[0], input_y[0])
     series_num = len(input_x) - 1
     factorial = _factorial(series_num)
     series = zeros_like(input_x)
     series[0] = primals
     for k in range(1, series_num + 1):
         for i in range(0, k):
-            tmp = series[i] * input_y[k - i] / (factorial[k - i] * factorial[i])
+            tmp = ops.div(series[i] * input_y[k - i], (factorial[k - i] * factorial[i]))
             series[k] += tmp
-        series[k] = (input_x[k] - factorial[k] * series[k]) / input_y[0]
+        series[k] = ops.div(input_x[k] - factorial[k] * series[k], input_y[0])
     return series
 
 
@@ -116,14 +131,14 @@ def taylor_exp(self):
     """Higher order derivatives rule definition for `Exp` operation."""
 
     def taylor_fprop_exp(inputs):
-        primals = exp_op(inputs[0])
+        primals = ops.exp(inputs[0])
         series_num = len(inputs) - 1
         factorial = _factorial(series_num)
         series = zeros_like(inputs)
         series[0] = primals
         for k in range(1, series_num + 1):
             for i in range(1, k + 1):
-                tmp = i * inputs[i] * series[k - i] / (factorial[k - i] * factorial[i])
+                tmp = ops.div(i * inputs[i] * series[k - i], (factorial[k - i] * factorial[i]))
                 series[k] += tmp
             series[k] *= factorial[k - 1]
         return series
@@ -131,10 +146,30 @@ def taylor_exp(self):
     return taylor_fprop_exp
 
 
+@taylor_fprop_getters.register(P.Log)
+def taylor_log(self):
+    """Higher order derivatives rule definition for `Log` operation."""
+
+    def taylor_fprop_log(inputs):
+        primals = ops.log(inputs[0])
+        series_num = len(inputs) - 1
+        factorial = _factorial(series_num)
+        series = zeros_like(inputs)
+        series[0] = primals
+        for k in range(1, series_num + 1):
+            for i in range(1, k):
+                tmp = ops.div(i * inputs[k - i] * series[i], factorial[k - i] * factorial[i])
+                series[k] += tmp
+            series[k] = ops.div(inputs[k] - factorial[k - 1] * series[k], inputs[0])
+        return series
+
+    return taylor_fprop_log
+
+
 def _taylor_fprop_sin_cos(inputs):
     """Common rule to generate `Sin` and `Cos` taylor rules."""
-    primal_sin = sin_op(inputs[0])
-    primal_cos = cos_op(inputs[0])
+    primal_sin = ops.sin(inputs[0])
+    primal_cos = ops.cos(inputs[0])
     series_sin = zeros_like(inputs)
     series_cos = zeros_like(inputs)
     series_sin[0] = primal_sin
@@ -143,8 +178,8 @@ def _taylor_fprop_sin_cos(inputs):
     factorial = _factorial(series_num)
     for k in range(1, series_num + 1):
         for i in range(1, k + 1):
-            series_sin[k] += i * inputs[i] * series_cos[k - i] / (factorial[i] * factorial[k - i])
-            series_cos[k] -= i * inputs[i] * series_sin[k - i] / (factorial[i] * factorial[k - i])
+            series_sin[k] += ops.div(i * inputs[i] * series_cos[k - i], factorial[i] * factorial[k - i])
+            series_cos[k] -= ops.div(i * inputs[i] * series_sin[k - i], factorial[i] * factorial[k - i])
         series_sin[k] *= factorial[k - 1]
         series_cos[k] *= factorial[k - 1]
     return series_sin, series_cos

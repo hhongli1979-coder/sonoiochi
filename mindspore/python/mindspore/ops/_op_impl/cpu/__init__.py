@@ -46,6 +46,7 @@ from .hsigmoid import _hsigmoid_cpu
 from .hsigmoid_grad import _hsigmoid_grad_cpu
 from .hswish import _hswish_cpu
 from .hswish_grad import _hswish_grad_cpu
+from .identity_n import _identity_n_cpu
 from .is_finite import _is_finite_cpu
 from .layer_norm import _layer_norm_cpu
 from .layer_norm_grad import _layer_norm_grad_cpu
@@ -76,3 +77,5 @@ from .buffer_get import _buffer_get_cpu
 from .buffer_sample import _buffer_sample_cpu
 from .priority_replay_buffer import _prb_push_op_cpu
 from .priority_replay_buffer import _prb_sample_op_cpu
+from .space_to_batch_nd import _space_to_batch_nd_cpu
+from .sspaddmm import _sspaddmm_cpu

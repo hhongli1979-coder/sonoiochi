@@ -26,7 +26,30 @@
 #include "utils/ms_context.h"
 #include "kernel/oplib/super_bar.h"
 
-namespace mindspore::kernel {
+namespace mindspore {
+namespace kernel {
+namespace {
+constexpr auto kInputToAttrIndex = "input_to_attr_index";
+constexpr auto kRealInputIndex = "real_input_index";
+
+static std::string ImplTypeToStr(OpImplyType impl_type) {
+  switch (impl_type) {
+    case kTBE:
+      return kTbe;
+    case kAKG:
+      return kAkg;
+    case kAICPU:
+      return kAiCPU;
+    case kCPU:
+      return kCpu;
+    case kGPU:
+      return kGpu;
+    default:
+      return "unknown";
+  }
+}
+} // namespace
+
 std::map<OpImplyType, std::multimap<std::string, OpInfoPtr>> OpLib::op_info_ = {};
 
 bool OpLib::RegOp(const std::string &json_string, const std::string &impl_path) {
@@ -72,6 +95,21 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
 
   if (obj.find(kIsDynamicFormat) != obj.end()) {
     op_info->set_dynamic_format(obj.at(kIsDynamicFormat));
+  }
+
+  if (obj.find(kInputToAttrIndex) != obj.end()) {
+    op_info->set_input_to_attr_index(obj.at(kInputToAttrIndex));
+  }
+
+  if (obj.find(kRealInputIndex) != obj.end()) {
+    std::vector<size_t> real_input_index = obj.at(kRealInputIndex);
+    std::map<size_t, size_t> real_index;
+    std::map<size_t, size_t> ori_index;
+    for (size_t i = 0; i < real_input_index.size(); ++i) {
+      real_index.emplace(std::pair{i, real_input_index.at(i)});
+      ori_index.emplace(std::pair{real_input_index.at(i), i});
+    }
+    op_info->set_real_input_index(std::pair{real_index, ori_index});
   }
 
   if (obj.find(kOpPattern) != obj.end()) {
@@ -320,7 +358,13 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  std::string processor = is_gpu ? kCUDA : kAiCore;
+  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  if (is_gpu && (imply_type == kTBE || imply_type == kAICPU)) {
+    MS_LOG(INFO) << "FindOp failed: opname: " << op_name << ", imply_type: " << ImplTypeToStr(imply_type)
+                 << ", current op num: " << op_info_.size();
+    return nullptr;
+  }
+  std::string processor = is_gpu ? kCUDA : (is_cpu ? kCpu : kAiCore);
   while (begin != end) {
     if (begin->second->op_name() == sb_node_name) {
       if (imply_type == kAKG) {
@@ -389,4 +433,5 @@ bool OpLib::CheckRepetition(OpImplyType imply_type, const std::shared_ptr<OpInfo
   }
   return false;
 }
-}  // namespace mindspore::kernel
+}  // namespace kernel
+}  // namespace mindspore

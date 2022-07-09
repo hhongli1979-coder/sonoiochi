@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,15 +18,15 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
-using mindspore::LogStream;
 
 class MindDataTestOneHotOp : public UT::Common {
  protected:
     MindDataTestOneHotOp() {}
 };
 
+/// Feature: OneHot op
+/// Description: Test OneHotOp basic usage
+/// Expectation: Output is equal to the expected output
 TEST_F(MindDataTestOneHotOp, TestOp) {
   MS_LOG(INFO) << "Doing MindDataTestOneHotOp.";
   std::vector<uint64_t> labels = {0, 1, 2};
@@ -34,7 +34,7 @@ TEST_F(MindDataTestOneHotOp, TestOp) {
   Tensor::CreateFromVector(labels, &input);
   std::shared_ptr<Tensor> output;
 
-  std::unique_ptr<OneHotOp> op(new OneHotOp(5));
+  std::unique_ptr<OneHotOp> op = std::make_unique<OneHotOp>(5, 0);
   Status s = op->Compute(input, &output);
   std::vector<uint64_t> out = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0};
   std::shared_ptr<Tensor> expected;

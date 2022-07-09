@@ -8,9 +8,9 @@ mindspore.nn.probability.distribution.Categorical
 
     **参数：**
 
-    - **probs** (Tensor，list, numpy.ndarray) - 事件概率。
+    - **probs** (Tensor, list, numpy.ndarray) - 事件概率。默认值：None。
     - **seed** (int) - 采样时使用的种子。如果为None，则使用全局种子。默认值：None。
-    - **dtype** (mindspore.dtype) - 事件样例的类型。默认值：mindspore.int32.
+    - **dtype** (mindspore.dtype) - 事件样例的类型。默认值：mstype.int32.
     - **name** (str) - 分布的名称。默认值：Categorical。
 
     .. note:: 
@@ -62,13 +62,13 @@ mindspore.nn.probability.distribution.Categorical
 
         **参数：**
 
-        - **probs_b** (Tensor) - 对比分布的事件发生的概率。默认值：None。
+        - **probs** (Tensor) - 事件发生的概率。默认值：None。
 
         **返回：**
 
         Tensor，熵的值。
 
-    .. py:method:: kl_loss(dist, probs)
+    .. py:method:: kl_loss(dist, probs_b, probs)
 
         计算KL散度，即KL(a||b)。
 

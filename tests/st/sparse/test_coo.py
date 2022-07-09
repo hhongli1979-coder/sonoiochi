@@ -189,6 +189,38 @@ def test_coo_method():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_coo_coalesce():
+    """
+    Feature: Test coo tensor coalesce methods.
+    Description: Test coo_tensor.coalesce()
+    Expectation: Success.
+    """
+    if get_platform() != "linux":
+        return
+
+    class COOCoalesce(nn.Cell):
+        def construct(self, coo_tensor):
+            return coo_tensor.coalesce()
+
+    indices = Tensor([[0, 0, 1], [1, 1, 2]], dtype=mstype.int64)
+    values = Tensor([1, 5, 4], dtype=mstype.float32)
+    shape = (3, 3)
+    coo_tensor = COOTensor(indices.transpose(), values, shape)
+
+    coalesce_output = COOCoalesce()(coo_tensor)
+    res_coo = coo_tensor.coalesce()
+
+    expect_indices = np.array([[0, 1], [1, 2]], dtype=np.int64)
+    expect_values = np.array([6., 4.], dtype=np.float32)
+    assert np.allclose(expect_indices, res_coo.indices.asnumpy())
+    assert np.allclose(expect_values, res_coo.values.asnumpy())
+    assert np.allclose(expect_indices, coalesce_output.indices.asnumpy())
+    assert np.allclose(expect_values, coalesce_output.values.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dtype_coo_tensor():
@@ -362,3 +394,28 @@ def test_coo_bprop():
     compare_res(test_coo_to_abs(indices, values, dense_shape), values_absgrad)
     compare_res(test_coo_to_csr(indices, values, dense_shape), values_on)
     compare_res(test_coo_to_dense(indices, values, dense_shape), values_on)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_dense_to_coo():
+    """
+    Feature: Test dense tensor to coo methods.
+    Description: Test tensor.to_coo().
+    Expectation: Success.
+    """
+    dense_tensor = Tensor([[0, 1, 2, 0], [0, 0, 0, 0], [1, 0, 0, 0]], dtype=mstype.float32)
+
+    def test_to_coo(dense_tensor):
+        return dense_tensor.to_coo()
+
+    coo_tensor = test_to_coo(dense_tensor)
+    coo_tensor_graph = ms_function(test_to_coo)(dense_tensor)
+    expect = COOTensor(Tensor([[0, 1], [0, 2], [2, 0]], dtype=mstype.int32),
+                       Tensor([1, 2, 1], dtype=mstype.float32),
+                       (3, 4))
+    assert isinstance(coo_tensor, COOTensor)
+    assert isinstance(coo_tensor, COOTensor)
+    compare_coo(coo_tensor, expect)
+    compare_coo(coo_tensor_graph, expect)

@@ -16,7 +16,7 @@
 import numpy as np
 from mindspore import context, log as logger
 from mindspore.context import ParallelMode
-from mindspore._c_expression import reset_op_id
+from mindspore._c_expression import reset_op_id, reset_op_id_with_offset
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
@@ -48,19 +48,6 @@ def _get_full_batch():
 def _get_pipeline_stages():
     """Get pipeline stages"""
     return auto_parallel_context().get_pipeline_stages()
-
-
-def _check_task_sink_envs():
-    """
-    Check whether task_sink environment variables have been exported or not.
-
-    return True if task_sink environment variables have been exported, False otherwise.
-    """
-    import os
-    task_sink = os.getenv("GRAPH_OP_RUN")
-    if task_sink and task_sink.isdigit() and int(task_sink) == 1:
-        return False
-    return True
 
 
 def _check_full_batch():
@@ -284,6 +271,11 @@ def _get_python_op(op_name, op_path, instance_name, arglist):
 def _reset_op_id():
     """Reset op id."""
     reset_op_id()
+
+
+def _reset_op_id_with_offset():
+    """Reset op id with offset."""
+    reset_op_id_with_offset()
 
 
 def _parallel_predict_check():

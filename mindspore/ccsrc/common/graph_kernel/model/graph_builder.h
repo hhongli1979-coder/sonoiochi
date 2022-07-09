@@ -34,6 +34,7 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
   NodePtr GreaterEqual(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("GreaterEqual", {lhs, rhs}); }
   NodePtr LessEqual(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LessEqual", {lhs, rhs}); }
   NodePtr Equal(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("Equal", {lhs, rhs}); }
+  NodePtr LogicalOr(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LogicalOr", {lhs, rhs}); }
   NodePtr Assign(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("Assign", {lhs, rhs}); }
 
   NodePtr Neg(const NodePtr &input) const { return Emit("Neg", {input}); }
@@ -42,16 +43,19 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
   NodePtr Log(const NodePtr &input) const { return Emit("Log", {input}); }
   NodePtr Sqrt(const NodePtr &input) const { return Emit("Sqrt", {input}); }
   NodePtr Tanh(const NodePtr &input) const { return Emit("Tanh", {input}); }
+  NodePtr IsInf(const NodePtr &input) const { return Emit("IsInf", {input}); }
+  NodePtr IsNan(const NodePtr &input) const { return Emit("IsNan", {input}); }
 
   NodePtr Cast(const NodePtr &input, const TypeId &type_id) const {
     return Emit("Cast", {input}, {{"dst_type", TypeIdToType(type_id)}});
   }
   NodePtr Reshape(const NodePtr &input, const ShapeVector &shape) const;
   NodePtr BroadcastTo(const NodePtr &input, const ShapeVector &shape) const;
-  NodePtr Transpose(const NodePtr &input, const ShapeVector &shape) const;
+  NodePtr Transpose(const NodePtr &input, const ShapeVector &perm) const;
 
   NodePtr ReduceSum(const NodePtr &input, const std::vector<int64_t> &axis, const bool &keep_dims = false) const;
   NodePtr ReduceMax(const NodePtr &input, const std::vector<int64_t> &axis, const bool &keep_dims = false) const;
+  NodePtr ReduceMin(const NodePtr &input, const std::vector<int64_t> &axis, const bool &keep_dims = false) const;
 
   template <typename T>
   NodePtr Const(T input, const TypeId &type_id) const {
@@ -72,7 +76,6 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
       default:
         MS_LOG(EXCEPTION) << "The input data type should be int, uint, float or bool, But Get :"
                           << TypeIdToString(type_id);
-        break;
     }
     return Value(const_input);
   }

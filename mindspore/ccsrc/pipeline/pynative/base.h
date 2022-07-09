@@ -36,7 +36,6 @@ namespace pynative {
 namespace py = pybind11;
 
 enum RunOpArgsEnum { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
-
 struct OpExecInfo {
   bool is_nop_prim = false;
   bool is_dynamic_shape = false;
@@ -44,21 +43,23 @@ struct OpExecInfo {
   size_t next_input_index = 0;
   std::string op_name;
   std::string op_info;
-  std::string next_op_name = "";
+  std::string next_op_name;
   PrimitivePyPtr py_primitive;
   AbstractBasePtr abstract;
   py::list op_inputs;
-#ifdef ENABLE_D
+  // dynamic shape
+  bool has_dynamic_input = false;
+  bool has_dynamic_output = false;
+  // Tensor id with Shape info
+  mindspore::HashMap<std::string, abstract::ShapePtr> id_with_dynamic_shape;
+  // Tensor input and with its value
+  std::vector<std::pair<size_t, ValuePtr>> index_with_value;
+  std::vector<tensor::TensorPtr> input_tensors;
   py::dict op_attrs;
-#endif
   std::vector<int64_t> inputs_mask;
   bool lazy_build = false;
 };
 using OpExecInfoPtr = std::shared_ptr<OpExecInfo>;
-
-const std::set<std::string> ignore_infer_prim = {"mixed_precision_cast"};
-const std::set<std::string> force_infer_prim = {"TopK", "DropoutGenMask"};
-const std::set<std::string> dynamic_shape_const_input_to_attr = {"Cast", "ExpandDims", "EmbeddingLookup", "Transpose"};
 }  // namespace pynative
 }  // namespace mindspore
 

@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 #include <vector>
-#include "mindspore/lite/src/kernel_exec.h"
+#include "mindspore/lite/src/runtime/kernel_exec.h"
 #include "mindspore/lite/src/tensor.h"
 #include "common/common_test.h"
 #include "nnacl/fp32/one_hot_fp32.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 #include "schema/ops_generated.h"
 
 namespace mindspore {
@@ -40,7 +40,7 @@ class TestOneHotFp32 : public mindspore::CommonTest {
   OneHotParameter *param_;
   std::vector<lite::Tensor *> inputs_{&indices_tensor_, &depth_tensor_, &off_on_tensor_};
   std::vector<lite::Tensor *> outputs_{&out_tensor_};
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt32, schema::PrimitiveType_OneHot};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt32, NHWC, schema::PrimitiveType_OneHot};
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelCreator creator_ = nullptr;
   kernel::LiteKernel *kernel_ = nullptr;

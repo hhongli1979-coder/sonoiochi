@@ -111,7 +111,7 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
   void CheckSize(const size_t value, const size_t expect_value, const string arg_name) {
     if (value != expect_value) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of " << arg_name << " should be " << expect_value
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of " << arg_name << " must be " << expect_value
                         << ", but got " << value;
     }
   }
@@ -124,6 +124,9 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
     auto in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     auto dy_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+    if (AnfAlgo::IsShapesDynamic({in_shape, dy_shape})) {
+      return true;
+    }
     is_null_input_ = CHECK_SHAPE_NULL(in_shape, kernel_name_, "x") || CHECK_SHAPE_NULL(dy_shape, kernel_name_, "dy");
     if (is_null_input_) {
       InitSizeLists();
@@ -132,7 +135,7 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     CheckTensorSize({in_shape});
     data_format_ = kOpFormat_NCDHW;
 
-    std::vector<size_t> filter_shape;
+    ShapeVector filter_shape;
     GetFilterShape(kernel_node, &filter_shape);
     num_output_elements_ = 1;
     for (auto x : filter_shape) {
@@ -141,11 +144,11 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     compute_format_ = CUDNN_TENSOR_NCHW;
     (void)CheckSize(in_shape.size(), kInputDimSize, "input shape");
-    n_ = SizeToInt(in_shape[kInDimIdxForN]);
-    c_ = SizeToInt(in_shape[kInDimIdxForC]);
-    old_depth_ = SizeToInt(in_shape[kInDimIdxForD]);
-    old_height_ = SizeToInt(in_shape[kInDimIdxForH]);
-    old_width_ = SizeToInt(in_shape[kInDimIdxForW]);
+    n_ = LongToInt(in_shape[kInDimIdxForN]);
+    c_ = LongToInt(in_shape[kInDimIdxForC]);
+    old_depth_ = LongToInt(in_shape[kInDimIdxForD]);
+    old_height_ = LongToInt(in_shape[kInDimIdxForH]);
+    old_width_ = LongToInt(in_shape[kInDimIdxForW]);
     SetNDDesc(dy_shape, filter_shape, in_shape);
     group_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "group"));
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnSetConvolutionGroupCount(conv_desc_, group_),
@@ -274,11 +277,11 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   void CheckParam(const CNodePtr &kernel_node) {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
   }
 
@@ -297,18 +300,17 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
   }
 
-  void GetFilterShape(const CNodePtr &kernel_node, std::vector<size_t> *filter_shape) {
+  void GetFilterShape(const CNodePtr &kernel_node, ShapeVector *filter_shape) {
     auto shp_tuple_x = GetAttrAndConvertValueTuple(kernel_node, "filter_size");
     (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(*filter_shape),
-                         [](const ValuePtr &e) -> size_t {
+                         [](const ValuePtr &e) -> int64_t {
                            auto cast_value = e->cast<Int64ImmPtr>();
                            MS_EXCEPTION_IF_NULL(cast_value);
-                           return static_cast<int>(cast_value->value());
+                           return static_cast<int64_t>(cast_value->value());
                          });
   }
 
-  void SetNDDesc(const std::vector<size_t> &dy_shape, const std::vector<size_t> &filter_shape,
-                 const std::vector<size_t> &in_shape) {
+  void SetNDDesc(const ShapeVector &dy_shape, const ShapeVector &filter_shape, const ShapeVector &in_shape) {
     const int kDims = 5;
     int dimA[kDims];
     int strideAin[kDims];
@@ -339,19 +341,18 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     (void)std::transform(dilation_me.begin(), dilation_me.end(), std::back_inserter(dilation_),
                          [](const int64_t &value) { return static_cast<int>(value); });
     if (stride_.size() != k3DStrideSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'stride' should be 5, but got "
-                        << stride_.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'stride' must be 5, but got " << stride_.size();
     }
     if (stride_[0] != 1 || stride_[1] != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'stride' at 0 and 1 axis should be 1, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'stride' at 0 and 1 axis must be 1, but got "
                         << "stride[0]: " << stride_[0] << ", stride[1]: " << stride_[1];
     }
     if (dilation_.size() != k3DDilationSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'dilation' should be 5, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'dilation' must be 5, but got "
                         << dilation_.size();
     }
     if (dilation_[0] != 1 || dilation_[1] != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'dilation' at 0 and 1 axis should be 1, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'dilation' at 0 and 1 axis must be 1, but got "
                         << "dilation[0]: " << dilation_[0] << ", dilation[1]: " << dilation_[1];
     }
   }
@@ -387,8 +388,7 @@ class Conv3dGradFilterGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'data_format' only support 'NCDHW' right now "
                           << ", but got " << data_format_;
       }
-      auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
-                           IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
+      ShapeVector padded_shape = {n_, c_, old_depth_ + pad_depth_, old_height_ + pad_height_, old_width_ + pad_width_};
       SetDimA(padded_shape, dimA, kNumDims, data_format_);
       SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
       CHECK_CUDNN_RET_WITH_EXCEPT(

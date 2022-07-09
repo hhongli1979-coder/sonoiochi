@@ -38,8 +38,8 @@ abstract::ShapePtr SigmoidCrossEntropyWithLogitsInferShape(const PrimitivePtr &p
     if (*logits_shape != *label_shape) {
       MS_EXCEPTION(ValueError)
         << "For " << op_name
-        << ", evaluator arg label shape should be consistent with logits shape, but got label shape: "
-        << label_shape->ToString() << ", logits shape: " << logits_shape->ToString();
+        << ", evaluator arg 'label' shape must be consistent with 'logits' shape, but got 'label' shape: "
+        << label_shape->ToString() << ", 'logits' shape: " << logits_shape->ToString() << ".";
     }
   }
   auto logits_element = logits_shape->cast<abstract::ShapePtr>();
@@ -57,8 +57,8 @@ TypePtr SigmoidCrossEntropyWithLogitsInferType(const PrimitivePtr &primitive,
   const std::set<TypePtr> valid_types = {kBool,   kInt,    kInt8,   kInt16, kInt32,   kInt64,   kUInt,    kUInt8,
                                          kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32, kFloat64, kComplex64};
   std::map<std::string, TypePtr> args;
-  (void)args.insert({"logits_type", logits_type});
-  (void)args.insert({"label_type", label_type});
+  (void)args.insert(std::make_pair("logits_type", logits_type));
+  (void)args.insert(std::make_pair("label_type", label_type));
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, primitive->name());
   return logits_type;
 }

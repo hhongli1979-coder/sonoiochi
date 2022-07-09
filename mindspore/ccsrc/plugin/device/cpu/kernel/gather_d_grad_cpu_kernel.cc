@@ -25,19 +25,13 @@ namespace {
 constexpr size_t kGatherDGradInputsNum = 2;
 constexpr size_t kGatherDGradOutputsNum = 1;
 
-size_t get_element_num(const std::vector<size_t> &shape) {
-  size_t size = 1;
-  for (size_t i = 0; i < shape.size(); i++) {
-    size *= shape[i];
-  }
-  return size;
-}
+size_t get_element_num(const ShapeVector &shape) { return SizeOf(shape); }
 
 template <typename I, typename T>
 void GatherDGradCopyTask(size_t cur, std::vector<size_t> *pos, T *input, I *index, const int &dim, T *output,
-                         const std::vector<size_t> &output_shape, const std::vector<size_t> &out_cargo_size,
+                         const ShapeVector &output_shape, const std::vector<size_t> &out_cargo_size,
                          const std::vector<size_t> &input_cargo_size) {
-  for (size_t i = 0; i < output_shape[cur]; ++i) {
+  for (size_t i = 0; i < LongToSize(output_shape[cur]); ++i) {
     (*pos)[cur] = i;
     if (cur == output_shape.size() - 1) {
       size_t input_offset = 0;
@@ -70,7 +64,7 @@ void GatherDGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   if (input_shape_ != index_shape_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', shape size of 'x' should be equal to 'index', but got shape size of 'x': "
+                      << "', shape size of 'x' must be equal to 'index', but got shape size of 'x': "
                       << input_shape_.size() << ", and shape size of 'index': " << index_shape_.size();
   }
   axis_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, DIM);
@@ -97,15 +91,15 @@ bool GatherDGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   size_t index_size = get_element_num(index_shape_) * sizeof(I);
   size_t output_size = get_element_num(output_shape_) * sizeof(T);
   if (inputs[0]->size != index_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of 'x' should be " << index_size
-                      << ", but got " << inputs[0]->size << ".";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of 'x' must be " << index_size << ", but got "
+                      << inputs[0]->size << ".";
   }
   if (inputs[1]->size != input_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of 'dim' should be " << input_size
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of 'dim' must be " << input_size
                       << ", but got " << inputs[1]->size << ".";
   }
   if (outputs[0]->size != output_size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of output should be " << output_size
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the address size of output must be " << output_size
                       << ", but got " << outputs[0]->size << ".";
   }
 
@@ -114,7 +108,7 @@ bool GatherDGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   auto out = reinterpret_cast<T *>(outputs[0]->addr);
   int output_rank = SizeToInt(output_shape_.size());
   if (axis_ >= output_rank || axis_ < -output_rank) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'dim' should be in [" << -output_rank << ", "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'dim' must be in [" << -output_rank << ", "
                       << output_rank << "), but got: " << axis_;
   }
   if (axis_ < 0) {
@@ -123,10 +117,10 @@ bool GatherDGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
 
   // check index
   index_size = get_element_num(index_shape_);
-  int max_index = SizeToInt(output_shape_[axis_]);
+  int max_index = LongToInt(output_shape_[axis_]);
   for (size_t i = 0; i < index_size; ++i) {
     if (index[i] >= max_index || index[i] < -max_index) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'index' should be in [" << -max_index << ", "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'index' must be in [" << -max_index << ", "
                         << max_index << "), but got: " << index[i];
     }
     if (index[i] < 0) {
@@ -142,12 +136,12 @@ bool GatherDGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   // out_cargo_size
   std::vector<size_t> out_cargo_size = std::vector<size_t>(output_shape_.size(), 1);
   for (int i = out_cargo_size.size() - 2; i >= 0; --i) {
-    out_cargo_size[i] = output_shape_[i + 1] * out_cargo_size[i + 1];
+    out_cargo_size[i] = LongToSize(output_shape_[i + 1]) * out_cargo_size[i + 1];
   }
   // input_cargo_size
   std::vector<size_t> input_cargo_size = std::vector<size_t>(input_shape_.size(), 1);
   for (int i = input_cargo_size.size() - 2; i >= 0; --i) {
-    input_cargo_size[i] = input_shape_[i + 1] * input_cargo_size[i + 1];
+    input_cargo_size[i] = LongToSize(input_shape_[i + 1]) * input_cargo_size[i + 1];
   }
 
   // copy task

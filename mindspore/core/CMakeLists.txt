@@ -13,7 +13,7 @@ if(NOT(BUILD_LITE))
     add_subdirectory(mindrt)
 endif()
 
-if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+if(NOT ENABLE_COVERAGE AND (CMAKE_SIZEOF_VOID_P EQUAL 4 OR NOT BUILD_LITE))
     file(GLOB_RECURSE CORE_OPS_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ops/*.cc")
     if(ENABLE_SECURITY)
         file(GLOB_RECURSE _INFER_SUMMARY_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ops/*_summary.cc")
@@ -41,6 +41,15 @@ file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   )
 
 set(CORE_SRC_LIST ${CORE_SRC_LIST} ${CORE_OPS_LIST})
+
+if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+    LIST(REMOVE_ITEM CORE_SRC_LIST utils/numa_interface.cc)
+endif()
+
+if(ENABLE_SECURITY)
+    file(GLOB_RECURSE _INFER_SUMMARY_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ops/*_summary.cc")
+    list(REMOVE_ITEM CORE_SRC_LIST ${_INFER_SUMMARY_FILES})
+endif()
 
 file(GLOB_RECURSE PROTO_FILE RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "proto/*.proto")
 if(NOT(BUILD_LITE))
@@ -81,6 +90,11 @@ endif()
 
 if(USE_GLOG)
   target_link_libraries(mindspore_core PRIVATE mindspore::glog)
+endif()
+
+if(MSLITE_ENABLE_ACL)
+    find_library(ACL_TDT_CHANNEL acl_tdt_channel ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    target_link_libraries(mindspore_core PRIVATE ${ACL_TDT_CHANNEL})
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")

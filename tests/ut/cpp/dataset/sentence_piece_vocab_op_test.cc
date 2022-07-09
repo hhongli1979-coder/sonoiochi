@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 #include <string>
 #include <string_view>
+
 #include "common/common.h"
 #include "minddata/dataset/engine/datasetops/build_sentence_piece_vocab_op.h"
 #include "minddata/dataset/text/kernels/sentence_piece_tokenizer_op.h"
@@ -56,15 +57,18 @@ std::shared_ptr<TextFileOp> TextFile(std::vector<std::string> text_files_list, i
   return text_file_op;
 }
 
+/// Feature: SentencePieceVocab
+/// Description: Test SentencePieceVocab basic usage
+/// Expectation: Runs successfully
 TEST_F(MindDataTestSentencePieceVocabOp, TestSentencePieceFromFileFuntions) {
   MS_LOG(INFO) << "Doing MindDataTestSentencePieceVocabOp  TestSentencePieceFromFileFuntions.";
 
   std::string dataset_path;
-  dataset_path = datasets_root_path_ + "/test_sentencepiece/botchan.txt";
+  dataset_path = datasets_root_path_ + "/test_sentencepiece/vocab.txt";
   std::vector<std::string> path_list;
   path_list.emplace_back(dataset_path);
   std::unordered_map<std::string, std::string> param_map;
   std::shared_ptr<SentencePieceVocab> spm = std::make_unique<SentencePieceVocab>();
-  Status rc = SentencePieceVocab::BuildFromFile(path_list, 5000, 0.9995, SentencePieceModel::kUnigram, param_map, &spm);
+  Status rc = SentencePieceVocab::BuildFromFile(path_list, 100, 0.9995, SentencePieceModel::kUnigram, param_map, &spm);
   ASSERT_TRUE(rc.IsOk());
 }

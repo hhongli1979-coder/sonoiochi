@@ -79,7 +79,7 @@ bool BinaryCrossEntropyGradCpuKernelMod::Launch(const std::vector<AddressPtr> &i
   } else if (dtype_ == kNumberTypeFloat16) {
     LaunchKernel<float16>(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be float16 or float32, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input must be float16 or float32, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
   return true;
@@ -92,8 +92,11 @@ void BinaryCrossEntropyGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node)
   weight_defined_ = (input_num == kBceGradInputsNumWithWeight);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  if (AnfAlgo::IsShapesDynamic({input_shape})) {
+    return;
+  }
   for (size_t i = 0; i < input_shape.size(); i++) {
-    input_size_ *= input_shape[i];
+    input_size_ *= LongToSize(input_shape[i]);
   }
 
   const std::string reduction = common::AnfAlgo::GetNodeAttr<string>(kernel_node, REDUCTION);
@@ -104,7 +107,7 @@ void BinaryCrossEntropyGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node)
   } else if (reduction == SUM) {
     reduction_ = kSum;
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'reduction' should be 'none', 'mean', or 'sum', but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'reduction' must be 'none', 'mean', or 'sum', but got "
                       << reduction;
   }
 }

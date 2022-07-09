@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,25 +12,46 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """
-This module is to support vision augmentations. It includes two parts:
-c_transforms and py_transforms. C_transforms is a high performance
-image augmentation module which is developed with c++ opencv. Py_transforms
-provide more kinds of image augmentations which are developed with Python PIL.
+This module is to support vision augmentations.
+Some image augmentations are implemented with C++ OpenCV to provide high performance.
+Other additional image augmentations are developed with Python PIL.
 
 Common imported modules in corresponding API examples are as follows:
 
 .. code-block::
 
+    import mindspore.dataset as ds
+    import mindspore.dataset.vision as vision
+    import mindspore.dataset.vision.utils as utils
+
+Note: Legacy c_transforms and py_transforms are deprecated but can still be imported as follows:
+
+.. code-block::
+
     import mindspore.dataset.vision.c_transforms as c_vision
     import mindspore.dataset.vision.py_transforms as py_vision
-    from mindspore.dataset.transforms import c_transforms
+
+See `Image Data Processing and Augmentation Tutorial
+<https://www.mindspore.cn/tutorials/en/master/advanced/dataset/augment_image_data.html>`_ for more details.
 
 Descriptions of common data processing terms are as follows:
 
 - TensorOperation, the base class of all data processing operations implemented in C++.
-- PyTensorOperation, the base class of all data processing operations implemented in Python.
 - ImageTensorOperation, the base class of all image processing operations. It is a derived class of TensorOperation.
+- PyTensorOperation, the base class of all data processing operations implemented in Python.
 """
 from . import c_transforms
 from . import py_transforms
-from .utils import Inter, Border, ConvertMode, ImageBatchFormat, SliceMode, AutoAugmentPolicy
+from . import transforms
+from . import utils
+from .transforms import AdjustGamma, AutoAugment, AutoContrast, BoundingBoxAugment, CenterCrop, ConvertColor, Crop, \
+    CutMixBatch, CutOut, Decode, Equalize, FiveCrop, GaussianBlur, Grayscale, HorizontalFlip, HsvToRgb, HWC2CHW, \
+    Invert, LinearTransformation, MixUp, MixUpBatch, Normalize, NormalizePad, Pad, PadToSize, RandomAdjustSharpness, \
+    RandomAffine, RandomAutoContrast, RandomColor, RandomColorAdjust, RandomCrop, RandomCropDecodeResize, \
+    RandomCropWithBBox, RandomEqualize, RandomErasing, RandomGrayscale, RandomHorizontalFlip, \
+    RandomHorizontalFlipWithBBox, RandomInvert, RandomLighting, RandomPerspective, RandomPosterize, RandomResizedCrop, \
+    RandomResizedCropWithBBox, RandomResize, RandomResizeWithBBox, RandomRotation, RandomSelectSubpolicy, \
+    RandomSharpness, RandomSolarize, RandomVerticalFlip, RandomVerticalFlipWithBBox, Rescale, Resize, ResizeWithBBox, \
+    RgbToHsv, Rotate, SlicePatches, TenCrop, ToNumpy, ToPIL, ToTensor, ToType, UniformAugment, VerticalFlip, not_random
+from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, get_image_num_channels, \
+    get_image_size

@@ -17,7 +17,12 @@
 #ifndef MINDSPORE_CCSRC_DISTRIBUTED_CLUSTER_TOPOLOGY_NODE_BASE_H_
 #define MINDSPORE_CCSRC_DISTRIBUTED_CLUSTER_TOPOLOGY_NODE_BASE_H_
 
+#include <time.h>
+#include <chrono>
 #include <string>
+#include <memory>
+#include "distributed/cluster/topology/common.h"
+#include "distributed/cluster/topology/utils.h"
 
 namespace mindspore {
 namespace distributed {
@@ -29,7 +34,13 @@ namespace topology {
 // processes.
 class NodeBase {
  public:
-  explicit NodeBase(const std::string &node_id) : node_id_(node_id) {}
+  explicit NodeBase(const std::string &node_id, const std::string &role)
+      : node_id_(node_id),
+        rank_id_(-1),
+        role_(role),
+        finalized_(false),
+        start_time_(Now()),
+        topo_state_(TopoState::kInitializing) {}
   virtual ~NodeBase() = default;
 
   // Prepare the resources hold in this node.
@@ -39,12 +50,40 @@ class NodeBase {
   virtual bool Initialized() = 0;
 
   // Release the resources hold in this node.
-  virtual bool Finalize() = 0;
+  // If the parameter force is set to true, this node will be finalized without waiting for unregister of all the
+  // compute graph node.
+  virtual bool Finalize(bool force = false) = 0;
+
+  // Set the callback which will be called when the state of the cluster is abnormal.
+  virtual void set_abnormal_callback(std::shared_ptr<std::function<void(void)>> abnormal_callback) {}
+
+  std::string node_id() const { return node_id_; }
+
+  void set_rank_id(uint32_t rank_id) { rank_id_ = rank_id; }
+  uint32_t rank_id() { return rank_id_; }
+
+  std::string role() { return role_; }
 
  protected:
   // Each node process has a unique node id which is immutable during the life cycle of this node.
   // The node id is used for identify authentication during networking and process recovery.
   std::string node_id_;
+
+  // The rank id of this compute graph node process in the cluster.
+  // The rank id is assigned by meta server node and starts from 0 to (node_num - 1).
+  uint32_t rank_id_;
+
+  // The role name of this node specified by the environment variable.
+  std::string role_;
+
+  // Indicates whether the finalize method of this node has been called.
+  bool finalized_;
+
+  // The start time of this meta server node.
+  std::chrono::high_resolution_clock::time_point start_time_;
+
+  // The state of the topology consisting of compute graph nodes.
+  TopoState topo_state_;
 };
 }  // namespace topology
 }  // namespace cluster

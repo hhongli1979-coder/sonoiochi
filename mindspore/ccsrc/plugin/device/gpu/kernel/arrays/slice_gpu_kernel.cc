@@ -33,6 +33,10 @@ const std::vector<std::pair<KernelAttr, SlicePtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateSliceKernelPtr<int64_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateSliceKernelPtr<int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateSliceKernelPtr<int16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateSliceKernelPtr<char>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), CreateSliceKernelPtr<uint64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), CreateSliceKernelPtr<uint32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), CreateSliceKernelPtr<uint16_t>},
   {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateSliceKernelPtr<uchar>},
   {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), CreateSliceKernelPtr<bool>},
   {KernelAttr()
@@ -71,6 +75,30 @@ const std::vector<std::pair<KernelAttr, SlicePtrCreatorFunc>> kernel_attr = {
      .AddInputAttr(kNumberTypeInt64)
      .AddOutputAttr(kNumberTypeInt16),
    CreateSliceKernelPtr<int16_t, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeInt8)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeInt8),
+   CreateSliceKernelPtr<char, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt64)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeUInt64),
+   CreateSliceKernelPtr<uint64_t, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt32)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeUInt32),
+   CreateSliceKernelPtr<uint32_t, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt16)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeUInt16),
+   CreateSliceKernelPtr<uint16_t, int64_t>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeUInt8)
      .AddInputAttr(kNumberTypeInt64)
@@ -120,6 +148,30 @@ const std::vector<std::pair<KernelAttr, SlicePtrCreatorFunc>> kernel_attr = {
      .AddOutputAttr(kNumberTypeInt16),
    CreateSliceKernelPtr<int16_t, int32_t>},
   {KernelAttr()
+     .AddInputAttr(kNumberTypeInt8)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeInt8),
+   CreateSliceKernelPtr<char, int32_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeUInt64),
+   CreateSliceKernelPtr<uint64_t, int32_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeUInt32),
+   CreateSliceKernelPtr<uint32_t, int32_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt16)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeUInt16),
+   CreateSliceKernelPtr<uint16_t, int32_t>},
+  {KernelAttr()
      .AddInputAttr(kNumberTypeUInt8)
      .AddInputAttr(kNumberTypeInt32)
      .AddInputAttr(kNumberTypeInt32)
@@ -166,11 +218,12 @@ bool SliceGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   return true;
 }
 
-bool SliceGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-                               const std::shared_ptr<ReinitArgs> &args) {
+int SliceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                              const std::vector<KernelTensorPtr> &outputs,
+                              const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   if (is_dynamic_attr_) {
-    if (GetDynamicAttrIntValue(inputs, kBeginIndex_, args, kernel_name_, &begin_) &&
-        GetDynamicAttrIntValue(inputs, kSizeIndex_, args, kernel_name_, &size_)) {
+    if (GetDynamicAttrIntValue(inputs, kBeginIndex_, inputsOnHost, kernel_name_, &begin_) &&
+        GetDynamicAttrIntValue(inputs, kSizeIndex_, inputsOnHost, kernel_name_, &size_)) {
       get_dynamic_attr_value_ = true;
       ProccessAttr(inputs);
     }
@@ -183,12 +236,12 @@ bool SliceGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs, const
   std::vector<int64_t> out_shape = outputs[0]->GetDeviceShapeAdaptively();
   output_shapes.emplace_back(out_shape);
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
-    return false;
+    return KRET_RESIZE_FAILED;
   }
   input_size_list_ = helper_ptr_->GetInputSizeList();
   output_size_list_ = helper_ptr_->GetOutputSizeList();
   workspace_size_list_ = helper_ptr_->GetWorkSizeList();
-  return true;
+  return 0;
 }
 
 std::vector<KernelAttr> SliceGpuKernelMod::GetOpSupport() {
@@ -203,7 +256,7 @@ void SliceGpuKernelMod::CheckParam(const std::vector<KernelTensorPtr> &inputs,
   size_t input_num = inputs.size();
   constexpr size_t kDynamicSliceInputNum = 3;
   if (input_num != 1 && input_num != kDynamicSliceInputNum) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1 or " << kDynamicSliceInputNum
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1 or " << kDynamicSliceInputNum
                       << ", but got " << input_num;
   }
   if (input_num == kDynamicSliceInputNum) {
@@ -211,7 +264,7 @@ void SliceGpuKernelMod::CheckParam(const std::vector<KernelTensorPtr> &inputs,
   }
   size_t output_num = outputs.size();
   if (output_num != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
   }
   auto input_shape = inputs[0]->GetShapeVector();
   const size_t kInputNumUpperLimit = 7;
@@ -229,7 +282,7 @@ void SliceGpuKernelMod::ProccessAttr(const std::vector<KernelTensorPtr> &inputs)
   auto input_shape = inputs[0]->GetShapeVector();
   if (size_.size() != input_shape.size() || begin_.size() != input_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of size, begin and input_x should be the same, but got the dimension "
+                      << "', the dimension of size, begin and input_x must be the same, but got the dimension "
                       << "of size: " << size_.size() << ", the dimension of begin: " << begin_.size()
                       << ", the dimension of input_x: " << input_shape.size();
   }
@@ -238,7 +291,7 @@ void SliceGpuKernelMod::ProccessAttr(const std::vector<KernelTensorPtr> &inputs)
       size_[i] = input_shape[i] - begin_[i];
     }
     if (input_shape[i] > 0 && size_[i] <= 0) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the element of 'size' should be greater than 0, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the element of 'size' must be greater than 0, but got "
                         << "size[" << i << "]: " << size_[i];
     }
   }

@@ -16,13 +16,14 @@
 
 package com.mindspore.flclient.demo.common;
 
+import com.mindspore.Model;
 import com.mindspore.flclient.model.Callback;
 import com.mindspore.flclient.model.CommonUtils;
 import com.mindspore.flclient.model.Status;
-import com.mindspore.lite.LiteSession;
-import com.mindspore.lite.MSTensor;
+import com.mindspore.MSTensor;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
 
@@ -41,8 +42,8 @@ public class ClassifierAccuracyCallback extends Callback {
     /**
      * Defining a constructor of  ClassifierAccuracyCallback.
      */
-    public ClassifierAccuracyCallback(LiteSession session, int batchSize, int numOfClass, List<Integer> targetLabels) {
-        super(session);
+    public ClassifierAccuracyCallback(Model model, int batchSize, int numOfClass, List<Integer> targetLabels) {
+        super(model);
         this.batchSize = batchSize;
         this.numOfClass = numOfClass;
         this.targetLabels = targetLabels;
@@ -90,11 +91,13 @@ public class ClassifierAccuracyCallback extends Callback {
             LOGGER.severe("labels cannot be null");
             return Status.NULLPTR;
         }
-        Optional<MSTensor> outputTensor = searchOutputsForSize(batchSize * numOfClass);
-        if (!outputTensor.isPresent()) {
-            return Status.NULLPTR;
+        Map<String, float[]> outputs = getOutputsBySize(batchSize * numOfClass);
+        if (outputs.isEmpty()) {
+            LOGGER.severe("cannot find loss tensor");
+            return Status.FAILED;
         }
-        float[] scores = outputTensor.get().getFloatData();
+        Map.Entry<String, float[]> first = outputs.entrySet().iterator().next();
+        float[] scores = first.getValue();
         int hitCounts = 0;
         for (int b = 0; b < batchSize; b++) {
             int predictIdx = CommonUtils.getMaxScoreIndex(scores, numOfClass * b, numOfClass * b + numOfClass);

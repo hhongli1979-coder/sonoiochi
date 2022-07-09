@@ -69,12 +69,12 @@ class ReverseV2GpuKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t input_count = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_count != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 1, but got " << input_count;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 1, but got " << input_count;
     }
 
     size_t output_count = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_count != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 2, but got " << output_count;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 2, but got " << output_count;
     }
 
     input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -90,7 +90,7 @@ class ReverseV2GpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     input_size_ = 1;
     for (size_t i = 0; i < input_rank_; i++) {
-      input_size_ *= input_shape_[i];
+      input_size_ *= static_cast<size_t>(input_shape_[i]);
     }
 
     strides_.resize(input_rank_);
@@ -141,7 +141,7 @@ class ReverseV2GpuKernelMod : public DeprecatedNativeGpuKernelMod {
  private:
   size_t input_size_;
   size_t input_rank_;
-  std::vector<size_t> input_shape_;
+  std::vector<int64_t> input_shape_;
   std::vector<int64_t> strides_;
   std::vector<int64_t> axis_;
   bool is_null_input_;

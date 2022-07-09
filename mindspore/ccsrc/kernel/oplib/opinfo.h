@@ -19,6 +19,8 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <map>
+#include <utility>
 #include <unordered_map>
 #include "ir/dtype.h"
 #include "kernel/kernel.h"
@@ -132,11 +134,13 @@ class OpInfo {
   std::vector<std::shared_ptr<OpIOInfo>> inputs_ptr() const { return inputs_ptr_; }
   std::vector<std::shared_ptr<OpIOInfo>> outputs_ptr() const { return outputs_ptr_; }
   const std::unordered_map<size_t, size_t> &ref_infos() const { return ref_infos_; }
-
+  const std::vector<size_t> &input_to_attr_index() const { return input_to_attr_index_; }
+  std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>> &real_input_index() { return real_input_index_; }
+  void set_dynamic_shape(bool dynamic_shape) { dynamic_shape_ = dynamic_shape; }
+  void set_dynamic_compile_static_(bool dynamic_compile_static) { dynamic_compile_static_ = dynamic_compile_static; }
   void set_op_name(const std::string &op_name) { op_name_ = op_name; }
   void set_imply_type(OpImplyType imply_type) { imply_type_ = imply_type; }
   void set_impl_path(const std::string &impl_path) { impl_path_ = impl_path; }
-  void set_dynamic_compile_static_(bool dynamic_compile_static) { dynamic_compile_static_ = dynamic_compile_static; }
   void set_dynamic_rank_support(bool dynamic_rank_support) { dynamic_rank_support_ = dynamic_rank_support; }
   void set_heavy_op(bool heavy_op) { heavy_op_ = heavy_op; }
   void set_cube_op(bool cube_op) { cube_op_ = cube_op; }
@@ -151,6 +155,13 @@ class OpInfo {
   void set_op_pattern(const OpPattern op_pattern) { op_pattern_ = op_pattern; }
   void set_slice_pattern(const SlicePattern &slice_pattern) { slice_pattern_ = slice_pattern; }
   void set_need_check_supported(bool need_check_supported) { need_check_supported_ = need_check_supported; }
+  void set_is_dynamic_format(bool is_dynamic_format) { is_dynamic_format_ = is_dynamic_format; }
+  void set_input_to_attr_index(const std::vector<size_t> &input_to_attr_index) {
+    input_to_attr_index_ = input_to_attr_index;
+  }
+  void set_real_input_index(const std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>> &real_input_index) {
+    real_input_index_ = real_input_index;
+  }
   void set_range_limit(const std::string &range_limit) { range_limit_ = range_limit; }
   void set_sagt_key_attrs(const std::vector<std::string> &sagt_key_attrs) { sagt_key_attrs_ = sagt_key_attrs; }
   void set_op_file(const std::string &op_file) { op_file_ = op_file; }
@@ -185,6 +196,7 @@ class OpInfo {
   bool dynamic_shape_ = false;
   bool dynamic_compile_static_ = false;
   bool dynamic_format_ = false;
+  bool is_dynamic_format_ = false;
   bool dynamic_shape_support_ = false;
   bool precision_reduce_ = false;
   bool dynamic_rank_support_ = false;
@@ -198,10 +210,12 @@ class OpInfo {
   std::string op_file_;
   std::string op_interface_;
   std::string processor_;
-  std::vector<std::shared_ptr<OpAttr>> attrs_ptr_ = {};
-  std::vector<std::shared_ptr<OpIOInfo>> inputs_ptr_ = {};
-  std::vector<std::shared_ptr<OpIOInfo>> outputs_ptr_ = {};
-  std::unordered_map<size_t, size_t> ref_infos_ = {};
+  std::vector<size_t> input_to_attr_index_{};
+  std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>> real_input_index_{{}, {}};
+  std::vector<std::shared_ptr<OpAttr>> attrs_ptr_;
+  std::vector<std::shared_ptr<OpIOInfo>> inputs_ptr_;
+  std::vector<std::shared_ptr<OpIOInfo>> outputs_ptr_;
+  std::unordered_map<size_t, size_t> ref_infos_;
 };
 
 using OpAttrPtr = std::shared_ptr<OpAttr>;

@@ -35,7 +35,7 @@ class DSCallback:
 
     Examples:
         >>> from mindspore.dataset import DSCallback
-        >>> from mindspore.dataset.transforms import c_transforms
+        >>> from mindspore.dataset.transforms import transforms
         >>>
         >>> class PrintInfo(DSCallback):
         ...     def ds_epoch_end(self, ds_run_context):
@@ -43,7 +43,7 @@ class DSCallback:
         ...         print(ds_run_context.cur_step_num)
         >>>
         >>> dataset = ds.MnistDataset(mnist_dataset_dir, num_samples=100)
-        >>> op = c_transforms.OneHot(10)
+        >>> op = transforms.OneHot(10)
         >>> dataset = dataset.map(operations=op, callbacks=PrintInfo())
     """
 
@@ -129,8 +129,8 @@ class DSCallback:
 class WaitedDSCallback(Callback, DSCallback):
     r"""
     Abstract base class used to build dataset callback classes that are synchronized with the training callback class
-    `mindspore.train.callback \
-    <https://www.mindspore.cn/docs/en/master/api_python/mindspore.train.html#mindspore.train.callback.Callback>`_.
+    `mindspore.Callback \
+    <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.Callback.html#mindspore.Callback>`_.
 
     It can be used to execute a custom callback method before a step or an epoch, such as
     updating the parameters of operators according to the loss of the previous training epoch in auto augmentation.
@@ -139,8 +139,8 @@ class WaitedDSCallback(Callback, DSCallback):
     `network`, `train_network`, `epoch_num`, `batch_num`, `loss_fn`, `optimizer`, `parallel_mode`,
     `device_number`, `list_callback`, `cur_epoch_num`, `cur_step_num`, `dataset_sink_mode`,
     `net_outputs`, etc., see
-    `mindspore.train.callback \
-    <https://www.mindspore.cn/docs/en/master/api_python/mindspore.train.html#mindspore.train.callback.Callback>`_.
+    `mindspore.Callback \
+    <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.Callback.html#mindspore.Callback>`_.
 
     Users can obtain the dataset pipeline context through `ds_run_context`, including
     `cur_epoch_num`, `cur_step_num_in_epoch` and `cur_step_num`.
@@ -153,13 +153,11 @@ class WaitedDSCallback(Callback, DSCallback):
 
     Examples:
         >>> import mindspore.nn as nn
+        >>> import mindspore as ms
         >>> from mindspore.dataset import WaitedDSCallback
-        >>> from mindspore import context
-        >>> from mindspore import Model
-        >>> from mindspore.train.callback import Callback
         >>> import mindspore.dataset as ds
         >>>
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="CPU")
         >>>
         >>> # custom callback class for data synchronization in data pipeline
         >>> class MyWaitedCallback(WaitedDSCallback):
@@ -178,7 +176,7 @@ class WaitedDSCallback(Callback, DSCallback):
         ...         self.events.append(event)
         >>>
         >>> # custom callback class for data synchronization in network training
-        >>> class MyMSCallback(Callback):
+        >>> class MyMSCallback(ms.Callback):
         ...     def __init__(self, events):
         ...         self.events = events
         ...
@@ -213,7 +211,7 @@ class WaitedDSCallback(Callback, DSCallback):
         >>> data = data.map(operations=(lambda x: x), callbacks=my_cb1)
         >>>
         >>> net = Net()
-        >>> model = Model(net)
+        >>> model = ms.Model(net)
         >>>
         >>> # add the data and network callback objects to the model training callback list
         >>> model.train(2, data, dataset_sink_mode=False, callbacks=[my_cb2, my_cb1])

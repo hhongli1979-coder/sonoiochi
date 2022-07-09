@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import ast
 import inspect
 
@@ -21,6 +22,7 @@ from mindspore.rewrite import ScopedValue, ValueType, NodeType
 from mindspore.rewrite import Node as NodeApi
 from mindspore.rewrite.symbol_tree import SymbolTree
 from mindspore.rewrite.node import Node
+from .utils import get_symbol_tree_nodes_count
 
 
 class Network(Cell):
@@ -63,7 +65,7 @@ def create_symbol_tree():
     stree.set_class_ast(ast_class)
     stree.set_init_func_ast(ast_init_func)
     stree.set_ast_root(ast_construct_func)
-    stree.append_input_node("x")
+    stree.append_input_node(ast.arg(arg="x", annotation=None, type_comment=None), "x")
     conv_node = Node.create_call_buildin_op(net.conv, ast_conv, [ScopedValue.create_naming_value("x")],
                                             ScopedValue.create_naming_value("conv", "self"),
                                             [ScopedValue.create_naming_value("x")],
@@ -107,20 +109,21 @@ def test_insert_node():
     consumers = getattr(getattr(stree, "_topo_mgr"), "_target_consumer")
     providers_len = len(providers)
     consumers_len = len(consumers)
-    assert len(stree.nodes()) == 7
+    assert get_symbol_tree_nodes_count(stree) == 7
     assert len(construct_ast.body) == 6
     assert len(relu1.get_targets()) == 1
     assert len(relu2.get_normalized_args().values()) == 1
     assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
     input1 = 1
-    node = Node.create_call_buildin_op(Add(), None, ['x'], 'new_conv',
+    node = Node.create_call_buildin_op(Add(), None, [ScopedValue.create_naming_value('x')],
+                                       ScopedValue.create_naming_value('new_conv'),
                                        [ScopedValue.create_naming_value('x'),
                                         ScopedValue.create_variable_value(input1)], {},
                                        'new_conv')
     position = stree.before(relu2)
     node = stree.insert_node(position, node)
     # check nodes size
-    assert len(stree.nodes()) == 8
+    assert get_symbol_tree_nodes_count(stree) == 8
     # check args
     assert len(relu2.get_normalized_args().values()) == 1
     assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
@@ -151,6 +154,29 @@ def test_insert_node():
     assert len(construct_ast.body) == 7
 
 
+def test_insert_node_before_input():
+    """
+    Feature: Python api insert_node of SymbolTree of Rewrite.
+    Description: Call insert_node to insert a node before an input node.
+    Expectation: Failure.
+    """
+    stree, _, _, _ = create_symbol_tree()
+    input1 = 1
+    node = Node.create_call_buildin_op(Add(), None, [ScopedValue.create_naming_value('x')],
+                                       ScopedValue.create_naming_value('new_conv'),
+                                       [ScopedValue.create_naming_value('x'),
+                                        ScopedValue.create_variable_value(input1)], {},
+                                       'new_conv')
+    input_node = stree.get_inputs()[0]
+    position = stree.before(input_node)
+    failed = False
+    try:
+        stree.insert_node(position, node)
+    except RuntimeError:
+        failed = True
+    assert failed
+
+
 def test_set_node_arg():
     """
     Feature: Python api set_node_arg of SymbolTree of Rewrite.
@@ -158,7 +184,7 @@ def test_set_node_arg():
     Expectation: Success.
     """
     stree, bn, relu1, relu2 = create_symbol_tree()
-    assert len(stree.nodes()) == 7
+    assert get_symbol_tree_nodes_count(stree) == 7
     assert len(bn.get_targets()) == 1
     bn_output = bn.get_targets()[0]
     # check bn topological order
@@ -210,7 +236,7 @@ def test_set_node_arg_by_node():
     Expectation: Success.
     """
     stree, bn, relu1, relu2 = create_symbol_tree()
-    assert len(stree.nodes()) == 7
+    assert get_symbol_tree_nodes_count(stree) == 7
     assert len(bn.get_targets()) == 1
     bn_output = bn.get_targets()[0]
     # check bn topological order
@@ -265,13 +291,13 @@ def test_erase_succeed():
     construct_ast: ast.FunctionDef = getattr(stree, "_root_ast")
     providers = getattr(getattr(stree, "_topo_mgr"), "_target_provider")
     providers_len = len(providers)
-    assert len(stree.nodes()) == 7
+    assert get_symbol_tree_nodes_count(stree) == 7
     assert len(construct_ast.body) == 6
 
     stree.set_node_arg_by_node(relu2, 0, bn)
     stree.erase_node(relu1)
 
-    assert len(stree.nodes()) == 6
+    assert get_symbol_tree_nodes_count(stree) == 6
     assert len(providers) == providers_len - 1
     assert len(construct_ast.body) == 5
 
@@ -300,13 +326,13 @@ def test_replace_one_to_one():
     stree, bn, relu1, relu2 = create_symbol_tree()
     construct_ast: ast.FunctionDef = getattr(stree, "_root_ast")
     assert len(construct_ast.body) == 6
-    assert len(stree.nodes()) == 7
+    assert get_symbol_tree_nodes_count(stree) == 7
 
     new_conv = Conv2d(16, 16, 5)
     new_conv_node = NodeApi.create_call_cell(new_conv, [ScopedValue.create_naming_value("new_conv")],
                                              bn.get_targets()).get_handler()
     new_conv_node = stree.replace(relu1, [new_conv_node])
-    assert len(stree.nodes()) == 7
+    assert get_symbol_tree_nodes_count(stree) == 7
     # check ast
     assert len(construct_ast.body) == 6
     node_ast: ast.Assign = construct_ast.body[2]
@@ -332,6 +358,26 @@ def test_replace_one_to_one():
     assert new_conv_node.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
 
 
+def test_replace_one_to_one_with_same_arg_and_target():
+    """
+    Feature: Python api replace of SymbolTree of Rewrite.
+    Description: Call replace to replace an origin node to a new node whose arg and target are same.
+    Expectation: Success.
+    """
+    stree, _, relu1, _ = create_symbol_tree()
+    construct_ast: ast.FunctionDef = getattr(stree, "_root_ast")
+    assert len(construct_ast.body) == 6
+    assert get_symbol_tree_nodes_count(stree) == 7
+
+    new_conv = Conv2d(16, 16, 5)
+    new_conv_node = NodeApi.create_call_cell(new_conv, [ScopedValue.create_naming_value("x_2")],
+                                             [ScopedValue.create_naming_value("x_2")], name="new_conv").get_handler()
+    stree.replace(relu1, [new_conv_node])
+    assert new_conv_node.get_args()[0].value == "x_2"
+    assert get_symbol_tree_nodes_count(stree) == 7
+    assert stree.get_node("new_conv")
+
+
 def test_replace_one_to_multi():
     """
     Feature: Python api replace of SymbolTree of Rewrite.
@@ -341,7 +387,7 @@ def test_replace_one_to_multi():
     stree, bn, relu1, relu2 = create_symbol_tree()
     construct_ast: ast.FunctionDef = getattr(stree, "_root_ast")
     assert len(construct_ast.body) == 6
-    assert len(stree.nodes()) == 7
+    assert get_symbol_tree_nodes_count(stree) == 7
 
     new_conv_node = NodeApi.create_call_cell(Conv2d(16, 16, 5), [ScopedValue.create_naming_value("new_conv")],
                                              bn.get_targets()).get_handler()
@@ -350,7 +396,7 @@ def test_replace_one_to_multi():
     new_relu_node = stree.replace(relu1, [new_relu_node, new_conv_node])
     new_conv_node = new_relu_node.get_inputs()[0]
 
-    assert len(stree.nodes()) == 8
+    assert get_symbol_tree_nodes_count(stree) == 8
     # check ast
     assert len(construct_ast.body) == 7
     new_conv_ast: ast.Assign = construct_ast.body[2]
@@ -387,3 +433,38 @@ def test_replace_one_to_multi():
     assert len(new_relu_node.get_targets()) == 1
     assert len(relu2.get_normalized_args().values()) == 1
     assert new_relu_node.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
+
+
+def test_set_saved_file_name():
+    """
+    Feature: Python api set_saved_file_name and get_saved_file_name of SymbolTree of Rewrite.
+    Description: Call set_saved_file_name to set the filename used to save the network.
+                 Call get_saved_file_name to get the filename used to save the network.
+    Expectation: Success.
+    """
+    stree, _, _, _ = create_symbol_tree()
+
+    stree.set_saved_file_name("new_network.py")
+    new_file_name = stree.get_saved_file_name()
+    assert new_file_name == "new_network.py"
+
+    stree.set_saved_file_name("new_network_01")
+    new_file_name = stree.get_saved_file_name()
+    assert new_file_name == "new_network_01.py"
+
+
+def test_save_network_to_file():
+    """
+    Feature: Python api save_network_to_file of SymbolTree of Rewrite.
+    Description: Call save_network_to_file to save the network to a file.
+    Expectation: Success.
+    """
+    stree, bn, relu1, relu2 = create_symbol_tree()
+    stree.set_node_arg_by_node(relu2, 0, bn)
+    stree.erase_node(relu1)
+
+    stree.set_saved_file_name("new_network.py")
+    stree.save_network_to_file()
+    assert os.path.exists("./new_network.py")
+
+    os.system("rm -f new_network.py")

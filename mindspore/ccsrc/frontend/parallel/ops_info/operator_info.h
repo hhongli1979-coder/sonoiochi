@@ -50,6 +50,8 @@ using different_type = std::vector<int64_t>::difference_type;
 using PrimitiveAttrs = mindspore::HashMap<std::string, ValuePtr>;
 using ReplaceGraphPtr = std::shared_ptr<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>;
 
+#define FILTER_LOG(x) x ? void(0) : MS_LOG(ERROR)
+
 class Edge;
 
 class OperatorInfo {
@@ -88,11 +90,12 @@ class OperatorInfo {
 
   // Given the stage_id (which indicates the number of devices),
   // generate all strategies for this operator
-  virtual Status GenerateStrategies(int64_t stage_id);
+  Status GenerateStrategies(int64_t stage_id);
   virtual std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) = 0;
   const OperatorCostPtr &operator_cost() const { return operator_cost_; }
   void set_cost(const OperatorCostPtr &cost) { operator_cost_ = cost; }
   virtual Status SetCostUnderStrategy(const StrategyPtr &strategy) = 0;
+  Shapes GenerateParamStrategy(const Shapes &default_strategy);
 
   virtual std::shared_ptr<Strategys> GenerateBatchStrategies();
   virtual void ReComputeBatchSplitFlagList();
@@ -223,6 +226,7 @@ class OperatorInfo {
   virtual Status InferTensorInfo();
   virtual void InferReplaceOps() {}
   virtual Status CheckOutputStrategy(const StrategyPtr &out_strategy);
+  virtual Shapes InferParamStrategy(const Shapes &default_strategy);
   Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape);
   void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();
@@ -248,7 +252,7 @@ class OperatorInfo {
   std::vector<int64_t> GetTupleIntAttr(const std::string &attr_name);
   void ReportError(const std::string &error_msg) const {
     if (is_auto_parallel_) {
-      MS_LOG(INFO) << error_msg;
+      MS_LOG(DEBUG) << error_msg;
     } else {
       MS_LOG(ERROR) << error_msg;
     }
@@ -367,9 +371,7 @@ Status GenerateStrategiesForDependentInputs(int64_t stage_id, const Shapes &inpu
 // or ([a, 1], [1, b]) or ([a, b, c, d], [1, b, c, d]) or ([a, b, c, 1], [1, b, c, d])
 Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_shape, const Shapes &splittable_inputs,
                                        std::vector<StrategyPtr> *sp_vector);
-
-Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &func_graph);
-std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequeue);
+std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequence);
 ValuePtr MakeListValue(const std::vector<int64_t> &v);
 ValuePtr MakeTupleListValue(const Shapes &v);
 AnfNodePtr CreateValueTupleAnfNodePtr(const std::vector<int64_t> &value_tuple);

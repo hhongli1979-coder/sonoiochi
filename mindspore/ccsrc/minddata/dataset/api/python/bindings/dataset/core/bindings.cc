@@ -73,6 +73,8 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("get_enable_watchdog", &ConfigManager::enable_watchdog)
                     .def("set_multiprocessing_timeout_interval", &ConfigManager::set_multiprocessing_timeout_interval)
                     .def("get_multiprocessing_timeout_interval", &ConfigManager::multiprocessing_timeout_interval)
+                    .def("set_dynamic_shape", &ConfigManager::set_dynamic_shape)
+                    .def("get_dynamic_shape", &ConfigManager::dynamic_shape)
                     .def("load", [](ConfigManager &c, const std::string &s) { THROW_IF_ERROR(c.LoadFile(s)); });
                 }));
 
@@ -91,11 +93,23 @@ PYBIND_REGISTER(Tensor, 0, ([](const py::module *m) {
                     .def("__str__", &Tensor::ToString)
                     .def("shape", &Tensor::shape)
                     .def("type", &Tensor::type)
-                    .def("as_array", [](py::object &t) {
+                    .def("as_array",
+                         [](py::object &t) {
+                           auto &tensor = py::cast<Tensor &>(t);
+                           if (tensor.type() == DataType::DE_STRING) {
+                             py::array res;
+                             THROW_IF_ERROR(tensor.GetDataAsNumpyStrings(&res));
+                             return res;
+                           }
+                           py::buffer_info info;
+                           THROW_IF_ERROR(Tensor::GetBufferInfo(&tensor, &info));
+                           return py::array(pybind11::dtype(info), info.shape, info.strides, info.ptr, t);
+                         })
+                    .def("as_decoded_array", [](py::object &t) {
                       auto &tensor = py::cast<Tensor &>(t);
                       if (tensor.type() == DataType::DE_STRING) {
                         py::array res;
-                        THROW_IF_ERROR(tensor.GetDataAsNumpyStrings(&res));
+                        THROW_IF_ERROR(tensor.GetDataAsNumpyUnicodeStrings(&res));
                         return res;
                       }
                       py::buffer_info info;

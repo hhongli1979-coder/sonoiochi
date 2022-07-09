@@ -16,6 +16,7 @@
 from mindspore import ops
 from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
+from mindspore.common.api import ms_function
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer
@@ -124,7 +125,8 @@ class Rprop(Optimizer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -144,7 +146,7 @@ class Rprop(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
 
     @opt_init_args_register
@@ -152,14 +154,14 @@ class Rprop(Optimizer):
 
         super(Rprop, self).__init__(learning_rate, params, weight_decay)
         if not isinstance(etas, tuple):
-            raise TypeError("For Rprop, etas should be a tuple, but got {}.".format(type(etas)))
+            raise TypeError("For Rprop, etas must be a tuple, but got {}.".format(type(etas)))
         if len(etas) != 2:
-            raise ValueError("For Rprop, etas should be a tuple with the size of 2, but got {}.".format(len(etas)))
+            raise ValueError("For Rprop, etas must be a tuple with the size of 2, but got {}.".format(len(etas)))
 
         if not isinstance(step_sizes, tuple):
-            raise TypeError("For Rprop, step_sizes should be a tuple, but got {}.".format(type(etas)))
+            raise TypeError("For Rprop, step_sizes must be a tuple, but got {}.".format(type(etas)))
         if len(step_sizes) != 2:
-            raise ValueError("For Rprop, step_sizes should be a tuple with the size of 2, "
+            raise ValueError("For Rprop, step_sizes must be a tuple with the size of 2, "
                              "but got {}.".format(len(step_sizes)))
 
         if step_sizes[0] > step_sizes[1]:
@@ -169,7 +171,7 @@ class Rprop(Optimizer):
         validator.check_float_range(etas[0], 0.0, 1.0, Rel.INC_NEITHER, "etaminus", self.cls_name)
         validator.check_value_type("etaplus", etas[1], [float], self.cls_name)
         if etas[1] <= 1.0:
-            raise ValueError("For Rprop, etaplus should be greater than 1.0, but got etaplus {}.".format(etas[1]))
+            raise ValueError("For Rprop, etaplus must be greater than 1.0, but got etaplus {}.".format(etas[1]))
 
         validator.check_value_type("min_step_sizes", step_sizes[0], [float], self.cls_name)
         validator.check_value_type("max_step_sizes", step_sizes[1], [float], self.cls_name)
@@ -187,6 +189,7 @@ class Rprop(Optimizer):
         self.select = P.Select()
         self.ones_like = P.OnesLike()
 
+    @ms_function
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)

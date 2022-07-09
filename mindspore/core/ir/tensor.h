@@ -23,11 +23,13 @@
 #include <numeric>
 #include <mutex>
 #include <condition_variable>
+#include <utility>
 
 #include "ir/device_sync.h"
 #include "ir/meta_tensor.h"
 #include "utils/log_adapter.h"
 #include "base/float16.h"
+#include "base/user_data.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_exception.h"
 #include "ir/device_event.h"
@@ -82,6 +84,16 @@ class MS_CORE_API TensorData {
   ///
   /// \return Const data pointer.
   virtual const void *const_data() const = 0;
+
+  /// \brief Get whether this tensor data is sub data.
+  ///
+  /// \return Whether this tensor data is sub data.
+  virtual bool is_sub_data() const = 0;
+
+  /// \brief Check whether this tensor data has sub data.
+  ///
+  /// \return True if this tensor data has sub data, otherwise false.
+  virtual bool has_sub_data() const = 0;
 
   /// \brief Whether the data are equal.
   ///
@@ -231,6 +243,12 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \param[in] data_type [TypeId] data type.
   explicit Tensor(bool input, const TypePtr &data_type = nullptr);
 
+  /// \brief Create a chunk tensor with the given data size.
+  ///
+  /// \param[in] data_type [TypeId] Data type of the tensor.
+  /// \param[in] data_size The tensor chunk data size in number of elements.
+  Tensor(TypeId data_type, size_t data_size);
+
   /// Destructor of Tensor.
   ~Tensor() override = default;
 
@@ -316,6 +334,8 @@ class MS_CORE_API Tensor final : public MetaTensor {
   const TensorData &data() const { return *data_; }
 
   TypeId set_data_type(TypeId data_type) override;
+
+  size_t set_shape(const ShapeVector &shape) override;
 
   /// \brief Get information about shape and data type.
   ///
@@ -457,6 +477,16 @@ class MS_CORE_API Tensor final : public MetaTensor {
     cache_tensor_ptr_ = cache_tensor_ptr;
   }
 
+  /// \brief Get tensor's BaseShape.
+  ///
+  /// \return The BaseShape of this tensor.
+  const BaseShapePtr &base_shape_ptr() const { return base_shape_ptr_; }
+
+  /// \brief Set tensor's BaseShape.
+  ///
+  /// \param[in] BaseShapePtr The tensor's BaseShape.
+  void set_base_shape(const BaseShapePtr &base_shape) { base_shape_ptr_ = base_shape; }
+
   /// \brief Set whether the event needs to wait.
   ///
   /// \param[in] need_wait Whether the event needs to wait.
@@ -558,12 +588,44 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \param[in] lazy_callback The callback from backend when lazy build is enabled
   void set_lazy_callback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
 
+  /// \brief Get the memory chunk pointer and offset if memory chunk for this tensor exists.
+  ///
+  /// \return The memory chunk pointer and offset, nullptr and 0 if no memory chunk exists.
+  std::pair<void *, size_t> GetChunkOffset() const;
+
+  /// \brief Set user data.
+  ///
+  /// \param[in] key The key of user data.
+  /// \param[in] value The value of user data, nullptr to erase the user data.
+  template <typename T>
+  void set_user_data(const std::string &key, const std::shared_ptr<T> &value) {
+    user_data_.set<T>(key, value);
+  }
+
+  /// \brief Get user data.
+  ///
+  /// \param[in] key The key of user data.
+  ///
+  /// \return Pointer to user data.
+  template <typename T>
+  std::shared_ptr<T> user_data(const std::string &key) const {
+    return user_data_.get<T>(key);
+  }
+
+  /// \brief Check whether there is corresponding user data by the given key.
+  ///
+  /// \param[in] key The key of user data.
+  ///
+  /// \return True if it exists, otherwise false.
+  bool has_user_data(const std::string &key) const { return user_data_.has(key); }
+
   /// \brief Reset tensors data so that they are using contiguous memory chunks grouped by data type.
   ///
   /// \param[in] tensors The tensors to be processed.
+  /// \param[in] fusion_size Maximum memory chunk size in bytes, 0 for unlimited.
   ///
   /// \return Tensors that data are pointed to each contiguous memory chunks.
-  static TensorPtrList FlattenTensors(const TensorPtrList &tensors);
+  static TensorPtrList FlattenTensors(const TensorPtrList &tensors, size_t fusion_size = 0);
 
   /// \brief Check if FlattenTensors called for the input tensors.
   ///
@@ -578,6 +640,13 @@ class MS_CORE_API Tensor final : public MetaTensor {
   ///
   /// \return Tensors that data are pointed to each contiguous memory chunks, empty if failed.
   static TensorPtrList GetFlattenedTensors(const TensorPtrList &tensors);
+
+  /// \brief Get the fusion size for the given flat tensors.
+  ///
+  /// \param[in] flat_tensors The input flat tensors.
+  ///
+  /// \return fusion size for the given flat tensors.
+  static size_t GetFusionSize(const TensorPtrList &flat_tensors);
 
  private:
   void ExecuteLazyTask() const;
@@ -595,12 +664,15 @@ class MS_CORE_API Tensor final : public MetaTensor {
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
   bool cache_enable_{false};
+  // Tensor base shape which contain dynamic shape info.
+  BaseShapePtr base_shape_ptr_{nullptr};
   std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
   std::string padding_type_{""};
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
+  UserData user_data_;
 };
 
 // CSRTensor entity class
@@ -634,11 +706,11 @@ class MS_CORE_API CSRTensor : public MetaSparseTensor {
   /// \return [TensorPtr] The values.
   TensorPtr GetValues() { return values_; }
 
-  /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
+  /// \brief Compare two csrtensor objects to see if they have same data address.
   ///
-  /// \param[in] tensor The Tensor object to be compared.
-  /// \return True if having same type, shape and data address, otherwise false.
-  bool operator==(const CSRTensor &csr_tensor) const;
+  /// \param[in] csr_tensor The csrtensor object to be compared.
+  /// \return True if having same data address, otherwise false.
+  bool operator==(const CSRTensor &csr_tensor) const { return &csr_tensor == this; }
 
   bool operator==(const Value &other) const override {
     if (other.isa<CSRTensor>()) {
@@ -650,19 +722,24 @@ class MS_CORE_API CSRTensor : public MetaSparseTensor {
 
   const size_t GetSizeAt(size_t index) const;
 
+  TensorPtr GetTensorAt(size_t index) const;
+
+  const size_t GetTensorLength() const { return kShapeIdx + shape().size(); }
+
   /// \brief Get display information of this Tensor.
   ///
   /// \return The display information of this Tensor.
   std::string ToString() const override;
 
- private:
-  TensorPtr indptr_;
-  TensorPtr indices_;
-  TensorPtr values_;
   static constexpr size_t kIndptrIdx = 0;
   static constexpr size_t kIndicesIdx = 1;
   static constexpr size_t kValuesIdx = 2;
   static constexpr size_t kShapeIdx = 3;
+
+ private:
+  TensorPtr indptr_;
+  TensorPtr indices_;
+  TensorPtr values_;
 };
 using CSRTensorPtr = std::shared_ptr<CSRTensor>;
 
@@ -692,11 +769,13 @@ class MS_CORE_API COOTensor : public MetaSparseTensor {
   /// \return [TensorPtr] The values.
   TensorPtr GetValues() { return values_; }
 
-  /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
+  TensorPtr GetTensorAt(size_t index) const;
+
+  /// \brief Compare two cootensor objects to see if they have same address.
   ///
-  /// \param[in] tensor The Tensor object to be compared.
-  /// \return True if having same type, shape and data address, otherwise false.
-  bool operator==(const COOTensor &sparse_tensor) const { return &sparse_tensor == this; }
+  /// \param[in] coo_tensor The cootensor object to be compared.
+  /// \return True if having same data address, otherwise false.
+  bool operator==(const COOTensor &coo_tensor) const { return &coo_tensor == this; }
 
   bool operator==(const Value &other) const override {
     if (other.isa<COOTensor>()) {
@@ -711,11 +790,66 @@ class MS_CORE_API COOTensor : public MetaSparseTensor {
   /// \return The display information of this Tensor.
   std::string ToString() const override;
 
+  static constexpr size_t kIndicesIdx = 0;
+  static constexpr size_t kValuesIdx = 1;
+  static constexpr size_t kShapeIdx = 2;
+
  private:
   TensorPtr indices_;
   TensorPtr values_;
 };
 using COOTensorPtr = std::shared_ptr<COOTensor>;
+
+// RowTensor entity class
+class MS_CORE_API RowTensor : public MetaSparseTensor {
+ public:
+  abstract::AbstractBasePtr ToAbstract() override;
+
+  /// \brief Create RowTensor with given data type from another tensor.
+  ///
+  /// \param[in] indices [Tensor] The indices.
+  /// \param[in] values [Tensor] The values.
+  /// \param[in] shape The shape represented by ShapeVector of the RowTensor.
+  RowTensor(const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
+      : MetaSparseTensor(values->data_type(), shape), indices_(indices), values_(values) {}
+
+  /// Destructor of RowTensor.
+  ~RowTensor() override = default;
+
+  /// \brief Gets RowTensor's indices.
+  ///
+  /// \return [TensorPtr] The indices.
+  TensorPtr GetIndices() { return indices_; }
+
+  /// \brief Gets RowTensor's values.
+  ///
+  /// \return [TensorPtr] The values.
+  TensorPtr GetValues() { return values_; }
+
+  /// \brief Compare two rowtensor objects to see if they have same address.
+  ///
+  /// \param[in] coo_tensor The rowtensor object to be compared.
+  /// \return True if having same data address, otherwise false.
+  bool operator==(const RowTensor &row_tensor) const { return &row_tensor == this; }
+
+  bool operator==(const Value &other) const override {
+    if (other.isa<RowTensor>()) {
+      auto &other_ = static_cast<const RowTensor &>(other);
+      return *this == other_;
+    }
+    return false;
+  }
+
+  /// \brief Get display information of this Tensor.
+  ///
+  /// \return The display information of this Tensor.
+  std::string ToString() const override;
+
+ private:
+  TensorPtr indices_;
+  TensorPtr values_;
+};
+using RowTensorPtr = std::shared_ptr<RowTensor>;
 }  // namespace tensor
 }  // namespace mindspore
 

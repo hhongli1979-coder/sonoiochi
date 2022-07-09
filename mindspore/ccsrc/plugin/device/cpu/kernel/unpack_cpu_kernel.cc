@@ -43,11 +43,11 @@ void UnpackCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
   for (size_t i = 0; i < input_shape.size(); i++) {
     if (i < IntToSize(unstack_param_.axis_)) {
-      unstack_param_.pre_dims_ *= SizeToInt(input_shape[i]);
+      unstack_param_.pre_dims_ *= LongToInt(input_shape[i]);
     } else if (i > IntToSize(unstack_param_.axis_)) {
-      unstack_param_.after_dims_ *= SizeToInt(input_shape[i]);
+      unstack_param_.after_dims_ *= LongToInt(input_shape[i]);
     } else {
-      unstack_param_.axis_dim_ = SizeToInt(input_shape[i]);
+      unstack_param_.axis_dim_ = LongToInt(input_shape[i]);
     }
   }
 
@@ -73,7 +73,7 @@ bool UnpackCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kUnpackInputsNum, kernel_name_);
   if (outputs.size() < kUnpackOutputsMinNum || workspace.size() < kUnpackWorkspaceMinNum) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the number of outputs and workspaces should be at least 1, but got the number of outputs: "
+                      << "', the number of outputs and workspaces must be at least 1, but got the number of outputs: "
                       << outputs.size() << " and the number of workspaces: " << workspace.size();
   }
   return kernel_func_(this, inputs, workspace, outputs);
@@ -113,10 +113,16 @@ std::vector<std::tuple<KernelAttr, UnpackCpuKernelMod::UnstackFunc, UnpackCpuKer
      &UnpackCpuKernelMod::LaunchKernel<uint32_t>, &UnpackCpuKernelMod::InitIOSize<uint32_t>},
     {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
      &UnpackCpuKernelMod::LaunchKernel<uint64_t>, &UnpackCpuKernelMod::InitIOSize<uint64_t>},
+    {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+     &UnpackCpuKernelMod::LaunchKernel<complex64>, &UnpackCpuKernelMod::InitIOSize<complex64>},
+    {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+     &UnpackCpuKernelMod::LaunchKernel<complex128>, &UnpackCpuKernelMod::InitIOSize<complex128>},
     {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      &UnpackCpuKernelMod::LaunchKernel<float16>, &UnpackCpuKernelMod::InitIOSize<float16>},
     {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     &UnpackCpuKernelMod::LaunchKernel<float>, &UnpackCpuKernelMod::InitIOSize<float>}};
+     &UnpackCpuKernelMod::LaunchKernel<float>, &UnpackCpuKernelMod::InitIOSize<float>},
+    {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &UnpackCpuKernelMod::LaunchKernel<double>, &UnpackCpuKernelMod::InitIOSize<double>}};
 
 std::vector<KernelAttr> UnpackCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

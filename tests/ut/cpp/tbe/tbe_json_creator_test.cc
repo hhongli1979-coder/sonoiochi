@@ -73,15 +73,14 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_common) {
   AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), relu1.get());
 
   auto tbe_json_creator_select = std::make_shared<SelectTbeJsonCreator>();
-  auto tbe_json_creator_check = std::make_shared<CheckTbeJsonCreator>();
   auto tbe_json_creator_build = std::make_shared<BuildTbeJsonCreator>();
   nlohmann::json kernel_json;
   EXPECT_TRUE(tbe_json_creator_select->GenJson(relu1, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 13146561810461380838U);
-  EXPECT_TRUE(tbe_json_creator_check->GenJson(relu1, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 1522493804922254492U);
+  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 5780584009322070553U)
+    << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_common_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(relu1, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 1522493804922254492U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 17322530358240753834U)
+    << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_common_build.json";
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_single_conv2d_backprop_filter) {
@@ -116,15 +115,16 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_conv2d_backprop_filter) {
   AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), conv2d_backprop_filter.get());
 
   auto tbe_json_creator_select = std::make_shared<SelectTbeJsonCreator>();
-  auto tbe_json_creator_check = std::make_shared<CheckTbeJsonCreator>();
   auto tbe_json_creator_build = std::make_shared<BuildTbeJsonCreator>();
   nlohmann::json kernel_json;
   EXPECT_TRUE(tbe_json_creator_select->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 3927968868169541779U);
-  EXPECT_TRUE(tbe_json_creator_check->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 16873921001051800639U);
+  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 7656283680331759978U)
+    << "Error json is:" << kernel_json
+    << ", for expected json, see file: tbe_single_conv2d_backprop_filter_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 16873921001051800639U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 3632095151624181824U)
+    << "Error json is:" << kernel_json
+    << ", for expected json, see file: tbe_single_conv2d_backprop_filter_build.json";
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_single_dynamic_rnn) {
@@ -174,23 +174,14 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_dynamic_rnn) {
   AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), dynamic_rnn.get());
 
   auto tbe_json_creator_select = std::make_shared<SelectTbeJsonCreator>();
-  auto tbe_json_creator_check = std::make_shared<CheckTbeJsonCreator>();
   auto tbe_json_creator_build = std::make_shared<BuildTbeJsonCreator>();
   nlohmann::json kernel_json;
   EXPECT_TRUE(tbe_json_creator_select->GenJson(dynamic_rnn, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 13288675099420394285U);
-  EXPECT_TRUE(tbe_json_creator_check->GenJson(dynamic_rnn, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 771673619232811892U);
+  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 8179988591608352552U)
+    << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_dynamic_rnn_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(dynamic_rnn, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 771673619232811892U);
-}
-
-TEST_F(TestHWTBEJsonCreator, test_tbe_single_layer_norm) {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kAscendDevice);
-  FuncGraphPtr g = get_py_fun_.CallAndParseRet("test_tbe_json_creator", "func_layer_norm");
-  std::vector<int64_t> x_shp{2, 3};
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 11572005077409464386U)
+    << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_dynamic_rnn_build.json";
   std::vector<int64_t> gamma_shp{3};
   std::vector<int64_t> beta_shp{3};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, x_shp);
@@ -228,15 +219,14 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_layer_norm) {
   AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), layer_norm.get());
 
   auto tbe_json_creator_select = std::make_shared<SelectTbeJsonCreator>();
-  auto tbe_json_creator_check = std::make_shared<CheckTbeJsonCreator>();
   auto tbe_json_creator_build = std::make_shared<BuildTbeJsonCreator>();
   nlohmann::json kernel_json;
   EXPECT_TRUE(tbe_json_creator_select->GenJson(layer_norm, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 6545088373747371515U);
-  EXPECT_TRUE(tbe_json_creator_check->GenJson(layer_norm, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 16761445960482391577U);
+  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 1374295440061239938U)
+    << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_layer_norm_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(layer_norm, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 16761445960482391577U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 4359214283733046791U)
+    << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_layer_norm_build.json";
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_fusion_common) {
@@ -308,7 +298,8 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_fusion_common) {
   nlohmann::json fusion_json;
   auto tbe_json_creator = std::make_shared<FusionBuildTbeJsonCreator>();
   EXPECT_TRUE(tbe_json_creator->GenJson(fusion_scope_info, &fusion_json));
-  EXPECT_EQ(tbe_json_creator->GetJsonHash(), 12371036326019427133U);
+  EXPECT_EQ(tbe_json_creator->GetJsonHash(), 3090761817012021496U)
+    << "Error json is:" << fusion_json << ", for expected json, see file: tbe_fusion_common.json";
 }
 
 TEST_F(TestHWTBEJsonCreator, test_fusion_add_conv2d) {
@@ -368,7 +359,8 @@ TEST_F(TestHWTBEJsonCreator, test_fusion_add_conv2d) {
   nlohmann::json fusion_json;
   auto tbe_json_creator = std::make_shared<FusionBuildTbeJsonCreator>();
   EXPECT_TRUE(tbe_json_creator->GenJson(fusion_scope_info, &fusion_json));
-  EXPECT_EQ(tbe_json_creator->GetJsonHash(), 3371595473173037387U);
+  EXPECT_EQ(tbe_json_creator->GetJsonHash(), 15855944752652799179U)
+    << "Error json is:" << fusion_json << ", for expected json, see file: test_fusion_add_conv2d.json";
 }
 
 }  // namespace mindspore::kernel

@@ -17,25 +17,25 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_ABSTRACT_NODE_H_
 #define MINDSPORE_CCSRC_PS_CORE_ABSTRACT_NODE_H_
 
-#include <utility>
-#include <string>
-#include <memory>
+#include <functional>
 #include <map>
-#include <vector>
 #include <queue>
 #include <unordered_map>
-#include <functional>
+#include <utility>
+#include <vector>
+#include <memory>
+#include <string>
 
-#include "ps/core/node.h"
-#include "ps/core/communicator/message.h"
-#include "ps/core/follower_scaler.h"
-#include "utils/ms_exception.h"
+#include "include/backend/visible.h"
 #include "ps/constants.h"
+#include "ps/core/communicator/communicator_base.h"
+#include "ps/core/communicator/message.h"
+#include "ps/core/communicator/task_executor.h"
+#include "ps/core/follower_scaler.h"
+#include "ps/core/node.h"
 #include "ps/core/node_info.h"
 #include "ps/core/recovery_base.h"
-#include "ps/core/communicator/task_executor.h"
-#include "ps/core/communicator/communicator_base.h"
-#include "include/backend/visible.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace ps {
@@ -58,7 +58,8 @@ class BACKEND_EXPORT AbstractNode : public Node {
         node_recovery_(nullptr),
         persistent_state_(PersistentState::NOT_ENABLE_PERSIST),
         scheduler_ip_(""),
-        scheduler_port_(0) {}
+        scheduler_port_(0),
+        is_recover(false) {}
   ~AbstractNode() override;
 
   typedef void (AbstractNode::*ResponseHandler)(const std::shared_ptr<MessageMeta> &meta, const void *data,
@@ -162,6 +163,9 @@ class BACKEND_EXPORT AbstractNode : public Node {
   // register cancel SafeMode function to node
   void SetCancelSafeModeCallBack(const CancelSafeModeFn &fn) { cancelSafeModeFn_ = fn; }
 
+  // server node and worker node send exception message to scheduler
+  void SendFailMessageToScheduler(const std::string &node_role, const std::string &event_info);
+
  protected:
   virtual void Register(const std::shared_ptr<TcpClient> &client);
   bool Heartbeat(const std::shared_ptr<TcpClient> &client);
@@ -213,8 +217,8 @@ class BACKEND_EXPORT AbstractNode : public Node {
                        const uint32_t &timeout = kCommTimeoutInSeconds);
   bool SendMessageSync(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
                        const Protos &, const void *, size_t size, const uint32_t &timeout = kCommTimeoutInSeconds);
-  uint64_t SendMessageAsync(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
-                            const Protos &protos, const void *data, size_t size);
+  uint64_t SendCollectiveMeta(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
+                              const Protos &protos, const void *data, size_t size);
   void ProcessCollectiveSendData(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
                                  const Protos &protos, const void *data, size_t size);
   void ProcessSendData(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
@@ -343,6 +347,8 @@ class BACKEND_EXPORT AbstractNode : public Node {
   size_t failed_iteration_num_ = 0;
   bool iteration_failed_ = false;
   CancelSafeModeFn cancelSafeModeFn_;
+
+  std::atomic<bool> is_recover;
 };
 using AbstractNodePtr = std::shared_ptr<AbstractNode>;
 }  // namespace core

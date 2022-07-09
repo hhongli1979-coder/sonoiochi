@@ -43,7 +43,7 @@ mindspore.COOTensor
 
         **参数：**
 
-        - **dtype** (`mindspore.dtype`) - 指定数据类型。
+        - **dtype** (Union[`mindspore.dtype` , `numpy.dtype` , str]) - 指定数据类型。
 
         **返回：**
 
@@ -82,6 +82,9 @@ mindspore.COOTensor
     .. py:method:: to_csr()
 
         将COOTensor转换为CSRTensor。
+
+        .. note::
+            如果运行后端是CPU，那么仅支持在安装了LLVM12.0.1的机器运行。
 
         **返回：**
 

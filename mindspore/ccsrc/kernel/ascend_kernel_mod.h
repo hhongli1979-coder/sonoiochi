@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <string>
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "kernel/kernel.h"
 #ifndef ENABLE_SECURITY
@@ -36,6 +37,7 @@ class AscendKernelMod : public KernelMod {
                                            const std::vector<AddressPtr> &, uint32_t) = 0;
   uint32_t block_dim() const { return block_dim_; }
   uint32_t stream_id() const { return stream_id_; }
+  void SetNode(const AnfNodePtr &anf_node_ptr) { anf_node_ = anf_node_ptr; }
   virtual bool NeedDump() {
 #ifndef ENABLE_SECURITY
     const auto &dump_json = DumpJsonParser::GetInstance();
@@ -45,9 +47,9 @@ class AscendKernelMod : public KernelMod {
     return false;
 #endif
   }
-  void Wait() override;
-  bool IsNeedWait() override;
+  bool IsNeedRetrieveOutputShape() override;
   void SetAtomicCleanNodes(const std::vector<CNodePtr> &atomic_clean_node);
+  std::string GetAtomicCompileInfo() const { return atomic_compile_info_; }
 
  protected:
   void UpdateOutputSizeList();
@@ -56,6 +58,7 @@ class AscendKernelMod : public KernelMod {
   std::vector<CNodeWeakPtr> atomic_clean_nodes_;
   uint32_t block_dim_{1};
   uint32_t stream_id_{0};
+  std::string atomic_compile_info_{};
 };
 }  // namespace kernel
 }  // namespace mindspore

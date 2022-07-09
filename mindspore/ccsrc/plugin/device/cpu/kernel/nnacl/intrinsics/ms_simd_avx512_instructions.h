@@ -16,29 +16,39 @@
 
 #ifndef MINDSPORE_NNACL_AVX512_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_
 #define MINDSPORE_NNACL_AVX512_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_
-#include <math.h>
 #include <float.h>
+#include <math.h>
 
 #ifdef _MSC_VER
 #include <immintrin.h>
 #define MS_F32X16_GETI(src, i) src.m512_f32[i]
+#define MS512_F32_GETI(src, i) src.m512_f32[i]
 #else
 #include <x86intrin.h>
 #define MS_F32X16_GETI(src, i) src[i]
+#define MS512_F32_GETI(src, i) src[i]
 #endif
 
+#pragma GCC push_options
+#pragma GCC target("avx512f")
+
 #define MS_FLOAT32X16 __m512
+#define MS_FLOAT512_F32 __m512
 #define MS_INT32X16 __m512i
+#define MS_INT512_EPI32 __m512i
 #define MS_MASK512_TYPE __mmask16
 #define MS_LD512_F32 _mm512_loadu_ps
 #define MS_LD512_EPI32(src) _mm512_loadu_si512((__m512i const *)(src))
+#define MS_LD512_HALF_EPI32(src) _mm256_loadu_si256((__m256i const *)(src))
 #define MS_ADD512_F32 _mm512_add_ps
 #define MS_ADD512_EPI32 _mm512_add_epi32
 #define MS_MOV512_F32 _mm512_set1_ps
 #define MS_MOV512_EPI32 _mm512_set1_epi32
+#define MS_MOV512_VAL0_F32 _mm512_setzero_ps()
 #define MS_MLA512_F32(src1, src2, src3) _mm512_fmadd_ps(src2, src3, src1)
 #define MS_ST512_F32 _mm512_storeu_ps
 #define MS_ST512_EPI32(src1, src2) _mm512_storeu_si512((__m512i *)(src1), src2)
+#define MS_ST512_HALF_EPI32(src1, src2) _mm256_storeu_si256((__m256i *)(src1), src2)
 #define MS_SUB512_F32 _mm512_sub_ps
 #define MS_SUB512_EPI32 _mm512_sub_epi32
 #define MS_MAX512_F32 _mm512_max_ps
@@ -70,25 +80,36 @@
 #define MS_CMP512_F32(src1, src2, src3) _mm512_cmp_ps_mask(src1, src2, src3)
 #define MS_CMPGT512_F32(src1, src2) _mm512_cmp_ps_mask(src1, src2, 30)
 #define MS_CMPLE512_F32(src1, src2) _mm512_cmp_ps_mask(src1, src2, 18)
+#define MS_CMPLT512_F32(src1, src2) _mm512_cmp_ps_mask(src1, src2, 17)
 #define MS_CMPGT512_EPI32(src1, src2) _mm512_cmpgt_epi32(src1, src2)
 #define MS_BLEND512_F32(src1, src2, mask) _mm512_mask_blend_ps(mask, src1, src2)
 #define MS_BLEND512_EPI32(src1, src2, mask) _mm512_mask_blend_epi32(mask, src1, src2)
 #define MS_CAST512_F32_S32(src) _mm512_castsi512_ps(src)
+#define MS_REDUCE_ADD512_F32(src) _mm512_reduce_add_ps(src)
+#define MS_GET_MAX512_F32(src) _mm512_reduce_max_ps(src)
+#define MS_GET_MIN512_F32(src) _mm512_reduce_min_ps(src)
+#define MS_GET_SUM512_F32(src) _mm512_reduce_add_ps(src)
+#define MS_AND512_MASK(src1, src2) _mm512_kand(src1, src2)
 
-static inline float MS_GET_MAX512_F32(__m512 src) {
-  float result = MS_F32X16_GETI(src, 0);
-  for (int i = 1; i < 16; i++) {  // avx512 block num : 16
-    result = fmaxf(result, MS_F32X16_GETI(src, i));
-  }
-  return result;
-}
-
-static inline float MS_GET_SUM512_F32(__m512 src) {
-  float result = MS_F32X16_GETI(src, 0);
-  for (int i = 1; i < 16; i++) {  // avx512 block num : 16
-    result = result + MS_F32X16_GETI(src, i);
-  }
-  return result;
+static inline MS_FLOAT32X16 MS_POW512_F32(MS_FLOAT32X16 src1, MS_FLOAT32X16 src2) {
+  MS_FLOAT32X16 dst;
+  MS512_F32_GETI(dst, 0) = powf(MS512_F32_GETI(src1, 0), MS512_F32_GETI(src2, 0));
+  MS512_F32_GETI(dst, 1) = powf(MS512_F32_GETI(src1, 1), MS512_F32_GETI(src2, 1));
+  MS512_F32_GETI(dst, 2) = powf(MS512_F32_GETI(src1, 2), MS512_F32_GETI(src2, 2));
+  MS512_F32_GETI(dst, 3) = powf(MS512_F32_GETI(src1, 3), MS512_F32_GETI(src2, 3));
+  MS512_F32_GETI(dst, 4) = powf(MS512_F32_GETI(src1, 4), MS512_F32_GETI(src2, 4));
+  MS512_F32_GETI(dst, 5) = powf(MS512_F32_GETI(src1, 5), MS512_F32_GETI(src2, 5));
+  MS512_F32_GETI(dst, 6) = powf(MS512_F32_GETI(src1, 6), MS512_F32_GETI(src2, 6));
+  MS512_F32_GETI(dst, 7) = powf(MS512_F32_GETI(src1, 7), MS512_F32_GETI(src2, 7));
+  MS512_F32_GETI(dst, 8) = powf(MS512_F32_GETI(src1, 8), MS512_F32_GETI(src2, 8));
+  MS512_F32_GETI(dst, 9) = powf(MS512_F32_GETI(src1, 9), MS512_F32_GETI(src2, 9));
+  MS512_F32_GETI(dst, 10) = powf(MS512_F32_GETI(src1, 10), MS512_F32_GETI(src2, 10));
+  MS512_F32_GETI(dst, 11) = powf(MS512_F32_GETI(src1, 11), MS512_F32_GETI(src2, 11));
+  MS512_F32_GETI(dst, 12) = powf(MS512_F32_GETI(src1, 12), MS512_F32_GETI(src2, 12));
+  MS512_F32_GETI(dst, 13) = powf(MS512_F32_GETI(src1, 13), MS512_F32_GETI(src2, 13));
+  MS512_F32_GETI(dst, 14) = powf(MS512_F32_GETI(src1, 14), MS512_F32_GETI(src2, 14));
+  MS512_F32_GETI(dst, 15) = powf(MS512_F32_GETI(src1, 15), MS512_F32_GETI(src2, 15));
+  return dst;
 }
 
 #define MS_DIV512_EPI32(src1, src2) \
@@ -102,6 +123,8 @@ static inline float MS_GET_SUM512_F32(__m512 src) {
 
 #define MS512_INT32_TO_FLOAT32(src) _mm512_cvtepi32_ps(src)
 #define MS512_FLOAT32_TO_INT32(src) _mm512_cvttps_epi32(src)
+#define MS512_FLOAT16_TO_FLOAT32(src) _mm512_cvtph_ps(src)
+#define MS512_FLOAT32_TO_FLOAT16(src1, src2) _mm512_cvtps_ph(src1, src2)
 
 #define MS512_INT64_TO_FLOAT32(src) _mm512_cvtepi64_ps(src)
 #define MS512_FLOAT32_TO_INT64(src) _mm512_cvttps_epi64(src)
@@ -121,6 +144,37 @@ static inline float MS_GET_SUM512_F32(__m512 src) {
 #define MS512_INT32_TO_INT64(src) _mm512_cvtepi32_epi64(src)
 #define MS512_INT64_TO_INT16(src) _mm512_cvtepi64_epi16(src)
 #define MS512_INT64_TO_INT32(src) _mm512_cvtepi64_epi32(src)
+
+static inline MS_FLOAT32X16 simd_exp512_f32(MS_FLOAT32X16 input) {
+  static MS_FLOAT32X16 maxv = {88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f,
+                               88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f};
+  static MS_FLOAT32X16 minv = {-88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f,
+                               -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f};
+  static MS_FLOAT32X16 param[] = {
+    {0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f,
+     0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f},
+    {1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120,
+     1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120},
+    {1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24,
+     1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24},
+    {1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6,
+     1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6},
+    {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f},
+    {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}};
+  input = MS_MAX512_F32(minv, MS_MIN512_F32(input, maxv));
+  MS_INT32X16 integer = MS_CVT512PS_EPI32(MS_DIV512_F32(input, param[0]));
+  MS_FLOAT32X16 decimal = MS_SUB512_F32(input, MS_MUL512_F32(MS_CVT512EPI32_PS(integer), param[0]));
+  MS_INT32X16 int_exp = MS_SLLI512_EPI32(MS_ADD512_EPI32(integer, MS_MOV512_EPI32(127)), 23);
+  MS_FLOAT32X16 tmp = MS_FMADD512_F32(decimal, MS_FMADD512_F32(decimal, param[1], param[2]), param[3]);
+  tmp = MS_FMADD512_F32(decimal, MS_FMADD512_F32(decimal, tmp, param[4]), param[5]);
+  MS_FLOAT32X16 decimal_exp = MS_FMADD512_F32(decimal, tmp, param[5]);
+  return MS_MUL512_F32(decimal_exp, MS_CAST512_F32_S32(int_exp));
+}
+
+static inline void simd_exp512(MS_FLOAT32X16 input, float *dst) {
+  MS_FLOAT32X16 res = simd_exp512_f32(input);
+  MS_ST512_F32(dst, res);
+}
 
 static inline MS_FLOAT32X16 MS_TANHX16_F32(MS_FLOAT32X16 src) {
   static const MS_FLOAT32X16 data0 = {378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f, 378.0f,
@@ -150,6 +204,29 @@ static inline MS_FLOAT32X16 MS_TANHX16_F32(MS_FLOAT32X16 src) {
                   square),
     data2);
   return MS_MIN512_F32(MS_MAX512_F32(MS_DIV512_F32(a, b), neg), pos);
+}
+
+#define MS_TANH512_F32 MS_TANHX16_F32
+
+static inline MS_FLOAT32X16 MS512_ERF_F32(MS_FLOAT32X16 src) {
+  MS_FLOAT32X16 dst;
+  MS_F32X16_GETI(dst, 0) = erff(MS_F32X16_GETI(src, 0));
+  MS_F32X16_GETI(dst, 1) = erff(MS_F32X16_GETI(src, 1));
+  MS_F32X16_GETI(dst, 2) = erff(MS_F32X16_GETI(src, 2));
+  MS_F32X16_GETI(dst, 3) = erff(MS_F32X16_GETI(src, 3));
+  MS_F32X16_GETI(dst, 4) = erff(MS_F32X16_GETI(src, 4));
+  MS_F32X16_GETI(dst, 5) = erff(MS_F32X16_GETI(src, 5));
+  MS_F32X16_GETI(dst, 6) = erff(MS_F32X16_GETI(src, 6));
+  MS_F32X16_GETI(dst, 7) = erff(MS_F32X16_GETI(src, 7));
+  MS_F32X16_GETI(dst, 8) = erff(MS_F32X16_GETI(src, 8));
+  MS_F32X16_GETI(dst, 9) = erff(MS_F32X16_GETI(src, 9));
+  MS_F32X16_GETI(dst, 10) = erff(MS_F32X16_GETI(src, 10));
+  MS_F32X16_GETI(dst, 11) = erff(MS_F32X16_GETI(src, 11));
+  MS_F32X16_GETI(dst, 12) = erff(MS_F32X16_GETI(src, 12));
+  MS_F32X16_GETI(dst, 13) = erff(MS_F32X16_GETI(src, 13));
+  MS_F32X16_GETI(dst, 14) = erff(MS_F32X16_GETI(src, 14));
+  MS_F32X16_GETI(dst, 15) = erff(MS_F32X16_GETI(src, 15));
+  return dst;
 }
 
 #define MS_LOAD512X8_F32(src, input_ptr, num)               \
@@ -199,4 +276,7 @@ static inline MS_FLOAT32X16 MS_TANHX16_F32(MS_FLOAT32X16 src) {
   MS_FLOAT32X16 dst##2 = _mm512_setzero_ps(); \
   MS_FLOAT32X16 dst##3 = _mm512_setzero_ps(); \
   MS_FLOAT32X16 dst##4 = _mm512_setzero_ps();
+
+#pragma GCC pop_options
+
 #endif  // MINDSPORE_NNACL_AVX512_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_

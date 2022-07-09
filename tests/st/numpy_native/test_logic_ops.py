@@ -185,7 +185,7 @@ def onp_isfinite(x):
     return onp.isfinite(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -274,7 +274,7 @@ def test_isscalar():
     assert mnp.isscalar('numpy') == onp.isscalar('numpy')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard

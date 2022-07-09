@@ -108,11 +108,11 @@ def _check_param(momentum, frequency, lr, cls_name):
     """Check param."""
     Validator.check_value_type("momentum", momentum, [float], cls_name)
     if isinstance(momentum, float) and momentum < 0.0:
-        raise ValueError("For 'thor', the argument 'momentum' should be at least 0.0, "
+        raise ValueError("For 'thor', the argument 'momentum' must be at least 0.0, "
                          "but got 'momentum' {}.".format(momentum))
     Validator.check_value_type("frequency", frequency, [int], cls_name)
     if isinstance(frequency, int) and frequency < 2:
-        raise ValueError("For 'thor', the argument 'frequency' should be at least 2, "
+        raise ValueError("For 'thor', the argument 'frequency' must be at least 2, "
                          "but got 'frequency' {}.".format(frequency))
     Validator.check_value_type("learning rate", lr, [Tensor], cls_name)
 
@@ -325,20 +325,17 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
         TypeError: If `loss_scale`, `momentum` or `frequency` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
         TypeError: If `use_nesterov` is not a bool.
+        TypeError: If `frequency` is not int.
         ValueError: If `loss_scale` is less than or equal to 0.
         ValueError: If `weight_decay` or `momentum` is less than 0.
-        ValueError: If `frequency` is not int.
         ValueError: If `frequency` is less than 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore as ms
         >>> from mindspore.nn import thor
-        >>> from mindspore import Model
-        >>> from mindspore import FixedLossScaleManager
-        >>> from mindspore.train.callback import LossMonitor
-        >>> from mindspore.train.train_thor import ConvertModelUtils
         >>> from mindspore import nn
         >>> from mindspore import Tensor
         >>>
@@ -347,13 +344,13 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
         >>> temp = Tensor([4e-4, 1e-4, 1e-5, 1e-5], mstype.float32)
         >>> optim = thor(net, learning_rate=temp, damping=temp, momentum=0.9, loss_scale=128, frequency=4)
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
-        >>> loss_scale = FixedLossScaleManager(128, drop_overflow_update=False)
-        >>> model = Model(net, loss_fn=loss, optimizer=optim, loss_scale_manager=loss_scale, metrics={'acc'},
+        >>> loss_scale = ms.FixedLossScaleManager(128, drop_overflow_update=False)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, loss_scale_manager=loss_scale, metrics={'acc'},
         ...               amp_level="O2", keep_batchnorm_fp32=False)
-        >>> model = ConvertModelUtils.convert_to_thor_model(model=model, network=net, loss_fn=loss, optimizer=optim,
+        >>> model = ms.ConvertModelUtils.convert_to_thor_model(model=model, network=net, loss_fn=loss, optimizer=optim,
         ...                                                 loss_scale_manager=loss_scale, metrics={'acc'},
         ...                                                 amp_level="O2", keep_batchnorm_fp32=False)
-        >>> loss_cb = LossMonitor()
+        >>> loss_cb = ms.LossMonitor()
         >>> model.train(1, dataset, callbacks=loss_cb, sink_size=4, dataset_sink_mode=True)
 
     """

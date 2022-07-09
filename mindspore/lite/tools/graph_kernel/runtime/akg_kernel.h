@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_RUNTIME_AKG_KERNEL_H_
 #include <vector>
 #include <string>
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 #include "nnacl/custom_parameter.h"
 
 namespace mindspore::kernel {
@@ -55,6 +55,8 @@ class AkgKernel : public LiteKernel {
   void *kernel_func_{nullptr};
   std::string kernel_name_;
   int nthread_{0};
+  std::vector<std::vector<int8_t>> const_data_align_cache_;
+  std::vector<void *> const_inputs_;
   AkgParallelLambda cached_akg_lambda_ = nullptr;
   void *cached_runtimeargs_ = nullptr;
 };

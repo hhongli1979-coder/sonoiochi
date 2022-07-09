@@ -133,10 +133,10 @@ enum {
   // define the idrecognition web error code
   APP_ERROR_FACE_WEB_USE_BASE = 10000,
   APP_ERROR_FACE_WEB_USE_SYSTEM_ERROR = APP_ERROR_FACE_WEB_USE_BASE + 1,  // Web: system error
-  APP_ERROR_FACE_WEB_USE_MUL_FACE = APP_ERROR_FACE_WEB_USE_BASE + 2,      // Web: multiple faces
+  APP_ERROR_FACE_WEB_USE_MUL_FACE = APP_ERROR_FACE_WEB_USE_BASE + 2,      // Web: multiple cheeks
   APP_ERROR_FACE_WEB_USE_REPEAT_REG = APP_ERROR_FACE_WEB_USE_BASE + 3,    // Web: repeat registration
   APP_ERROR_FACE_WEB_USE_PART_SUCCESS = APP_ERROR_FACE_WEB_USE_BASE + 4,  // Web: partial search succeeded
-  APP_ERROR_FACE_WEB_USE_NO_FACE = APP_ERROR_FACE_WEB_USE_BASE + 5,       // Web: no face detected
+  APP_ERROR_FACE_WEB_USE_NO_FACE = APP_ERROR_FACE_WEB_USE_BASE + 5,       // Web: no cheek detected
   APP_ERR_QUEUE_END,  // Not an error code, define the range of blocking queue
   // error code
 };
@@ -251,7 +251,7 @@ std::string GetAppErrCodeInfo(const APP_ERROR err);
 void AssertErrorCode(const int code, const std::string file, const std::string function, const int line);
 void CheckErrorCode(const int code, const std::string file, const std::string function, const int line);
 
-#define RtAssert(code) AssertErrorCode(code, __FILE__, __FUNCTION__, __LINE__);
-#define RtCheckError(code) CheckErrorCode(code, __FILE__, __FUNCTION__, __LINE__);
+#define RtAssert(code) AssertErrorCode(code, DATASET_SRC_FILE_NAME, __FUNCTION__, __LINE__);
+#define RtCheckError(code) CheckErrorCode(code, DATASET_SRC_FILE_NAME, __FUNCTION__, __LINE__);
 
 #endif  // ERROR_CODE_H_

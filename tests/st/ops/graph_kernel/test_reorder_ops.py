@@ -81,7 +81,7 @@ def test_castdown():
     assert np.allclose(expect_np, output_np, 1e-3, 1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_castup_gpu():
@@ -89,7 +89,7 @@ def test_castup_gpu():
     test_castup()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -98,7 +98,7 @@ def test_castup_ascend():
     test_castup()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_castdown_gpu():

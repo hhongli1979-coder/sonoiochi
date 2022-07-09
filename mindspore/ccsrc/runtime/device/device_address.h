@@ -22,9 +22,11 @@
 #include <memory>
 #include <map>
 #include <utility>
+#include "ir/tensor.h"
 #include "ir/dtype.h"
 #include "ir/device_sync.h"
 #include "utils/shape_utils.h"
+#include "runtime/hardware/device_type.h"
 
 namespace mindspore {
 namespace device {
@@ -52,17 +54,13 @@ class GPUMemoryManager;
 class GPUDeviceContext;
 }  // namespace gpu
 }  // namespace device
+class SingleOpInferSession;
 }  // namespace mindspore
 
 namespace mindspore {
 namespace device {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 enum class DeviceAddressStatus { kInDevice, kInHost, kInDeviceToHost, kInHostToDevice };
-enum class DeviceAddressType { kUnknown, kCPU, kAscend, kGPU };
-static const std::map<DeviceAddressType, std::string> kDeviceTypeToName = {{DeviceAddressType::kUnknown, "Unknown"},
-                                                                           {DeviceAddressType::kAscend, "Ascend"},
-                                                                           {DeviceAddressType::kCPU, "CPU"},
-                                                                           {DeviceAddressType::kGPU, "GPU"}};
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
@@ -106,10 +104,14 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
   virtual void set_status(DeviceAddressStatus status) {}
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
-  virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
+  virtual DeviceType GetDeviceType() const { return DeviceType::kUnknown; }
   void *GetMutablePtr() const override { return ptr_; }
   std::string device_name() const { return device_name_; }
   uint32_t device_id() const { return device_id_; }
+
+  void AddHeldByNode(const std::weak_ptr<ValueNode> &value_node) { held_by_nodes_.emplace_back(value_node); }
+  std::vector<std::weak_ptr<ValueNode>> held_by_nodes() const { return held_by_nodes_; }
+  void ClearHeldByNodes() { held_by_nodes_.clear(); }
 
   virtual void SetNodeIndex(const AnfNodePtr &node, size_t out_index) { node_index_ = {node, out_index}; }
   KernelWithIndex GetNodeIndex() const {
@@ -146,6 +148,18 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 #endif
 
+  // Asynchronously copy host memory to device side.
+  virtual bool AsyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
+                                 void *stream) const {
+    return true;
+  }
+
+  // Asynchronously copy device memory to host side.
+  virtual bool AsyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
+                                 void *stream) const {
+    return true;
+  }
+
  protected:
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
@@ -159,6 +173,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   ShapeVector host_shape_{};
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
+  // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.
+  // We need to release the device memory when the reference count of the device address in bprop graph is 0.
+  std::vector<std::weak_ptr<ValueNode>> held_by_nodes_;
   // The device address of the node that owns the device address cannot be updated and replaced.
   // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
   // execution.
@@ -189,6 +206,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::ascend::DataDumper;
 #endif
   friend class mindspore::device::Bucket;
+  friend class mindspore::SingleOpInferSession;
 };
 
 using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;

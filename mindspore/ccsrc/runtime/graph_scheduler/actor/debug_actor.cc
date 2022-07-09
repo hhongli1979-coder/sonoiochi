@@ -40,21 +40,18 @@ namespace runtime {
  * memory after the dump (for GPU and ascend kernel-by-kernel).
  */
 void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_info_,
-                       const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
-                       const AID *from_aid) {
+                       const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context, const AID *) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
-  MS_EXCEPTION_IF_NULL(from_aid);
+  std::lock_guard<std::mutex> locker(debug_mutex_);
 
   if (!node->isa<CNode>()) {
-    // Call back to the from actor to process after debug finished.
-    ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
     return;
   }
   const auto &cnode = node->cast<CNodePtr>();
   MS_LOG(DEBUG) << "kernel by kernel debug for node: " << cnode->fullname_with_scope() << ".";
-  if (device_context->GetDeviceAddressType() == device::DeviceAddressType::kCPU) {
+  if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
 #ifndef ENABLE_SECURITY
     if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
       auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
@@ -63,7 +60,7 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
       CPUE2eDump::DumpRunIter(kernel_graph);
     }
 #endif
-  } else if (device_context->GetDeviceAddressType() == device::DeviceAddressType::kGPU) {
+  } else if (device_context->GetDeviceType() == device::DeviceType::kGPU) {
 #ifdef ENABLE_DEBUGGER
     auto debugger = Debugger::GetInstance();
     if (debugger != nullptr) {
@@ -78,7 +75,7 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
     }
     exec_order_ += 1;
 #endif
-  } else if (device_context->GetDeviceAddressType() == device::DeviceAddressType::kAscend) {
+  } else if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
 #ifdef ENABLE_DEBUGGER
     auto debugger = Debugger::GetInstance();
     if (debugger != nullptr) {
@@ -93,9 +90,6 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
     exec_order_ += 1;
 #endif
   }
-
-  // Call back to the from actor to process after debug finished.
-  ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 
 /*
@@ -105,11 +99,12 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
  * Description: Load data for online debugger and dump graph for e2e dump mode (Ascend super kernel mode).
  */
 void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
-                               OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
+                               OpContext<DeviceTensor> *const op_context, const AID *) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
-  MS_EXCEPTION_IF_NULL(from_aid);
+  std::lock_guard<std::mutex> locker(debug_mutex_);
+
   MS_LOG(DEBUG) << "Super kernel debug for graph: " << graph->graph_id() << ".";
 #ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
@@ -122,8 +117,6 @@ void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext 
   SuperKernelE2eDump(graph);
 
 #endif
-  // Call back to the from actor to process after debug finished.
-  ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 
 /*
@@ -135,15 +128,22 @@ void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext 
 void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
                                   const std::vector<AnfNodePtr> &origin_parameters_order,
                                   std::vector<DeviceContext *> device_contexts,
-                                  OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
+                                  OpContext<DeviceTensor> *const op_context, const AID *) {
   MS_EXCEPTION_IF_NULL(op_context);
-  MS_EXCEPTION_IF_NULL(from_aid);
+  std::lock_guard<std::mutex> locker(debug_mutex_);
+
   MS_LOG(DEBUG) << "Debug on step begin.";
 #ifdef ENABLE_DEBUGGER
   if (!graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
     auto graph = graphs[0];
     std::string error_info = CheckDatasetSinkMode(graph);
+    if (!error_info.empty()) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+    }
+  }
+  for (auto graph : graphs) {
+    std::string error_info = CheckDynamicShape(graph);
     if (!error_info.empty()) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
     }
@@ -159,14 +159,16 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     DumpJsonParser::GetInstance().ClearGraph();
     for (size_t i = 0; i < graphs.size(); ++i) {
       MS_EXCEPTION_IF_NULL(device_contexts[i]);
-      if (device_contexts[i]->GetDeviceAddressType() == device::DeviceAddressType::kCPU) {
+      if (device_contexts[i]->GetDeviceType() == device::DeviceType::kCPU) {
+        if (graphs[i]->is_dynamic_shape()) {
+          std::string error_info = "Dump is not supported for dynamic shape!";
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+        }
         DumpJsonParser::GetInstance().SaveGraph(graphs[i].get());
       }
     }
   }
 #endif
-  // Call back to the from actor to process after debug finished.
-  ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 
 /*
@@ -176,9 +178,10 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
  * Description: Dump parameters and constants and update dump iter for CPU. Call PostExecuteGraph Debugger for GPU and
  * Ascend and update step number of online debugger GPU.
  */
-void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *from_aid) {
+void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *) {
   MS_EXCEPTION_IF_NULL(op_context);
-  MS_EXCEPTION_IF_NULL(from_aid);
+  std::lock_guard<std::mutex> locker(debug_mutex_);
+
   MS_LOG(DEBUG) << "Debug on step end.";
 #ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
@@ -200,9 +203,6 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
   DumpJsonParser::GetInstance().UpdateDumpIter();
 #endif
 #endif
-
-  // Call back to the from actor to process after debug finished.
-  ActorDispatcher::Send(*from_aid, &DebugAwareActor::OnDebugFinish, op_context);
 }
 }  // namespace runtime
 }  // namespace mindspore

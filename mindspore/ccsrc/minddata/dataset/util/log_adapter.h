@@ -17,9 +17,11 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_LOG_ADAPTER_H_
 
 #ifndef ENABLE_ANDROID
-#include "utils/log_adapter.h"
+#include "mindspore/core/utils/log_adapter.h"
+#define DATASET_SRC_FILE_NAME FILE_NAME
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
+#define DATASET_SRC_FILE_NAME LITE_FILE_NAME
 #endif
 
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_LOG_ADAPTER_H_

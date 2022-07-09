@@ -16,12 +16,13 @@
 #include "common/graph_kernel/model/node.h"
 #include <sstream>
 #include <utility>
+#include "abstract/utils.h"
 
 namespace mindspore::graphkernel::inner {
-void Node::SetBaseInfo(NodeBase baseinfo) {
-  this->shape = std::move(baseinfo.shape);
-  this->type = std::move(baseinfo.type);
-  this->format = std::move(baseinfo.format);
+void Node::SetBaseInfo(const NodeBaseList &baseinfo) {
+  this->shape = baseinfo[0].shape;
+  this->type = baseinfo[0].type;
+  this->format = baseinfo[0].format;
 }
 
 std::string Node::ToString() const {
@@ -29,7 +30,9 @@ std::string Node::ToString() const {
   oss << debug_name() << "[";
   for (size_t i = 0; i < shape.size(); i++) {
     oss << shape[i];
-    if (i + 1 < shape.size()) oss << ",";
+    if (i + 1 < shape.size()) {
+      oss << ",";
+    }
   }
   oss << "]{" << TypeIdToString(type) << "x" << format << "}";
   return oss.str();
@@ -71,22 +74,29 @@ void Node::ClearInputs() noexcept {
 }
 
 void Node::ReplaceWith(const NodePtr &other_node) {
-  if (this->users_.empty()) return;
+  if (this->users_.empty()) {
+    return;
+  }
   // the users_ will be changed, so we copy the users before traversal
   auto users = this->users_;
   for (auto &user : users) {
-    for (auto idx : user.second) {
+    for (const auto &idx : user.second) {
       user.first->SetInput(idx, other_node);
     }
   }
 }
 
-void Node::RemoveUser(Node *user, size_t index) {
+void Node::RemoveUser(Node *const user, size_t index) {
   if (auto iter = users_.find(user); iter != users_.end()) {
     (void)iter->second.erase(index);
     if (iter->second.empty()) {
       (void)users_.erase(iter);
     }
   }
+}
+
+size_t Node::tensor_size(bool in_bytes) const {
+  size_t size = LongToSize(abstract::ShapeSize(this->shape));
+  return in_bytes ? abstract::TypeIdSize(this->type) * size : size;
 }
 }  // namespace mindspore::graphkernel::inner

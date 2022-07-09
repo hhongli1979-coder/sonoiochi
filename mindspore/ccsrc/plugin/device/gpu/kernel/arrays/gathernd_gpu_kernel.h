@@ -67,6 +67,7 @@ class GatherNdFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
              dev_batch_indices_, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
+
   bool Init(const CNodePtr &kernel_node) override {
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
@@ -74,11 +75,16 @@ class GatherNdFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     memcpy_flag_ = false;
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 2, but got " << input_num;
     }
     input_shapes_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     indices_shapes_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     output_shapes_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+
+    if (AnfAlgo::IsShapesDynamic({input_shapes_, indices_shapes_, output_shapes_})) {
+      return true;
+    }
+
     is_null_input_ = CHECK_SHAPE_NULL(input_shapes_, kernel_name, "input_x") ||
                      CHECK_SHAPE_NULL(indices_shapes_, kernel_name, "indices") ||
                      CHECK_SHAPE_NULL(output_shapes_, kernel_name, "output");
@@ -105,7 +111,7 @@ class GatherNdFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     void *dev_batch_strides_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(strides_len);
     if (dev_batch_strides_work == nullptr) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name
-                        << "', the memory alloc of dev_batch_strides_work should be successful, but failed, got size: "
+                        << "', the memory alloc of dev_batch_strides_work must be successful, but failed, got size: "
                         << strides_len;
     }
     dev_batch_strides_ = static_cast<S *>(dev_batch_strides_work);
@@ -114,7 +120,7 @@ class GatherNdFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     void *dev_batch_indices_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(indices_len);
     if (dev_batch_indices_work == nullptr) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name
-                        << "', the memory alloc of dev_batch_indices_work should be successful, but failed, got size: "
+                        << "', the memory alloc of dev_batch_indices_work must be successful, but failed, got size: "
                         << indices_len;
     }
     dev_batch_indices_ = static_cast<S *>(dev_batch_indices_work);
@@ -123,12 +129,26 @@ class GatherNdFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     return true;
   }
 
+  void ResetResource() noexcept override {
+    ResetSizeLists();
+    is_null_input_ = false;
+    memcpy_flag_ = false;
+    input_shapes_.clear();
+    indices_shapes_.clear();
+    output_shapes_.clear();
+    dims_.clear();
+    batch_indices_.clear();
+    batch_strides_.clear();
+    dev_batch_indices_ = nullptr;
+    dev_batch_strides_ = nullptr;
+  }
+
  protected:
   void InitSizeLists() override {
     size_t size = common::AnfAlgo::TensorSizeInByte<T>(input_shapes_);
     input_size_list_.push_back(size);
 
-    size = common::AnfAlgo::TensorSizeInByte<T>(indices_shapes_);
+    size = common::AnfAlgo::TensorSizeInByte<S>(indices_shapes_);
     input_size_list_.push_back(size);
 
     size = common::AnfAlgo::TensorSizeInByte<T>(output_shapes_);
@@ -137,25 +157,25 @@ class GatherNdFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
  private:
   void Reshape() {
-    size_t dim_of_indices = 1;
+    int64_t dim_of_indices = 1;
     for (size_t i = 0; i < indices_shapes_.size() - IntToSize(1); i++) {
       dim_of_indices *= indices_shapes_[i];
     }
 
-    size_t dim_after_indices = 1;
+    int64_t dim_after_indices = 1;
     size_t dim_indices_last = indices_shapes_[indices_shapes_.size() - IntToSize(1)];
     for (size_t i = dim_indices_last; i < input_shapes_.size(); i++) {
       dim_after_indices *= input_shapes_[i];
     }
-    dims_.emplace_back(dim_of_indices);
-    dims_.emplace_back(dim_after_indices);
+    dims_.emplace_back(LongToSize(dim_of_indices));
+    dims_.emplace_back(LongToSize(dim_after_indices));
     dims_.emplace_back(dim_indices_last);
     return;
   }
 
-  std::vector<size_t> input_shapes_;
-  std::vector<size_t> indices_shapes_;
-  std::vector<size_t> output_shapes_;
+  ShapeVector input_shapes_;
+  ShapeVector indices_shapes_;
+  ShapeVector output_shapes_;
 
   std::vector<size_t> dims_;
 

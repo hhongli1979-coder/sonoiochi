@@ -79,7 +79,7 @@ void TransposeData(const ShapeVector &origin_shape, const ShapeVector &cur_shape
   }
   ShapeVector post_multiply(cur_shape.size());
   std::unordered_map<int, int> dim_map;
-  for (int i = cur_shape.size() - 1; i >= 0; --i) {
+  for (int i = static_cast<int>(cur_shape.size()) - 1; i >= 0; --i) {
     if (i == static_cast<int>(cur_shape.size() - 1)) {
       post_multiply[i] = 1;
     } else {
@@ -221,9 +221,9 @@ int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
     }
     auto *origin_data = reinterpret_cast<double_t *>(tensor_info->data_c());
     for (size_t i = 0; i < data_count; ++i) {
-      if (origin_data[i] > static_cast<double_t>(FLT_MAX) || origin_data[i] < static_cast<double_t>(FLT_MIN)) {
+      if (origin_data[i] > static_cast<double_t>(FLT_MAX) || origin_data[i] < static_cast<double_t>(-FLT_MAX)) {
         MS_LOG(WARNING) << "float64 data " << origin_data[i] << " cannot fit into float32";
-        tensor_data[i] = origin_data[i] > 0 ? FLT_MAX : FLT_MIN;
+        tensor_data[i] = origin_data[i] > 0 ? FLT_MAX : -FLT_MAX;
       } else {
         tensor_data[i] = static_cast<float>(origin_data[i]);
       }
@@ -728,9 +728,9 @@ STATUS TransFilterFormat(const tensor::TensorPtr &tensor, schema::Format src_for
   return iter->second(tensor, src_format, dst_format);
 }
 
-ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                const tensor::TensorPtr &tensor_info) {
-  if (func_graph == nullptr || node == nullptr || tensor_info == nullptr) {
+ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::TensorPtr &tensor_info,
+                                const std::string &node_name) {
+  if (func_graph == nullptr || tensor_info == nullptr) {
     MS_LOG(ERROR) << "input parameter is nullptr.";
     return nullptr;
   }
@@ -746,7 +746,7 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr
   } else if (tensor_info->data_type() == kNumberTypeFloat64) {
     data_type = kNumberTypeFloat32;
   }
-  param_node->set_name(node->fullname_with_scope());
+  param_node->set_name(node_name);
   auto tensor_info_new = std::make_shared<tensor::Tensor>(data_type, shape_vector);
   if (tensor_info_new == nullptr) {
     MS_LOG(ERROR) << "new tensor::Tensor failed.";
@@ -937,7 +937,7 @@ CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
     MS_LOG(ERROR) << "make indices node failed.";
     return nullptr;
   }
-  auto axis_node = BuildIntVecParameterNode(func_graph, {0}, cnode_name + "_indices");
+  auto axis_node = BuildIntVecParameterNode(func_graph, {0}, cnode_name + "_axis");
   if (axis_node == nullptr) {
     MS_LOG(ERROR) << "make indices node failed.";
     return nullptr;

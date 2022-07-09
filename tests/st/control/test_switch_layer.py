@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 import numpy as np
 import pytest
 
@@ -50,6 +49,33 @@ class CaseNet(nn.Cell):
         return x
 
 
+class SimpleCell(nn.Cell):
+    def __init__(self, i):
+        super().__init__()
+        self.i = i
+
+    def construct(self, x):
+        return self.i * x
+
+
+class CellInList(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.cell_list = nn.CellList()
+        self.cell_list.append(SimpleCell(4))
+        self.cell_list.append(SimpleCell(5))
+        self.cell_list.append(SimpleCell(6))
+
+    def construct(self, t, x):
+        out = t
+        while x < 3:
+            add = self.cell_list[x](t)
+            out = out + add
+            x += 1
+
+        return out
+
+
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -79,31 +105,6 @@ def test_cell_in_list():
     Description: test recursive switch layer.
     Expectation: success if grad and output are correct.
     """
-
-    class TestCell(nn.Cell):
-        def __init__(self, i):
-            super().__init__()
-            self.i = i
-
-        def construct(self, x):
-            return self.i * x
-
-    class CellInList(nn.Cell):
-        def __init__(self):
-            super().__init__()
-            self.cell_list = nn.CellList()
-            self.cell_list.append(TestCell(4))
-            self.cell_list.append(TestCell(5))
-            self.cell_list.append(TestCell(6))
-
-        def construct(self, t, x):
-            out = t
-            while x < 3:
-                add = self.cell_list[x](t)
-                out = out + add
-                x += 1
-            return out
-
     net = CellInList()
     t = Tensor(10, mstype.int32)
     x = Tensor(0, mstype.int32)

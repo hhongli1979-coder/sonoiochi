@@ -18,6 +18,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <map>
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_mod.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ext_info_handle.h"
@@ -32,9 +33,13 @@ class DynamicAicpuOpKernelMod : public AicpuOpKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 
-  bool Reinit(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-              const std::shared_ptr<ReinitArgs> &args) override;
-  void Wait() override;
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+
+ protected:
+  void SyncData() override;
 
  private:
   void AllocateExtInfoDeviceAddr(const CNodePtr &cnode);

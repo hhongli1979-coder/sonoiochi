@@ -219,8 +219,7 @@ def test_train():
     """
     Feature: Test the dcn_dynamic network with small shape.
     Description:  The batch of inputs is dynamic.
-    Expectation: Assert that results of GRAPH_MODE(static graph) are consistent with result of
-                 PYNATIVE_MODE(dynamic graph).
+    Expectation: Assert that results of GRAPH_MODE(static graph) are consistent with expected result.
     """
     batch_size_list = [6, 70, 123]
     DenseFeature = namedtuple("DenseFeature", ['name', 'size'])
@@ -228,9 +227,13 @@ def test_train():
     SparseFeature = namedtuple("SparseFeature", ['name', 'voc_size', 'embed_size'])
     sparse_columns = [SparseFeature('a', 7, 6), SparseFeature('b', 136, 18), SparseFeature('c', 3, 6)]
     data_list = gen_data(numeric_columns, sparse_columns, batch_size_list)
+    # For graph mode
     set_seed(0)
-    loss = get_train_loss(numeric_columns, sparse_columns, data_list, context.GRAPH_MODE)
+    graph_loss = get_train_loss(numeric_columns, sparse_columns, data_list, context.GRAPH_MODE)
+    expect_loss = np.array([16.476381, 2425.9783, 8769.053], dtype=graph_loss[0].dtype)
+    assert np.allclose(graph_loss, expect_loss, 0.01, 0.01)
+    # For PyNative mode
     set_seed(0)
-    expect_loss = get_train_loss(numeric_columns, sparse_columns, data_list, context.PYNATIVE_MODE)
-    # expect_loss: 16.476381, 2425.9783, 8769.053
-    assert np.allclose(loss, expect_loss, 0.001, 0.001)
+    pynative_loss = get_train_loss(numeric_columns, sparse_columns, data_list, context.PYNATIVE_MODE)
+    expect_loss = np.array([16.476381, 2425.9783, 8769.053], dtype=pynative_loss[0].dtype)
+    assert np.allclose(pynative_loss, expect_loss, 0.01, 0.01)

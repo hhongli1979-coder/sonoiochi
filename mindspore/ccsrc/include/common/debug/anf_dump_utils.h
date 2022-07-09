@@ -24,10 +24,10 @@
 #include "ir/anf.h"
 #include "ir/dtype/type.h"
 #include "include/common/visible.h"
+#include "utils/callback_handler.h"
 
 namespace mindspore {
 COMMON_EXPORT std::string GetNodeFuncStr(const AnfNodePtr &nd);
-COMMON_EXPORT std::string TypeToShortString(const TypeId &typeId);
 COMMON_EXPORT std::string GetKernelNodeName(const AnfNodePtr &anf_node);
 
 class COMMON_EXPORT AnfDumpHandler {

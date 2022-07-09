@@ -110,7 +110,8 @@ class ConvertNetUtils:
                                     has_bias=has_bias, weight_init=weight)
         return new_subcell
 
-    def _need_change(self, subcell, prefix):
+    @staticmethod
+    def _need_change(subcell, prefix):
         """for thor layers, need to change"""
         if isinstance(subcell, (nn.Dense, nn.Conv2d)) and subcell.weight.requires_grad:
             if "rpn_with_loss.rpn_convs_list." in prefix.lower() or "wide" in prefix.lower():
@@ -212,26 +213,23 @@ class ConvertModelUtils:
             ``Ascend`` ``GPU``
 
         Examples:
+            >>> import mindspore as ms
             >>> from mindspore import nn
             >>> from mindspore import Tensor
             >>> from mindspore.nn import thor
-            >>> from mindspore import Model
-            >>> from mindspore import FixedLossScaleManager
-            >>> from mindspore.train.callback import LossMonitor
-            >>> from mindspore.train.train_thor import ConvertModelUtils
             >>>
             >>> net = Net()
             >>> dataset = create_dataset()
             >>> temp = Tensor([4e-4, 1e-4, 1e-5, 1e-5], mstype.float32)
             >>> opt = thor(net, learning_rate=temp, damping=temp, momentum=0.9, loss_scale=128, frequency=4)
             >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
-            >>> loss_scale = FixedLossScaleManager(128, drop_overflow_update=False)
-            >>> model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
+            >>> loss_scale = ms.FixedLossScaleManager(128, drop_overflow_update=False)
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
             ...               amp_level="O2", keep_batchnorm_fp32=False)
             >>> model = ConvertModelUtils.convert_to_thor_model(model=model, network=net, loss_fn=loss, optimizer=opt,
             ...                                                 loss_scale_manager=loss_scale, metrics={'acc'},
             ...                                                 amp_level="O2", keep_batchnorm_fp32=False)
-            >>> loss_cb = LossMonitor()
+            >>> loss_cb = ms.LossMonitor()
             >>> model.train(1, dataset, callbacks=loss_cb, sink_size=4, dataset_sink_mode=True)
         """
 

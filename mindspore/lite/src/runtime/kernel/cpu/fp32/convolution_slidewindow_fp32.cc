@@ -19,7 +19,7 @@
 #include "nnacl/fp32/conv_common_fp32.h"
 #include "nnacl/fp32/conv_1x1_x86_fp32.h"
 #include "schema/model_generated.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::RET_ERROR;
@@ -207,12 +207,12 @@ int ConvolutionSWCPUKernel::MallocWeightBiasData() {
   int pack_weight_size = oc_block_num * oc_tile_ * input_channel * kernel_plane;
   if (!op_parameter_->is_train_session_) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
-    packed_weight_ = malloc(pack_weight_size * sizeof(float));
+    packed_weight_ = lite::PackWeightManager::GetInstance()->GetPackData(
+      in_tensors_[1]->data(), pack_weight_size * sizeof(float), &weight_is_packed_);
     if (packed_weight_ == nullptr) {
       MS_LOG(ERROR) << "malloc packed weight failed.";
       return RET_NULL_PTR;
     }
-    memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   }
 
   if (in_tensors_.size() == kInputSize2) {

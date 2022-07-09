@@ -19,10 +19,10 @@
 #include "include/errorcode.h"
 #include "src/common/config_file.h"
 #include "schema/inner/model_generated.h"
-#include "src/kernel_exec.h"
-#include "src/lite_session.h"
+#include "src/runtime/kernel_exec.h"
+#include "src/runtime/lite_session.h"
 #include "include/api/model.h"
-#include "src/cxx_api/model/model_impl.h"
+#include "src/runtime/cxx_api/model/model_impl.h"
 
 namespace mindspore {
 class MixDataTypeTest : public mindspore::CommonTest {
@@ -86,7 +86,7 @@ void ConstructConfig() {
 
 void ConstructModel(schema::MetaGraphT *meta_graph) {
   meta_graph->name = "mix_data_type_graph";
-  meta_graph->version = mindspore::lite::Version();
+  meta_graph->version = mindspore::Version();
 
   auto cos = std::make_unique<mindspore::schema::CNodeT>();
   cos->inputIndex = {0};

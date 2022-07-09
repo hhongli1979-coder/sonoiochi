@@ -18,7 +18,7 @@
 #include <memory>
 #include "common/common_test.h"
 #include "nnacl/fp32/reverse_sequence_fp32.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 
 namespace mindspore {
 class TestReverseSequenceFp32 : public mindspore::CommonTest {
@@ -44,7 +44,7 @@ TEST_F(TestReverseSequenceFp32, BatchLessSeq) {
   ReverseSequenceParameter parameter = {0};
   parameter.batch_axis_ = 1;
   parameter.seq_axis_ = 2;
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_ReverseSequence};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, NHWC, schema::PrimitiveType_ReverseSequence};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   EXPECT_NE(creator, nullptr);
@@ -91,7 +91,7 @@ TEST_F(TestReverseSequenceFp32, BatchGreaterSeq) {
   ReverseSequenceParameter parameter = {0};
   parameter.batch_axis_ = 2;
   parameter.seq_axis_ = 1;
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_ReverseSequence};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, NHWC, schema::PrimitiveType_ReverseSequence};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   EXPECT_NE(creator, nullptr);
@@ -138,7 +138,7 @@ TEST_F(TestReverseSequenceFp32, BatchSeqNotAdjacent) {
   ReverseSequenceParameter parameter = {0};
   parameter.batch_axis_ = 0;
   parameter.seq_axis_ = 2;
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_ReverseSequence};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, NHWC, schema::PrimitiveType_ReverseSequence};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   EXPECT_NE(creator, nullptr);

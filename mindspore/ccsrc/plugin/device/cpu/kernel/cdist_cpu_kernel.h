@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <functional>
+#include <map>
 #include "mindspore/core/ops/cdist.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
@@ -36,24 +37,21 @@ class CdistCpuKernelMod : public NativeCpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
-  bool Reinit(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-              const std::shared_ptr<ReinitArgs> &args) override;
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
   std::vector<KernelAttr> GetOpSupport() override;
   bool DoLaunch(int task_id);
 
  private:
-  template <typename T>
   bool LaunchKernel(int64_t start, int64_t end);
 
-  template <typename T>
   void InitFunc(float p);
 
-  using DistFunc = std::function<void(const void *a, const void *b, void *c, int64_t m, float p)>;
+  using DistFunc = std::function<void(const float *a, const float *b, float *c, int64_t m, float p)>;
   DistFunc dist_func_;
-
-  using CDistKernelFunc = std::function<bool(CdistCpuKernelMod *, int64_t start, int64_t end)>;
-  CDistKernelFunc kernel_func_;
 
   int64_t batch_;
   int64_t r0_;

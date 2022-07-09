@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_NORMALIZE_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_NORMALIZE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_NORMALIZE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_NORMALIZE_H_
 
 #include <vector>
 #include <string>
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 #include "include/context.h"
 #include "src/common/string_utils.h"
 
@@ -43,4 +43,4 @@ class NormalizeCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_STRING_NORMALIZE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_STRING_NORMALIZE_H_

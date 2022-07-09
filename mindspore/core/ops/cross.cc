@@ -45,7 +45,7 @@ abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vec
     }
   }
   if (x1_shape.size() <= 0 || x2_shape.size() <= 0) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', inputs data dim should be greater than 0, but got "
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', inputs data dim must be greater than 0, but got "
                              << x1_shape.size() << ".";
   }
   int64_t default_dim = -65530;
@@ -57,24 +57,24 @@ abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vec
         break;
       }
       if (i == x1_shape.size() - 1 && x1_shape[i] != dim_size_value) {
-        MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The size of inputs dim should be 3, but got "
-                                 << x1_shape[i];
+        MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the size of inputs dim must be 3, but got "
+                                 << x1_shape[i] << ".";
       }
     }
   }
   if ((dim < -static_cast<int64_t>(x1_shape.size()) || dim > static_cast<int64_t>(x1_shape.size()) - 1) &&
       dim != default_dim) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "',dim should be between "
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', dim must be between "
                              << -static_cast<int64_t>(x1_shape.size()) << " and "
-                             << static_cast<int64_t>(x1_shape.size()) - 1 << " ,but got " << dim;
+                             << static_cast<int64_t>(x1_shape.size()) - 1 << " , but got " << dim << ".";
   }
   if (dim < 0 && dim != default_dim) {
     dim = static_cast<int64_t>(x1_shape.size()) + dim;
   }
   int64_t dim_size = 3;
   if (x1_shape[dim] != dim_size && x2_shape[dim] != dim_size && dim != default_dim) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The size of inputs dim should be 3, but got "
-                             << x1_shape[dim];
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the size of inputs dim must be 3, but got "
+                             << x1_shape[dim] << ".";
   }
   return std::make_shared<abstract::Shape>(x1_shape);
 }
@@ -82,7 +82,7 @@ abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vec
 TypePtr CrossInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   const int64_t input_num = 2;
-  CheckAndConvertUtils::CheckInteger("Cross infer", input_args.size(), kEqual, input_num, op_name);
+  CheckAndConvertUtils::CheckInteger("Cross infer", SizeToLong(input_args.size()), kEqual, input_num, op_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

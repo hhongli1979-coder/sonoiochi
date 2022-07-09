@@ -131,11 +131,10 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
  private:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
   // The result of graph compiler is stored in graph_id_to_device_context_ and control_nodes_.
-  // The return value indicates whether the subgraph needs to be compiled recursively.
-  bool CompileGraph(const FuncGraphPtr &func_graph);
+  void CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode);
 
   // Compile the kernel graph by the segment which is from the function graph partition.
-  void CompileGraph(const GraphSegmentPtr &segment);
+  void CompileGraph(const GraphSegmentPtr &segment, device::RunMode run_mode);
 
   // CreateKernel, Transform and Schedule have not been finished when LazyBuild is enabled in PyNative mode.
   void CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
@@ -143,6 +142,8 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   // Get saved OpBuildTask in OpExecutor and build all the kernels together in PyNative mode.
   void CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpBuildTask>> &build_tasks);
+
+  void ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph);
 
   // Restore the outputs tuple by the origin funcGraph output node and output tensors.
   void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
@@ -159,9 +160,11 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
                                                                 const std::vector<tensor::TensorPtr> *input_tensors,
                                                                 bool need_erase);
 
+  void ParseControlNodes(const GraphCompilerInfo &graph_compile_info);
+
   // In PyNative mode, the size of single op cache list will be increasing, which lead to memory cost increasing,
   // so the latest single op cache should be erased when cache list size exceeds threshold value.
-  void EraseSingleOpCache(const ActorInfo &actor_info, const KernelGraphPtr &graph);
+  void EraseSingleOpCache(const ActorInfo &actor_info, const std::string &graph_info, const KernelGraphPtr &graph);
 
   // Execute OpBuildTask and OpRunTask when the OpExecutor queue is full in PyNative mode.
   void BatchBuildCallback();
@@ -174,10 +177,14 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   void DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, GraphCompilerInfo *graph_compiler_info,
                       OpRunInfo *op_run_info);
 
+  void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                           const VectorRef &args, VectorRef *outputs);
   // Split complete kernel graph to single op graph in PyNative back
   // propagation, then compile and run single op graph.
-  void RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
-                          const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
+  void RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args, VectorRef *outputs);
+
+  void RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                        const VectorRef &args, VectorRef *outputs);
 
   void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs);
 
@@ -203,13 +210,16 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
   std::map<std::string, size_t> forward_op_output_tensor_id_;
 
-  FuncGraph *root_graph_;
+  FuncGraphPtr root_graph_;
   GraphPartitionPtr graph_partition_;
   std::shared_ptr<GraphCompiler> graph_compiler_;
   std::string device_name_;
   uint32_t device_id_;
   int ms_execution_mode_{kGraphMode};
   int real_execution_mode_{kGraphMode};
+  void CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode = device::RunMode::kUnknown);
+  void ProcessNotSupportCnode(const FuncGraphPtr &func_graph, const device::DeviceType &old_target,
+                              const device::DeviceType &new_target);
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile

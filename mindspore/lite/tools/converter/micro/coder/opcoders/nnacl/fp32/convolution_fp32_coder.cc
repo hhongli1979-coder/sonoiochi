@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -64,7 +64,7 @@ int ConvolutionFP32Coder::InitWeightBias(CoderContext *const context) {
   conv_param_->output_channel_ = out_channel;
   int kernel_plane = kernel_h * kernel_w;
   int oc_block = C8NUM;
-  if (target_ == kARM32A) {
+  if (target_ == kARM32) {
     oc_block = C4NUM;
   }
   int oc_block_num = UP_ROUND(out_channel, oc_block);
@@ -75,7 +75,6 @@ int ConvolutionFP32Coder::InitWeightBias(CoderContext *const context) {
   auto out_channel_size = static_cast<size_t>(out_channel);
 
   NNaclFp32Serializer init_code;
-  NNaclFp32Serializer w_init_size_code;
 
   std::string ori_weight_addr = allocator_->GetRuntimeAddr(filter_tensor_);
   std::string init_weight_str = ori_weight_addr;
@@ -88,7 +87,7 @@ int ConvolutionFP32Coder::InitWeightBias(CoderContext *const context) {
   w_buf_size += pack_weight_size_;
   init_code.CodeBufferOffsetExpression(packed_weight_, context->weight_name(), context->weight_offset_name(),
                                        context->weight_size_name(), pack_weight_size_);
-  if (target_ == kARM32A) {
+  if (target_ == kARM32) {
     init_code.CodeFunction("RowMajor2Col4Major", init_weight_str, packed_weight_, out_channel_size,
                            in_channel * kernel_plane);
   } else {
@@ -106,9 +105,8 @@ int ConvolutionFP32Coder::InitWeightBias(CoderContext *const context) {
     w_buf_size += bias_data_size;
     init_code.CodeFunction("memcpy", bias_data_, bias_tensor_str, out_channel_size * sizeof(float));
   }
-  w_init_size_code.CodeAddAssignExpression(context->weight_size_name(), w_buf_size);
 
-  context->AppendInitWeightSizeCode(w_init_size_code.str());
+  context->AppendInitWeightSizeCode(w_buf_size);
   context->AppendInitCode(init_code.str());
   return RET_OK;
 }
@@ -136,7 +134,10 @@ int ConvolutionFP32Coder::DoCode(CoderContext *const context) {
               "dequant_int8_to_fp32_wrapper.c",
             });
   }
-  if (target_ == kARM32A) {
+  if (support_parallel_) {
+    Collect(context, {"wrapper/fp32/conv_fp32_wrapper.h"}, {"conv_fp32_wrapper.c"});
+  }
+  if (target_ == kARM32) {
     Collect(context, {}, {},
             {
               "MatmulFp32.S",
@@ -170,9 +171,14 @@ int ConvolutionFP32Coder::DoCode(CoderContext *const context) {
   code.CodeFunction("memset", packed_input_, "0", packed_input_size_);
   code.CodeFunction("memset", col_major_input_, "0", col_major_input_size_);
   code.CodeStruct("conv_parameter", *conv_param_);
-  code.CodeFunction("ConvFp32", input_tensor_, packed_input_, packed_weight_, bias_data_, col_major_input_,
-                    output_tensor_, kDefaultTaskId, "&conv_parameter");
-
+  if (support_parallel_) {
+    code.CodeBaseStruct("ConvFp32Args", kRunArgs, input_tensor_, packed_input_, packed_weight_, bias_data_,
+                        col_major_input_, output_tensor_, "&conv_parameter");
+    code.CodeFunction(kParallelLaunch, "ConvFp32Run", kRunArgsAddr, "conv_parameter.thread_num_");
+  } else {
+    code.CodeFunction("ConvFp32", input_tensor_, packed_input_, packed_weight_, bias_data_, col_major_input_,
+                      output_tensor_, kDefaultTaskId, "&conv_parameter");
+  }
   context->AppendCode(code.str());
   return RET_OK;
 }

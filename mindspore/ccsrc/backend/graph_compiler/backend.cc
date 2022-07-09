@@ -37,18 +37,16 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/run_op_helper.h"
+#include "runtime/pynative/graph_adapter.h"
 #include "distributed/recovery/recovery_context.h"
 #include "include/common/utils/scoped_long_running.h"
-#ifdef ENABLE_D
-#include "include/common/utils/callbacks_ge.h"
-#endif
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
 #include "ps/ps_context.h"
 #endif
 
@@ -156,7 +154,7 @@ std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const OpRunInfo &op_run
   return tensors_without_value_node;
 }
 
-void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs) {
+void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs, size_t index = 0) {
   MS_EXCEPTION_IF_NULL(inputs);
   if (utils::isa<tensor::TensorPtr>(arg)) {
     auto value = utils::cast<tensor::TensorPtr>(arg);
@@ -164,10 +162,17 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs)
   } else if (utils::isa<tensor::CSRTensorPtr>(arg)) {
     auto csr = utils::cast<tensor::CSRTensorPtr>(arg);
     MS_EXCEPTION_IF_NULL(csr);
-    auto csr_values = csr->GetValues();
+    auto csr_values = csr->GetTensorAt(index);
     MS_EXCEPTION_IF_NULL(csr_values);
     inputs->push_back(csr_values);
-    MS_LOG(INFO) << "For CSRTensor, push its values.";
+    MS_LOG(INFO) << "For CSRTensor, push index: " << index;
+  } else if (utils::isa<tensor::COOTensorPtr>(arg)) {
+    auto coo = utils::cast<tensor::COOTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(coo);
+    auto coo_values = coo->GetTensorAt(index);
+    MS_EXCEPTION_IF_NULL(coo_values);
+    inputs->push_back(coo_values);
+    MS_LOG(INFO) << "For COOTensor, push index: " << index;
   } else if (utils::isa<ValuePtr>(arg)) {
     auto value = utils::cast<ValuePtr>(arg);
     MS_EXCEPTION_IF_NULL(value);
@@ -199,16 +204,98 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs)
   }
 }
 
+// Move these function to anonymous namespace
+void FlatValueTupleValue(const ValuePtrList &value, ValuePtrList *flatted_value) {
+  MS_EXCEPTION_IF_NULL(flatted_value);
+  for (auto value_element : value) {
+    MS_EXCEPTION_IF_NULL(value_element);
+    if (utils::isa<tensor::TensorPtr>(value_element)) {
+      (void)flatted_value->emplace_back(value_element);
+    } else if (utils::isa<ValueTuplePtr>(value_element)) {
+      auto value_tuple_element = value_element->cast<ValueTuplePtr>();
+      MS_EXCEPTION_IF_NULL(value_tuple_element);
+      FlatValueTupleValue(value_tuple_element->value(), flatted_value);
+    } else {
+      MS_LOG(EXCEPTION) << "The value input to FlatValueTupleValue should only contains Tensor and ValueTuple.";
+    }
+  }
+}
+
+void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
+  MS_EXCEPTION_IF_NULL(flatted_value);
+  if (utils::isa<ValueSequencePtr>(arg)) {
+    auto value_sequence = utils::cast<ValueSequencePtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_sequence);
+    auto sequence_value = value_sequence->value();
+    for (auto &value : sequence_value) {
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<tensor::Tensor>()) {
+        (void)flatted_value->emplace_back(value);
+      } else {
+        FlattenValue(value, flatted_value);
+      }
+    }
+  } else if (utils::isa<ValueDictionaryPtr>(arg)) {
+    auto value_dict = utils::cast<ValueDictionaryPtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_dict);
+    auto dict_value = value_dict->value();
+    for (auto &iter : dict_value) {
+      auto value = iter.second;
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<tensor::Tensor>()) {
+        (void)flatted_value->emplace_back(value);
+      } else {
+        FlattenValue(value, flatted_value);
+      }
+    }
+  } else if (utils::isa<tensor::CSRTensorPtr>(arg)) {
+    auto csr_tensor = utils::cast<tensor::CSRTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(csr_tensor);
+    for (size_t i = 0; i < csr_tensor->GetTensorLength(); ++i) {
+      (void)flatted_value->emplace_back(csr_tensor->GetTensorAt(i));
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "The value input to flatten should only contains be sequence or dictionary, but it is "
+                      << arg.ToString();
+  }
+}
+
 // Insert the front_node related tensor in the input_tensor.
-void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
+void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const KernelWithIndex &front_node,
                 std::vector<tensor::TensorPtr> *input_tensor) {
-  const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  const auto &iter = std::find(parameters.begin(), parameters.end(), front_node.first);
   if (iter == parameters.end()) {
     (void)((*input_tensor).emplace_back(nullptr));
     return;
   }
   auto position = iter - parameters.begin();
-  PushInputTensor(args[position], input_tensor);
+  PushInputTensor(args[position], input_tensor, front_node.second);
+}
+
+void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
+                     size_t index, std::vector<tensor::TensorPtr> *input_tensor) {
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
+  const size_t position = iter - parameters.begin();
+  // If the parameter is not found in the parameters of the root graph, it means that it is the input of the subgraph,
+  // and there is no need to input a tensor.
+  if (position >= args.size()) {
+    MS_LOG(INFO) << "Position out of args range, position value is " << position << " and args size is " << args.size()
+                 << ".";
+    (void)input_tensor->emplace_back(nullptr);
+    return;
+  }
+  ValuePtrList flatted_value_tuple_value;
+  FlattenValue(args[position], &flatted_value_tuple_value);
+  if (index >= flatted_value_tuple_value.size()) {
+    MS_LOG(EXCEPTION) << "Index out of flatted_value_tuple_value range, index value is " << index
+                      << " and flatted_value_tuple_value size is " << flatted_value_tuple_value.size() << ".";
+  }
+  auto input = flatted_value_tuple_value[index];
+  MS_EXCEPTION_IF_NULL(input);
+  auto tensor_input = input->cast<tensor::TensorPtr>();
+  input_tensor->push_back(tensor_input);
 }
 
 void UpdateOutputAbstract(const KernelGraphPtr &kernel_graph, OpRunInfo *op_run_info) {
@@ -228,10 +315,8 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
   auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
-  std::vector<int64_t> temp_shape;
   const auto &shape = common::AnfAlgo::GetOutputInferShape(output_node, output_index);
-  (void)std::copy(shape.begin(), shape.end(), std::back_inserter(temp_shape));
-  auto tensor = std::make_shared<tensor::Tensor>(type_id, temp_shape);
+  auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
   tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(output_node, output_index));
 
   // Put device tensor into host tensor.
@@ -258,9 +343,9 @@ device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr 
                                                  const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(old_device_address);
   MS_EXCEPTION_IF_NULL(device_context);
-  auto new_device_address =
-    device_context->CreateDeviceAddress(nullptr, old_device_address->GetSize(), old_device_address->format(),
-                                        old_device_address->type_id(), old_device_address->host_shape());
+  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, old_device_address->GetSize(), old_device_address->format(), old_device_address->type_id(),
+    old_device_address->host_shape());
   MS_EXCEPTION_IF_NULL(new_device_address);
   new_device_address->set_original_ref_count(old_device_address->original_ref_count());
   new_device_address->ResetRefCount();
@@ -336,6 +421,38 @@ bool EnablePyNativeSyncRunning() {
   MS_EXCEPTION_IF_NULL(ms_context);
   return ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
 }
+
+std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompilerInfo &graph_compiler_info,
+                                                              const VectorRef &args) {
+  const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
+  std::vector<std::vector<tensor::TensorPtr>> input_tensors;
+  for (const auto &kernel_graph : graph_compiler_info.graphs_) {
+    std::vector<tensor::TensorPtr> input_tensor;
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    for (const auto &input_node : kernel_graph->input_nodes()) {
+      auto element_pair = kernel_graph->GetElementInTupleBackendFrontIndexMap(input_node);
+      if (element_pair.first) {
+        PushTupleTensor(args, origin_parameters, element_pair.first, element_pair.second, &input_tensor);
+      } else {
+        const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
+        PushTensor(args, origin_parameters, {front_node, 0}, &input_tensor);
+      }
+    }
+    (void)input_tensors.emplace_back(input_tensor);
+  }
+
+  // Input tensors of the control node.
+  std::vector<tensor::TensorPtr> input_tensor;
+  MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
+  // Get inputs of control node which come from the host actor.
+  const auto &control_node_parameters = graph_compiler_info.control_node_parser_->control_node_parameters();
+  for (const auto &parameter : control_node_parameters) {
+    PushTensor(args, origin_parameters, parameter, &input_tensor);
+  }
+  (void)input_tensors.emplace_back(input_tensor);
+
+  return input_tensors;
+}
 }  // namespace
 
 VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target) {
@@ -351,7 +468,7 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   const session::SessionPtr &exe_session = ((target != target_device_ && !target.empty()) ? other_sess_ : target_sess_);
   MS_EXCEPTION_IF_NULL(exe_session);
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#ifdef WITH_BACKEND
   // If in PS mode, must use sync mode to run graph in case that the weights on server are not updated in the last step.
   if (ps::PSContext::instance()->is_ps_mode()) {
     exe_session->RunGraph(g, inputs, &outputs);
@@ -442,6 +559,29 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
   runtime::GraphScheduler::GetInstance().Initialize();
 }
 
+void MindRTBackend::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
+                                           const mindspore::device::DeviceType &old_target,
+                                           const mindspore::device::DeviceType &new_target) {
+  const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+
+    auto cnode = node->cast<CNodePtr>();
+    if (!common::AnfAlgo::HasNodeAttr(kAttrNotSupportOpForDevice, cnode)) {
+      continue;
+    }
+
+    auto not_support_device = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrNotSupportOpForDevice);
+    if (device::GetDeviceTypeByName(not_support_device) != old_target) {
+      continue;
+    }
+
+    common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(device::GetDeviceNameByType(new_target)), node);
+  }
+}
+
 const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -449,7 +589,7 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   PROF_START(compile_func_graph);
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  root_graph_ = root_graph.get();
+  root_graph_ = root_graph;
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
 
@@ -462,23 +602,30 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   graph_id_to_device_context_.clear();
   func_graph_to_kernel_graph_ids_.clear();
   control_nodes_.clear();
-  auto subgraph_need_compile = CompileGraph(root_graph);
-  // Compile sub graphs.
-  if (subgraph_need_compile) {
-    MS_EXCEPTION_IF_NULL(root_graph->manager());
-    FuncGraphSet sub_graphs = root_graph->manager()->func_graphs();
-    for (auto sub_graph : sub_graphs) {
-      if (sub_graph != func_graph && sub_graph != nullptr) {
-        (void)CompileGraph(sub_graph);
-      }
+
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+  bool all_support = device_context->PartitionGraph(func_graph);
+  if (all_support) {
+    auto run_mode = device_context->GetRunMode(func_graph);
+    if (run_mode == device::RunMode::kGraphMode) {
+      auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
+      graph_id_to_device_context_[graph_id] = device_context;
+    } else {
+      CompileSubGraph(func_graph, device::RunMode::kKernelMode);
     }
+  } else {
+    ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
+    CompileSubGraph(func_graph);
   }
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
-  if (real_execution_mode_ == kGraphMode && graph_compiler_info->graphs_.size() != 0) {
+  if (real_execution_mode_ == kGraphMode && !graph_compiler_info->graphs_.empty()) {
     // Transform graph to actor DAG, and schedule the actor DAG.
+    ParseControlNodes(*graph_compiler_info);
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
   }
@@ -495,7 +642,21 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   return actor_info;
 }
 
-bool MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
+void MindRTBackend::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+  auto root_graph = WrapPrimitives(func_graph);
+  MS_EXCEPTION_IF_NULL(root_graph);
+  CompileGraph(root_graph, run_mode);
+
+  MS_EXCEPTION_IF_NULL(root_graph->manager());
+  FuncGraphSet sub_graphs = root_graph->manager()->func_graphs();
+  for (auto sub_graph : sub_graphs) {
+    if (sub_graph != func_graph && sub_graph != nullptr) {
+      CompileGraph(sub_graph, run_mode);
+    }
+  }
+}
+
+void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(graph_partition_);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -504,26 +665,14 @@ bool MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
   // Split graph to segments.
   const auto &segments = graph_partition_->Partition(func_graph, &contain_multi_target);
   MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size:" << segments.size();
-  const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
-  MS_EXCEPTION_IF_NULL(device_context);
-  const auto &new_segments = device_context->PartitionGraph(func_graph, segments);
-
-  // Compile the whole function graph if not split graph.
-  if (new_segments.size() == 0) {
-    auto graph_id = graph_compiler_->CompileGraph(func_graph, device_context);
-    graph_id_to_device_context_[graph_id] = device_context;
-    return false;
-  }
 
   // Foreach the segments to compile graph.
-  for (const auto &segment : new_segments) {
-    CompileGraph(segment);
+  for (const auto &segment : segments) {
+    CompileGraph(segment, run_mode);
   }
-  return true;
 }
 
-void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment) {
+void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.size() == 0) {
@@ -550,7 +699,7 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment) {
     MS_EXCEPTION_IF_NULL(context_ptr);
     // Compile graph.
     auto graph_id =
-      graph_compiler_->CompileGraph(segment, outputs, device_context, real_execution_mode_ == kPynativeMode);
+      graph_compiler_->CompileGraph(segment, outputs, device_context, run_mode, real_execution_mode_ == kPynativeMode);
 
     graph_id_to_device_context_[graph_id] = device_context;
 
@@ -732,7 +881,9 @@ void TensorValueToVector(const ValuePtr &value, VectorRef *outputs) {
         MS_EXCEPTION_IF_NULL(tensor);
         outputs->emplace_back(tensor);
       } else if (element->isa<ValueTuple>()) {
-        TensorValueToVector(element, outputs);
+        VectorRef tuple;
+        TensorValueToVector(element, &tuple);
+        outputs->emplace_back(tuple);
       }
     }
   } else if (value->isa<tensor::Tensor>()) {
@@ -750,12 +901,13 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
     VectorRef output_tmp;
     ValuePtr value = GetValueNode(graph_output);
     TensorValueToVector(value, &output_tmp);
-    if (output_tmp.size() == 1) {
-      *outputs = std::move(output_tmp);
-    } else if (output_tmp.size() > 1) {
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<ValueTuple>()) {
       outputs->emplace_back(output_tmp);
+    } else if (value->isa<tensor::Tensor>()) {
+      *outputs = output_tmp;
     } else {
-      MS_LOG(EXCEPTION) << "Output is empty!";
+      MS_LOG(INFO) << "Graph output is empty!";
     }
     return true;
   }
@@ -786,84 +938,124 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
 }
 }  // namespace
 
-void FlatValueTupleValue(const ValuePtrList &value, ValuePtrList *flatted_value) {
-  for (size_t i = 0; i < value.size(); ++i) {
-    auto value_element = value[i];
-    MS_EXCEPTION_IF_NULL(value_element);
-    if (utils::isa<tensor::TensorPtr>(value_element)) {
-      (void)flatted_value->emplace_back(value_element);
-    } else if (utils::isa<ValueTuplePtr>(value_element)) {
-      auto value_tuple_element = value_element->cast<ValueTuplePtr>();
-      MS_EXCEPTION_IF_NULL(value_tuple_element);
-      FlatValueTupleValue(value_tuple_element->value(), flatted_value);
-    } else {
-      MS_LOG(EXCEPTION) << "The value input to FlatValueTupleValue should only contains Tensor and ValueTuple.";
+void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph) {
+  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+                                distributed::recovery::RecoveryContext::GetInstance()->need_reset());
+  bool is_embedding_cache_server = false;
+#ifdef WITH_BACKEND
+  is_embedding_cache_server = ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server();
+#endif
+  if (need_contruct_output) {
+    // Update device address for output node of graph.
+    // Summary processing will use the output device address, so must be after the summary processing.
+    if (!is_embedding_cache_server) {
+      actor_set->output_actor_->UpdateOutputDeviceAddress();
+    }
+
+    // Fetch outputs.
+    MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
+    auto &output_tensors = actor_set->output_actor_->outputs();
+    if (!output_tensors.empty()) {
+      size_t output_position = 0;
+      ConstructOutputs(root_graph->output(), output_tensors, &output_position, outputs);
     }
   }
 }
 
-void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
-  if (utils::isa<ValueSequencePtr>(arg)) {
-    auto value_sequence = utils::cast<ValueSequencePtr>(arg);
-    MS_EXCEPTION_IF_NULL(value_sequence);
-    auto sequence_value = value_sequence->value();
-    for (auto &value : sequence_value) {
-      MS_EXCEPTION_IF_NULL(value);
-      if (value->isa<tensor::Tensor>()) {
-        (void)flatted_value->emplace_back(value);
-      } else {
-        FlattenValue(value, flatted_value);
-      }
-    }
-  } else if (utils::isa<ValueDictionaryPtr>(arg)) {
-    auto value_dict = utils::cast<ValueDictionaryPtr>(arg);
-    MS_EXCEPTION_IF_NULL(value_dict);
-    auto dict_value = value_dict->value();
-    for (auto &iter : dict_value) {
-      auto value = iter.second;
-      MS_EXCEPTION_IF_NULL(value);
-      if (value->isa<tensor::Tensor>()) {
-        (void)flatted_value->emplace_back(value);
-      } else {
-        FlattenValue(value, flatted_value);
-      }
-    }
-  } else {
-    MS_LOG(EXCEPTION) << "The value input to flatten should only contains be sequence or dictionary, but it is "
-                      << arg.ToString();
-  }
-}
-
-void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
-                     size_t index, std::vector<tensor::TensorPtr> *input_tensor) {
-  const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
-  const size_t position = iter - parameters.begin();
-  // If the parameter is not found in the parameters of the root graph, it means that it is the input of the subgraph,
-  // and there is no need to input a tensor.
-  if (position >= args.size()) {
-    MS_LOG(INFO) << "Position out of args range, position value is " << position << " and args size is " << args.size()
-                 << ".";
-    (void)input_tensor->emplace_back(nullptr);
-    return;
-  }
-  ValuePtrList flatted_value_tuple_value;
-  FlattenValue(args[position], &flatted_value_tuple_value);
-  if (index >= flatted_value_tuple_value.size()) {
-    MS_LOG(EXCEPTION) << "Index out of flatted_value_tuple_value range, index value is " << index
-                      << " and flatted_value_tuple_value size is " << flatted_value_tuple_value.size() << ".";
-  }
-  auto input = flatted_value_tuple_value[index];
-  MS_EXCEPTION_IF_NULL(input);
-  auto tensor_input = input->cast<tensor::TensorPtr>();
-  input_tensor->push_back(tensor_input);
-}
-
-void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
-                                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
+void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                                     const VectorRef &args, VectorRef *outputs) {
   WaitTaskFinish();
+  auto inputs = GetRunGraphInputs(graph_compiler_info, args);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
+  auto graphs = graph_compiler_info.graphs_;
+  auto device_contexts = graph_compiler_info.device_contexts_;
+  if (graphs.size() > inputs.size()) {
+    MS_LOG(EXCEPTION) << "The actor_set " << actor_info << " graphs size " << graphs.size()
+                      << " should less than or equal to inputs size " << inputs.size();
+  }
+  if (device_contexts.size() != graphs.size()) {
+    MS_LOG(EXCEPTION) << "Graphs size " << graphs.size() << " is not equal to device_contexts size "
+                      << device_contexts.size();
+  }
+
+  auto actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
+  if (actor_set == nullptr) {
+    // Need to compile graph for the first step.
+    for (size_t i = 0; i < graphs.size(); ++i) {
+      const auto &graph = graphs[i];
+      MS_EXCEPTION_IF_NULL(graph);
+      graph->set_flag(kFlagPyNativeRunInGraph, true);
+
+      // The size of control_nodes is at least 1 since there is return node in the graph.
+      if (control_nodes_.size() == 1 && graphs.size() == 1) {
+        MS_LOG(INFO) << "Replace parameter format";
+        // The input tensors of heterogeneous graphs or control flow graphs are null.
+        // Need to get tensor after ParseControlNodes.
+        pynative::GraphAdapter::ReplaceGraphParameterProperties(graph, inputs.at(i), device_contexts[i]);
+      }
+      graph_compiler_->CompileGraphImpl(graph, device_contexts[i]);
+      pynative::GraphAdapter::RemoveUnusedValueNodes(graph);
+      graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
+      // Clear front outputs after the outputs is cached.
+      graph->set_front_outputs({});
+      AnfAlgo::UpdateGraphValidRefPair(graph);
+    }
+
+    ParseControlNodes(graph_compiler_info);
+    actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
+    MS_EXCEPTION_IF_NULL(actor_set);
+    // Multithreading can cause spikes in memory usage and performance fluctuations
+    actor_set->is_multi_thread_execution_ = false;
+    runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+
+    for (auto &graph : graphs) {
+      pynative::GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(graph);
+      pynative::GraphAdapter::GenerateRefCountForBpropValueNode(graph);
+    }
+  }
+
+  if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+    for (size_t i = 0; i < graphs.size(); ++i) {
+      pynative::GraphAdapter::UpdateForwardOutputInBpropGraph(graphs[i], device_contexts[i]);
+    }
+  }
+
+  std::vector<std::vector<tensor::TensorPtr>> input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+
+  // Release GIL and run actor DAG.
+  mindspore::ScopedLongRunning long_running;
+  runtime::GraphScheduler::GetInstance().Run(actor_set, graph_compiler_info.device_contexts_, input_tensors);
+
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  graph_compiler_->Summary(graph_compiler_info.graphs_);
+
+  ConstructOutputs(actor_set, outputs, root_graph_);
+
+  MS_EXCEPTION_IF_NULL(root_graph_);
+  if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+    if (graph_compiler_info.device_contexts_.empty()) {
+      MS_LOG(EXCEPTION) << "RunGraph failed, actor_info " << actor_info << " has no device_context";
+    }
+    MS_EXCEPTION_IF_NULL(graph_compiler_);
+    graph_compiler_->DoAllReduceOnGrads(actor_info, actor_set->output_actor_->outputs(),
+                                        graph_compiler_info.device_contexts_.front());
+  }
+
+  runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+  // Close abstract_lock for dynamic_shape
+  AnfUtils::CloseAbstractLock();
+  MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
+}
+
+void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args,
+                                       VectorRef *outputs) {
+  WaitTaskFinish();
   auto &op_executor = runtime::OpExecutor::GetInstance();
   op_executor.Register([this]() { BatchBuildCallback(); });
+
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  const auto &graphs = graph_compiler_info.graphs_;
+  auto inputs = GetRunGraphInputs(graph_compiler_info, args);
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     MS_EXCEPTION_IF_NULL(graph);
@@ -882,7 +1074,11 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
     } else {
       cnode_ref_count = iter->second;
     }
-    graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id_);
+
+    MS_EXCEPTION_IF_NULL(root_graph_);
+    if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+      graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id_);
+    }
 
     for (const auto &kernel : graph->execution_order()) {
       InputTensorInfo input_tensor_info;
@@ -910,16 +1106,46 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       graph_compiler_->RecoverGraphOutput(kernel, op_outputs, cnode_ref_count, &op_output_map, &graph_output_info);
 
       // Save grad node to Bucket
-      if (graph->is_bprop() && (!common::AnfAlgo::IsControlOpExecInBackend(kernel)) && !kernel->is_parallel()) {
+      if (graph->has_flag(kFlagIsPynativeBpropGraph) && (!common::AnfAlgo::IsControlOpExecInBackend(kernel)) &&
+          !kernel->is_parallel()) {
         graph_compiler_->AddGradAddrToBucket(graph->graph_id(), graph_output_info.graph_output_tensors);
       }
     }
     WaitTaskFinish();
     // Clear bucket resources every step
-    if (graph->is_bprop()) {
+    if (graph->has_flag(kFlagIsPynativeBpropGraph)) {
       graph_compiler_->ClearAllBucket(graph->graph_id());
     }
   }
+}
+
+void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                                        const VectorRef &args, VectorRef *outputs) {
+  bool contain_cut_graph = std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
+                                       [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagsIsCutGraph); });
+  if (contain_cut_graph) {
+    // Python API will be called in cut_graph, so we cannot release gil here.
+    RunGraphBySingleOp(graph_compiler_info, args, outputs);
+  } else {
+    bool is_dynamic_shape = std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
+                                        [](const KernelGraphPtr &graph) { return graph->is_dynamic_shape(); });
+
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(parallel_context);
+    auto parallel_mode = parallel_context->parallel_mode();
+    bool is_parallel = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+
+    // TODO(caifubi): Need to support condition: 1. Dynamic shape. 2. AutoParallel.
+    MS_EXCEPTION_IF_NULL(root_graph_);
+    if (root_graph_->has_flag(kFlagIsDynamicStructure) ||
+        // `ms_function + dynamic_shape` is already supported, so there is no need to execute RunGraphBySingleOp.
+        (is_dynamic_shape && root_graph_->has_flag(kFlagIsPynativeBpropGraph)) || is_parallel) {
+      RunGraphBySingleOp(graph_compiler_info, args, outputs);
+    } else {
+      RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
+    }
+  }
+  MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
 void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
@@ -946,50 +1172,21 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   }
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
-  const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
-
   // For pynative and graph mix execution.
   WaitTaskFinish();
-
-  // Transform args to input tensors.
-  // Input tensors of the graph.
-  std::vector<std::vector<tensor::TensorPtr>> input_tensors;
-  for (const auto &kernel_graph : graph_compiler_info.graphs_) {
-    std::vector<tensor::TensorPtr> input_tensor;
-    MS_EXCEPTION_IF_NULL(kernel_graph);
-    for (const auto &input_node : kernel_graph->input_nodes()) {
-      auto element_pair = kernel_graph->GetElementInTupleBackendFrontIndexMap(input_node);
-      if (element_pair.first) {
-        PushTupleTensor(args, origin_parameters, element_pair.first, element_pair.second, &input_tensor);
-      } else {
-        const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
-        PushTensor(args, origin_parameters, front_node, &input_tensor);
-      }
-    }
-    (void)input_tensors.emplace_back(input_tensor);
-  }
-
-  // Input tensors of the control node.
-  std::vector<tensor::TensorPtr> input_tensor;
-  MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
-  // Get inputs of control node which come from the host actor.
-  const auto &control_node_parameters = graph_compiler_info.control_node_parser_->control_node_parameters();
-  for (const auto &parameter : control_node_parameters) {
-    PushTensor(args, origin_parameters, parameter, &input_tensor);
-  }
-  (void)input_tensors.emplace_back(input_tensor);
 
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a ms function of PyNative Mode.
   if (real_execution_mode_ == kPynativeMode) {
-    RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
-    MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
+    RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
     return;
   }
 
-  // Run actor DAG.
+  auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+  // Release python gil.
   mindspore::ScopedLongRunning long_running;
+  // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   runtime::GraphScheduler::GetInstance().Run(actor_set, graph_compiler_info.device_contexts_, input_tensors);
@@ -997,21 +1194,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->Summary(graph_compiler_info.graphs_);
 
-  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
-                                distributed::recovery::RecoveryContext::GetInstance()->need_reset());
-  if (need_contruct_output) {
-    // Update device address for output node of graph.
-    // Summary processing will use the output device address, so must be after the summary processing.
-    actor_set->output_actor_->UpdateOutputDeviceAddress();
-
-    // Fetch outputs.
-    MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
-    auto &output_tensors = actor_set->output_actor_->outputs();
-    if (output_tensors.size() > 0) {
-      size_t output_position = 0;
-      ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs);
-    }
-  }
+  ConstructOutputs(actor_set, outputs, root_graph_);
 
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
   // Close abstract_lock for dynamic_shape
@@ -1031,27 +1214,6 @@ BaseRef MindRTBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr
                       << " total:" << output_tensors.size();
   }
   VectorRef outputs;
-
-  if (abstract->isa<abstract::AbstractCSRTensor>()) {
-    auto csr_tensor_abstract = abstract->cast<abstract::AbstractCSRTensorPtr>();
-    MS_EXCEPTION_IF_NULL(csr_tensor_abstract);
-    outputs.emplace_back(ConstructOutputByAbstract(csr_tensor_abstract->indptr(), output_tensors, output_position));
-    outputs.emplace_back(ConstructOutputByAbstract(csr_tensor_abstract->indices(), output_tensors, output_position));
-    outputs.emplace_back(ConstructOutputByAbstract(csr_tensor_abstract->values(), output_tensors, output_position));
-    outputs.emplace_back(
-      ConstructOutputByAbstract(csr_tensor_abstract->dense_shape(), output_tensors, output_position));
-    return outputs;
-  }
-
-  if (abstract->isa<abstract::AbstractCOOTensor>()) {
-    auto coo_tensor_abstract = abstract->cast<abstract::AbstractCOOTensorPtr>();
-    MS_EXCEPTION_IF_NULL(coo_tensor_abstract);
-    outputs.emplace_back(ConstructOutputByAbstract(coo_tensor_abstract->indices(), output_tensors, output_position));
-    outputs.emplace_back(ConstructOutputByAbstract(coo_tensor_abstract->values(), output_tensors, output_position));
-    outputs.emplace_back(
-      ConstructOutputByAbstract(coo_tensor_abstract->dense_shape(), output_tensors, output_position));
-    return outputs;
-  }
 
   if (!abstract->isa<abstract::AbstractTuple>()) {
     (*output_position)++;
@@ -1164,7 +1326,10 @@ void MindRTBackend::SyncStream() {
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
-  (void)device_context->SyncStream();
+  auto ret = device_context->device_res_manager_->SyncStream();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Sync Stream failed";
+  }
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
@@ -1174,28 +1339,19 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   std::vector<KernelGraphPtr> graphs;
   std::vector<DeviceContext *> device_contexts;
   std::string name = "kernel_graph";
+  size_t graph_index = 0;
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     (void)graphs.emplace_back(graph_compiler_->Fetch(graph_id_to_context.first));
     (void)device_contexts.emplace_back(graph_id_to_context.second);
-    (void)name.append("_").append(std::to_string(graph_id_to_context.first));
-  }
-
-  FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;
-  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-    const auto &func_graph = func_graph_to_kernel_graph_ids.first;
-    for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-      std::vector<KernelGraphPtr> kernel_graphs;
-      for (const auto &graph_id : sub_kernel_graphs_ids) {
-        const auto &kernel_graph = graph_compiler_->Fetch(graph_id);
-        MS_EXCEPTION_IF_NULL(kernel_graph);
-        (void)kernel_graphs.emplace_back(kernel_graph);
-      }
-      (void)func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graphs);
+    if (graph_index == 0) {
+      (void)name.append("_").append(std::to_string(graph_id_to_context.first));
+    } else if (graph_index == graph_id_to_device_context_.size() - 1) {
+      (void)name.append("-").append(std::to_string(graph_id_to_context.first));
     }
+    ++graph_index;
   }
 
   auto parser = std::make_shared<ControlNodeParser>();
-  parser->Parse(control_nodes_, graphs, device_contexts, root_graph, func_graph_to_kernel_graphs);
 
   runtime::KernelMapPosition outputs_order;
   const auto &root_output =
@@ -1252,15 +1408,13 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
                                              runtime::GraphExecutionStrategy::kStep);
 }
 
-void MindRTBackend::EraseSingleOpCache(const ActorInfo &actor_info, const KernelGraphPtr &graph) {
+void MindRTBackend::EraseSingleOpCache(const ActorInfo &actor_info, const std::string &graph_info,
+                                       const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  if (graph_info_to_device_context_.empty()) {
-    MS_LOG(EXCEPTION) << "The map graph_info_to_device_context_ is empty.";
-  }
-  const auto &graph_info = graph_info_to_device_context_.begin()->first;
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->EraseSingleOpCache(graph_info, graph->graph_id());
   actor_to_graph_compiler_info_.erase(actor_info);
+  graph_info_to_device_context_.erase(graph_info);
 }
 
 void MindRTBackend::ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors) {
@@ -1289,13 +1443,6 @@ void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runt
 
   auto device_context = task_context->device_context();
   graph_compiler_->BuildSingleOpGraphs(graphs, device_context);
-
-  for (const auto &graph_compiler_info : graph_compiler_infos) {
-    MS_EXCEPTION_IF_NULL(graph_compiler_info);
-    auto actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
-    graph_compiler_info->input_tensors_.clear();
-    runtime::GraphScheduler::GetInstance().Schedule(actor_set);
-  }
 }
 
 void MindRTBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &context) {
@@ -1409,8 +1556,9 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
 
   auto device_context = graph_compiler_info->device_contexts_.front();
   auto &op_executor = runtime::OpExecutor::GetInstance();
+  bool is_dynamic_shape = op_run_info->output_is_dynamic_shape || op_run_info->input_is_dynamic_shape;
 
-  bool async_exec_disabled = graph_compiler_info->need_erase_ || !op_run_info->lazy_build ||
+  bool async_exec_disabled = is_dynamic_shape || graph_compiler_info->need_erase_ || !op_run_info->lazy_build ||
                              OpInBlackList(*op_run_info) || GetExecutionMode() == kGraphMode ||
                              EnablePyNativeSyncRunning();
   if (!async_exec_disabled) {
@@ -1420,7 +1568,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   }
 
   MS_LOG(DEBUG) << "Async exec disabled, op:" << op_run_info->op_name;
-  if (!op_executor.BuildQueueEmpty()) {
+  if (!op_executor.RunQueueEmpty()) {
     WaitTaskFinish();
   }
   if (!single_op_cache_hit) {
@@ -1435,11 +1583,11 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   UpdateOutput(output_nodes, outputs);
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
-  if (op_run_info->is_dynamic_shape) {
+  if (op_run_info->output_is_dynamic_shape) {
     UpdateOutputAbstract(graph, op_run_info);
   }
   if (graph_compiler_info->need_erase_) {
-    EraseSingleOpCache(graph_compiler_info->name_, graph);
+    EraseSingleOpCache(graph_compiler_info->name_, op_run_info->graph_info, graph);
   }
 }
 
@@ -1472,6 +1620,17 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     bool enable_cache = context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
+    // If op not support dynamic shape, op will select static opinfo, update graph dynamic attr
+    bool is_dynamic_shape = op_run_info->output_is_dynamic_shape || op_run_info->input_is_dynamic_shape;
+    if (is_dynamic_shape) {
+      const auto &graph = graph_compiler_->Fetch(op_run_info->graph_info);
+      MS_EXCEPTION_IF_NULL(graph);
+      graph->UpdateGraphDynamicAttr();
+      // Dynamic shape but select static op, must no cache
+      if (!graph->is_dynamic_shape()) {
+        enable_cache = false;
+      }
+    }
     auto graph_compiler_info =
       ConstructGraphCompilerInfo(actor_info, &op_run_info->tensor_mask, &op_run_info->input_tensors, !enable_cache);
     graph_compiler_info_ptr = graph_compiler_info.get();
@@ -1506,6 +1665,26 @@ void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &ou
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
     outputs->emplace_back(output_tensor);
   }
+}
+
+void MindRTBackend::ParseControlNodes(const GraphCompilerInfo &graph_compile_info) {
+  FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;
+  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+    const auto &func_graph = func_graph_to_kernel_graph_ids.first;
+    for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+      std::vector<KernelGraphPtr> kernel_graphs;
+      for (const auto &graph_id : sub_kernel_graphs_ids) {
+        const auto &kernel_graph = graph_compiler_->Fetch(graph_id);
+        MS_EXCEPTION_IF_NULL(kernel_graph);
+        (void)kernel_graphs.emplace_back(kernel_graph);
+      }
+      (void)func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graphs);
+    }
+  }
+
+  graph_compile_info.control_node_parser_->Parse(control_nodes_, graph_compile_info.graphs_,
+                                                 graph_compile_info.device_contexts_, root_graph_,
+                                                 func_graph_to_kernel_graphs);
 }
 }  // namespace compile
 }  // namespace mindspore

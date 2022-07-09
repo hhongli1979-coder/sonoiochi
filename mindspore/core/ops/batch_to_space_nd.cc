@@ -35,15 +35,15 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_min_shape = shape_map[kMinShape];
   auto input_max_shape = shape_map[kMaxShape];
-  const int64_t x_rank = 4;
-  (void)CheckAndConvertUtils::CheckInteger("input_x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
+  constexpr size_t len = 4;
+  CheckAndConvertUtils::CheckInteger("input_x rank", SizeToLong(x_shape.size()), kGreaterEqual, len, prim_name);
   auto out_shape = x_shape;
 
   int64_t block_shape_prod = 1;
-  size_t offset = 2;
   auto block_shape = GetValue<std::vector<int64_t>>(primitive->GetAttr(kBlockShape));
   auto crops = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kCrops));
   size_t size = block_shape.size();
+  size_t offset = x_shape.size() - size;
   for (size_t i = 0; i < size; i++) {
     block_shape_prod = block_shape_prod * block_shape[i];
     auto x_block_prod = out_shape[i + offset] * block_shape[i];
@@ -52,8 +52,10 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
     out_shape[i + offset] = x_block_prod - crops_sum;
   }
   if (out_shape[0] % block_shape_prod != 0) {
-    MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << out_shape[0]
-                             << " should be divisible by block_shape_prod " << block_shape_prod;
+    MS_EXCEPTION(ValueError)
+      << "For '" << prim_name
+      << "', the first dim of 'input_x' must be divisible by 'block_shape_prod'. But got first dim of 'input_x': "
+      << out_shape[0] << ", 'block_shape_prod' with value: " << block_shape_prod << ".";
   }
   out_shape[0] = int64_t(floor(out_shape[0] / static_cast<float>(block_shape_prod)));
   if (input_min_shape.size() == 0 || input_max_shape.size() == 0) {
@@ -62,7 +64,6 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
   auto output_min_shape = input_min_shape;
   auto output_max_shape = input_max_shape;
   for (size_t i = 0; i < size; i++) {
-    block_shape_prod = block_shape_prod * block_shape[i];
     auto x_block_prod_min = output_min_shape[i + offset] * block_shape[i];
     auto x_block_prod_max = output_max_shape[i + offset] * block_shape[i];
     auto crops_sum = crops[i][0] + crops[i][1];
@@ -72,12 +73,16 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
     output_max_shape[i + offset] = x_block_prod_max - crops_sum;
   }
   if (output_min_shape[0] % block_shape_prod != 0) {
-    MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << output_min_shape[0]
-                             << " should be divisible by block_shape_prod " << block_shape_prod;
+    MS_EXCEPTION(ValueError) << "For '" << prim_name
+                             << "', the first dim of output min shape must be divisible by 'block_shape_prod'. But got "
+                                "first dim of output min shape: "
+                             << output_min_shape[0] << ", 'block_shape_prod' with value: " << block_shape_prod << ".";
   }
   if (output_max_shape[0] % block_shape_prod != 0) {
-    MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << output_max_shape[0]
-                             << " should be divisible by block_shape_prod " << block_shape_prod;
+    MS_EXCEPTION(ValueError) << "For '" << prim_name
+                             << "', the first dim of output max shape must be divisible by 'block_shape_prod'. But got "
+                                "first dim of output max shape: "
+                             << output_min_shape[0] << ", 'block_shape_prod' with value: " << block_shape_prod << ".";
   }
   output_min_shape[0] = int64_t(floor(output_min_shape[0] / static_cast<float>(block_shape_prod)));
   output_max_shape[0] = int64_t(floor(output_max_shape[0] / static_cast<float>(block_shape_prod)));

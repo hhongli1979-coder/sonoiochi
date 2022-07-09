@@ -49,12 +49,26 @@ TypePtr TypeJoin(const TypePtr &type1, const TypePtr &type2) {
   return kAnyType;
 }
 
+inline bool IsMaxOrMinEmpty(const ShapePtr &shape1, const ShapePtr &shape2) {
+  if (shape1->max_shape().empty() || shape1->min_shape().empty() || shape2->max_shape().empty() ||
+      shape2->min_shape().empty()) {
+    return true;
+  }
+
+  return false;
+}
+
 ShapePtr CalculateDynamicShape(const ShapePtr &shape1, const ShapePtr &shape2, const ShapeVector &dims) {
   // calculate dynamic shape
   ShapeVector min_dims(dims.size());
   ShapeVector max_dims(dims.size());
   MS_EXCEPTION_IF_NULL(shape1);
   MS_EXCEPTION_IF_NULL(shape2);
+
+  if (IsMaxOrMinEmpty(shape1, shape2)) {
+    return std::make_shared<Shape>(dims);
+  }
+
   for (size_t i = 0; i < dims.size(); ++i) {
     if (dims[i] != Shape::SHP_ANY) {
       min_dims[i] = max_dims[i] = dims[i];
@@ -98,11 +112,37 @@ ShapePtr CalculateDynamicShape(const ShapePtr &shape1, const ShapePtr &shape2, c
   return std::make_shared<Shape>(dims, min_dims, max_dims);
 }
 
+bool IsShapesDynamicRank(const std::vector<ShapeVector> &shapes) {
+  return std::any_of(shapes.begin(), shapes.end(), [](const ShapeVector &shape) {
+    return std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim == -2; });
+  });
+}
+
+bool HasSpecialShape(const std::vector<ShapePtr> &shapes) {
+  for (const auto &shape : shapes) {
+    bool shape_dyn =
+      std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t dim) { return dim == Shape::SHP_ANY; });
+    if (shape_dyn && shape->min_shape().empty() && shape->max_shape().empty()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
   MS_EXCEPTION_IF_NULL(shape1);
   MS_EXCEPTION_IF_NULL(shape2);
+  constexpr int64_t kDynamicRankShape = -2;
   if (*shape1 == *shape2) {
     return shape1;
+  }
+  ShapeVector dims;
+  bool has_dynamic_shape = false;
+  bool no_min_max_shape = false;
+  bool has_dynamic_rank = IsShapesDynamicRank({shape1->shape(), shape2->shape()});
+  if (has_dynamic_rank) {
+    dims.emplace_back(kDynamicRankShape);
+    return std::make_shared<Shape>(dims);
   }
   // lengths of two shapes are not same, join failed
   if (shape1->shape().size() != shape2->shape().size()) {
@@ -115,8 +155,6 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
     }
     return nullptr;
   }
-  ShapeVector dims;
-  bool has_dynamic_shape = false;
   dims.resize(shape1->shape().size());
   for (std::size_t i = 0; i < shape1->shape().size(); i++) {
     if (shape1->shape()[i] == shape2->shape()[i]) {
@@ -129,7 +167,8 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
       has_dynamic_shape = true;
     }
   }
-  if (!has_dynamic_shape) {
+  no_min_max_shape = HasSpecialShape({shape1, shape2});
+  if (!has_dynamic_shape || no_min_max_shape) {
     return std::make_shared<Shape>(dims);
   }
   return CalculateDynamicShape(shape1, shape2, dims);
@@ -307,14 +346,7 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
     // Return monad abstract if it is monad type.
     return MakeMonadAbstract(type->cast<MonadTypePtr>());
   } else {
-    // When sparse enabled, the undetermined might be raised and eliminated in opt passes
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    bool enable_sparse = context->get_param<bool>(MS_CTX_ENABLE_SPARSE);
-    if (enable_sparse) {
-      return std::make_shared<abstract::AbstractUndetermined>();
-    }
-    MS_LOG(EXCEPTION) << "evaluator return invalid shape " << base_shape->ToString() << "or type. " << type->ToString();
+    MS_LOG(EXCEPTION) << "Evaluator return invalid shape " << base_shape->ToString() << "or type. " << type->ToString();
   }
 }
 }  // namespace abstract

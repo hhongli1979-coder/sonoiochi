@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,7 +46,23 @@ using CNodeKey = void *;
 using GroupGraphMap = std::map<std::string, std::map<uint32_t, std::vector<CNodePtr>>>;
 const uint32_t kInvalidStreamId = UINT32_MAX;
 const uint32_t kInvalidEventId = UINT32_MAX;
+const uint32_t kInvalidLabelId = UINT32_MAX;
 enum StreamActiveKind { kInvalid = 0, kHead, kMiddle, kTail };
+
+struct NodeExecInfo {
+  CNodePtr node;
+  uint32_t stream_id;
+  size_t execution_order_index;
+};
+using NodeExecInfoPtr = std::shared_ptr<NodeExecInfo>;
+
+struct NodeIoExecInfo {
+  NodeExecInfoPtr node_exec_info;
+  std::vector<NodeExecInfoPtr> inputs;
+  std::vector<NodeExecInfoPtr> outputs;
+};
+using NodeIoExecInfoPtr = std::shared_ptr<NodeIoExecInfo>;
+
 class AscendStreamAssign {
  public:
   static AscendStreamAssign &GetInstance() {
@@ -63,6 +79,8 @@ class AscendStreamAssign {
   void AssignStreamForNonTaskSink(const std::vector<CNodePtr> &kernels);
   const std::vector<std::vector<uint32_t>> &get_stream_group() const { return stream_groups_; }
   const std::map<CNodePtr, CNodePtr> &get_event_map() const { return event_map_; }
+  static uint32_t GetHcomTaskNum(const CNodePtr &cnode);
+  const uint32_t max_task_count() const { return max_task_count_; }
 
  private:
   AscendStreamAssign() = default;
@@ -71,7 +89,8 @@ class AscendStreamAssign {
   void AssignAllNodesStream(const NotNull<KernelGraphPtr> &graph_ptr);
   std::set<uint32_t> AssignNodeStreamInOrder(const std::vector<CNodePtr> node_list);
   void ClassifyNodeByKernel(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<CNodePtr> *common_list,
-                            std::vector<CNodePtr> *hcom_list, std::vector<CNodePtr> *independent_list);
+                            std::vector<CNodePtr> *hcom_list, std::vector<CNodePtr> *independent_list,
+                            std::vector<CNodePtr> *comm_sub_graph_list);
   void ClassifyNodeByGroupAndGraph(const std::vector<CNodePtr> hcom_list, GroupGraphMap *group_graph_map);
   void ClassifyNodeByGraph(const std::vector<CNodePtr> indepent_list,
                            std::map<uint32_t, std::vector<CNodePtr>> *graph_node_map);
@@ -88,6 +107,7 @@ class AscendStreamAssign {
   void InsertStreamActiveForCommon(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertStreamActiveForIndependent(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertStreamActiveForParallel(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertStreamActiveForCommSubGraph(const NotNull<KernelGraphPtr> &graph_ptr);
   void ActiveRootGraphHcom(const NotNull<KernelGraphPtr> &graph_ptr, const std::set<uint32_t> &hcom_streams);
   void ActiveRootGraphIndependent(const NotNull<KernelGraphPtr> &graph_ptr,
                                   const std::set<uint32_t> &independent_streams);
@@ -103,6 +123,7 @@ class AscendStreamAssign {
   void InsertEventHcomDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &graph_ptr,
                               const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index);
+  void InsertEventForCallCommSubGraph(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventHcomDependHcomAtSameGroup(const NotNull<KernelGraphPtr> &graph_ptr,
                                             std::pair<std::string, std::map<uint32_t, std::set<uint32_t>>> group_item);
   std::vector<std::pair<uint32_t, vector<size_t>>> GetStreamIDHcomMap(std::vector<CNodePtr> cnode_ptr_list,
@@ -110,6 +131,8 @@ class AscendStreamAssign {
 
   void AdjustAtomicAddrCleanOrder(const NotNull<KernelGraphPtr> &graph_ptr);
   vector<CNodePtr> GetLastInputCnode(const NotNull<KernelGraphPtr> &graph_ptr, const CNodePtr &cur_cnode_ptr);
+  vector<CNodePtr> GetIndependentNodesNeedsInsertActive(const std::vector<CNodePtr> exe_orders,
+                                                        const uint32_t graph_id);
   bool IsSatisfiedHcom(const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index, const CNodePtr &node_ptr,
                        size_t index);
 
@@ -170,6 +193,7 @@ class AscendStreamAssign {
   std::set<uint32_t> common_stream_{};
   std::set<uint32_t> independent_stream_{};
   std::set<uint32_t> hcom_stream_{};
+  std::set<uint32_t> comm_sub_graph_stream_{};
 
   std::set<uint32_t> processed_streams_{};
   std::vector<uint32_t> need_first_active_streams_{};
@@ -191,6 +215,27 @@ class AscendStreamAssign {
 
   uint32_t max_stream_count_ = 0;
   uint32_t max_task_count_ = 0;
+
+  // insert event for kernel by kernel
+  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
+  void GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
+                              HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_send,
+                              HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv);
+  void UpdateEventsToExecutionOrder(const NotNull<KernelGraphPtr> &kernel_graph,
+                                    const HashMap<AnfNodePtr, vector<CNodePtr>> &recv_before_node,
+                                    const HashMap<AnfNodePtr, vector<CNodePtr>> &send_after_node) const;
+
+  void InsertEventsForInputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
+                             const NodeIoExecInfoPtr &io_exec_info, HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_send,
+                             HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv);
+
+  void InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
+                              const NodeIoExecInfoPtr &io_exec_info, HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_send,
+                              HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv);
+
+  void InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &parallel_cnode,
+                    const AnfNodePtr &node_before_send, HashMap<mindspore::AnfNodePtr, vector<CNodePtr>> *kernel_send,
+                    HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv, const AnfNodePtr &node_after_recv);
 };
 }  // namespace ascend
 }  // namespace device
