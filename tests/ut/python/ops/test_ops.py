@@ -3414,6 +3414,13 @@ test_case_array_ops = [
                         Tensor([0, 0, 2], mstype.int64)],
         'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
     }),
+    ('IndexPut', {
+        'block': P.IndexPut(accumulate=1),
+        'desc_inputs': [[2,3,4],
+                        [3],
+                        Tensor(np.array([[0, 1, 1],[1, 2, 1],[3, 1, 2]]).astype(np.int32)),
+        'skip': ['backward'],
+    }),
 ]
 
 test_case_image_ops = [
