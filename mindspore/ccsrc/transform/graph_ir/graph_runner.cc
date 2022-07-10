@@ -53,8 +53,6 @@ std::shared_ptr<::ge::Session> GraphRunner::NewSession(const SessionOptions &ses
     return ret;
   }
 #endif
-
-  MS_LOG(WARNING) << "no GE client, return nullptr!";
   return nullptr;
 }
 
