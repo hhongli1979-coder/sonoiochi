@@ -160,6 +160,7 @@ void GetFuncGraphOutputNodes(const FuncGraphPtr &func_graph, std::vector<AnfNode
 void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<AnfNodePtr, size_t>> *node_list);
 bool IsWeightBoundary(const AnfNodePtr &node);
 std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode);
+std::vector<int64_t> GetReduceAxisFromInput(const CNodePtr &cnode);
 std::string GetProcessorStr(const AnfNodePtr &anf_node);
 Processor GetProcessorFromContext();
 std::string GetStrProcessorFromContext();
