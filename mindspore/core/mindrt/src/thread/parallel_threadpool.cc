@@ -13,20 +13,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <chrono>
 #ifndef _MSC_VER
 #include <sched.h>
 #include <unistd.h>
 #endif
+#include "src/common/utils.h"
 #include "thread/parallel_threadpool.h"
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+namespace {
 constexpr int kActorParallelThreshold = 5;
-std::mutex ParallelThreadPool::create_thread_pool_muntex_;
+constexpr std::chrono::seconds kWaitTimeout(10);
+constexpr uint64_t kTimeout = 180000000;
+}  // namespace
 
+std::mutex ParallelThreadPool::create_thread_pool_muntex_;
 void ParallelWorker::CreateThread() { thread_ = std::thread(&ParallelWorker::Run, this); }
 
 void ParallelWorker::Run() {
+  set_active_timestamp(lite::GetTimeUs());
   SetAffinity();
 #if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
   (void)pthread_setname_np(pthread_self(), ("ParallelThread_" + std::to_string(worker_id_)).c_str());
@@ -40,21 +47,35 @@ void ParallelWorker::Run() {
     // only run either local KernelTask or PoolQueue ActorTask
     if (RunLocalKernelTask() || RunQueueActorTask()) {
       spin_count_ = 0;
+      set_active_timestamp(lite::GetTimeUs());
     } else {
-      if (++spin_count_ > max_spin_count_) {
-        WaitUntilActive();
-        spin_count_ = 0;
-      } else {
-        std::this_thread::yield();
-      }
+      YieldAndDeactive();
+    }
+
+    if (spin_count_ > max_spin_count_) {
+      WaitForActiveOrTimeout();
+      spin_count_ = 1;
+      set_active_timestamp(lite::GetTimeUs());
     }
   }
+}
+
+void ParallelWorker::Active() {
+  status_ = kThreadBusy;
+  cond_var_.notify_one();
 }
 
 void ParallelWorker::WaitUntilActive() {
   std::unique_lock<std::mutex> _l(mutex_);
   if (alive_) {
     cond_var_.wait(_l);
+  }
+}
+
+void ParallelWorker::WaitForActiveOrTimeout() {
+  std::unique_lock<std::mutex> lock(mutex_);
+  if (alive_) {
+    cond_var_.wait_for(lock, kWaitTimeout, [&]{ return status_ == kThreadBusy || !alive_; });
   }
 }
 
@@ -215,6 +236,55 @@ int ParallelThreadPool::ParallelLaunch(const Func &func, Content content, int ta
   }
   return THREAD_OK;
 }
+
+  void ParallelThreadPool::PushActorToQueue(ActorBase *actor) {
+    if (!actor) {
+      return;
+    }
+    {
+#ifdef USE_HQUEUE
+      while (!actor_queue_.Enqueue(actor)) {
+      }
+#else
+      std::lock_guard<std::mutex> _l(actor_mutex_);
+      actor_queue_.push(actor);
+#endif
+    }
+    THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());
+    size_t size = workers_.size() > tasks_size_ ? tasks_size_ : workers_.size();
+    for (size_t i = 0; i < size; i++) {
+      workers_[i]->Active();
+    }
+    auto cur_timestamp = lite::GetTimeUs();
+    constexpr uint64_t kCheckTimeout = 60000000;
+    if (cur_timestamp - workers_last_check_timestamp_ > kCheckTimeout) {
+      std::vector<int> core_list;
+      if (affinity_ != nullptr) {
+        core_list = affinity_->GetCoreId();
+      }
+      auto worker_size = workers_.size();
+      std::lock_guard<std::mutex> _l(pool_mutex_);
+      for (size_t i = 0; i < worker_size; ++i) {
+        auto timestamp = workers_[i]->active_timestamp();
+        if (cur_timestamp > timestamp && (cur_timestamp - timestamp > kTimeout)) {
+          // worker thread may has been killed, try to renew the worker
+          auto worker = new (std::nothrow) ParallelWorker(this, i);
+          if (worker == nullptr) {
+            THREAD_ERROR("new ParallelWorker failed!");
+            continue;
+          }
+
+          worker->InitWorkerMask(core_list, i);
+          worker->InitLocalTaskQueue(task_queues_[i].get());
+          worker->CreateThread();
+          auto old_worker = workers_[i];
+          workers_[i] = worker;
+          delete old_worker;
+        }
+      }
+      workers_last_check_timestamp_ = lite::GetTimeUs();
+    }
+  }
 
 int ParallelThreadPool::CreateParallelThreads(size_t actor_thread_num, size_t all_thread_num,
                                               const std::vector<int> &core_list) {

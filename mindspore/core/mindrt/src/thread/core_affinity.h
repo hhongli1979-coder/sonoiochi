@@ -58,6 +58,7 @@ class CoreAffinity {
   int BindProcess(BindMode bind_mode);
   std::vector<int> GetCoreId(size_t thread_num, BindMode bind_mode) const;
   void SetCoreId(const std::vector<int> &core_list);
+  inline std::vector<int> GetCoreId() const { return bind_id_; }
   static float GetServerFrequency();
 
  private:
