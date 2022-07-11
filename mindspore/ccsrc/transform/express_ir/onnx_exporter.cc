@@ -1789,7 +1789,7 @@ onnx::NodeProto *OnnxExporter::PrimResizeExportHelper(const FuncGraphPtr &, cons
 void OnnxExporter::ExportPrimResizeNearestNeighbor(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                                    std::map<AnfNodePtr, std::string> *node_map_ptr,
                                                    onnx::GraphProto *const graph_proto) {
-  onnx::NodeProto *node_proto = PrimResizeExportHelper(graph, node, node_map_ptr, graph_proto);
+  onnx::NodeProto *node_proto = PrimResizeExportHelper(func_graph, node, node_map_ptr, graph_proto);
 
   auto align_corners = GetOpAttribute<bool>(node, "align_corners");
   std::string coordinate_transformation_mode = align_corners ? "align_corners" : "asymmetric";
@@ -1811,7 +1811,7 @@ void OnnxExporter::ExportPrimResizeNearestNeighbor(const FuncGraphPtr &func_grap
 void OnnxExporter::ExportPrimResizeBilinear(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                             std::map<AnfNodePtr, std::string> *node_map_ptr,
                                             onnx::GraphProto *const graph_proto) {
-  onnx::NodeProto *node_proto = PrimResizeExportHelper(graph, node, node_map_ptr, graph_proto);
+  onnx::NodeProto *node_proto = PrimResizeExportHelper(func_graph, node, node_map_ptr, graph_proto);
 
   auto align_corners = GetOpAttribute<bool>(node, "align_corners");
   std::string coordinate_transformation_mode = align_corners ? "align_corners" : "asymmetric";
