@@ -3644,7 +3644,7 @@ class StridedSlice(PrimitiveWithInfer):
         if begin_specical_value or end_specical_value:
             bd_has_min_max_value = True
 
-        if bd_has_min_max_value and is_shape_known(x_shape):
+        if bd_has_min_max_value:
             ret_shape = [-1] * len(x_shape)
             ret_min_shape = list(x_shape)
             ret_max_shape = list(x_shape)
