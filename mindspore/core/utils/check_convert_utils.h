@@ -314,6 +314,8 @@ class MS_CORE_API CheckAndConvertUtils {
                              const int64_t match_value, const std::string &prim_name);
   static bool HasDynamicShapeInput(const AbstractBasePtrList &abs_list);
   static void GetFormatStringVal(const PrimitivePtr &prim, std::string *format);
+  static bool MaxOrMinShapeEmpty(const AbstractBasePtr &input_arg);
+  static bool MaxOrMinShapeEmpty(const std::vector<AbstractBasePtr> &input_args);
 
  private:
   static TypePtr _CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,

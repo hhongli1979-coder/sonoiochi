@@ -399,11 +399,10 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
   ret_in_shape = ret_shape_map[kShape];
   auto ret_min_shape = ret_shape_map[kMinShape];
   auto ret_max_shape = ret_shape_map[kMaxShape];
-
-  if (x_is_dyn && (max_shape.empty() || min_shape.empty())) {
+  
+  if (max_shape.empty() || min_shape.empty()) {
     return std::make_shared<abstract::Shape>(ret_in_shape);
   }
-
   return std::make_shared<abstract::Shape>(ret_in_shape, ret_min_shape, ret_max_shape);
 }
 

@@ -925,12 +925,6 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
   ShapeVector x_shape = x->shape()->shape();
   ShapeVector x_max_shape = x->shape()->max_shape();
   ShapeVector x_min_shape = x->shape()->min_shape();
-  if (x_max_shape.empty()) {
-    x_max_shape = x_shape;
-  }
-  if (x_min_shape.empty()) {
-    x_min_shape = x_shape;
-  }
 
   auto max_shape = shape;
   auto min_shape = shape;
@@ -953,8 +947,10 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
       // the condition that the number of -1 in shape is > 1, but just paddingshape
       for (size_t index = 0; index < padding_axis_value.size(); ++index) {
         shape[padding_axis_value[index]] = x_shape[index];
-        min_shape[padding_axis_value[index]] = x_min_shape[index];
-        max_shape[padding_axis_value[index]] = x_max_shape[index];
+        if (!x_min_shape.empty() && !x_max_shape.empty()) {
+          min_shape[padding_axis_value[index]] = x_min_shape[index];
+          max_shape[padding_axis_value[index]] = x_max_shape[index];
+        }
       }
     } else {
       auto it_second = find(it_first + 1, shape.end(), -1);

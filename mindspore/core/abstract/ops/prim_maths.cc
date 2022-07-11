@@ -288,8 +288,6 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   ShapeVector x_max_shape = x->shape()->max_shape();
   ShapeVector y_min_shape = y->shape()->min_shape();
   ShapeVector y_max_shape = y->shape()->max_shape();
-  CheckMinMaxShape(x_shp, &x_min_shape, &x_max_shape);
-  CheckMinMaxShape(y_shp, &y_min_shape, &y_max_shape);
   // Additional check for dynamic shape
   // Last infer will be real shape values
   bool x_not_dyn = std::all_of(x_shp.begin(), x_shp.end(), [](int64_t value) { return value != Shape::SHP_ANY; });
@@ -302,18 +300,6 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
                         << ". In MatMul x_col and y_row should be equal.";
     }
   }
-  ShapeVector ret_shape;
-  ShapeVector ret_min_shape;
-  ShapeVector ret_max_shape;
-  auto make_shape = [&transpose_a, &transpose_b](ShapeVector &output, const ShapeVector xshp,
-                                                 const ShapeVector yshp) -> void {
-    output.push_back(xshp[(transpose_a ? 1 : 0)]);
-    output.push_back(yshp[(transpose_b ? 0 : 1)]);
-    return;
-  };
-  make_shape(ret_shape, x_shp, y_shp);
-  make_shape(ret_min_shape, x_min_shape, y_min_shape);
-  make_shape(ret_max_shape, x_max_shape, y_max_shape);
   TypePtr x_type = x->element()->GetTypeTrack();
   if (x_type->type_id() == TypeId::kNumberTypeInt8) {
     x_type = kInt32;
@@ -326,6 +312,23 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
     }
     x_type = out_type->cast<TypePtr>();
   }
+  ShapeVector ret_shape;
+
+  auto make_shape = [&transpose_a, &transpose_b](ShapeVector &output, const ShapeVector xshp,
+                                                 const ShapeVector yshp) -> void {
+    output.push_back(xshp[(transpose_a ? 1 : 0)]);
+    output.push_back(yshp[(transpose_b ? 0 : 1)]);
+    return;
+  };
+  make_shape(ret_shape, x_shp, y_shp);
+  if (CheckAndConvertUtils::MaxOrMinShapeEmpty(args_spec_list)) {
+    return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape));
+  }
+  ShapeVector ret_min_shape;
+  ShapeVector ret_max_shape;
+  make_shape(ret_min_shape, x_min_shape, y_min_shape);
+  make_shape(ret_max_shape, x_max_shape, y_max_shape);
+
   return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape, ret_min_shape, ret_max_shape));
 }
 

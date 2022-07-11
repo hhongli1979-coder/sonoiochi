@@ -710,21 +710,18 @@ class Reshape(PrimitiveWithInfer):
     @staticmethod
     def _update_shape_range(out, x, shape_v, neg_index, dim_prod):
         """ update min and max shape of output when input shape is dynamic"""
-        x_min_shape = x['shape']
-        x_max_shape = x['shape']
-        if 'max_shape' in x:
+        if 'max_shape' in x and 'min_shape' in x:
             x_max_shape = x['max_shape']
-        if 'min_shape' in x:
             x_min_shape = x['min_shape']
-        max_arr_prod = np.prod(x_max_shape)
-        min_arr_prod = np.prod(x_min_shape)
-        max_shape = list(shape_v)
-        min_shape = list(shape_v)
-        if neg_index != -1:
-            max_shape[neg_index] = int(max_arr_prod / dim_prod)
-            min_shape[neg_index] = int(min_arr_prod / dim_prod)
-        out['max_shape'] = tuple(max_shape)
-        out['min_shape'] = tuple(min_shape)
+            max_arr_prod = np.prod(x_max_shape)
+            min_arr_prod = np.prod(x_min_shape)
+            max_shape = list(shape_v)
+            min_shape = list(shape_v)
+            if neg_index != -1:
+                max_shape[neg_index] = int(max_arr_prod / dim_prod)
+                min_shape[neg_index] = int(min_arr_prod / dim_prod)
+            out['max_shape'] = tuple(max_shape)
+            out['min_shape'] = tuple(min_shape)
         return out
 
     def _update_shape_and_value(self, out, x, shape_v, dim_prod, neg_index):
