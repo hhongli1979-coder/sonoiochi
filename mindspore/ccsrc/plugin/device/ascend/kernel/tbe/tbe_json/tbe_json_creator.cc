@@ -312,14 +312,11 @@ void TbeJsonCreator::GenAttrsJson(const AnfNodePtr &anf_node, const OpInfoPtr &o
   AttrsJsonPreProcessing(anf_node, &attrs_ptr, attrs_json);
 
   std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
-  MS_LOG(INFO) << "GenAttrsJson:" << anf_node->DebugString();
   auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
-  MS_LOG(INFO) << "GenAttrsJson:" << primitive->DebugString();
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_info_name = op_info->op_name();
   for (const auto &attr_ptr : attrs_ptr) {
     auto op_attr_name = attr_ptr->name();
-    MS_LOG(INFO) << "GenAttrsJson:" << op_attr_name;
     auto attr_name = SuperBar::GetSBNodeAttr(op_info_name, op_attr_name);
     nlohmann::json attr_obj;
     attr_obj[kJName] = attr_name;
