@@ -1876,9 +1876,13 @@ void DfGraphConvertor::AutoMonadSetControlInput(const AnfNodePtr &node) {
 }
 
 bool DfGraphConvertor::IsNoOpTypeNode(const AnfNodePtr &node) {
+  //  if (IsPrimitiveCNode(node, prim::kPrimLoad) || IsPrimitiveCNode(node, prim::kPrimDepend) ||
+  //      IsPrimitiveCNode(node, prim::kPrimUpdateState) || IsPrimitiveCNode(node, prim::kPrimMakeTuple) ||
+  //      IsPrimitiveCNode(node, prim::kPrimReturn) || IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+  //    return true;
+  //  }
   if (IsPrimitiveCNode(node, prim::kPrimLoad) || IsPrimitiveCNode(node, prim::kPrimDepend) ||
-      IsPrimitiveCNode(node, prim::kPrimUpdateState) || IsPrimitiveCNode(node, prim::kPrimMakeTuple) ||
-      IsPrimitiveCNode(node, prim::kPrimReturn) || IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+      IsPrimitiveCNode(node, prim::kPrimUpdateState) || IsPrimitiveCNode(node, prim::kPrimReturn)) {
     return true;
   }
   return false;
