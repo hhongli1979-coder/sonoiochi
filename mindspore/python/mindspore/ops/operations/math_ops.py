@@ -2055,8 +2055,7 @@ class Square(Primitive):
         out_{i} = (x_{i})^2
 
     Inputs:
-        - **x** (Tensor) - The input tensor whose dtype is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        - **x** (Tensor) - The input tensor whose dtype is number, its rank must be in [0, 7] inclusive.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -2090,8 +2089,8 @@ class Rsqrt(Primitive):
         out_{i} =  \frac{1}{\sqrt{x_{i}}}
 
     Inputs:
-        - **x** (Tensor) - The input of Rsqrt. Each element must be a non-negative number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        - **x** (Tensor) - The input of Rsqrt. Its rank must be in [0, 7] inclusive and 
+                    Each element must be a non-negative number.
 
     Outputs:
         Tensor, has the same type and shape as `x`.
@@ -2130,8 +2129,7 @@ class Sqrt(Primitive):
 
 
     Inputs:
-        - **x** (Tensor) - The input tensor whose dtype is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        - **x** (Tensor) - The input tensor whose dtype is number, its rank must be in [0, 7] inclusive.
 
     Outputs:
         Tensor, has the same shape and data type as the `x`.
@@ -2593,9 +2591,8 @@ class Log1p(Primitive):
         out_i = {log_e}(x_i + 1)
 
     Inputs:
-        - **x** (Tensor) - The input tensor. With float16 or float32 data type.
-          The value must be greater than -1.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        - **x** (Tensor) - The input tensor, each element must be greater than -1.
+            Its rank must be in [0, 7] inclusive and data type must be float16 or float32.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -3242,8 +3239,8 @@ class Ceil(PrimitiveWithInfer):
         out_i = \lceil x_i \rceil = \lfloor x_i \rfloor + 1
 
     Inputs:
-        - **x** (Tensor) - The input tensor. It's element data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        - **x** (Tensor) - The input tensor,its rank must be in [0, 7] inclusive
+            and data type must be float16 or float32.
 
     Outputs:
         Tensor, has the same shape as `x`.
