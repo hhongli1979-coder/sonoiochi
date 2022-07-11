@@ -118,6 +118,10 @@ public class Main {
         int elementNums = input.elementsNum();
         float[] randomData = generateArray(elementNums);
         ByteBuffer inputData = floatArrayToByteBuffer(randomData);
+        int[] shape = new int[2];
+        shape[0] = 1;
+        shape[1] = 1001;
+        input.setShape(shape);
         input.setData(inputData);
 
         // init output
@@ -127,7 +131,7 @@ public class Main {
             return;
         }
         MSTensor output = outputs.get(0);
-        int outputElementNums = output.elementsNum();
+        int outputElementNums = 1001;
         float[] outputRandomData = generateArray(outputElementNums);
         ByteBuffer outputData = floatArrayToByteBuffer(outputRandomData);
         output.setData(outputData);
