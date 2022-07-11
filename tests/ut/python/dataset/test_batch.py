@@ -612,6 +612,18 @@ def test_no_input_columns_02():
     assert np.array_equal(res["col_x2"], [[1], [4], [9]]) and np.array_equal(res["col_y2"], [[-1], [-4], [-9]])
 
 
+def test_batch_mp(monkeypatch):
+    """
+    Feature: Batch Op
+    Description: Test python_multiprocessing=True for batch op on Windows platform
+    Expectation: reset python_multiprocessing to False
+    """
+    import platform
+    monkeypatch.setattr(platform, "system", lambda: "Windows")
+    data = ds.TFRecordDataset(DATA_DIR, shuffle=ds.Shuffle.FILES).batch(2, python_multiprocessing=True)
+    assert not data.python_multiprocessing
+
+
 if __name__ == '__main__':
     test_batch_01()
     test_batch_02()

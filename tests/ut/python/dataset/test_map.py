@@ -169,6 +169,19 @@ def test_map_operations1():
     assert num_iter == 5
 
 
+def test_map_mp(monkeypatch):
+    """
+    Feature: Map Op
+    Description: Test python_multiprocessing=True for map op on Windows platform
+    Expectation: reset python_multiprocessing to False
+    """
+    import platform
+    monkeypatch.setattr(platform, "system", lambda: "Windows")
+    data = ds.ImageFolderDataset(DATA_DIR, num_samples=5).map(vision.Decode(to_pil=True), input_columns=["image"],
+                                                              python_multiprocessing=True)
+    assert not data.python_multiprocessing
+
+
 if __name__ == '__main__':
     test_map_c_transform_exception()
     test_map_py_transform_exception()

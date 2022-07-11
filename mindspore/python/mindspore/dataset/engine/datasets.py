@@ -2432,7 +2432,10 @@ class BatchDataset(UnionBaseDataset):
                  input_columns=None, output_columns=None, column_order=None, pad_info=None,
                  python_multiprocessing=False, max_rowsize=16):
         super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers)
-
+        if platform.system() == "Windows" and python_multiprocessing:
+            python_multiprocessing = False
+            logger.warning(f"python_multiprocessing=True is not supported on {platform.system()} for "
+                           f"{self.__class__.__name__}. It will be reset to False.")
         if BatchDataset._is_ancestor_of_repeat(input_dataset):
             logger.warning("Repeat is located before batch, data from two epochs can be batched together.")
 
@@ -3240,6 +3243,11 @@ class MapDataset(UnionBaseDataset):
                  num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16,
                  offload=None):
         super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers, cache=cache)
+        if platform.system() == "Windows" and python_multiprocessing:
+            python_multiprocessing = False
+            logger.warning(f"python_multiprocessing=True is not supported on {platform.system()} for "
+                           f"{self.__class__.__name__}. It will be reset to False.")
+
         self.operations = to_list(operations)
         for op in self.operations:
             # user define c_vision.HWC2CHW without parentheses is error
