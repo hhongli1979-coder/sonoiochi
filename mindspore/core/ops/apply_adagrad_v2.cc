@@ -108,6 +108,11 @@ AbstractBasePtr ApplyAdagradV2Infer(const abstract::AnalysisEnginePtr &, const P
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
+void ApplyAdagradV2::Init(const float epsilon, const bool update_slots){
+  set_epsilon(epsilon);
+  set_update_slots(update_slots); 
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(ApplyAdagradV2, prim::kPrimApplyAdagradV2, ApplyAdagradV2Infer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
