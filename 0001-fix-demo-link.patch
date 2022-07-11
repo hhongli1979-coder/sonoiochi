@@ -1,0 +1,147 @@
+From f2c5716b69f9810e32080184f7e5f63fa11fa794 Mon Sep 17 00:00:00 2001
+From: yefeng <yefeng24@huawei.com>
+Date: Mon, 11 Jul 2022 16:37:56 +0800
+Subject: [PATCH] fix demo link
+
+---
+ .../quick_start_server_inference_cpp/build.sh |  2 +-
+ .../quick_start_server_inference_cpp/main.cc  |  4 +++-
+ .../build.sh                                  |  2 +-
+ .../java/com/mindspore/lite/demo/Main.java    |  2 +-
+ .../src/main/java/com/mindspore/MSTensor.java | 15 ++++++++++++++
+ .../lite/java/src/main/native/ms_tensor.cpp   | 20 +++++++++++++++++++
+ 6 files changed, 41 insertions(+), 4 deletions(-)
+
+diff --git a/mindspore/lite/examples/quick_start_server_inference_cpp/build.sh b/mindspore/lite/examples/quick_start_server_inference_cpp/build.sh
+index 1962a08722..cdcc5fa524 100644
+--- a/mindspore/lite/examples/quick_start_server_inference_cpp/build.sh
++++ b/mindspore/lite/examples/quick_start_server_inference_cpp/build.sh
+@@ -22,7 +22,7 @@ get_version
+ MODEL_DOWNLOAD_URL="https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms"
+ MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
+ MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
+-MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/x86_64/${MINDSPORE_FILE}"
++MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}.B310/MindSpore/lite/release/linux/x86_64/server/${MINDSPORE_FILE}"
+ 
+ mkdir -p build || exit
+ mkdir -p lib || exit
+diff --git a/mindspore/lite/examples/quick_start_server_inference_cpp/main.cc b/mindspore/lite/examples/quick_start_server_inference_cpp/main.cc
+index 0e36cf881f..bbf8185746 100644
+--- a/mindspore/lite/examples/quick_start_server_inference_cpp/main.cc
++++ b/mindspore/lite/examples/quick_start_server_inference_cpp/main.cc
+@@ -27,6 +27,7 @@
+ namespace {
+ constexpr int kNumPrintOfOutData = 50;
+ constexpr int kNumWorkers = 2;
++constexpr int kElementsNum = 1001;
+ constexpr int64_t MAX_MALLOC_SIZE = static_cast<size_t>(2000) * 1024 * 1024;
+ }  // namespace
+ std::string RealPath(const char *path) {
+@@ -177,12 +178,13 @@ int QuickStart(int argc, const char **argv) {
+   // Get Output
+   auto outputs = model_runner->GetOutputs();
+   for (auto &output : outputs) {
+-    size_t size = output.DataSize();
++    size_t size = kElementsNum * sizeof(float);
+     if (size == 0 || size > MAX_MALLOC_SIZE) {
+       std::cerr << "malloc size is wrong" << std::endl;
+       return -1;
+     }
+     auto out_data = malloc(size);
++    output.SetShape({1, kElementsNum});
+     output.SetData(out_data);
+   }
+ 
+diff --git a/mindspore/lite/examples/quick_start_server_inference_java/build.sh b/mindspore/lite/examples/quick_start_server_inference_java/build.sh
+index b5ece46c35..d1d6627dc6 100644
+--- a/mindspore/lite/examples/quick_start_server_inference_java/build.sh
++++ b/mindspore/lite/examples/quick_start_server_inference_java/build.sh
+@@ -22,7 +22,7 @@ get_version
+ MODEL_DOWNLOAD_URL="https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms"
+ MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
+ MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
+-MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/x86_64/${MINDSPORE_FILE}"
++MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}.B310/MindSpore/lite/release/linux/x86_64/server/${MINDSPORE_FILE}"
+ 
+ mkdir -p build
+ mkdir -p lib
+diff --git a/mindspore/lite/examples/quick_start_server_inference_java/src/main/java/com/mindspore/lite/demo/Main.java b/mindspore/lite/examples/quick_start_server_inference_java/src/main/java/com/mindspore/lite/demo/Main.java
+index b033320ae7..f95c01d3cb 100644
+--- a/mindspore/lite/examples/quick_start_server_inference_java/src/main/java/com/mindspore/lite/demo/Main.java
++++ b/mindspore/lite/examples/quick_start_server_inference_java/src/main/java/com/mindspore/lite/demo/Main.java
+@@ -127,7 +127,7 @@ public class Main {
+             return;
+         }
+         MSTensor output = outputs.get(0);
+-        int outputElementNums = output.elementsNum();
++        int outputElementNums = 1001;
+         float[] outputRandomData = generateArray(outputElementNums);
+         ByteBuffer outputData = floatArrayToByteBuffer(outputRandomData);
+         output.setData(outputData);
+diff --git a/mindspore/lite/java/src/main/java/com/mindspore/MSTensor.java b/mindspore/lite/java/src/main/java/com/mindspore/MSTensor.java
+index 8efeb301b7..6874b6c0b4 100644
+--- a/mindspore/lite/java/src/main/java/com/mindspore/MSTensor.java
++++ b/mindspore/lite/java/src/main/java/com/mindspore/MSTensor.java
+@@ -111,6 +111,19 @@ public class MSTensor {
+         return this.getLongData(this.tensorPtr);
+     }
+ 
++    /**
++     * Set the shape of MSTensor.
++     *
++     * @param shape of int[] type.
++     * @return whether set shape success.
++     */
++    public boolean setShape(int[] tensorShape) {
++        if (tensorShape == null) {
++            return false;
++        }
++        return this.setShape(this.tensorPtr, tensorShape);
++    }
++
+     /**
+      * Set the input data of MSTensor.
+      *
+@@ -194,6 +207,8 @@ public class MSTensor {
+ 
+     private native boolean setData(long tensorPtr, byte[] data, long dataLen);
+ 
++    private native boolean setShape(long tensorPtr, int[] tensorShape);
++
+     private native boolean setByteBufferData(long tensorPtr, ByteBuffer buffer);
+ 
+     private native long size(long tensorPtr);
+diff --git a/mindspore/lite/java/src/main/native/ms_tensor.cpp b/mindspore/lite/java/src/main/native/ms_tensor.cpp
+index b8e2dace5d..bf6ba38342 100644
+--- a/mindspore/lite/java/src/main/native/ms_tensor.cpp
++++ b/mindspore/lite/java/src/main/native/ms_tensor.cpp
+@@ -226,6 +226,26 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_MSTensor_size(JNIEnv *env,
+   return ms_tensor_ptr->DataSize();
+ }
+ 
++extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_MSTensor_setShape(JNIEnv *env, jobject thiz, jlong tensor_ptr,
++                                                                           jintArray tensor_shape) {
++  auto *pointer = reinterpret_cast<void *>(tensor_ptr);
++  if (pointer == nullptr) {
++    MS_LOGE("Tensor pointer from java is nullptr");
++    return static_cast<jboolean>(false);
++  }
++
++  auto *ms_tensor_ptr = static_cast<mindspore::MSTensor *>(pointer);
++  auto size = static_cast<int>(env->GetArrayLength(tensor_shape));
++  std::vector<int64_t> c_shape(size);
++  jint *shape_pointer = env->GetIntArrayElements(tensor_shape, nullptr);
++  for (int i = 0; i < size; i++) {
++    c_shape[i] = static_cast<int64_t>(shape_pointer[i]);
++  }
++  env->ReleaseIntArrayElements(tensor_shape, shape_pointer, JNI_ABORT);
++  ms_tensor_ptr->SetShape(c_shape);
++  return static_cast<jboolean>(true);
++}
++
+ extern "C" JNIEXPORT jint JNICALL Java_com_mindspore_MSTensor_elementsNum(JNIEnv *env, jobject thiz, jlong tensor_ptr) {
+   auto *pointer = reinterpret_cast<void *>(tensor_ptr);
+   if (pointer == nullptr) {
+-- 
+2.17.1
+
