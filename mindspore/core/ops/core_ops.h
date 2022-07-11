@@ -189,6 +189,7 @@ constexpr auto kAffineGrid = "AffineGrid";
 
 // NN
 constexpr auto kAdaptiveMaxPool3D = "AdaptiveMaxPool3D";
+constexpr auto kApplyAddSign = "ApplyAddSign";
 constexpr auto kFractionalMaxPool3DWithFixedKsize = "FractionalMaxPool3DWithFixedKsize";
 constexpr auto kFractionalMaxPool3DGradWithFixedKsize = "FractionalMaxPool3DGradWithFixedKsize";
 constexpr auto kFractionalMaxPool = "FractionalMaxPool";

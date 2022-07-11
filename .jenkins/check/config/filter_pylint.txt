@@ -1,4 +1,5 @@
 # Overall
+<<<<<<< HEAD
 "mindspore/"                                                                                            "invalid-name"
 "mindspore/"                                                                                            "arguments-differ"
 "mindspore/"                                                                                            "unused-argument"
@@ -159,3 +160,22 @@
 "mindspore/mindspore/lite/python/api/tensor.py"                                                          "protected-access"
 "mindspore/mindspore/lite/test"                                                                          "missing-docstring"
 "mindspore/mindspore/lite/test"                                                                          "unused-variable"
+=======
+"models/"                                                                                "invalid-name"
+"models/"                                                                                "arguments-differ"
+"models/"                                                                                "unused-argument"
+"models/"                                                                                "no-value-for-parameter"
+"models/"                                                                                "import-self"
+
+# official
+"models/official/"                                                                       "missing-docstring"
+"models/official/cv"                                                                     "c-extension-no-member"
+"models/official/nlp/bert_thor/src/bert_model.py"                                        "redefined-outer-name"
+"models/official/cv/resnet/golden_stick/pruner/scop/train.py"                            "protected-access"
+
+# research
+"models/research/"                                                                       "missing-docstring"
+
+# benchmark
+"models/benchmark/"                                                                       "missing-docstring"
+>>>>>>> 3f76c152512456ba823d289208863483286e81e2

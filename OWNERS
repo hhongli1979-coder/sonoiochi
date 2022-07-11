@@ -2,6 +2,7 @@ approvers:
 - kingxian
 - guoqi1024
 - baochong
+<<<<<<< HEAD
 - zhaizhiqiang
 - stsuteng
 - kisnwang
@@ -32,3 +33,26 @@ files:
     - gemini524
     - Hanshize
     - rudy_tan
+=======
+- c_34
+- liangchenghui
+- linqingke
+- wuxuejian
+- zlq2020
+- zhao_ting_v
+- gengdongjie
+- shibo19
+- you-ansheng
+- liangxhao
+- pandoublefeng
+- qujianwei
+- Shawny233
+- hangangqiang
+reviewers:
+- zhouyaqiang0
+- anzhengqi
+- caojian05
+- oacjiewen
+- liyanliu96
+- yuzhenhua666
+>>>>>>> 3f76c152512456ba823d289208863483286e81e2

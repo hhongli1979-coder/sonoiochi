@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # MindSpore
 "mindspore/mindspore/ccsrc/debug/anf_ir_utils.cc"                                                     "stlFindInsert"
 "mindspore/mindspore/ccsrc/backend/graph_compiler/transform.cc"                                       "containerOutOfBounds"
@@ -60,3 +61,25 @@
 "mindspore/mindspore/lite/examples/quick_start_micro/"                                                "syntaxError"
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experimental"                               "unreadVariable"
 "mindspore/mindspore/lite/python/src/pybind_module.cc"                                                "syntaxError"
+=======
+"models/official/audio/lpcnet/third_party/src/_kiss_fft_guts.h"
+"models/official/audio/lpcnet/third_party/src/arch.h"
+"models/official/audio/lpcnet/third_party/src/celt_lpc.c"
+"models/official/audio/lpcnet/third_party/src/celt_lpc.h"
+"models/official/audio/lpcnet/third_party/src/ceps_codebooks.c"
+"models/official/audio/lpcnet/third_party/src/common.c"
+"models/official/audio/lpcnet/third_party/src/common.h"
+"models/official/audio/lpcnet/third_party/src/dump_data.c"
+"models/official/audio/lpcnet/third_party/src/freq.c"
+"models/official/audio/lpcnet/third_party/src/freq.h"
+"models/official/audio/lpcnet/third_party/src/kiss_fft.c"
+"models/official/audio/lpcnet/third_party/src/kiss_fft.h"
+"models/official/audio/lpcnet/third_party/src/lpcnet.h"
+"models/official/audio/lpcnet/third_party/src/lpcnet_dec.c"
+"models/official/audio/lpcnet/third_party/src/lpcnet_demo.c"
+"models/official/audio/lpcnet/third_party/src/lpcnet_enc.c"
+"models/official/audio/lpcnet/third_party/src/lpcnet_private.h"
+"models/official/audio/lpcnet/third_party/src/opus_types.h"
+"models/official/audio/lpcnet/third_party/src/pitch.c"
+"models/official/audio/lpcnet/third_party/src/pitch.h"
+>>>>>>> 3f76c152512456ba823d289208863483286e81e2
