@@ -1022,6 +1022,19 @@ def test_explicit_deepcopy():
     for d1, d2 in zip(ds1, ds2):
         assert d1 == d2
 
+
+def test_generator_mp(monkeypatch):
+    """
+    Feature: Generator Dataset
+    Description: Test python_multiprocessing=True for generator dataset on Windows platform
+    Expectation: reset python_multiprocessing to False
+    """
+    import platform
+    monkeypatch.setattr(platform, "system", lambda: "Windows")
+    data1 = ds.GeneratorDataset(generator_1d, ["data"], python_multiprocessing=True)
+    assert not data1.python_multiprocessing
+
+
 def test_func_generator_dataset_005():
     """
     Feature: GeneratorDataset

@@ -638,6 +638,10 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
                  python_multiprocessing=True, max_rowsize=6):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id)
+        if platform.system() == "Windows" and python_multiprocessing:
+            python_multiprocessing = False
+            logger.warning(f"python_multiprocessing=True is not supported on {platform.system()} for "
+                           f"{self.__class__.__name__}. It will be reset to False.")
         if isinstance(source, builtins.zip):
             # Although zip is iteratable, it does not have the feature of repeated iteration, so pass it to the array.
             self.source = [item for item in source]
