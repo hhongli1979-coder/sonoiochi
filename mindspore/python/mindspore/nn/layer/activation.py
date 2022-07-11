@@ -52,7 +52,8 @@ __all__ = ['Softmin',
            'HShrink',
            'CELU',
            'Threshold',
-           'Mish'
+           'Mish',
+           'GLU'
            ]
 
 
@@ -1398,6 +1399,43 @@ class Mish(Cell):
         return self.mish(input_x)
 
 
+class GLU(Cell): 
+    r"""
+    The gated linear unit.
+    .. math ::
+        \text{GLU}(a, b) = a \otimes \sigma(b)
+
+    where `input` is split in half along `dim` to form `a` and `b`, :math:`\sigma`
+    is the sigmoid function and :math:`\otimes` is the element-wise product between matrices.
+    Args:
+	    axis (int): dimension on which to split the input. Default: -1.
+    Inputs:
+	    - **x** (Tensor) - input tensor.
+    Outputs:
+ 		- **y** (Tensor) - the output of Glu, has the same data type with `x`.
+	Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations import nn_ops
+        >>> inp = np.random.randn(2, 2, 4)
+        >>> inp = Tensor.from_numpy(inp).astype(mindspore.float32)
+        >>> res_glu = nn_ops.Glu(inp, axis=1)
+        >>> print(res_glu.shape)
+            (2, 1, 4)
+        >>> print(res_glu.dtype)
+            Float32
+    """
+	def __init__(self, axis=-1):               # 初始化属性名
+        super(GLU, self).__init__()               # 调用父类的初始化函数
+        self.glu = P.GLU(axis)                    # 初始化算子
+
+    def construct(self, x):                        # 网络执行入口
+        return self.glu(x)                          # 算子执行并返回结果
+
+
 _activation = {
     'softmin': Softmin,
     'softmax': Softmax,
@@ -1422,7 +1460,8 @@ _activation = {
     'softshrink': SoftShrink,
     'hshrink': HShrink,
     'threshold': Threshold,
-    'mish': Mish
+    'mish': Mish,
+    'glu': GLU
 }
 
 

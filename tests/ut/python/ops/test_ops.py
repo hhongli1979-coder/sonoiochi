@@ -105,6 +105,7 @@ from mindspore.ops.operations.sparse_ops import SparseTensorDenseMatmul
 from mindspore.ops.operations.sparse_ops import SparseMatrixNNZ
 from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.ops.operations.nn_ops import SparseApplyCenteredRMSProp
+from mindspore.ops.operations.nn_ops import GLU
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore.ops.operations.array_ops import LeftShift
@@ -2971,6 +2972,11 @@ test_case_nn_ops = [
                         Tensor(0.001, mstype.float32),
                         Tensor(1, mstype.int64)],
         'skip': ['backward']}),
+    ('GLU', {
+        'block': P.GLU(),
+        'desc_inputs': [[2, 3, 4]],
+        'desc_bprop': [[2, 3, 4]],
+        'skip': ['backward']}),                                 # 可选
 ]
 test_case_array_ops = [
     ('LeftShift', {
