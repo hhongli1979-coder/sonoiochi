@@ -39,10 +39,7 @@ checkopts()
 checkopts "$@"
 
 BASEPATH=$(cd "$(dirname $0)" || exit; pwd)
-get_version() {
-    VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
-}
-get_version
+VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
 
 MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
 MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"

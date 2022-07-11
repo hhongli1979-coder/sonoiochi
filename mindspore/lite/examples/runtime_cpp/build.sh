@@ -27,9 +27,8 @@ BASEPATH=$(
   cd "$(dirname $0)" || exit
   pwd
 )
-get_version() {
-  VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
-}
+
+VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
 
 # check and set options
 checkopts()
@@ -71,7 +70,6 @@ checkopts()
   done
 }
 
-get_version
 checkopts "$@"
 
 MODEL_DOWNLOAD_URL="https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms"

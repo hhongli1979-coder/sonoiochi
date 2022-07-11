@@ -43,6 +43,7 @@ done
 
 BASEPATH="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 ROOT_DIR=${BASEPATH%%/mindspore/lite/examples/quick_start_micro/mobilenetv2_arm64}
+VERSION_STR=$(cat ${ROOT_DIR}/version.txt)
 DEMO_DIR=${ROOT_DIR}/mindspore/lite/examples/quick_start_micro/mobilenetv2_arm64
 MODEL_DIR=${ROOT_DIR}/mindspore/lite/examples/quick_start_micro/models
 PKG_DIR=${ROOT_DIR}/mindspore/lite/examples/quick_start_micro/pkgs
@@ -54,10 +55,6 @@ MODEL=${MODEL_DIR}/${MODEL_NAME}/mobilenet_v2_1.0_224.tflite
 MODEL_FILE=${MODEL_NAME}.tar.gz
 
 echo "current dir is: ${BASEPATH}"
-
-get_version() {
-    VERSION_STR=$(cat ${ROOT_DIR}/version.txt)
-}
 
 download_inference() {
     if [[ "${LITE_PLATFORM}" == "arm64" ]]; then
@@ -100,7 +97,6 @@ CodeGeneration() {
     ${PKG_DIR}/${MINDSPORE_FILE_NAME}/tools/converter/converter/converter_lite --fmk=TFLITE --modelFile=${MODEL} --outputFile=${SOURCE_CODE_DIR} --configFile=${COFIG_FILE}
 }
 
-get_version
 MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
 MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
 PKG_PATH=${PKG_DIR}/${MINDSPORE_FILE_NAME}
