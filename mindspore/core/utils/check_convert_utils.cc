@@ -913,4 +913,23 @@ bool CheckAndConvertUtils::HasDynamicShapeInput(const AbstractBasePtrList &abs_l
   }
   return false;
 }
+
+bool CheckAndConvertUtils::MaxOrMinShapeEmpty(const AbstractBasePtr &input_arg) {
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_arg->BuildShape());
+  auto min_shape = shape_map[kMinShape];
+  auto max_shape = shape_map[kMaxShape];
+  if (min_shape.empty() || max_shape.empty()) {
+    return true;
+  }
+  return false;
+}
+
+bool CheckAndConvertUtils::MaxOrMinShapeEmpty(const std::vector<AbstractBasePtr> &input_args) {
+  for (auto &arg : input_args) {
+    if (CheckAndConvertUtils::MaxOrMinShapeEmpty(arg)) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace mindspore
