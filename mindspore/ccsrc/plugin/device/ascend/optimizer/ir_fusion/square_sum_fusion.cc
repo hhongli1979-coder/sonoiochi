@@ -63,7 +63,14 @@ CNodePtr SquareSumFusion::GenerateSquareSumV1(const FuncGraphPtr &graph, const C
   auto shapes = {common::AnfAlgo::GetOutputDetailShape(sum, 0)};
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, square_sumv1.get());
   square_sumv1->set_scope(sum->scope());
-  common::AnfAlgo::CopyNodeAttr(kAttrAxis, sum, square_sumv1);
+  auto sum_primitive = GetCNodePrimitive(sum);
+  auto axis_ptr = sum_primitive->GetAttr(kAttrAxis);
+  if (axis_ptr->isa<ValueSequence>()) {
+    common::AnfAlgo::CopyNodeAttr(kAttrAxis, sum, square_sumv1);
+  } else {
+    auto axis_list = {GetValue<int64_t>(axis_ptr)};
+    common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<std::vector<int64_t>>(axis_list), square_sumv1);
+  }
   common::AnfAlgo::CopyNodeAttr(kAttrKeepDims, sum, square_sumv1);
   auto names = MakeValue<std::vector<std::string>>({square->fullname_with_scope(), sum->fullname_with_scope()});
   common::AnfAlgo::SetNodeAttr(kAttrDatadumpOriginalNames, names, square_sumv1);
