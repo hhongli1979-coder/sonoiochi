@@ -72,7 +72,7 @@ class TransformUtil {
    * Return：
    *     [shared_ptr<GeTensorDesc>] the shared pointer of ge tensor description
    * */
-  static std::shared_ptr<GeTensorDesc> GetGeTensorDesc(const ShapeVector &shape, const MeDataType &me_type,
+  static std::shared_ptr<GeTensorDesc> GetGeTensorDesc(const ShapeVector &me_shape, const MeDataType &me_type,
                                                        const std::string &format);
 
   /*
@@ -101,7 +101,7 @@ class TransformUtil {
    * Return：
    *     [MeTensor] the data tensor in ME
    * */
-  static MeTensorPtr ConvertGeTensor(const GeTensorPtr &tensor);
+  static MeTensorPtr ConvertGeTensor(const GeTensorPtr &ge_tensor);
 
   /*
    * Parameters:
@@ -110,7 +110,7 @@ class TransformUtil {
    * Return：
    *     [MeTensor] the data tensor in ME
    * */
-  static MeTensorPtr ConvertGeTensor(const GeTensorPtr &tensor, const TypeId &me_type);
+  static MeTensorPtr ConvertGeTensor(const GeTensorPtr &ge_tensor, const TypeId &me_type);
 
   /*
    * Parameters:
@@ -119,7 +119,7 @@ class TransformUtil {
    * Return：
    *     [MeTensor] the data tensor in ME
    * */
-  static MeTensorPtr ConvertGeTensor(GeTensorPtr ge_tensor, const ShapeVector &request_dims);
+  static MeTensorPtr ConvertGeTensor(const GeTensorPtr ge_tensor, const ShapeVector &request_dims);
   /*
    * Parameters:
    *     ge_tensors: [std::vector<GeTensorPtr>] the data tensor in GE
