@@ -155,7 +155,7 @@ int64_t LinearSumAssignmentCpuKernelMod::augmenting_path(int64_t nc, T *cost, st
     for (int64_t it = 0; it < num_remaining; it++) {
       int64_t j = remaining->at(it);
 
-      T r = minVal + cost->at(i * nc + j) - u->at(i) - v->at(j);
+      T r = minVal + cost[i * nc + j] - u->at(i) - v->at(j);
       if (r < shortestPathCosts->at(j)) {
         path->at(j) = i;
         shortestPathCosts->at(j) = r;
