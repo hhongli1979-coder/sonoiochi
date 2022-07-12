@@ -171,7 +171,7 @@ class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(y_desc_), "destroy output_descriptor failed");
   }
 
-    void ResetResource() noexcept override {
+  void ResetResource() noexcept override {
     cudnn_handle_ = nullptr;
     y_desc_ = nullptr;
     algo_ = CUDNN_SOFTMAX_ACCURATE;
