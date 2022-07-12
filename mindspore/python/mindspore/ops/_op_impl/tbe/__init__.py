@@ -33,6 +33,8 @@ from .acosh_grad_ds import _acosh_grad_ds_tbe
 from .adam_apply_one_with_decay import _adam_apply_one_with_decay_tbe
 from .apply_centered_rms_prop import _apply_centered_rms_prop_tbe
 from .apply_centered_rms_prop_ds import _apply_centered_rms_prop_ds_tbe
+from .add import _add_tbe
+from .add_ds import _add_ds_tbe
 from .add_n import _add_n_tbe
 from .add_n_ds import _add_n_ds_tbe
 from .addcdiv import _addcdiv_tbe
@@ -137,8 +139,6 @@ from .sigmoid_cross_entropy_with_logits_ds import _sigmoid_cross_entropy_with_lo
 from .sigmoid_cross_entropy_with_logits_grad import _sigmoid_cross_entropy_with_logits_grad_tbe
 from .sparse_apply_adadelta import _sparse_apply_adadelta_tbe
 from .sigmoid_cross_entropy_with_logits_grad_ds import _sigmoid_cross_entropy_with_logits_grad_ds_tbe
-from .tensor_add import _tensor_add_tbe
-from .tensor_add_ds import _tensor_add_ds_tbe
 from .trans_data import _trans_data_tbe
 from .trans_data_ds import _trans_data_ds_tbe
 from .trans_data_rnn import _trans_data_rnn_tbe
@@ -455,7 +455,9 @@ from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
 from .unsorted_segment_min import _unsorted_segment_min_tbe
+from .unsorted_segment_min_ds import _unsorted_segment_min_ds_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe
+from .unsorted_segment_max_ds import _unsorted_segment_max_ds_tbe
 from .asin import _asin_tbe
 from .asin_ds import _asin_ds_tbe
 from .asin_grad import _asin_grad_tbe
@@ -586,6 +588,7 @@ from .hshrink_grad import _hshrink_grad_tbe
 from .new_im2col import _new_im2col_tbe
 from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
+from .multilabel_margin_loss import _multilabel_margin_loss_tbe
 from .round_ds import _round_ds_tbe
 from .is_close import _is_close_tbe
 from .apply_adam_with_amsgrad import _apply_adam_with_amsgrad_tbe
@@ -606,3 +609,4 @@ from .hard_swish import _hard_swish_tbe
 from .hard_swish_grad import _hard_swish_grad_tbe
 from .hard_swish_ds import _hard_swish_ds_tbe
 from .hard_swish_grad_ds import _hard_swish_grad_ds_tbe
+from .arg_min_with_value_ds import _arg_min_with_value_ds_tbe

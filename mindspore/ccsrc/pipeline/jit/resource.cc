@@ -149,6 +149,8 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeTensorType,
      {
+       {"addcdiv", std::string("addcdiv")},                                // C.addcdiv
+       {"addcmul", std::string("addcmul")},                                // C.addcmul
        {"all", std::string("all_")},                                       // C.reduce_all
        {"any", std::string("any_")},                                       // C.reduce_any
        {"__add__", std::string("add")},                                    // C.add
@@ -264,7 +266,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
        {"erf", std::string("erf")},                                        // P.Erf()
        {"erfc", std::string("erfc")},                                      // P.Erfc()
-       {"standard_laplace", std::string("standard_laplace")},              // P.StandardLaplace()
        {"arg_min_with_value", std::string("arg_min_with_value")},          // P.ArgMinWithValue
      }},
     {kObjectTypeRowTensorType,

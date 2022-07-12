@@ -250,6 +250,18 @@ void SetValueMutable(const abstract::AbstractBasePtr &abs) {
 
   abs->set_value_mutable(true);
 }
+
+std::string ToOrdinal(const size_t &i) {
+  auto suffix = "th";
+  if (i == kIndex1) {
+    suffix = "st";
+  } else if (i == kIndex2) {
+    suffix = "nd";
+  } else if (i == kIndex3) {
+    suffix = "rd";
+  }
+  return std::to_string(i) + suffix;
+}
 }  // namespace
 
 void CheckArgsValid(const py::object &source_obj, const py::tuple &args) {
@@ -276,7 +288,7 @@ void CheckArgsValid(const py::object &source_obj, const py::tuple &args) {
         << " support bool, int, float, None, Tensor, Parameter, "
            "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
            "and tuple or list containing only these types, and dict whose values are these types, but the "
-        << i << "th arg type is " << args[i].get_type() << ", value is '" << py::str(args[i]) << "'.\n"
+        << ToOrdinal(i + 1) << " arg type is " << args[i].get_type() << ", value is '" << py::str(args[i]) << "'.\n"
         << "For more details, please search 'outermost network' at https://www.mindspore.cn.";
     }
   }
@@ -511,7 +523,7 @@ py::list GraphExecutorPy::GetParallelParameterNameList(const std::string &phase)
   return mindspore::parallel::GetParallelParameterNameListFromGraph(graph);
 }
 
-void GraphExecutorPy::SetCNodeStrategy(const std::string &name, const parallel::Strategys &strategy) {
+void GraphExecutorPy::SetCNodeStrategy(const std::string &name, const parallel::Strategies &strategy) {
   MS_LOG(DEBUG) << "SetCNodeStrategy!";
   stra_dict_[phase_][py::str(name)] = strategy;
 }
@@ -1504,11 +1516,6 @@ void InitHccl() {
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
     (void)InitPipeline();
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    device_context->Initialize();
     return;
   }
 #endif
@@ -1626,9 +1633,16 @@ void InitPipeline() {
   // set python env flag
   RecordInitStatus();
   mindspore::python_adapter::set_python_env_flag(true);
-  // open tsd before ge initialize
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+#ifdef ENABLE_D
+  auto backend = ms_context->backend_policy();
+  if (backend == "ge") {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    device_context->Initialize();
+  }
+#endif
   if (!context::OpenTsd(ms_context)) {
     MS_LOG(EXCEPTION) << "Open tsd failed";
   }

@@ -17,6 +17,7 @@ import numbers
 
 import numpy as np
 from mindspore.communication.management import get_rank, get_group_size
+from mindspore.common._utils import is_shape_unknown
 from mindspore import context
 
 from mindspore import log as logger
@@ -548,6 +549,72 @@ class Tensor(Tensor_):
         """
         self._init_check()
         Tensor_._flush_from_cache(self)
+
+    def addcdiv(self, x1, x2, value):
+        r"""
+        Performs the element-wise division of tensor x1 by tensor x2,
+        multiply the result by the scalar value and add it to input_data.
+
+        .. math::
+            y[i] = input\_data[i] + value[i] * (x1[i] / x2[i])
+
+        Args:
+            x1 (Tensor) - The numerator tensor.
+            x2 (Tensor) - The denominator tensor.
+            value (Tensor) - The multiplier for tensor x1/x2.
+
+        Returns:
+            Tensor, has the same shape and dtype as x1/x2.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1, 1, 1, 1]), mindspore.float32)
+            >>> x1 = Tensor(np.array([1, 2, 3, 4]), mindspore.float32)
+            >>> x2 = Tensor(np.array([4, 3, 2, 1]), mindspore.float32)
+            >>> value = Tensor([1], mindspore.float32)
+            >>> y = x.addcdiv(x1, x2, value)
+            >>> print(y)
+            [1.25      1.6666667 2.5       5.       ]
+        """
+
+        self._init_check()
+        return tensor_operator_registry.get('addcdiv')()(self, x1, x2, value)
+
+    def addcmul(self, x1, x2, value):
+        r"""
+        Performs the element-wise product of tensor x1 and tensor x2,
+        multiply the result by the scalar value and add it to input_data.
+
+        .. math::
+            y[i] = input\_data[i] + value[i] * (x1[i] * x2[i])
+
+        Args:
+            x1 (Tensor) - The tensor to be multiplied.
+            x2 (Tensor) - The tensor to be multiplied.
+            value (Tensor) - The multiplier for tensor x1*x2.
+
+        Returns:
+            Tensor, has the same shape and dtype as x1*x2.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1, 1, 1]), mindspore.float32)
+            >>> x1 = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+            >>> x2 = Tensor(np.array([[1, 2, 3]]), mindspore.float32)
+            >>> value = Tensor([1], mindspore.float32)
+            >>> y = x.addcmul(x1, x2, value)
+            >>> print(y)
+            [[ 2.  3.  4.]
+            [ 3.  5.  7.]
+            [ 4.  7. 10.]]
+        """
+
+        self._init_check()
+        return tensor_operator_registry.get('addcmul')()(self, x1, x2, value)
 
     def all(self, axis=(), keep_dims=False):
         """
@@ -1103,7 +1170,7 @@ class Tensor(Tensor_):
         divided by the p-norm of the substensor and then multiplied by `maxnorm`.
 
         Args:
-            p (float): P-norm.
+            p (float): Power of norm calculation.
             dim (int): The dimension that expected to get the slice-tensor.
             maxnorm (float): Max norm.
 
@@ -1119,7 +1186,7 @@ class Tensor(Tensor_):
         Supported Platforms:
             ``Ascend`` ``CPU``
 
-        Example:
+        Examples:
             >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
             >>> y = x.renorm(p=1, dim=0, maxnorm=5.)
             >>> print(y)
@@ -1183,14 +1250,14 @@ class Tensor(Tensor_):
         ), tolerance)
 
     def matrix_determinant(self):
-        """
+        r"""
         Computes the determinant of one or more square matrices.
 
         `x` refer to self tensor.
 
         Returns:
 
-            Tensor, The shape is `x_shape[:-2]`, the dtype is same as 'x'.
+            Tensor, The shape is :math:`x\_shape[:-2]`, the dtype is same as 'x'.
 
         Raises:
             TypeError: If self tensor is not a Tensor.
@@ -1211,15 +1278,16 @@ class Tensor(Tensor_):
         return tensor_operator_registry.get('matrix_determinant')(self)
 
     def log_matrix_determinant(self):
-        """
+        r"""
         Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
         `x` refer to self tensor.
 
         Returns:
-            Tensor, The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
+            Tensor, The signs of the log determinants. The shape is :math:`x\_shape[:-2]`, the dtype is same as `x`.
 
-            Tensor, The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
+            Tensor, The absolute values of the log determinants. The shape is :math:`x\_shape[:-2]`,
+            the dtype is same as `x`.
 
         Raises:
             TypeError: If self tensor is not a Tensor.
@@ -1232,10 +1300,12 @@ class Tensor(Tensor_):
 
         Examples:
             >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
-            >>> output = input_x.log_matrix_determinant()
+            >>> output, abs  = input_x.log_matrix_determinant()
+            >>> sign, output = op(input_x)
+            >>> print(sign)
             >>> print(output)
-            (Tensor(shape=[2], dtype=Float32, value= [-1.00000000e+00,  1.00000000e+00]), Tensor(shape=[2],
-            dtype=Float32, value= [ 2.80336046e+00,  3.04452229e+00]))
+            [-1.   1.]
+            [2.80336046e+00    3.04452229e+00]
         """
         self._init_check()
         return tensor_operator_registry.get('log_matrix_determinant')(self)
@@ -1275,7 +1345,7 @@ class Tensor(Tensor_):
             >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.1, 5.1]), mindspore.float16)
             >>> output = ops.isclose(input, other)
             >>> print(output)
-                [true false false false true]
+                [True False False False True]
         """
         self._init_check()
         return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
@@ -1421,6 +1491,10 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, has the same data type as input tensor.
+
+        Raises:
+            TypeError: If `axis` is not one of the following: int, tuple or list.
+            TypeError: If `keep_dims` is not a bool.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1786,10 +1860,10 @@ class Tensor(Tensor_):
         perm = tuple(range(0, self.ndim))
         if axis2 + 1 < self.ndim:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
         else:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
         return tensor_operator_registry.get('transpose')()(self, new_perm)
 
@@ -2009,25 +2083,22 @@ class Tensor(Tensor_):
 
         .. warning::
             - If there are multiple minimum values, the index of the first minimum value is used.
-            - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+            - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of this tensor.
 
         Args:
             axis (int): The dimension to reduce. Default: 0.
             keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
                             the output will reduce dimension if false. Default: False.
 
-        Inputs:
-            - **input_x** (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
-            :math:`(x_1, x_2, ..., x_N)` .
-
         Outputs:
             tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
             tensor.
 
-            - index (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
-            output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-            :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-            - output_x (Tensor) - The minimum value of input tensor, with the same shape as index.
+            - **index** (Tensor) - The index for the minimum value of the input tensor.
+              If `keep_dims` is true, the shape of
+              output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
+              :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+            - **value** (Tensor) - The minimum value of input tensor, with the same shape as index.
 
         Raises:
             TypeError: If `keep_dims` is not a bool.
@@ -2037,13 +2108,13 @@ class Tensor(Tensor_):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
-            >>> input_x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-            >>> output = ops.arg_min_with_value(input_x)
+            >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+            >>> output = x.arg_min_with_value()
             >>> print(output)
-            (Tensor(shape=[], dtype=Int32, value= 0), Tensor(shape=[], dtype=Float32, value= 0))
-            >>> output = ops.arg_min_with_value(input_x, keep_dims=True)
+            0 0.0
+            >>> output = x.arg_min_with_value(keep_dims=True)
             >>> print(output)
-            (Tensor(shape=[1], dtype=Int32, value= [0]), Tensor(shape=[1], dtype=Float32, value= [ 0.00000000e+00]))
+            [0] [0.0]
         """
         self._init_check()
         return tensor_operator_registry.get('arg_min_with_value')(self, axis, keep_dims)
@@ -2696,6 +2767,8 @@ class Tensor(Tensor_):
             [0. 1. 0. 0.]
         """
         self._init_check()
+        if isinstance(value, (float, int)):
+            value = tensor_operator_registry.get("scalar_to_tensor")(value, self.dtype)
         if not isinstance(mask, Tensor):
             raise TypeError("For 'Tensor.masked_fill', the type of the argument 'mask' must be Tensor, but "
                             "got {}.".format(type(mask)))
@@ -2913,6 +2986,10 @@ class Tensor(Tensor_):
 
         Returns:
             Initialized Tensor.
+
+        Raises:
+            TypeError: `indices` is neither int32 nor int64.
+            ValueError: The length of the shape of the tensor is less than the last dimension of `indices`.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -3367,12 +3444,11 @@ class Tensor(Tensor_):
         the variable `input_params` refers to input tensor.
 
         Note:
-            1.The value of `input_indices` must be in the range of `[0, input_param.shape[axis])`, the result
-              is undefined out of range.
-
-            2.The data type of `input_params` cannot be
-              `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
-              platform currently.
+            1. The value of `input_indices` must be in the range of `[0, input_param.shape[axis])`, the result
+               is undefined out of range.
+            2. The data type of `input_params` cannot be
+               `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
+               platform currently.
 
         Args:
             input_indices (Tensor): Index tensor to be sliced, the shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
@@ -3987,10 +4063,11 @@ class Tensor(Tensor_):
             Only 2-D tensor is supported for now.
 
         Returns:
-            COOTensor, a 2-D coo_tensor, containing:
-            indices: the positions of all non-zero values of the input.
-            values: the non-zero values of the dense tensor.
-            shape: the shape of the coo_tensor.
+            COOTensor, a sparse representation of the original dense tensor, containing:
+
+            - indices (Tensor): 2-D integer tensor, indicates the positions of `values` of the dense tensor.
+            - values (Tensor): 1-D tensor, indicates the non-zero values of the dense tensor.
+            - shape (tuple(int)): the shape of the COOTensor, is the same as the original dense tensor.
 
         Raises:
             ValueError: If input tensor is not 2-D.
@@ -4020,11 +4097,12 @@ class Tensor(Tensor_):
             Only 2-D tensor is supported for now.
 
         Returns:
-            CSRTensor, a 2-D csr_tensor, containing:
-            indptr: indicates the start and end point for `values` in each row.
-            indices: the column positions of all non-zero values of the input.
-            values: the non-zero values of the dense tensor.
-            shape: the shape of the csr_tensor.
+            CSRTensor, a sparse representation of the original dense tensor, containing:
+
+            - indptr (Tensor): 1-D integer tensor, indicates the start and end point for `values` in each row.
+            - indices (Tensor): 1-D integer tensor, indicates the column positions of all non-zero values of the input.
+            - values (Tensor): 1-D tensor, indicates the non-zero values of the dense tensor.
+            - shape (tuple(int)): the shape of the CSRTensor, is the same as the original dense tensor.
 
         Raises:
             ValueError: If input tensor is not 2-D.
@@ -4349,44 +4427,9 @@ class Tensor(Tensor_):
         """
         return tensor_operator_registry.get('split')(axis, output_num)(self)
 
-    def standard_laplace(self, seed=0, seed2=0):
-        r"""
-        Construct a tensor with random numbers according to the Laplace random number distribution (mean=0, lambda=1).
-        It is defined as:
-
-        .. math::
-            \text{f}(x) = \frac{1}{2}\exp(-|x|),
-
-        Args:
-            seed (int): Random seed. Default: 0.
-            seed2 (int): Random seed2. Default: 0.
-
-        Returns:
-            Tensor, has the same dtype and shape as self tensor.
-
-        Raises:
-            TypeError: If neither seed nor seed2 is an int.
-            TypeError: If shape is not a tuple.
-            ValueError: If shape is not a constant value.
-
-        Supported Platforms:
-            ``Ascend`` ``CPU``
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> x = Tensor([1, 2, 3, 4])
-            >>> output = x.standard_laplace()
-            >>> print(output.shape)
-            (1, 2, 3, 4)
-        """
-        self._init_check()
-        validator.check_is_int(seed, 'seed')
-        validator.check_is_int(seed2, 'seed2')
-        return tensor_operator_registry.get('standard_laplace')(seed=seed, seed2=seed2)(self.shape)
-
     def xlogy(self, y):
         r"""
-        Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
+        Computes the self tensor multiplied by the logarithm of input tensor element-wise.
         Returns zero when self tensor is zero. The data type of the self tensor should be
         `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
         `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
@@ -4728,7 +4771,7 @@ class COOTensor(COOTensor_):
         Return the coalesced sparse tensor of the input
 
         Returns:
-            Tensor.
+            COOTensor.
 
         Supported Platforms:
             ``GPU``
@@ -4741,6 +4784,9 @@ class COOTensor(COOTensor_):
     def to_csr(self):
         """
         Converts COOTensor to CSRTensor.
+
+        Note:
+            Currently only supports CPU backend with LLVM 12.0.1 installed.
 
         Returns:
             CSRTensor.
@@ -5198,7 +5244,7 @@ def _check_tensor_dynamic_shape(dtype=None, shape=None, init=None):
             shape = tuple(shape_replaced_list)
         if isinstance(shape, list):
             shape = shape_replaced_list
-    if -1 in shape and (dtype is None or init is not None):
+    if is_shape_unknown(shape) and (dtype is None or init is not None):
         raise ValueError("If setting dynamic shape, dtype must not be None, init must be None")
     return shape
 

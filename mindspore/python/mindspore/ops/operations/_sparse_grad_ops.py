@@ -10,23 +10,22 @@
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
+
 # limitations under the License.
 # ============================================================================
-import os
-import pytest
+
+"""Grad operators for sparse operators."""
+
+from ..primitive import Primitive, prim_attr_register
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
-def test_string_length():
+class SparseAddGrad(Primitive):
     """
-    Feature: string input in ge backend
-    Description: test StringLength ops
-    Expectation: success
+    Computes gradients for sparse add operation.
+    Supported Platforms:
+        ``GPU``
     """
-    sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret = os.system(f"sh {sh_path}/run_string_length.sh")
-    os.system(f"grep -E 'ERROR|error' {sh_path}/string_length/test_string*log -C 3")
-    assert ret == 0
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['dout', 'x1_indices', 'x2_indices', 'out_indices'], outputs=['dx1', 'dx2'])
