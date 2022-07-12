@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-from turtle import update
+# from turtle import update
 import numpy as np
 import pytest
 
@@ -42,7 +42,7 @@ class Net(nn.Cell):
 
 def main_test(var_np, accum_np, lr_np, grident_np, epsilon_np, update_slots):
     lr = Tensor(lr_np)
-    epsilon = Tensor(epsilon_np)
+    # epsilon = Tensor(epsilon_np)
     grad = Tensor(grident_np)
 
     # expect
@@ -105,6 +105,5 @@ def test_apply_adagradv2_ddd():
     grident_np = np.array([[0.3, 0.7], [0.1, 0.8]]).astype(np.float64)
 
     var, accum = main_test(var_np, accum_np, lr_np, grident_np, epsilon_np, update_slots)
-    
     assert np.all(abs(accum[0] - accum[1]) < eps_f64)
     assert np.all(abs(var[0] - var[1]) < eps_f64)
