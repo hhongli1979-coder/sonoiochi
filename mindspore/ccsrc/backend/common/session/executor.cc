@@ -27,6 +27,16 @@ using mindspore::tensor::TensorPy;
 namespace mindspore {
 namespace session {
 namespace {
+double GetCurrentTime() {
+#ifdef _MSC_VER
+  return time(NULL) * 1.0e6;
+#else
+  struct timeval tv;
+  (void)gettimeofday(&tv, nullptr);
+  return tv.tv_sec * 1.0e6 + tv.tv_usec;
+#endif
+}
+
 void GetNeedNotifyTensors(const VectorRef *outputs, std::set<TensorPtr> *result) {
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(result);
@@ -120,6 +130,7 @@ void BuildGraphTask::Run() {
 void RunGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
   MS_LOG(INFO) << "Start run graph " << graph_id_;
+  const auto start_time = GetCurrentTime();
   auto graph = session_->GetGraph(graph_id_);
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Invalid graph id " << graph_id_;
@@ -139,7 +150,8 @@ void RunGraphTask::Run() {
     ExecutorManager::Instance().OnEvent(ExecutorEvent::kException);
     MsException::Instance().SetException();
   }
-  MS_LOG(INFO) << "End run graph " << graph_id_;
+  const auto cost = GetCurrentTime() - start_time;
+  MS_LOG(ERROR) << "End run graph " << graph_id_ << ", time cost: " << cost;
   graph->OnRunGraphFinished();
   input_tensors_.clear();
   std::set<TensorPtr> need_notify_tensors(input_need_lock_tensors_.begin(), input_need_lock_tensors_.end());

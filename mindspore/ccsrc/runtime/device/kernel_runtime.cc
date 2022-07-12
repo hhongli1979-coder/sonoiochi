@@ -51,6 +51,10 @@ namespace mindspore {
 namespace device {
 constexpr size_t kAtomicCleanInputSize = 2;
 namespace {
+float pre_swap_cost_time = 0;
+float post_swap_cost_time = 0;
+float kernel_cost_time = 0;
+
 std::vector<AnfNodePtr> GetGraphInputs(const session::KernelGraph &graph) {
   auto graph_inputs = graph.inputs();
   std::vector<AnfNodePtr> result(graph_inputs.begin(), graph_inputs.end());
@@ -1144,6 +1148,13 @@ bool KernelRuntime::MemSchedulerPreCompute(const AnfNodePtr &kernel, const std::
     MS_LOG(ERROR) << "SyncStream failed";
     return false;
   }
+  auto start = CreateDeviceTimeEvent();
+  auto end = CreateDeviceTimeEvent();
+  MS_EXCEPTION_IF_NULL(start);
+  MS_EXCEPTION_IF_NULL(end);
+  start->set_record_stream(stream);
+  end->set_record_stream(stream);
+  start->RecordEvent();
   bool ret = mem_scheduler->PreCompute(stream);
   if (!ret) {
     return ret;
@@ -1158,6 +1169,12 @@ bool KernelRuntime::MemSchedulerPreCompute(const AnfNodePtr &kernel, const std::
       mem_scheduler->SetOffload(device_address);
     }
   }
+  end->RecordEvent();
+  start->SyncEvent();
+  end->SyncEvent();
+  float cost = 0;
+  start->ElapsedTime(&cost, end.get());
+  pre_swap_cost_time += cost;
   return true;
 }
 
@@ -1170,10 +1187,23 @@ bool KernelRuntime::MemSchedulerPostCompute(const session::KernelGraph &graph, c
   if (!mock) {
     SyncNodeOutputTensors(mem_scheduler, graph, kernel);
   }
+  auto start = CreateDeviceTimeEvent();
+  auto end = CreateDeviceTimeEvent();
+  MS_EXCEPTION_IF_NULL(start);
+  MS_EXCEPTION_IF_NULL(end);
+  start->set_record_stream(stream);
+  end->set_record_stream(stream);
+  start->RecordEvent();
   bool ret = mem_scheduler->PostCompute(stream);
   if (!ret) {
     return ret;
   }
+  end->RecordEvent();
+  start->SyncEvent();
+  end->SyncEvent();
+  float cost = 0;
+  start->ElapsedTime(&cost, end.get());
+  post_swap_cost_time += cost;
   if (!mock && common::AnfAlgo::IsCommunicationOp(kernel) && !SyncStream()) {
     MS_LOG(ERROR) << "SyncStream failed";
     return false;
@@ -1685,7 +1715,20 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
     if (pynative_mode_profiling_flag_) {
       ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_launch_info, stream);
     } else {
+      auto start = CreateDeviceTimeEvent();
+      auto end = CreateDeviceTimeEvent();
+      MS_EXCEPTION_IF_NULL(start);
+      MS_EXCEPTION_IF_NULL(end);
+      start->set_record_stream(stream);
+      end->set_record_stream(stream);
+      start->RecordEvent();
       ret = kernel_mod->Launch(kernel_launch_info, stream);
+      end->RecordEvent();
+      start->SyncEvent();
+      end->SyncEvent();
+      float cost = 0;
+      start->ElapsedTime(&cost, end.get());
+      kernel_cost_time += cost;
     }
     if (!ret) {
       return ret;
@@ -1798,6 +1841,12 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
   if (UseMemScheduler() && !mock) {
     SyncParameter(graph, mem_scheduler);
   }
+  MS_LOG(ERROR) << "Pre swap cost: " << pre_swap_cost_time / kBasicTimeTransferUnit
+                << ", Post swap cost: " << post_swap_cost_time / kBasicTimeTransferUnit
+                << ", Kernel cost: " << kernel_cost_time / kBasicTimeTransferUnit;
+  pre_swap_cost_time = 0;
+  post_swap_cost_time = 0;
+  kernel_cost_time = 0;
   return true;
 }
 
