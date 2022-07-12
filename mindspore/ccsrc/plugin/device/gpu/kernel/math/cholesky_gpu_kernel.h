@@ -48,14 +48,32 @@ class CholeskyGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
+    if (common::AnfAlgo::HasNodeAttr("upper", kernel_node)) {
+      flag_ = false;
+      upper_ = static_cast<bool>(GetAttr<bool>(kernel_node, "upper"))
+    }
+    // If clean attribute exits, we will remain rand triangular data by clean flag, otherwise clean it to zero.
+    if (common::AnfAlgo::HasNodeAttr(CLEAN, kernel_node)) {
+      clean_ = static_cast<bool>(GetAttr<bool>(kernel_node, kClean));
+    }
+    if (common::AnfAlgo::HasNodeAttr(LOWER, kernel_node)) {
+      lower_ = static_cast<bool>(GetAttr<bool>(kernel_node, kLower));
+    }
     // if clean attribute exits, we will remain rand triangular data by clean flag, otherwise clean it to zero.
-    upper_ = static_cast<bool>(GetAttr<bool>(kernel_node, "upper"));
     // Cholesky input is sys_positive_matrix and saved by col_major in gpu backend.
     // so we reverse lower to upper, to fake transpose col_major input to row_major.
-    if (upper_) {
+    if (!flag_) {
+      if (upper_) {
       uplo_ = CUBLAS_FILL_MODE_LOWER;
-    } else {
+      } else {
       uplo_ = CUBLAS_FILL_MODE_UPPER;
+      }
+    } else {
+      if (lower_) {
+        uplo_ = CUBLAS_FILL_MODE_UPPER;
+      } else {
+        uplo_ = CUBLAS_FILL_MODE_LOWER;
+      }
     }
     // Get CuSolver Dense matrix handler
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
