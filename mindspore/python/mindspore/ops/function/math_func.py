@@ -1707,7 +1707,7 @@ def erfc(x):
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Returns:
-        Tensor, has the same shap dtype as the `x`.
+        Tensor, has the same shape and dtype as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
