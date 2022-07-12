@@ -378,6 +378,7 @@ constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
 constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
@@ -893,6 +894,7 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kResizeBicubicOpName,
                                               kSegmentMeanOpName,
                                               kSegmentProdOpName,
+                                              kDenseToSparseSetOperation,
                                               kNonZeroOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
