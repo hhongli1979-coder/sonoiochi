@@ -3868,3 +3868,15 @@ class MapTensorGetGrad(Primitive):
         """Initialize MapTensorGetGrad"""
         self.init_prim_io_names(inputs=['map_tensor', 'key_tensor', 'default_value', 'grad'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
+
+
+class GluGrad(Primitive):
+    """
+    Computes grad for Glu operation.
+    """
+
+    @prim_attr_register
+    def __init__(self, axis):
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=["grads", "x"], outputs=["y"])
+        validator.check_value_type("axis", axis, [int], self.name)

@@ -63,6 +63,31 @@ from mindspore.ops.operations.nn_ops import MaxPool3DWithArgmax
 from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
 from mindspore.ops.operations.nn_ops import AdaptiveAvgPool3D
+from ..operations import _grad_ops as G
+from ..operations.nn_ops import MaxUnpool2D
+from ..operations.nn_ops import MaxUnpool3D
+from ..operations.nn_ops import Dilation2D
+from ..operations.nn_ops import FractionalMaxPool
+from ..operations.nn_ops import SparseSoftmaxCrossEntropyWithLogitsV2
+from ..operations._grad_ops import FractionalMaxPoolGrad
+from ..operations.nn_ops import FractionalMaxPool3DWithFixedKsize
+from ..operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
+from ..operations.nn_ops import FractionalAvgPool
+from ..operations._grad_ops import FractionalAvgPoolGrad
+from ..operations.nn_ops import MultiMarginLoss
+from ..operations.nn_ops import MultilabelMarginLoss
+from ..operations.nn_ops import NthElement
+from ..operations.nn_ops import UpsampleTrilinear3D
+from ..operations._grad_ops import UpsampleTrilinear3DGrad
+from ..operations.nn_ops import Pdist
+from ..operations._grad_ops import PdistGrad
+from ..operations.nn_ops import PSROIPooling
+from ..operations._grad_ops import PSROIPoolingGrad
+from ..operations.nn_ops import PadV3
+from ..operations._grad_ops import PadV3Grad
+from ..operations.nn_ops import AvgPoolV1
+from ..operations._grad_ops import AvgPoolGradV1
+from ..operations._grad_ops import GluGrad
 
 
 @bprop_getters.register(P.CTCLossV2)
@@ -518,5 +543,16 @@ def get_bprop_fractional_max_pool_with_fixed_ksize(self):
     def bprop(x, random_samples, out, dout):
         dx = input_grad(x, dout[0], out[1])
         return (dx, zeros_like(random_samples))
+    return bprop
+
+
+@bprop_getters.register(GluGrad)
+def get_bprop_glu(self):
+    """Grad definition for `Glu` operation."""
+    input_grad = G.GluGrad(self.axis)
+
+    def bprop(dout, x, axis):
+        dx = input_grad(dout, input_x)
+        return (dx,)
 
     return bprop
