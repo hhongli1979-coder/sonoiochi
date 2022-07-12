@@ -1662,7 +1662,18 @@ class Cell(Cell_):
         self._get_construct_inputs_number_and_name()
 
     def set_jit_config(self, jit_config):
-        """Set jit config for cell."""
+        """
+        Set jit config for cell.
+
+        Args:
+            jit_config (JitConfig): Jit config for compile. The following two items are currently supported.
+                - jit_level (str): Option for argument `level` for Optimization of lift graph.
+                    Supports [`O0`, `O1`, `O2`]. Default: `O1`.
+                    - `O0`: Basic optimization.
+                    - `O1`: Manual optimization.
+                    - `O2`: Manual optimization and graph computation fusion.
+                - task_sink (bool): Determines whether to pass the data through dataset channel. Default: True.
+        """
         if self._jit_config_dict:
             logger.warning("For Cell, jit config can only be set once, ignore this setting.")
         else:
