@@ -33,6 +33,39 @@ constexpr auto kTupleFirstItemIndex = 0;
 constexpr auto kTupleSecondItemIndex = 1;
 constexpr auto kDependRealInputSize = 2;
 
+void TestCompleteDeviceInfo(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr || !AnfUtils::IsRealKernel(cnode)) {
+    return;
+  }
+
+  std::vector<std::string> input_formats;
+  std::vector<TypeId> input_types;
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t input_index = 0; input_index < input_num; ++input_index) {
+    input_formats.emplace_back(kOpFormat_DEFAULT);
+    input_types.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, input_index));
+  }
+
+  std::vector<std::string> output_formats;
+  std::vector<TypeId> output_types;
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
+  for (size_t output_index = 0; output_index < output_num; ++output_index) {
+    output_formats.emplace_back(kOpFormat_DEFAULT);
+    output_types.push_back(common::AnfAlgo::GetOutputInferDataType(cnode, output_index));
+  }
+
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder kernel_info_builder;
+  kernel_info_builder.SetInputsFormat(input_formats);
+  kernel_info_builder.SetInputsDeviceType(input_types);
+  kernel_info_builder.SetOutputsFormat(output_formats);
+  kernel_info_builder.SetOutputsDeviceType(output_types);
+  auto kernel_info_res = kernel_info_builder.Build();
+  MS_EXCEPTION_IF_NULL(kernel_info_res);
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_info_res, node.get());
+}
+
 ParameterPtr TestCreateParameter(const KernelGraphPtr &g, const std::string &name,
                                  const abstract::AbstractBasePtr &abstract) {
   MS_EXCEPTION_IF_NULL(g);
@@ -65,6 +98,7 @@ CNodePtr TestCreateCNode(const KernelGraphPtr &g, const std::string &prim_name, 
   cnode_kernel_info->set_kernel_mod(
     std::make_shared<kernel::TbeKernelMod>(std::make_shared<kernel::KernelPack>(), anf_node));
   cnode->set_kernel_info(cnode_kernel_info);
+  TestCompleteDeviceInfo(cnode);
   return cnode;
 }
 
@@ -552,6 +586,7 @@ TEST_F(TestDynamicShapePass, test_dynamic_shape_pass_with_monad) {
   auto before_v = TestCreateParameter(before_fg, "v", TestCreateTensor(kFloat32, std::vector<int64_t>{1, 10}));
   auto before_x1 = TestCreateParameter(before_fg, "x1", TestCreateTensor(kFloat32, std::vector<int64_t>{1, 10}));
   auto before_u = NewValueNode(kUMonad);
+  before_u->set_abstract(kUMonad->ToAbstract());
   auto before_assign = TestCreateCNode(before_fg, "Assign", AnfNodePtrList{before_v, before_x1, before_u},
                                        TestCreateTensor(kFloat32, std::vector<int64_t>{1, -1}));
   auto before_update_state_1 =
@@ -575,6 +610,7 @@ TEST_F(TestDynamicShapePass, test_dynamic_shape_pass_with_monad) {
   auto after_v = TestCreateParameter(after_fg, "v", TestCreateTensor(kFloat32, std::vector<int64_t>{1, 10}));
   auto after_x1 = TestCreateParameter(after_fg, "x1", TestCreateTensor(kFloat32, std::vector<int64_t>{1, 10}));
   auto after_u = NewValueNode(kUMonad);
+  after_u->set_abstract(kUMonad->ToAbstract());
   auto after_assign = TestCreateCNode(after_fg, "Assign", AnfNodePtrList{after_v, after_x1, after_u},
                                       TestCreateTensor(kFloat32, std::vector<int64_t>{1, -1}));
   auto after_update_state_1 =

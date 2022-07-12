@@ -31,6 +31,7 @@
 #include "backend/common/optimizer/pass_manager.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "backend/common/optimizer/dynamic_shape/correct_abs_data_type.h"
 #include "plugin/device/cpu/optimizer/insert_cast_cpu.h"
 #include "plugin/device/cpu/optimizer/insert_format_transform_op.h"
 #include "backend/common/pass/communication_op_fusion.h"
@@ -52,6 +53,17 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+namespace {
+void CorrectGraphDataType(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<opt::dynamic_shape::CorrectAbstractDataType>());
+  optimizer->AddPassManager(pm);
+  (void)optimizer->Optimize(graph);
+  graph->SetExecOrderByDefault();
+}
+}  // namespace
 using mindspore::kernel::KernelBuildInfo;
 
 void CPUDeviceContext::Initialize() {
@@ -119,6 +131,7 @@ void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   if (kernel_graph->is_from_single_op()) {
     SetOperatorInfo(kernel_graph);
     OptimizeGraphImpl(kernel_graph);
+    CorrectGraphDataType(kernel_graph);
     UpdateKernelRefInfo(kernel_graph);
   } else {
     // Update Graph Dynamic Shape Attr.
