@@ -2339,21 +2339,19 @@ class Tile(PrimitiveWithInfer):
                 return {
                     'shape': out_shape,
                     'dtype': x['dtype'],
-                    'value': None,
-                    'max_shape': [1] * rank,
-                    'min_shape': [1] * rank
+                    'value': None
                 }
             out_shape, value = self._get_shape_and_range(x, multiples)
             max_shape = out_shape.get('max_shape', None)
             min_shape = out_shape.get('min_shape', None)
             shape = out_shape.get('shape', None)
-            return {
-                'shape': shape,
-                'dtype': x['dtype'],
-                'value': value,
-                'max_shape': max_shape,
-                'min_shape': min_shape
-            }
+            out = {'shape': shape,
+                   'dtype': x['dtype'],
+                   'value': value}
+            if is_shape_known(max_shape) or is_shape_known(min_shape):
+                out['max_shape'] = max_shape
+                out['min_shape'] = min_shape
+            return out
 
         validator.check_value_type(
             "multiples", multiples_v, [tuple], self.name)
@@ -2464,6 +2462,8 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         out = {'shape': shp,
                'dtype': mstype.tensor_type(x_type.element_type()),
                'value': None}
+        max_output_incoming = []
+        min_output_incoming = []
         if "max_value" in num_segments and "min_value" in num_segments:
             output_max_shape = list(num_segments['max_value'])
             output_min_shape = list(num_segments['min_value'])
@@ -2476,7 +2476,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         if 'max_shape' in x and 'min_shape' in x:
             max_output_incoming = x['max_shape']
             min_output_incoming = x['min_shape']
-        else:
+        elif is_shape_known(x_shp):
             max_output_incoming = x_shp
             min_output_incoming = x_shp
         output_max_shape += max_output_incoming[segment_ids_shp_len:]
@@ -3628,9 +3628,6 @@ class StridedSlice(PrimitiveWithInfer):
             if max_shape is not None and min_shape is not None:
                 rets['min_shape'] = ret_min_shape
                 rets['max_shape'] = ret_max_shape
-
-            if is_shape_known(x_shape):
-                return self._compute_max_min_shape(rets, x_shape, ret_shape)
 
             return rets
 
