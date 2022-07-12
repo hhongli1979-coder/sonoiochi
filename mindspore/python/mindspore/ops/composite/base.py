@@ -202,6 +202,11 @@ class GradOperation(GradOperation_):
             through the location parameter or key-value pair parameter. If the value is transferred through
             the key-value pair parameter, the key must be sens.
 
+    Inputs:
+        - **fn** (Function) - The function to generate gradient function.
+        - **weights** (ParameterTuple) - Optional input for `get_by_list=True`. Tuple of Parameter free variables.
+            ParameterTuple is recommended. Besides, a single Parameter or a tuple/list of Parameters could be accepted.
+
     Returns:
         The higher-order function which takes a function as argument and returns gradient function for it.
 
