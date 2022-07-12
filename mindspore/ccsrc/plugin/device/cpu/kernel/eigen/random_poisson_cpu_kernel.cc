@@ -59,7 +59,7 @@ EIGEN_DEVICE_FUNC EIGEN_STRONG_INLINE T RandomToTypePoisson(uint64_t *state, dou
     // Keep trying until we surpass e^(-rate). This will take
     // expected time proportional to rate.
     while (true) {
-      double u = Eigen::internal::RandomToTypeUniform<double>(state);
+      double u = Eigen::internal::RandomToTypeUniform<double>(state, 0);
       prod = prod * u;
       if (prod <= exp_neg_rate && x <= static_cast<double>(Eigen::NumTraits<T>::highest())) {
         result = static_cast<T>(x);
@@ -79,9 +79,9 @@ EIGEN_DEVICE_FUNC EIGEN_STRONG_INLINE T RandomToTypePoisson(uint64_t *state, dou
     const double inv_alpha = static_cast<double>(1.1239) + static_cast<double>(1.1328) / (b - static_cast<double>(3.4));
 
     while (true) {
-      double u = Eigen::internal::RandomToTypeUniform<double>(state);
+      double u = Eigen::internal::RandomToTypeUniform<double>(state, 0);
       u -= static_cast<double>(0.5);
-      double v = Eigen::internal::RandomToTypeUniform<double>(state);
+      double v = Eigen::internal::RandomToTypeUniform<double>(state, 0);
       double u_shifted = static_cast<double>(0.5) - Eigen::numext::abs(u);
       double k =
         Eigen::numext::floor((static_cast<double>(2) * a / u_shifted + b) * u + rate + static_cast<double>(0.43));
