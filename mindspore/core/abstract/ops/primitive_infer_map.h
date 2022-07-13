@@ -92,6 +92,9 @@ class RegisterHostDependsHelper {
 // Processes such as InferShape need to obtain some inputs value on the host
 #define REGISTER_HOST_DEPENDS(name, depends...) \
   static auto helper_host_depends_##name = abstract::RegisterHostDependsHelper(name, ##depends);
+
+MS_CORE_API AbstractBasePtr DefaultInferDynamicRank(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_
