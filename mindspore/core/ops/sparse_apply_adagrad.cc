@@ -57,6 +57,7 @@ abstract::TupleShapePtr SparseApplyAdagradInferShape(const PrimitivePtr &primiti
                              << "', the indices size must be equal to grad first dimension size. But got indices size: "
                              << indices_shape[0] << ", grad first dimension size: " << grad_shape[0] << ".";
   }
+
   if (grad_shape.size() > 1) {
     auto var_indexed_shape = var_shape;
     auto grad_indexed_shape = grad_shape;
