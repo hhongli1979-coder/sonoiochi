@@ -379,6 +379,7 @@ constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
 constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
@@ -888,6 +889,7 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kNonDeterministicInts,
                                               kFractionalAvgPoolGradOpName,
                                               kDenseToDenseSetOperation,
+                                              kDenseToSparseSetOperation
                                               kSegmentMaxOpName,
                                               kSegmentMinOpName,
                                               kSegmentSumOpName,
