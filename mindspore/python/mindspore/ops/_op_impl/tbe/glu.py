@@ -1,7 +1,7 @@
    """GLU op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-elu_op_info = TBERegOp("GLU") \      # 算子信息注册返回值命名为注册文件名 + _op_info
+glu_op_info = TBERegOp("GLU") \      # 算子信息注册返回值命名为注册文件名 + _op_info
     .fusion_type("ELEMWISE") \        # 新增算子全填写OPAQUE
     .async_flag(False) \
     .binfile_name("glu.so") \
