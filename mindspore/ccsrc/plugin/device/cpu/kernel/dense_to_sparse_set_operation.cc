@@ -63,7 +63,6 @@ bool GroupShape(const std::vector<size_t> &input_shape, std::vector<size_t> &gro
 bool CheckShapesMatch(const std::vector<size_t> &shape1, const std::vector<size_t> &shape2) {
   std::cout<< "match1:" << shape1.size() << shape2.size()<<std::endl;
   if (shape1.size() != shape2.size()) {
-    
     return false;
   }
   for (size_t i = 0; i < shape1.size(); i++) {
@@ -82,7 +81,7 @@ bool GroupShapeFromInputs(const std::vector<size_t> &shape1, const std::vector<s
         << "the shape rank of input x1 must be at least 2, "
         << "but got " << shape1.size();
   }
-  //MS_EXCEPTION_IF_CHECK_FAIL(GroupShape(shape1, group_shape_1), "Shape rank is less than 2");
+  // MS_EXCEPTION_IF_CHECK_FAIL(GroupShape(shape1, group_shape_1), "Shape rank is less than 2");
   std::vector<size_t> group_shape_2;
   if (!GroupShape(shape2, group_shape_2)) {
     MS_EXCEPTION(ValueError)
@@ -90,14 +89,14 @@ bool GroupShapeFromInputs(const std::vector<size_t> &shape1, const std::vector<s
         << "the shape rank of input x2 must be at least 2, "
         << "but got " << shape2.size();
   }
-  //MS_EXCEPTION_IF_CHECK_FAIL(GroupShape(shape2, group_shape_2), "Shape rank is less than 2");
+  // MS_EXCEPTION_IF_CHECK_FAIL(GroupShape(shape2, group_shape_2), "Shape rank is less than 2");
   if (!CheckShapesMatch(group_shape_1, group_shape_2)) {
     MS_EXCEPTION(ValueError)
         << "For DenseToDenseSerOperation, "
         << "the shapes of the first n-1 dimensions of x1 and x2 must be equal, "
         << "but different group shapes were obtained";
   }
-  //MS_EXCEPTION_IF_CHECK_FAIL(CheckShapesMatch(group_shape_1, group_shape_2), "Two shapes mismatch with each other.");
+  // MS_EXCEPTION_IF_CHECK_FAIL(CheckShapesMatch(group_shape_1, group_shape_2), "Two shapes mismatch with each other.");
   group_shape.assign(group_shape_1.begin(), group_shape_1.end());
   return true;
 }
@@ -114,20 +113,20 @@ void PopulateGroupIndices(const int64_t flat_group_index, const std::vector<size
     running_flat_group_index /= group_dim;
   }
 }
-
 }  // namespace
 
 template <typename T>
 bool PopulateFromDenseGroup(kernel::AddressPtr input, const size_t last_dim, const std::vector<size_t> &input_strides,
                             const std::vector<size_t> &group_indices, std::set<T> &result) {
   if (group_indices.size() != input_strides.size() - 1) {
-    MS_EXCEPTION(ValueError)
-        << "For DenseToDenseSerOperation, "
-        << "group_indices size must be equal to input_strides size 1 " << input_strides.size() - 1 
-        << ", but got " << group_indices.size();
+    MS_EXCEPTION(ValueError) << "For DenseToDenseSerOperation, "
+                             << "group_indices size must be equal to input_strides size 1 "
+                             << input_strides.size() - 1
+                             << ", but got "
+                             << group_indices.size() << ".";
   }
   // MS_EXCEPTION_IF_CHECK_FAIL(group_indices.size() == input_strides.size() - 1,
-  //                            "for DenseToSparseSetOperation, group_indices size must be equal to input_strides.size-1 ");
+  // "for DenseToSparseSetOperation, group_indices size must be equal to input_strides.size-1 ");
   result.clear();
   auto data_ptr = reinterpret_cast<T *>(input->addr);
   Eigen::DSizes<Eigen::DenseIndex, 1> dsize(input->size);
@@ -156,20 +155,18 @@ bool PopulateFromSparse(kernel::AddressPtr input, const size_t start,
 }
 
 bool pred(const size_t a, const int64_t b) {
-
   if (a == static_cast<const size_t>(b) )
     return true;
   return false;
 }
-//bool equal(engin::TensorMap indices_i,  )
+
 bool SparseStride(kernel::AddressPtr indices, int64_t num_elements, std::vector<size_t> group_shape, 
                   std::vector<size_t> &result, int64_t set2_nums, int64_t set2_dim) {
-  
   std::vector<size_t> group_indices;
   auto indices_ptr = reinterpret_cast<int64_t *>(indices->addr);
-  //Eigen::DSizes<Eigen::DenseIndex, 1> dsize(static_cast<const size_t>(set2_nums),static_cast<const size_t>(set2_dim));
-  //auto dsize = indices_ptr->size;
-  Eigen::TensorMap<Eigen::Tensor<int64_t, 2, Eigen::RowMajor>, Eigen::Aligned> indices_flat(indices_ptr, set2_nums, set2_dim);
+  int kRank = 2;
+  Eigen::TensorMap<Eigen::Tensor<int64_t, kRank, Eigen::RowMajor>, Eigen::Aligned> \
+    indices_flat(indices_ptr, set2_nums, set2_dim);
   result.clear();
   int64_t i = 0;
   int64_t j = 0;
@@ -179,7 +176,7 @@ bool SparseStride(kernel::AddressPtr indices, int64_t num_elements, std::vector<
     if (std::equal(group_indices.begin(), group_indices.end(), &indices_flat(j,0), pred)){
       num++;
       j++;
-    } else{
+    } else{s
       result.push_back(num);
       num = 0;
       i++;
@@ -251,14 +248,16 @@ bool DenseToSparseSetOperationCpuKernelMod::OutputSparseTensor(const std::vector
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(infer_type, infer_shape, node_ptr.get());
 
-  Eigen::DSizes<Eigen::DenseIndex, 2> out_indices_dsize(num_values, output_shape_size);
-  Eigen::DSizes < Eigen::DenseIndex, 1 > out_values_dsize(num_values);
-  Eigen::DSizes<Eigen::DenseIndex, 1> out_shape_dsize(output_shape_size);
-  Eigen::TensorMap<Eigen::Tensor<int64_t, 2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_indices_mat(
+  int kRank1 = 1;
+  int kRank2 = 2;
+  Eigen::DSizes<Eigen::DenseIndex, kRank2> out_indices_dsize(num_values, output_shape_size);
+  Eigen::DSizes < Eigen::DenseIndex, kRank1> out_values_dsize(num_values);
+  Eigen::DSizes<Eigen::DenseIndex, kRank1> out_shape_dsize(output_shape_size);
+  Eigen::TensorMap<Eigen::Tensor<int64_t, kRank2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_indices_mat(
     out_indices_ptr, out_indices_dsize);
-  Eigen::TensorMap<Eigen::Tensor<T, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_values_flat(
+  Eigen::TensorMap<Eigen::Tensor<T, kRank1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_values_flat(
     out_values_ptr, out_values_dsize);
-  Eigen::TensorMap<Eigen::Tensor<int64_t, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_shape_flat(
+  Eigen::TensorMap<Eigen::Tensor<int64_t, kRank1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_shape_flat(
     out_shape_ptr, out_shape_dsize);
 
   // For each set, write its indices and values to output tensors.
@@ -268,10 +267,11 @@ bool DenseToSparseSetOperationCpuKernelMod::OutputSparseTensor(const std::vector
     if (group_indices.size() != output_shape.size() - 1) {
       MS_EXCEPTION(ValueError)
           << "For DenseToDenseSerOperation, "
-          << "group_indices size must be equal to output_strides size - 1 " << output_shape.size() - 1 
-          << ", but got " << group_indices.size();
+          << "group_indices size must be equal to output_strides size - 1 "
+          << output_shape.size() - 1
+          << ", but got "
+          << group_indices.size();
     }
-    // MS_EXCEPTION_IF_CHECK_FAIL(group_indices.size() == output_shape.size() - 1, "Invalid number of indices.");
     const auto &set = it->second;
 
     int64_t group_value_index = 0;
@@ -314,7 +314,8 @@ bool DenseToSparseSetOperationCpuKernelMod::LaunchKernel(const std::vector<kerne
 
   int64_t num_elements = std::accumulate(group_shape.begin(), group_shape.end(), 1L, std::multiplies<int64_t>());
   std::vector<size_t> set2_set_sizes;
-  MS_EXCEPTION_IF_CHECK_FAIL(SparseStride(inputs[kInputX2Indices], num_elements, group_shape, set2_set_sizes, set2_nums, set2_dim), "SparseStride compute failed");
+  MS_EXCEPTION_IF_CHECK_FAIL(SparseStride(inputs[kInputX2Indices], num_elements, \
+    group_shape, set2_set_sizes, set2_nums, set2_dim), "SparseStride compute failed");
   std::set<T> set1_group_set;
   std::set<T> set2_group_set;
   size_t set2_start = 0;

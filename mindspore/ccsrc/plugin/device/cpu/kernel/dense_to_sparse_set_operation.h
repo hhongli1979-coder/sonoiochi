@@ -29,9 +29,7 @@
 
 namespace mindspore {
 namespace kernel {
-
 enum SetOperation { A_MINUS_B = 0, B_MINUS_A = 1, INTERSECTION = 2, UNION = 3 };
-
 class DenseToSparseSetOperationCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   DenseToSparseSetOperationCpuKernelMod() = default;
@@ -58,8 +56,6 @@ class DenseToSparseSetOperationCpuKernelMod : public DeprecatedNativeCpuKernelMo
   bool validate_indices_ = true;
   CNodePtr node_ptr;
 };
-
 }  // namespace kernel
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_DENSE_TO_SPARSE_SET_OPERATION__H_
