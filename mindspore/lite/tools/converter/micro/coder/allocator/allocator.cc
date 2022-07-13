@@ -152,4 +152,40 @@ int MemoryAllocator::Assign(const std::vector<Tensor *> &inputs,
   RecordOriginWeightsAddr(nodes);
   return AssignTensors(nodes);
 }
+
+std::string MemoryAllocator::GetRuntimeAddr(Tensor *t, bool immutable) {
+  if (t == nullptr) {
+    return "";
+  }
+  std::string type_name = GetTensorDataType(t->data_type()) + "*";
+  std::string type_info = wrap(type_name);
+  void *variable = reinterpret_cast<void *>(t);
+  auto item = workspaces_addr_.find(variable);
+  if (item != workspaces_addr_.end()) {
+    return type_info + wrap(item->second);
+  }
+
+  auto iter = std::find_if(malloc_weights_addr_.begin(), malloc_weights_addr_.end(),
+                           [&variable](const std::pair<Tensor *, std::string> &a) {
+                             return variable == (a.first)->data() || variable == a.first;
+                           });
+  if (iter != malloc_weights_addr_.end()) {
+    return iter->second;
+  }
+
+  Tensor *tensor = reinterpret_cast<Tensor *>(t);
+  auto it = tensors_addr_.find(tensor);
+  if (it != tensors_addr_.end()) {
+    return type_info + wrap(it->second);
+  }
+
+  it = origin_weights_addr_.find(tensor);
+  if (it != origin_weights_addr_.end()) {
+    saved_weights_addr_.insert(std::make_pair(it->second, tensor));
+    if (immutable) malloc_weights_addr_.insert(std::make_pair(tensor, it->second));
+    return it->second;
+  }
+  MS_LOG(ERROR) << "uninitialized memory";
+  return "";
+}
 }  // namespace mindspore::lite::micro

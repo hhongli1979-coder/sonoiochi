@@ -18,6 +18,7 @@
 #include "ops/lstm.h"
 #include "ops/reshape.h"
 #include "ops/transpose.h"
+#include "ops/op_utils.h"
 #include "src/common/utils.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/common/tensor_util.h"

@@ -7,6 +7,12 @@ file(GLOB QUANTIZER
         ${CMAKE_CURRENT_SOURCE_DIR}/quant_helper/*
         ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
         )
+
+if(MSLITE_ENABLE_WEIGHT_DECODE)
+    list(REMOVE_ITEM QUANTIZER ${CMAKE_CURRENT_SOURCE_DIR}/fse_decoder.cc)
+    list(REMOVE_ITEM QUANTIZER ${CMAKE_CURRENT_SOURCE_DIR}/fse_bit_stream.cc)
+endif()
+
 set_property(SOURCE ${QUANTIZER} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 add_library(quantizer_mid OBJECT ${QUANTIZER})
 

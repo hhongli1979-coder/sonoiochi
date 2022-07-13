@@ -8,10 +8,6 @@ include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 
 include(${TOP_DIR}/cmake/external_libs/gtest.cmake)
 
-if(MSLITE_ENABLE_RUNTIME_CONVERT)
-    add_definitions(-DRUNTIME_CONVERT)
-endif()
-
 file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/main.cc
         ${TEST_DIR}/common/common_test.cc
@@ -37,10 +33,6 @@ endif()
 
 if(MSLITE_ENABLE_SERVER_INFERENCE)
     list(REMOVE_ITEM TEST_UT_SRC ${TEST_DIR}/st/mindrt_parallel_runtime_test.cc)
-endif()
-
-if(MSLITE_ENABLE_RUNTIME_CONVERT)
-    list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc)
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_PASS)
@@ -106,15 +98,14 @@ endif()
 
 if(MSLITE_ENABLE_CONVERTER)
     if(MSLITE_ENABLE_TOOLS)
-        set(TEST_CONVERTER_UT_SRC
-                ${TEST_UT_SRC}
-                ${LITE_DIR}/tools/benchmark/run_benchmark.cc
-                ${LITE_DIR}/tools/benchmark/benchmark_base.cc
-                ${LITE_DIR}/tools/benchmark/benchmark_unified_api.cc
-                ${LITE_DIR}/tools/benchmark/benchmark_c_api.cc
-                ${LITE_DIR}/tools/benchmark/benchmark.cc
-                ${TEST_DIR}/st/benchmark_test.cc
-                )
+    set(TEST_CONVERTER_UT_SRC
+            ${TEST_UT_SRC}
+            ${LITE_DIR}/tools/benchmark/run_benchmark.cc
+            ${LITE_DIR}/tools/benchmark/benchmark_base.cc
+            ${LITE_DIR}/tools/benchmark/benchmark_unified_api.cc
+            ${LITE_DIR}/tools/benchmark/benchmark_c_api.cc
+            ${TEST_DIR}/st/benchmark_test.cc
+            )
     endif()
     add_definitions(-DPRIMITIVE_WRITEABLE)
     file(GLOB_RECURSE TEST_CONVERTER_UT_SRC
@@ -127,6 +118,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${TEST_DIR}/st/sub_graph_test.cc
             ${TEST_DIR}/ut/src/dynamic_library_loader_test.cc
             ${TEST_DIR}/ut/tools/optimizer/fusion/*.cc
+            ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc
             )
     if(MSLITE_ENABLE_SERVER_INFERENCE)
         list(REMOVE_ITEM TEST_CONVERTER_UT_SRC ${TEST_DIR}/st/mindrt_parallel_test.cc)
@@ -145,7 +137,6 @@ endif()
 
 set(TEST_SRC
         ${TEST_UT_SRC}
-        ${TEST_LITE_SRC}
         ${TEST_DIR}/st/graph_test.cc
         )
 
@@ -191,56 +182,32 @@ if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(lite-test mindrt_test_mid)
 endif()
 
-if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
-    add_executable(lite-test-converter ${TEST_CONVERTER_UT_SRC})
-    target_compile_definitions(lite-test-converter PRIVATE PRIMITIVE_WRITEABLE USE_GLOG)
-    target_link_libraries(lite-test-converter dl mindspore::gtest)
-    if(PLATFORM_ARM)
-        target_link_libraries(lite-test-converter log)
-    else()
-        target_link_libraries(lite-test-converter ${SECUREC_LIBRARY} pthread)
-    endif()
-    add_dependencies(lite-test-converter fbs_src fbs_inner_src)
-    target_link_libraries(lite-test-converter
-            converter_runtime_mid
-            cpu_ops_mid
-            nnacl_mid
-            cpu_kernel_mid
-            lite_exporter_mid
-            mslite_converter_plugin
-            graph_pass_mid
-            fusion_mid
-            quantizer_mid
-            proto_mid
-            ccsrc_src_mid
-            converter_src_mid
-            mindspore::protobuf
-            mindspore::json
-            -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
-            mindspore::glog
-            mindspore::flatbuffers
-            preprocess_mid
-            config_parser_mid
-            coder_mid
-            ccsrc_debug_common_mid_
-            mindir_proto_mid
-            _mindspore_transform_express_ir_obj
-            mindir_serializer_mid
-            )
-    if(SUPPORT_TRAIN)
-        target_link_libraries(lite-test-converter train_cpu_kernel_mid)
-    endif()
-endif()
-
-if(MSLITE_ENABLE_CONVERTER)
-    target_link_libraries(lite-test-converter tflite_parser_mid caffe_parser_mid
-                                    onnx_parser_mid tf_parser_mid)
-endif()
-
 if(ENABLE_MODEL_OBF)
     target_link_libraries(lite-test ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER AND MSLITE_ENABLE_ACL)
     target_link_libraries(lite-test lite_acl_mid mindspore_shared_lib)
+endif()
+
+if(MSLITE_ENABLE_CONVERTER)
+    add_executable(lite-test-converter ${TEST_CONVERTER_UT_SRC} ${LITE_DIR}/src/runtime/convert/runtime_convert.cc)
+    target_compile_definitions(lite-test-converter PRIVATE PRIMITIVE_WRITEABLE USE_GLOG)
+    if(PLATFORM_ARM)
+        target_link_libraries(lite-test-converter log)
+    else()
+        target_link_libraries(lite-test-converter ${SECUREC_LIBRARY} pthread)
+    endif()
+    target_link_libraries(lite-test-converter
+        -Wl,--whole-archive ${CMAKE_BINARY_DIR}/src/libmindspore-lite-temp.a -Wl,--no-whole-archive
+        -Wl,--whole-archive mindspore_converter_static -Wl,--no-whole-archive
+        mindspore_core
+        mindspore::protobuf
+        mindspore::json
+        mindspore::glog
+        mindspore::flatbuffers
+        mindspore::gtest
+        dl
+        )
+    add_dependencies(lite-test-converter fbs_src fbs_inner_src)
 endif()

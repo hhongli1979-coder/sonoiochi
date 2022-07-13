@@ -58,7 +58,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     if(NOT ENABLE_SECURITY)
         include_directories("${CCSRC_DIR}/profiler/device/ascend")
         file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "${CCSRC_DIR}/profiler/device/ascend/memory_profiling.proto")
+        "${CCSRC_DIR}/plugin/device/ascend/hal/profiler/memory_profiling.proto")
         # ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS
         #   ${PROFILER_PROTO_LIST})
         ms_protobuf_generate(PROFILER_MEM_PROTO_SRC PROFILER_MEM_PROTO_HDRS ${PROFILER_PROTO_LIST})
@@ -145,7 +145,11 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_subdirectory(${CCSRC_DIR}/plugin/device/cpu/hal/device mindspore_ccsrc_plugin_device_cpu_hal_device)
     add_subdirectory(${CCSRC_DIR}/common mindspore_ccsrc_common)
     add_subdirectory(${CCSRC_DIR}/common/mem_reuse mindspore_ccsrc_common_mem_reuse)
+
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-maybe-uninitialized")
     add_subdirectory(${CCSRC_DIR}/plugin/device/cpu/kernel mindspore_ccsrc_plugin_device_cpu_kernel)
+    string(REPLACE "-Wno-maybe-uninitialized" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+
     add_subdirectory(${CCSRC_DIR}/pybind_api mindspore_ccsrc_pybind_api)
     add_subdirectory(${CCSRC_DIR}/ps mindspore_ccsrc_ps)
 

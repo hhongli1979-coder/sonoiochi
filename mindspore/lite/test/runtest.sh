@@ -65,6 +65,10 @@ if [ "$ENABLE_CONVERTER_TEST" = true ];then
   ./lite-test-converter --gtest_filter="ModelParserRegistryTest.TestRegistry"
   ./lite-test-converter --gtest_filter="NodeParserRegistryTest.TestRegistry"
   ./lite-test-converter --gtest_filter="PassRegistryTest.TestRegistry"
+
+  echo 'runtime convert'
+  ./lite-test-converter --gtest_filter="RuntimeConvert.*"
+  ./lite-test-converter --gtest_filter="BenchmarkTest.runtimeConvert1"
 fi
 ./lite-test --gtest_filter="TestRegistry.TestAdd"
 ./lite-test --gtest_filter="TestRegistryCustomOp.TestCustomAdd"
@@ -99,10 +103,6 @@ echo 'run custom delegate st test'
 
 echo 'runtime pass'
 ./lite-test --gtest_filter="RuntimePass.*"
-
-echo 'runtime convert'
-./lite-test --gtest_filter="RuntimeConvert.*"
-./lite-test --gtest_filter="BenchmarkTest.runtimeConvert1"
 
 echo 'Optimize Allocator'
 ./lite-test --gtest_filter="OptAllocator.*"

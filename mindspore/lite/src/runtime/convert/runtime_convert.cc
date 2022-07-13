@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef RUNTIME_CONVERT
 #include <vector>
-#include "src/runtime/runtime_convert.h"
+#include "src/runtime/convert/runtime_convert.h"
 #include "tools/common/string_util.h"
 #include "tools/converter/converter.h"
 #include "tools/converter/cxx_api/converter_para.h"
@@ -121,7 +120,7 @@ char *RuntimeConvert(const std::string &file_path, size_t *size) {
 
   void *model_buf = nullptr;
   meta_graph->version = Version();
-  auto status = TransferMetaGraph(*meta_graph, &model_buf, size);
+  status = TransferMetaGraph(*meta_graph, &model_buf, size);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Transfer model failed.";
     delete meta_graph;
@@ -132,4 +131,3 @@ char *RuntimeConvert(const std::string &file_path, size_t *size) {
   return reinterpret_cast<char *>(model_buf);
 }
 }  // namespace mindspore::lite
-#endif
