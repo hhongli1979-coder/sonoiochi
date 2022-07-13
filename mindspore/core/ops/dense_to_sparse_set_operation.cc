@@ -44,12 +44,16 @@ abstract::TupleShapePtr DenseToSparseSetOperationInferShape(const PrimitivePtr &
   // Args x2_indice must be 2D tensor, x2_values and x2_shape must be 1D tensor
   const int64_t tensor2d_num = 2;
   const int64_t tensor1d_num = 1;
-  (void)CheckAndConvertUtils::CheckInteger("dimension of x2_indices", x2_indice_shape.size(), kEqual, tensor2d_num, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("dimension of x2_values", x2_values_shape.size(), kEqual, tensor1d_num, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("dimension of x2_shape", x2_shape_shape.size(), kEqual, tensor1d_num, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dimension of x2_indices", 
+                                      x2_indice_shape.size(), kEqual, tensor2d_num, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dimension of x2_values", 
+                                      x2_values_shape.size(), kEqual, tensor1d_num, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dimension of x2_shape", 
+                                      x2_shape_shape.size(), kEqual, tensor1d_num, prim_name);
 
   // Dimension of x1 must be equal or greater than 2
-  (void)CheckAndConvertUtils::CheckInteger("dimension of x1", SizeToLong(x1_shape.size()), kGreaterEqual, tensor2d_num, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dimension of x1", SizeToLong(x1_shape.size()), 
+                                      kGreaterEqual, tensor2d_num, prim_name);
   // x2_value shape must be equal to the first dimension of x2_indices
   CheckAndConvertUtils::Check("x2_values shape", x2_values_shape[0], kEqual, x2_indice_shape[0], prim_name);
   
@@ -58,38 +62,40 @@ abstract::TupleShapePtr DenseToSparseSetOperationInferShape(const PrimitivePtr &
   int64_t x1_size = std::accumulate(x1_shape.begin(), x1_shape.end(), 1, std::multiplies<int64_t>());
   int64_t x2_size = SizeToLong(x2_values_shape[0]);
 
-  //y__size_min and y__size_max infer
+  // y__size_min and y__size_max infer
   int64_t y_size_min = 0;
   int64_t y_size_max = 0;
 
-  if ("a-b" == set_operation_str) {
+  if (set_operation_str == "a-b") {
     y_size_max = x1_size;
-  } else if ("b-a" == set_operation_str) {
+  } else if (set_operation_str == "b-a") {
     y_size_max = x2_size;
-  } else if ("intersection" == set_operation_str) {
+  } else if (set_operation_str == "intersection") {
     y_size_max = std::max(x1_size, x2_size);
-  } else if ("union" == set_operation_str) {
+  } else if (set_operation_str == "union") {
     y_size_max = x1_size + x2_size;
   } else {
         MS_EXCEPTION(ValueError)
         << "For " << prim_name
-        << ", the attr set_operation must be one of 'a-b', 'b-a', 'intersection', 'union', but get"  
-        << set_operation_str << ".";
+        << ", the attr set_operation must be one of 'a-b', 'b-a', "
+        << "'intersection', 'union', but get" << set_operation_str << ".";
   }
 
-  //y_indices shape infer
+  // y_indices shape infer
   ShapeVector y_indices_shape = {-1, SizeToLong(x1_shape.size())};
   ShapeVector y_indices_min_shape = { y_size_min, SizeToLong(x1_shape.size())};
   ShapeVector y_indices_max_shape = { y_size_max, SizeToLong(x1_shape.size())};
-  auto y_indices_shape_ptr = std::make_shared<abstract::Shape>(y_indices_shape, y_indices_min_shape, y_indices_max_shape);
+  auto y_indices_shape_ptr = std::make_shared<abstract::Shape>(y_indices_shape, \
+    y_indices_min_shape, y_indices_max_shape);
   
-  //y_values shape infer
+  // y_values shape infer
   ShapeVector y_values_shape = {-1};
   ShapeVector y_values_min_shape = {y_size_min};
   ShapeVector y_values_max_shape = {y_size_max};
-  auto y_values_shape_ptr = std::make_shared<abstract::Shape>(y_values_shape, y_values_min_shape, y_values_max_shape);
+  auto y_values_shape_ptr = std::make_shared<abstract::Shape>(y_values_shape, \
+    y_values_min_shape, y_values_max_shape);
 
-  //y_shape shape infer
+  // y_shape shape infer
   ShapeVector y_shape_shape = {SizeToLong(x1_shape.size())};
   ShapeVector y_shape_min_shape = {SizeToLong(x1_shape.size())};
   ShapeVector y_shape_max_shape = {SizeToLong(x1_shape.size())};
@@ -99,7 +105,8 @@ abstract::TupleShapePtr DenseToSparseSetOperationInferShape(const PrimitivePtr &
     std::vector<abstract::BaseShapePtr>{y_indices_shape_ptr, y_values_shape_ptr, y_shape_shape_ptr});
 }
 
-TuplePtr DenseToSparseSetOperationInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TuplePtr DenseToSparseSetOperationInferType(const PrimitivePtr &prim, 
+                                        const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
   auto x1_type = input_args[0]->BuildType();
   auto x2_indices_type = input_args[1]->BuildType();

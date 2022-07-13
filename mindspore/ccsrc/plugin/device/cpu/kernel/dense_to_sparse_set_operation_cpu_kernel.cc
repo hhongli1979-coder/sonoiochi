@@ -120,12 +120,9 @@ bool PopulateFromDenseGroup(kernel::AddressPtr input, const size_t last_dim, con
                             const std::vector<size_t> &group_indices, std::set<T> &result) {
   if (group_indices.size() != input_strides.size() - 1) {
     MS_EXCEPTION(ValueError) << "For DenseToDenseSerOperation, "
-                             << "group_indices size must be equal to input_strides size 1 "
-                             << input_strides.size() - 1
-                             << ", but got "
-                             << group_indices.size() << ".";
+                             << "group_indices size must be equal to input_strides size 1 "<< input_strides.size() - 1
+                             << ", but got " << group_indices.size() << ".";
   }
-  // MS_EXCEPTION_IF_CHECK_FAIL(group_indices.size() == input_strides.size() - 1,
   // "for DenseToSparseSetOperation, group_indices size must be equal to input_strides.size-1 ");
   result.clear();
   auto data_ptr = reinterpret_cast<T *>(input->addr);
@@ -267,10 +264,8 @@ bool DenseToSparseSetOperationCpuKernelMod::OutputSparseTensor(const std::vector
     if (group_indices.size() != output_shape.size() - 1) {
       MS_EXCEPTION(ValueError)
           << "For DenseToDenseSerOperation, "
-          << "group_indices size must be equal to output_strides size - 1 "
-          << output_shape.size() - 1
-          << ", but got "
-          << group_indices.size();
+          << "group_indices size must be equal to output_strides size - 1 " << output_shape.size() - 1
+          << ", but got " << group_indices.size();
     }
     const auto &set = it->second;
 
@@ -356,13 +351,14 @@ void DenseToSparseSetOperationCpuKernelMod::InitKernel(const CNodePtr &kernel_no
   std::string set_operation_str = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "set_operation");
   std::transform(set_operation_str.begin(), set_operation_str.end(), set_operation_str.begin(), ::tolower);
   validate_indices_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "validate_indices");
-  if ("a-b" == set_operation_str) {
+
+  if (set_operation_str == "a-b") {
     set_operation_ = A_MINUS_B;
-  } else if ("b-a" == set_operation_str) {
+  } else if (set_operation_str == "b-a") {
     set_operation_ = B_MINUS_A;
-  } else if ("intersection" == set_operation_str) {
+  } else if (set_operation_str == "intersection") {
     set_operation_ = INTERSECTION;
-  } else if ("union" == set_operation_str) {
+  } else if (set_operation_str == "union") {
     set_operation_ = UNION;
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "," << set_operation_str << " is an invalid set_operation.";
@@ -421,6 +417,5 @@ std::vector<KernelAttr> DenseToSparseSetOperationCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, DenseToSparseSetOperation, DenseToSparseSetOperationCpuKernelMod);
-
 }  // namespace kernel
 }  // namespace mindspore

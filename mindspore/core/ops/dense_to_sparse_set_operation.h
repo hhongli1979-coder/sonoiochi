@@ -29,9 +29,11 @@ constexpr auto kNameDenseToSparseSetOperation = "DenseToSparseSetOperation";
 class MIND_API DenseToSparseSetOperation : public BaseOperator  {
  public:
   MIND_API_BASE_MEMBER(DenseToSparseSetOperation);
-  DenseToSparseSetOperation() : BaseOperator(kNameDenseToSparseSetOperation) { InitIOName({"x1", "x2_indices", "x2_values", "x2_shape"}, {"y_indices", "y_values", "y_shape"}); }
+  DenseToSparseSetOperation() : BaseOperator(kNameDenseToSparseSetOperation) \
+    { InitIOName({"x1", "x2_indices", "x2_values", "x2_shape"}, {"y_indices", "y_values", "y_shape"}); }
 };
-abstract::AbstractBasePtr DenseToSparseSetOperationInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+abstract::AbstractBasePtr DenseToSparseSetOperationInfer(const abstract::AnalysisEnginePtr &,
+                                      const PrimitivePtr &primitive,
                                       const std::vector<abstract::AbstractBasePtr> &input_args);
 using kDenseToSparseSetOperationPtr = std::shared_ptr<DenseToSparseSetOperation>;
 }  // namespace ops
