@@ -93,6 +93,45 @@ KernelGraphPtr KernelGraphUtils::ConstructKernelGraph(const FuncGraphPtr &func_g
   return graph;
 }
 
+KernelGraphPtr KernelGraphUtils::ConstructKernelGraphFromNodeList(const AnfNodePtrList &node_list, const AnfNodePtrList &outputs,
+                                    mindspore::device::DeviceType device_target, bool common_opt) {
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
+  auto graph = NewKernelGraph();
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "Create graph: " << graph->graph_id();
+  for (const auto &node : node_list) {
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(DEBUG) << "Start create new cnode, node = " << node->DebugString();
+    if (!node->isa<CNode>()) {
+      MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " is not CNode";
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    // create a new cnode object
+    auto new_cnode = CreateNewCNode(cnode, graph, &other_graph_cnode);
+    MS_EXCEPTION_IF_NULL(new_cnode);
+    new_cnode->set_abstract(cnode->abstract());
+    new_cnode->set_scope(cnode->scope());
+    new_cnode->set_parallel(cnode->is_parallel());
+    if (IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
+      new_cnode->set_fullname_with_scope(cnode->input(kFirstDataInputIndex)->fullname_with_scope());
+    }
+    // record map relations between anf from ME and new anf node used in backend
+    graph->FrontBackendMapAdd(node, new_cnode);
+  }
+  graph->set_device_target(device_target);
+  // add a make_tuple at the end of graph as output
+  // graph->set_output(ConstructOutput(outputs, graph));
+  FuncGraphManagerPtr manager = MakeManager({graph});
+  if (manager) {
+    manager->AddFuncGraph(graph);
+    graph->set_manager(manager);
+  }
+  graph->SetExecOrderByDefault();
+
+  return graph;
+}
+
 KernelGraphPtr KernelGraphUtils::NewKernelGraph() {
   auto graph = std::make_shared<KernelGraph>();
   graph->set_graph_id(graph_sum_);
@@ -906,6 +945,11 @@ void KernelGraphUtils::GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor
   for (size_t i = 0; i < outputs->size(); i++) {
     output_names->push_back("output" + std::to_string(i));
   }
+}
+
+CNodePtr KernelGraphUtils::CreateNewCNode(const CNodePtr &cnode, KernelGraphPtr graph,
+                        mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode) {
+  return nullptr;
 }
 
 mindspore::BaseRef KernelGraphUtils::CreateNodeOutputTensors(

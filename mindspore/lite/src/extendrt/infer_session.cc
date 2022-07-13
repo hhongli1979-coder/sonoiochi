@@ -24,6 +24,9 @@
 #include "extendrt/utils/kernel_graph_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "extendrt/delegate/factory.h"
+#include "extendrt/delegate/graph_executor/factory.h"
+#include "extendrt/session/factory.h"
 
 namespace mindspore {
 static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn,   prim::kPrimPartial,
@@ -126,9 +129,42 @@ std::vector<std::string> DefaultInferSession::GetInputNames() { return std::vect
 tensor::TensorPtr DefaultInferSession::GetOutputByTensorName(const std::string &tensorName) { return nullptr; }
 tensor::TensorPtr DefaultInferSession::GetInputByTensorName(const std::string &name) { return nullptr; }
 std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<Context> context) {
-  if (is_infer_single_op) {
-    return std::make_shared<SingleOpInferSession>();
-  }
-  return std::make_shared<DefaultInferSession>();
+  auto config = SelectSessionArg(context);
+  return SessionRegistry::GetInstance()->GetSession(config.type_, config);
 }
+
+SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> context) {
+  MS_EXCEPTION_IF_NULL(context);
+  SessionConfig config;
+  if (context->GetDelegate() != nullptr) {
+    config.delegates_.emplace_back(context->GetDelegate());
+  }
+  auto device_contexts = context->MutableDeviceInfo();
+  for (auto device_context : device_contexts) {
+    // delegate init
+    MS_EXCEPTION_IF_NULL(device_context);
+    // get graph executor delegate
+    std::shared_ptr<Delegate> delegate = mindspore::GraphExecutorRegistry::GetInstance()->GetDelegate(device_context->GetDeviceType(),
+                                                                            device_context->GetProvider());
+    if (delegate == nullptr) {
+      delegate = mindspore::DelegateRegistry::GetInstance()->GetDelegate(device_context->GetDeviceType(),
+                                                                         device_context->GetProvider());
+    }
+  }
+
+  if (!config.delegates_.empty()) {
+    // create delegate session object
+    config.type_ = kDelegateSession;
+    return config;
+  }
+  if (is_infer_single_op) {
+    config.type_ = kSingleOpSession;
+    return config;
+  }
+  config.type_ = kDefaultSession;
+  return config;
+}
+
+static std::shared_ptr<InferSession> DefaultSessionCreator(const SessionConfig &config) { return std::make_shared<DefaultInferSession>(); }
+REG_SESSION(kDefaultSession, DefaultSessionCreator);
 }  // namespace mindspore

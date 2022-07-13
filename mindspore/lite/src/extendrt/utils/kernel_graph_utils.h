@@ -41,6 +41,10 @@ class KernelGraphUtils : public std::enable_shared_from_this<KernelGraphUtils> {
 
   KernelGraphPtr ConstructKernelGraph(const FuncGraphPtr &func_graph, std::vector<KernelGraphPtr> *all_out_graph,
                                       mindspore::device::DeviceType device_target);
+  KernelGraphPtr ConstructKernelGraphFromNodeList(
+    const AnfNodePtrList &node_list, const AnfNodePtrList &outputs,
+    mindspore::device::DeviceType device_target = mindspore::device::DeviceType::kUnknown, bool common_opt = true);
+
   void GetModelInputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *inputs,
                           std::vector<std::string> *inputs_name) const;
   void GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *outputs,
@@ -73,6 +77,9 @@ class KernelGraphUtils : public std::enable_shared_from_this<KernelGraphUtils> {
   std::vector<AnfNodePtr> CreateCallSwitchLayerInputs(const CNodePtr &cnode, KernelGraph *graph);
   CNodePtr CreateSwitchInput(const CNodePtr &cnode, const AnfNodePtr &node_input, KernelGraph *graph);
   void ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *graph, const std::vector<AnfNodePtr> &real_inputs);
+
+  CNodePtr CreateNewCNode(const CNodePtr &cnode, KernelGraphPtr graph,
+                                      mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode);
 
   mindspore::BaseRef CreateNodeOutputTensors(const mindspore::AnfNodePtr &anf, const mindspore::KernelGraphPtr &graph,
                                              const mindspore::tensor::TensorPtrList &input_tensors,

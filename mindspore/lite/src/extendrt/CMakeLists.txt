@@ -39,6 +39,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/infer_device_address.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_build_utils.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_graph_utils.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/delegate.cc
             )
 
     set(FBS_FILES

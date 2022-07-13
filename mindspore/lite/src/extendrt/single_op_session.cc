@@ -28,6 +28,7 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
 #include "src/extendrt/utils/kernel_build_utils.h"
+#include "extendrt/session/factory.h"
 
 namespace mindspore {
 const size_t tensor_max_size = 0x1000000;
@@ -340,4 +341,7 @@ void SingleOpInferSession::CopyOutputs(std::vector<tensor::TensorPtr> *outputs) 
     outputs->push_back(tensor_ptr);
   }
 }
+
+static std::shared_ptr<InferSession> SingleOpSessionCreator(const SessionConfig &config) { return std::make_shared<SingleOpInferSession>(); }
+REG_SESSION(kSingleOpSession, SingleOpSessionCreator);
 }  // namespace mindspore
