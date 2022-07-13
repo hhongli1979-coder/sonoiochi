@@ -998,7 +998,10 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   auto py_args = PreparePyInputs(prim_py, args);
   // Call checking method '__check__' for subclass of 'PrimitiveWithCheck'.
   prim_py->RunCheck(py_args);
-  auto abs = eval_impl_.infer_shape_impl_(engine, prim_py, args);
+  auto abs = DefaultInferDynamicRank(engine, prim_py, args);
+  if (abs == nullptr) {
+    abs = eval_impl_.infer_shape_impl_(engine, prim_py, args);
+  }
   prim_py->EndRecordAddAttr();
   auto &added_attrs = prim_py->evaluate_added_attrs();
   eval_result = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>(added_attrs));
@@ -1103,7 +1106,10 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
     }
   }
-  abs_base = eval_impl_.infer_shape_impl_(engine, prim_, args);
+  abs_base = DefaultInferDynamicRank(engine, prim_, args);
+  if (abs_base == nullptr) {
+    abs_base = eval_impl_.infer_shape_impl_(engine, prim_, args);
+  }
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();
   return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
