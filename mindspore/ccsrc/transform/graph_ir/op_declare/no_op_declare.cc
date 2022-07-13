@@ -21,19 +21,19 @@ namespace mindspore::transform {
 INPUT_MAP(NoOp) = EMPTY_INPUT_MAP;
 ATTR_MAP(NoOp) = EMPTY_ATTR_MAP;
 // OUTPUT_MAP(NoOp) = EMPTY_OUTPUT_MAP;
-REG_ADPT_DESC(NoOpMakeTuple, kNameMakeTuple, ADPT_DESC(NoOp))
+//REG_ADPT_DESC(NoOpMakeTuple, kNameMakeTuple, ADPT_DESC(NoOp))
 
 // INPUT_MAP(NoOpTupleGetItem) = EMPTY_INPUT_MAP;
 // ATTR_MAP(NoOpTupleGetItem) = EMPTY_ATTR_MAP;
-REG_ADPT_DESC(NoOpTupleGetItem, kNameTupleGetItem, ADPT_DESC(NoOp))
+//REG_ADPT_DESC(NoOpTupleGetItem, kNameTupleGetItem, ADPT_DESC(NoOp))
 
 // INPUT_MAP(NoOpLoad) = EMPTY_INPUT_MAP;
 // ATTR_MAP(NoOpLoad) = EMPTY_ATTR_MAP;
-REG_ADPT_DESC(NoOpLoad, kNameLoad, ADPT_DESC(NoOp))
+//REG_ADPT_DESC(NoOpLoad, kNameLoad, ADPT_DESC(NoOp))
 
 // INPUT_MAP(NoOpDepend) = EMPTY_INPUT_MAP;
 // ATTR_MAP(NoOpDepend) = EMPTY_ATTR_MAP;
-REG_ADPT_DESC(NoOpDepend, kNameDepend, ADPT_DESC(NoOp))
+//REG_ADPT_DESC(NoOpDepend, kNameDepend, ADPT_DESC(NoOp))
 
 // INPUT_MAP(NoOpReturn) = EMPTY_INPUT_MAP;
 // ATTR_MAP(NoOpReturn) = EMPTY_ATTR_MAP;
