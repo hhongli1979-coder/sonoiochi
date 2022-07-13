@@ -240,7 +240,7 @@ def test_dynamic_dropout():
     net = GradNetWrtX(DropoutNet())
     net.set_train()
     gradients = dynamic_shape_sink_process(net, dataset)
-    assert gradients[0][0].shape == (batch_size, 49, 256)
+    assert gradients[0].shape == (batch_size, 49, 256)
 
 
 @pytest.mark.level1

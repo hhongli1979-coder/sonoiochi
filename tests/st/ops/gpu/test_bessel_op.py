@@ -307,7 +307,7 @@ def test_bessel_y0_fp16():
     expect_output = np.array([-0.4446, 0.08826, 0.377, 0.3074]).astype(np.float16)
     expect_grad_output = np.array([0.736, 0.7812, -0.974, -1.186]).astype(np.float16)
     assert np.allclose(output_ms.asnumpy(), expect_output)
-    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+    assert np.allclose(output_grad_ms.asnumpy(), expect_grad_output)
 
 
 @pytest.mark.level0
@@ -351,7 +351,7 @@ def test_bessel_y1_fp16():
     expect_output = np.array([-1.472, -0.7812, 0.3247, 0.3706]).astype(np.float16)
     expect_grad_output = np.array([1.249, 0.8696, 0.8066, 0.613]).astype(np.float16)
     assert np.allclose(output_ms.asnumpy(), expect_output)
-    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+    assert np.allclose(output_grad_ms.asnumpy(), expect_grad_output)
 
 
 @pytest.mark.level0
@@ -395,7 +395,7 @@ def test_bessel_j0_fp16():
     expect_output = np.array([0.9385, 0.765, -0.26, -0.32]).astype(np.float16)
     expect_grad_output = np.array([-1.2115e-01, -4.3994e-01, -1.0176e+00, -8.3740e-01]).astype(np.float16)
     assert np.allclose(output_ms.asnumpy(), expect_output)
-    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+    assert np.allclose(output_grad_ms.asnumpy(), expect_grad_output)
 
 
 @pytest.mark.level0
@@ -439,7 +439,7 @@ def test_bessel_j1_fp16():
     expect_output = np.array([0.2423, 0.44, 0.339, 0.2617]).astype(np.float16)
     expect_grad_output = np.array([2.2693e-01, 3.2520e-01, -1.1191e+00, -1.2852e+00]).astype(np.float16)
     assert np.allclose(output_ms.asnumpy(), expect_output)
-    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+    assert np.allclose(output_grad_ms.asnumpy(), expect_grad_output)
 
 
 @pytest.mark.level0
@@ -651,7 +651,7 @@ def test_bessel_i0_fp16():
     expect_output = np.array([1.0635e+00, 1.2656e+00, 4.8789e+00, 5.7422e+00]).astype(np.float16)
     expect_grad_output = np.array([1.2891e-01, 5.6494e-01, 1.1859e+01, 1.5133e+01]).astype(np.float16)
     assert np.allclose(output_ms.asnumpy(), expect_output)
-    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+    assert np.allclose(output_grad_ms.asnumpy(), expect_grad_output)
 
 
 @pytest.mark.level0
@@ -695,7 +695,7 @@ def test_bessel_i0e_fp16():
     expect_output = np.array([6.4502e-01, 4.6582e-01, 2.4304e-01, 2.3425e-01]).astype(np.float16)
     expect_grad_output = np.array([-2.4438e-01, -2.5781e-01, -1.3879e-01, -1.3196e-01]).astype(np.float16)
     assert np.allclose(output_ms.asnumpy(), expect_output)
-    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+    assert np.allclose(output_grad_ms.asnumpy(), expect_grad_output)
 
 
 @pytest.mark.level0
@@ -739,7 +739,7 @@ def test_bessel_i1_fp16():
     expect_output = np.array([2.5781e-01, 5.6494e-01, 3.9531e+00, 4.7305e+00]).astype(np.float16)
     expect_grad_output = np.array([2.7393e-01, 7.0068e-01, 1.0688e+01, 1.3648e+01]).astype(np.float16)
     assert np.allclose(output_ms.asnumpy(), expect_output)
-    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+    assert np.allclose(output_grad_ms.asnumpy(), expect_grad_output)
 
 
 @pytest.mark.level0
@@ -783,4 +783,4 @@ def test_bessel_i1e_fp16():
     expect_output = np.array([0.1564, 0.2079, 0.1968, 0.193]).astype(np.float16)
     expect_grad_output = np.array([0.0879, 0.05005, -0.0575, -0.0613]).astype(np.float16)
     assert np.allclose(output_ms.asnumpy(), expect_output)
-    assert np.allclose(output_grad_ms[0].asnumpy(), expect_grad_output)
+    assert np.allclose(output_grad_ms.asnumpy(), expect_grad_output)

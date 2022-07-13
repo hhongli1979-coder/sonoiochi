@@ -166,7 +166,7 @@ def test_load_convert_tensormove():
     graph_forword_net = ForwardNet()
     graph_backword_net = BackwardNet(graph_forword_net)
     graph_mode_grads = graph_backword_net(x)
-    output_except = (Tensor(np.array(3), ms.int32),)
+    output_except = Tensor(np.array(3), ms.int32)
     assert np.all(graph_mode_grads == output_except)
 
 
