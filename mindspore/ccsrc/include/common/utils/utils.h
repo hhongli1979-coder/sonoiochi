@@ -889,7 +889,7 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kNonDeterministicInts,
                                               kFractionalAvgPoolGradOpName,
                                               kDenseToDenseSetOperation,
-                                              kDenseToSparseSetOperation
+                                              kDenseToSparseSetOperation,
                                               kSegmentMaxOpName,
                                               kSegmentMinOpName,
                                               kSegmentSumOpName,
