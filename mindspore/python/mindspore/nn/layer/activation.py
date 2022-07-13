@@ -1428,12 +1428,12 @@ class GLU(Cell):
         >>> print(res_glu.dtype)
             Float32
     """
-	def __init__(self, axis=-1):               # 初始化属性名
-        super(GLU, self).__init__()               # 调用父类的初始化函数
-        self.glu = P.GLU(axis)                    # 初始化算子
+	def __init__(self, axis=-1):               
+        super(GLU, self).__init__()             
+        self.glu = P.GLU(axis)                   
 
-    def construct(self, x):                        # 网络执行入口
-        return self.glu(x)                          # 算子执行并返回结果
+    def construct(self, x):                      
+        return self.glu(x)                         
 
 
 _activation = {
