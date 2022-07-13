@@ -66,14 +66,7 @@ class CdistGradGpuKernelMod : public NativeGpuKernelMod {
     output_size_list_.clear();
   }
 
-  void InitSizeLists() {
-    size_t l1_size = l1_size_ * unit_size_;
-    size_t l2_size = l2_size_ * unit_size_;
-    size_t out_size = out_size_ * unit_size_;
-    input_size_list_.push_back(l1_size);
-    input_size_list_.push_back(l2_size);
-    output_size_list_.push_back(out_size);
-  }
+
 
   std::vector<KernelAttr> GetOpSupport() override;
 
