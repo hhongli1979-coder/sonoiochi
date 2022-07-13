@@ -50,13 +50,13 @@ class CholeskyGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     kernel_node_ = kernel_node;
     if (common::AnfAlgo::HasNodeAttr("upper", kernel_node)) {
       flag_ = false;
-      upper_ = static_cast<bool>(GetAttr<bool>(kernel_node, "upper"))
+      upper_ = static_cast<bool>(GetAttr<bool>(kernel_node, "upper"));
     }
     // If clean attribute exits, we will remain rand triangular data by clean flag, otherwise clean it to zero.
-    if (common::AnfAlgo::HasNodeAttr(CLEAN, kernel_node)) {
+    if (common::AnfAlgo::HasNodeAttr(kClean, kernel_node)) {
       clean_ = static_cast<bool>(GetAttr<bool>(kernel_node, kClean));
     }
-    if (common::AnfAlgo::HasNodeAttr(LOWER, kernel_node)) {
+    if (common::AnfAlgo::HasNodeAttr(kLower, kernel_node)) {
       lower_ = static_cast<bool>(GetAttr<bool>(kernel_node, kLower));
     }
     // if clean attribute exits, we will remain rand triangular data by clean flag, otherwise clean it to zero.
@@ -75,7 +75,7 @@ class CholeskyGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         uplo_ = CUBLAS_FILL_MODE_LOWER;
       }
     }
-    // Get CuSolver Dense matrix handler
+    // Get CuSolver Dense: matrix handler
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
 
     auto shape_signed = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex);
@@ -194,6 +194,8 @@ class CholeskyGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   cublasFillMode_t uplo_ = CUBLAS_FILL_MODE_UPPER;
   std::vector<pointer> h_array_;
   bool upper_{false};
+  bool lower_{true};
+  bool flag_{true};
   bool clean_{true};
 };
 }  // namespace kernel
