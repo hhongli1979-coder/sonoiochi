@@ -38,8 +38,8 @@
 namespace mindspore {
 namespace kernel {
 class AdagradV2GpuKernelMod : public NativeGpuKernelMod {
- public:
- AdagradV2GpuKernelMod() = default;
+  public:
+  AdagradV2GpuKernelMod() = default;
   ~AdagradV2GpuKernelMod() override = default;
 
   // attr_ptr_ = std::make_shared<cukernel::ApplyAdagradV2Attr>();
@@ -53,7 +53,6 @@ class AdagradV2GpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-
     // MS_EXCEPTION_IF_NULL(cuda_stream);
     if (is_null_input_) {
       return true;
@@ -82,7 +81,6 @@ class AdagradV2GpuKernelMod : public NativeGpuKernelMod {
   using ApplyAdagradV2Func =
     std::function<bool(AdagradV2GpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
-  
   void InOutputResize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                       const std::vector<KernelTensorPtr> &outputs);
 
@@ -99,7 +97,6 @@ class AdagradV2GpuKernelMod : public NativeGpuKernelMod {
   // int64_t rho_size_{0};
   // int64_t epsilon_size_{0};
   int64_t gradient_size_{0};
-  
   bool is_null_input_{false};
   std::string kernel_name_{"ApplyAdagradV2"};
 
@@ -108,7 +105,6 @@ class AdagradV2GpuKernelMod : public NativeGpuKernelMod {
   int64_t g_size_{4};
   int64_t input_elements_;
   BaseOperatorPtr kernel_ptr_{nullptr};
-  
   std::vector<KernelTensorPtr> outputs_ = {};
 
   ApplyAdagradV2Func kernel_func_{};
