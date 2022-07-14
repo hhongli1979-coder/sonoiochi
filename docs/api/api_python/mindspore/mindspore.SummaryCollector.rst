@@ -16,8 +16,7 @@ mindspore.SummaryCollector
         - SummaryCollector仅支持Linux系统。
         - 编译MindSpore时，设置 `-s on` 关闭维测功能后，SummaryCollector不可用。
 
-    **参数：**
-
+    参数：
     - **summary_dir** (str) - 收集的数据将存储到此目录。如果目录不存在，将自动创建。
     - **collect_freq** (int) - 设置数据收集的频率，频率应大于零，单位为 `step` 。如果设置了频率，将在(current steps % freq)=0时收集数据，并且将总是收集第一个step。需要注意的是，如果使用数据下沉模式，单位将变成 `epoch` 。不建议过于频繁地收集数据，因为这可能会影响性能。默认值：10。
     - **collect_specified_data** (Union[None, dict]) - 对收集的数据进行自定义操作。您可以使用字典自定义需要收集的数据类型。例如，您可以设置{'collect_metric':False}不去收集metrics。支持控制的数据如下。默认值：None，收集所有数据。
@@ -47,6 +46,5 @@ mindspore.SummaryCollector
 
         - **npy** - 将tensor导出为NPY文件。
 
-    **异常：**
-
+    异常：
     - **ValueError：** 编译MindSpore时，设置 `-s on` 关闭了维测功能。

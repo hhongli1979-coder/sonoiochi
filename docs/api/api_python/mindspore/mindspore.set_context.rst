@@ -68,8 +68,7 @@ mindspore.set_context
     |                         |  disable_format_transform    |  GPU                       |
     +-------------------------+------------------------------+----------------------------+
 
-    **参数：**
-
+    参数：
     - **device_id** (int) - 表示目标设备的ID，其值必须在[0, device_num_per_host-1]范围中，且 `device_num_per_host` 的值不应超过4096。默认值：0。
     - **device_target** (str) - 表示待运行的目标设备，支持'Ascend'、'GPU'和'CPU'。如果未设置此参数，则使用MindSpore包对应的后端设备。
     - **max_device_memory** (str) - 设置设备可用的最大内存。格式为"xxGB"。默认值：1024GB。实际使用的内存大小是设备的可用内存和 `max_device_memory` 值中的最小值。
@@ -135,6 +134,5 @@ mindspore.set_context
     - **runtime_num_threads** (int) - 运行时线程池的线程数控制。 默认值为30。
     - **disable_format_transform** (bool) - 表示是否取消NCHW到NHWC的自动格式转换功能。当fp16的网络性能不如fp32的时，可以设置 `disable_format_transform` 为True，以尝试提高训练性能。默认值：False。
 
-    **异常：**
-
+    异常：
     **ValueError**：输入key不是上下文中的属性。

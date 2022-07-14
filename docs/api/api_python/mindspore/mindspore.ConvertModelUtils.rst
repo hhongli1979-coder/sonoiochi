@@ -10,8 +10,7 @@ mindspore.ConvertModelUtils
 
         该接口用于增加计算图，提升二阶算法THOR运行时的性能。
 
-        **参数：**
-        
+        参数：        
         - **model** (Object) - 用于训练的高级API。 
         - **network** (Cell) - 训练网络。
         - **loss_fn** (Cell) - 目标函数。默认值：None。
@@ -27,6 +26,5 @@ mindspore.ConvertModelUtils
         - **loss_scale_manager** (Union[None, LossScaleManager]) - 如果为None，则不会按比例缩放loss。否则，需设置LossScaleManager，且优化器的入参loss_scale不为None。这是一个关键参数。例如，使用 `loss_scale_manager=None` 设置值。
         - **keep_batchnorm_fp32** (bool) - 保持BN在 `float32` 中运行。如果为True，则将覆盖之前的级别设置。默认值：False。
 
-        **返回：**
-
+        返回：
         model (Object) - 用于训练的高级API。 

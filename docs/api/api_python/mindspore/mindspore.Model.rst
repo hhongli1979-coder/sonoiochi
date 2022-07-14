@@ -9,8 +9,7 @@
         如果使用混合精度功能，需要同时设置 `optimizer` 参数，否则混合精度功能不生效。
         当使用混合精度时，优化器中的 `global_step` 可能与模型中的 `cur_step_num` 不同。
 
-    **参数：**
-
+    参数：
     - **network** (Cell) – 用于训练或推理的神经网络。
     - **loss_fn** (Cell) - 损失函数。如果 `loss_fn` 为None，`network` 中需要进行损失函数计算，必要时也需要进行并行计算。默认值：None。
     - **optimizer** (Cell) - 用于更新网络权重的优化器。如果 `optimizer` 为None， `network` 中需要进行反向传播和网络权重更新。默认值：None。
@@ -46,8 +45,7 @@
 
         .. note:: 如果预先调用该接口构建计算图，那么 `Model.train` 会直接执行计算图。预构建计算图目前仅支持GRAPH_MOD模式和Ascend处理器，仅支持数据下沉模式。
 
-        **参数：**
-
+        参数：
         - **train_dataset** (Dataset) – 一个训练集迭代器。如果定义了 `train_dataset` ，将会构建训练计算图。默认值：None。
         - **valid_dataset** (Dataset) - 一个验证集迭代器。如果定义了 `valid_dataset` ，将会构建验证计算图，此时 `Model` 中的 `metrics` 不能为None。默认值：None。
         - **sink_size** (int) - 控制每次数据下沉的数据量。默认值：-1。
@@ -63,14 +61,12 @@
             如果 `dataset_sink_mode` 配置为True，数据将被发送到处理器中。此时数据集与模型绑定，数据集仅能在当前模型中使用。如果处理器是Ascend，数据特征将被逐一传输，每次数据传输的上限是256M。
             该接口会构建并执行计算图，如果使用前先执行了 `Model.build` ，那么它会直接执行计算图而不构建。
 
-        **参数：**
-
+        参数：
         - **valid_dataset** (Dataset) – 评估模型的数据集。
         - **callbacks** (Optional[list(Callback), Callback]) - 评估过程中需要执行的回调对象或回调对象列表。默认值：None。
         - **dataset_sink_mode** (bool) - 数据是否直接下沉至处理器进行处理。默认值：True。
 
-        **返回：**
-
+        返回：
         Dict，key是用户定义的评价指标名称，value是以推理模式运行的评估结果。
 
     .. py:method:: eval_network
@@ -78,8 +74,7 @@
 
         获取该模型的评价网络。
 
-        **返回：**
-
+        返回：
         评估网络实例。
 
     .. py:method:: infer_predict_layout(*predict_data)
@@ -88,16 +83,13 @@
 
         .. note:: 同一批次数据应放在一个张量中。
 
-        **参数：**
-
+        参数：
         - **predict_data** (Tensor) – 预测样本，数据可以是单个张量、张量列表或张量元组。
 
-        **返回：**
-
+        返回：
         Dict，用于加载分布式checkpoint的参数layout字典。它总是作为 `load_distributed_checkpoint()` 函数的一个入参。
 
-        **异常：**
-
+        异常：
         - **RuntimeError** – 非图模式（GRAPH_MODE）将会抛出该异常。
 
     .. py:method:: infer_train_layout(train_dataset, dataset_sink_mode=True, sink_size=-1)
@@ -108,26 +100,22 @@
 
         .. note:: 这是一个预编译函数。参数必须与Model.train()函数相同。
 
-        **参数：**
-
+        参数：
         - **train_dataset** (Dataset) – 一个训练数据集迭代器。如果没有损失函数（loss_fn），返回一个包含多个数据的元组（data1, data2, data3, ...）并传递给网络。否则，返回一个元组（data, label），数据和标签将被分别传递给网络和损失函数。
         - **dataset_sink_mode** (bool) – 决定是否以数据集下沉模式进行训练。默认值：True。PyNative模式下或处理器为CPU时，训练模型流程使用的是数据不下沉（non-sink）模式。默认值：True。
         - **sink_size** (int) – 控制每次数据下沉的数据量，如果 `sink_size` =-1，则每一次epoch下沉完整数据集。如果 `sink_size` >0，则每一次epoch下沉数据量为 `sink_size` 的数据集。如果 `dataset_sink_mode` 为False，则设置 `sink_size` 为无效。默认值：-1。
 
-        **返回：**
-
+        返回：
         Dict，用于加载分布式checkpoint的参数layout字典。
 
     .. py:method:: predict(*predict_data)
 
         输入样本得到预测结果。
 
-        **参数：**
-
+        参数：
         **predict_data** (Tensor) – 预测样本，数据可以是单个张量、张量列表或张量元组。
 
-        **返回：**
-
+        返回：
         返回预测结果，类型是Tensor或Tensor元组。
 
     .. py:method:: predict_network
@@ -135,8 +123,7 @@
 
         获得该模型的预测网络。
 
-        **返回：**
-
+        返回：
         预测网络实例。
 
     .. py:method:: train(epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1, initial_epoch=0)
@@ -152,8 +139,7 @@
             - 如果 `sink_size` 大于零，每次epoch可以无限次遍历数据集，直到遍历数据量等于 `sink_size` 为止。
             - 每次epoch将从上一次遍历的最后位置继续开始遍历。该接口会构建并执行计算图，如果使用前先执行了 `Model.build` ，那么它会直接执行计算图而不构建。
 
-        **参数：**
-
+        参数：
         - **epoch** (int) – 训练执行轮次。通常每个epoch都会使用全量数据集进行训练。当 `dataset_sink_mode` 设置为True且 `sink_size` 大于零时，则每个epoch训练次数为 `sink_size` 而不是数据集的总步数。如果 `epoch` 与 `initial_epoch` 一起使用，它表示训练的最后一个 `epoch` 是多少。
         - **train_dataset** (Dataset) – 一个训练数据集迭代器。如果定义了 `loss_fn` ，则数据和标签会被分别传给 `network` 和 `loss_fn` ，此时数据集需要返回一个元组（data, label）。如果数据集中有多个数据或者标签，可以设置 `loss_fn` 为None，并在 `network` 中实现损失函数计算，此时数据集返回的所有数据组成的元组（data1, data2, data3, ...）会传给 `network` 。
         - **callbacks** (Optional[list[Callback], Callback]) – 训练过程中需要执行的回调对象或者回调对象列表。默认值：None。
@@ -167,8 +153,7 @@
 
         如果 `valid_dataset` 不为None，在训练过程中同时执行推理。更多详细信息请参考 `mindspore.Model.model.train`。
 
-        **参数：**
-
+        参数：
         - **epoch** (int) – 训练执行轮次。通常每个epoch都会使用全量数据集进行训练。当 `dataset_sink_mode` 设置为True且 `sink_size` 大于零时，则每个epoch训练次数为 `sink_size` 而不是数据集的总步数。如果 `epoch` 与 `initial_epoch` 一起使用，它表示训练的最后一个 `epoch` 是多少。
         - **train_dataset** (Dataset) – 训练数据集迭代器。如果定义了 `loss_fn` ，则数据和标签会被分别传给 `network` 和 `loss_fn` ，此时数据集需要返回一个元组（data, label）。如果数据集中有多个数据或者标签，可以设置 `loss_fn` 为None，并在 `network` 中实现损失函数计算，此时数据集返回的所有数据组成的元组（data1, data2, data3, ...）会传给 `network` 。
         - **valid_dataset** (Dataset) – 评估模型的数据集迭代器。默认值：None。
@@ -184,6 +169,5 @@
 
         获得该模型的训练网络。
 
-        **返回：**
-
+        返回：
         预测网络实例。

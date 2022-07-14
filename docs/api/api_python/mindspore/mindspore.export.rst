@@ -9,8 +9,7 @@ mindspore.export
         - 当导出文件格式为AIR、ONNX时，单个Tensor的大小不能超过2GB。
         - 当 `file_name` 没有后缀时，系统会根据 `file_format` 自动添加后缀。
 
-    **参数：**
-
+    参数：
     - **net** (Cell) – MindSpore网络结构。
     - **inputs** (Union[Tensor, Dasaset, List, Tuple, Number, Bool) – 网络的输入，如果网络有多个输入，需要一同传入。当传入的类型为 `Dataset` 时，将会把数据预处理行为同步保存起来。需要手动调整batch的大小，当前仅支持获取 `Dataset` 的 `image` 列。
     - **file_name** (str) – 导出模型的文件名称。

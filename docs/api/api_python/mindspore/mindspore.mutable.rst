@@ -10,8 +10,7 @@ mindspore.mutable
 
     为解决以上的问题，我们提供了 `mutable` 接口去设置网络的常量输入为“可变的”。一个“可变的”输入意味着这个输入成为了像Tensor一样的变量。最重要的是，我们可以对其进行求导了。
 
-    **参数：**
-
+    参数：
     - **input_data**  (Union[Tensor, tuple[Tensor], list[Tensor], dict[Tensor]]) - 要设置为可变的输入数据。
 
     .. warning::
@@ -21,10 +20,8 @@ mindspore.mutable
         - 当前暂时只支持在网络外部使用该接口。
         - 当前该接口只在图模式下生效。
 
-    **返回：**
-
+    返回：
     状态设置为可变的原输入数据。
 
-    **异常：**
-
+    异常：
     - **TypeError** – 如果 `input_data` 不是Tensor、tuple[Tensor]、list[Tensor]或dict[Tensor]的其中一种类型或者不是它们的嵌套结构。

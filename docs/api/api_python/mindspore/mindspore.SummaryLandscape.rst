@@ -9,8 +9,7 @@ mindspore.SummaryLandscape
         - 使用SummaryLandscape时，需要将代码放置到 `if __name__ == "__main__"` 中运行。
         - SummaryLandscape仅支持Linux系统。
 
-    **参数：**
-
+    参数：
     - **summary_dir** (str) - 该路径将被用来保存创建地形图所使用的数据。
 
 
@@ -22,8 +21,7 @@ mindspore.SummaryLandscape
 
         使用多进程来生成地形图。
 
-        **参数：**
-
+        参数：
         - **callback_fn** (python function) - Python函数对象，用户需要写一个没有输入的函数，返回值要求如下。
 
           - mindspore.Model：用户的模型。

@@ -10,8 +10,7 @@
         - 并行场景下存在参数的形状发生变化的情况，用户可以调用 `Parameter` 的 `init_data` 方法得到原始数据。
         - 如果网络中存在需要部分输入为 `Parameter` 的算子，则不允许这部分输入的 `Parameter` 进行转换。
 
-    **参数：**
-
+    参数：
     - **default_input** (Union[Tensor, int, float, numpy.ndarray, list]) - 初始化参数的输入值。
     - **name** (str) - 参数的名称。默认值：None。如果一个网络中存在两个及以上相同名称的 `Parameter` 对象，在定义时将提示设置一个特有的名称。
     - **requires_grad** (bool) - 是否需要微分求梯度。默认值：True。
@@ -32,12 +31,10 @@
 
         克隆参数。
 
-        **参数：**
-
+        参数：
         - **init** (Union[Tensor, str, numbers.Number]) - 初始化参数的形状和数据类型。如果 `init` 是 `Tensor` 或 `numbers.Number` ，则克隆一个具有相同数值、形状和数据类型的新参数。 如果 `init` 是 `str` ，则 `init` 将继承 `Initializer` 模块中对应的同名的类。例如，如果 `init` 是'same'，则克隆一个具有相同数据、形状和数据类型的新参数。默认值：'same'。
 
-        **返回：**
-
+        返回：
         Parameter，返回克隆的新参数。
 
     .. py:method:: comm_fusion
@@ -56,8 +53,7 @@
 
         初始化参数的数据。
 
-        **参数：**
-
+        参数：
         - **layout** (Union[None, tuple]) - 参数的layout信息。layout[dev_mat, tensor_map, slice_shape, filed_size, uniform_split, opt_shard_group]：默认值：None。仅在 `SEMI_AUTO_PARALLEL` 或 `AUTO_PARALLEL` 模式下layout不是None。
 
           - **dev_mat** (list(int)) - 该参数的设备矩阵。
@@ -69,12 +65,10 @@
 
         - **set_sliced** (bool) - 参数初始化时被设定为分片，则为True。默认值：False。
 
-        **返回：**
-
+        返回：
         初始化数据后的 `Parameter` 。如果当前 `Parameter` 已初始化，则更新 `Parameter` 数据。
 
-        **异常：**
-
+        异常：
         - **RuntimeError** - 参数使用 `Initializer` 模块进行初始化，初始化后并行模式发生更改。
         - **ValueError** - `layout` 长度小于6。
         - **TypeError** - `layout` 不是元组。
@@ -130,21 +124,18 @@
 
         设置参数数据。
 
-        **参数：**
-
+        参数：
         - **data** (Union[Tensor, int, float]) - 新数据。
         - **slice_shape** (bool) - 如果 `slice_shape` 设为True，则不检查 `data` 和当前参数shape的一致性。默认值：False。
 
-        **返回：**
-
+        返回：
         完成数据设置的新参数。
 
     .. py:method:: set_param_fl(push_to_server=False, pull_from_server=False, requires_aggr=True)
 
         设置参数和服务器的互动方式。
 
-        **参数：**
-
+        参数：
         - **push_to_server** (bool) - 表示是否将参数推送到服务器。默认值：False。
         - **pull_from_server** (bool) - 表示是否应从服务器中拉取参数。默认值：False。
         - **requires_aggr** (bool) - 表示是否应在服务器中聚合参数。默认值：True。
@@ -155,8 +146,7 @@
 
         .. note:: 仅当运行的任务处于参数服务器模式下有效。
 
-        **参数：**
-
+        参数：
         - **init_in_server** (bool) - 表示参数服务器更新的可训练参数是否在服务器上初始化。默认值：False。
 
     .. py:method:: sliced

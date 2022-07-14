@@ -5,8 +5,7 @@ mindspore.get_ps_context
 
     根据key获取参数服务器训练模式上下文中的属性值。
 
-    **参数：**
-
+    参数：
     - **attr_key** (str) - 属性的key。
 
       - enable_ps (bool)：表示是否启用参数服务器训练模式。默认值：False。
@@ -16,10 +15,8 @@ mindspore.get_ps_context
       - client_password (str)：用于解密客户端证书密钥的密码。默认值：''。
       - server_password (str)：用于解密服务端证书密钥的密码。默认值：''。
 
-    **返回：**
-
+    返回：
     根据key返回属性值。
 
-    **异常：**
-
+    异常：
     **ValueError** - 输入key不是参数服务器训练模式上下文中的属性。
