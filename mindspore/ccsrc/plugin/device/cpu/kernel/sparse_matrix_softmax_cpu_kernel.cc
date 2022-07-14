@@ -20,6 +20,8 @@
 #include <map>
 #include<string>
 #include<math.h>
+#include <functional>
+#include "kernel/common_utils.h"
 #include "plugin/device/cpu/kernel/sparse_matrix_softmax_cpu_kernel.h"
 
 namespace mindspore {
@@ -95,7 +97,8 @@ auto *output_logits_values = reinterpret_cast<float *>(outputs[logits_values]->a
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of 'logits_values' must be Float16 or Float32, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
-  return true;
+  }  return true;
+
 }
 
 
@@ -151,7 +154,29 @@ std::vector<KernelAttr> SparseMatrixSoftmaxCpuKernelMod::GetOpSupport() {
                                                        .AddOutputAttr(kNumberTypeInt32)
                                                        .AddOutputAttr(kNumberTypeInt32)
                                                        .AddOutputAttr(kNumberTypeInt32)
-                                                       .AddOutputAttr(kNumberTypeFloat16)};
+                                                       .AddOutputAttr(kNumberTypeFloat16),
+                                                     KernelAttr()
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddInputAttr(kNumberTypeFloat16)
+                                                       .AddOutputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeFloat16),
+                                                     KernelAttr()
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddOutputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeFloat32)};
   return kernel_attr_list;
 }
 
