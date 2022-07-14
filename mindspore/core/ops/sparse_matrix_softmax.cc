@@ -71,6 +71,12 @@ AbstractBasePtr SparseMatrixSoftmaxInfer(const abstract::AnalysisEnginePtr &, co
   MS_EXCEPTION_IF_NULL(in_col_indices);
   MS_EXCEPTION_IF_NULL(in_values);
 
+//  if (primitive->HasAttr(kBatchRank)) {
+//    auto value_ptr = primitive->GetAttr(kBatchRank);
+//
+//  }
+
+
 
   // 1-D indptr
   CheckSparseShape(in_row_pointers->shape()->shape().size(), 1, " indptr");
@@ -86,14 +92,6 @@ AbstractBasePtr SparseMatrixSoftmaxInfer(const abstract::AnalysisEnginePtr &, co
 
   auto in_type = in_values->element()->BuildType();
 
-//  if (in_dense_value.size() != kSMAShapeSize) {
-//    MS_EXCEPTION(ValueError) << "Currently only supports 2-dimensional csr tensor, but got shape length = "
-//                             << in_dense_value.size() << ".";
-//  }
-//  if (in_dense_shape[0] + 1 != in_row_pointers->shape()->shape()[0]) {
-//    MS_EXCEPTION(ValueError) << "Indptr must have length (dense_shape[0] + 1), but got "
-//                             << in_row_pointers->shape()->shape()[0];
-//  }
 
   ShapeVector out_shape{in_col_indices_shape[0]};
   auto out_dense_shape = std::make_shared<AbstractTensor>(
