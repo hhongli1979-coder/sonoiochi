@@ -167,7 +167,6 @@ bool SparseStride(kernel::AddressPtr indices, int64_t num_elements, std::vector<
                   std::vector<size_t> &result, int64_t set2_nums, int64_t set2_dim) {
   std::vector<size_t> group_indices;
   auto indices_ptr = reinterpret_cast<int64_t *>(indices->addr);
-  int kRank = 2;
   Int64_matrix indices_flat(indices_ptr, set2_nums, set2_dim);
   result.clear();
   int64_t i = 0;
@@ -178,7 +177,7 @@ bool SparseStride(kernel::AddressPtr indices, int64_t num_elements, std::vector<
     if (std::equal(group_indices.begin(), group_indices.end(), &indices_flat(j,0), pred)){
       num++;
       j++;
-    } else{s
+    } else{
       result.push_back(num);
       num = 0;
       i++;
