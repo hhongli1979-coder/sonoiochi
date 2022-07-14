@@ -22,6 +22,7 @@ namespace mindspore {
 class DelegateSession : public InferSession {
 public:
   DelegateSession() = default;
+  DelegateSession(std::shared_ptr<mindspore::Delegate> delegate) : delegate_(delegate) {}
   virtual ~DelegateSession() = default;
 
   Status Init(const std::shared_ptr<Context> context) override;
@@ -36,6 +37,9 @@ public:
   std::vector<std::string> GetInputNames() override;
   tensor::TensorPtr GetOutputByTensorName(const std::string &tensorName) override;
   tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
+
+private:
+  std::shared_ptr<mindspore::Delegate> delegate_;
 };
 
 }  // namespace mindspore

@@ -134,21 +134,20 @@ std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<
 }
 
 SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> context) {
-  MS_EXCEPTION_IF_NULL(context);
   SessionConfig config;
-  if (context->GetDelegate() != nullptr) {
-    config.delegates_.emplace_back(context->GetDelegate());
-  }
-  auto device_contexts = context->MutableDeviceInfo();
-  for (auto device_context : device_contexts) {
-    // delegate init
-    MS_EXCEPTION_IF_NULL(device_context);
-    // get graph executor delegate
-    std::shared_ptr<Delegate> delegate = mindspore::GraphExecutorRegistry::GetInstance()->GetDelegate(device_context->GetDeviceType(),
-                                                                            device_context->GetProvider());
-    if (delegate == nullptr) {
-      delegate = mindspore::DelegateRegistry::GetInstance()->GetDelegate(device_context->GetDeviceType(),
-                                                                         device_context->GetProvider());
+  if (context != nullptr) {
+    if (context->GetDelegate() != nullptr) {
+      config.delegates_.emplace_back(context->GetDelegate());
+    }
+    auto &device_contexts = context->MutableDeviceInfo();
+    for (auto device_context : device_contexts) {
+      // delegate init
+      MS_EXCEPTION_IF_NULL(device_context);
+      // get graph executor delegate
+      auto delegate = mindspore::DelegateRegistry::GetInstance()->GetDelegate(device_context->GetDeviceType(),
+                                                                           device_context->GetProvider());
+
+      MS_LOG(ERROR) << device_context->GetDeviceType() << " " << device_context->GetProvider();
     }
   }
 
@@ -165,6 +164,8 @@ SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> cont
   return config;
 }
 
-static std::shared_ptr<InferSession> DefaultSessionCreator(const SessionConfig &config) { return std::make_shared<DefaultInferSession>(); }
+static std::shared_ptr<InferSession> DefaultSessionCreator(const SessionConfig &config) {
+  return std::make_shared<DefaultInferSession>();
+}
 REG_SESSION(kDefaultSession, DefaultSessionCreator);
 }  // namespace mindspore

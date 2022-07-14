@@ -21,6 +21,8 @@
 #include "include/api/delegate.h"
 #include "utils/hash_map.h"
 
+#include "extendrt/delegate/graph_executor/factory.h"
+
 namespace mindspore {
 class DelegateRegistry {
  public:
@@ -43,6 +45,13 @@ class DelegateRegistry {
   }
 
   std::shared_ptr<Delegate> GetDelegate(const mindspore::DeviceType &device_type, const std::string &provider) {
+    // first find graph executor delegate
+    auto graph_executor_delegate = GraphExecutorRegistry::GetInstance()->GetDelegate(device_type, provider);
+    if (graph_executor_delegate != nullptr) {
+      return graph_executor_delegate;
+    }
+
+    //  find common delegate
     auto it = creator_map_.find(device_type);
     if (it == creator_map_.end()) {
       return nullptr;

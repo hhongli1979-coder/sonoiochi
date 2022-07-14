@@ -18,6 +18,7 @@
 
 #include "extendrt/session/delegate_session.h"
 
+
 namespace mindspore {
 class GraphExecutorSession : public DelegateSession {
 public:

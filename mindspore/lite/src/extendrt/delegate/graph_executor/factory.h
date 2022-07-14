@@ -18,7 +18,6 @@
 
 #include <functional>
 
-#include "extendrt/delegate/factory.h"
 #include "extendrt/delegate/graph_executor/delegate.h"
 #include "utils/hash_map.h"
 
