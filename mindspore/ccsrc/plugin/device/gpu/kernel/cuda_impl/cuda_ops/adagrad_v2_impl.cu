@@ -105,7 +105,7 @@ __global__ void ApplyAdagradV2Kernel(const size_t size,
     if (update_slots) {
       accumulation[i] += __float2half(gradient[i]) * __float2half(gradient[i]);
     }
-    variable[i] -= __float2half(learning_rate[0]) * __float2half(gradient[i]) / 
+    variable[i] -= __float2half(learning_rate[0]) * __float2half(gradient[i]) /
                                 (SqrtFunc(accumulation[i] + __float2half(epsilon)));
   }
 }
