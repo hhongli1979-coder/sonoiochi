@@ -1,4 +1,4 @@
-   """GLU op"""
+"""GLU op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
 glu_op_info = TBERegOp("GLU") \      # 算子信息注册返回值命名为注册文件名 + _op_info
