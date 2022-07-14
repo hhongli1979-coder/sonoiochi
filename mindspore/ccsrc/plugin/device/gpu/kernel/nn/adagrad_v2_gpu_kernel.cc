@@ -40,8 +40,8 @@ void AdagradV2GpuKernelMod::InOutputResize(const BaseOperatorPtr &base_operator,
                                                               inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
   std::vector<int64_t> accumulation_shape_ = std::vector<int64_t>(
     inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(), inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
-  std::vector<int64_t> learning_rate_shape_ = std::vector<int64_t>(
-    inputs.at(kIndex2)->GetDeviceShapeAdaptively().begin(), inputs.at(kIndex2)->GetDeviceShapeAdaptively().end());
+//   std::vector<int64_t> learning_rate_shape_ = std::vector<int64_t>(
+//     inputs.at(kIndex2)->GetDeviceShapeAdaptively().begin(), inputs.at(kIndex2)->GetDeviceShapeAdaptively().end());
   std::vector<int64_t> gradient_shape_ = std::vector<int64_t>(inputs.at(kIndex3)->GetDeviceShapeAdaptively().begin(),
                                                               inputs.at(kIndex3)->GetDeviceShapeAdaptively().end());
   input_elements_ = std::accumulate(variable_shape_.begin(), variable_shape_.end(), 1, std::multiplies<int64_t>());
