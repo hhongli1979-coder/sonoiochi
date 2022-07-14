@@ -15,7 +15,7 @@
  */
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_MARTRIX_SOFTMAX_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_MARTRIX_SOFTMAX_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_MARTRIX_SOFTMAX__CPU_KERNEL_H_
 
 #include <thread>
 #include <vector>
@@ -46,7 +46,7 @@ protected:
 private:
 
  TypeId dtype_{kTypeUnknown};
-//
+
  template <typename T>
   void LaunchKernel(T *input_logits_values,T *output_logits_values,int *input_logits_col_indices,int *input_logits_dense_shape);
 
