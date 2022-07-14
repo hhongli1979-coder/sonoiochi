@@ -29,7 +29,8 @@ namespace gnn {
 
 LocalNode::LocalNode(NodeIdType id, NodeType type, WeightType weight)
     : Node(id, type, weight), rnd_(GetRandomDevice()) {
-  rnd_.seed(GetSeed());
+  rnd_seed_ = GetSeed();
+  // rnd_.seed(GetSeed());
 }
 
 Status LocalNode::GetFeatures(FeatureType feature_type, std::shared_ptr<Feature> *out_feature) {
@@ -96,6 +97,7 @@ Status LocalNode::GetSampledNeighbors(NodeType neighbor_type, int32_t samples_nu
                                       std::vector<NodeIdType> *out_neighbors) {
   std::vector<NodeIdType> neighbors;
   neighbors.reserve(samples_num);
+  rnd_.seed(rnd_seed_);
   auto itr = neighbor_nodes_.find(neighbor_type);
   if (itr != neighbor_nodes_.end()) {
     if (strategy == SamplingStrategy::kRandom) {
