@@ -122,7 +122,7 @@ class DfGraphConvertor {
   DfGraphConvertor &GenerateCheckpointGraph();
   DfGraphConvertor &GenerateBroadcastGraph(const TensorOrderMap &tensors);
   void InitParamWithData(const TensorOrderMap &tensors);
-  OutHandler GetNormalOpInput(const AnfNodePtr &pred);
+  OutHandler GetNormalOpInput(const AnfNodePtr &node, const AnfNodePtr &pred);
   void DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i);
   void SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   void SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broadcast, const std::vector<GeTensorDesc> &broadcast_desc,
@@ -227,6 +227,10 @@ class DfGraphConvertor {
   void SetWhileOutputHandle(const OperatorPtr &prev_while_op);
   void GetWhileUsedInputIndex(const std::vector<AnfNodePtr> &graphs);
   AnfNodePtr GetPred();
+
+  AnfNodePtr GetRealInputNodeV2(const CNodePtr &node, const AnfNodePtr &input);
+  bool IsDataInput(const AnfNodePtr &node, uint32_t input_index);
+  void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node);
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
