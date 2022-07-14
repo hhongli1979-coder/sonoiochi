@@ -33,7 +33,7 @@ __global__ void GatherKernel(const T *input, const S *index, T *output, const si
         j += static_cast<S>(dim_at_axis_input);
     }
     size_t j_read = static_cast<size_t>(j);
-    if (j < 0 || j_read >= dim_at_axis_input){
+    if (j < 0 || j_read >= dim_at_axis_input) {
       *flag = true;
     } else {
       size_t read_id = i * dim_at_axis_input * dim_after_axis + j_read * dim_after_axis + k;

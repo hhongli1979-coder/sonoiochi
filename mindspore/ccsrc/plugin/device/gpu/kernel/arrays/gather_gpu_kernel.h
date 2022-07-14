@@ -64,7 +64,7 @@ class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
     auto input_addr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
     auto index_addr = reinterpret_cast<S *>(inputs.at(index_idx_)->addr);
     auto output_addr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
-    auto flag_ptr = reinterpret_cast<T *>(workspace.at(kIndex0)->addr);
+    auto flag_ptr = reinterpret_cast<bool *>(workspace.at(kIndex0)->addr);
     auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
 
     const size_t k2Idx = 2;
