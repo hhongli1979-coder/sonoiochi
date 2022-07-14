@@ -40,6 +40,7 @@ from .exp import _exp_aicpu
 from .expm1 import _expm1_aicpu
 from .identity import _identity_aicpu
 from .identity_n import _identity_n_aicpu
+from .index_fill import _index_fill_aicpu
 from .edit_distance import _edit_distance_aicpu
 from .unique_with_pad import _unique_with_pad_aicpu
 from .bartlett_window import _bartlett_window_aicpu
@@ -261,3 +262,4 @@ from .unique_consecutive import _unique_consecutive_aicpu
 from .sparse_tensor_dense_mat_mul import _sparse_tensor_dense_mat_mul_aicpu
 from .sparse_matrix_nnz import _sparse_matrix_nnz_aicpu
 from .dense_to_sparse_set_operation import _dense_to_sparse_set_operation_aicpu
+from .multinomial import _multinomial_aicpu

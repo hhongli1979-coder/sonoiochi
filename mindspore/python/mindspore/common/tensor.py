@@ -719,7 +719,7 @@ class Tensor(Tensor_):
         Refer to :func:`mindspore.ops.bitwise_and` for more detail.
 
         Args:
-            x (Tensor): The input tensor.
+            x (Tensor): The input tensor with int16, int32 or uint16 data type.
 
         Returns:
             Tensor, has the same type as the `x`.
@@ -746,7 +746,7 @@ class Tensor(Tensor_):
         Refer to :func:`mindspore.ops.bitwise_or` for more detail.
 
         Args:
-            x (Tensor): The input tensor.
+            x (Tensor): The input tensor with int16, int32 or uint16 data type.
 
         Returns:
             Tensor, has the same type as the `x`.
@@ -773,7 +773,7 @@ class Tensor(Tensor_):
         Refer to :func:`mindspore.ops.bitwise_xor` for more detail.
 
         Args:
-            x (Tensor): The input tensor.
+            x (Tensor): The input tensor with int16, int32 or uint16 data type.
 
         Returns:
             Tensor, has the same type as the `x`.
@@ -897,7 +897,10 @@ class Tensor(Tensor_):
         """
         Ger product of `self` and `x`. Calculate the outer product of two arrays. If `self` is a 1D
         Tensor of shape :math:`(m,)` and `x` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a Tensor of
-        shape :math:`(m * n)`.
+        shape :math:`(m, n)`.
+
+        Note:
+            Currently Ascend does not support float64 data input.
 
         Refer to :func:`mindspore.ops.ger` for more detail.
 
@@ -1379,7 +1382,7 @@ class Tensor(Tensor_):
         Flips all bits of this Tensor element-wise.
 
         .. math::
-            out_i = ~x_{i}
+            out_i = \sim x_{i}
 
         Returns:
             Tensor, has the same shape as as self Tensor.
@@ -3758,29 +3761,31 @@ class Tensor(Tensor_):
         return tensor_operator_registry.get('concatenate')(axis)(repeated_subs)
 
     def bernoulli(self, p=0.5, seed=-1):
-        """
+        r"""
         Randomly set the elements of output to 0 or 1 with the probability of P which follows the Bernoulli
         distribution.
 
         .. math::
 
-            out_{i} ~ Bernoulli(p_{i})
+            out_{i} \sim Bernoulli(p_{i})
 
         Args:
-            p (Union[Tensor, float], optional): The shape of p need to be broadcast. The elements of p represent the
-                                                probability of setting 1 for the corresponding broadcast position of
-                                                the current Tensor. Default: 0.5.
-            seed (int, optional): The seed value for random generating. Default: -1.
+            p (Union[Tensor, float], optional): The shape of p need to be broadcast. Data type must be float32 or
+                                                float64. The elements of p represent the probability of setting 1 for
+                                                the corresponding broadcast position of the current Tensor. The value
+                                                of `p` must be in the range `[0, 1]`. Default: 0.5.
+            seed (int, optional): The seed value for random generating. The value of `seed` must be -1 or a positive
+                                  integer. Default: -1, which means using the current timestamp.
 
         Returns:
-            Tensor, with the same shape and type as x.
+            output (Tensor), with the same shape and type as x.
 
         Raises:
-            TypeError: If dtype of Tensor is not one of: int8, uint8, int16, int32，int64，bool, float32, float64.
+            TypeError: If dtype of Tensor is not one of: int8, uint8, int16, int32, int64, bool, float32, float64.
             TypeError: If dtype of `p` is not one of: float32, float64.
-            TypeError: If dtype of `seed` is not an int.
+            TypeError: If dtype of `seed` is not int.
             ValueError: If `p` is not in range [0, 1].
-            ValueError: If `seed` is less than 0.
+            ValueError: If `seed` is less than 0 and not -1.
 
         Supported Platforms:
             ``GPU``

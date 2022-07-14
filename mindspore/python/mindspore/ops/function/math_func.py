@@ -955,12 +955,12 @@ def inplace_add(x, v, indices):
     Adds `v` into specified rows of `x`. Computes `y` = `x`; y[i,] += `v`.
 
     Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
-            to add with `v`. It is an integer or a tuple, whose value is in [0, the first dimension size of `x`).
         x (Tensor) - The first input is a tensor whose data type is float16, float32, float64 or int32.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         v (Tensor) - The second input is a tensor that has the same dimension sizes as `x` except
             the first dimension, which must be the same as indices' size. It has the same data type with `x`.
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
+            to add with `v`. It is an integer or a tuple, whose value is in [0, the first dimension size of `x`).
 
     Returns:
         Tensor, has the same shape and dtype as `x`.
@@ -1904,7 +1904,7 @@ def bessel_j1(x):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = ops.bessel_j1(x)
         >>> print(output)
-        [0.24226846,  0.44005059,  0.57672481, -0.06604333]
+        [0.24226846  0.44005059  0.57672481 -0.06604333]
     """
     return bessel_j1_(x)
 
@@ -1931,7 +1931,7 @@ def bessel_i0(x):
         >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
         >>> output = ops.bessel_i0(x)
         >>> print(output)
-        [1.26606588, 1.06348337, 1.06348337, 1.26606588]
+        [1.26606588 1.06348337 1.06348337 1.26606588]
     """
     return bessel_i0_(x)
 
@@ -1958,7 +1958,7 @@ def bessel_i0e(x):
         >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
         >>> output = ops.bessel_i0e(x)
         >>> print(output)
-        [0.46575961, 0.64503527, 0.64503527, 0.46575961]
+        [0.46575961 0.64503527 0.64503527 0.46575961]
     """
     return bessel_i0e_(x)
 
@@ -1985,7 +1985,7 @@ def bessel_k0(x):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = ops.bessel_k0(x)
         >>> print(output)
-        [0.92441907, 0.42102444, 0.11389387, 0.01115968]
+        [0.92441907 0.42102444 0.11389387 0.01115968]
     """
     return bessel_k0_(x)
 
@@ -2012,7 +2012,7 @@ def bessel_k0e(x):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = ops.bessel_k0e(x)
         >>> print(output)
-        [1.52410939, 1.14446308, 0.84156822, 0.60929767]
+        [1.52410939 1.14446308 0.84156822 0.60929767]
     """
     return bessel_k0e_(x)
 
@@ -3382,21 +3382,23 @@ def bernoulli(x, p=0.5, seed=-1):
 
     Args:
         x (Tensor): Tensor of shape :math:`(N,*)` where :math:`*` means, any number of additional dimensions. Data
-                    type must be int8, uint8, int16, int32，int64，bool, float32 or float64。
-        p (Union[Tensor, float], optional): The shape of p need to be broadcast. The elements of p represent the
-                                            probability of setting 1 for the corresponding broadcast position of
-                                            the current Tensor. Default: 0.5.
-        seed (int, optional): The seed value for random generating. Default: -1.
+                    type must be int8, uint8, int16, int32, int64, bool, float32 or float64.
+        p (Union[Tensor, float], optional): The shape of p need to be broadcast. Data type must be float32 or float64.
+                                            The elements of p represent the probability of setting 1 for the
+                                            corresponding broadcast position of the current Tensor. The value of `p`
+                                            must be in the range `[0, 1]`. Default: 0.5.
+        seed (int, optional): The seed value for random generating. The value of `seed` must be -1 or a positive
+                              integer. Default: -1, which means using the current timestamp.
 
     Returns:
-        Tensor, with the same shape and type as x.
+        output (Tensor), with the same shape and type as x.
 
     Raises:
-        TypeError: If `seed` is not an int.
-        TypeError: If dtype of `input` is not one of: int8, uint8, int16, int32，int64，bool, float32, float64.
-        TypeError: If dtype of `input` is not one of: float32, float64.
+        TypeError: If dtype of `x` is not one of: int8, uint8, int16, int32, int64, bool, float32, float64.
+        TypeError: If dtype of `p` is not one of: float32, float64.
+        TypeError: If dtype of `seed` is not int.
         ValueError: If `p` is not in range [0, 1].
-        ValueError: If `seed` is less than 0.
+        ValueError: If `seed` is less than 0 and not -1.
 
     Supported Platforms:
         ``GPU``
@@ -3819,24 +3821,24 @@ def logsumexp(x, axis, keep_dims=False):
     return x_logsumexp + x_max
 
 
-def amin(x, axis, keep_dims=False):
+def amin(x, axis=(), keep_dims=False):
     r"""
     Reduces a dimension of a tensor by the minimum value in the dimension, by default. And also can
     reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                          If false, don't keep these dimensions. Default: False.
         x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
+                          If false, don't keep these dimensions. Default: False.
 
     Raises:
-        TypeError: If `keep_dims` is not a bool.
         TypeError: If `x` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
+        TypeError: If `keep_dims` is not a bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3853,23 +3855,23 @@ def amin(x, axis, keep_dims=False):
         ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
         >>> output = ops.amin(x)
         >>> print(output)
-        [[[1.]]]
+        1.0
         >>> print(output.shape)
-        (1, 1, 1)
+        ()
         >>> # case 2: Reduces a dimension along axis 0.
-        >>> output = opops.amin(x, 0)
+        >>> output = ops.amin(x, 0, True)
         >>> print(output)
         [[[1. 1. 1. 1. 1. 1.]
           [2. 2. 2. 2. 2. 2.]
           [3. 3. 3. 3. 3. 3.]]]
         >>> # case 3: Reduces a dimension along axis 1.
-        >>> output = ops.amin(x, 1)
+        >>> output = ops.amin(x, 1, True)
         >>> print(output)
         [[[1. 1. 1. 1. 1. 1.]]
          [[4. 4. 4. 4. 4. 4.]]
          [[7. 7. 7. 7. 7. 7.]]]
         >>> # case 4: Reduces a dimension along axis 2.
-        >>> output = ops.amin(x, 2)
+        >>> output = ops.amin(x, 2, True)
         >>> print(output)
         [[[1.]
           [2.]
@@ -3884,24 +3886,24 @@ def amin(x, axis, keep_dims=False):
     return _get_cache_prim(P.ReduceMin)(keep_dims)(x, axis)
 
 
-def amax(x, axis, keep_dims=False):
+def amax(x, axis=(), keep_dims=False):
     r"""
     Reduces a dimension of a tensor by the maximum value in this dimension, by default. And also can
     reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                          If false, don't keep these dimensions. Default: False.
         x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
+                          If false, don't keep these dimensions. Default: False.
 
     Raises:
-        TypeError: If `keep_dims` is not a bool.
         TypeError: If `x` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
+        TypeError: If `keep_dims` is not a bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3918,23 +3920,23 @@ def amax(x, axis, keep_dims=False):
         ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
         >>> output = ops.amax(x)
         >>> print(output)
-        [[[9.]]]
+        9.0
         >>> print(output.shape)
-        (1, 1, 1)
+        ()
         >>> # case 2: Reduces a dimension along axis 0.
-        >>> output = ops.amax(x, 0)
+        >>> output = ops.amax(x, 0, True)
         >>> print(output)
         [[[7. 7. 7. 7. 7. 7.]
           [8. 8. 8. 8. 8. 8.]
           [9. 9. 9. 9. 9. 9.]]]
         >>> # case 3: Reduces a dimension along axis 1.
-        >>> output = ops.amax(x, 1)
+        >>> output = ops.amax(x, 1, True)
         >>> print(output)
         [[[3. 3. 3. 3. 3. 3.]]
          [[6. 6. 6. 6. 6. 6.]]
          [[9. 9. 9. 9. 9. 9.]]]
         >>> # case 4: Reduces a dimension along axis 2.
-        >>> output = ops.amax(x, 2)
+        >>> output = ops.amax(x, 2, True)
         >>> print(output)
         [[[1.]
           [2.]
@@ -3949,24 +3951,24 @@ def amax(x, axis, keep_dims=False):
     return _get_cache_prim(P.ReduceMax)(keep_dims)(x, axis)
 
 
-def mean(x, axis, keep_dims=False):
+def mean(x, axis=(), keep_dims=False):
     r"""
     Reduces a dimension of a tensor by averaging all elements in the dimension, by default. And also can reduce
     a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                          If false, don't keep these dimensions. Default: False.
         x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
+                          If false, don't keep these dimensions. Default: False.
 
     Raises:
-        TypeError: If `keep_dims` is not a bool.
         TypeError: If `x` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
+        TypeError: If `keep_dims` is not a bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3984,23 +3986,23 @@ def mean(x, axis, keep_dims=False):
         ... mindspore.float32)
         >>> output = ops.mean(x)
         >>> print(output)
-        [[[5.]]]
+        5.0
         >>> print(output.shape)
-        (1, 1, 1)
+        ()
         >>> # case 2: Reduces a dimension along the axis 0
-        >>> output = ops.mean(x, 0)
+        >>> output = ops.mean(x, 0, True)
         >>> print(output)
         [[[4. 4. 4. 4. 4. 4.]
           [5. 5. 5. 5. 5. 5.]
           [6. 6. 6. 6. 6. 6.]]]
         >>> # case 3: Reduces a dimension along the axis 1
-        >>> output = ops.mean(x, 1)
+        >>> output = ops.mean(x, 1, True)
         >>> print(output)
         [[[2. 2. 2. 2. 2. 2.]]
          [[5. 5. 5. 5. 5. 5.]]
          [[8. 8. 8. 8. 8. 8.]]]
         >>> # case 4: Reduces a dimension along the axis 2
-        >>> output = ops.mean(x, 2)
+        >>> output = ops.mean(x, 2, True)
         >>> print(output)
         [[[ 2.]
           [ 2.]
@@ -4016,24 +4018,24 @@ def mean(x, axis, keep_dims=False):
     return _get_cache_prim(P.ReduceMean)(keep_dims)(x, axis)
 
 
-def prod(x, axis, keep_dims=False):
+def prod(x, axis=(), keep_dims=False):
     r"""
     Reduces a dimension of a tensor by multiplying all elements in the dimension, by default. And also can
     reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
     controlling `keep_dims`.
 
     Args:
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                          If false, don't keep these dimensions. Default: False.
         x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
+                          If false, don't keep these dimensions. Default: False.
 
     Raises:
-        TypeError: If `keep_dims` is not a bool.
         TypeError: If `x` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
+        TypeError: If `keep_dims` is not a bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4050,23 +4052,23 @@ def prod(x, axis, keep_dims=False):
         ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
         >>> output = ops.prod(x)
         >>> print(output)
-        [[[2.2833798e+33]]]
+        2.2833798e+33
         >>> print(output.shape)
-        (1, 1, 1)
+        ()
         >>> # case 2: Reduces a dimension along axis 0.
-        >>> output = ops.prod(x, 0)
+        >>> output = ops.prod(x, 0, True)
         >>> print(output)
         [[[ 28.  28.  28.  28.  28.  28.]
           [ 80.  80.  80.  80.  80.  80.]
           [162. 162. 162. 162. 162. 162.]]]
         >>> # case 3: Reduces a dimension along axis 1.
-        >>> output = ops.prod(x, 1)
+        >>> output = ops.prod(x, 1, True)
         >>> print(output)
         [[[  6.   6.   6.   6.   6.   6.]]
          [[120. 120. 120. 120. 120. 120.]]
          [[504. 504. 504. 504. 504. 504.]]]
         >>> # case 4: Reduces a dimension along axis 2.
-        >>> output = ops.prod(x, 2)
+        >>> output = ops.prod(x, 2, True)
         >>> print(output)
         [[[1.00000e+00]
           [6.40000e+01]

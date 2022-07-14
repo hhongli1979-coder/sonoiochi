@@ -1490,7 +1490,7 @@ class MatrixSetDiagV3(Primitive):
     Outputs:
         A Tensor. Has the same type as x.
         Let x has r+1 dimensions [I, J, ..., L, M, N].
-        The output is a tensor of rank k+1 with dimensions [I, J, ..., L, M, N], the same as input x.
+        The output is a tensor of rank r+1 with dimensions [I, J, ..., L, M, N], the same as input x.
 
     Raises:
         TypeError: If any input is not Tensor.
@@ -1509,7 +1509,7 @@ class MatrixSetDiagV3(Primitive):
             0), x.shape[-1] + min(-k[0], 0)).
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[7, 7, 7, 7],
@@ -2218,10 +2218,10 @@ class ArgMinWithValue(Primitive):
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
 
-        - index (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
+        - **index** (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
           output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
           :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - values (Tensor) - The minimum value of input tensor, with the same shape as index.
+        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
 
     Raises:
         TypeError: If `keep_dims` is not a bool.
@@ -6302,7 +6302,7 @@ class Range(PrimitiveWithCheck):
         >>> delta = Tensor(4, mstype.int32)
         >>> output = ops.Range()(start, limit, delta)
         >>> print(output)
-        [0, 4, 8]
+        [0 4 8]
     """
 
     @prim_attr_register
@@ -7522,9 +7522,26 @@ class IndexFill(Primitive):
     by selecting the indices in the order given in index.
 
     Refer to :func:`mindspore.ops.index_fill` for more detail.
+    Inputs:
+        - **x** (Tensor) - Input tensor.
+          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **dim** (Union[int, Tensor]) - Dimension along which to fill the input tensor. Only supports
+          a 0-D tensor or an int number.
+        - **index** (Tensor) - Indices of the input tensor to fill in. Only supports a 0-D or 1-D tensor.
+        - **value** (Tensor) - Value to fill the returned tensor. Only supports a 0-D tensor or a scalar.
+
+    Outputs:
+        Tensor, has the same type and shape as input tensor.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `dim` is neither a int number nor a tensor.
+        TypeError: If `index` is not a Tensor.
+        TypeError: If `value` is not a Tensor/Scalar.
+        TypeError: If dtype of `index` is not int32.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -7542,6 +7559,7 @@ class IndexFill(Primitive):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize IndexFill"""
         self.init_prim_io_names(inputs=['x', 'dim', 'index', 'value'], outputs=['y'])
 
 

@@ -90,6 +90,36 @@ mindspore.Tensor
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
 
+    .. py:method:: arg_min_with_value(axis=0, keep_dims=False)
+
+        根据指定的索引计算最小值，并返回索引和值。
+
+        在给定轴上计算输入Tensor的最小值，并且返回最小值和索引。
+
+        .. note::
+            在auto_parallel和semi_auto_parallel模式下，不能使用第一个输出索引。
+
+        .. warning::
+            - 如果有多个最小值，则取第一个最小值的索引。
+            - `axis` 的取值范围为[-dims, dims - 1]。`dims` 为输入Tensor的维度长度。
+
+        **参数：**
+
+        - **axis** (int) - 指定计算维度。默认值：0。
+        - **keep_dims** (bool) - 表示是否减少维度。如果为True，则输出维度和输入维度相同。如果为False，则减少输出维度。默认值：False。
+
+        **返回：**
+
+        tuple (Tensor)，表示2个Tensor组成的tuple，包含对应的索引和输入Tensor的最小值。
+
+        - **index** (Tensor) - 输入Tensor最小值的索引。如果 `keep_dims` 为True，则输出Tensor的shape为 :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)` 。否则，shape为 :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` 。
+        - **output_x** (Tensor) - 输入Tensor的最小值，其shape与索引相同。
+
+        **异常：**
+
+        - **TypeError** - `keep_dims` 不是bool。
+        - **TypeError** - `axis` 不是int。
+
     .. py:method:: argmax(axis=None)
 
         返回指定轴上最大值的索引。
@@ -165,12 +195,12 @@ mindspore.Tensor
 
         .. math::
 
-            out_{i} ~ Bernoulli(p_{i})
+            out_{i} \sim Bernoulli(p_{i})
 
         **参数：**
 
         - **p** (Union[Tensor, float], 可选) - shape需要可以被广播到当前Tensor。其数据类型为float32或float64。`p` 中每个值代表输出Tensor中对应广播位置为1的概率，数值范围在0到1之间。默认值：0.5。
-        - **seed** (int, 可选) - 随机种子，用于生成随机数，数值范围是正数，默认取当前时间。默认值：-1。
+        - **seed** (int, 可选) - 随机种子，用于生成随机数，数值范围是-1或正整数。默认值：-1，代表取当前时间戳。
 
         **返回：**
 
@@ -179,9 +209,9 @@ mindspore.Tensor
         **异常：**
 
         - **TypeError** - 当前Tensor的数据类型不在int8, uint8, int16, int32，int64，bool, float32和float64中。
-        - **TypeError** - `p` 的数据类型既不是float16也不是float32。
+        - **TypeError** - `p` 的数据类型既不是float32也不是float64。
         - **TypeError** - `seed` 不是int。
-        - **ValueError** - `seed` 是负数。
+        - **ValueError** - `seed` 是负数且不为-1。
         - **ValueError** - `p` 数值范围不在0到1之间。
 
     .. py:method:: bitwise_and(x)
@@ -192,7 +222,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -206,7 +236,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -220,7 +250,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -686,7 +716,7 @@ mindspore.Tensor
 
         Tensor是否已经初始化。
 
-    .. py:method:: index_fill(dim, index, value):
+    .. py:method:: index_fill(dim, index, value)
 
         按 `index` 中给定的顺序选择索引，将输入 `value` 值填充到当前Tensor的所有 `dim` 维元素。
 
@@ -739,7 +769,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **v** (Tensor) - 用来更新的值。
+        - **v** (Tensor) - 用来更新的值。有相同的数据类型和除第一维外相同的shape。第一维的大小应该与 `indices` 大小相同。
         - **indices** (Union[int, tuple]) - 待更新值在原Tensor中的索引。
 
         **返回：**
@@ -774,7 +804,7 @@ mindspore.Tensor
         按位翻转当前Tensor。
 
         .. math::
-            out_i = ~x_{i}
+            out_i = \sim x_{i}
 
         其中 `x` 表示当前Tensor。
 
@@ -1600,6 +1630,9 @@ mindspore.Tensor
     .. py:method:: tan()
 
         返回每个元素的正切值。
+        .. math::
+
+            out_i = tan(x_i)
 
         **返回：**
 

@@ -2523,9 +2523,9 @@ class MaxPool3DWithArgmax(Primitive):
         >>> max_pool3d_with_arg_op = ops.MaxPool3DWithArgmax(ksize=2, strides=1, pads=1)
         >>> output_tensor, argmax = max_pool3d_with_arg_op(x)
         >>> print(output_tensor.shape)
-        [2, 1, 3, 3, 3]
+        (2, 1, 3, 3, 3)
         >>> print(argmax.shape)
-        [2, 1, 3, 3, 3]
+        (2, 1, 3, 3, 3)
     """
 
     @prim_attr_register
@@ -5913,7 +5913,9 @@ class ApplyAdadelta(Primitive):
 class ApplyAdagrad(Primitive):
     r"""
     Updates relevant entries according to the adagrad scheme.
-    It has been proposed in Adaptive Subgradient Methods for Online Learning and Stochastic Optimization.
+    The Adagrad algorithm was proposed in
+    `Adaptive Subgradient Methods for Online Learning and Stochastic Optimization
+    <http://www.jmlr.org/papers/volume12/duchi11a/duchi11a.pdf>`_.
     This module can adaptively assign different learning rates for each parameter in view of the uneven number
     of samples for different parameters.
 
@@ -6161,7 +6163,7 @@ class SparseApplyAdagrad(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class SparseApplyAdagradV2(PrimitiveWithInfer):
+class SparseApplyAdagradV2(Primitive):
     r"""
     Updates relevant entries according to the adagrad scheme, one more epsilon attribute than SparseApplyAdagrad.
 
@@ -6208,7 +6210,7 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -6247,21 +6249,6 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         self.use_locking = validator.check_value_type("update_slots", update_slots, [bool], self.name)
         self.update_slots = validator.check_value_type("use_locking", use_locking, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, var_shape, accum_shape, grad_shape, indices_shape):
-        validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
-        validator.check('len of var shape', len(var_shape), 'len of grad shape', len(grad_shape), Rel.EQ, self.name)
-        if len(var_shape) > 1:
-            validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
-        validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
-        return var_shape, accum_shape
-
-    def infer_dtype(self, var_type, accum_type, grad_type, indices_type):
-        args = {'var': var_type, 'accum': accum_type, 'grad': grad_type}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('indices', indices_type, [mstype.int32], self.name)
-        return var_type, accum_type
 
 
 class ApplyProximalAdagrad(Primitive):
@@ -6516,7 +6503,7 @@ class ApplyAddSign(Primitive):
         RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -6725,6 +6712,8 @@ class ApplyGradientDescent(Primitive):
 class ApplyProximalGradientDescent(Primitive):
     r"""
     Updates relevant entries according to the FOBOS(Forward Backward Splitting) algorithm.
+    Refer to the paper `Efficient Learning using Forward-Backward Splitting
+    <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_ for more detail。
 
     .. math::
         \begin{array}{ll} \\
@@ -8941,6 +8930,9 @@ class HShrink(Primitive):
 class ApplyAdagradDA(Primitive):
     r"""
     Update `var` according to the proximal adagrad scheme.
+    The Adagrad algorithm was proposed in
+    `Adaptive Subgradient Methods for Online Learning and Stochastic Optimization
+    <http://www.jmlr.org/papers/volume12/duchi11a/duchi11a.pdf>`_.
 
     .. math::
         \begin{array}{ll} \\
