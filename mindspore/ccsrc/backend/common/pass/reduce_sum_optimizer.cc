@@ -17,6 +17,7 @@
 #include "backend/common/pass/reduce_sum_optimizer.h"
 #include <vector>
 #include "include/common/utils/anfalgo.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -161,8 +162,11 @@ const AnfNodePtr ReduceSumOptimizer::Process(const FuncGraphPtr &func_graph, con
     MS_LOG(DEBUG) << "Current node is not: " << kReduceSumOpName << ", skip!";
     return nullptr;
   }
-  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
-    MS_LOG(DEBUG) << "Current node is not dynamic shape, skip!";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (!common::AnfAlgo::IsDynamicShape(cnode) && device != kAscendDevice) {
+    MS_LOG(DEBUG) << "Current node is not dynamic shape or current device is not ascend, skip!";
     return nullptr;
   }
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
