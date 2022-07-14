@@ -2976,7 +2976,7 @@ test_case_nn_ops = [
         'block': P.GLU(),
         'desc_inputs': [[2, 3, 4]],
         'desc_bprop': [[2, 3, 4]],
-        'skip': ['backward']}),                                 # 可选
+        'skip': ['backward']}),                               
 ]
 test_case_array_ops = [
     ('LeftShift', {

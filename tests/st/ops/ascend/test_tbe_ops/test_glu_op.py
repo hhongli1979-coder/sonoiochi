@@ -21,7 +21,7 @@ def test_glu():
     context.set_context(mode=context.GRAPH_MODE, device_target= "Ascend")
     glu = GLU()
     output = glu(x)
-    assert (output.asnumpy() == expect).all()  # 判断算子结果是否符合预期
+    assert (output.asnumpy() == expect).all()  
 
 def test_glu2():
     x = Tensor(np.arange(3 * 4 * 1).reshape(3, 4, 1).astype(np.float32))
@@ -30,4 +30,4 @@ def test_glu2():
     context.set_context(mode=context.PYNATIVE_MODE, device_target= "Ascend")
     glu = GLU()
     output = glu(x)
-    assert (output.asnumpy() == expect).all()  # 判断算子结果是否符合预期
+    assert (output.asnumpy() == expect).all()  

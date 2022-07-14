@@ -52,6 +52,10 @@ abstract::ShapePtr GLUInferShape(const PrimitivePtr &primitive, const std::vecto
   }
   auto shape = x_shape;
   auto shape_of_split_dim = x_shape[LongToSize(axis)];
+  if (shape_of_split_dim % 2 != 0) {
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', x.shape[" << axis << "] must be even, but got "
+                             << shape_of_split_dim << " .";
+  }
   shape[axis] = shape_of_split_dim / 2;
   return std::make_shared<abstract::Shape>(shape);
 }
