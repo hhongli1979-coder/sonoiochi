@@ -68,8 +68,12 @@ class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
 
     const size_t k2Idx = 2;
     const size_t k3Idx = 3;
-    Gather(input_addr, index_addr, output_addr, dims_[0], dims_[1], dims_[k2Idx], dims_[k3Idx], cuda_stream,
-           GET_CTX_DEVICE_ID);
+    bool flag = Gather(input_addr, index_addr, output_addr, dims_[0], dims_[1], dims_[k2Idx], dims_[k3Idx], cuda_stream,
+                       GET_CTX_DEVICE_ID);
+    if (flag) {
+      MS_LOG(ERROR) << "For Gather, the index is out of bound.";
+      return false;
+    }
     return true;
   }
 
