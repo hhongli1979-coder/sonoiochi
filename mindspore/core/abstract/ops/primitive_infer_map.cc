@@ -35,6 +35,10 @@
 #include "ops/sub.h"
 #include "ops/strided_slice.h"
 #include "ops/reduce_sum.h"
+#include "ops/reduce_mean.h"
+#include "ops/reduce_min.h"
+#include "ops/reduce_max.h"
+#include "ops/reduce_prod.h"
 #include "abstract/abstract_function.h"
 #include "abstract/ops/infer_functions.h"
 #include "utils/ms_context.h"
@@ -48,9 +52,12 @@
 #include "ops/tensor_scatter_arithmetic.h"
 #include "ops/max_pool.h"
 #include "ops/grad/max_pool_grad.h"
+#include "ops/dropout.h"
 
 namespace mindspore {
 namespace abstract {
+using ops::InferImplDropout;
+
 PrimShapeDependMap &GetHostDependsMap() {
   // Registration directly by the host_depends map will be deprecated and
   // should be registered by the REGISTER_HOST_DEPENDS
@@ -95,7 +102,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kFractionalAvgPoolGrad = prim::kPrimFractionalAvgPoolGrad->name();
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
   static const auto &kResizeLinear1D = prim::kPrimResizeLinear1D->name();
-  static const auto &kSparseSegmentMean = prim::kPrimSparseSegmentMean->name();
   static const auto &kSegmentMax = prim::kPrimSegmentMax->name();
   static const auto &kSegmentMin = prim::kPrimSegmentMin->name();
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
@@ -108,6 +114,9 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kResizeNearestNeighborGrad = prim::kPrimResizeNearestNeighborGrad->name();
   static const auto &kSegmentMean = prim::kPrimSegmentMean->name();
   static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
+  static const auto &kStandardNormal = prim::kPrimStandardNormal->name();
+  static const auto &kStandardLaplace = prim::kPrimStandardLaplace->name();
+
   // Common host depends.
   static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
                                          {kSegmentMax, ShapeSet{1}},
@@ -151,20 +160,24 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kRandomGamma, ShapeSet{0, 1}},
                                          {kDynamicBroadcastTo, ShapeSet{1}},
                                          {kNonDeterministicInts, ShapeSet{0}},
-                                         {prim::kPrimReduceSum->name(), ShapeSet{1}},
+                                         {prim::kPrimReduceMean->name(), ShapeSet{1}},
+                                         {prim::kPrimReduceMax->name(), ShapeSet{1}},
+                                         {prim::kPrimReduceMin->name(), ShapeSet{1}},
+                                         {prim::kPrimReduceProd->name(), ShapeSet{1}},
                                          {prim::kPrimArgminV2->name(), ShapeSet{1}},
                                          {kAffineGrid, ShapeSet{1}},
                                          {prim::kPrimInplaceUpdateV2->name(), ShapeSet{1}},
                                          {kTruncatedNormal, ShapeSet{0}},
                                          {kRaggedRange, ShapeSet{0, 1, 2}},
                                          {kTransposeNOD, ShapeSet{1}},
-                                         {kSparseSegmentMean, ShapeSet{2}},
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kExpand, ShapeSet{1}},
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
                                          {kBartlettWindow, ShapeSet{0}},
-                                         {kResizeNearestNeighborGrad, ShapeSet{1}}};
+                                         {kResizeNearestNeighborGrad, ShapeSet{1}},
+                                         {kStandardNormal, ShapeSet{0}},
+                                         {kStandardLaplace, ShapeSet{0}}};
   return host_depends;
 }
 std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {
@@ -359,16 +372,16 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimLog, R{ops::LogInfer, nullptr, true}},
     {prim::kPrimReciprocal, R{ops::ReciprocalInfer, nullptr, true}},
     {prim::kPrimReduceSum, R{ops::ReduceSumInfer, nullptr, true}},
-    {prim::kPrimReduceMean, R{InferImplReduceFunc, nullptr, true}},
+    {prim::kPrimReduceMean, R{ops::ReduceMeanInfer, nullptr, true}},
+    {prim::kPrimReduceProd, R{ops::ReduceProdInfer, nullptr, true}},
     {prim::kPrimReduceAll, R{InferImplReduceFunc, nullptr, true}},
     {prim::kPrimReduceAny, R{InferImplReduceFunc, nullptr, true}},
-    {prim::kPrimReduceMax, R{InferImplReduceFunc, nullptr, true}},
-    {prim::kPrimReduceMin, R{InferImplReduceFunc, nullptr, true}},
+    {prim::kPrimReduceMax, R{ops::ReduceMaxInfer, nullptr, true}},
+    {prim::kPrimReduceMin, R{ops::ReduceMinInfer, nullptr, true}},
     {prim::kPrimBiasAddGrad, R{InferImplBiasAddGrad, nullptr, true}},
     {prim::kPrimReduceScatter, R{InferImplReduceScatter, nullptr, true}},
     {prim::kPrimCast, R{InferImplCast, nullptr, true}},
     {prim::kPrimExp, R{ops::ExpInfer, nullptr, true}},
-    {prim::kPrimExpandDims, R{InferImplExpandDims, nullptr, true}},
     {prim::kPrimAllReduce, R{InferImplAllReduce, nullptr, true}},
     {prim::kPrimBroadcast, R{InferImplBroadcast, nullptr, true}},
     {prim::kPrimAllGather, R{InferImplAllGather, nullptr, true}},

@@ -212,17 +212,17 @@ Reduction算子
 
    * - functional
      - Description
-   * - mindspore.ops.reduce_max
+   * - mindspore.ops.amax
      - Refer to :class:`mindspore.ops.ReduceMax`.
-   * - mindspore.ops.reduce_mean
+   * - mindspore.ops.mean
      - Refer to :class:`mindspore.ops.ReduceMean`.
-   * - mindspore.ops.reduce_min
+   * - mindspore.ops.amin
      - Refer to :class:`mindspore.ops.ReduceMin`.
-   * - mindspore.ops.reduce_prod
+   * - mindspore.ops.prod
      - Refer to :class:`mindspore.ops.ReduceProd`.
    * - mindspore.ops.reduce_sum
      - Refer to :class:`mindspore.ops.ReduceSum`.
-   
+
 比较算子
 ^^^^^^^^^^^^^
 
@@ -270,7 +270,7 @@ Reduction算子
      - `tensor_le` will be deprecated in the future. Please use `mindspore.ops.le` instead.
    * - mindspore.ops.tensor_lt
      - `tensor_lt` will be deprecated in the future. Please use `mindspore.ops.less` instead.
-   
+
 线性代数算子
 ^^^^^^^^^^^^^
 
@@ -313,11 +313,13 @@ Tensor创建
     :template: classtemplate.rst
 
     mindspore.ops.gamma
+    mindspore.ops.random_gamma
     mindspore.ops.multinomial
     mindspore.ops.poisson
     mindspore.ops.random_categorical
     mindspore.ops.standard_laplace
     mindspore.ops.uniform
+    mindspore.ops.standard_normal
 
 Array操作
 ^^^^^^^^^^^^^^^^
@@ -377,6 +379,7 @@ Array操作
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.unique_with_pad
+    mindspore.ops.unsorted_segment_sum
 
 .. list-table::
    :widths: 50 50
@@ -428,6 +431,7 @@ Array操作
 
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
+    mindspore.ops.csr_to_coo
 
 Parameter操作算子
 --------------------
@@ -473,7 +477,7 @@ Parameter操作算子
      - Description
    * - mindspore.ops.print\_
      - Refer to :class:`mindspore.ops.Print`.
-   
+
 其他算子
 ----------------
 

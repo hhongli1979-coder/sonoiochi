@@ -142,6 +142,7 @@ class Cell(Cell_):
         self._dynamic_shape_inputs = None
         self.saved_dynamic_shape = None
         self._jit_config_dict = dict()
+        self.grad_ops_label = False
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -438,7 +439,8 @@ class Cell(Cell_):
 
         if len(inputs) < positional_args:
             raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument, "
-                            f"but got {len(inputs)}.")
+                            f"but got {len(inputs)}. When using set_inputs, please make sure that all networks"
+                            f"and loss functions are configured with set_inputs.")
 
         if len(inputs) > positional_args + default_args:
             raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument and "
@@ -877,43 +879,30 @@ class Cell(Cell_):
             inputs (tuple): Inputs of the Cell object.
 
         Examples:
-            >>> import mindspore as ms
-            >>> from mindspore import nn, ops, Tensor, Model
-            >>> from mindspore import dataset as ds
             >>> import numpy as np
-
-            >>> def get_data(num, w=2.0, b=3.0):
-            ...     for _ in range(num):
-            ...     x = np.random.uniform(-10.0, 10.0)
-            ...     noise = np.random.normal(0, 1)
-            ...     y = x * w + b + noise
-            ...     yield np.array([x]).astype(np.float32), np.array([y]).astype(np.float32)
-
-            >>> def create_dataset(num_data, batch_size=16):
-            ...     dataset = ds.GeneratorDataset(list(get_data(num_data)), column_names=['data', 'label'])
-            ...     dataset = dataset.batch(batch_size)
-            ...     return dataset
-
-            >>> class NetAddN(nn.Cell):
+            >>> import mindspore as ms
+            >>> from mindspore import nn, Tensor, context
+            >>>
+            >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+            >>> class reluNet(nn.Cell):
             ...     def __init__(self):
-            ...         super(NetAddN, self).__init__()
-            ...         self.addn = ops.AddN()
-
-            ...     def construct(self, *Z):
-            ...         return self.addn(Z)
-
-            >>> ds_train = create_dataset(num_data=160)
-            >>> net = NetAddN()
-            >>> loss = nn.MAELoss()
-            >>> input_dyn = Tensor(shape=[16, None], dtype=ms.float32)
+            ...         super(reluNet, self).__init__()
+            ...         self.relu = nn.ReLU()
+            ...     def construct(self, x):
+            ...         return self.relu(x)
+            >>>
+            >>> net = reluNet()
+            >>> input_dyn = Tensor(shape=[3, None], dtype=ms.float32)
             >>> net.set_inputs(input_dyn)
-            >>> loss.set_inputs(None, input_dyn)
-            >>> model = Model(net, loss)
-            >>> model.train(epoch=1, train_dataset=ds_train)
+            >>> input1 = Tensor(np.random.random([3, 10]), dtype=ms.float32)
+            >>> output = net(input1)
 
         NOTE:
             This is an experimental interface that is subject to change or deletion.
         """
+        if self.grad_ops_label:
+            logger.warning(f'For Cell, set_inputs must be set before the gradient function of the network is'
+                           f'generated.')
         self._dynamic_shape_inputs = inputs
         self._check_construct_args(*inputs)
         for ele in self._dynamic_shape_inputs:
@@ -1657,7 +1646,12 @@ class Cell(Cell_):
         self._get_construct_inputs_number_and_name()
 
     def set_jit_config(self, jit_config):
-        """Set jit config for cell."""
+        """
+        Set jit config for cell.
+
+        Args:
+            jit_config (JitConfig): Jit config for compile. For details, please refer to :class:`mindspore.JitConfig`.
+        """
         if self._jit_config_dict:
             logger.warning("For Cell, jit config can only be set once, ignore this setting.")
         else:
@@ -2283,32 +2277,6 @@ class GraphCell(Cell):
         self.phase = "graph_load_from_mindir"
         self._add_attr("graph_load_from_mindir", self.graph)
         return self.compile_and_run(*inputs)
-
-
-class JitConfig:
-    """
-    Jit config for compile.
-
-    Note:
-        This is an experimental function that is subject to change or deletion.
-
-    jit_level (str): Option for argument `level` for Optimization of lift graph.
-        Supports ["O0", "O1", "O2"]. Default: "O1".
-        - "O0": Basic optimization.
-        - "O1": Manual optimization.
-        - "O2": Manual optimization and graph computation fusion.
-    task_sink (bool): Determines whether to pass the data through dataset channel. Default: True.
-    """
-    def __init__(self, jit_level="O1", task_sink=True, **kwargs):
-        if jit_level not in ["O0", "O1", "O2"]:
-            raise ValueError("For 'jit_level' must be one of ['O0', 'O1', 'O2'].")
-        if not isinstance(task_sink, bool):
-            raise TypeError("For 'task_sink' must be bool.")
-        self.jit_config_dict = dict()
-        self.jit_config_dict["jit_level"] = jit_level
-        self.jit_config_dict["task_sink"] = str(int(task_sink))
-        for key, value in kwargs.items():
-            self.jit_config_dict[key] = value
 
 
 def _check_param_list_tuple(value):

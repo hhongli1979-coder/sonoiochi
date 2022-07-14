@@ -133,26 +133,7 @@ class StandardNormal(PrimitiveWithInfer):
     r"""
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
-    Returns the tensor with the given shape, the random numbers in it drawn from normal distributions
-    whose mean is 0 and standard deviation is 1.
-
-    .. math::
-        f(x)=\frac{1}{\sqrt{2 \pi}} e^{\left(-\frac{x^{2}}{2}\right)}
-
-    Args:
-        seed (int): Random seed, must be non-negative. Default: 0.
-        seed2 (int): Random seed2, must be non-negative. A second seed to avoid seed collision. Default: 0.
-
-    Inputs:
-        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-
-    Outputs:
-        Tensor. The shape is the same as the input `shape`. The dtype is float32.
-
-    Raises:
-        TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `shape` is not a tuple.
-        ValueError: If `shape` is not a constant value.
+    Refer to :func:`mindspore.ops.standard_normal` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -229,21 +210,8 @@ class StandardLaplace(PrimitiveWithInfer):
         """Initialize StandardLaplace"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
         self.add_prim_attr("side_effect_hidden", True)
-        Validator.check_value_type('seed', seed, [int], self.name)
-        Validator.check_value_type('seed2', seed2, [int], self.name)
-
-    def __infer__(self, shape):
-        shape_v = shape["value"]
-        if shape_v is None:
-            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
-        Validator.check_value_type("shape", shape_v, [tuple], self.name)
-        for i, shape_i in enumerate(shape_v):
-            Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
-        out = {
-            'shape': shape_v,
-            'dtype': mstype.float32,
-            'value': None}
-        return out
+        Validator.check_non_negative_int(seed, "seed", self.name)
+        Validator.check_non_negative_int(seed2, "seed2", self.name)
 
 
 class RandomGamma(Primitive):
@@ -353,8 +321,8 @@ class Gamma(PrimitiveWithInfer):
         >>> shape = (3, 1, 2)
         >>> alpha = Tensor(np.array([[3, 4], [5, 6]]), mstype.float32)
         >>> beta = Tensor(np.array([1.0]), mstype.float32)
-        >>> random_gamma = ops.RandomGamma(seed=3)
-        >>> output = random_gamma(shape, alpha, beta)
+        >>> gamma = ops.Gamma(seed=3)
+        >>> output = gamma(shape, alpha, beta)
         >>> result = output.shape
         >>> print(result)
         (3, 2, 2)

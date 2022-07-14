@@ -326,23 +326,11 @@ void CPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_inst);
-  if (kernel_graph->is_dynamic_shape()) {
-    profiler_inst->SetNetDynamicShapeStatus();
-  }
   if (!kernel_graph->is_from_single_op()) {
     // Remove reorder after PS feature finish adapting push/pull in auto_monad.
     auto execution_order = kernel_graph->execution_order();
     common::AnfAlgo::ReorderPosteriorExecList(NOT_NULL(&execution_order));
     kernel_graph->set_execution_order(execution_order);
-
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    if (kernel_graph->is_dynamic_shape() && (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode ||
-                                             kernel_graph->has_flag(kFlagPyNativeRunInGraph))) {
-      opt::DynamicShapeConvertPass(kernel_graph);
-    }
   }
 }
 

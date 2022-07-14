@@ -1250,7 +1250,7 @@ StrategyPtr ExtractStrategy(const ValuePtr &stra) {
   MS_LOG(INFO) << "Extract information: strategy " << stra->ToString();
   if (var->size() > 0) {
     std::vector<ValuePtr> elements = var->value();
-    Strategys strategy;
+    Strategies strategy;
     for (uint64_t index = 0; index < elements.size(); ++index) {
       Dimensions dim;
       if (elements[index]->isa<ValueSequence>()) {
@@ -1725,7 +1725,7 @@ StrategyPtr GenerateBatchParallelStrategy(const OperatorInfoPtr operator_, const
   MS_EXCEPTION_IF_NULL(operator_);
   MS_EXCEPTION_IF_NULL(prim);
   StrategyPtr strategyPtr;
-  std::shared_ptr<Strategys> strategy_v_ptr = operator_->GenerateBatchStrategies();
+  std::shared_ptr<Strategies> strategy_v_ptr = operator_->GenerateBatchStrategies();
   MS_EXCEPTION_IF_NULL(strategy_v_ptr);
   strategyPtr = NewStrategy(0, *strategy_v_ptr);
   std::vector<ValuePtr> elements;
@@ -2193,7 +2193,6 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph, size_t max_depth) {
 
   // return -> make_tuple
   if (current_prim->name() == MAKE_TUPLE) {
-    MS_LOG(WARNING) << "The loss have make_tuple, it is not supported";
     return loss_node_info;
   }
 
@@ -2667,7 +2666,6 @@ std::vector<AnfNodePtr> FindRootForwardCNode(const FuncGraphPtr &graph, const An
   std::vector<AnfNodePtr> root_forward_nodes;
   auto loss_cnode = FindLossCNode(graph, 0).loss_node;
   if (loss_cnode == nullptr) {
-    MS_LOG(WARNING) << "Can not find the loss cnode";
     return root_forward_nodes;
   }
 
@@ -2839,12 +2837,8 @@ CommInfo GetCommInfo() {
 }
 
 Status ParallelInit() {
-  static bool parallel_init_flag = false;
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
-  if (parallel_init_flag && split_stage_num == 1) {
-    return SUCCESS;
-  }
 
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   if (split_stage_num <= 0) {
@@ -2894,7 +2888,6 @@ Status ParallelInit() {
     return FAILED;
   }
 
-  parallel_init_flag = true;
   MS_LOG(INFO) << "The parallel context: device_num: " << device_num << ", global_rank: " << global_rank
                << ", communication_backend: " << comm_info.communication_backend
                << ", gradients_mean: " << ParallelContext::GetInstance()->gradients_mean()

@@ -44,6 +44,7 @@
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
+using mindspore::profiler::ProfilerManager;
 using mindspore::profiler::ascend::MemoryProfiling;
 #endif
 
@@ -185,11 +186,6 @@ void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph)
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
   PROF_START(preprocess_before_run_graph);
-  auto ascend_instance = profiler::ascend::AscendProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(ascend_instance);
-  if (graph->is_dynamic_shape()) {
-    ascend_instance->SetNetDynamicShapeStatus();
-  }
   SetErrorManagerContext();
   try {
     if (graph->is_graph_run_mode()) {
@@ -197,16 +193,16 @@ void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph)
     } else if (graph->is_dynamic_shape() && (IsGraphMode() || graph->has_flag(kFlagPyNativeRunInGraph))) {
       device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
       SetAtomicCleanToNodes(graph, node_atomics_);  // graph mode may can do it too, instead of update execorder
-      opt::DynamicShapeConvertPass(graph);
       AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
       AssignOutputNopNodeDeviceAddress(graph, device_context_);
       LaunchDeviceLibrary();
     } else {
       PreprocessBeforeRunSingleOpGraph(graph);
       AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
-      CreateKernel(graph->execution_order());
+      const auto &kernels = graph->execution_order();
+      CreateKernel(kernels);
       MS_EXCEPTION_IF_NULL(res_manager_->runtime_instance_);
-      res_manager_->runtime_instance_->SetKernelModRtStream(NOT_NULL(graph));
+      res_manager_->runtime_instance_->SetKernelModRtStream(kernels);
     }
   } catch (const std::exception &e) {
     ReportErrorMessage();
@@ -365,7 +361,7 @@ bool AscendKernelExecutor::GetKernelRealInputs(const CNodePtr &kernel, const vec
   }
 
   for (size_t i = 0; i < input_num; ++i) {
-    auto real_index = AnfAlgo::GetRealInputIndex(kernel, i);
+    auto real_index = AnfAlgo::GetInputIndexInGraph(kernel, i);
     if (real_index >= input_num) {
       MS_LOG(ERROR) << "Total input num is " << input_num << " but get real_index " << real_index;
       return false;
@@ -431,8 +427,12 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     }
   }
   auto ascend_instance = profiler::ascend::AscendProfiler::GetInstance();
+  auto profiler_manage_instance = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_instance);
-  if (ascend_instance->GetNetDynamicShapeStatus() && ascend_instance->GetProfilingEnableFlag()) {
+  MS_EXCEPTION_IF_NULL(profiler_manage_instance);
+  if ((profiler_manage_instance->GetNetDynamicShapeStatus() ||
+       ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) &&
+      ascend_instance->GetProfilingEnableFlag()) {
     ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, device_id, kernel_type);
   }
 

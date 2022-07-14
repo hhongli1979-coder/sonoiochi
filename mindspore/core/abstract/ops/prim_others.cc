@@ -208,15 +208,24 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
   if (dependant_value != kAnyValue) {
     return args_spec_list[0];
   }
+  auto depends = args_spec_list[0];
 
-  auto depends = args_spec_list[0]->Broaden();  // Avoid eliminating the dependent node.
+  if (depends->isa<AbstractRefTensor>()) {
+    auto abs_ref = depends->cast<AbstractRefPtr>();
+    auto tensor_abs = abs_ref->ref();
+    MS_EXCEPTION_IF_NULL(tensor_abs);
+    return std::make_shared<AbstractRefTensor>(tensor_abs->Broaden()->cast<AbstractTensorPtr>(),
+                                               abs_ref->ref_key_value());
+  }
+
+  auto depends_abs = depends->Broaden();  // Avoid eliminating the dependent node.
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
     // For scalar, need to set value to kAnyValue, because broaden scalar will not change the value.
-    if (depends->isa<AbstractScalar>()) {
-      depends->set_value(kAnyValue);
+    if (depends_abs->isa<AbstractScalar>()) {
+      depends_abs->set_value(kAnyValue);
     }
   }
-  return depends;
+  return depends_abs;
 }
 
 AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -888,40 +897,6 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
   }
   auto input_type = attr->cast<TypePtr>();
   auto ret = std::make_shared<AbstractTensor>(input_type, input_x->shape());
-  return ret;
-}
-
-AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
-  constexpr auto kExpandDimsInputsNum = 2;
-  const std::string op_name = primitive->name();
-  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  MS_EXCEPTION_IF_NULL(x);
-  MS_EXCEPTION_IF_NULL(x->shape());
-
-  std::vector<int64_t> shape;
-  std::vector<int64_t> x_shape = x->shape()->shape();
-  (void)shape.insert(shape.end(), x_shape.begin(), x_shape.end());
-  int64_t value = 0;
-  if (args_spec_list.size() == kExpandDimsInputsNum) {
-    value = GetValue<int64_t>(args_spec_list[1]->BuildValue());
-  } else if (args_spec_list.size() == 1) {
-    auto axis = primitive->GetAttr("axis");
-    value = GetValue<int64_t>(axis);
-  } else {
-    MS_LOG(EXCEPTION) << " The num of ExpandDims must be 1 or 2, but got " << args_spec_list.size();
-  }
-
-  if (value < -(SizeToInt(x_shape.size()) + 1) || value > SizeToInt(x_shape.size())) {
-    MS_LOG(EXCEPTION) << " axis value should be in range [-input_x.dim-1,input_x.dim], but axis value is" << value
-                      << " and input_x.dim is" << x_shape.size();
-  }
-  if (value < 0) {
-    value = value + SizeToInt(x_shape.size()) + 1;
-  }
-  (void)shape.insert(shape.begin() + value, 1);
-
-  auto ret = std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape));
   return ret;
 }
 

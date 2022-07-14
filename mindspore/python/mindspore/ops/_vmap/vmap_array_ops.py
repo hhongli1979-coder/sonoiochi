@@ -111,9 +111,40 @@ def get_argmin_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.ArgMinWithValue)
+def get_arg_min_with_value_vmap_rule(prim, axis_size):
+    """VmapRule for `ArgMinWithValue` operations."""
+    if isinstance(prim, str):
+        axis = -1
+        keep_dims = False
+    else:
+        axis = prim.axis
+        keep_dims = prim.keep_dims
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        var, x_dim = x_bdim
+        x_ndim = ops.rank(var)
+        batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
+        index, out = P.ArgMinWithValue(batch_axis, keep_dims)(var)
+        out_dim = _get_reduce_out_dim(x_dim, x_ndim, batch_axis)
+        return (index, out_dim), (out, out_dim)
+
+    return vmap_rule
+
+
 @constexpr
-def _get_prefix_expand_shape(indices_shape):
-    """Generate prefix and expand shape by indices shape."""
+def _get_prefix(indices_shape, axis_size, indices_dtype):
+    """
+    Generate prefix by indices shape, whose -1 axis value is the index value of axis 0.
+    eg. if the indices is Tensor([[[1, 2], [2, 3]],
+                                  [[2, 3], [3, 4]]])
+    we got the indices_shape (2, 2, 2),
+    the generated prefix is a Tensor([[[0], [0]],
+                                      [[1], [1]]])
+    """
     indices_end = len(indices_shape) - 1
     prefix_shape = ()
     expand_shape = ()
@@ -126,7 +157,9 @@ def _get_prefix_expand_shape(indices_shape):
             expand_shape = expand_shape + (element,)
         else:
             expand_shape = expand_shape + (1,)
-    return prefix_shape, expand_shape
+
+    prefix = np.broadcast_to(np.arange(axis_size).reshape(expand_shape), prefix_shape)
+    return Tensor(prefix, indices_dtype)
 
 
 @vmap_rules_getters.register(P.Transpose)
@@ -543,8 +576,7 @@ def get_scatter_op_vmap_rule(prim, axis_size):
                 indices = F.expand_dims(indices, -1)
 
             indices_shape = F.shape(indices)
-            prefix_shape, expand_shape = _get_prefix_expand_shape(indices_shape)
-            prefix = P.BroadcastTo(prefix_shape)(F.reshape(mnp.arange(axis_size), expand_shape))
+            prefix = _get_prefix(indices_shape, axis_size, F.dtype(indices))
             indices = concat((prefix, indices))
             out = scatter_func(ref, indices, updates, u_monad)
         else:
@@ -633,8 +665,7 @@ def get_tensor_scatter_op_vmap_rule(prim, axis_size):
         updates = _bdim_at_front(updates, updates_dim, axis_size)
 
         indices_shape = F.shape(indices)
-        prefix_shape, expand_shape = _get_prefix_expand_shape(indices_shape)
-        prefix = P.BroadcastTo(prefix_shape)(F.reshape(mnp.arange(axis_size), expand_shape))
+        prefix = _get_prefix(indices_shape, axis_size, F.dtype(indices))
         indices = concat((prefix, indices))
         out = tensor_scatter_func(input_x, indices, updates)
         return out, input_x_dim
@@ -1019,6 +1050,38 @@ def get_matrix_diag_part_v3_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.array_ops.MatrixSetDiagV3)
+def get_matrix_set_diag_v3_vmap_rule(prim, axis_size):
+    """VmapRule for `MatrixSetDiagV3` operation."""
+    if isinstance(prim, str):
+        prim_name = prim
+        align = "RIGHT_LEFT"
+    else:
+        prim_name = prim.name
+        align = prim.align
+
+    matrix_set_diag_op = P.array_ops.MatrixSetDiagV3(align=align)
+
+    def vmap_rule(x_bdim, diagonal_bdim, k_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, diagonal_bdim, k_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        k, k_dim = k_bdim
+        diagonal, diagonal_dim = diagonal_bdim
+        if k_dim is not None:
+            _raise_value_error("The source axis of `k` in {} must be None, but got {}.".format(prim_name, k_dim))
+
+        x = _bdim_at_front(x, x_dim, axis_size)
+        diagonal = _bdim_at_front(diagonal, diagonal_dim, axis_size)
+        out = matrix_set_diag_op(x, diagonal, k)
+
+        return out, 0
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.Padding)
 def get_padding_vmap_rule(prim, axis_size):
     """VmapRule for `Padding` operation."""
@@ -1160,8 +1223,7 @@ def get_gather_nd_vmap_rule(prim, axis_size):
         x = _bdim_at_front(x, x_dim, axis_size)
         indices = _bdim_at_front(indices, indices_dim, axis_size)
         indices_shape = F.shape(indices)
-        prefix_shape, expand_shape = _get_prefix_expand_shape(indices_shape)
-        prefix = P.BroadcastTo(prefix_shape)(F.reshape(mnp.arange(axis_size), expand_shape))
+        prefix = _get_prefix(indices_shape, axis_size, F.dtype(indices))
         indices = concat((prefix, indices))
         out = gather_nd(x, indices)
         out = prim(x, indices)

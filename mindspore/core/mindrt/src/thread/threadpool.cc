@@ -21,6 +21,8 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+std::mutex ThreadPool::create_thread_pool_muntex_;
+
 Worker::~Worker() {
   {
     std::lock_guard<std::mutex> _l(mutex_);
@@ -162,7 +164,12 @@ void Worker::RunOtherKernelTask() {
 void Worker::YieldAndDeactive() {
   // deactivate this worker only on the first entry
   if (spin_count_ == 0) {
-    status_.store(kThreadIdle);
+    std::lock_guard<std::mutex> _l(mutex_);
+    if (local_task_queue_->Empty()) {
+      status_.store(kThreadIdle);
+    } else {
+      return;
+    }
   }
   spin_count_++;
   std::this_thread::yield();
@@ -193,6 +200,7 @@ void Worker::Active(std::vector<TaskSplit> *task_list, int task_id_start, int ta
       while (!local_task_queue_->Enqueue(&(*task_list)[i])) {
       }
     }
+    status_ = kThreadBusy;
   }
   cond_var_.notify_one();
 }
@@ -487,6 +495,7 @@ void ThreadPool::SetMinSpinCount(int spin_count) {
 }
 
 ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, const std::vector<int> &core_list) {
+  std::lock_guard<std::mutex> lock(create_thread_pool_muntex_);
   ThreadPool *pool = new (std::nothrow) ThreadPool();
   if (pool == nullptr) {
     return nullptr;
