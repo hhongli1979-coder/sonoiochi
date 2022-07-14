@@ -105,7 +105,8 @@ __global__ void ApplyAdagradV2Kernel(const size_t size,
     if (update_slots) {
       accumulation[i] += __float2half(gradient[i]) * __float2half(gradient[i]);
     }
-    variable[i] -= __float2half(learning_rate[0]) * __float2half(gradient[i]) / (SqrtFunc(accumulation[i] + __float2half(epsilon)));
+    variable[i] -= __float2half(learning_rate[0]) * __float2half(gradient[i]) / 
+                                (SqrtFunc(accumulation[i] + __float2half(epsilon)));
   }
 }
 
@@ -165,7 +166,7 @@ void ApplyAdagradV2(const size_t size,
                   T *variable,
                   T *accumulation,
                   const S *learning_rate,
-                  const G *gradient,  
+                  const G *gradient,
                   const uint32_t &device_id,
                   cudaStream_t cuda_stream) {
   ApplyAdagradV2Kernel<<< CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
@@ -262,4 +263,3 @@ template CUDA_LIB_EXPORT void ApplyAdagradV2<half, half, float>(const size_t siz
                                                               const float *gradient,
                                                               const uint32_t &device_id,
                                                               cudaStream_t cuda_stream);
-                                                              
