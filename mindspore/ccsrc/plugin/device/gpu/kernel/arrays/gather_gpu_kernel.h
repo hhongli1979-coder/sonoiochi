@@ -64,12 +64,22 @@ class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
     auto input_addr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
     auto index_addr = reinterpret_cast<S *>(inputs.at(index_idx_)->addr);
     auto output_addr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
+    auto flag_ptr = reinterpret_cast<bool *>(workspace.at(kIndex0)->addr);
     auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
 
     const size_t k2Idx = 2;
     const size_t k3Idx = 3;
-    Gather(input_addr, index_addr, output_addr, dims_[0], dims_[1], dims_[k2Idx], dims_[k3Idx], cuda_stream,
+    cudaMemset(flag_ptr, 0, sizeof(bool));
+    Gather(input_addr, index_addr, output_addr, dims_[0], dims_[1], dims_[k2Idx], dims_[k3Idx], flag_ptr, cuda_stream,
            GET_CTX_DEVICE_ID);
+    bool flag_host = false;
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&flag_host, flag_ptr, sizeof(bool), cudaMemcpyDeviceToHost,
+                                                       reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                       "For Gather, cudaMemcpy Failed.");
+    if (flag_host) {
+      MS_LOG(ERROR) << "For Gather, the index is out of bound.";
+      return false;
+    }
     return true;
   }
 
