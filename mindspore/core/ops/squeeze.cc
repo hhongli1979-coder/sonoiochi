@@ -55,7 +55,7 @@ abstract::ShapePtr SqueezeInferShape(const PrimitivePtr &primitive, const std::v
     for (auto &item : axis) {
       CheckAndConvertUtils::CheckInRange<int64_t>("axis_or_elememt", item, kIncludeBoth, {-len, len + 1}, op_name);
       auto idx = item >= 0 ? item : len + item;
-      if (in_shape[LongToSize(idx)] != 1L) {
+      if (in_shape[LongToSize(idx)] != 1L && in_shape[LongToSize(idx)] != -1) {
         MS_EXCEPTION(ValueError) << "For '" << op_name << ", input_x shape[" << LongToSize(idx)
                                  << "] must be equal to one, but got " << in_shape[LongToSize(idx)] << ".";
       }
