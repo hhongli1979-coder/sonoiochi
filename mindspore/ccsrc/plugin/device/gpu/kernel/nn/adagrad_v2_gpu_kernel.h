@@ -38,28 +38,27 @@
 namespace mindspore {
 namespace kernel {
 class AdagradV2GpuKernelMod : public NativeGpuKernelMod {
-  public:
-  AdagradV2GpuKernelMod() = default;
-  ~AdagradV2GpuKernelMod() override = default;
+    public:
+    AdagradV2GpuKernelMod() = default;
+    ~AdagradV2GpuKernelMod() override = default;
 
-  // attr_ptr_ = std::make_shared<cukernel::ApplyAdagradV2Attr>();
+    // attr_ptr_ = std::make_shared<cukernel::ApplyAdagradV2Attr>();
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
-  // bool CheckParam(const std::shared_ptr<ops::AdagradV2> &kernel);
+    // bool CheckParam(const std::shared_ptr<ops::AdagradV2> &kernel);
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+    bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    // MS_EXCEPTION_IF_NULL(cuda_stream);
-    if (is_null_input_) {
-      return true;
-    }
-
-    stream_ptr_ = stream_ptr;
-    return kernel_func_(this, inputs, workspace, outputs);
+      // MS_EXCEPTION_IF_NULL(cuda_stream);
+        if (is_null_input_) {
+            return true;
+        }
+        stream_ptr_ = stream_ptr;
+        return kernel_func_(this, inputs, workspace, outputs);
   }
 
   std::vector<KernelAttr> GetOpSupport() override;
@@ -115,16 +114,3 @@ class AdagradV2GpuKernelMod : public NativeGpuKernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_ADAGRAD_V2_GPU_KERNEL_H
-
-
-
-
-
-
-
-
-
-
-
-
-
