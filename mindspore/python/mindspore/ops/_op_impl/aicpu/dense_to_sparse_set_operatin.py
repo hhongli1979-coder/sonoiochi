@@ -41,6 +41,7 @@ dense_to_sparse_set_operation_op_info = AiCPURegOp("DenseToSparseSetOperation") 
         DataType.I64_Default, DataType.I64_Default, DataType.U16_Default, DataType.I64_Default,) \
     .get_op_info()
 
+
 @op_info_register(dense_to_sparse_set_operation_op_info)
 def _dense_to_sparse_set_operation_aicpu():
     """DenseToSparseSetOperation AiCPU register"""

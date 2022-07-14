@@ -650,7 +650,8 @@ class DenseToSparseSetOperation(Primitive):
     """
     Applies set operation along last dimension of `x1` and `x2`. 
     Input `x2` is a `SparseTensor` represented by `x2_indices`, `x2_values`, and `x2_shape`. 
-    For `x2` ranked `n`, 1st `n-1` dimensions must be the same as `x1`. Dimension `n` contains values in a set, duplicates are allowed but ignored. 
+    For `x2` ranked `n`, 1st `n-1` dimensions must be the same as `x1`. Dimension `n` contains values in a set, 
+    duplicates are allowed but ignored. 
     
     Args:
         set_operation (str): The type of set operation, supports four kinds of inputs, case insensitive. Default: "".
@@ -687,9 +688,10 @@ class DenseToSparseSetOperation(Primitive):
     def __init__(self,set_operation="",validate_indices=True):
         """Initialize DenseToSparseSetOperation."""
         self.add_prim_attr("cust_aicpu", self.name)
-        self.init_prim_io_names(inputs=['x1', 'x2_indices', 'x2_values', 'x2_shape'], outputs=['y_indices', 'y_values', 'y_shape'])
-        self.set_operation=set_operation
-        self.validate_indices=validate_indices
+        self.init_prim_io_names(inputs=['x1', 'x2_indices', 'x2_values', 'x2_shape'], 
+                            outputs=['y_indices', 'y_values', 'y_shape'])
+        self.set_operation = set_operation
+        self.validate_indices = validate_indices
         self.add_prim_attr('set_operation', self.set_operation)
         self.add_prim_attr('validate_indices', self.validate_indices)
 
