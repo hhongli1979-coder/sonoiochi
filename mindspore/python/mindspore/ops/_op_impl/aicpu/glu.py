@@ -1,7 +1,7 @@
 """GLU op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-top_k_op_info = AiCPURegOp("GLU") \
+glu_op_info = AiCPURegOp("GLU") \
     .fusion_type("OPAQUE") \
     .attr("axis", "int")\
     .input(0, "x", "required") \
