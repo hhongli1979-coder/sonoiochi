@@ -8,8 +8,7 @@
 
     其中 :math:`W_1, W_2, b_1` 和 :math:`b_2` 为可训练参数。
 
-    **参数：**
-
+    参数：
     - **hidden_size** (int) - 表示输入的维度。
     - **ffn_hidden_size** (int) - 表示中间隐藏大小。
     - **dropout_rate** (float) - 表示第二个线性层输出的丢弃率。
@@ -19,16 +18,13 @@
     - **param_init_type** (dtype.Number) - 表示参数初始化类型。其值应为mstype.float32或mstype.float16。默认值：mstype.float32。
     - **parallel_config** (OpParallelConfig) - 表示配置该网络的并行度的并行配置。更多详情，请参见 :class:`mindspore.nn.transformer.OpParallelConfig` 。默认值为 `default_dpmp_config` ，表示一个带有默认参数的 `OpParallelConfig` 实例。
 
-    **输入：**
-
+    输入：
     - **x** (Tensor) - 应为 `[batch, seq_length, hidden_size]或[batch * seq_length, hidden_size]` 。表示浮点Tensor。
 
-    **输出：**
-
+    输出：
     Tensor，表示映射后该层的输出。shape为 `[batch, seq_length, hidden_size]` 或 `[batch * seq_length, hidden_size]` 。
 
-    **异常：**
-
+    异常：
     - **ValueError** - `hidden_act` 不是字符串。
     - **TypeError** - `parallel_config` 不是OpParallelConfig的子类。
     - **ValueError** - `ffn_hidden_size` 不是parallel_config中model_parallel的倍数。

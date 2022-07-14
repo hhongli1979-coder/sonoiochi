@@ -9,8 +9,7 @@
 
     如果query tensor、key tensor和value tensor相同，则上述即为自注意力机制的计算过程。
 
-    **参数：**
-
+    参数：
     - **batch_size** (int) - 表示训练批次的大小。
     - **src_seq_length** (int) - 表示query向量的序列长度。
     - **tgt_seq_length** (int) - 表示key向量和value向量的序列长度。
@@ -25,8 +24,7 @@
       第一步是通过 `model.add_flags_recursive(is_first_iteration=True)` 将is_first_iteration设为True，并传递完整的输入。然后，通过 `model.add_flags_recursive(is_first_iteration=False)` 将is_first_iteration设为False。此时，传递step的输入tensor，并对其进行循环。默认值：False
     - **parallel_config** (OpParallelConfig) - 表示并行配置。默认值为 `default_dpmp_config` ，表示一个带有参数的 `OpParallelConfig` 实例。
 
-    **输入：**
-
+    输入：
     - **query_tensor** (Tensor) - use_past为False或is_first_iteration为True时，表示shape为(batch_size, src_seq_length, hidden_size)或(batch_size * src_seq_length, hidden_size)的query向量。否则，shape必须为(batch_size, 1, hidden_size)。
     - **key_tensor** (Tensor) - use_past为False或is_first_iteration为True时，表示shape为(batch_size, tgt_seq_length, hidden_size)或(batch_size * tgt_seq_length, hidden_size)的key向量。否则，shape必须为(batch_size, 1, hidden_size)。
     - **value_tensor** (Tensor) - use_past为False或is_first_iteration为True时，表示shape为(batch_size, tgt_seq_length, hidden_size)或(batch_size * tgt_seq_length, hidden_size)的value向量。否则，shape必须为(batch_size, 1, hidden_size)。
@@ -38,8 +36,7 @@
     - **batch_valid_length** (Tensor) - shape为(batch_size,)的Int32 tensor，表示已经计算的token索引。
       当use_past为True时，需要传入非None值用于增量预测。默认值为None。
 
-    **输出：**
-
+    输出：
     Tuple，表示一个包含(`output`, `layer_present`)的元组。
 
     - **output** (Tensor) - Tensor。use_past为False或is_first_iteration为True时，表示shape为(batch_size, src_seq_length, hidden_size)或(batch_size * src_seq_length, hidden_size)的层输出的float tensor。否则，shape将为(batch_size, 1, hidden_size)。

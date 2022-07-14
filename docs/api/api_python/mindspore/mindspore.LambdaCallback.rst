@@ -12,8 +12,7 @@ mindspore.LambdaCallback
     .. note::
         - 这是一个会变更或删除的实验性接口。
 
-    **参数：**
-
+    参数：
     - **on_train_epoch_begin** (Function) - 训练每个epoch开始时被调用。
     - **on_train_epoch_end** (Function) - 训练每个epoch结束时被调用。
     - **on_train_step_begin** (Function) - 训练每个step开始时被调用。

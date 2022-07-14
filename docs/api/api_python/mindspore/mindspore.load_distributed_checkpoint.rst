@@ -5,8 +5,7 @@ mindspore.load_distributed_checkpoint
 
     给分布式预测加载checkpoint文件到网络，用于分布式推理。关于分布式推理的细节，请参考： https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/distributed_inference.html 。
 
-    **参数：**
-
+    参数：
     - **network** (Cell) - 分布式预测网络。
     - **checkpoint_filenames** (list[str]) - checkpoint文件的名称，按rank id 顺序排列。
     - **predict_strategy** (dict) - 预测时参数的切分策略。
@@ -15,7 +14,6 @@ mindspore.load_distributed_checkpoint
     - **dec_key** (Union[None, bytes]) - 用于解密的字节类型key。如果value为None，则不需要解密。默认值：None。
     - **dec_mode** (str) - 仅当dec_key不设为None时，该参数有效。指定了解密模式，目前支持AES-GCM和AES-CBC。默认值：AES-GCM。
 
-    **异常：**
-
+    异常：
     - **TypeError：** 输入类型不符合要求。
     - **ValueError：** 无法加载checkpoint文件到网络。

@@ -5,8 +5,7 @@ mindspore.build_train_network
 
     构建混合精度训练网络。
 
-    **参数：**
-
+    参数：
     - **network** (Cell) – 定义网络结构。
     - **optimizer** (Optimizer) – 定义优化器，用于更新权重参数。
     - **loss_fn** (Union[None, Cell]) – 定义损失函数。如果为None， `network` 中应该包含损失函数。默认值：None。
@@ -27,6 +26,5 @@ mindspore.build_train_network
     - **keep_batchnorm_fp32** (bool) – 当网络被设置为float16时，配置为True，则BatchNorm将保持在float32下运行。设置level不会影响该属性。
     - **loss_scale_manager** (Union[None, LossScaleManager]) – 如果不为None，必须是 :class:`mindspore.LossScaleManager` 的子类，用于缩放损失系数(loss scale)。设置level不会影响该属性。
 
-    **异常：**
-
+    异常：
     - **ValueError** - 在CPU上，属性 `loss_scale_manager` 不是 `None` 或 `FixedLossScaleManager` （其属性 `drop_overflow_update=False` ）。

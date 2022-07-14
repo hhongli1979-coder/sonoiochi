@@ -8,8 +8,7 @@ mindspore.CheckpointConfig
     .. note::
         在训练过程中，如果数据集是通过数据通道传输的，建议将 `save_checkpoint_steps` 设为循环下沉step数量的整数倍数，否则，保存checkpoint的时机可能会有偏差。建议同时只设置一种触发保存checkpoint策略和一种保留checkpoint文件总数策略。如果同时设置了 `save_checkpoint_steps` 和 `save_checkpoint_seconds` ，则 `save_checkpoint_seconds` 无效。如果同时设置了 `keep_checkpoint_max` 和 `keep_checkpoint_per_n_minutes` ，则 `keep_checkpoint_per_n_minutes` 无效。
 
-    **参数：**
-
+    参数：
     - **save_checkpoint_steps** (int) - 每隔多少个step保存一次checkpoint。默认值：1。
     - **save_checkpoint_seconds** (int) - 每隔多少秒保存一次checkpoint。不能同时与 `save_checkpoint_steps` 一起使用。默认值：0。
     - **keep_checkpoint_max** (int) - 最多保存多少个checkpoint文件。默认值：5。
@@ -22,8 +21,7 @@ mindspore.CheckpointConfig
     - **enc_mode** (str) - 仅当 `enc_key` 不设为None时，该参数有效。指定了加密模式，目前支持AES-GCM和AES-CBC。默认值：AES-GCM。
     - **exception_save** (bool) - 当有异常发生时，是否保存当前checkpoint文件。默认值：False。
 
-    **异常：**
-
+    异常：
     - **ValueError** - 输入参数的类型不正确。
 
 
@@ -32,8 +30,7 @@ mindspore.CheckpointConfig
 
         获取需要额外保存到checkpoint中的字典的值。
 
-        **返回：**
-
+        返回：
         Dict: 字典中的值。
 
     .. py:method:: async_save
@@ -41,8 +38,7 @@ mindspore.CheckpointConfig
 
         获取是否异步保存checkpoint。
 
-        **返回：**
-
+        返回：
         Bool: 是否异步保存checkpoint。
 
     .. py:method:: enc_key
@@ -50,8 +46,7 @@ mindspore.CheckpointConfig
 
         获取加密的key值。
 
-        **返回：**
-
+        返回：
         (None, bytes): 加密的key值。
 
     .. py:method:: enc_mode
@@ -59,16 +54,14 @@ mindspore.CheckpointConfig
 
         获取加密模式。
 
-        **返回：**
-
+        返回：
         str: 加密模式。
 
     .. py:method:: get_checkpoint_policy()
 
         获取checkpoint的保存策略。
 
-        **返回：**
-
+        返回：
         Dict: checkpoint的保存策略。
 
     .. py:method:: integrated_save
@@ -76,8 +69,7 @@ mindspore.CheckpointConfig
 
         获取是否合并保存拆分后的Tensor。
 
-        **返回：**
-
+        返回：
         Bool: 获取是否合并保存拆分后的Tensor。
 
     .. py:method:: keep_checkpoint_max
@@ -85,8 +77,7 @@ mindspore.CheckpointConfig
 
         获取最多保存checkpoint文件的数量。
 
-        **返回：**
-
+        返回：
         Int: 最多保存checkpoint文件的数量。
 
     .. py:method:: keep_checkpoint_per_n_minutes
@@ -94,8 +85,7 @@ mindspore.CheckpointConfig
 
         获取每隔多少分钟保存一个checkpoint文件。
 
-        **返回：**
-
+        返回：
         Int: 每隔多少分钟保存一个checkpoint文件。
 
     .. py:method:: save_checkpoint_seconds
@@ -103,8 +93,7 @@ mindspore.CheckpointConfig
 
         获取每隔多少秒保存一次checkpoint文件。
 
-        **返回：**
-
+        返回：
         Int: 每隔多少秒保存一次checkpoint文件。
 
     .. py:method:: save_checkpoint_steps
@@ -112,8 +101,7 @@ mindspore.CheckpointConfig
 
         获取每隔多少个step保存一次checkpoint文件。
 
-        **返回：**
-
+        返回：
         Int: 每隔多少个step保存一次checkpoint文件。
 
     .. py:method:: saved_network
@@ -121,6 +109,5 @@ mindspore.CheckpointConfig
 
         获取需要保存的网络。
 
-        **返回：**
-
+        返回：
         Cell: 需要保存的网络。

@@ -26,8 +26,7 @@ mindspore.set_auto_parallel_context
     \                          grad_accumulation_step
     =========================  =========================
 
-    **参数：**
-
+    参数：
     - **device_num** (int) - 表示可用设备的编号，必须在[1,4096]范围中。默认值：1。
     - **global_rank** (int) - 表示全局RANK的ID，必须在[0,4095]范围中。默认值：0。
     - **gradients_mean** (bool) - 表示是否在梯度的 AllReduce后执行平均算子。stand_alone不支持gradients_mean。默认值：False。
@@ -68,6 +67,5 @@ mindspore.set_auto_parallel_context
       - allgather: 进行AllGather算子的通信融合。"mode"包含："auto"、"size"。"auto" 和 "size"模式的配置方式与AllReduce相同。
       - reducescatter: 进行ReduceScatter算子的通信融合。"mode"包含："auto"、"size"。"auto" 和 "size"模式的配置方式与AllReduce相同。
 
-    **异常：**
-
+    异常：
     **ValueError**：输入key不是自动并行上下文中的属性。

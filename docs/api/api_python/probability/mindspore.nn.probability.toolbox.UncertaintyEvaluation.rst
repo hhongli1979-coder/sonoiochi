@@ -5,8 +5,7 @@ mindspore.nn.probability.toolbox.UncertaintyEvaluation
 
     包含数据不确定性和模型不确定性的评估工具箱。
 
-    **参数：**
-
+    参数：
     - **model** （cell）- 不确定性评估的模型。
     - **train_dataset** (Dataset) – 用于训练模型的数据集迭代器。
     - **task_type** (str) – 模型任务类型的选项
@@ -23,22 +22,18 @@ mindspore.nn.probability.toolbox.UncertaintyEvaluation
 
         评估推理结果的任意不确定性，也称为数据不确定性。
 
-        **参数：**
-
+        参数：
         - **eval_data** (Tensor) - 要评估的数据样本，shape 必须是 (N,C,H,W)。
 
-        **返回：**
-            
+        返回：            
         numpy.dtype，数据样本推断结果的任意不确定性。
 
     .. py:method:: eval_epistemic_uncertainty(eval_data)
 
         评估推理结果的认知不确定性，也称为模型不确定性。
 
-        **参数：**
-
+        参数：
         - **eval_data** (Tensor) - 要评估的数据样本，shape 必须是 (N,C,H,W)。
 
-        **返回：**
-            
+        返回：            
         numpy.dtype，数据样本推断结果的任意不确定性。

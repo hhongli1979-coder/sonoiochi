@@ -16,8 +16,7 @@ mindspore.SummaryRecord
         - SummaryRecord仅支持Linux系统。
         - 编译MindSpore时，设置 `-s on` 关闭维测功能后，SummaryRecord不可用。
 
-    **参数：**
-
+    参数：
     - **log_dir** (str) - `log_dir` 是用来保存summary文件的目录。
     - **file_prefix** (str) - 文件的前缀。默认值：`events` 。
     - **file_suffix** (str) - 文件的后缀。默认值：`_MS` 。
@@ -30,8 +29,7 @@ mindspore.SummaryRecord
 
         - **npy**：将Tensor导出为NPY文件。
 
-    **异常：**
-
+    异常：
     - **TypeError：** `max_file_size` 不是整型，或 `file_prefix` 和 `file_suffix` 不是字符串。
     - **ValueError：** 编译MindSpore时，设置 `-s on` 关闭了维测功能。
 
@@ -39,8 +37,7 @@ mindspore.SummaryRecord
 
         添加需要记录的值。
 
-        **参数：**
-
+        参数：
         - **plugin** (str) - 数据类型标签。
 
           - graph：代表添加的数据为计算图。
@@ -65,8 +62,7 @@ mindspore.SummaryRecord
           - 当plugin为"custom_lineage_data"时，参数值的数据类型应为"UserDefinedInfo"对象。具体详情，请参见 `mindspore/ccsrc/lineage.proto <https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto>`_ 。
           - 当plugin为"LANDSCAPE"时，参数值的数据类型应为"LossLandscape"对象。具体详情，请参见 `mindspore/ccsrc/summary.proto <https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/summary.proto>`_ 。
 
-        **异常：**
-
+        异常：
         - **ValueError：** `plugin` 的值不在可选值内。
         - **TypeError：** `name` 不是非空字符串，或当 `plugin` 为"scalar"、"image"、"tensor"或"histogram"时，`value` 的数据类型不是"Tensor"对象。
 
@@ -85,39 +81,33 @@ mindspore.SummaryRecord
 
         获取日志文件的完整路径。
 
-        **返回：**
-
+        返回：
         str，日志文件的完整路径。
 
     .. py:method:: record(step, train_network=None, plugin_filter=None)
 
         记录summary。
 
-        **参数：**
-
+        参数：
         - **step** (int) - 表示当前的step。
         - **train_network** (Cell) - 表示用于保存计算图的训练网络。默认值：None，表示当原始网络的图为None时，不保存计算图。
         - **plugin_filter** (Callable[[str], bool], 可选) - 过滤器函数，用于过滤需要写入的标签项。默认值：None。
 
-        **返回：**
-
+        返回：
         bool，表示记录是否成功。
 
-        **异常：**
-
+        异常：
         - **TypeError：** `step` 不为整型，或 `train_network` 的类型不为 `mindspore.nn.Cell <https://www.mindspore.cn/docs/zh-CN/master/api_python/nn/mindspore.nn.Cell.html?highlight=MindSpore.nn.cell#mindspore-nn-cell>`_ 。
 
     .. py:method:: set_mode(mode)
 
         设置模型运行阶段。不同的阶段会影响记录数据的内容。
 
-        **参数：**
-
+        参数：
         - **mode** (str) - 待设置的网络阶段，可选值为"train"或"eval"。
 
           - train：代表训练阶段。
           - eval：代表评估阶段，此时 `summary_record` 不会记录summary算子的数据。
 
-        **异常：**
-
+        异常：
         **ValueError：** `mode` 的值不在可选值内。
