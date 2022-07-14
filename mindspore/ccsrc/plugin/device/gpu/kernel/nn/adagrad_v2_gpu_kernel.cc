@@ -105,7 +105,6 @@ bool AdagradV2GpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   kernel_func_ = func_list_[index].second;
   InOutputResize(base_operator, inputs, outputs);
   outputs_ = outputs;
-  
   return true;
 }
 
@@ -119,7 +118,8 @@ int AdagradV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 }
 
 template <typename T, typename S, typename G>
-bool AdagradV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+bool AdagradV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                        const std::vector<AddressPtr> &workspace,
                                         const std::vector<AddressPtr> &outputs) {
   T *variable = GetDeviceAddress<T>(inputs, kIndex0);
   T *accumulation = GetDeviceAddress<T>(inputs, kIndex1);
@@ -127,8 +127,8 @@ bool AdagradV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, 
   G *gradient = GetDeviceAddress<G>(inputs, kIndex3);
   T *variable_out = GetDeviceAddress<T>(outputs, kIndex0);
   T *accumulation_out = GetDeviceAddress<T>(outputs, kIndex1);
-  ApplyAdagradV2(size_t(inputs[0]->size / sizeof(T)), epsilon_, update_slots_,  variable, accumulation, learning_rate, gradient,
-                device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
+  ApplyAdagradV2(size_t(inputs[0]->size / sizeof(T)), epsilon_, update_slots_, variable, 
+                accumulation, learning_rate, gradient, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(variable_out, variable, variable_size_, cudaMemcpyDeviceToDevice,
                                                      reinterpret_cast<cudaStream_t>(stream_ptr_)),
                                      "cudaMemcpyAsync output failed");
