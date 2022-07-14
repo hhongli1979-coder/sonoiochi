@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace kernel {
-
 void AdagradV2GpuKernelMod::InOutputResize(const BaseOperatorPtr &base_operator,
                                           const std::vector<KernelTensorPtr> &inputs,
                                           const std::vector<KernelTensorPtr> &outputs) {
