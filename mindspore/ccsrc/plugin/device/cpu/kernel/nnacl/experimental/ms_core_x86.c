@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "nnacl/experimental/fp32_funcs.h"
-#include <float.h>
+#include "nnacl/experimental/ms_core.h"
 #include "nnacl/op_base.h"
 #include "nnacl/fp32/pack_fp32.h"
+#include "nnacl/fp32/exp_fp32.h"
 
 void GetPostParameters(ActType act, float *min, float *max) {
 #define RELU6_VALUE 6.0f
@@ -97,7 +97,7 @@ void BaseMatMulRes(void *c_ptr, void *a_ptr, void *b_ptr, void *bias_ptr, size_t
   return DoBaseMatmul(c, a, b, bias, row, deep, col, dst_stride, min, max);
 }
 
-void InitFp32Funcs(CoreFuncs *funcs_) {
+void InitCore(CoreFuncs *funcs_) {
   funcs_->pack = C4NUM;
   funcs_->byte = sizeof(float);
   funcs_->InitMatmulTileCount = InitBaseMMFp32TileCount;
@@ -107,4 +107,7 @@ void InitFp32Funcs(CoreFuncs *funcs_) {
   funcs_->PackRight = NULL;
   funcs_->Matmul = BaseMatMul;
   funcs_->MatMulRes = BaseMatMulRes;
+  funcs_->ExpFusion = ExpFusionFp32;
+  funcs_->row_tile = C12NUM;
+  funcs_->col_tile = C8NUM;
 }

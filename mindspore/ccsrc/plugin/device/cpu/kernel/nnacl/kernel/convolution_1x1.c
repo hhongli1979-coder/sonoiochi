@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "nnacl/experimental/conv1x1.h"
+#include "nnacl/kernel/convolution_1x1.h"
 #include <stdint.h>
 #include "nnacl/conv_parameter.h"
 #include "nnacl/tensor_c.h"
@@ -27,13 +27,11 @@ typedef struct Conv1x1Stru {
   uint8_t *weight_;
 } Conv1x1Stru;
 
-int conv1x1_resize(struct KernelBase *self) { return 0; }
+int conv1x1_ncx_resize(struct KernelBase *self) { return 0; }
 
-int conv1x1_prepare(struct KernelBase *self) {
+int conv1x1_ncx_prepare(struct KernelBase *self) {
   Conv1x1Stru *conv = (Conv1x1Stru *)self;
   ConvParameter *param = (ConvParameter *)conv->base.param;
-
-  conv->base.funcs = GetCoreFuncs(conv->base.in[0].data_type_ == kNumberTypeFloat16);
 
   int row_tile, deep_tile, col_tile;
   conv->base.funcs->InitMatmulTileCount(&row_tile, &deep_tile, &col_tile);
@@ -57,14 +55,14 @@ int conv1x1_prepare(struct KernelBase *self) {
   return 0;
 }
 
-int conv1x1_release(struct KernelBase *self) {
+int conv1x1_ncx_release(struct KernelBase *self) {
   Conv1x1Stru *conv = (Conv1x1Stru *)self;
   conv->base.env->free(conv->base.env->allocator, conv->bias_);
   conv->base.env->free(conv->base.env->allocator, conv->weight_);
   return 0;
 }
 
-int conv1x1_compute(struct KernelBase *self) {
+int conv1x1_ncx_compute(struct KernelBase *self) {
   Conv1x1Stru *conv = (Conv1x1Stru *)self;
   ConvParameter *param = (ConvParameter *)conv->base.param;
 
@@ -74,10 +72,17 @@ int conv1x1_compute(struct KernelBase *self) {
   return 0;
 }
 
+int conv1x1_nh_prepare(struct KernelBase *self) { return 0; }
+int conv1x1_nh_resize(struct KernelBase *self) { return 0; }
+int conv1x1_nh_release(struct KernelBase *self) { return 0; }
+int conv1x1_nh_compute(struct KernelBase *self) { return 0; }
+
+int conv1x1_fussion_prepare(struct KernelBase *self) { return 0; }
+int conv1x1_fussion_resize(struct KernelBase *self) { return 0; }
+int conv1x1_fussion_release(struct KernelBase *self) { return 0; }
+int conv1x1_fussion_compute(struct KernelBase *self) { return 0; }
+
 KernelBase *CreateConv1x1(OpParameter *param, TensorC *in, size_t insize, TensorC *out, size_t outsize) {
-  if (in[0].format_ != Format_NC4HW4) {
-    return NULL;
-  }
   Conv1x1Stru *conv1x1 = (Conv1x1Stru *)malloc(sizeof(Conv1x1Stru));
   conv1x1->base.param = param;
   conv1x1->base.in = in;
@@ -85,10 +90,26 @@ KernelBase *CreateConv1x1(OpParameter *param, TensorC *in, size_t insize, Tensor
   conv1x1->base.out = out;
   conv1x1->base.outsize = outsize;
   conv1x1->base.env = GetExecEnv();
-  conv1x1->base.prepare = conv1x1_prepare;
-  conv1x1->base.resize = conv1x1_resize;
-  conv1x1->base.release = conv1x1_release;
-  conv1x1->base.compute = conv1x1_compute;
+  conv1x1->base.funcs = GetCoreFuncs(out[0].data_type_ == kNumberTypeFloat16);
+
+  if (in[0].format_ == Format_NHWC) {
+    if (out[0].format_ == Format_NHWC) {
+      conv1x1->base.prepare = conv1x1_nh_prepare;
+      conv1x1->base.resize = conv1x1_nh_resize;
+      conv1x1->base.release = conv1x1_nh_release;
+      conv1x1->base.compute = conv1x1_nh_compute;
+    } else {
+      conv1x1->base.prepare = conv1x1_fussion_prepare;
+      conv1x1->base.resize = conv1x1_fussion_resize;
+      conv1x1->base.release = conv1x1_fussion_release;
+      conv1x1->base.compute = conv1x1_fussion_compute;
+    }
+  } else {
+    conv1x1->base.prepare = conv1x1_ncx_prepare;
+    conv1x1->base.resize = conv1x1_ncx_resize;
+    conv1x1->base.release = conv1x1_ncx_release;
+    conv1x1->base.compute = conv1x1_ncx_compute;
+  }
 
   return (KernelBase *)conv1x1;
 }

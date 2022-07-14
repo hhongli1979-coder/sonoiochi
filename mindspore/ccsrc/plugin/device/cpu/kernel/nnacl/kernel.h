@@ -15,9 +15,10 @@
  */
 #ifndef MINDSPORE_NNACL_KERNEL_H_
 #define MINDSPORE_NNACL_KERNEL_H_
+
 #include "nnacl/op_base.h"
 #include "nnacl/infer/common_infer.h"
-#include "nnacl/experimental/core_funcs.h"
+#include "nnacl/experimental/ms_core.h"
 
 typedef struct ExecEnv {
   void *allocator;
