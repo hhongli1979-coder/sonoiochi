@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <set>
+#include <utility>
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
@@ -112,7 +113,6 @@ AbstractBasePtr ApplyAdagradV2Infer(const abstract::AnalysisEnginePtr &, const P
   auto infer_shape = ApplyAdagradV2InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-
 
 REGISTER_PRIMITIVE_EVAL_IMPL(ApplyAdagradV2, prim::kPrimApplyAdagradV2, ApplyAdagradV2Infer, nullptr, true);
 }  // namespace ops
