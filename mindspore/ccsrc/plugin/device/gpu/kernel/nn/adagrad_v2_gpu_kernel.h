@@ -38,7 +38,7 @@
 namespace mindspore {
 namespace kernel {
 class AdagradV2GpuKernelMod : public NativeGpuKernelMod {
-    public:
+ public:
     AdagradV2GpuKernelMod() = default;
     ~AdagradV2GpuKernelMod() override = default;
 
