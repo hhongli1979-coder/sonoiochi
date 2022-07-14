@@ -69,91 +69,6 @@ scatter_nd_update = P.ScatterNdUpdate()
 stack = P.Stack()
 
 
-def csr_mul(x, y):
-    """
-    Returns x * y where x is CSRTensor and y is Tensor.
-
-    Note:
-        This function returns the results of dense Tensor, represents the non-zero
-        values of the CSRTensor. If user expects a CSRTensor as output, please directly
-        use `*` operator instead. Only support dense tensor broadcast to sparse tensor
-        at the moment.
-
-    Args:
-        x (CSRTensor): Sparse CSR Tensor.
-        y (Tensor): Dense Tensor, its shape must be able to broadcast to x.
-
-    Returns:
-        Dense Tensor, represents the non-zero values of the result.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-    """
-    return _csr_ops.CSRMul()(x.indptr, x.indices, x.values, x.shape, y)
-
-
-def csr_div(x, y):
-    """
-    Returns x / y where x is CSRTensor and y is Tensor.
-
-    Note:
-        This function returns the results of dense Tensor, represents the non-zero
-        values of the CSRTensor. If user expects a CSRTensor as output, please directly
-        use `/` operator instead. Only support dense tensor broadcast to sparse tensor
-        at the moment.
-
-    Args:
-        x (CSRTensor): Sparse CSR Tensor.
-        y (Tensor): Dense Tensor, its shape must be able to broadcast to x.
-
-    Returns:
-        Dense Tensor, represents the non-zero values of the result.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-    """
-    return _csr_ops.CSRDiv()(x.indptr, x.indices, x.values, x.shape, y)
-
-
-def csr_mv(csr_tensor, dense):
-    """
-    Sparse matrix-vector multiplication.
-
-    Args:
-        csr_tensor (CSRTensor): Sparse CSR Tensor.
-        dense (Tensor): Dense Tensor.
-
-    Returns:
-        Dense Tensor, represents the non-zero values of the result.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-    """
-    return _csr_ops.CSRMV()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, dense)
-
-
-def csr_reduce_sum(csr_tensor, axis):
-    """
-    Reduces a dimension of a CSRTensor by summing all elements in the dimension.
-
-    Args:
-        csr_tensor (CSRTensor): Sparse CSR Tensor.
-        axis (int): Axis to be reduced.
-
-    Returns:
-        Dense Tensor, represents the non-zero values of the result.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-    """
-    return _csr_ops.CSRReduceSum()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, axis)
-
-
-csr_gather = _csr_ops.CSRGather()
-csr2coo = _csr_ops.CSR2COO()
-coo2csr = _csr_ops.COO2CSR()
-
-
 def pack(x):
     """Call stack in this pack function."""
     print("WARNING: 'pack' is deprecated from version 1.1 and will be removed in a future version, use 'stack' instead"
@@ -849,9 +764,6 @@ bool_not = Primitive("bool_not")
 bool_or = Primitive("bool_or")
 bool_and = Primitive("bool_and")
 bool_eq = Primitive("bool_eq")
-logical_and = P.LogicalAnd()
-logical_or = P.LogicalOr()
-logical_not = P.LogicalNot()
 cumsum = P.CumSum()
 cumprod = P.CumProd()
 array_to_scalar = Primitive('array_to_scalar')
@@ -882,91 +794,8 @@ shape_mul = Primitive("shape_mul")
 # a primitive to compare between tuple.
 stop_gradient = Primitive("stop_gradient")
 
-make_row_tensor = Primitive('MakeRowTensor')
-row_tensor_get_values = Primitive('RowTensorGetValues')
-row_tensor_get_indices = Primitive('RowTensorGetIndices')
-row_tensor_get_dense_shape = Primitive('RowTensorGetDenseShape')
-row_tensor_add = Primitive('RowTensorAdd')
-
-make_coo_tensor = Primitive('MakeCOOTensor')
-coo_tensor_get_values = Primitive('COOTensorGetValues')
-coo_tensor_get_indices = Primitive('COOTensorGetIndices')
-coo_tensor_get_dense_shape = Primitive('COOTensorGetDenseShape')
-
-
-@constexpr
-def print_info(info):
-    """Print given error info"""
-    print(info)
-
-
-def make_sparse_tensor(indices, values, dense_shape):
-    """Call make_coo_tensor in this function."""
-    print_info("WARNING: 'SparseTensor' is deprecated from version 1.7 and will be removed in a future version. " +
-               "Please use 'COOTensor' instead.")
-    return make_coo_tensor(indices, values, dense_shape)
-
-
-def coalesce(x_indices, x_values, x_shape):
-    """
-    Returns the coalesced sparse tensor of the input.
-
-    Args:
-        - **x_indices** (Tensor) - A 2-D Tensor, represents the indices of the nonzero elements of the sparse tensor.
-          Supported data type is int64. It's elements should be non-negative. The shape is :math:`(y, x)`.
-        - **x_values** (Tensor) - A 1-D Tensor, represents the values corresponding to the indices in `x_indices`.
-          Supported data types are float16 and float32. The shape is :math:`(x,)`.
-        - **x_shape** (Tensor) - A 1-D Tensor, specifies the shape of the sparse tensor.
-          Supported data type is int64. The shape is :math:`(y,)`.
-
-    Returns:
-        - **y_indices** (Tensor) - A 2-D Tensor, represents the indices of the nonzero elements of the sparse tensor.
-          Data type is int64. It's elements are non-negative. The shape is :math:`(y, z)`.
-          `z` represents the number of different indices in `x_indices`.
-        - **y_values** (Tensor) - A 1-D Tensor, represents the values corresponding to the indices in `y_indices`.
-          Data type is the same as `x_values`'s. The shape is :math:`(z,)`.
-        - **y_shape** (Tensor) - A 1-D Tensor, specifies the shape of the sparse tensor.
-          Data type is int64. The shape is :math:`(y,)`.
-
-    Raises:
-        TypeError: If the data type of `x_values` is neither float32 nor float16.
-        TypeError: If any of the data types of `x_indices` and `x_shape` is not int64.
-        ValueError: If any of `x_values` and `x_shape` is not a 1-D tensor.
-        ValueError: If `x_indices` is not a 2-D tensor.
-        ValueError: If sizes of second dimension of `x_indices` and first dimension of `x_values` are not the same.
-        ValueError: If sizes of first dimension of `x_indices` and first dimension of `x_shape` are not the same.
-        ValueError: If any of the values of elements of `x_indices` is negative.
-        ValueError: If any of the values of elements of `x_indices` exceed the limit set by `x_shape`.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore.ops import functional as F
-        >>> from mindspore import Tensor
-        >>> x_indices = Tensor([[0, 0, 1], [1, 1, 2]], dtype=ms.int64)
-        >>> x_values = Tensor([1, 5, 4], dtype=ms.float32)
-        >>> x_shape = Tensor([3, 3], dtype=ms.int64)
-        >>> coalesce = F.coalesce()
-        >>> y_indices, y_values, y_shape = coalesce(x_indices, x_values, x_shape)
-        >>> print(y_indices)
-        [[0 1]
-         [1 2]]
-        >>> print(y_values)
-        [6. 4.]
-        >>> print(y_shape)
-        [3 3]
-    """
-    return P.Coalesce()(x_indices, x_values, x_shape)
-
-
-make_csr_tensor = Primitive('MakeCSRTensor')
-csr_tensor_get_values = Primitive('CSRTensorGetValues')
-csr_tensor_get_indices = Primitive('CSRTensorGetIndices')
-csr_tensor_get_indptr = Primitive('CSRTensorGetIndptr')
-csr_tensor_get_dense_shape = Primitive('CSRTensorGetDenseShape')
-
+tensor_operator_registry.register('addcdiv', P.Addcdiv)
+tensor_operator_registry.register('addcmul', P.Addcmul)
 tensor_operator_registry.register('all', P.ReduceAll)
 tensor_operator_registry.register('any', P.ReduceAny)
 tensor_operator_registry.register('abs', P.Abs)
@@ -974,7 +803,7 @@ tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('cosh', P.Cosh)
 tensor_operator_registry.register('pow', P.Pow)
 tensor_operator_registry.register('mean', P.ReduceMean)
-tensor_operator_registry.register('reduce_prod', reduce_prod)
+tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
 tensor_operator_registry.register('reshape', P.Reshape)
 tensor_operator_registry.register('xlogy', P.Xlogy)
@@ -1007,6 +836,7 @@ tensor_operator_registry.register('sum', P.ReduceSum)
 tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('select', P.Select)
 tensor_operator_registry.register('zeros_like', P.ZerosLike)
+tensor_operator_registry.register('scalar_to_tensor', scalar_to_tensor)
 tensor_operator_registry.register('masked_fill', masked_fill)
 tensor_operator_registry.register('masked_select', masked_select)
 tensor_operator_registry.register('nonzero', nonzero)
@@ -1025,6 +855,7 @@ tensor_operator_registry.register('standard_laplace', P.StandardLaplace)
 tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('erf', P.Erf)
 tensor_operator_registry.register('erfc', P.Erfc)
+tensor_operator_registry.register('standard_normal', P.StandardNormal)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
@@ -1085,5 +916,6 @@ tensor_operator_registry.register('renorm', renorm)
 tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
 tensor_operator_registry.register('coalesce', coalesce)
 tensor_operator_registry.register('arg_min_with_value', min)
+tensor_operator_registry.register('unsorted_segment_sum', P.UnsortedSegmentSum)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

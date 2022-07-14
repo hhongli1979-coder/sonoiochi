@@ -520,23 +520,127 @@ class SparseConcat(Primitive):
     Examples:
         >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int32)
         >>> values0 = Tensor([1, 2], dtype=mstype.int32)
-        >>> shape0 = (3, 4)
+        >>> shape0 = Tensor([3, 4], dtype=mstype.int64)
         >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int32)
         >>> values1 = Tensor([3, 4], dtype=mstype.int32)
-        >>> shape1 = (3, 4)
-        >>> sparse_concat = ops.SparseConcat()
-        >>> axis = 1
-        >>> out = sparse_concat(axis, (indices0, indices1), (values0, values1), (shape0, shape1))
+        >>> shape1 = Tensor([3, 4], dtype=mstype.int64)
+        >>> sparse_concat = ops.SparseConcat(0)
+        >>> out = sparse_concat((indices0, indices1), (values0, values1), (shape0, shape1))
         >>> print(out)
-                shape = [3 4]
+        shape = [3 4]
         [0 1]: "1"
         [0 4]: "3"
         [1 2]: "4"
         [1 5]: "2"
     """
     @prim_attr_register
-    def __init__(self, expand_nonconcat_dim=False):
+    def __init__(self, concat_dim=0):
         """Initialize SparseConcat."""
-        self.init_prim_io_names(inputs=['axis', 'sp_input_indices', 'sp_input_values', 'sp_input_shapes'],
+        self.init_prim_io_names(inputs=['sp_input_indices', 'sp_input_values', 'sp_input_shapes'],
                                 outputs=['output_indices', 'output_values', 'output_shape'])
-        validator.check_value_type("expand_nonconcat_dim", expand_nonconcat_dim, [bool], self.name)
+        validator.check_value_type("concat_dim", concat_dim, [int], self.name)
+
+
+class SparseMatrixNNZ(Primitive):
+    r"""
+    Count number of the non-zero elements in sparse matrix or sparse matrixs.
+    If the sparse matrix input contains batch dimension, then output dimension will be same with the batch dimension.
+
+    Note:
+        It is assumed that all the inputs can form a legal CSR sparse matrix, otherwise this operator won't work.
+
+    Inputs:
+        - **x_dense_shape** (Tensor) -  A 1-D Tensor. It represents the dense form shape of
+          the input CSR sparse matrix, the shape of which should be :math:`(2,)` or :math:`(3,)`.
+        - **x_batch_pointers** (Tensor) - A 1-D Tensor. Supposing the input CSR sparse matrix is of
+          batch size `n`, it should have shape :math:`(n+1,)`, while the `i`-th element of which stores
+          acummulated counts of nonzero values of the first `i - 1` batches.
+        - **x_row_pointers** (Tensor) - A 1-D Tensor. Supposing the input CSR sparse matrix is of
+          batch size `n` and row number `m`, it can be divided into `n` parts, each part of length
+          `m + 1`. The `i`-th element of each :math:`(m+1,)` vector stores acummulated counts of
+          nonzero values of the first `i - 1` rows in the corresponding batch.
+        - **x_col_indices** (Tensor) - A 1-D Tensor. It represents column indices of the nonzero values
+          in the input CSR sparse matrix.
+        - **x_values** (Tensor) - A 1-D Tensor. It represents all the nonzero values in the
+          input CSR sparse matrix.
+
+    Outputs:
+        Tensor, the dtype is int32.
+        If there are n batch within input sparse matrix, the shape is :math:`(n,)`.
+
+    Raises:
+        TypeError: If the dtype of `x_dense_shape`, `x_batch_pointers`, `x_row_pointers` or `x_col_indices`
+            is not int32 or int64, or the dtypes of above inputs are not the same.
+        TypeError: If the dtype of `x_values` is not supported.
+        TypeError: If any of the inputs is not a tensor.
+        ValueError: If any of the inputs is not 1-D.
+        ValueError: If `x_values` and `x_col_indices` have different length.
+        ValueError: If shape[0] of `x_dense_shape` is not 2 or 3.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> dense_shape = Tensor([2,3], dtype=mstype.int32)
+        >>> batch_pointers = Tensor([0,1], dtype=mstype.int32)
+        >>> row_pointers = Tensor([0,1,1], dtype=mstype.int32)
+        >>> col_indices = Tensor([0], dtype=mstype.int32)
+        >>> values = Tensor([99], dtype=mstype.float32)
+        >>> sparse_matrix_nnz = ops.SparseMatrixNNZ()
+        >>> out = sparse_matrix_nnz(dense_shape, batch_pointers, row_pointers, col_indices, values)
+        >>> print(out)
+        [1]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseMatrixNNZ"""
+        self.init_prim_io_names(
+            inputs=['x_dense_shape', 'x_batch_pointers', 'x_row_pointers', 'x_col_indices', 'x_values'], outputs=['y'])
+
+
+class SparseAdd(Primitive):
+    """
+    Computes gradients for sparse add operation.
+
+    Inputs:
+        - **x1_indices** (Tensor) - represents the first input's indices in the COO sparse tensor.
+        - **x1_values** (Tensor) - represents the first input's values in the COO sparse tensor.
+        - **x1_shape** (Tensor) - represents the first input's dense shape in the COO sparse tensor.
+        - **x2_indices** (Tensor) - represents the second input's indices in the COO sparse tensor.
+        - **x2_values** (Tensor) - represents the second input's values in the COO sparse tensor.
+        - **x2_shape** (Tensor) - represents the second input's dense shape in the COO sparse tensor.
+        - **thresh** (Tensor) - represents the magnitude threshold that determines if an output
+            value/index pair take space.
+
+    Outputs:
+        - **sum_indices** (Tensor) - the result of concatenates the input SparseTensor along the
+            specified dimension. This is the indices of output COOTensor
+        - **sum_values** (Tensor) - the result of concatenates the input SparseTensor along the
+            specified dimension. This is the values of output COOTensor
+        - **sum_shape** (Tensor) - the result of concatenates the input SparseTensor along the
+            specified dimension. This is the shape of output COOTensor
+
+    Raises:
+        ValueError: If anf input's dim is wrong
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int32)
+        >>> values0 = Tensor([1, 2], dtype=mstype.int32)
+        >>> shape0 = Tensor([3, 4], dtype=mstype.int32)
+        >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int32)
+        >>> values1 = Tensor([3, 4], dtype=mstype.int32)
+        >>> shape1 = Tensor([3, 4], dtype=mstype.int32)
+        >>> thres = Tensor([0], dtype=mstype.int32)
+        >>> parse_add = ops.SparseAdd()
+        >>> out = sparse_add(indics0, values0, shape0, indics1, values1, shape1, thres)
+        >>> print(out)
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=["x1_indices", "x1_values", "x1_shape", "x2_indices", "x2_values", "x2_shape", "thresh"],
+            outputs=["sum_indices", "sum_values", "sum_shape"])

@@ -41,6 +41,7 @@ from ..parallel._ps_context import _is_role_pserver, _is_role_sched, _enable_dis
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast, _get_pipeline_stages
 from .._checkparam import Validator
+from ._utils import is_shape_unknown
 
 # store ms_function class compiled pipeline cache
 ms_compile_cache = set()
@@ -251,13 +252,6 @@ class _MindsporeFunctionExecutor:
                             new_tensor = _load_tensor_by_layout(state.data, layout)
                             state.set_data(new_tensor, True)
 
-            # set data for all optimizer states in case it is executed in graph mode
-            prefix_list = ["moments", "accum", "moment1", "moment2", "lamb_m", "lamb_v", "mean_grad",
-                           "mean_square", "prev"]
-            for opt_param in opt_params:
-                prefix = opt_param.name[:opt_param.name.find(".")]
-                if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
-                    opt_param.init_data()
         _pynative_executor.get_top_cell().parameter_layout_dict = obj.parameter_layout_dict
 
     def compile(self, args_list, method_name):
@@ -313,8 +307,14 @@ class _MindsporeFunctionExecutor:
                 self._graph_executor.set_weights_values(self.obj.parameters_dict())
             is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
 
+        # init sliced parameter and optimizer state
         if is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
             self._parallel_process_for_ms_function(phase)
+
+        # init the rest optimizer states
+        if is_pynative_parallel() and _pynative_executor.get_optimizer():
+            opt_states = _pynative_executor.get_optimizer().trainable_params()
+            self._optimizer_state_init(opt_states)
 
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
@@ -351,6 +351,16 @@ class _MindsporeFunctionExecutor:
 
         return output
 
+    @staticmethod
+    def _optimizer_state_init(opt_states):
+        """set data for all optimizer states in case it is executed in graph mode"""
+        prefix_list = ["moments", "accum", "moment1", "moment2", "lamb_m", "lamb_v", "mean_grad",
+                       "mean_square", "prev"]
+        for opt_param in opt_states:
+            prefix = opt_param.name[:opt_param.name.find(".")]
+            if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
+                opt_param.init_data()
+
     def _generate_compile_args(self, args_list):
         """Chose dynamic shape tensors or actual input tensors as compile args."""
         # Case: If the shape of input args is dynamic, get dynamic shape tensor from context and use it to compile.
@@ -369,7 +379,7 @@ class _MindsporeFunctionExecutor:
             dyn_shape = False
             for sig_args in self.input_signature:
                 Validator.check_isinstance("args in `input_signature` of `ms_function`", sig_args, MetaTensor)
-                if -1 in sig_args.shape:
+                if is_shape_unknown(sig_args.shape):
                     dyn_shape = True
             if not dyn_shape:
                 if not verify_inputs_signature(self.input_signature, args_list):
@@ -503,8 +513,8 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
         ...         return fn(a)
         ...     return inner_fn(x)
         ...
-        ... inputs = Tensor(np.ones([10, 10, 10]).astype(np.float32))
-        ... for i in range(10):
+        >>> inputs = Tensor(np.ones([10, 10, 10]).astype(np.float32))
+        >>> for i in range(10):
         ...     closure_fn(inputs, func)
     """
 

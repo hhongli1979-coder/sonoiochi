@@ -505,7 +505,7 @@ class RReLU(Cell):
          [ 2.          0.        ]]
     """
 
-    def __init__(self, lower=1/8, upper=1/3):
+    def __init__(self, lower=1 / 8, upper=1 / 3):
         super(RReLU, self).__init__()
         validator.check_value_type('upper', upper, [float, int], self.cls_name)
         validator.check_value_type('lower', lower, [float, int], self.cls_name)
@@ -553,7 +553,7 @@ class SeLU(Cell):
     def __init__(self):
         """Initialize SeLU"""
         super(SeLU).__init__()
-        self.selu = P.Selu()
+        self.selu = P.SeLU()
 
     def construct(self, input_x):
         return self.selu(input_x)
@@ -1242,7 +1242,7 @@ class SoftShrink(Cell):
         ValueError: If lambd is less than 0.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mstype.float16)
@@ -1347,6 +1347,7 @@ class Threshold(Cell):
         >>> m = nn.Threshold(0.1, 20)
         >>> inputs = mindspore.Tensor([0.1, 0.2, 0.3], mindspore.float32)
         >>> outputs = m(inputs)
+        >>> print(outputs)
         [ 20.0     0.2      0.3]
     """
 

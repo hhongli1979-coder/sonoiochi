@@ -90,6 +90,7 @@ public:
          kernel_info->set_select_kernel_build_info(builder->Build());
        }
      }
+     AnfAlgo::SetOutputAddr(std::make_shared<TestDeviceAddress>(nullptr, 0), 0, node.get());
      auto kernel_mod_ptr = std::make_shared<TestKernelMod>();
      kernel_mod_ptr->SetInputSizeList({4});
      kernel_mod_ptr->SetOutputSizeList({4});
@@ -167,7 +168,7 @@ TEST_F(GraphCompilerTest, CompileGraph) {
  auto device_context = std::make_shared<TestADeviceContext>(device_context_key);
  auto graph_id = compiler->CompileGraph(segment, outputs, device_context.get(), device::RunMode::kKernelMode, false);
  const auto &kernel_graph = compiler->Fetch(graph_id);
- ASSERT_EQ(3, kernel_graph->execution_order().size());
+ ASSERT_EQ(2, kernel_graph->execution_order().size());
 }
 }  // namespace runtime
 }  // namespace mindspore

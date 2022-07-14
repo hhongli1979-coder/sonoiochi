@@ -52,9 +52,6 @@
 #if GPU_TENSORRT
 #include "src/extendrt/delegate/tensorrt/tensorrt_delegate.h"
 #endif
-#ifdef ENABLE_COREML
-#include "src/runtime/delegate/coreml/coreml_delegate.h"
-#endif
 #include "src/runtime/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
 
@@ -823,38 +820,21 @@ int LiteSession::CreateNPUDelegate() {
   return RET_OK;
 }
 
-int LiteSession::CreateCoreMLDelegate() {
-#ifdef ENABLE_COREML
-  delegate_ = std::make_shared<CoreMLDelegate>();
-  if (delegate_ == nullptr) {
-    MS_LOG(ERROR) << "New delegate_ failed";
-    return RET_ERROR;
-  }
-  delegate_device_type_ = DT_CPU;
-  this->context_->delegate = delegate_;
-#endif
-  return RET_OK;
-}
-
 int LiteSession::DelegateInit() {
 #ifndef DELEGATE_CLIP
   if (context_->delegate != nullptr) {
     delegate_ = context_->delegate;
     delegate_device_type_ = -1;
   } else {
-    auto ret = CreateCoreMLDelegate();
-    if (ret != RET_OK) {
-      return ret;
-    }
     if (context_->IsDeviceTypeEnabled(DT_NPU)) {
-      ret = CreateNPUDelegate();
+      auto ret = CreateNPUDelegate();
       if (ret != RET_OK) {
         return ret;
       }
     }
 
     if (context_->IsDeviceTypeEnabled(DT_GPU)) {
-      ret = CreateTensorRTDelegate();
+      auto ret = CreateTensorRTDelegate();
       if (ret != RET_OK) {
         return ret;
       }
@@ -1609,34 +1589,9 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
     return mindspore::ModelType::kMindIR_Lite;
   }
   MS_LOG(WARNING) << "Invalid mslite model.";
-  return mindspore::ModelType::kMindIR;
-}
-
-mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
-                                                        size_t *size, mindspore::ModelType model_type,
-                                                        const std::shared_ptr<mindspore::Context> &ms_context) {
-  if (model_type == mindspore::ModelType::kMindIR_Lite) {
-    *size = buf_size;
-    *lite_buf = const_cast<char *>(model_buf);
-    return mindspore::ModelType::kMindIR_Lite;
-  }
-
-  if (model_type != mindspore::ModelType::kMindIR) {
-    return mindspore::ModelType::kUnknownType;
-  }
-
-  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size);
-  auto version_verify = lite::LiteModel::VersionVerify(&verify);
-  if (version_verify != SCHEMA_INVALID) {
-    MS_LOG(DEBUG) << "The kMindIR type model buffer is valid mslite model buffer";
-    *size = buf_size;
-    *lite_buf = const_cast<char *>(model_buf);
-    return mindspore::ModelType::kMindIR_Lite;
-  }
-  MS_LOG(WARNING) << "Invalid mslite model.";
 
 #ifdef RUNTIME_CONVERT
-  *lite_buf = RuntimeConvert(model_buf, buf_size, size, ms_context);
+  *lite_buf = RuntimeConvert(model_buf, buf_size, size, ms_context_);
 #else
   MS_LOG(WARNING) << "Please enable runtime convert.";
 #endif
@@ -1660,60 +1615,8 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
   if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
     return nullptr;
   }
-  if (buf_model_type == mindspore::ModelType::kMindIR) {
-    delete[] model_buf;
-    model_buf = nullptr;
-  }
-  return lite_buf;
-}
-
-const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size,
-                                               const std::shared_ptr<mindspore::Context> &ms_context) {
-  size_t buf_size;
-  auto model_buf = lite::ReadFile(file.c_str(), &buf_size);
-  if (model_buf == nullptr) {
-    MS_LOG(ERROR) << "The model path is invalid";
-    return model_buf;
-  }
-
-  char *lite_buf = nullptr;
-  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, size, model_type, ms_context);
-  if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
-    return nullptr;
-  }
 
   return lite_buf;
-}
-
-int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
-                                                const size_t &buf_size) {
-  size_t lite_buf_size = 0;
-  char *lite_buf = nullptr;
-  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
-  if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
-    MS_LOG(ERROR) << "Invalid model_buf";
-    return RET_ERROR;
-  }
-
-  mindspore::lite::Model *model = nullptr;
-  model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type);
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Import model failed";
-    return RET_ERROR;
-  }
-  auto ret = CompileGraph(model);
-  model->buf = nullptr;
-  if (buf_model_type == mindspore::ModelType::kMindIR) {
-    delete[] lite_buf;
-    lite_buf = nullptr;
-  }
-  if (ret != lite::RET_OK) {
-    MS_LOG(ERROR) << "Compile model failed";
-    delete model;
-    return RET_ERROR;
-  }
-  set_model(model);
-  return RET_OK;
 }
 
 std::string lite::LiteSession::ParseWeightPath() {
@@ -1731,11 +1634,10 @@ std::string lite::LiteSession::ParseWeightPath() {
 }
 
 int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
-                                                const size_t &buf_size,
-                                                const std::shared_ptr<mindspore::Context> &ms_context) {
+                                                const size_t &buf_size) {
   size_t lite_buf_size = 0;
   char *lite_buf = nullptr;
-  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type, ms_context);
+  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
   if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
     MS_LOG(ERROR) << "Invalid model_buf";
     return RET_ERROR;
@@ -1766,30 +1668,6 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
 int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, mindspore::ModelType model_type) {
   size_t model_size;
   auto model_buf = LoadModelByPath(model_path, model_type, &model_size);
-  if (model_buf == nullptr) {
-    MS_LOG(ERROR) << "Read model file failed";
-    return RET_ERROR;
-  }
-  auto *model = lite::ImportFromBuffer(model_buf, model_size, true, model_type, model_path);
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Import model failed";
-    return RET_ERROR;
-  }
-  (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
-  auto ret = CompileGraph(model);
-  if (ret != lite::RET_OK) {
-    delete model;
-    MS_LOG(ERROR) << "Compile model failed";
-    return RET_ERROR;
-  }
-  set_model(model);
-  return RET_OK;
-}
-
-int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, mindspore::ModelType model_type,
-                                                 const std::shared_ptr<mindspore::Context> &ms_context) {
-  size_t model_size;
-  auto model_buf = LoadModelByPath(model_path, model_type, &model_size, ms_context);
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "Read model file failed";
     return RET_ERROR;

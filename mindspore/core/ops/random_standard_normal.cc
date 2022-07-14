@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "ops/random_standard_normal.h"
+#include <set>
 #include <string>
 #include <memory>
 #include "ops/op_utils.h"
@@ -22,7 +23,6 @@
 
 namespace mindspore {
 namespace ops {
-MIND_API_OPERATOR_IMPL(RandomStandardNormal, BaseOperator);
 void RandomStandardNormal::Init(const int64_t seed, const int64_t seed2) {
   this->set_seed(seed);
   this->set_seed2(seed2);
@@ -41,6 +41,81 @@ int64_t RandomStandardNormal::get_seed2() const {
   auto value_ptr = GetAttr(kSeed2);
   return GetValue<int64_t>(value_ptr);
 }
-REGISTER_PRIMITIVE_C(kNameRandomStandardNormal, RandomStandardNormal);
+
+namespace {
+abstract::ShapePtr RandomStandardNormalInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
+  auto shape_value = input_args[kInputIndex0]->BuildValue();
+  MS_EXCEPTION_IF_NULL(shape_value);
+  if (input_args[kInputIndex0]->isa<abstract::AbstractTuple>()) {
+    std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
+    (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
+    return std::make_shared<abstract::Shape>(out_shape);
+  } else if (input_args[kInputIndex0]->isa<abstract::AbstractTensor>()) {
+    if (!shape_value->isa<AnyValue>() && !shape_value->isa<None>()) {
+      ShapeVector input_shape = CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, prim_name);
+      return std::make_shared<abstract::Shape>(input_shape);
+    } else {
+      constexpr int dynamic_rank_value = -2;
+      ShapeVector shape = {dynamic_rank_value};
+      ShapeVector min_shape = {0};
+      ShapeVector max_shape = {abstract::Shape::SHP_ANY};
+      return std::make_shared<abstract::Shape>(shape, min_shape, max_shape);
+    }
+  } else {
+    MS_EXCEPTION(TypeError) << "For '" << prim_name
+                            << "', input must be a Int, a tuple, or a Tensor with all Int elements, but got: "
+                            << input_args[kInputIndex0]->ToString() << ".";
+  }
+}
+
+TypePtr RandomStandardNormalInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
+  if (input_args[kInputIndex0]->isa<abstract::AbstractTuple>()) {
+    auto elements = input_args[kInputIndex0]->cast<abstract::AbstractTuplePtr>()->elements();
+    const std::set<TypePtr> valid_shape_types = {kInt32, kInt64};
+    for (size_t i = 0; i < elements.size(); ++i) {
+      auto input_dtype = elements[i]->BuildType();
+      (void)CheckAndConvertUtils::CheckTypeValid("shape", input_dtype, valid_shape_types, prim_name);
+    }
+  } else if (input_args[kInputIndex0]->isa<abstract::AbstractTensor>()) {
+    const std::set<TypePtr> valid_shape_types = {kInt32, kInt64};
+    auto input_dtype = input_args[kInputIndex0]->BuildType();
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("shape", input_dtype, valid_shape_types, prim_name);
+  } else {
+    MS_EXCEPTION(TypeError) << "For '" << prim_name
+                            << "', input must be a Int, a tuple, or a Tensor with all Int elements, but got: "
+                            << input_args[kInputIndex0]->ToString() << ".";
+  }
+  return std::make_shared<TensorType>(kFloat32);
+}
+}  // namespace
+MIND_API_OPERATOR_IMPL(RandomStandardNormal, BaseOperator);
+
+AbstractBasePtr RandomStandardNormalInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  const int64_t kMinInputNum = 1;
+  const int64_t kMaxInputNum = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, kMinInputNum,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kLessEqual, kMaxInputNum,
+                                           prim_name);
+  auto type = RandomStandardNormalInferType(primitive, input_args);
+  auto shape = RandomStandardNormalInferShape(primitive, input_args);
+  return abstract::MakeAbstract(shape, type);
+}
+
+REGISTER_HOST_DEPENDS(kNameRandomStandardNormal, {0});
+REGISTER_PRIMITIVE_EVAL_IMPL(RandomStandardNormal, prim::kPrimStandardNormal, RandomStandardNormalInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

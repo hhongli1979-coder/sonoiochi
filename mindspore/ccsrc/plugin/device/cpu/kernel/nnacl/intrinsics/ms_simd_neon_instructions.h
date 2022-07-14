@@ -97,6 +97,7 @@ static inline float32x4_t vrecp(float32x4_t v) {
 #define MS_BLEND128_EPI32(src1, src2, src3) vbslq_s32(src3, src2, src1)
 #define MS_CAST_F32_S32(src) vreinterpretq_f32_s32(src)
 #define MS_AND128_MASK(src1, src2) vandq_u32(src1, src2)
+#define MS_OR128_MASK(src1, src2) vorrq_u32(src1, src2)
 
 #ifdef ENABLE_ARM64
 #define MS_GET_MAX128_F32 vmaxvq_f32
@@ -118,6 +119,24 @@ static inline float MS_GET_SUM128_F32(MS_FLOAT32X4 src) {
   return result;
 }
 #endif
+
+static inline MS_FLOAT32X4 MS_OR128_F32(MS_FLOAT32X4 src1, MS_FLOAT32X4 src2) {
+  MS_FLOAT32X4 result;
+  result[0] = (uint32_t)src1[0] | (uint32_t)src2[0];
+  result[1] = (uint32_t)src1[1] | (uint32_t)src2[1];
+  result[2] = (uint32_t)src1[2] | (uint32_t)src2[2];
+  result[3] = (uint32_t)src1[3] | (uint32_t)src2[3];
+  return result;
+}
+
+static inline MS_FLOAT32X4 MS_AND128_MASK_F32(MS_UINT32X4 src1, MS_FLOAT32X4 src2) {
+  MS_FLOAT32X4 result;
+  result[0] = src1[0] & (uint32_t)src2[0];
+  result[1] = src1[1] & (uint32_t)src2[1];
+  result[2] = src1[2] & (uint32_t)src2[2];
+  result[3] = src1[3] & (uint32_t)src2[3];
+  return result;
+}
 
 static inline int32x4_t MS_DIV128_EPI32(int32x4_t src1, int32x4_t src2) {
   int32x4_t result;
@@ -146,6 +165,15 @@ static inline MS_FLOAT32X4 MS_ABS128_F32(MS_FLOAT32X4 src) {
   MS_F32X4_GETI(dst, 1) = fabsf(MS_F32X4_GETI(src, 1));
   MS_F32X4_GETI(dst, 2) = fabsf(MS_F32X4_GETI(src, 2));
   MS_F32X4_GETI(dst, 3) = fabsf(MS_F32X4_GETI(src, 3));
+  return dst;
+}
+
+static inline MS_FLOAT32X4 MS128_LOG_F32(MS_FLOAT32X4 src) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = logf(MS_F32X4_GETI(src, 0));
+  MS_F32X4_GETI(dst, 1) = logf(MS_F32X4_GETI(src, 1));
+  MS_F32X4_GETI(dst, 2) = logf(MS_F32X4_GETI(src, 2));
+  MS_F32X4_GETI(dst, 3) = logf(MS_F32X4_GETI(src, 3));
   return dst;
 }
 
@@ -216,6 +244,15 @@ static inline MS_FLOAT32X4 simd_exp128_f32(MS_FLOAT32X4 input) {
   static MS_FLOAT32X4 minv = {-88.0f, -88.0f, -88.0f, -88.0f};
   input = MS_MAXQ_F32(minv, MS_MINQ_F32(input, maxv));
   return VexpFp32(input);
+}
+
+static inline MS_FLOAT32X4 simd_hexp128_f32(MS_FLOAT32X4 src) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = exp(MS_F32X4_GETI(src, 0));
+  MS_F32X4_GETI(dst, 1) = exp(MS_F32X4_GETI(src, 1));
+  MS_F32X4_GETI(dst, 2) = exp(MS_F32X4_GETI(src, 2));
+  MS_F32X4_GETI(dst, 3) = exp(MS_F32X4_GETI(src, 3));
+  return dst;
 }
 
 static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {

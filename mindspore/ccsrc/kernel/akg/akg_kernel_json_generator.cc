@@ -125,18 +125,18 @@ std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfN
                                                           const std::vector<AnfNodePtr> &output_list) {
   std::vector<std::pair<AnfNodePtr, size_t>> output_index;
   for (size_t i = 0; i < output_list.size(); ++i) {
+    bool found = false;
     auto const &output = output_list[i];
     MS_EXCEPTION_IF_NULL(output);
-    bool found = false;
     auto pree_node = AnfUtils::VisitKernel(output, 0);
     auto pos = std::find(std::begin(node_list), std::end(node_list), pree_node.first);
     if (pos != std::end(node_list)) {
-      output_index.push_back(pree_node);
+      (void)output_index.emplace_back(pree_node);
       continue;
     }
     auto ret = std::find(std::begin(input_list), std::end(input_list), pree_node.first);
     if (ret != std::end(input_list)) {
-      output_index.push_back(std::make_pair(pree_node.first, 0));
+      (void)output_index.emplace_back(std::make_pair(pree_node.first, 0));
       found = true;
     }
     if (!found) {

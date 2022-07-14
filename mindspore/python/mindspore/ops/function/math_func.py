@@ -272,6 +272,87 @@ def add(x, y):
     return tensor_add(x, y)
 
 
+def addcdiv(input_data, x1, x2, value):
+    r"""
+    Performs the element-wise division of tensor x1 by tensor x2,
+    multiply the result by the scalar value and add it to input_data.
+
+    .. math::
+        y[i] = input\_data[i] + value[i] * (x1[i] / x2[i])
+
+    Args:
+        input_data (Tensor) - The tensor to be added.
+        x1 (Tensor) - The numerator tensor.
+        x2 (Tensor) - The denominator tensor.
+        value (Tensor) - The multiplier for tensor x1/x2.
+
+    Returns:
+        Tensor, has the same shape and dtype as x1/x2.
+
+    Raises:
+        TypeError: If dtype of `x1`, `x2`, `value`, `input_data` is not tensor.
+        ValueError: If `x1` could not be broadcast to a tensor with shape of `x2`.
+        ValueError: If `value` could not be broadcast to tensors with shapes of `x1/x2`.
+        ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1/x2)`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_data = Tensor(np.array([1, 1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([1, 2, 3, 4]), mindspore.float32)
+        >>> x2 = Tensor(np.array([4, 3, 2, 1]), mindspore.float32)
+        >>> value = Tensor([1], mindspore.float32)
+        >>> y = ops.addcdiv(input_data, x1, x2, value)
+        >>> print(y)
+        [1.25      1.6666667 2.5       5.       ]
+    """
+    return _get_cache_prim(P.Addcdiv)()(input_data, x1, x2, value)
+
+
+def addcmul(input_data, x1, x2, value):
+    r"""
+    Performs the element-wise product of tensor x1 and tensor x2,
+    multiply the result by the scalar value and add it to input_data.
+
+    .. math::
+        output[i] = input\_data[i] + value[i] * (x1[i] * x2[i])
+
+    Args:
+        input_data (Tensor) - The tensor to be added.
+        x1 (Tensor) - The tensor to be multiplied.
+        x2 (Tensor) - The tensor to be multiplied.
+        value (Tensor) - The multiplier for tensor x1*x2.
+
+    Returns:
+        Tensor, has the same shape and dtype as x1*x2.
+
+    Raises:
+        TypeError: If dtype of `x1`, `x2`, `value`, `input_data` is not tensor.
+        TypeError: If dtype of `input_data` is not one of: float32, float16, int32.
+        TypeError: If dtype of `x1` or `x2` is not one of: float32, float16, int32.
+        TypeError: If dtype of `value` is not one of: float32, float16, int32.
+        ValueError: If `x1` could not be broadcast to a tensor with shape of `x2`.
+        ValueError: If `value` could not be broadcast to tensors with shapes of `x1` * `x2`.
+        ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1*x2)`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_data = Tensor(np.array([1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> x2 = Tensor(np.array([[1, 2, 3]]), mindspore.float32)
+        >>> value = Tensor([1], mindspore.float32)
+        >>> y = ops.addcmul(input_data, x1, x2, value)
+        >>> print(y)
+        [[ 2.  3.  4.]
+         [ 3.  5.  7.]
+         [ 4.  7. 10.]]
+    """
+    return _get_cache_prim(P.Addcmul)()(input_data, x1, x2, value)
+
+
 def exp2(x):
     """
     Computes the base two exponential function of input.
@@ -854,8 +935,7 @@ def inplace_update(x, v, indices):
         >>> indices = (0, 1)
         >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
         >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
-        >>> inplace_update = ops.InplaceUpdate(indices)
-        >>> output = inplace_update(x, v)
+        >>> output = ops.inplace_update(x, v, indices)
         >>> print(output)
         [[0.5 1. ]
          [1.  1.5]
@@ -875,12 +955,12 @@ def inplace_add(x, v, indices):
     Adds `v` into specified rows of `x`. Computes `y` = `x`; y[i,] += `v`.
 
     Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
-            to add with `v`. It is an integer or a tuple, whose value is in [0, the first dimension size of `x`).
-        x (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
+        x (Tensor) - The first input is a tensor whose data type is float16, float32, float64 or int32.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         v (Tensor) - The second input is a tensor that has the same dimension sizes as `x` except
             the first dimension, which must be the same as indices' size. It has the same data type with `x`.
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
+            to add with `v`. It is an integer or a tuple, whose value is in [0, the first dimension size of `x`).
 
     Returns:
         Tensor, has the same shape and dtype as `x`.
@@ -919,7 +999,7 @@ def inplace_sub(x, v, indices):
     Args:
         indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
             to subtract with `v`. It is an int or tuple, whose value is in [0, the first dimension size of `x`).
-        x (Tensor) - The first input is a tensor whose data type is float16, float32 or int32.
+        x (Tensor) - The first input is a tensor whose data type is float16, float32, float64 or int32.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         v (Tensor) - The second input is a tensor who has the same dimension sizes as `x` except
             the first dimension, which must be the same as indices' size. It has the same data type with `x`.
@@ -985,7 +1065,7 @@ def logical_not(x):
     return logical_not_(x)
 
 
-def logical_or(x):
+def logical_or(x, y):
     """
     Computes the "logical OR" of two tensors element-wise.
 
@@ -1024,10 +1104,10 @@ def logical_or(x):
         >>> print(output)
         [ True  True  True]
     """
-    return logical_or_(x)
+    return logical_or_(x, y)
 
 
-def logical_and(x):
+def logical_and(x, y):
     r"""
     Computes the "logical AND" of two tensors element-wise.
 
@@ -1066,7 +1146,7 @@ def logical_and(x):
         >>> print(output)
         [ True False False]
     """
-    return logical_and_(x)
+    return logical_and_(x, y)
 
 
 def sin(x):
@@ -1688,7 +1768,7 @@ def invert(x):
     Flips all bits of input tensor element-wise.
 
     .. math::
-        out_i = ~x_{i}
+        out_i = \sim x_{i}
 
     Args:
         x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -2033,7 +2113,7 @@ def linspace(start, stop, num):
 
 
 def matrix_determinant(x):
-    """
+    r"""
     Computes the determinant of one or more square matrices.
 
     Args:
@@ -2041,7 +2121,7 @@ def matrix_determinant(x):
           dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
 
     Returns:
-        Tensor, The shape is `x_shape[:-2]`, the dtype is same as `x`.
+        Tensor, The shape is :math:`x\_shape[:-2]`, the dtype is same as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -2062,7 +2142,7 @@ def matrix_determinant(x):
 
 
 def log_matrix_determinant(x):
-    """
+    r"""
     Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
     Args:
@@ -2070,8 +2150,11 @@ def log_matrix_determinant(x):
           dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
 
     Returns:
-        Tensor, The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
-        Tensor, The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
+
+        Tensor, The signs of the log determinants. The shape is :math:`x\_shape[:-2]`, the dtype is same as `x`.
+
+        Tensor, The absolute values of the log determinants. The shape is :math:`x\_shape[:-2]`,
+        the dtype is same as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -2084,10 +2167,11 @@ def log_matrix_determinant(x):
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
-        >>> output = ops.log_matrix_determinant(input_x)
+        >>> sign, output = ops.log_matrix_determinant(input_x)
+        >>> print(sign)
         >>> print(output)
-        (Tensor(shape=[2], dtype=Float32, value= [-1.00000000e+00,  1.00000000e+00]), Tensor(shape=[2], dtype=Float32,
-        value= [ 2.80336046e+00,  3.04452229e+00]))
+        [-1.   1.]
+        [2.80336046e+00    3.04452229e+00]
     """
     return log_matrix_determinant_(x)
 
@@ -2102,6 +2186,8 @@ def matrix_solve(matrix, rhs, adjoint=False):
         &adjoint(matrix[..., M, M]) * x[..., M, K] = rhs[..., M, K]
         \end{aligned}
 
+    .. warning::
+        On GPU, if the matrix is irreversible, an error may be reported or an unknown result may be returned.
 
     Args:
         matrix (Tensor): The shape of tensor is :math:`[..., M, M]`.
@@ -2120,6 +2206,7 @@ def matrix_solve(matrix, rhs, adjoint=False):
         ValueError: If the dimension of `matrix` is not the same as `rhs`.
         ValueError: If the inner-most 2 dimension of `matrix` is not the same.
         ValueError: If the inner-most 2 dimension of `rhs` does not match `matrix`.
+        ValueError: If the `matrix` is irreversible.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -2702,7 +2789,7 @@ def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
         >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.1, 5.1]), mindspore.float16)
         >>> output = ops.isclose(input, other)
         >>> print(output)
-            [true false false false true]
+            [True False False False True]
     """
     is_close = _get_cache_prim(P.IsClose)(rtol=rtol, atol=atol, equal_nan=equal_nan)
     return is_close(x1, x2)
@@ -3287,12 +3374,11 @@ def lerp(start, end, weight):
 
 
 def bernoulli(x, p=0.5, seed=-1):
-    """
+    r"""
     Randomly set the elements of output to 0 or 1 with the probability of P which follows the Bernoulli distribution.
 
     .. math::
-
-        out_{i} ~ Bernoulli(p_{i})
+        out_{i} \sim Bernoulli(p_{i})
 
     Args:
         x (Tensor): Tensor of shape :math:`(N,*)` where :math:`*` means, any number of additional dimensions. Data
@@ -3718,8 +3804,7 @@ def logsumexp(x, axis, keep_dims=False):
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> op = ops.logsumexp(x, 1, keep_dims=True)
-        >>> output = op(x)
+        >>> output = ops.logsumexp(x, 1, keep_dims=True)
         >>> print(output.shape)
         (3, 1, 5, 6)
     """
@@ -3734,7 +3819,7 @@ def logsumexp(x, axis, keep_dims=False):
     return x_logsumexp + x_max
 
 
-def reduce_min(x, axis, keep_dims=False):
+def amin(x, axis, keep_dims=False):
     r"""
     Reduces a dimension of a tensor by the minimum value in the dimension, by default. And also can
     reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
@@ -3758,7 +3843,7 @@ def reduce_min(x, axis, keep_dims=False):
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.reduce_min(x, 1, keep_dims=True)
+        >>> output = ops.amin(x, 1, keep_dims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -3766,25 +3851,25 @@ def reduce_min(x, axis, keep_dims=False):
         >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
         ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
-        >>> output = ops.reduce_min(x)
+        >>> output = ops.amin(x)
         >>> print(output)
         [[[1.]]]
         >>> print(output.shape)
         (1, 1, 1)
         >>> # case 2: Reduces a dimension along axis 0.
-        >>> output = opops.reduce_min(x, 0)
+        >>> output = opops.amin(x, 0)
         >>> print(output)
         [[[1. 1. 1. 1. 1. 1.]
           [2. 2. 2. 2. 2. 2.]
           [3. 3. 3. 3. 3. 3.]]]
         >>> # case 3: Reduces a dimension along axis 1.
-        >>> output = ops.reduce_min(x, 1)
+        >>> output = ops.amin(x, 1)
         >>> print(output)
         [[[1. 1. 1. 1. 1. 1.]]
          [[4. 4. 4. 4. 4. 4.]]
          [[7. 7. 7. 7. 7. 7.]]]
         >>> # case 4: Reduces a dimension along axis 2.
-        >>> output = ops.reduce_min(x, 2)
+        >>> output = ops.amin(x, 2)
         >>> print(output)
         [[[1.]
           [2.]
@@ -3796,10 +3881,10 @@ def reduce_min(x, axis, keep_dims=False):
           [8.]
           [9.]]]
     """
-    return P.ReduceMin(keep_dims)(x, axis)
+    return _get_cache_prim(P.ReduceMin)(keep_dims)(x, axis)
 
 
-def reduce_max(x, axis, keep_dims=False):
+def amax(x, axis, keep_dims=False):
     r"""
     Reduces a dimension of a tensor by the maximum value in this dimension, by default. And also can
     reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
@@ -3823,7 +3908,7 @@ def reduce_max(x, axis, keep_dims=False):
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.reduce_max(x, 1, keep_dims=True)
+        >>> output = ops.amax(x, 1, keep_dims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -3831,25 +3916,25 @@ def reduce_max(x, axis, keep_dims=False):
         >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
         ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
-        >>> output = ops.reduce_max(x)
+        >>> output = ops.amax(x)
         >>> print(output)
         [[[9.]]]
         >>> print(output.shape)
         (1, 1, 1)
         >>> # case 2: Reduces a dimension along axis 0.
-        >>> output = ops.reduce_max(x, 0)
+        >>> output = ops.amax(x, 0)
         >>> print(output)
         [[[7. 7. 7. 7. 7. 7.]
           [8. 8. 8. 8. 8. 8.]
           [9. 9. 9. 9. 9. 9.]]]
         >>> # case 3: Reduces a dimension along axis 1.
-        >>> output = ops.reduce_max(x, 1)
+        >>> output = ops.amax(x, 1)
         >>> print(output)
         [[[3. 3. 3. 3. 3. 3.]]
          [[6. 6. 6. 6. 6. 6.]]
          [[9. 9. 9. 9. 9. 9.]]]
         >>> # case 4: Reduces a dimension along axis 2.
-        >>> output = ops.reduce_max(x, 2)
+        >>> output = ops.amax(x, 2)
         >>> print(output)
         [[[1.]
           [2.]
@@ -3861,10 +3946,10 @@ def reduce_max(x, axis, keep_dims=False):
           [8.]
           [9.]]]
     """
-    return P.ReduceMax(keep_dims)(x, axis)
+    return _get_cache_prim(P.ReduceMax)(keep_dims)(x, axis)
 
 
-def reduce_mean(x, axis, keep_dims=False):
+def mean(x, axis, keep_dims=False):
     r"""
     Reduces a dimension of a tensor by averaging all elements in the dimension, by default. And also can reduce
     a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
@@ -3888,7 +3973,7 @@ def reduce_mean(x, axis, keep_dims=False):
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.reduce_mean(x, 1, keep_dims=True)
+        >>> output = ops.mean(x, 1, keep_dims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -3897,25 +3982,25 @@ def reduce_mean(x, axis, keep_dims=False):
         ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
         ... mindspore.float32)
-        >>> output = ops.reduce_mean(x)
+        >>> output = ops.mean(x)
         >>> print(output)
         [[[5.]]]
         >>> print(output.shape)
         (1, 1, 1)
         >>> # case 2: Reduces a dimension along the axis 0
-        >>> output = ops.reduce_mean(x, 0)
+        >>> output = ops.mean(x, 0)
         >>> print(output)
         [[[4. 4. 4. 4. 4. 4.]
           [5. 5. 5. 5. 5. 5.]
           [6. 6. 6. 6. 6. 6.]]]
         >>> # case 3: Reduces a dimension along the axis 1
-        >>> output = ops.reduce_mean(x, 1)
+        >>> output = ops.mean(x, 1)
         >>> print(output)
         [[[2. 2. 2. 2. 2. 2.]]
          [[5. 5. 5. 5. 5. 5.]]
          [[8. 8. 8. 8. 8. 8.]]]
         >>> # case 4: Reduces a dimension along the axis 2
-        >>> output = ops.reduce_mean(x, 2)
+        >>> output = ops.mean(x, 2)
         >>> print(output)
         [[[ 2.]
           [ 2.]
@@ -3928,10 +4013,10 @@ def reduce_mean(x, axis, keep_dims=False):
           [10.]]]
     """
 
-    return P.ReduceMean(keep_dims)(x, axis)
+    return _get_cache_prim(P.ReduceMean)(keep_dims)(x, axis)
 
 
-def reduce_prod(x, axis, keep_dims=False):
+def prod(x, axis, keep_dims=False):
     r"""
     Reduces a dimension of a tensor by multiplying all elements in the dimension, by default. And also can
     reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
@@ -3955,7 +4040,7 @@ def reduce_prod(x, axis, keep_dims=False):
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.reduce_prod(x, 1, keep_dims=True)
+        >>> output = ops.prod(x, 1, keep_dims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -3963,25 +4048,25 @@ def reduce_prod(x, axis, keep_dims=False):
         >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
         ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
-        >>> output = ops.reduce_prod(x)
+        >>> output = ops.prod(x)
         >>> print(output)
         [[[2.2833798e+33]]]
         >>> print(output.shape)
         (1, 1, 1)
         >>> # case 2: Reduces a dimension along axis 0.
-        >>> output = ops.reduce_prod(x, 0)
+        >>> output = ops.prod(x, 0)
         >>> print(output)
         [[[ 28.  28.  28.  28.  28.  28.]
           [ 80.  80.  80.  80.  80.  80.]
           [162. 162. 162. 162. 162. 162.]]]
         >>> # case 3: Reduces a dimension along axis 1.
-        >>> output = ops.reduce_prod(x, 1)
+        >>> output = ops.prod(x, 1)
         >>> print(output)
         [[[  6.   6.   6.   6.   6.   6.]]
          [[120. 120. 120. 120. 120. 120.]]
          [[504. 504. 504. 504. 504. 504.]]]
         >>> # case 4: Reduces a dimension along axis 2.
-        >>> output = ops.reduce_prod(x, 2)
+        >>> output = ops.prod(x, 2)
         >>> print(output)
         [[[1.00000e+00]
           [6.40000e+01]
@@ -3993,7 +4078,7 @@ def reduce_prod(x, axis, keep_dims=False):
           [2.62144e+05]
           [5.31441e+05]]]
     """
-    return P.ReduceProd(keep_dims)(x, axis)
+    return _get_cache_prim(P.ReduceProd)(keep_dims)(x, axis)
 
 
 def norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
@@ -4047,7 +4132,7 @@ def renorm(input_x, p, dim, maxnorm):
 
     Args:
         input_x: A Tensor, types: float32 or float16.
-        p (int): P-norm.
+        p (int): Power of norm calculation.
         dim (int): The dimension that expected to get the slice-tensor.
         maxnorm (float): Max norm.
 
@@ -4063,7 +4148,7 @@ def renorm(input_x, p, dim, maxnorm):
     Supported Platforms:
         ``Ascend`` ``CPU``
 
-    Example:
+    Examples:
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
         >>> y = ops.renorm(x, p=1, dim=0, maxnorm=5.)
         >>> print(y)
@@ -4269,9 +4354,10 @@ def _check_matmul_shapes(shape1, shape2, prim_name=None):
     shape_out = deque()
     for items in zip_longest(reversed(shape1[:-2]), reversed(shape2[:-2]), fillvalue=1):
         max_size = max(items)
-        if any(item not in (1, max_size) for item in items):
-            raise ValueError(f"{msg_prefix} operands could not be broadcast together with shape1 {shape1} and "
-                             f"shape2 {shape2}.")
+        for item in items:
+            if item not in (1, max_size):
+                raise ValueError(f"{msg_prefix} operands could not be broadcast together with shape1 {shape1} and "
+                                 f"shape2 {shape2}.")
         shape_out.appendleft(max_size)
     return tuple(shape_out)
 
@@ -4684,12 +4770,120 @@ def kron(x, y):
     return result
 
 
+def all(x, axis=(), keep_dims=False):
+    r"""
+    Reduces a dimension of a tensor by the "logicalAND" of all elements in the dimension, by default. And also can
+    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
+    controlling `keep_dims`.
+
+    Args:
+        x (Tensor[bool]) - The input tensor. The dtype of the tensor to be reduced is bool.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        axis (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
+          Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
+                          If false, don't keep these dimensions. Default : False.
+
+    Returns:
+        Tensor, the dtype is bool.
+
+        - If axis is (), and keep_dims is False,
+          the output is a 0-D tensor representing the "logical and" of all elements in the input tensor.
+        - If axis is int, set as 2, and keep_dims is False,
+          the shape of output is :math:`(x_1, x_3, ..., x_R)`.
+        - If axis is tuple(int), set as (2, 3), and keep_dims is False,
+          the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `axis` is not one of the following: int, tuple or list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[True, False], [True, True]]))
+        >>> # case 1: Reduces a dimension by the "logicalAND" of all elements in the dimension.
+        >>> output = ops.all(x, keep_dims=True)
+        >>> print(output)
+        [[False]]
+        >>> print(output.shape)
+        (1, 1)
+        >>> # case 2: Reduces a dimension along axis 0.
+        >>> output = ops.all(x, axis=0)
+        >>> print(output)
+        [True False]
+        >>> # case 3: Reduces a dimension along axis 1.
+        >>> output = ops.all(x, axis=1)
+        >>> print(output)
+        [False True]
+    """
+
+    return _get_cache_prim(P.ReduceAll)(keep_dims)(x, axis)
+
+
+def any(x, axis=(), keep_dims=False):
+    r"""
+    Reduces a dimension of a tensor by the "logical OR" of all elements in the dimension, by default. And also can
+    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
+    controlling `keep_dims`.
+
+    Args:
+        x (Tensor[bool]) - The input tensor. The dtype of the tensor to be reduced is bool.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        axis (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
+          Only constant value is allowed. Must be in the range [-rank(x), rank(x)).
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
+                         If false, don't keep these dimensions. Default : False.
+
+    Returns:
+        Tensor, the dtype is bool.
+
+        - If axis is (), and keep_dims is False,
+          the output is a 0-D tensor representing the "logical or" of all elements in the input tensor.
+        - If axis is int, set as 2, and keep_dims is False,
+          the shape of output is :math:`(x_1, x_3, ..., x_R)`.
+        - If axis is tuple(int), set as (2, 3), and keep_dims is False,
+          the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `axis` is not one of the following: int, tuple or list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[True, False], [True, True]]))
+        >>> # case 1: Reduces a dimension by the "logical OR" of all elements in the dimension.
+        >>> output = ops.any(x, keep_dims=True)
+        >>> print(output)
+        [[ True]]
+        >>> print(output.shape)
+        (1, 1)
+        >>> # case 2: Reduces a dimension along axis 0.
+        >>> output = ops.any(x, axis=0)
+        >>> print(output)
+        [True True]
+        >>> # case 3: Reduces a dimension along axis 1.
+        >>> output = ops.any(x, axis=1)
+        >>> print(output)
+        [True True]
+    """
+
+    return _get_cache_prim(P.ReduceAny)(keep_dims)(x, axis)
+
+
 __all__ = [
     'addn',
     'absolute',
     'abs',
     'tensor_add',
     'add',
+    'addcdiv',
+    'addcmul',
     'argmin',
     'neg_tensor',
     'neg',
@@ -4801,10 +4995,12 @@ __all__ = [
     'baddbmm',
     'cummin',
     'cummax',
-    'reduce_min',
-    'reduce_max',
-    'reduce_mean',
-    'reduce_prod',
+    'amin',
+    'amax',
+    'mean',
+    'prod',
+    'all',
+    'any',
     'sparse_segment_mean',
     'log2',
     'xlogy',

@@ -37,7 +37,6 @@ import time
 import uuid
 import multiprocessing
 from enum import Enum
-from functools import partial
 from importlib import import_module
 import sys
 import threading
@@ -811,8 +810,8 @@ class Dataset:
             offload (bool, optional): Flag to indicate whether offload is used (Default=None).
 
         Note:
-            - Input `operations` mainly accept c_transforms, py_transforms operator in mindspore.dataset part, plus user
-              defined Python function(PyFuncs).
+            - Input `operations` accepts TensorOperations defined in mindspore.dataset part, plus user-defined
+              Python functions (PyFuncs).
             - Do not add network computing operators from mindspore.nn and mindspore.ops or others into this
               `operations`.
 
@@ -1608,6 +1607,7 @@ class Dataset:
         runtime_getter = self._init_tree_getters()
         self.runtime_context = runtime_getter[1]
         output_shapes = runtime_getter[0].GetOutputShapes(estimate)
+        self.runtime_context.Terminate()
         del self.runtime_context
 
         if estimate:
@@ -1633,7 +1633,7 @@ class Dataset:
             # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
             self.runtime_context = runtime_getter[1]
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
-
+            self.runtime_context.Terminate()
             del self.runtime_context
         return self.saved_output_types
 
@@ -2510,7 +2510,9 @@ class BatchDataset(UnionBaseDataset):
         """
         Per iterator bootstrap callback.
         """
-        if self.python_multiprocessing:
+        if self.python_multiprocessing and platform.system().lower() == 'windows':
+            logger.warning("Python multiprocessing is not supported on Windows platform.")
+        if self.python_multiprocessing and platform.system().lower() != 'windows':
             if self.per_batch_map is None:
                 logger.warning("per_batch_map is None so python_multiprocessing is ignored for batch.")
                 return
@@ -2825,12 +2827,9 @@ def _worker_loop(operations, pipe):
         """
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
-    def _subprocess_handle(eof, signum, frame):
-        threading.Thread(target=eof.set()).start()
 
     while not _main_process_already_exit():
         _ignore_sigint()
-        signal.signal(signal.SIGTERM, partial(_subprocess_handle, pipe.eof))
 
         result = pipe.worker_receive()
         if result is None:
@@ -2880,6 +2879,12 @@ class _MPWorker(multiprocessing.Process):
             # Process has been closed already
             return
         return
+
+    def is_alive(self):
+        try:
+            return super().is_alive()
+        except ValueError:
+            return False
 
 
 class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
@@ -3375,6 +3380,9 @@ class MapDataset(UnionBaseDataset):
         """
         Per iterator bootstrap callback.
         """
+        if self.python_multiprocessing and platform.system().lower() == 'windows':
+            logger.warning("Python multiprocessing is not supported on Windows platform.")
+            return
         if self.python_multiprocessing:
             iter_specific_operations = []
             callable_list = []

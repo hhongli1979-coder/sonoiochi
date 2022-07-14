@@ -258,24 +258,6 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *const device_ptr
   return device_address;
 }
 
-void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
-  auto kernel_graph = graph->cast<KernelGraphPtr>();
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_inst);
-  if (kernel_graph->is_dynamic_shape()) {
-    profiler_inst->SetNetDynamicShapeStatus();
-  }
-  if (!kernel_graph->is_from_single_op()) {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    if (kernel_graph->is_dynamic_shape() && (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode ||
-                                             kernel_graph->has_flag(kFlagPyNativeRunInGraph))) {
-      opt::DynamicShapeConvertPass(kernel_graph);
-    }
-  }
-}
-
 void GPUKernelExecutor::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   // Operator fusion optimization.

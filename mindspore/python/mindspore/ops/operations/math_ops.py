@@ -23,7 +23,7 @@ from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.tensor import Tensor
 from ...common._decorator import deprecated
-from .._utils import get_broadcast_shape
+from .._utils import get_broadcast_shape, is_shape_unknown
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from ..._c_expression import Tensor as Tensor_
 
@@ -547,7 +547,7 @@ class _Reduce(PrimitiveWithInfer):
             axis_shape = axis_shape_list[0]
             out_shape, output_min_shape, output_max_shape = _Reduce._infer_shape_with_axis_shape(
                 input_x, axis_shape, self.keep_dims, output_min_shape, output_max_shape)
-        elif -1 in input_shp:
+        elif is_shape_unknown(input_shp):
             if 'max_shape' in input_x and 'min_shape' in input_x:
                 output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
                 output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
@@ -1427,7 +1427,9 @@ class MatMul(PrimitiveWithCheck):
 
     def check_dtype(self, x1, x2):
         args = {"x1": x1, "x2": x2}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type + mstype.int_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(args,
+                                                      mstype.float_type + mstype.int_type + (mstype.complex64,),
+                                                      self.name)
 
 
 class BatchMatMul(MatMul):
@@ -1762,7 +1764,6 @@ class InplaceUpdateV2(Primitive):
         args = [x, indices, v]
         output = _run_op(self, self.name, args)
         return output
-
 
 
 class InplaceUpdate(PrimitiveWithInfer):
@@ -2492,7 +2493,7 @@ class Histogram(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, bins=100, min=0.0, max=0.0): # pylint: disable=W0622
+    def __init__(self, bins=100, min=0.0, max=0.0):  # pylint: disable=W0622
         """Initialize Histogram."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type("bins", bins, [int], self.name)
@@ -2684,20 +2685,7 @@ class Erfc(Primitive):
     r"""
     Computes the complementary error function of `x` element-wise.
 
-    .. math::
-
-        erfc(x) = 1 - \frac{2} {\sqrt{\pi}} \int\limits_0^{x} e^{-t^{2}} dt
-
-    Inputs:
-        - **x** (Tensor) - The input tensor. The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-
-    Outputs:
-        Tensor, has the same shap dtype as the `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16 or float32.
+    Refer to :func:`mindspore.ops.erfc` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU``  ``CPU``
@@ -2976,10 +2964,10 @@ class MulNoNan(_MathBinaryOp):
 
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
-        TypeError: If neither `x` nor `y` is a bool Tensor.
+        TypeError: If neither `x` nor `y` is a Tensor.
 
     Examples:
         >>> # case 1 : same data type and shape of two inputs, there are some 0 in y.
@@ -3322,10 +3310,10 @@ class Xdivy(Primitive):
         [ 1.   2.  -0.5]
     """
 
-    # Let x/y using diff sig_dtype to disable implicit conversion
+    # Let x/y using same sig_dtype to enable implicit conversion for compatibility
     __mindspore_signature__ = (
         sig.make_sig('x', dtype=sig.sig_dtype.T),
-        sig.make_sig('y', dtype=sig.sig_dtype.T1)
+        sig.make_sig('y', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
@@ -3377,34 +3365,7 @@ class Xlogy(Primitive):
     Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
     Returns zero when `x` is zero.
 
-    .. math::
-
-        out_i = x_{i}\ln{y_{i}}
-
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
-    When the inputs are one tensor and one scalar,
-    the scalar could only be a constant.
-
-    Inputs:
-        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
-          a bool or a tensor whose data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
-        - **y** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
-          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
-
-    Outputs:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Raises:
-        TypeError: If `x` and `y` is not a number.Number or a bool or a Tensor.
-        TypeError: If dtype of `x` and `y` is not in [float16, float32, float64].
-        ValueError: If `x` could not be broadcast to a tensor with shape of `y`.
+    Refer to :func:`mindspore.ops.xlogy` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -4669,6 +4630,10 @@ class SquareSumAll(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
         >>> x = Tensor(np.array([0, 0, 2, 0]), mindspore.float32)
         >>> y = Tensor(np.array([0, 0, 2, 4]), mindspore.float32)
         >>> square_sum_all = ops.SquareSumAll()
@@ -5351,10 +5316,11 @@ class LogMatrixDeterminant(Primitive):
         >>> from mindspore.ops.operations.math_ops import LogMatrixDeterminant
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
         >>> op = LogMatrixDeterminant()
-        >>> output = op(input_x)
+        >>> sign, output = op(input_x)
+        >>> print(sign)
         >>> print(output)
-        (Tensor(shape=[2], dtype=Float32, value= [-1.00000000e+00,  1.00000000e+00]), Tensor(shape=[2], dtype=Float32,
-        value= [ 2.80336046e+00,  3.04452229e+00]))
+        [-1.   1.]
+        [2.80336046e+00    3.04452229e+00]
     """
 
     @prim_attr_register
@@ -5812,7 +5778,7 @@ class IsClose(Primitive):
         >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.1, 5.1]), mindspore.float16)
         >>> output = ops.IsClose()(input, other)
         >>> print(output)
-            [true false false false true]
+            [True False False False True]
     """
 
     @prim_attr_register
@@ -6242,7 +6208,7 @@ class Renorm(Primitive):
     Supported Platforms:
         ``Ascend`` ``CPU``
 
-    Example:
+    Examples:
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
         >>> y = Renorm(x, p=1, dim=0, maxnorm=5.)
         >>> print(y)
@@ -6349,6 +6315,7 @@ class STFT(Primitive):
         >>> print(output.shape)
         (2, 33, 446)
     """
+
     @prim_attr_register
     def __init__(self, n_fft, hop_length, win_length, normalized, onesided, return_complex):
         """Initialize STFT."""
@@ -6508,6 +6475,7 @@ class FFTWithSize(Primitive):
           [[2.0000002  0.99999976 2.0000005 ]
           [3.0000007  0.999999   6.000002  ]]
     """
+
     @prim_attr_register
     def __init__(self, signal_ndim, inverse, real, norm="backward", onesided=True, signal_sizes=()):
         """Initialize FFTWithSize."""
@@ -6517,3 +6485,47 @@ class FFTWithSize(Primitive):
         validator.check_value_type('norm', norm, [str], self.name)
         validator.check_value_type('onesided', onesided, [bool], self.name)
         validator.check_value_type('signal_sizes', signal_sizes, [tuple, list], self.name)
+
+
+class NextAfter(Primitive):
+    """
+    Returns the next representable value after the given first number in the direction of given second number.
+
+    .. math::
+
+        out_{i} =  nextafter{x1_{i}, x2_{i}}
+
+    Inputs:
+        - **x1** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Must be one of the following types: float32, float64.
+
+        - **x2** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Must be one of the following types: float32, float64.
+
+    Outputs:
+        Tensor, has the same shape and data type as `x`.
+
+    Raises:
+        TypeError: If neither `x1` nor `x2` is a Tensor.
+        TypeError: If the dtype of input is not one of: float32, float64.
+        TypeError: If the dtypes of two inputs are not same.
+        ValueError: If `x1`'s shape is not the same as `x2`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> nextafter = ops.NextAfter()
+        >>> x1 = Tensor(np.asarray([0.0]), mindspore.float32)
+        >>> x2 = Tensor(np.asarray([0.1]), mindspore.float32)
+        >>> output = nextafter(x1, x2)
+        >>> print(output)
+        [1.e-45]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize NextAfter"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
