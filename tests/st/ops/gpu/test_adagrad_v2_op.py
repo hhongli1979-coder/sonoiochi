@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-# from turtle import update
 import numpy as np
 import pytest
 
@@ -42,7 +41,6 @@ class Net(nn.Cell):
 
 def main_test(var_np, accum_np, lr_np, grident_np, epsilon_np, update_slots):
     lr = Tensor(lr_np)
-    # epsilon = Tensor(epsilon_np)
     grad = Tensor(grident_np)
 
     # expect
