@@ -5,7 +5,7 @@ mindspore.ops.pad
 
     根据参数 `paddings` 对输入进行填充。
 
-    输出Tensor的shape计算公式如下：
+    输出Tensor使用0值填充，输出Tensor的shape计算公式如下：
 
     .. math::
         \begin{aligned}
@@ -18,10 +18,13 @@ mindspore.ops.pad
             \end{aligned}
         \end{aligned}
 
+    .. note::
+        仅当 `paddings` 是list或者tuple且 `input_x` 非动态shape时，支持 `paddings` 里存在负数值。
+
     **参数：**
 
     - **input_x** (Tensor) - 输入Tensor。
-    - **paddings** (tuple) - 填充大小，其shape为(N, 2)，N是输入数据的维度，填充的元素为int类型。对于 `x` 的第 `D` 个维度，paddings[D, 0]表示输入Tensor的第 `D` 维度前面要扩展（如果该值大于0）或裁剪（如果该值小于0）的大小，paddings[D, 1]表示在输入Tensor的第 `D` 个维度后面要扩展（如果该值大于0）或裁剪（如果该值小于0）的大小。
+    - **paddings** (Union[list, tuple, Tensor]) - 填充大小，如果 `paddings` 是list(tuple)，则list(tuple)的长度为N，其中N表示 `input_x` 的rank，list(tuple)中的每个元素都是一个包含2个整数的list(tuple)。如果 `paddings` 是Tensor，其shape为(N, 2)，数据类型是int32或者int64。对于输入Tensor的第 `D` 个维度，paddings[D, 0]表示输入Tensor的第 `D` 维度前面要扩展（如果该值大于0）或裁剪（如果该值小于0）的大小，paddings[D, 1]表示在输入Tensor的第 `D` 个维度后面要扩展（如果该值大于0）或裁剪（如果该值小于0）的大小。在GPU或者CPU上运行时， `paddings` 必须是list或者tuple。
 
     **返回：**
 
@@ -29,8 +32,9 @@ mindspore.ops.pad
 
     **异常：**
 
-    - **TypeError** - `paddings` 不是tuple。
     - **TypeError** - `input_x` 不是Tensor。
-    - **ValueError** - `paddings` 的shape不是 :math:`(N, 2)` 。
-    - **ValueError** - `paddings` 的大小不等于2 * len(input_x)。
-    - **ValueError** - 计算出来的输出Tensor的shape里存在0或负数。
+    - **TypeError** - `paddings` 不是list，tuple或者Tensor。
+    - **TypeError** - 在GPU或者CPU上运行时， `paddings` 不是list或者tuple。
+    - **TypeError** - `paddings` 的数据类型非int32或者int64。
+    - **ValueError** - `paddings` 的shape不是 :math:`(N, 2)` ，其中N表示 `input_x` 的rank。
+    - **ValueError** - 当 `input_x` 为动态shape时， `paddings` 是list或者tuple并且包含负数值。
