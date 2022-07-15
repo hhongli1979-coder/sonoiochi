@@ -38,7 +38,9 @@ class GraphExecutorRegistry {
     auto it = creator_map_.find(device_type);
     if (it == creator_map_.end()) {
       HashMap<std::string, std::function<std::shared_ptr<device::GraphExecutor>()>> map;
+      map[provider] = creator;
       creator_map_[device_type] = map;
+      return;
     }
     it->second[provider] = creator;
   }
@@ -86,7 +88,7 @@ class GraphExecutorRegistrar {
 };
 
 #define REG_GRAPH_EXECUTOR(device_type, provider, creator) \
-  static GraphExecutorRegistrar g_##device_type##provider##DGraphExecutor(device_type, provider, creator);
+  static GraphExecutorRegistrar g_##device_type##provider##GraphExecutor(device_type, provider, creator);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_GRAPH_EXECUTOR_FACTORY_H_

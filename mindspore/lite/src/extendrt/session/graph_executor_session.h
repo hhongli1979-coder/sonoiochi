@@ -17,12 +17,15 @@
 #define MINDSPORE_LITE_EXTENDRT_SESSION_GRAPH_EXECUTOR_SESSION_H_
 
 #include "extendrt/session/delegate_session.h"
-
+#include "runtime/hardware/device_context.h"
+#include "extendrt/utils/kernel_graph_utils.h"
 
 namespace mindspore {
 class GraphExecutorSession : public DelegateSession {
-public:
+ public:
   GraphExecutorSession() = default;
+  GraphExecutorSession(std::shared_ptr<mindspore::device::GraphExecutor> graph_executor)
+      : graph_executor_(graph_executor) {}
   virtual ~GraphExecutorSession() = default;
 
   Status Init(const std::shared_ptr<Context> context) override;
@@ -37,6 +40,15 @@ public:
   std::vector<std::string> GetInputNames() override;
   tensor::TensorPtr GetOutputByTensorName(const std::string &tensorName) override;
   tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
+
+ private:
+  std::shared_ptr<mindspore::device::GraphExecutor> graph_executor_;
+  KernelGraphUtilsPtr kernel_graph_utils_;
+  KernelGraphPtr kernel_graph_;
+  std::vector<tensor::TensorPtr> inputs_;
+  std::vector<std::string> input_names_;
+  std::vector<tensor::TensorPtr> outputs_;
+  std::vector<std::string> output_names_;
 };
 
 }  // namespace mindspore

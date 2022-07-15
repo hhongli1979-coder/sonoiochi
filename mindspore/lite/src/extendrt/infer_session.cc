@@ -145,9 +145,11 @@ SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> cont
       MS_EXCEPTION_IF_NULL(device_context);
       // get graph executor delegate
       auto delegate = mindspore::DelegateRegistry::GetInstance()->GetDelegate(device_context->GetDeviceType(),
-                                                                           device_context->GetProvider());
-
-      MS_LOG(ERROR) << device_context->GetDeviceType() << " " << device_context->GetProvider();
+                                                                              device_context->GetProvider());
+      if (delegate == nullptr) {
+        continue;
+      }
+      config.delegates_.emplace_back(delegate);
     }
   }
 

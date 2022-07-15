@@ -39,7 +39,9 @@ class DelegateRegistry {
     auto it = creator_map_.find(device_type);
     if (it == creator_map_.end()) {
       HashMap<std::string, std::function<std::shared_ptr<Delegate>()>> map;
+      map[provider] = creator;
       creator_map_[device_type] = map;
+      return;
     }
     it->second[provider] = creator;
   }

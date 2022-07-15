@@ -43,17 +43,6 @@ class SingleOpInferSession : public InferSession {
   tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
 
  private:
-  void AssignKernelGraphAddress(KernelGraphPtr kernel_graph);
-  void AssignValueNodeAddress(KernelGraphPtr kernel_graph);
-  void AssignInputNodeAddress(KernelGraphPtr kernel_graph);
-  void AssignKernelOutputAddress(KernelGraphPtr kernel_graph);
-  device::DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
-                                               TypeId type_id) const;
-  void CopyInputs(const std::vector<tensor::TensorPtr> inputs);
-  std::vector<AnfNodePtr> GetGraphDataInputs() const;
-  void CopyOutputs(std::vector<tensor::TensorPtr> *outputs);
-
- private:
   KernelGraphUtilsPtr kernel_graph_utils_;
   KernelGraphPtr kernel_graph_;
   std::vector<tensor::TensorPtr> inputs_;

@@ -17,16 +17,30 @@
 #include "extendrt/session/graph_executor_session.h"
 
 namespace mindspore {
-Status GraphExecutorSession::Init(const std::shared_ptr<Context> context) { return kSuccess; }
-Status GraphExecutorSession::CompileGraph(FuncGraphPtr graph) { return kSuccess; }
+Status GraphExecutorSession::Init(const std::shared_ptr<Context> context) {
+  MS_LOG(INFO) << "GraphExecutorSession::Init";
+  kernel_graph_utils_ = std::make_shared<mindspore::KernelGraphUtils>();
+  return kSuccess;
+}
+Status GraphExecutorSession::CompileGraph(FuncGraphPtr graph) {
+  MS_LOG(INFO) << "GraphExecutorSession::CompileGraph";
+  std::vector<KernelGraphPtr> all_out_graph;
+  kernel_graph_ = kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
+  MS_EXCEPTION_IF_NULL(kernel_graph_);
+  std::map<string, string> options;
+  if (graph_executor_->CompileGraph(kernel_graph_, options)) {
+    return kSuccess;
+  }
+  return kCoreFailed;
+}
 
 Status GraphExecutorSession::RunGraph() { return kSuccess; }
 Status GraphExecutorSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
-                                 std::vector<tensor::TensorPtr> *outputs) {
+                                      std::vector<tensor::TensorPtr> *outputs) {
   return kSuccess;
 }
 Status GraphExecutorSession::Resize(const std::vector<tensor::TensorPtr> &inputs,
-                               const std::vector<std::vector<int64_t>> &dims) {
+                                    const std::vector<std::vector<int64_t>> &dims) {
   return kSuccess;
 }
 std::vector<tensor::TensorPtr> GraphExecutorSession::GetOutputs() { return std::vector<tensor::TensorPtr>(); }

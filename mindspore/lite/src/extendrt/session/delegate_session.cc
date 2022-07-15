@@ -15,7 +15,9 @@
  */
 
 #include "extendrt/session/delegate_session.h"
+#include "extendrt/session/graph_executor_session.h"
 #include "extendrt/session/factory.h"
+#include "extendrt/delegate/graph_executor/delegate.h"
 
 namespace mindspore {
 Status DelegateSession::Init(const std::shared_ptr<Context> context) { return kSuccess; }
@@ -39,11 +41,16 @@ tensor::TensorPtr DelegateSession::GetInputByTensorName(const std::string &name)
 
 static std::shared_ptr<InferSession> DelegateSessionCreator(const SessionConfig &config) {
   auto delegates = config.delegates_;
-  if (delegates.size() >= 1) {
+  if (delegates.size() > 1) {
     MS_LOG(ERROR) << "Not support multi delegates context";
     return nullptr;
   }
   auto delegate = delegates.front();
+
+  auto graph_executor_delegate = std::reinterpret_pointer_cast<GraphExecutorDelegate>(delegate);
+  if (graph_executor_delegate != nullptr) {
+    return std::make_shared<GraphExecutorSession>(graph_executor_delegate->GetGraphExecutor());
+  }
 
   return std::make_shared<DelegateSession>(delegate);
 }
