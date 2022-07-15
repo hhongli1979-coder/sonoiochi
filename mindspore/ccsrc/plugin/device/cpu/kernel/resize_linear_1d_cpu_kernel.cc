@@ -44,6 +44,7 @@ void ResizeLinear1DCpuKernelMod::ComputeInterpolationCaches(const size_t out_siz
       interpolation[i].lerp = in - in_floor;
     }
   };
+
   ParallelLaunchAutoSearch(task, out_size, this, &parallel_search_info_, pool_);
   return;
 }
