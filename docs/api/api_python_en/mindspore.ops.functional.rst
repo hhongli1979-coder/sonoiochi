@@ -57,7 +57,6 @@ Activation Functions
 
     mindspore.ops.fast_gelu
     mindspore.ops.hardshrink
-    mindspore.ops.hardswish
     mindspore.ops.log_softmax
     mindspore.ops.softsign
     mindspore.ops.soft_shrink
@@ -71,7 +70,6 @@ Loss Functions
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.nll_loss
     mindspore.ops.smooth_l1_loss
 
 Mathematical Operators
@@ -126,7 +124,6 @@ Element-by-Element Operations
     mindspore.ops.floor_mod
     mindspore.ops.inplace_add
     mindspore.ops.inplace_sub
-    mindspore.ops.inplace_update
     mindspore.ops.inv
     mindspore.ops.invert
     mindspore.ops.lerp
@@ -298,7 +295,6 @@ Randomly Generating Operators
     :template: classtemplate.rst
 
     mindspore.ops.gamma
-    mindspore.ops.random_gamma
     mindspore.ops.multinomial
     mindspore.ops.poisson
     mindspore.ops.standard_normal
@@ -320,12 +316,9 @@ Array Operation
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
     mindspore.ops.intopk
-    mindspore.ops.masked_fill
-    mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
     mindspore.ops.meshgrid
     mindspore.ops.nonzero
-    mindspore.ops.one_hot
     mindspore.ops.padding
     mindspore.ops.range
     mindspore.ops.rank

@@ -241,7 +241,5 @@ std::vector<KernelAttr> MaskedSelectGpuKernelMod::GetOpSupport() {
     [](const std::pair<KernelAttr, MaskedSelectGpuKernelMod::MaskedSelectFunc> &pair) { return pair.first; });
   return support_list;
 }
-
-MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, MaskedSelect, MaskedSelectGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

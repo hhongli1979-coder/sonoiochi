@@ -342,7 +342,6 @@ def get_broadcast_to_vmap_rule(prim, axis_size):
 
 @vmap_rules_getters.register(P.InplaceAdd)
 @vmap_rules_getters.register(P.InplaceSub)
-@vmap_rules_getters.register(P.InplaceUpdate)
 def get_inplace_ops_vmap_rule(prim, axis_size):
     """VmapRule for `InplaceAdd`, `InplaceSub`, `InplaceUpdate` operation."""
 

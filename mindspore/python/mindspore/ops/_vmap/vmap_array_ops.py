@@ -715,7 +715,6 @@ def get_range_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.array_ops.MatrixDiagV3)
 def get_matrix_diag_v3_vmap_rule(prim, axis_size):
     """VmapRule for `MatrixDiagV3` operation."""
     if isinstance(prim, str):
@@ -784,7 +783,6 @@ def _get_one_hot_vmap_axis(orig_axis, ndim, indices_dim):
     return orig_axis
 
 
-@vmap_rules_getters.register(P.OneHot)
 def get_one_hot_vmap_rule(prim, axis_size):
     """VmapRule for `OneHot` operation."""
     if isinstance(prim, str):
@@ -825,7 +823,6 @@ def get_one_hot_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.MaskedSelect)
 def get_masked_select_vmap_rule(prim, axis_size):
     """VmapRule for `MaskedSelect`."""
 
@@ -886,7 +883,6 @@ def get_matrix_band_part_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.array_ops.MatrixDiagPartV3)
 def get_matrix_diag_part_v3_vmap_rule(prim, axis_size):
     """VmapRule for `MatrixBandPart` operation."""
     if isinstance(prim, str):
@@ -1043,7 +1039,6 @@ def get_batch_to_space_nd_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.GatherNd)
 def get_gather_nd_vmap_rule(prim, axis_size):
     """VmapRule for GatherND operations."""
     if isinstance(prim, str):
@@ -1118,7 +1113,6 @@ def get_meshgrid_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.MaskedFill)
 def get_masked_fill_vmap_rule(prim, axis_size):
     """VmapRule for `MaskedFill` operation."""
     if hasattr(prim, 'batch_rank'):
