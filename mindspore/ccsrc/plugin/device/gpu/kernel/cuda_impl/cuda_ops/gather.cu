@@ -34,11 +34,11 @@ __global__ bool GatherKernel(const T *input, const S *index, T *output, const si
         j += static_cast<S>(dim_at_axis_input);
     }
     size_t j_read = static_cast<size_t>(j);
-    if (j < 0 || j_read >= dim_at_axis_input) {
-      *flag = true;
-    } else {
+    if (j >= 0 || j_read < dim_at_axis_input) {
       size_t read_id = i * dim_at_axis_input * dim_after_axis + j_read * dim_after_axis + k;
       output[id] = input[read_id];
+    } else {
+      *flag = true;
     }
   }
   __syncthreads();
@@ -47,11 +47,15 @@ __global__ bool GatherKernel(const T *input, const S *index, T *output, const si
   }
   return true;
 }
+__global__ void ResetFlag(bool *flag) {
+  *flag = false;
+}
 template <typename T, typename S>
 bool Gather(const T *input, const S *index, T *output, const size_t dim_before_axis, const size_t dim_at_axis_input,
             const size_t dim_at_axis_output, const size_t dim_after_axis, cudaStream_t stream, uint32_t device_id) {
+  ResetFlag<<<CUDA_BLOCKS(device_id, 1), CUDA_THREADS(device_id), 0, stream>>>(flag);
+
   size_t size = dim_before_axis * dim_at_axis_output * dim_after_axis;
-  cudaMemset(flag, false, sizeof(bool));
   return GatherKernel<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, stream>>>(
     input, index, output, dim_before_axis, dim_at_axis_input, dim_at_axis_output, dim_after_axis, flag);
 }

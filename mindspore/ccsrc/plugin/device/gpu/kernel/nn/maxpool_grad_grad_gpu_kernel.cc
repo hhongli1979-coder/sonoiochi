@@ -106,7 +106,6 @@ int MaxPoolGradGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   auto index_size =
     std::accumulate(output_shape.begin(), output_shape.end(), sizeof(int32_t), std::multiplies<size_t>());
   workspace_size_list_.push_back(index_size);
-  workspace_size_list_.push_back(sizeof(bool));
   return KRET_OK;
 }
 
@@ -117,7 +116,6 @@ bool MaxPoolGradGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   T *input_addr = GetDeviceAddress<T>(inputs, kIndex0);
   T *output_addr = GetDeviceAddress<T>(workspace, kIndex0);
   auto *index_addr = GetDeviceAddress<int32_t>(workspace, kIndex1);
-  auto *flag_addr = GetDeviceAddress<bool>(workspace, kIndex2);
   CalMaxPoolWithArgmax<T, int32_t>(input_addr, batch_, channel_, input_height_, input_width_, window_height_,
                                    window_width_, stride_height_, stride_width_, pad_top_, pad_left_, output_height_,
                                    output_width_, output_addr, index_addr, device_id_,
@@ -134,7 +132,7 @@ bool MaxPoolGradGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
     T *grad_t = grad_addr + b * channel_ * input_height_ * input_width_;
     T *dx_t = dx + b * channel_ * output_height_ * output_height_;
     Gather<T, int32_t>(grad_t, index_t, dx_t, dim_before_axis, dim_at_axis_input, dim_at_axis_output, dim_after_axis,
-                       flag_addr, reinterpret_cast<cudaStream_t>(cuda_stream_), device_id_);
+                       reinterpret_cast<cudaStream_t>(cuda_stream_), device_id_);
   }
   return true;
 }
