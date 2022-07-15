@@ -44,7 +44,8 @@ Status GraphExecutorSession::CompileGraph(FuncGraphPtr graph) {
 Status GraphExecutorSession::RunGraph() { return kSuccess; }
 Status GraphExecutorSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
                                       std::vector<tensor::TensorPtr> *outputs) {
-                                        MS_LOG(INFO) << "GraphExecutorSession::RunGraph";
+  MS_LOG(INFO) << "GraphExecutorSession::RunGraph";
+  MS_EXCEPTION_IF_NULL(outputs);
   std::vector<tensor::Tensor> executor_inputs, executor_outputs;
   executor_inputs = TensorUtils::TensorPtrToTensor(inputs);
   auto ret = graph_executor_->RunGraph(kernel_graph_, executor_inputs, &executor_outputs, options_);
@@ -52,6 +53,8 @@ Status GraphExecutorSession::RunGraph(const std::vector<tensor::TensorPtr> &inpu
     return kCoreFailed;
   }
   *outputs = TensorUtils::TensorToTensorPtr(executor_outputs);
+  inputs_ = inputs;
+  outputs_ = *outputs;
   return kSuccess;
 }
 Status GraphExecutorSession::Resize(const std::vector<tensor::TensorPtr> &inputs,
