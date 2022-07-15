@@ -19,7 +19,7 @@
 #include "include/cuda_fp16.h"
 __constant__ bool flag[1] = {false};
 template <typename T, typename S>
-__global__ bool GatherKernel(const T *input, const S *index, T *output, const size_t dim_before_axis,
+__global__ void GatherKernel(const T *input, const S *index, T *output, const size_t dim_before_axis,
                              const size_t dim_at_axis_input, const size_t dim_at_axis_output,
                              const size_t dim_after_axis, bool *flag) {
   size_t num = dim_before_axis * dim_at_axis_output * dim_after_axis;
@@ -41,11 +41,7 @@ __global__ bool GatherKernel(const T *input, const S *index, T *output, const si
       *flag = true;
     }
   }
-  __syncthreads();
-  if (*flag) {
-    return false;
-  }
-  return true;
+  return;
 }
 __global__ void ResetFlag(bool *flag) {
   *flag = false;
@@ -56,8 +52,11 @@ bool Gather(const T *input, const S *index, T *output, const size_t dim_before_a
   ResetFlag<<<CUDA_BLOCKS(device_id, 1), CUDA_THREADS(device_id), 0, stream>>>(flag);
 
   size_t size = dim_before_axis * dim_at_axis_output * dim_after_axis;
-  return GatherKernel<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, stream>>>(
+  GatherKernel<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, stream>>>(
     input, index, output, dim_before_axis, dim_at_axis_input, dim_at_axis_output, dim_after_axis, flag);
+  bool flag_host = false;
+  cudaMemcpy(&flag_host, flag, sizeof(bool), cudaMemcpyDeviceToHost);
+  return flag_host;
 }
 
 template CUDA_LIB_EXPORT bool Gather<double, int>(const double *input, const int *index, double *output,
