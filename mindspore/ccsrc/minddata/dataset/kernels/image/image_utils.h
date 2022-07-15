@@ -316,6 +316,16 @@ Status AdjustHue(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 /// \param[out] output: Equalized image of same shape and type.
 Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
 
+/// \brief Todo.
+/// \param[in] input Todo
+/// \param[out] output Todo.
+/// \param[in] param_a Todo
+/// \param[in] param_b Todo
+/// \param[in] param_c Todo
+/// \param[in] param_d Todo
+Status Example(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t param_a, float param_b,
+               const std::string &param_c, const std::vector<int32_t> &param_d);
+
 /// \brief Masks out a random section from the image with set dimension
 /// \param input: input Tensor
 /// \param output: cutOut Tensor

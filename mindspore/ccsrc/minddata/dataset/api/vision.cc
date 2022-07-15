@@ -32,6 +32,7 @@
 #include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
 #include "minddata/dataset/kernels/ir/vision/decode_ir.h"
 #include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/example_ir.h"
 #include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
 #include "minddata/dataset/kernels/ir/vision/horizontal_flip_ir.h"
 #include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
@@ -395,6 +396,23 @@ std::shared_ptr<TensorOperation> DvppDecodePng::Parse(const MapTargetDevice &env
 Equalize::Equalize() = default;
 
 std::shared_ptr<TensorOperation> Equalize::Parse() { return std::make_shared<EqualizeOperation>(); }
+
+// Example Transform Operation.
+struct Example::Data {
+  Data(int32_t param_a, float param_b, const std::string &param_c, const std::vector<int32_t> &param_d)
+      : param_a_(param_a), param_b_(param_b), param_c_(param_c), param_d_(param_d) {}
+  int32_t param_a_;
+  float param_b_;
+  std::string param_c_;
+  std::vector<int32_t> param_d_;
+};
+
+Example::Example(int32_t param_a, float param_b, const std::string &param_c, const std::vector<int32_t> &param_d)
+    : data_(std::make_shared<Data>(param_a, param_b, param_c, param_d)) {}
+
+std::shared_ptr<TensorOperation> Example::Parse() {
+  return std::make_shared<ExampleOperation>(data_->param_a_, data_->param_b_, data_->param_c_, data_->param_d_);
+}
 #endif  // not ENABLE_ANDROID
 
 // GaussianBlur Transform Operation.

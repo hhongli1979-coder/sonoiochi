@@ -64,13 +64,13 @@ from .py_transforms_util import is_pil
 from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, parse_padding
 from .validators import check_adjust_gamma, check_alpha, check_auto_augment, check_auto_contrast, \
     check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, check_cut_mix_batch_c, \
-    check_cutout_new, check_decode, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, check_linear_transform, \
-    check_mix_up, check_mix_up_batch_c, check_normalize, check_normalizepad, check_num_channels, check_pad, \
-    check_pad_to_size, check_positive_degrees, check_posterize, check_prob, check_random_adjust_sharpness, \
-    check_random_affine, check_random_auto_contrast, check_random_color_adjust, check_random_crop, \
-    check_random_erasing, check_random_perspective, check_random_resize_crop, check_random_rotation, \
-    check_random_select_subpolicy_op, check_random_solarize, check_range, check_rescale, check_resize, \
-    check_resize_interpolation, check_rgb_to_hsv, check_rotate, check_slice_patches, check_ten_crop, \
+    check_cutout_new, check_decode, check_example, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, \
+    check_linear_transform, check_mix_up, check_mix_up_batch_c, check_normalize, check_normalizepad, \
+    check_num_channels, check_pad, check_pad_to_size, check_positive_degrees, check_posterize, check_prob, \
+    check_random_adjust_sharpness, check_random_affine, check_random_auto_contrast, check_random_color_adjust, \
+    check_random_crop, check_random_erasing, check_random_perspective, check_random_resize_crop, \
+    check_random_rotation, check_random_select_subpolicy_op, check_random_solarize, check_range, check_rescale, \
+    check_resize, check_resize_interpolation, check_rgb_to_hsv, check_rotate, check_slice_patches, check_ten_crop, \
     check_uniform_augment, check_to_tensor, FLOAT_MAX_INTEGER
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
@@ -672,6 +672,49 @@ class Equalize(ImageTensorOperation, PyTensorOperation):
         """
 
         return util.equalize(img)
+
+
+class Example(ImageTensorOperation):
+    """
+    Todo: desciption for this API
+
+    Args:
+        param_a (int): Todo.
+        param_b (float): Todo.
+        param_c (str): Todo.
+        param_d (Sequence[int, int], optional): Todo. Default: None, means to use the center point.
+
+    Raises:
+        TypeError: If `param_a` is not of type int.
+        ValueError: If `param_a` is not in range [0, 255].
+        TypeError: If `param_b` is not of type float.
+        ValueError: If `param_b` is not in range [0.0, 50.0).
+        TypeError: If `param_c` is not of type str.
+        ValueError: If `param_c` is an empty string.
+        TypeError: If `param_d` is not of type Sequence[int, int].
+        RuntimeError: Todo. Errors thrown from C++ will be RuntimeErrors.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.Example()]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_example
+    def __init__(self, param_a, param_b, param_c, param_d=None):
+        super().__init__()
+        self.param_a = param_a
+        self.param_b = param_b
+        self.param_c = param_c
+        self.param_d = () if param_d is None else param_d
+        self.random = False
+        self.implementation = Implementation.C
+
+    def parse(self):
+        return cde.ExampleOperation(self.param_a, self.param_b, self.param_c, self.param_d)
 
 
 class FiveCrop(PyTensorOperation):

@@ -311,6 +311,36 @@ class MS_API Equalize final : public TensorTransform {
   std::shared_ptr<TensorOperation> Parse() override;
 };
 
+/// \brief Todo.
+class MS_API Example final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] param_a Todo.
+  /// \param[in] param_b Todo.
+  /// \param[in] param_c Todo.
+  /// \param[in] param_d Todo. Default: {}, means to use the center point.
+  /// \par Example
+  /// \code
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({std::make_shared<vision::Decode>(),
+  ///                             std::make_shared<vision::Example>()}, // operations
+  ///                            {"image"});                            // input columns
+  /// \endcode
+  Example(int32_t param_a, float param_b, const std::string &param_c, const std::vector<int32_t> &param_d = {});
+
+  /// \brief Destructor.
+  ~Example() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Get the number of input image channels.
 /// \param[in] image Tensor of the image.
 /// \param[out] channels Channels of the image.

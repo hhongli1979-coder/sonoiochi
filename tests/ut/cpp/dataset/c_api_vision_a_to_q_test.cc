@@ -1922,6 +1922,117 @@ TEST_F(MindDataTestPipeline, TestAutoAugmentInvalidFillValue) {
   EXPECT_EQ(iter, nullptr);
 }
 
+/// Feature: Example
+/// Description: Test Example in pipeline mode
+/// Expectation: Samples process successfully
+TEST_F(MindDataTestPipeline, TestExample) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestExample.";
+
+  // Create a Cifar10 Dataset
+  std::string folder_path = datasets_root_path_ + "/testCifar10Data/";
+  std::shared_ptr<Dataset> ds = Cifar10(folder_path, "all", std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto example = vision::Example(128, 44.0, "linear", {});
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({example});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<dsize_t> expected = {32, 32, 3};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    ASSERT_EQ(row["image"].Shape(), expected);
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Example
+/// Description: Test parameter check of Example
+/// Expectation: Error logs are as expected
+TEST_F(MindDataTestPipeline, TestExampleInvalidParam) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestExampleInvalidParam.";
+
+  // Create a Cifar10 Dataset
+  std::string folder_path = datasets_root_path_ + "/testCifar10Data/";
+  std::shared_ptr<Dataset> ds = Cifar10(folder_path, "all", std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto invalid_param_a = vision::Example(-1, 0.0, "linear", {});
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({invalid_param_a});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: Invalid param_a value
+  EXPECT_EQ(iter, nullptr);
+
+  // Create objects for the tensor ops
+  auto invalid_param_b_value = vision::Example(128, 200, "linear", {});
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({invalid_param_b_value});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  iter = ds->CreateIterator();
+  // Expect failure: Invalid param_b value
+  EXPECT_EQ(iter, nullptr);
+
+  // Create objects for the tensor ops
+  auto invalid_param_c_value = vision::Example(128, 0.0, "", {});
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({invalid_param_c_value});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  iter = ds->CreateIterator();
+  // Expect failure: Invalid param_c value
+  EXPECT_EQ(iter, nullptr);
+
+  // Create objects for the tensor ops
+  auto invalid_param_d_shape = vision::Example(128, 0.0, "linear", {0});
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({invalid_param_d_shape});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  iter = ds->CreateIterator();
+  // Expect failure: Invalid offset value
+  EXPECT_EQ(iter, nullptr);
+}
+
 /// Feature: GetImageNumChannels
 /// Description: Test GetImageNumChannels with pipeline mode
 /// Expectation: The returned result is as expected

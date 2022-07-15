@@ -1153,6 +1153,32 @@ def check_convert_color(method):
     return new_method
 
 
+def check_example(method):
+    """Wrapper method to check the parameters of Example."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [param_a, param_b, param_c, param_d], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(param_a, (int,), "param_a")
+        check_value(param_a, (0, 255), "param_a")
+        type_check(param_b, (float, int), "param_b")
+        check_value(param_b, (0.0, 50.0), "param_b", False, True)
+        type_check(param_c, (str,), "param_c")
+        if len(param_c) == 0:
+            raise ValueError("param_c should be a valid interpolation, but got empty string.")
+        if param_d is not None:
+            type_check(param_d, (list, tuple), "param_d")
+            if len(param_d) != 2:
+                raise TypeError("param_d should be of length 2, but got {}.".format(len(param_d)))
+            for i, value in enumerate(param_d):
+                type_check(value, (int,), "param_d[{}]".format(i))
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_auto_augment(method):
     """Wrapper method to check the parameters of AutoAugment."""
 
