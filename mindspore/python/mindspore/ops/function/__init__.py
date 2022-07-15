@@ -73,8 +73,6 @@ from .array_func import (
     tensor_scatter_mul,
     unique_consecutive,
     tensor_scatter_div,
-    tensor_scatter_max,
-    tensor_scatter_min,
     tensor_scatter_elements,
     scatter_add,
     scatter_max,
@@ -258,9 +256,6 @@ from .nn_func import (
     cross_entropy,
     grid_sample,
     ctc_greedy_decoder,
-)
-from .linalg_func import (
-    svd,
 )
 from .sparse_func import (
     dense_to_sparse_coo,
