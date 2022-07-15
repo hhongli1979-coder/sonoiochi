@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "common/debug/dump_proto.cc"
 
 #include "google/protobuf/util/json_util.h"
 
