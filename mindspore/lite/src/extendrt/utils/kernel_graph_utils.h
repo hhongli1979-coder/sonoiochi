@@ -27,7 +27,6 @@
 
 namespace mindspore {
 using GraphId = uint32_t;
-// using DeviceType = mindspore::device::DeviceType;
 using KernelGraph = mindspore::session::KernelGraph;
 class KernelGraphUtils : public std::enable_shared_from_this<KernelGraphUtils> {
  public:

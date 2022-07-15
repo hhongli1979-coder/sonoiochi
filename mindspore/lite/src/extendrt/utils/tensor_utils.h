@@ -35,7 +35,7 @@ public:
 
   // TensorPtr <-> Tensor
   static std::vector<mindspore::tensor::TensorPtr> TensorToTensorPtr(const std::vector<mindspore::tensor::Tensor> &tensors);
-  static std::vector<mindspore::tensor::Tensor> TensorToTensorPtr(const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs);
+  static std::vector<mindspore::tensor::Tensor> TensorPtrToTensor(const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs);
 
 };
 }  // namespace mindspore

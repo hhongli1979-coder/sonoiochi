@@ -15,6 +15,8 @@
  */
 
 #include "extendrt/session/graph_executor_session.h"
+#include "extendrt/utils/tensor_utils.h"
+#include "src/extendrt/utils/kernel_build_utils.h"
 
 namespace mindspore {
 Status GraphExecutorSession::Init(const std::shared_ptr<Context> context) {
@@ -27,8 +29,13 @@ Status GraphExecutorSession::CompileGraph(FuncGraphPtr graph) {
   std::vector<KernelGraphPtr> all_out_graph;
   kernel_graph_ = kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(kernel_graph_);
-  std::map<string, string> options;
-  if (graph_executor_->CompileGraph(kernel_graph_, options)) {
+  auto &kernel_nodes = kernel_graph_->execution_order();
+  for (const auto &kernel_node : kernel_nodes) {
+    mindspore::infer::SetKernelInfo(kernel_node);
+  }
+  if (graph_executor_->CompileGraph(kernel_graph_, options_)) {
+    kernel_graph_utils_->GetModelInputsInfo(kernel_graph_->graph_id(), &inputs_, &input_names_);
+    kernel_graph_utils_->GetModelOutputsInfo(kernel_graph_->graph_id(), &outputs_, &output_names_);
     return kSuccess;
   }
   return kCoreFailed;
@@ -37,16 +44,24 @@ Status GraphExecutorSession::CompileGraph(FuncGraphPtr graph) {
 Status GraphExecutorSession::RunGraph() { return kSuccess; }
 Status GraphExecutorSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
                                       std::vector<tensor::TensorPtr> *outputs) {
+                                        MS_LOG(INFO) << "GraphExecutorSession::RunGraph";
+  std::vector<tensor::Tensor> executor_inputs, executor_outputs;
+  executor_inputs = TensorUtils::TensorPtrToTensor(inputs);
+  auto ret = graph_executor_->RunGraph(kernel_graph_, executor_inputs, &executor_outputs, options_);
+  if (!ret) {
+    return kCoreFailed;
+  }
+  *outputs = TensorUtils::TensorToTensorPtr(executor_outputs);
   return kSuccess;
 }
 Status GraphExecutorSession::Resize(const std::vector<tensor::TensorPtr> &inputs,
                                     const std::vector<std::vector<int64_t>> &dims) {
   return kSuccess;
 }
-std::vector<tensor::TensorPtr> GraphExecutorSession::GetOutputs() { return std::vector<tensor::TensorPtr>(); }
-std::vector<tensor::TensorPtr> GraphExecutorSession::GetInputs() { return std::vector<tensor::TensorPtr>(); }
-std::vector<std::string> GraphExecutorSession::GetOutputNames() { return std::vector<std::string>(); }
-std::vector<std::string> GraphExecutorSession::GetInputNames() { return std::vector<std::string>(); }
+std::vector<tensor::TensorPtr> GraphExecutorSession::GetOutputs() { return outputs_; }
+std::vector<tensor::TensorPtr> GraphExecutorSession::GetInputs() { return inputs_; }
+std::vector<std::string> GraphExecutorSession::GetOutputNames() { return output_names_; }
+std::vector<std::string> GraphExecutorSession::GetInputNames() { return input_names_; }
 tensor::TensorPtr GraphExecutorSession::GetOutputByTensorName(const std::string &tensorName) { return nullptr; }
 tensor::TensorPtr GraphExecutorSession::GetInputByTensorName(const std::string &name) { return nullptr; }
 }  // namespace mindspore

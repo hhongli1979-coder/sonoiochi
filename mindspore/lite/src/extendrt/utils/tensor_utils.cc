@@ -64,7 +64,7 @@ std::vector<mindspore::tensor::TensorPtr> TensorUtils::TensorToTensorPtr(const s
   return tensor_ptrs;
 }
 
-std::vector<mindspore::tensor::Tensor> TensorUtils::TensorToTensorPtr(const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs) {
+std::vector<mindspore::tensor::Tensor> TensorUtils::TensorPtrToTensor(const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs) {
   std::vector<mindspore::tensor::Tensor> tensors;
   for (auto tensor_ptr : tensor_ptrs) {
     tensors.emplace_back(*tensor_ptr);

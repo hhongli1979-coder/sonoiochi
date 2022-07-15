@@ -133,7 +133,6 @@ void RuntimeUtils::AssignValueNodeAddress(KernelGraphPtr kernel_graph) {
           continue;
         }
         RuntimeUtils::SetAddressPtr(address, malloc(tensor_size));
-        // address->ptr_ = malloc(tensor_size);
         if (!address->SyncHostToDevice(data_shape, LongToSize(tensor->data().nbytes()), tensor->data_type(),
                                        tensor->data_c())) {
           MS_LOG(EXCEPTION) << "Value node sync host to device failed!";
@@ -162,7 +161,6 @@ void RuntimeUtils::AssignInputNodeAddress(KernelGraphPtr kernel_graph) {
           fmt_shape.empty() ? type_size
                             : std::accumulate(fmt_shape.begin(), fmt_shape.end(), type_size, std::multiplies<size_t>());
         auto format = AnfAlgo::GetOutputFormat(item, index);
-        // auto address = CreateDeviceAddress(nullptr, tensor_size, format, output_type_id);
         auto address = CreateDeviceAddress(malloc(tensor_size), tensor_size, format, output_type_id);
         address->set_from_persistent_mem(true);
         AnfAlgo::SetOutputAddr(address, index, item.get());

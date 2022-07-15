@@ -174,6 +174,7 @@ class GraphExecutor {
   virtual bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) { return true; }
   virtual bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                         std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) {
+                          inputs[0].
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
