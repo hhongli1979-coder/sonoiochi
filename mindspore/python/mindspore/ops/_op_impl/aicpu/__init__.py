@@ -13,6 +13,7 @@
 # limitations under the License.
 
 """aicpu ops"""
+from operator import imod
 from .extract_glimpse import _extract_glimpse_aicpu
 from .fill_diagonal import _fill_diagonal_aicpu
 from .fractional_max_pool import _fractional_max_pool_aicpu
@@ -263,3 +264,5 @@ from .unique_consecutive import _unique_consecutive_aicpu
 from .sparse_tensor_dense_mat_mul import _sparse_tensor_dense_mat_mul_aicpu
 from .sparse_matrix_nnz import _sparse_matrix_nnz_aicpu
 from .multinomial import _multinomial_aicpu
+from .diag import _diag_aicpu
+from .diag_part import _diag_part_aicpu
