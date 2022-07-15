@@ -382,7 +382,6 @@ int GatherFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   if (!SetDimParam(dim_value)) {
     return KRET_RESIZE_FAILED;
   }
-  workspace_size_list_.emplace_back(sizeof(bool));
   return KRET_OK;
 }
 
