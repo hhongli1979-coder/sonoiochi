@@ -34,22 +34,31 @@ constexpr auto kApplyCenteredRMSProp = "ApplyCenteredRMSProp";
 template <typename T>
 void RMSPropCpuKernelMod::LaunchRMSPropUnuseCenter(T *variable, T *mean_square, T *moment, T *gradients,
                                                    float *learning_rate) {
-  std::function<void(size_t, size_t)> task;
+
   if (dtype_ == kNumberTypeFloat32) {
-    task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
+    std::function<void(size_t, size_t)> task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
       (void)RMSPropUnuseCenterFp32(variable, mean_square, moment, gradients, momentum_, learning_rate[0], decay_,
                                    epsilon_, start, end);
     };
+    ParallelLaunchAutoSearch(task, size_, this, &parallel_search_info_);
   } else {
-    task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (1.0 - decay_);
-        moment[i] = moment[i] * momentum_ + (gradients[i] * learning_rate[0]) / sqrt(mean_square[i] + epsilon_);
-        variable[i] -= moment[i];
+      for(int64_t b = 0; b < batch_size_; b++) {
+        //multithreading
+        auto task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
+          for (size_t i = start; i < end; i++) {
+            mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (1.0 - decay_);
+            moment[i] = moment[i] * momentum_ + (gradients[i] * learning_rate[0]) / sqrt(mean_square[i] + epsilon_);
+            variable[i] -= moment[i];
+          }
+        };
+        ParallelLaunchAutoSearch(task, input_elements_, this, &parallel_search_info_);
+        var = var + input_elements_;
+        mean_square = mean_square + input_elements_;
+        moment = moment + input_elements_;
+        gradients = gradients + input_elements_;
+        lr++;
       }
-    };
   }
-  ParallelLaunchAutoSearch(task, size_, this, &parallel_search_info_);
 }
 
 template <typename T>
@@ -109,6 +118,89 @@ void RMSPropCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   }
 
   kernel_func_ = func_list_[kernel_name_][index].second;
+}
+
+int ApplyAdagradDACpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                       const std::vector<KernelTensorPtr> &outputs,
+                                       const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  batch_rank_ = base_operator->get_batch_rank();
+  int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if (ret != 0) {
+    return ret;
+  }
+
+  if (!use_center_) {
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kRMSPropInputsNum, kernel_name_);
+    std::vector<int64_t> var_shape = inputs[0]->GetShapeVector();
+    std::vector<int64_t> mean_square_shape = inputs[1]->GetShapeVector();
+    std::vector<int64_t> moment_shape = inputs[2]->GetShapeVector();
+    std::vector<int64_t> lr_shape = inputs[3]->GetShapeVector();
+    std::vector<int64_t> grad_shape = inputs[4]->GetShapeVector();
+  } else {
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kCenteredRMSPropInputsNum, kernel_name_);
+    std::vector<int64_t> var_shape = inputs[0]->GetShapeVector();
+    std::vector<int64_t> mean_gradients_shape = inputs[1]->GetShapeVector();
+    std::vector<int64_t> mean_square_shape = inputs[2]->GetShapeVector();
+    std::vector<int64_t> moment_shape = inputs[3]->GetShapeVector();
+    std::vector<int64_t> grad_shape = inputs[4]->GetShapeVector();
+    std::vector<int64_t> lr_shape = inputs[5]->GetShapeVector();
+
+    if (!IsSameShape(var_shape, mean_gradients_shape)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the shape of 'mean_gradients' must be the same as the "
+                       "shape of 'var', "
+                       "but got the shape of 'mean_gradients': "
+                    << Vector2Str(mean_gradients_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
+      return KRET_RESIZE_FAILED;
+    }
+  }
+
+  if (!IsSameShape(var_shape, mean_square_shape)) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the shape of 'mean_square' must be the same as the "
+                     "shape of 'var', "
+                     "but got the shape of 'mean_square': "
+                  << Vector2Str(mean_square_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
+    return KRET_RESIZE_FAILED;
+  }
+  if (!IsSameShape(var_shape, moment_shape)) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the shape of 'moment' must be the same as the "
+                     "shape of 'var', "
+                     "but got the shape of 'mean_gradients': "
+                  << Vector2Str(moment_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
+    return KRET_RESIZE_FAILED;
+  }
+  if (!IsSameShape(var_shape, grad_shape_shape)) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the shape of 'mean_gradients' must be the same as the "
+                     "shape of 'var', "
+                     "but got the shape of 'mean_gradients': "
+                  << Vector2Str(mean_gradients_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
+    return KRET_RESIZE_FAILED;
+  }
+
+  if (batch_rank_ < 0 || lr_shape.size() != static_cast<size_t>(batch_rank_)) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the shape size of 'lr' must be equal to 'batch_rank', "
+                     "but got the shape of 'lr': "
+                  << Vector2Str(lr_shape) << " and 'batch_rank': " << batch_rank_;
+    return KRET_RESIZE_FAILED;
+  }
+
+  if (!lr_shape.empty()) {
+    batch_size_ = std::accumulate(lr_shape.begin(), lr_shape.end(), int64_t(1), std::multiplies<int64_t>());
+  }
+
+  if (batch_size_ > 0) {
+    input_elements_ = std::accumulate(var_shape.begin(), var_shape.end(), int64_t(1), std::multiplies<int64_t>());
+    input_elements_ = input_elements_ / batch_size_;
+    return ret;
+  } else {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', batch_size_ must be greater than 0, but got batch_size: " << batch_size_;
+    return KRET_RESIZE_FAILED;
+  }
 }
 
 template <typename T>
