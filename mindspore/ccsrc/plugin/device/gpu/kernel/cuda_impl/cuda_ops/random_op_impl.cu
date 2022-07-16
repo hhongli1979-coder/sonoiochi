@@ -51,6 +51,16 @@ __global__ void UniformRealKernel(int seed, curandState *globalState, T *output,
 }
 
 template <typename T>
+__global__ void PoissonKernel(int seed, curandState *globalState, float *mean, int mean_size, T *output, size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    curand_init(seed, i, 0, &globalState[i]);
+    auto j = i % mean_size;
+    output[i] = (T)curand_poisson(&globalState[i], mean[j]);
+  }
+  return;
+}
+
+template <typename T>
 void StandardNormal(int seed, int seed2, curandState *globalState, T *output, size_t count, cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
@@ -100,6 +110,23 @@ void UniformReal(int seed, int seed2, curandState *globalState, T *output, size_
   return;
 }
 
+template <typename T>
+void Poisson(int seed, int seed2, curandState *globalState, float *mean, int64_t mean_size, T *output, size_t count,
+             cudaStream_t cuda_stream) {
+  int RNG_seed = 0;
+  std::random_device rd;
+  if (seed2 != 0) {
+    RNG_seed = seed2;
+  } else if (seed != 0) {
+    RNG_seed = seed;
+  } else {
+    RNG_seed = static_cast<int>(rd());
+  }
+  PoissonKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, mean, mean_size, output,
+                                                                    count);
+  return;
+}
+
 template CUDA_LIB_EXPORT void StandardNormal<float>(int seed, int seed2, curandState *globalState,
                                                     float *output, size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void StandardNormal<int>(int seed, int seed2, curandState *globalState,
@@ -114,3 +141,5 @@ template CUDA_LIB_EXPORT void UniformReal<float>(int seed, int seed2, curandStat
                                                  float *output, size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void UniformReal<int>(int seed, int seed2, curandState *globalState,
                                                int *output, size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Poisson<int>(int seed, int seed2, curandState *globalState, float *mean,
+                                             int64_t mean_size, int *output, size_t count, cudaStream_t cuda_stream);
