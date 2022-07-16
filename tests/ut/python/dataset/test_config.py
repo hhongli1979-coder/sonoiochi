@@ -470,6 +470,18 @@ def test_config_bool_type_error():
     config_error_func(ds.config.set_multiprocessing_timeout_interval, True, TypeError, "interval isn't of type int")
 
 
+def test_default_rank_id():
+    """
+    Feature: Dataset Config and ConfigManager.
+    Description: Test Default RANK_ID before _init_device_info.
+    Expectation: Default RANK_ID before _init_device_info should be -1.
+    """
+    import mindspore._c_dataengine as cde
+    _config = cde.GlobalContext.config_manager()
+    # assert rank is -1
+    assert _config.get_rank_id() == -1
+
+
 if __name__ == '__main__':
     test_basic()
     test_get_seed()
@@ -485,3 +497,4 @@ if __name__ == '__main__':
     test_enable_watchdog()
     test_multiprocessing_timeout_interval()
     test_config_bool_type_error()
+    test_default_rank_id()
