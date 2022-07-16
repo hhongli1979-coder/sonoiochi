@@ -55,26 +55,22 @@ bool DiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   auto aptr = reinterpret_cast<T *>(inputs[0]->addr);
   auto xptr = reinterpret_cast<T *>(outputs[0]->addr);
   
-  
-  int64_t m = matrix_shape_vector[dims-1];
   int64_t data_num = 1;
   data_num = GetNumElements(matrix_shape_vector.begin(), matrix_shape_vector.end(), data_num);
-  const int64_t mat_size = m * m;
-  const int64_t batch = data_num / mat_size;
 
-  if (data_size <= kParallelDataNums) {
-    std::fill(xptr, xptr + size * size, T());
+  if (data_num <= kParallelDataNums) {
+    std::fill(xptr, xptr + data_num * data_num, T());
     for (int64_t index = 0; index < size; index++) {
-      *(xptr + (1 + size) * index) = *(aptr + index);
+      *(xptr + (1 + data_num) * index) = *(aptr + index);
     }
   } else {
     auto sharder_diag = [&](int64_t start, int64_t end) {
-      std::fill(output + size * start, output + size * end, T());
+      std::fill(output + data_num * start, output + data_num * end, T());
       for (int64_t index = start; index < end; index++) {
-        *(xptr + (1 + size) * index) = *(aptr + index);
+        *(xptr + (1 + data_num) * index) = *(aptr + index);
       }
     };
-    ParallelLaunchAutoSearch(sharder_diag, batch, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(sharder_diag, data_num, this, &parallel_search_info_);
   } 
 
   return kDiagComputeOk;

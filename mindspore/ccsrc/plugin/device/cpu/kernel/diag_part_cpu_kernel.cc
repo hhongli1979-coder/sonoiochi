@@ -50,14 +50,12 @@ bool DiagPartCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 
   auto aptr = reinterpret_cast<T *>(inputs[0]->addr);
   auto xptr = reinterpret_cast<T *>(outputs[0]->addr);
-  
-  const auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
-	auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-	
-	size_t elem_num = (size_t) sqrt(inputs[0]->size / sizeof(int));
-	for(size_t i = 0; i < elem_num; i++) {
-		xptr[i] = aptr[i * elem_num + i];
-	}
+
+	int64_t data_num = 1;
+  data_num = GetNumElements(matrix_shape_vector.begin(), matrix_shape_vector.end(), data_num);
+  for (size_t index = 0; index < data_num; index++) {
+    *(xptr + index) = *(aptr + (1 + data_num) * index);
+  }
 
   return kDiagPartComputeOk;
 }
