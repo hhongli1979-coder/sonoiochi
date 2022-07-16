@@ -44,9 +44,6 @@ Neural Network
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.adaptive_avg_pool2d
-    mindspore.ops.adaptive_max_pool3d
-    mindspore.ops.avg_pool2d
     mindspore.ops.interpolate
     mindspore.ops.deformable_conv2d
 
@@ -98,7 +95,6 @@ Element-by-Element Operations
     mindspore.ops.asin
     mindspore.ops.asinh
     mindspore.ops.atan
-    mindspore.ops.atan2
     mindspore.ops.atanh
     mindspore.ops.bernoulli
     mindspore.ops.bessel_i0
@@ -288,7 +284,6 @@ Tensor Building
 
     mindspore.ops.eye
     mindspore.ops.fill
-    mindspore.ops.fills
     mindspore.ops.linspace
     mindspore.ops.ones
     mindspore.ops.ones_like

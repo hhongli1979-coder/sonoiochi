@@ -192,7 +192,6 @@ from .math_func import (
     asinh,
     acosh,
     atanh,
-    atan2,
     bitwise_and,
     bitwise_or,
     bitwise_xor,
@@ -233,10 +232,6 @@ from .math_func import (
     xlogy
 )
 from .nn_func import (
-    adaptive_avg_pool2d,
-    adaptive_max_pool3d,
-    avg_pool2d,
-    max_pool3d,
     celu,
     dropout2d,
     dropout3d,

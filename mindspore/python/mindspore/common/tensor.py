@@ -616,43 +616,6 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
 
-    def atan2(self, y):
-        r"""
-        Returns arctangent of x/y element-wise.
-
-        It returns :math:`\theta\ \in\ [-\pi, \pi]`
-        such that :math:`x = r*\sin(\theta), y = r*\cos(\theta)`, where :math:`r = \sqrt{x^2 + y^2}`.
-
-        Args of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-        If they have different data types, the lower precision data type will be converted to
-        the relatively highest precision data type.
-
-        Args:
-            x (Tensor): The input tensor.
-                :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-            y (Tensor): The input tensor. It has the same shape with `x`.
-
-        Returns:
-            Tensor, the shape is the same as the one after broadcasting,and the data type is same as `x`.
-
-        Raises:
-            TypeError: If `x` or `y` is not a Tensor.
-            RuntimeError: If the data type of `x` and `y` conversion of Parameter is required
-                          when data type conversion of Parameter is not supported.
-
-        Supported Platforms:
-            ``Ascend`` ``CPU`` ``GPU``
-
-        Examples:
-            >>> x = Tensor(np.array([0, 1]), mindspore.float32)
-            >>> y = Tensor(np.array([1, 1]), mindspore.float32)
-            >>> output = x.atan2(y)
-            >>> print(output)
-            [0.        0.7853982]
-        """
-        self._init_check()
-        return tensor_operator_registry.get('atan2')(self, y)
-
     def view(self, *shape):
         """
         Reshape the tensor according to the input shape. It's the same as :func:`mindspore.Tensor.reshape`,
@@ -3250,74 +3213,6 @@ class Tensor(Tensor_):
         validator.check_value_type('indices', indices, (Tensor_,), 'Tensor.gather_nd')
         return tensor_operator_registry.get('gather_nd')(self, indices)
 
-    def gather(self, input_indices, axis):
-        r"""
-        Returns the slice of the input tensor corresponding to the elements of `input_indices` on the specified `axis`.
-        The shape of input tensor is :math:`(x_1, x_2, ..., x_R)`. For convenience, define it as `input_params`,
-        the variable `input_params` refers to input tensor.
-
-        Note:
-            1. The value of `input_indices` must be in the range of `[0, input_param.shape[axis])`, the result
-               is undefined out of range.
-            2. The data type of `input_params` cannot be
-               `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
-               platform currently.
-
-        Args:
-            input_indices (Tensor): Index tensor to be sliced, the shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
-                Specifies the indices of elements of the original Tensor. The data type can be int32 or int64.
-            axis (int): Specifies the dimension index to gather indices.
-
-        Returns:
-            Tensor, the shape of tensor is
-            :math:`input\_params.shape[:axis] + input\_indices.shape + input\_params.shape[axis + 1:]`.
-
-        Raises:
-            TypeError: If `axis` is not an int.
-            TypeError: If `input_indices` is not a tensor of type int.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> # case1: input_indices is a Tensor with shape (5, ).
-            >>> input_params = Tensor(np.array([1, 2, 3, 4, 5, 6, 7]), mindspore.float32)
-            >>> input_indices = Tensor(np.array([0, 2, 4, 2, 6]), mindspore.int32)
-            >>> axis = 0
-            >>> output = input_params.gather(input_indices, axis)
-            >>> print(output)
-            [1. 3. 5. 3. 7.]
-            >>> # case2: input_indices is a Tensor with shape (2, 2). When the input_params has one dimension,
-            >>> # the output shape is equal to the input_indices shape.
-            >>> input_indices = Tensor(np.array([[0, 2], [2, 6]]), mindspore.int32)
-            >>> axis = 0
-            >>> output = input_params.gather(input_indices, axis)
-            >>> print(output)
-            [[ 1. 3.]
-             [ 3. 7.]]
-            >>> # case3: input_indices is a Tensor with shape (2, ) and
-            >>> # input_params is a Tensor with shape (3, 4) and axis is 0.
-            >>> input_params = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]), mindspore.float32)
-            >>> input_indices = Tensor(np.array([0, 2]), mindspore.int32)
-            >>> axis = 0
-            >>> output = input_params.gather(input_indices, axis)
-            >>> print(output)
-            [[1.  2.  3.  4.]
-             [9. 10. 11. 12.]]
-            >>> # case4: input_indices is a Tensor with shape (2, ) and
-            >>> # input_params is a Tensor with shape (3, 4) and axis is 1.
-            >>> input_params = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]), mindspore.float32)
-            >>> input_indices = Tensor(np.array([0, 2]), mindspore.int32)
-            >>> axis = 1
-            >>> output = input_params.gather(input_indices, axis)
-            >>> print(output)
-            [[1.  3.]
-             [5.  7.]
-             [9. 11.]]
-        """
-        self._init_check()
-        validator.check_is_int(axis, 'axis')
-        return tensor_operator_registry.get('gather')(self, input_indices, axis)
 
     def var(self, axis=None, ddof=0, keepdims=False):
         """
@@ -3645,59 +3540,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('masked_select')(self, mask)
 
-    def gather_elements(self, dim, index):
-        """
-        Gathers elements along an axis specified by dim.
-
-        For a 3-D tensor, the output is:
-
-        .. code-block::
-
-            output[i][j][k] = x[index[i][j][k]][j][k]  # if dim == 0
-
-            output[i][j][k] = x[i][index[i][j][k]][k]  # if dim == 1
-
-            output[i][j][k] = x[i][j][index[i][j][k]]  # if dim == 2
-
-        `x` and `index` have the same length of dimensions, and all dimensions except `dim` have the same size.
-        If `dim` = i, `x` is an n-D tensor with shape :math:`(z_0, z_1, ..., z_i, ..., z_{n-1})`,
-        the `index` must be an n-D tensor with shape :math:`(z_0, z_1, ..., y, ..., z_{n-1})`
-        where `y`>=1 and the output will have the same shape with `index`.
-
-        Args:
-            dim (int): The axis along which to index. It must be int32 or int64.
-                The value range is [-self.ndim, self.ndim).
-            index (Tensor): The indices of elements to gather. It can be one of the following data types:
-                int32, int64. The value range of each index element is [-self.shape(dim), self.shape(dim)).
-
-        Returns:
-            Tensor, has the same shape as index tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_{n-1})`,
-            and has the same data type with `self.dtype`.
-
-        Raises:
-            TypeError: If dtype of `dim` or `index` is neither int32 nor int64.
-            ValueError: If length of shape of `self` is not equal to length of shape of `index`.
-            ValueError: If the size of the dimension except `dim` is not equal between `self` and `index`.
-            ValueError: If the value of `dim` is not in the expected range.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.int32)
-            >>> index = Tensor(np.array([[0, 0], [1, 0]]), mindspore.int32)
-            >>> dim = 1
-            >>> output = x.gather_elements(dim, index)
-            >>> print(output)
-            [[1 1]
-             [4 3]]
-        """
-        self._init_check()
-        validator.check_value_type('index', index, (Tensor_,), 'Tensor.gather_elements')
-        return tensor_operator_registry.get('gather_elements')(self, dim, index)
 
     def nonzero(self):
         """

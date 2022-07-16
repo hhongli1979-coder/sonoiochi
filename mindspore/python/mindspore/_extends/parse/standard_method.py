@@ -146,14 +146,6 @@ def any_(x, axis=(), keep_dims=False):
     return reduce_any(x, axis)
 
 
-def atan2(x, y):
-    r"""
-    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
-    Refer to :func:`mindspore.ops.atan2` for more details.
-    """
-    return F.atan2(x, y)
-
-
 def size_(x):
     """
     Return the number of elements in tensor `x`.
@@ -1162,13 +1154,6 @@ def fill(x, value):
     if not isinstance(value, (int, float, bool)):
         const_utils.raise_type_error("input value must be a scalar.")
     return F.fill(x.dtype, x.shape, value)
-
-
-def fills(x, value):
-    """
-    Create a tensor of the same shape and type as the input tensor and fill it with specified value.
-    """
-    return F.fills(x, value)
 
 
 def ptp(x, axis=None, keepdims=False):
