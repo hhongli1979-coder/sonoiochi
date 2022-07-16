@@ -13,20 +13,20 @@
 # limitations under the License.
 # ============================================================================
 
-"""ConcatOffset op"""
+"""ConcatOffsetV1 op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
-concat_offset_op_info = AiCPURegOp("ConcatOffset") \
+concat_offset_v1_op_info = AiCPURegOp("ConcatOffsetV1") \
     .fusion_type("OPAQUE") \
     .input(0, "concat_dim", "required") \
-    .input(1, "x", "required") \
+    .input(1, "x", "dynamic") \
     .output(0, "y", "required") \
     .attr("N", "int") \
     .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.I32_Default) \
     .get_op_info()
 
-@op_info_register(concat_offset_op_info)
-def _concat_offset_aicpu():
-    """ConcatOffset AiCPU register"""
+@op_info_register(concat_offset_v1_op_info)
+def _concat_offset_v1_aicpu():
+    """ConcatOffsetV1 AiCPU register"""
     return
 
 

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_CONCAT_OFFSET_H_
-#define MINDSPORE_CORE_OPS_CONCAT_OFFSET_H_
+#ifndef MINDSPORE_CORE_OPS_CONCAT_OFFSET_V1_H_
+#define MINDSPORE_CORE_OPS_CONCAT_OFFSET_V1_H_
 #include <vector>
 #include <memory>
 
@@ -24,19 +24,19 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameConcatOffset = "ConcatOffset";
+constexpr auto kNameConcatOffsetV1 = "ConcatOffsetV1";
 /// \brief Computes offsets of concat inputs within its output.
-/// Refer to Python API @ref mindspore.ops.ConcatOffset for more details.
-class MIND_API ConcatOffset : public BaseOperator {
+/// Refer to Python API @ref mindspore.ops.ConcatOffsetV1 for more details.
+class MIND_API ConcatOffsetV1 : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(ConcatOffset);
+  MIND_API_BASE_MEMBER(ConcatOffsetV1);
   /// \brief Constructor.
-  ConcatOffset() : BaseOperator(kNameConcatOffset) { InitIOName({"axis", "input_x"}, {"out"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ConcatOffset for the inputs.
+  ConcatOffsetV1() : BaseOperator(kNameConcatOffsetV1) { InitIOName({"axis", "input_x"}, {"out"}); }
+  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ConcatOffsetV1 for the inputs.
   void Init() const {}
 };
-abstract::AbstractBasePtr ConcatOffsetInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+abstract::AbstractBasePtr ConcatOffsetV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_CONCAT_OFFSET_H_
+#endif  // MINDSPORE_CORE_OPS_CONCAT_OFFSET_V1_H_

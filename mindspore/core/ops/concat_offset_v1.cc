@@ -16,7 +16,7 @@
 
 #include <map>
 #include <string>
-#include "ops/concat_offset.h"
+#include "ops/concat_offset_v1.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::TupleShapePtr ConcatOffsetInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TupleShapePtr ConcatOffsetV1InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kZeroNum = 0;
@@ -73,7 +73,7 @@ abstract::TupleShapePtr ConcatOffsetInferShape(const PrimitivePtr &primitive, co
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>(elements.size(), element0->BuildShape()));
 }
 
-TuplePtr ConcatOffsetInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TuplePtr ConcatOffsetV1InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const std::set<TypePtr> valid_types = {kInt32};
@@ -96,19 +96,19 @@ TuplePtr ConcatOffsetInferType(const PrimitivePtr &primitive, const std::vector<
 }
 }  // namespace
 
-AbstractBasePtr ConcatOffsetInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr ConcatOffsetV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   const int64_t kInputNum = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto infer_type = ConcatOffsetInferType(primitive, input_args);
-  auto infer_shape = ConcatOffsetInferShape(primitive, input_args);
+  auto infer_type = ConcatOffsetV1InferType(primitive, input_args);
+  auto infer_shape = ConcatOffsetV1InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
-MIND_API_OPERATOR_IMPL(ConcatOffset, BaseOperator);
-REGISTER_PRIMITIVE_EVAL_IMPL(ConcatOffset, prim::kPrimConcatOffset, ConcatOffsetInfer, nullptr, true);
+MIND_API_OPERATOR_IMPL(ConcatOffsetV1, BaseOperator);
+REGISTER_PRIMITIVE_EVAL_IMPL(ConcatOffsetV1, prim::kPrimConcatOffsetV1, ConcatOffsetV1Infer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

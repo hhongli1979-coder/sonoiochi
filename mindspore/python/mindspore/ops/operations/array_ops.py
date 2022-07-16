@@ -2743,7 +2743,7 @@ class Concat(PrimitiveWithCheck):
         return value
 
 
-class ConcatOffset(Primitive):
+class ConcatOffsetV1(Primitive):
     r"""
     primitive for computing Concat’s gradient.
     
@@ -2798,7 +2798,7 @@ class ConcatOffset(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        """Initialize ConcatOffset"""
+        """Initialize ConcatOffsetV1"""
         self.add_prim_attr("cust_aicpu", "ConcatOffset")
 
 
