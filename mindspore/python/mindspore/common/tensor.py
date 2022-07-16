@@ -2374,57 +2374,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_min')()(self, indices, updates)
 
-    def scatter_max(self, indices, updates):
-        """
-        By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
-        the value at the index will eventually be equal to the largest one to create a new tensor.
-
-        The last axis of the index is the depth of each index vector. For each index vector,
-        there must be a corresponding value in `updates`. The shape of `updates` should be
-        equal to the shape of `input_x[indices]`. For more details, see case below.
-
-        Note:
-            If some values of the `indices` are out of bound, instead of raising an index error,
-            the corresponding `updates` will not be updated to `input_x`.
-
-        Args:
-            indices (Tensor): The index of input tensor whose data type is int32 or int64.
-                The rank must be at least 2.
-            updates (Tensor): The tensor to update the input tensor, has the same type as input,
-                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
-
-        Returns:
-            Tensor, has the same shape and type as `input_x`.
-
-        Raises:
-            TypeError: If dtype of `indices` is neither int32 nor int64.
-            ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
-
-        Supported Platforms:
-            ``GPU``
-
-        Examples:
-            >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-            >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
-            >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
-            >>> # Next, demonstrate the approximate operation process of this operator:
-            >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
-            >>> # 2, And input_x[0, 0] = -0.1
-            >>> # 3, So input_x[indices] = [-0.1, -0.1]
-            >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == updates.shape=(2)
-            >>> op = ops.TensorScatterMax()
-            >>> # 5, Perform the max operation for the first time:
-            >>> #      first_input_x = Max(input_x[0][0], updates[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
-            >>> # 6, Perform the max operation for the second time:
-            >>> #      second_input_x = Max(input_x[0][0], updates[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
-            >>> output = op(input_x, indices, updates)
-            >>> print(output)
-            [[ 2.2  0.3  3.6]
-            [ 0.4  0.5 -3.2]]
-        """
-        self._init_check()
-        return tensor_operator_registry.get('tensor_scatter_max')()(self, indices, updates)
-
     def fill(self, value):
         """
         Fill the tensor with a scalar value.
@@ -3720,55 +3669,6 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('nonzero')(self)
-
-    def svd(self, full_matrices=False, compute_uv=True):
-        """
-        Refer to :func:`mindspore.ops.svd` for more detail.
-
-        Args:
-            full_matrices (bool, optional): If true, compute full-sized :math:`U` and :math:`V`. If false, compute
-                                            only the leading P singular vectors. P is the minimum of M and N.
-                                            M, N is the row, col of the input matrix. Default: False.
-            compute_uv (bool, optional): If true, compute the left and right singular vectors.
-                                         If false, compute only the singular values. Default: True.
-
-        Returns:
-            - **s**  (Tensor) - Singular values. The shape is :math:`(*, P)`.
-            - **u**  (Tensor) - Left singular vectors. If compute_uv is False, u will not be returned.
-              The shape is :math:`(*, M, P)`. If full_matrices is True, the shape will be :math:`(*, M, M)`.
-            - **v**  (Tensor) - Right singular vectors. If compute_uv is False, v will not be returned.
-              The shape is :math:`(*, P, N)`. If full_matrices is True, the shape will be :math:`(*, N, N)`.
-
-        Raises:
-            TypeError: If full_matrices or compute_uv is not the type of bool.
-            TypeError: If the rank of input less than 2.
-            TypeError: If the type of input is not one of the following dtype: mstype.float32, mstype.float64.
-
-        Supported Platforms:
-            ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor, context
-            >>> context.set_context(device_target="CPU")
-            >>> a = Tensor(np.array([[1, 2], [-4, -5], [2, 1]]).astype(np.float32))
-            >>> s, u, v = a.svd(full_matrices=True, compute_uv=True)
-            >>> print(s)
-            [7.0652843 1.040081 ]
-            >>> print(u)
-            [[ 0.30821905 -0.48819482 0.81649697]
-             [-0.90613353  0.11070572 0.40824813]
-             [ 0.2896955   0.8656849  0.4082479 ]]
-            >>> print(v)
-            [[ 0.63863593 0.769509  ]
-             [ 0.769509  -0.63863593]]
-        """
-        svd_op = tensor_operator_registry.get("svd")
-        if compute_uv:
-            return svd_op(full_matrices, compute_uv)(self)
-
-        s, _, _ = svd_op(full_matrices, compute_uv)(self)
-        return s
 
     def hardshrink(self, lambd=0.5):
         r"""
