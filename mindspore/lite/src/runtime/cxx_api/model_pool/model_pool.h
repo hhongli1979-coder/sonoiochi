@@ -95,6 +95,8 @@ class ModelPool {
 
   Status CheckAffinityCoreList(const std::shared_ptr<RunnerConfig> &runner_config);
 
+  void SaveOutputs(std::vector<MSTensor> *outputs, std::thread::id thread_id);
+
  private:
   // different workers get tasks from different task queues.
   // currently task queues are distinguished according to different numa node numbers.
@@ -107,6 +109,10 @@ class ModelPool {
   std::mutex predict_task_mutex_;
   std::vector<MSTensor> model_pool_inputs_;
   std::vector<MSTensor> model_pool_outputs_;
+  // thread id <=> {model output: whether the inference result is obtained}
+  std::unordered_map<std::thread::id, std::vector<MSTensor>> outputs_pair_;
+  std::queue<std::thread::id> thread_ids;
+  std::mutex output_pair_mutex_;
   size_t workers_num_ = 1;
 
   // create predict task
