@@ -24,6 +24,7 @@ namespace kernel {
 constexpr size_t kDiagInputsNum = 1;
 constexpr size_t kDiagOutputsNum = 1;
 constexpr int64_t kParallelDataNums = 80 * 32;
+constexpr int64_t kParallelDataNumsMid = 8 * 1024;
 constexpr size_t kRowIndex = 2;
 constexpr bool kDiagComputeOk = true;
 constexpr bool kDiagComputeFailed = false;
@@ -57,20 +58,31 @@ bool DiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   
   int64_t data_num = 1;
   data_num = GetNumElements(matrix_shape_vector.begin(), matrix_shape_vector.end(), data_num);
+  int64_t data_size = data_num * sizeof(T);
 
-  if (data_num <= kParallelDataNums) {
+  if (data_size <= kParallelDataNums) {
     std::fill(xptr, xptr + data_num * data_num, T());
     for (int64_t index = 0; index < size; index++) {
       *(xptr + (1 + data_num) * index) = *(aptr + index);
     }
   } else {
+    size_t min_core_num = 1;
+    size_t max_core_num = 1;
+        // std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - 2);
+    if (data_size <= kParallelDataNumsMid) {
+      max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
+    }
+    if (max_core_num > data_num) {
+      max_core_num = data_num;
+    }
+
     auto sharder_diag = [&](int64_t start, int64_t end) {
       std::fill(output + data_num * start, output + data_num * end, T());
       for (int64_t index = start; index < end; index++) {
         *(xptr + (1 + data_num) * index) = *(aptr + index);
       }
     };
-    ParallelLaunchAutoSearch(sharder_diag, data_num, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(sharder_diag, data_num / max_core_num, this, &parallel_search_info_);
   } 
 
   return kDiagComputeOk;

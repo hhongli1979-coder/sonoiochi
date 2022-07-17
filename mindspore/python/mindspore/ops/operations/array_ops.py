@@ -3767,7 +3767,7 @@ class StridedSlice(PrimitiveWithInfer):
         return ret_shape, ret_min_shape, ret_max_shape
 
 
-class Diag(Primitive):
+class Diag(PrimitiveWithCheck):
     r"""
 
     Constructs a diagonal tensor with a given diagonal values.
@@ -3793,8 +3793,16 @@ class Diag(Primitive):
         """Initialize Diag"""
         self.add_prim_attr("cust_aicpu", self.name)
 
+    def infer_value(self, x):
+        if x is None:
+            return None
+        # do constant-folding only when x rank is 1
+        if len(x.shape) != 1:
+            return None
+        ret = np.diag(x.asnumpy())
+        return ret
 
-class DiagPart(Primitive):
+class DiagPart(PrimitiveWithCheck):
     r"""
 
     Extracts the diagonal part from given tensor.
@@ -3833,6 +3841,14 @@ class DiagPart(Primitive):
         """Initialize DiagPart"""
         self.add_prim_attr("cust_aicpu", self.name)
 
+    def infer_value(self, x):
+        if x is None:
+            return None
+        # do constant-folding only when x rank is 2
+        if len(x.shape) != 2:
+            return None
+        ret = np.diag(x.asnumpy())
+        return ret
 
 class Mvlgamma(Primitive):
     r"""

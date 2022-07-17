@@ -57,10 +57,10 @@ kernel::KernelBuildInfoPtr CreateKernelBuildInfo(const TypeId &type) {
 }  // namespace
 
 ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                           const std::vector<size_t> &ori_shape) const {
+                                           const ShapeVector &ori_shape) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
-  std::vector<size_t> output_shape(ori_shape);
+  ShapeVector output_shape(ori_shape);
   size_t dims = 1;
   for (size_t i = 0; i < ori_shape.size(); i++) {
     dims = dims * ori_shape[i];
@@ -117,14 +117,14 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   auto diag_cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(diag_cnode);
+  if (common::AnfAlgo::IsDynamicShape(diag_cnode)) {
+    MS_LOG(EXCEPTION) << "Diag don't support dynamic shape, node: " << diag_cnode->fullname_with_scope();
+  }
   if (diag_cnode->size() != kDiagInputNum + 1) {
     MS_LOG(INFO) << "The node " << diag_cnode->DebugString() << " is not equal to " << kDiagInputNum << " inputs";
     return nullptr;
   }
   auto input_shape = common::AnfAlgo::GetOutputInferShape(diag_cnode->inputs()[kIndex1], 0);
-  if (input_shape.size() > kDiagInputMaxDim) {
-    MS_EXCEPTION(ValueError) << "For Diag, rank of input should be less than 5, but got: " << input_shape.size();
-  }
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimDiag->name()))};
   auto assist_const = CreateAssistNode(graph, diag_cnode, input_shape);
   (void)new_inputs.insert(new_inputs.end(), diag_cnode->inputs().begin() + 1, diag_cnode->inputs().end());
@@ -139,7 +139,9 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
     MS_LOG(INFO) << "Diag fission failed for aicore, check to aicpu.";
     return nullptr;
   }
-
+  if (input_shape.size() > kDiagInputMaxDim) {
+    MS_EXCEPTION(ValueError) << "For Diag, rank of input should be less than 5, but got: " << input_shape.size();
+  }
   if (kernel_graph != nullptr) {
     kernel_graph->AddValueNodeToGraph(assist_const);
     MS_LOG(INFO) << "Add assist tensor for diag op success.";
