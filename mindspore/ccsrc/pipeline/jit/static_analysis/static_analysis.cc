@@ -865,6 +865,10 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
 AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
                                               const std::vector<AsyncAbstractPtr> &pending_async_abstract_list,
                                               const std::vector<std::size_t> &index) {
+  MS_EXCEPTION_IF_NULL(orig_abs);
+  if (orig_abs->isa<AbstractSparseTensor>()) {
+    return orig_abs;
+  }
   const auto sequence_abs = dyn_cast<AbstractSequence>(orig_abs);
   if (sequence_abs != nullptr) {
     const auto &orig_elements = sequence_abs->elements();

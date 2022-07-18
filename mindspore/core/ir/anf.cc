@@ -799,4 +799,10 @@ void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new
     }
   }
 }
+
+// PlainAbstractSequence excludes AbstractSparseTensor(CSR, COO, ...)
+bool IsPlainAbstractSequence(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  return abs->isa<abstract::AbstractSequence>() && !abs->isa<abstract::AbstractSparseTensor>();
+}
 }  // namespace mindspore

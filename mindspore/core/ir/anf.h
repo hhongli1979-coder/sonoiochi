@@ -1201,5 +1201,7 @@ MS_CORE_API void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, std::si
 MS_CORE_API void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag);
 // Set the sequence nodes' elements use flags all to 'new_flag' recursively.
 MS_CORE_API void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new_flag);
+// Check whether the abs is plain AbstractSequence, which means it's not AbstractSparseTensor.
+MS_CORE_API bool IsPlainAbstractSequence(const abstract::AbstractBasePtr &abs);
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_ANF_H_
