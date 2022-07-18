@@ -14,7 +14,6 @@
 # ============================================================================
 """ test graph fallback control flow."""
 import numpy as np
-import mindspore
 from mindspore import Tensor, ms_function, context
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -40,7 +39,7 @@ def test_while_after_for_in_for_1():
             y = y + i
             i += 1
 
-        return x + Tensor(y, dtype=mindspore.int64)
+        return x + Tensor(y)
 
     res = func2321()
     assert res == 8

@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 # """test_roc"""
-
 import numpy as np
 import pytest
+
+import mindspore
 from mindspore import Tensor
 from mindspore.nn.metrics import ROC
 
@@ -37,8 +38,8 @@ def test_roc():
 def test_roc2():
     """test_roc_multiclass"""
     x = Tensor(np.array([[0.28, 0.55, 0.15, 0.05], [0.10, 0.20, 0.05, 0.05], [0.20, 0.05, 0.15, 0.05],
-                         [0.05, 0.05, 0.05, 0.75]]))
-    y = Tensor(np.array([0, 1, 2, 3]))
+                         [0.05, 0.05, 0.05, 0.75]]), mindspore.float64)
+    y = Tensor(np.array([0, 1, 2, 3]), mindspore.float64)
     metric = ROC(class_num=4)
     metric.clear()
     metric.update(x, y)

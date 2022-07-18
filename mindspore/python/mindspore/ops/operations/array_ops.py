@@ -410,11 +410,10 @@ class Cast(PrimitiveWithInfer):
 
         value = None
         if x['value'] is not None:
-            np_dst_type = mstype.dtype_to_nptype(dst_type)
             if isinstance(x['value'], (int, float)):
-                value = Tensor(np.array(x['value']).astype(np_dst_type))
+                value = Tensor(np.array(x['value']), dst_type)
             else:
-                value = Tensor(x['value'].asnumpy().astype(np_dst_type))
+                value = Tensor(x['value'].asnumpy(), dst_type)
 
         out = {'shape': x['shape'],
                'dtype': mstype.tensor_type(t['value']),
@@ -423,16 +422,15 @@ class Cast(PrimitiveWithInfer):
             out['min_shape'] = x['min_shape']
             out['max_shape'] = x['max_shape']
         if 'min_value' in x and 'max_value' in x:
-            np_dst_type = mstype.dtype_to_nptype(dst_type)
             if isinstance(x['min_value'], (int, float, tuple, list)):
-                min_value = Tensor(np.array(x['min_value']).astype(np_dst_type))
+                min_value = Tensor(np.array(x['min_value']), dst_type)
             else:
-                min_value = Tensor(x['min_value'].asnumpy().astype(np_dst_type))
+                min_value = Tensor(x['min_value'].asnumpy(), dst_type)
             min_value = tuple(min_value.asnumpy().tolist())
             if isinstance(x['max_value'], (int, float, tuple, list)):
-                max_value = Tensor(np.array(x['max_value']).astype(np_dst_type))
+                max_value = Tensor(np.array(x['max_value']), dst_type)
             else:
-                max_value = Tensor(x['max_value'].asnumpy().astype(np_dst_type))
+                max_value = Tensor(x['max_value'].asnumpy(), dst_type)
             max_value = tuple(max_value.asnumpy().tolist())
             out['min_value'] = min_value
             out['max_value'] = max_value
@@ -1585,7 +1583,7 @@ class Fill(PrimitiveWithInfer):
                 validator.check_positive_int(item, f'dims[{i}]', self.name)
             ret = np.full(dims['value'], x['value'], x_nptype)
             out = {
-                'value': Tensor(ret),
+                'value': Tensor(ret, dtype=dtype['value']),
                 'shape': dims['value'],
                 'dtype': x['dtype'],
             }

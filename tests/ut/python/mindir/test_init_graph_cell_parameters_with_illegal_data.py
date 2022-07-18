@@ -20,6 +20,7 @@ import os
 import numpy as np
 import pytest
 
+import mindspore
 from mindspore import Tensor, Parameter
 from mindspore import context
 from mindspore import export, load
@@ -125,7 +126,7 @@ def test_init_graph_cell_parameters_with_wrong_value_dtype():
     mindir_name = "net_3.mindir"
     export(net, input_a, input_b, file_name=mindir_name[:-7], file_format='MINDIR')
 
-    new_params = {"weight": Tensor(np.arange(2 * 3).reshape((2, 3)).astype(np.float64))}
+    new_params = {"weight": Tensor(np.arange(2 * 3).reshape((2, 3)), dtype=mindspore.float64)}
     with pytest.raises(ValueError) as err:
         graph = load(mindir_name)
         load_net = nn.GraphCell(graph, params_init=new_params)

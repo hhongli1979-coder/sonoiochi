@@ -15,6 +15,7 @@
 """ test graph fallback control flow."""
 import pytest
 import numpy as np
+import mindspore
 from mindspore import Tensor, ms_function, context
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -103,7 +104,7 @@ def test_single_for_builtin_function_list():
         x = np.array([1.1, 2.2])
         for _ in range(3):
             x = x + list(x)
-        return Tensor(x)
+        return Tensor(x, mindspore.float64)
     res = control_flow_for()
     assert (res.asnumpy() == [8.8, 17.6]).all()
 

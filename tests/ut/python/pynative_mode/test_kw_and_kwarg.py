@@ -24,9 +24,6 @@ from mindspore.ops.composite import base as C
 
 def test_kw_nested():
     class NetKeyValueArg(nn.Cell):
-        def __init__(self):
-            super().__init__()
-
         def construct(self, x, y, *arg, w, **kwargs):
             return x + y + arg[0] + w + kwargs['c']
 
@@ -41,9 +38,9 @@ def test_kw_nested():
 
     in_net = NetKeyValueArg()
     out_net = NetOut(in_net)
-    x = Tensor(np.ones([3, 4, 5], np.float32))
-    y = Tensor(np.zeros([3, 4, 5], np.int32))
-    z = Tensor(np.ones([3, 4, 5], np.float64))
+    x = Tensor(np.ones([3, 4, 5]), mstype.float32)
+    y = Tensor(np.zeros([3, 4, 5]), mstype.int32)
+    z = Tensor(np.ones([3, 4, 5]), mstype.float64)
     context.set_context(mode=context.PYNATIVE_MODE)
 
     ret = out_net(x, y, z)
@@ -54,9 +51,6 @@ def test_kw_nested():
 
 def test_kw_grad():
     class KwNet(nn.Cell):
-        def __init__(self):
-            super(KwNet, self).__init__()
-
         def construct(self, x, y, *arg, **kwargs):
             return 2 * x + 3 * y + 4 * arg[0] + 5 * kwargs['v']
 
@@ -72,11 +66,11 @@ def test_kw_grad():
     kw_net = KwNet()
     x = Tensor(np.ones([1, 2, 3], np.int32))
     y = Tensor(np.ones([1, 2, 3], np.float32))
-    z = Tensor(np.ones([1, 2, 3], np.float64))
+    z = Tensor(np.ones([1, 2, 3]), mstype.float64)
     u = Tensor(np.ones([1, 2, 3], np.float16))
     v = Tensor(np.ones([1, 2, 3], np.int32))
-    w = Tensor(np.ones([1, 2, 3], np.float64))
-    sens = Tensor(np.ones([1, 2, 3], np.float64))
+    w = Tensor(np.ones([1, 2, 3]), mstype.float64)
+    sens = Tensor(np.ones([1, 2, 3]), mstype.float64)
     context.set_context(mode=context.PYNATIVE_MODE)
 
     kw_net.set_grad(True)
@@ -102,9 +96,6 @@ def test_kw_grad():
 
 def test_grad():
     class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-
         def construct(self, x, y, z):
             return 2 * x + 3 * y + 4 * z
 

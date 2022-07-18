@@ -116,11 +116,11 @@ def test_pow():
 
 def test_exp():
     """ test_exp """
-    input_tensor = Tensor(np.array([[2, 2], [3, 3]]))
+    input_tensor = Tensor(np.array([[2, 2], [3, 3]]), mstype.float32)
     testexp = P.Exp()
     result = testexp(input_tensor)
-    expect = np.exp(np.array([[2, 2], [3, 3]]))
-    assert np.all(result.asnumpy() == expect)
+    expect = np.exp(np.array([[2, 2], [3, 3]], dtype=np.float32))
+    assert np.array_equal(result.asnumpy(), expect)
 
 
 def test_realdiv():
@@ -628,10 +628,10 @@ test_case_math_ops = [
     }),
     ('Outer', {
         'block': OuterFunc(),
-        'desc_inputs': [Tensor(np.array([1., 2., 3.])),
-                        Tensor(np.array([1., 2., 3.]))],
-        'desc_bprop': [Tensor(np.array([1., 2., 3.])),
-                       Tensor(np.array([1., 2., 3.]))],
+        'desc_inputs': [Tensor(np.array([1., 2., 3.]), mstype.float32),
+                        Tensor(np.array([1., 2., 3.]), mstype.float32)],
+        'desc_bprop': [Tensor(np.array([1., 2., 3.]), mstype.float32),
+                       Tensor(np.array([1., 2., 3.]), mstype.float32)],
         'skip': ['backward']
     }),
     ('Exp2', {

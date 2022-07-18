@@ -218,7 +218,7 @@ def test_parameter_lazy_init():
     para = para.init_data()
     # check the type
     with pytest.raises(TypeError):
-        para.set_data(Tensor(np.zeros((1, 2, 3))))
+        para.set_data(Tensor(np.zeros((1, 2, 3)), mstype.float64))
     # check the shape
     with pytest.raises(ValueError):
         para.set_data(Tensor(np.zeros((1, 2))))

@@ -688,8 +688,8 @@ def test_tensor_cond():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
-            self.t = Tensor(np.array(0, np.bool))
-            self.t1 = Tensor(np.array([True], np.bool))
+            self.t = Tensor(np.array(0), ms.bool_)
+            self.t1 = Tensor(np.array([True]), ms.bool_)
 
         def construct(self, x, y):
             t = 0
@@ -713,7 +713,7 @@ def test_tensor_cond_exception():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
-            self.t = Tensor(np.array([True, False], np.bool))
+            self.t = Tensor(np.array([True, False]), ms.bool_)
 
         def construct(self, x, y):
             t = 0
@@ -792,7 +792,7 @@ def test_while_add():
                 idx = idx + 1
             return out
 
-    x = Tensor(np.arange(10 * 2 * 3).reshape(10, 2, 3).astype(np.float32))
+    x = Tensor(np.arange(10 * 2 * 3).reshape((10, 2, 3)).astype(np.float32))
     net = Net(x)
     net(x)
 
@@ -1037,9 +1037,6 @@ def test_recursive_call():
 # grad for Tensor(Bool) input and eliminate AddN(MakeTuple(Xs, zeros_like(Bool)))
 def test_grad_tensor_bool():
     class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-
         def construct(self, x, y, z):
             out = z
             while x:
@@ -1047,8 +1044,8 @@ def test_grad_tensor_bool():
                 x = y
             return out
 
-    x = Tensor(np.array(False).astype(np.bool))
-    y = Tensor(np.array(False).astype(np.bool))
+    x = Tensor(np.array(False), ms.bool_)
+    y = Tensor(np.array(False), ms.bool_)
     z = Tensor(np.ones([2, 3], dtype=np.float32))
     net = grad_all(Net())
     net(x, y, z)
