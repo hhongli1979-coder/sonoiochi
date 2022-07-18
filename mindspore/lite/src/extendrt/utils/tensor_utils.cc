@@ -17,6 +17,7 @@
  */
 
 #include <memory>
+#include <algorithm>
 
 #include "extendrt/utils/tensor_utils.h"
 
@@ -70,12 +71,8 @@ std::vector<mindspore::tensor::TensorPtr> TensorUtils::TensorToTensorPtr(
 std::vector<mindspore::tensor::Tensor> TensorUtils::TensorPtrToTensor(
   const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs) {
   std::vector<mindspore::tensor::Tensor> tensors;
-  std::transform(tensor_ptrs.begin(), tensor_ptrs.end(), std::back_inserter(tensors), [](mindspore::tensor::TensorPtr tensor_ptr) {
-    return mindspore::tensor::Tensor(*tensor_ptr);
-  });
-  // for (auto tensor_ptr : tensor_ptrs) {
-  //   tensors.emplace_back(*tensor_ptr);
-  // }
+  std::transform(tensor_ptrs.begin(), tensor_ptrs.end(), std::back_inserter(tensors),
+                 [](mindspore::tensor::TensorPtr tensor_ptr) { return mindspore::tensor::Tensor(*tensor_ptr); });
   return tensors;
 }
 }  // namespace mindspore
