@@ -25,7 +25,7 @@ namespace mindspore {
 class GraphExecutorDelegate : public Delegate {
  public:
   GraphExecutorDelegate() = default;
-  GraphExecutorDelegate(std::shared_ptr<mindspore::device::GraphExecutor> graph_executor)
+  explicit GraphExecutorDelegate(std::shared_ptr<mindspore::device::GraphExecutor> graph_executor)
       : graph_executor_(graph_executor) {}
   virtual ~GraphExecutorDelegate() = default;
 

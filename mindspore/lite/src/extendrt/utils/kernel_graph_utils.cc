@@ -93,8 +93,10 @@ KernelGraphPtr KernelGraphUtils::ConstructKernelGraph(const FuncGraphPtr &func_g
   return graph;
 }
 
-KernelGraphPtr KernelGraphUtils::ConstructKernelGraphFromNodeList(const AnfNodePtrList &node_list, const AnfNodePtrList &outputs,
-                                    mindspore::device::DeviceType device_target, bool common_opt) {
+KernelGraphPtr KernelGraphUtils::ConstructKernelGraphFromNodeList(const AnfNodePtrList &node_list,
+                                                                  const AnfNodePtrList &outputs,
+                                                                  mindspore::device::DeviceType device_target,
+                                                                  bool common_opt) {
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
   auto graph = NewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
@@ -945,7 +947,7 @@ void KernelGraphUtils::GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor
 }
 
 CNodePtr KernelGraphUtils::CreateNewCNode(const CNodePtr &cnode, KernelGraphPtr graph,
-                        mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode) {
+                                          mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode) {
   return nullptr;
 }
 
@@ -986,10 +988,6 @@ BaseRef KernelGraphUtils::CreateNodeOutputTensor(
   size_t output_index = node_output_pair.second;
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(graph);
-  // auto tensor_from_input = GetNodeOutputTensorFromInputs(node_output_pair, graph, input_tensors);
-  // if (tensor_from_input != nullptr) {
-  //   return tensor_from_input;
-  // }
   TypeId type_id = AnfAlgo::GetOutputDeviceDataType(node, output_index);
   if (type_id == kTypeUnknown) {
     type_id = common::AnfAlgo::GetOutputInferDataType(node, output_index);

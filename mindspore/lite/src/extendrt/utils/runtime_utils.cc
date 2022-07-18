@@ -16,8 +16,10 @@
  * limitations under the License.
  */
 
+#include <functional>
 #include <vector>
 #include <string>
+#include <memory>
 
 #include "extendrt/utils/runtime_utils.h"
 

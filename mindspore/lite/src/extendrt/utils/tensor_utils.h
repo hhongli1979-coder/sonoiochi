@@ -27,16 +27,17 @@
 
 namespace mindspore {
 class TensorUtils {
-public:
+ public:
   // MSTensor <-> TensorPtr
   static std::vector<mindspore::tensor::TensorPtr> MSTensorToTensorPtr(const std::vector<MSTensor> &ms_tensors);
   static std::vector<MSTensor> TensorPtrToMSTensor(std::vector<mindspore::tensor::TensorPtr> tensor_ptrs,
-                                            const std::vector<std::string> &tensor_names);
+                                                   const std::vector<std::string> &tensor_names);
 
   // TensorPtr <-> Tensor
-  static std::vector<mindspore::tensor::TensorPtr> TensorToTensorPtr(const std::vector<mindspore::tensor::Tensor> &tensors);
-  static std::vector<mindspore::tensor::Tensor> TensorPtrToTensor(const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs);
-
+  static std::vector<mindspore::tensor::TensorPtr> TensorToTensorPtr(
+    const std::vector<mindspore::tensor::Tensor> &tensors);
+  static std::vector<mindspore::tensor::Tensor> TensorPtrToTensor(
+    const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs);
 };
 }  // namespace mindspore
 

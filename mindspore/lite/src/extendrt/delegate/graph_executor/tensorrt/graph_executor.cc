@@ -14,11 +14,16 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <string>
+#include <memory>
+#include <map>
+
 #include "extendrt/delegate/graph_executor/tensorrt/graph_executor.h"
 #include "extendrt/delegate/graph_executor/factory.h"
 
 namespace mindspore {
-const std::string tensorrt_provider = "tensorrt";
+const char tensorrt_provider[] = "tensorrt";
 bool TensorRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
   return true;
 }

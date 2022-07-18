@@ -16,6 +16,10 @@
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_GRAPH_EXECUTOR_TENSORRT_GRAPH_EXECUTOR_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_GRAPH_EXECUTOR_TENSORRT_GRAPH_EXECUTOR_H_
 
+#include <vector>
+#include <string>
+#include <memory>
+
 #include "runtime/hardware/device_context.h"
 
 namespace mindspore {

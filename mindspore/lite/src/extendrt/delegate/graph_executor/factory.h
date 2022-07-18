@@ -17,6 +17,8 @@
 #define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_GRAPH_EXECUTOR_FACTORY_H_
 
 #include <functional>
+#include <string>
+#include <memory>
 
 #include "extendrt/delegate/graph_executor/delegate.h"
 #include "utils/hash_map.h"
@@ -34,7 +36,6 @@ class GraphExecutorRegistry {
 
   void RegGraphExecutor(const mindspore::DeviceType &device_type, const std::string &provider,
                         std::function<std::shared_ptr<device::GraphExecutor>()> creator) {
-    auto key_pair = std::make_pair<const DeviceType &, const std::string &>(device_type, provider);
     auto it = creator_map_.find(device_type);
     if (it == creator_map_.end()) {
       HashMap<std::string, std::function<std::shared_ptr<device::GraphExecutor>()>> map;

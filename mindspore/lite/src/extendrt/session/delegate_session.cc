@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <string>
+#include <memory>
+
 #include "extendrt/session/delegate_session.h"
 #include "extendrt/session/graph_executor_session.h"
 #include "extendrt/session/factory.h"

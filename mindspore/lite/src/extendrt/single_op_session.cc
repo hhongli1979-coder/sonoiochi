@@ -30,7 +30,6 @@
 #include "src/extendrt/utils/kernel_build_utils.h"
 #include "extendrt/session/factory.h"
 #include "extendrt/utils/runtime_utils.h"
-#include "extendrt/utils/runtime_utils.h"
 
 namespace mindspore {
 const size_t tensor_max_size = 0x1000000;
@@ -171,7 +170,5 @@ tensor::TensorPtr SingleOpInferSession::GetInputByTensorName(const std::string &
 static std::shared_ptr<InferSession> SingleOpSessionCreator(const SessionConfig &config) {
   return std::make_shared<SingleOpInferSession>();
 }
-
-static std::shared_ptr<InferSession> SingleOpSessionCreator(const SessionConfig &config) { return std::make_shared<SingleOpInferSession>(); }
 REG_SESSION(kSingleOpSession, SingleOpSessionCreator);
 }  // namespace mindspore

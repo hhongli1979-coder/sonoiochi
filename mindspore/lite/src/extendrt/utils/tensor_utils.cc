@@ -16,6 +16,8 @@
  * limitations under the License.
  */
 
+#include <memory>
+
 #include "extendrt/utils/tensor_utils.h"
 
 namespace mindspore {
@@ -35,7 +37,7 @@ std::vector<mindspore::tensor::TensorPtr> TensorUtils::MSTensorToTensorPtr(const
 }
 
 std::vector<MSTensor> TensorUtils::TensorPtrToMSTensor(std::vector<mindspore::tensor::TensorPtr> tensor_ptrs,
-                                                     const std::vector<std::string> &tensor_names) {
+                                                       const std::vector<std::string> &tensor_names) {
   std::vector<MSTensor> ms_tensors;
 
   for (size_t i = 0; i < tensor_ptrs.size(); i++) {
@@ -51,7 +53,8 @@ std::vector<MSTensor> TensorUtils::TensorPtrToMSTensor(std::vector<mindspore::te
   return ms_tensors;
 }
 
-std::vector<mindspore::tensor::TensorPtr> TensorUtils::TensorToTensorPtr(const std::vector<mindspore::tensor::Tensor> &tensors) {
+std::vector<mindspore::tensor::TensorPtr> TensorUtils::TensorToTensorPtr(
+  const std::vector<mindspore::tensor::Tensor> &tensors) {
   std::vector<mindspore::tensor::TensorPtr> tensor_ptrs;
   for (auto &tensor : tensors) {
     auto type_id = static_cast<TypeId>(tensor.data_type_c());
@@ -64,7 +67,8 @@ std::vector<mindspore::tensor::TensorPtr> TensorUtils::TensorToTensorPtr(const s
   return tensor_ptrs;
 }
 
-std::vector<mindspore::tensor::Tensor> TensorUtils::TensorPtrToTensor(const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs) {
+std::vector<mindspore::tensor::Tensor> TensorUtils::TensorPtrToTensor(
+  const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs) {
   std::vector<mindspore::tensor::Tensor> tensors;
   for (auto tensor_ptr : tensor_ptrs) {
     tensors.emplace_back(*tensor_ptr);

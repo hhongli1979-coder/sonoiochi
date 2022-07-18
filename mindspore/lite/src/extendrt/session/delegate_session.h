@@ -16,13 +16,17 @@
 #ifndef MINDSPORE_LITE_EXTENDRT_SESSION_DELEGATE_SESSION_H_
 #define MINDSPORE_LITE_EXTENDRT_SESSION_DELEGATE_SESSION_H_
 
+#include <vector>
+#include <memory>
+#include <string>
+
 #include "extendrt/infer_session.h"
 
 namespace mindspore {
 class DelegateSession : public InferSession {
 public:
   DelegateSession() = default;
-  DelegateSession(std::shared_ptr<mindspore::Delegate> delegate) : delegate_(delegate) {}
+  explicit DelegateSession(std::shared_ptr<mindspore::Delegate> delegate) : delegate_(delegate) {}
   virtual ~DelegateSession() = default;
 
   Status Init(const std::shared_ptr<Context> context) override;

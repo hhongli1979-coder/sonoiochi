@@ -17,6 +17,8 @@
 #define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_FACTORY_H_
 
 #include <functional>
+#include <string>
+#include <memory>
 
 #include "include/api/delegate.h"
 #include "utils/hash_map.h"
@@ -66,8 +68,8 @@ class DelegateRegistry {
   }
 
  private:
-   mindspore::HashMap<DeviceType, mindspore::HashMap<std::string, std::function<std::shared_ptr<Delegate>()>>> creator_map_;
-  // mindspore::HashMap<std::pair<const DeviceType &, const std::string &>, std::function<std::shared_ptr<Delegate>()>> delegate_map_;
+  mindspore::HashMap<DeviceType, mindspore::HashMap<std::string, std::function<std::shared_ptr<Delegate>()>>>
+    creator_map_;
 };
 
 class DelegateRegistrar {

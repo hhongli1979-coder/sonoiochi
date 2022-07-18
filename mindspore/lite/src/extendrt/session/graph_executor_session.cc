@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <string>
+#include <memory>
+
 #include "extendrt/session/graph_executor_session.h"
 #include "extendrt/utils/tensor_utils.h"
 #include "src/extendrt/utils/kernel_build_utils.h"
