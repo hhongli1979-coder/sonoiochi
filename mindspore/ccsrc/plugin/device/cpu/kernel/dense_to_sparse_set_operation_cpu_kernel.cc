@@ -165,7 +165,7 @@ bool pred(const size_t a, const int64_t b) {
 
 bool SparseStride(kernel::AddressPtr indices, int64_t num_elements, ShapeVector group_shape, 
                   std::vector<size_t> &result, int64_t set2_nums, int64_t set2_dim) {
-  std::vector<size_t> group_indices;
+  ShapeVector group_indices;
   auto indices_ptr = reinterpret_cast<int64_t *>(indices->addr);
   Int64_matrix indices_flat(indices_ptr, set2_nums, set2_dim);
   result.clear();
@@ -233,7 +233,7 @@ void DenseToSparseSetOperationCpuKernelMod::ApplySetOperation(const std::set<T> 
 template <typename T>
 bool DenseToSparseSetOperationCpuKernelMod::OutputSparseTensor(const std::vector<kernel::AddressPtr> &inputs,
                                                               const std::vector<kernel::AddressPtr> &outputs,
-                                                              const std::vector<size_t> &output_shape,
+                                                              ShapeVector &output_shape,
                                                               const size_t num_values,
                                                               const std::map<std::vector<size_t>, std::set<T>> &sets) {
   auto out_indices_ptr = reinterpret_cast<int64_t *>(outputs[kOutput1]->addr);
