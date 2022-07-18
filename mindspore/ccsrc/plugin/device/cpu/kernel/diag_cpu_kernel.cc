@@ -17,17 +17,26 @@
 #include "plugin/device/cpu/kernel/diag_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
+#include <complex>
 
 namespace mindspore {
 namespace kernel {
-
+namespace{
 constexpr size_t kDiagInputsNum = 1;
 constexpr size_t kDiagOutputsNum = 1;
 constexpr int64_t kParallelDataNums = 80 * 32;
 constexpr int64_t kParallelDataNumsMid = 8 * 1024;
-constexpr size_t kRowIndex = 2;
 constexpr bool kDiagComputeOk = true;
 constexpr bool kDiagComputeFailed = false;
+
+template<typename InputIt, typename T>
+T GetNumElements(InputIt first, InputIt last, T init) {
+  for (; first != last; ++first) {
+    init = std::move(init) * (*first);
+  }
+  return init;
+}
+} // namespace
 
 void DiagCpuKernelMod::InitKernel(const CNodePtr &kernel_node) { 
   MS_EXCEPTION_IF_NULL(kernel_node); 
@@ -50,24 +59,23 @@ bool DiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDiagInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDiagOutputsNum, kernel_name_);
 
-  auto matrix_shape_vector = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
-  auto dims = matrix_shape_vector.size();
+  auto x_shape_vector = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
 
   auto aptr = reinterpret_cast<T *>(inputs[0]->addr);
   auto xptr = reinterpret_cast<T *>(outputs[0]->addr);
   
   int64_t data_num = 1;
-  data_num = GetNumElements(matrix_shape_vector.begin(), matrix_shape_vector.end(), data_num);
+  data_num = GetNumElements(x_shape_vector.begin(), x_shape_vector.end(), data_num);
   int64_t data_size = data_num * sizeof(T);
 
   if (data_size <= kParallelDataNums) {
     std::fill(xptr, xptr + data_num * data_num, T());
-    for (int64_t index = 0; index < size; index++) {
+    for (int64_t index = 0; index < data_num; index++) {
       *(xptr + (1 + data_num) * index) = *(aptr + index);
     }
   } else {
-    size_t min_core_num = 1;
-    size_t max_core_num = 1;
+    uint32_t min_core_num = 1;
+    uint32_t max_core_num = 1;
         // std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - 2);
     if (data_size <= kParallelDataNumsMid) {
       max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
@@ -77,7 +85,7 @@ bool DiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
     }
 
     auto sharder_diag = [&](int64_t start, int64_t end) {
-      std::fill(output + data_num * start, output + data_num * end, T());
+      std::fill(xptr + data_num * start, xptr + data_num * end, T());
       for (int64_t index = start; index < end; index++) {
         *(xptr + (1 + data_num) * index) = *(aptr + index);
       }
@@ -89,7 +97,7 @@ bool DiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
 }
 
 
-std::vector<std::pair<KernelAttr, DiagCpuKernelMod::KernelRunFunc>> func_list = {
+std::vector<std::pair<KernelAttr, DiagCpuKernelMod::DiagFunc>> func_list = {
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
    &DiagCpuKernelMod::LaunchKernel<int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),

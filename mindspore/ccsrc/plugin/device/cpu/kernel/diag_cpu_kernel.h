@@ -44,8 +44,9 @@ public:
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace, 
                     const std::vector<kernel::AddressPtr> &outputs);
 
-  using DiagFunc = std::function<bool(DiagCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                                      const std::vector<kernel::AddressPtr> &)>;
+  using DiagFunc = 
+    std::function<bool(DiagCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, DiagFunc>> func_list_;
   DiagFunc kernel_func_;
 

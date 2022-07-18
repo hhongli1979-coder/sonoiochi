@@ -18,14 +18,24 @@
 #include <algorithm>
 #include <utility>
 #include <cmath>
+#include <complex>
 
 namespace mindspore {
 namespace kernel {
-
+namespace{
 constexpr size_t kDiagPartInputsNum = 1;
 constexpr size_t kDiagPartOutputsNum = 1;
 constexpr bool kDiagPartComputeOk = true;
 constexpr bool kDiagPartComputeFailed = false;
+
+template<typename InputIt, typename T>
+T GetNumElements(InputIt first, InputIt last, T init) {
+  for (; first != last; ++first) {
+    init = std::move(init) * (*first);
+  }
+  return init;
+}
+}
 
 void DiagPartCpuKernelMod::InitKernel(const CNodePtr &kernel_node) { 
   MS_EXCEPTION_IF_NULL(kernel_node); 
@@ -48,11 +58,13 @@ bool DiagPartCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDiagPartInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDiagPartOutputsNum, kernel_name_);
 
+  auto x_shape_vector = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
+
   auto aptr = reinterpret_cast<T *>(inputs[0]->addr);
   auto xptr = reinterpret_cast<T *>(outputs[0]->addr);
 
 	int64_t data_num = 1;
-  data_num = GetNumElements(matrix_shape_vector.begin(), matrix_shape_vector.end(), data_num);
+  data_num = GetNumElements(x_shape_vector.begin(), x_shape_vector.end(), data_num);
   for (size_t index = 0; index < data_num; index++) {
     *(xptr + index) = *(aptr + (1 + data_num) * index);
   }
