@@ -613,7 +613,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-  executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
+  executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_, &isolate_input_map_);
 #else
   executor_ = new (std::nothrow) Executor();
 #endif
@@ -877,6 +877,12 @@ LiteSession::~LiteSession() {
     isolate_output_tensor->set_data(nullptr);
     delete isolate_output_tensor;
     isolate_output_tensor = nullptr;
+  }
+
+  for (auto item : isolate_input_map_) {
+    auto isolate_input_tensor = item.first;
+    isolate_input_tensor->set_data(nullptr);
+    delete isolate_input_tensor;
   }
 
   // Tensor * in input_map output_map are freed in tensors
