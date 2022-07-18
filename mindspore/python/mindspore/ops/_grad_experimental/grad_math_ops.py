@@ -915,3 +915,16 @@ def get_bprop_nextafter(self):
         return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
 
     return bprop
+
+
+@bprop_getters.register(P.InplaceIndexAdd)
+def get_bprop_inplace_index_add(self):
+    """Generate bprop for InplaceIndexAdd"""
+    gather = P.Gather()
+    _axis = self.axis
+
+    def bprop(var, indices, updates, out, dout):
+        return dout, zeros_like(indices), gather(dout, indices, _axis)
+
+    return bprop
+    
