@@ -32,7 +32,7 @@ bool CdistGradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the kernel type should be in [float16, float32, double], but got: "
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the kernel type should be in [float16, float32, float64], but got: "
                   << kernel_attr << ".";
     return false;
   }
@@ -109,7 +109,6 @@ bool CdistGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, 
   T *t1_start_ = GetDeviceAddress<T>(inputs, 1);
   T *t2_start_ = GetDeviceAddress<T>(inputs, 2);
   T *res_start_ = GetDeviceAddress<T>(outputs, 0);
- // memset(res_start_, 0, batch_ * r0_ * r1_ * sizeof(T));
   if (p_ == 0.0) {
     return true;
   }

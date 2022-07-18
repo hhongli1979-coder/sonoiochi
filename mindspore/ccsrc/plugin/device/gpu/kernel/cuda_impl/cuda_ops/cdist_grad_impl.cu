@@ -63,6 +63,7 @@ __global__ void CdistGradOne(T *grad, T *dist, T *t1, T *t2, T *res, double p, i
 
   for (; self_i < end; self_i += stride, self_j += stride, res_i += stride) {
     T res = grad_k * sign(*self_i - *self_j);
+    res = res + res;
     MsAtomicAdd(res_i, res);
   }
 }
@@ -237,6 +238,7 @@ void CalCdistGrad(size_t out_size, int64_t l1_size, int64_t l2_size, T *grad_sta
   const dim3 block(block_x, block_y);
 
   const int64_t r_size = r1 * r2;
+  
 
   if (std::isinf(p)) {
     CdistGradInf<T><<<grid, block, 0, cuda_stream>>>(grad_start, dist_start, t1_start, t2_start, res_start, p, r1, r2, m, count, 
@@ -254,7 +256,8 @@ void CalCdistGrad(size_t out_size, int64_t l1_size, int64_t l2_size, T *grad_sta
     CdistGradP<T><<<grid, block, 0, cuda_stream>>>(grad_start, dist_start, t1_start, t2_start, res_start, p, r1, r2, m, count,
                                                    r_size, l1_size, l2_size);
   }
-
+  
+  
   return;
 }
 

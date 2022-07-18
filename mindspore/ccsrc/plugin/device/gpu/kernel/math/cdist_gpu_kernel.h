@@ -39,12 +39,10 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *cuda_stream) override {
-    std::cout << "Launch" << std::endl;
     if (is_null_input_) {
       return true;
     }
     cuda_stream_ = cuda_stream;
-    std::cout << "LaunchOver" << std::endl;
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
@@ -56,7 +54,6 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
 
  protected:
   void ResetResource() noexcept {
-    std::cout << "ResetResource" << std::endl;
     is_null_input_ = false;
     batch_ = 1;
     x_row_ = 0;
@@ -64,7 +61,6 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
     x_col_ = 0;
     input_size_list_.clear();
     output_size_list_.clear();
-    std::cout << "ResetResourceOver" << std::endl;
   }
 
   std::vector<KernelAttr> GetOpSupport() override;

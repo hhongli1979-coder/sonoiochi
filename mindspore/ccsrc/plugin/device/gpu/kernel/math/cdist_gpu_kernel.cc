@@ -25,7 +25,6 @@ constexpr size_t kTwo = 2;
 constexpr size_t kThree = 3;
 bool CdistGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                             const std::vector<KernelTensorPtr> &outputs) {
-  std::cout << "CdistGpuKernelMod::Init" << std::endl;
   auto kernel_ptr_ = std::dynamic_pointer_cast<ops::Cdist>(base_operator);
   kernel_name_ = kernel_ptr_->name();
   if (inputs.empty() || outputs.empty()) {
@@ -43,14 +42,12 @@ bool CdistGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   batch_ = 0;
   unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   p_ = kernel_ptr_->get_p();
-  std::cout << "CdistGpuKernelMod::InitOver" << std::endl;
   return true;
 }
 
 int CdistGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs,
                               const std::map<uint32_t, tensor::TensorPtr> &) {
-  std::cout << "CdistGpuKernelMod::Resize" << std::endl;
   for (const auto &input : inputs) {
     // If any input shape contains -1, means input shape is dynamic, so just return do nothing.
     auto input_shape = input->GetShapeVector();
@@ -65,24 +62,7 @@ int CdistGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   size_t x_elements_ = std::accumulate(in_shape_x.begin(), in_shape_x.end(), 1, std::multiplies<int64_t>());
   size_t y_elements_ = std::accumulate(in_shape_y.begin(), in_shape_y.end(), 1, std::multiplies<int64_t>());
   out_elements_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
-  std::cout << "in_shape_x[0]" << std::endl;
-  std::cout << in_shape_x[0] << std::endl;
-  std::cout << "in_shape_x[1]" << std::endl;
-  std::cout << in_shape_x[1] << std::endl;
-  std::cout << "x_elements_" << std::endl;
-  std::cout << x_elements_ << std::endl;
-  std::cout << "in_shape_y[0]" << std::endl;
-  std::cout << in_shape_y[0] << std::endl;
-  std::cout << "in_shape_y[1]" << std::endl;
-  std::cout << in_shape_y[1] << std::endl;
-  std::cout << "y_elements_" << std::endl;
-  std::cout << y_elements_ << std::endl;
-  std::cout << "output_shape[0]" << std::endl;
-  std::cout << output_shape[0] << std::endl;
-  std::cout << "output_shape[1]" << std::endl;
-  std::cout << output_shape[1] << std::endl;
-  std::cout << "out_elements_" << std::endl;
-  std::cout << out_elements_ << std::endl;
+
   if (out_elements_ == 0) {
     is_null_input_ = true;
   }
@@ -105,7 +85,6 @@ int CdistGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   input_size_list_.push_back(x_size);
   input_size_list_.push_back(y_size);
   output_size_list_.push_back(out_size);
-  std::cout << "CdistGpuKernelMod::ResizeOver" << std::endl;
 
   return KRET_OK;
 }
@@ -113,22 +92,12 @@ int CdistGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
 template <typename T>
 bool CdistGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                      const std::vector<AddressPtr> &outputs) {
-  std::cout << "CdistGpuKernelMod::LaunchKernel" << std::endl;
   T *input_x = GetDeviceAddress<T>(inputs, 0);
   T *input_y = GetDeviceAddress<T>(inputs, 1);
   T *out_data = GetDeviceAddress<T>(outputs, 0);
-  std::cout << "p_" << std::endl;
-  std::cout << p_ << std::endl;
-  std::cout << "CalCdist" << std::endl;
-  // const auto *in_data0 = reinterpret_cast<T *>(in_data0_);
-  // const auto *in_data1 = reinterpret_cast<T *>(in_data1_);
-  // auto *out_data = reinterpret_cast<T *>(out_data_);
+
   CalCdist(out_elements_, input_x, input_y, out_data, x_row_, y_row_, x_col_, p_, batch_, device_id_,
            reinterpret_cast<cudaStream_t>(cuda_stream_));
-  std::cout << "CalCdistOver" << std::endl;
-// const size_t size, Tensor& result, const Tensor& x1, const Tensor& x2, double p,
-//                                    const uint32_t &device_id, cudaStream_t cuda_stream);
-  std::cout << "CdistGpuKernelMod::LaunchKernelOver" << std::endl;
   return true;
 }
 

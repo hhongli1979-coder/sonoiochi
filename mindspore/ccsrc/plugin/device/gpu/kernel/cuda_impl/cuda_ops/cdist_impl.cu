@@ -46,14 +46,12 @@ __global__ void CdistZero(T *x1, T *x2, T *result, double p, const int64_t r2, c
   float res = 0.0;
   for (; a < end; a += stride, b += stride) {
     res += (*a == *b) ? 0 : 1;
-    printf("res:%f",res);
   }
   for (int offset = warpSize / 2; offset > 0; offset /= 2) {
     res += WARP_SHFL_DOWN(res, offset);
   }
   if (threadIdx.x == 0) {
     result[k] = static_cast<T>(res);
-    printf("result:%f",result);
   }
   return;
 }
@@ -158,21 +156,13 @@ void CalCdist(size_t out_size, T *input_x, T *input_y, T *output, int64_t x_row,
   const dim3 grid(out_size);
   const dim3 block(forward_threads);
   if (p == 0.0) {
-    printf("CdistZero\n");
     CdistZero<T><<<grid, block, 0, cuda_stream>>>(input_x, input_y, output, p, y_row, col, r_size, l1_size, l2_size);
-    printf("CdistZeroOver\n");
   }  else if (checkinf(p)) {
-    printf("CdistInf\n");
     CdistInf<T><<<grid, block, 0, cuda_stream>>>(input_x, input_y, output, p, y_row, col, r_size, l1_size, l2_size);
-    printf("CdistInfOver\n");                                                  
   } else if (p == 1.0) {
-    printf("CdistOne\n");
-    CdistOne<T><<<grid, block, 0, cuda_stream>>>(input_x, input_y, output, p, y_row, col, r_size, l1_size, l2_size);
-    printf("CdistOneOver\n");                                                             
+    CdistOne<T><<<grid, block, 0, cuda_stream>>>(input_x, input_y, output, p, y_row, col, r_size, l1_size, l2_size); 
   } else {
-    printf("CdistP\n");
     CdistP<T><<<grid, block, 0, cuda_stream>>>(input_x, input_y, output, p, y_row, col, r_size, l1_size, l2_size);
-    printf("CdistPOver\n");
   }
   return;
 }
