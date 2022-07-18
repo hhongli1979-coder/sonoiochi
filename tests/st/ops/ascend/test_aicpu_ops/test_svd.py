@@ -100,10 +100,13 @@ def test_svd_net2():
     mscp_svd_net = SvdNet(True, True)
     s, u, v = mscp_svd_net(tensor_a)
 
-    n_u, n_s, n_v = np.linalg.svd(a, full_matrices=True, compute_uv=True)
-    assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
+    output = np.matmul(u.asnumpy, np.matmul(matrix_diag(s, (3, 2)).asnumpy(), v.asnumpy().transpose((1, 0))))
+    assert np.allclose(a, output, rtol=RTOL, atol=ATOL)
+
+    # n_u, n_s, n_v = np.linalg.svd(a, full_matrices=True, compute_uv=True)
     # output = matmul(u, matmul(matrix_diag(s, (3, 2)), transpose(v, (1, 0))))
-    # assert np.allclose(a, output.asnumpy(), rtol=RTOL, atol=ATOL)
+    # assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
+    # assert np.allclose(a, output.asnumpy(), rtol=1.e-4, atol=1.e-4)
 
 
 @pytest.mark.level0
@@ -120,10 +123,13 @@ def test_svd_net3():
     tensor_a = Tensor(a, dtype=mindspore.float32)
     s, u, v = ops.svd(tensor_a, False, True)
 
-    n_u, n_s, n_v = np.linalg.svd(a, full_matrices=False, compute_uv=True)
-    assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
+    output = np.matmul(u.asnumpy, np.matmul(matrix_diag(s, (2, 2)).asnumpy(), v.asnumpy().transpose((1, 0))))
+    assert np.allclose(a, output, rtol=RTOL, atol=ATOL)
+
+    # n_u, n_s, n_v = np.linalg.svd(a, full_matrices=False, compute_uv=True)
+    # assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
     # output = matmul(u, matmul(matrix_diag(s, (2, 2)), transpose(v, (1, 0))))
-    # assert np.allclose(a, output.asnumpy(), rtol=RTOL, atol=ATOL)
+    # assert np.allclose(a, output.asnumpy(), rtol=1.e-3, atol=1.e-3)
 
 
 @pytest.mark.level0
@@ -140,10 +146,13 @@ def test_svd_net4():
     tensor_a = Tensor(a, dtype=mindspore.float64)
     s, u, v = ops.svd(tensor_a, True, True)
 
-    n_u, n_s, n_v = np.linalg.svd(a, full_matrices=True, compute_uv=True)
-    assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
+    output = np.matmul(u.asnumpy, np.matmul(matrix_diag(s, (2, 3)).asnumpy(), v.asnumpy().transpose((1, 0))))
+    assert np.allclose(a, output, rtol=RTOL, atol=ATOL)
+
+    # n_u, n_s, n_v = np.linalg.svd(a, full_matrices=True, compute_uv=True)
+    # assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
     # output = matmul(u, matmul(matrix_diag(s, (2, 3)), transpose(v, (1, 0))))
-    # assert np.allclose(a, output.asnumpy(), rtol=RTOL, atol=ATOL)
+    # assert np.allclose(a, output.asnumpy(), rtol=1.e-4, atol=1.e-4)
 
 
 @pytest.mark.level0
@@ -162,8 +171,8 @@ def test_svd_net5():
 
     n_u, n_s, n_v = np.linalg.svd(a, full_matrices=True, compute_uv=True)
     assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
-    # output = batch_matmul(u, batch_matmul(matrix_diag(s, (5, 5, 3, 2)), transpose(v, (0, 1, 3, 2))))
-    # assert np.allclose(a, output.asnumpy(), rtol=RTOL, atol=ATOL)
+    output = batch_matmul(u, batch_matmul(matrix_diag(s, (5, 5, 3, 2)), transpose(v, (0, 1, 3, 2))))
+    assert np.allclose(a, output.asnumpy(), rtol=1.e-3, atol=1.e-3)
 
 
 @pytest.mark.level0
@@ -182,8 +191,8 @@ def test_svd_net6():
 
     n_u, n_s, n_v = np.linalg.svd(a, full_matrices=True, compute_uv=True)
     assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
-    # output = matmul(u, matmul(matrix_diag(s, (3, 2)), transpose(v, (1, 0))))
-    # assert np.allclose(a, output.asnumpy(), rtol=RTOL, atol=ATOL)
+    output = matmul(u, matmul(matrix_diag(s, (3, 2)), transpose(v, (1, 0))))
+    assert np.allclose(a, output.asnumpy(), rtol=1.e-3, atol=1.e-3)
 
 
 @pytest.mark.level0
@@ -204,8 +213,8 @@ def test_svd_vmap1():
 
     n_u, n_s, n_v = np.linalg.svd(a, full_matrices=True, compute_uv=True)
     assert np.allclose(n_s, s.asnumpy(), rtol=RTOL, atol=ATOL)
-    # output = batch_matmul(u, batch_matmul(matrix_diag(s, (5, 3, 3)), transpose(v, (0, 2, 1))))
-    # assert np.allclose(a, output.asnumpy(), rtol=RTOL, atol=ATOL)
+    output = batch_matmul(u, batch_matmul(matrix_diag(s, (5, 3, 3)), transpose(v, (0, 2, 1))))
+    assert np.allclose(a, output.asnumpy(), rtol=1.e-3, atol=1.e-3)
 
 
 @pytest.mark.level0
