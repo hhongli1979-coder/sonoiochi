@@ -289,14 +289,14 @@ bool LinearSumAssignmentCpuKernelMod::solve(int64_t nr, int64_t nc, int64_t raw_
   }
 
 
-  postProcess(a, b, col4row, transpose, nr, nc);
+  postProcess(a, b, col4row, transpose, nr, nc, element_num);
 
   return true;
 }
 
 template <typename T>
 bool LinearSumAssignmentCpuKernelMod::postProcess(int64_t *a, int64_t *b, const std::vector<int64_t> &col4row,
-                                                  bool transpose, int nr, int nc) {
+                                                  bool transpose, int nr, int nc, int element_num) {
   if (transpose) {
     int64_t i = 0;
     for (auto val : argsort_iter(col4row)) {
