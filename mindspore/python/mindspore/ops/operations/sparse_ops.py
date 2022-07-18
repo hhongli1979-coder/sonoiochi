@@ -28,11 +28,10 @@ class SparseFillEmptyRows(PrimitiveWithInfer):
     def __init__(self):
         """Initialize SparseFillEmptyRows."""
         print("你好，邓联斌")
-        #self.add_prim_attr("cust_aicpu", self.name)
+        self.add_prim_attr("cust_aicpu", self.name)
         print("111")
         self.init_prim_io_names(inputs=['indices', 'values', 'dense_shape', 'default_value'], 
                                 outputs=['output_indices', 'output_values', 'empty_row_indicator', 'reverse_index_map'])
-        self.add_prim_attr("max_length",100)
         print("222")
 
 

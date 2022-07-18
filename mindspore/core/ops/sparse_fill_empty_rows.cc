@@ -25,7 +25,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 
@@ -81,9 +81,9 @@ abstract::TupleShapePtr SparseFillEmptyRowsInferShape(const PrimitivePtr &primit
 
   //int64_t shape_zero = 10000;
   
-  auto max_length_ptr = primitive->GetAttr("max_length");
-  MS_EXCEPTION_IF_NULL(max_length_ptr);
-  int64_t max_length = GetValue<int64_t>(max_length_ptr);
+  // auto max_length_ptr = primitive->GetAttr("max_length");
+  // MS_EXCEPTION_IF_NULL(max_length_ptr);
+  // int64_t max_length = GetValue<int64_t>(max_length_ptr);
   auto input_shape = input_args[2]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(input_shape);
   auto input_shape_value_ptr = input_shape->BuildValue();
@@ -97,10 +97,27 @@ abstract::TupleShapePtr SparseFillEmptyRowsInferShape(const PrimitivePtr &primit
   MS_EXCEPTION_IF_NULL(input_type_id);
   auto input_type_element = input_type_id->element();
   MS_EXCEPTION_IF_NULL(input_type_element);
+  cout<<input_type<<" "<<input_type_id<<" "<<input_type_element<<endl;
+  cout<<input_args[2]->BuildValue()<<endl;
+
+  // if (!input_args[2]->isa<AnyValue>() && !input_args[2]->isa<None>()) {
+  //   auto out_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", shape_value, op_name);
+  //   (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, op_name);
+  //   (void)ParameterizedTruncatedNormalCheckdims(input_args, out_shape[0]);
+
+  //   return std::make_shared<abstract::Shape>(out_shape);
+  // } else {
+  //   std::vector<int64_t> output_shape = {-2};
+  //   ShapeVector shape_min = {1};
+  //   ShapeVector shape_max = {1};
+  //   return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+  // }
   auto shape_zero = 1;
   if (!input_args[2]->BuildValue()->isa<AnyValue>() && !input_args[2]->BuildValue()->isa<None>()){
     if (input_type_element->type_id() == kNumberTypeInt32) {
       auto input_shape_ptr = reinterpret_cast<int32_t *>(input_shape_tensor->data_c());
+      cout<<"!!!!!!!!!!!!!!!++++++++++++++!!!!!!!!!!!!"<<endl;
+      cout<<input_shape_ptr[0]<<endl;
       MS_EXCEPTION_IF_NULL(input_shape_ptr);
       shape_zero = input_shape_ptr[0];
     }
@@ -109,58 +126,46 @@ abstract::TupleShapePtr SparseFillEmptyRowsInferShape(const PrimitivePtr &primit
       MS_EXCEPTION_IF_NULL(input_shape_ptr);
       shape_zero = input_shape_ptr[0];
     }
-    if (shape_zero > max_length) {
-      MS_EXCEPTION(ValueError) << "The number of 0 axis of output must be less than max length: " << max_length
-                               << ", but got " << shape_zero
-                               << "! The shape of  output should be reduced or max_length should be increased";
-    }
-  } else{
-    shape_zero = max_length;
   }
+    // if (shape_zero > max_length) {
+    //   MS_EXCEPTION(ValueError) << "The number of 0 axis of output must be less than max length: " << max_length
+    //                            << ", but got " << shape_zero
+    //                            << "! The shape of  output should be reduced or max_length should be increased";
+    // }
+  // } else{
+  //   shape_zero = max_length;
+  // }
 
-  ShapeVector out_indices_shape = {-1,indice_shape[1]};
+  // ShapeVector out_indices_shape = {-2,indice_shape[1]};
+  ShapeVector out_indices_shape = {-1,2};
   ShapeVector out_values_shape = {-1};
-  ShapeVector out_reverse_index_map_shape = {-1};
+  ShapeVector out_reverse_index_map_shape = {indice_shape[0]};
+
+
   ShapeVector min_out_indices_shape = {};
   ShapeVector max_out_indices_shape = {};
   ShapeVector min_out_values_shape = {};
   ShapeVector max_out_values_shape = {};
-  ShapeVector min_out_reverse_index_map_shape = {};
-  ShapeVector max_out_reverse_index_map_shape = {};
-
-  /*
-  if (shape_zero > max_length) {
-    MS_EXCEPTION(ValueError) << "The number of 0 axis of output must be less than max length: " << max_length
-                             << ", but got " << shape_zero
-                             << "! The shape of  output should be reduced or max_length should be increased";
-                             
-    out_indices_shape = {indice_shape[0],indice_shape[1]};
-    out_values_shape = {indice_shape[0]};
-    ShapeVector out_empty_row_indicator_shape = {0};
-    out_reverse_index_map_shape = {0};
-    output_indices_shape = std::make_shared<abstract::Shape>(out_indices_shape);
-    output_values_shape = std::make_shared<abstract::Shape>(out_values_shape);
-    output_empty_row_indicator_shape = std::make_shared<abstract::Shape>(out_empty_row_indicator_shape);
-    output_reverse_index_map_shape = std::make_shared<abstract::Shape>(out_reverse_index_map_shape);
-    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output_indices_shape, output_values_shape, output_empty_row_indicator_shape, output_reverse_index_map_shape});
-  
-  }*/
+  // ShapeVector min_out_reverse_index_map_shape = {};
+  // ShapeVector max_out_reverse_index_map_shape = {};
 
   ShapeVector out_empty_row_indicator_shape = {shape_zero};
+  // 
   min_out_indices_shape.push_back(indice_shape[0]);
   min_out_indices_shape.push_back(indice_shape[1]);
   min_out_values_shape.push_back(indice_shape[0]);
-  min_out_reverse_index_map_shape.push_back(0);
+  // min_out_reverse_index_map_shape={1};
 
-  max_out_indices_shape.push_back(indice_shape[0] + shape_zero);
+
+  max_out_indices_shape.push_back(indice_shape[0]+shape_zero);
   max_out_indices_shape.push_back(indice_shape[1]);
-  max_out_values_shape.push_back(indice_shape[0] + shape_zero);
-  max_out_reverse_index_map_shape.push_back(shape_zero);
-
+  max_out_values_shape.push_back(indice_shape[0]+shape_zero);
+  cout<<"#####################"<<endl;
+  cout<<out_indices_shape[0]<<min_out_indices_shape[0]<<max_out_indices_shape[0]<<endl;
   output_indices_shape = std::make_shared<abstract::Shape>(out_indices_shape,min_out_indices_shape,max_out_indices_shape);
   output_values_shape = std::make_shared<abstract::Shape>(out_values_shape,min_out_values_shape,max_out_values_shape);
   output_empty_row_indicator_shape = std::make_shared<abstract::Shape>(out_empty_row_indicator_shape);
-  output_reverse_index_map_shape = std::make_shared<abstract::Shape>(out_reverse_index_map_shape,min_out_reverse_index_map_shape,max_out_reverse_index_map_shape);
+  output_reverse_index_map_shape = std::make_shared<abstract::Shape>(out_reverse_index_map_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output_indices_shape, output_values_shape, output_empty_row_indicator_shape, output_reverse_index_map_shape});
 }
 
