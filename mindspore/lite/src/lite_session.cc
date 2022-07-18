@@ -613,7 +613,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-  executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
+  executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_, &isolate_input_map_);
 #else
   executor_ = new (std::nothrow) Executor();
 #endif
@@ -879,6 +879,12 @@ LiteSession::~LiteSession() {
     isolate_output_tensor = nullptr;
   }
 
+  for (auto item : isolate_input_map_) {
+    auto isolate_input_tensor = item.first;
+    isolate_input_tensor->set_data(nullptr);
+    delete isolate_input_tensor;
+  }
+
   // Tensor * in input_map output_map are freed in tensors
   input_map_.clear();
   output_node_map_.clear();
@@ -968,7 +974,8 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
   }
 }
 
-int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels) {
+int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels,
+                               const std::unordered_map<Tensor *, Tensor *> &isolate_input_map) {
   for (auto kernel : kernels) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -980,6 +987,13 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
       ret = kernel->ReSize();
     } else {
 #endif
+      // resize subgraph inputs
+      auto sub_graph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      for (auto input : sub_graph_kernel->in_tensors()) {
+        if (isolate_input_map.find(input) != isolate_input_map.end()) {
+          input->set_shape(isolate_input_map.at(input)->shape());
+        }
+      }
       if (kernel->subgraph_type() == kernel::kGpuFp16SubGraph || kernel->subgraph_type() == kernel::kGpuFp32SubGraph) {
 #if GPU_OPENCL
         auto sub_graph = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel);
@@ -1022,7 +1036,7 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
     return ret;
   }
 
-  ret = ReSizeKernels(kernels_);
+  ret = ReSizeKernels(kernels_, isolate_input_map_);
   if (ret != RET_OK) {
     ResetInputsShape(old_dims);
     auto resize_ret = ReSizeKernels(kernels_);

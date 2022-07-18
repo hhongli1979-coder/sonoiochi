@@ -120,7 +120,7 @@ int MindrtExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, co
   }
 
   for (auto actor : op_actors_) {
-    ret = actor->LiteActorInit(&op_actors_);
+    ret = actor->LiteActorInit(&op_actors_, isolate_input_map_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "LiteActorInit failed, actor aid: " << actor->GetAID();
       return ret;
