@@ -234,7 +234,8 @@ class HcclTaskInfo : public TaskInfo {
   HcclTaskInfo(const std::string &op_name, uint32_t stream_id, const std::string hccl_type, void *input_data_addr,
                void *output_data_addr, void *workspace_addr, int64_t workspace_size, int64_t hccl_stream_num,
                const std::vector<uint8_t> &private_def, void *ops_kernel_store, int32_t count, int64_t root_id,
-               int64_t op_type, int64_t data_type, const std::string &group, bool dump_flag)
+               int64_t op_type, int64_t data_type, const std::string &group, bool dump_flag,
+               vector<void *> global_workspace_addr)
       : TaskInfo(op_name, stream_id, TaskInfoType::HCCL, dump_flag),
         hccl_type_(hccl_type),
         input_data_addr_(input_data_addr),
@@ -248,7 +249,8 @@ class HcclTaskInfo : public TaskInfo {
         root_id_(root_id),
         op_type_(op_type),
         data_type_(data_type),
-        group_(group) {}
+        group_(group),
+        global_workspace_addr_(global_workspace_addr) {}
   ~HcclTaskInfo() override {}
 
   const std::string &hccl_type() const { return hccl_type_; }
@@ -264,6 +266,7 @@ class HcclTaskInfo : public TaskInfo {
   int64_t op_type() const { return op_type_; }
   int64_t data_type() const { return data_type_; }
   const std::string &group() const { return group_; }
+  const std::vector<void *> &global_workspace_addr() const { return global_workspace_addr_; }
 
  private:
   std::string hccl_type_;
@@ -279,6 +282,7 @@ class HcclTaskInfo : public TaskInfo {
   int64_t op_type_;
   int64_t data_type_;
   std::string group_;
+  std::vector<void *> global_workspace_addr_;
 };
 
 class ProfilerTraceTaskInfo : public TaskInfo {

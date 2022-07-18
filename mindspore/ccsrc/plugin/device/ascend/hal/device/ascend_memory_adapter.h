@@ -40,7 +40,7 @@ class AscendMemAdapter {
 
   uint8_t *MallocStaticDevMem(size_t size, const std::string &tag = "");
   uint8_t *MallocDynamicDevMem(size_t size, const std::string &tag = "");
-  uint8_t *MallocOverflowMem(size_t size, const CNodePtr &kernel);
+  uint8_t *MallocOverflowMem(size_t size, const FuncGraphPtr funcGraph);
   bool FreeStaticDevMem(void *) const { return true; }
   void ResetDynamicMemory();
 
@@ -94,7 +94,7 @@ class AscendMemAdapter {
   static size_t GetRoundDownAlignSize(size_t input_size);
 
   // overflow memory info, key is kernel, val is memory ptr
-  mindspore::HashMap<std::string, uint8_t *> overflow_reg_map_;
+  mindspore::HashMap<FuncGraphPtr, uint8_t *> overflow_reg_map_;
 };
 }  // namespace ascend
 }  // namespace device

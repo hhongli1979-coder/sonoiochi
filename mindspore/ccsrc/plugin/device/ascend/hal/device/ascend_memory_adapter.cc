@@ -175,14 +175,15 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
   return memory_block_ptr;
 }
 
-uint8_t *AscendMemAdapter::MallocOverflowMem(size_t size, const CNodePtr &kernel) {
-  if (overflow_reg_map_.find(kernel->func_graph().get()->get_return()->fullname_with_scope()) !=
+uint8_t *AscendMemAdapter::MallocOverflowMem(size_t size, const FuncGraphPtr funcGraph) {
+  MS_EXCEPTION_IF_NULL(funcGraph);
+  if (overflow_reg_map_.find(funcGraph) !=
       overflow_reg_map_.end()) {
-    return overflow_reg_map_.find(kernel->func_graph().get()->get_return()->fullname_with_scope())->second;
+    return overflow_reg_map_.find(funcGraph)->second;
   } else {
     auto memory_block_ptr = MallocStaticDevMem(size, "overflow_memory");
     MS_EXCEPTION_IF_NULL(memory_block_ptr);
-    overflow_reg_map_.insert({kernel->func_graph().get()->get_return()->fullname_with_scope(), memory_block_ptr});
+    overflow_reg_map_.insert({funcGraph, memory_block_ptr});
     return memory_block_ptr;
   }
 }

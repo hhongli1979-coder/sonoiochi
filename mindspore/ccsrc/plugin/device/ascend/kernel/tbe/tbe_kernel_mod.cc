@@ -144,8 +144,8 @@ AddressPtr TbeKernelMod::GetOverflowAddress() {
   auto is_overflow = kernel_pack_.get()->kernel_json_info().global_workspace_status.is_overflow;
   if (is_overflow) {
     auto size = kernel_pack_.get()->kernel_json_info().global_workspace_status.size;
-    auto overflow_memory_ptr =
-      device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem(size, anf_node_.lock()->cast<CNodePtr>());
+    auto overflow_memory_ptr = device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem(
+      size, anf_node_.lock()->cast<CNodePtr>()->func_graph());
     MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
     overflow_address_ptr = std::make_shared<kernel::Address>();
     overflow_address_ptr->addr = overflow_memory_ptr;
