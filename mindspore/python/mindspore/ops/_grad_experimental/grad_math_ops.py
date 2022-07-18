@@ -883,3 +883,15 @@ def get_bprop_cholesky_solve(self):
         return dx1, dx2
 
     return bprop
+
+
+@bprop_getters.register(P.InplaceIndexAdd)
+def get_bprop_inplace_index_add(self):
+    """Generate bprop for InplaceIndexAdd"""
+    gather = P.Gather()
+    _axis = self.axis
+
+    def bprop(var, indices, updates, out, dout):
+        return dout, zeros_like(indices), gather(dout, indices, _axis)
+
+    return bprop
