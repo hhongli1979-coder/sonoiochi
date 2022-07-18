@@ -33,6 +33,7 @@ class ReductionCpuKernelMod : public MKLCpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
+    MS_LOG(WARNING) << "Launch Reduction";
     return kernel_func_(this, inputs, outputs);
   }
 

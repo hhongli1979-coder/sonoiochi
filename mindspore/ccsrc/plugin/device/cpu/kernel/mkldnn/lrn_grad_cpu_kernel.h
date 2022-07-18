@@ -32,6 +32,7 @@ class LrnGradCpuKernelMod : public MKLCpuKernelMod {
   ~LrnGradCpuKernelMod() override = default;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
+    MS_LOG(WARNING) << "Launch LrnGrad";
     return kernel_func_(this, inputs, outputs);
   }
 

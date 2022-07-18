@@ -55,6 +55,7 @@ void LogSoftmaxGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 bool LogSoftmaxGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &,
                                         const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch LogSoftmaxGrad";
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kLogSoftmaxGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kLogSoftmaxGradOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_DST, inputs[0]->addr);

@@ -96,6 +96,10 @@ void ConvCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
 bool ConvCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                               const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch Conv";
+  if (common::GetEnv("SKIP_Conv") == "1") {
+    return true;
+  }
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kConvInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kConvOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_SRC, inputs[0]->addr);

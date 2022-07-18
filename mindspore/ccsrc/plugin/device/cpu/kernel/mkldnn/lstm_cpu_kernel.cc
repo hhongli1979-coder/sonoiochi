@@ -162,6 +162,7 @@ void LstmCpuKernelMod::CheckParam(const CNodePtr &kernel_node) {
 
 bool LstmCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                               const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch Lstm";
   SetDataHandle(user_weights_memory_, inputs[kInputWeightIndex]->addr);
   SetDataHandle(user_weights_h_memory_, reinterpret_cast<float *>(inputs[kInputWeightIndex]->addr) + weight_size_);
   Reorder(&user_weights_memory_, &weights_memory_);

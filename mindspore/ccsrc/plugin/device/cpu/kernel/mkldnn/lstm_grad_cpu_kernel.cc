@@ -215,6 +215,7 @@ void LSTMGradCpuKernelMod::ResetMemory(const dnnl::memory &mem, const string nam
 bool LSTMGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                   const std::vector<kernel::AddressPtr> &,
                                   const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch LSTMGrad";
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kLstmGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kLstmGradOutputsNum, kernel_name_);
   SetDataHandle(user_weights_memory_, inputs[kInputWeightIndex]->addr);

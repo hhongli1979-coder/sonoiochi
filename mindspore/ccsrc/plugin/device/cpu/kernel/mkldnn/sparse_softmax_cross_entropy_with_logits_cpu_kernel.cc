@@ -114,6 +114,7 @@ void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::GradPostExecute(const int 
 bool SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                                              const std::vector<kernel::AddressPtr> &workspace,
                                                              const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch SparseSoftmaxCrossEntropyWithLogits";
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseSoftmaxCrossEntropyWithLogitsInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseSoftmaxCrossEntropyWithLogitsOutputsNum, kernel_name_);
   CHECK_KERNEL_WORKSPACE_SIZE(workspace.size(), kSparseSoftmaxCrossEntropyWithLogitsWorkspaceSize, kernel_name_);

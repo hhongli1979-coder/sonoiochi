@@ -46,6 +46,10 @@ class EltWiseCpuKernelMod : public MKLCpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
+    MS_LOG(WARNING) << "Launch EltWise";
+    if (common::GetEnv("SKIP_EltWise") == "1") {
+      return true;
+    }
     if (is_null_input_) {
       return true;
     }

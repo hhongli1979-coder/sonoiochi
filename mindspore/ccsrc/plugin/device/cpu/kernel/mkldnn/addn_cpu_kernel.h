@@ -20,6 +20,7 @@
 #include <memory>
 #include <utility>
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -32,6 +33,10 @@ class AddNCpuKernelMod : public DeprecatedMKLCpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
+    MS_LOG(WARNING) << "Launch AddN";
+    if (common::GetEnv("SKIP_AddN") == "1") {
+      return true;
+    }
     return kernel_func_(this, inputs, workspace, outputs);
   }
 

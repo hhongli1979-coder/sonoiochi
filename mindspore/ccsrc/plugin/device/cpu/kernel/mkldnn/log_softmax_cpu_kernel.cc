@@ -61,6 +61,7 @@ int LogSoftmaxCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
 bool LogSoftmaxCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                     const std::vector<kernel::AddressPtr> &,
                                     const std::vector<kernel::AddressPtr> &outputs) {
+  MS_LOG(WARNING) << "Launch LogSoftmax";
   SetArgumentHandle(DNNL_ARG_SRC, inputs[0]->addr);
   SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
   ExecutePrimitive();
