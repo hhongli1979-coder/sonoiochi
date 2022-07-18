@@ -288,7 +288,6 @@ bool LinearSumAssignmentCpuKernelMod::solve(int64_t nr, int64_t nc, int64_t raw_
     }
   }
 
-
   postProcess(a, b, col4row, transpose, nr, nc, element_num);
 
   return true;
