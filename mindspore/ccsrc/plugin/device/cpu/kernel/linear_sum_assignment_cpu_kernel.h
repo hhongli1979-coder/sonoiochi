@@ -64,6 +64,9 @@ class LinearSumAssignmentCpuKernelMod : public NativeCpuKernelMod,
 
   template <typename T>
   bool solve(int64_t nr, int64_t nc, int64_t raw_rc, T *cost, bool maximize, int64_t *a, int64_t *b);
+  
+  template <typename T>
+  bool postProcess(int64_t *a, int64_t *b, const std::vector<int64_t> &col4row,bool transpose, int nr, int nc); 
 };
 }  // namespace kernel
 }  // namespace mindspore
