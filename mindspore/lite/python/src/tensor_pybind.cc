@@ -92,6 +92,7 @@ void TensorPyBind(const py::module &m) {
            PyArrayObject *darray = PyArray_GETCONTIGUOUS(reinterpret_cast<PyArrayObject *>(input.ptr()));
            void *data = PyArray_DATA(darray);
            tensor.SetData(data);
+           Py_DECREF(darray);
          })
     .def("get_data_to_numpy", [](MSTensor &tensor) -> py::array {
       auto info = GetPyBufferInfo(tensor);
