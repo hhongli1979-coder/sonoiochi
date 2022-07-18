@@ -305,11 +305,11 @@ bool GetMultipleOutputsOfAnfNode(const FuncGraphPtr &func_graph, const AnfNodePt
   auto cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_MSG(cnode != nullptr, false, "create CNode return nullptr");
   for (size_t i = 0; i < output_num; i++) {
-    auto index = NewValueNode(SizeToInt(i));
+    auto index = NewValueNode(SizeToLong(i));
     MS_CHECK_TRUE_MSG(index != nullptr, false, "create ValueNode return nullptr");
-    auto temp = SizeToInt(i);
-    auto imm = std::make_shared<Int32Imm>(temp);
-    MS_CHECK_TRUE_MSG(imm != nullptr, false, "create Int32Imm return nullptr");
+    auto temp = SizeToLong(i);
+    auto imm = std::make_shared<Int64Imm>(temp);
+    MS_CHECK_TRUE_MSG(imm != nullptr, false, "create Int64Imm return nullptr");
     auto abstract_scalar = std::make_shared<abstract::AbstractScalar>(imm);
     MS_CHECK_TRUE_MSG(abstract_scalar != nullptr, false, "create AbstractScalar return nullptr");
     index->set_abstract(abstract_scalar);

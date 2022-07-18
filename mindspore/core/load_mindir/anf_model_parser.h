@@ -135,7 +135,7 @@ class MSANFModelParser {
   std::string ir_version_;
   bool is_lite_ = false;
   bool inc_load_ = false;
-  bool abstract_valid_ = false;
+  bool abstract_valid_ = true;
   mindspore::HashMap<std::string, AnfNodePtr> anfnode_build_map_;
   std::string mindir_path_;
   const unsigned char *mindir_dec_key_{nullptr};

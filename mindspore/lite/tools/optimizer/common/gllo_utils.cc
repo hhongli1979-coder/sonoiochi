@@ -998,7 +998,7 @@ CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &inp
   }
   auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
   MS_CHECK_TRUE_RET(tuple_get_item_prim != nullptr, nullptr);
-  auto second_input = NewValueNode(MakeValue<int>(index));
+  auto second_input = NewValueNode(MakeValue<int64_t>(index));
   MS_CHECK_TRUE_RET(second_input != nullptr, nullptr);
   auto tuple_get_item_prim_c = tuple_get_item_prim->GetPrim();
   MS_CHECK_TRUE_RET(tuple_get_item_prim_c != nullptr, nullptr);

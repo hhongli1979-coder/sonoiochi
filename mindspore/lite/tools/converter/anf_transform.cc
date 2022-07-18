@@ -422,6 +422,17 @@ int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const std::shared_pt
   return RET_OK;
 }
 
+int AnfTransform::DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  if (param->export_mindir == kMindIR) {
+    MS_LOG(INFO) << "export MindIR, run pass ToNCHWFormat";
+    if (!RunOptimizerPass(old_graph, {"ToNCHWFormat", "DecreaseTransposeAlgo"})) {
+      MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
 bool RunEliminateRedundantPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto eliminate_cast_pass = std::make_shared<opt::EliminateRedundantCastPass>(param->fmk_type, param->train_model);
   MS_CHECK_TRUE_RET(eliminate_cast_pass != nullptr, false);
@@ -536,7 +547,10 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     MS_LOG(ERROR) << "Do Quantize failed.";
     return nullptr;
   }
-
+  status = DoFormatForMindIR(old_graph, param);
+  if (status != RET_OK) {
+    return nullptr;
+  }
   return old_graph;
 }
 
