@@ -538,3 +538,106 @@ class SparseConcat(Primitive):
         self.init_prim_io_names(inputs=['axis', 'sp_input_indices', 'sp_input_values', 'sp_input_shapes'],
                                 outputs=['output_indices', 'output_values', 'output_shape'])
         validator.check_value_type("expand_nonconcat_dim", expand_nonconcat_dim, [bool], self.name)
+
+
+class SparseSegmentSum(Primitive):
+    """
+    Computes the sum along sparse segments of a tensor.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor.
+        - **indices** (Tensor) - 1-D Tensor of type int32. Has same rank as segment_ids.
+          The shape should be :math:`(N)`.
+        - **segment_ids** (Tensor) - segment_ids: 1-D Tensor of type int32. Values should be
+          sorted and can be repeated. The shape should be :math:`(N)`.
+
+    Outputs:
+        A Tensor. Has the same type as `x` .
+        Has same shape as `x`, except for dimension 0 which is the number of segments.
+
+    Raises:
+        TypeError: If `x` or `indices` or `segment_ids` is not a tensor.
+        TypeError: If dtype of `indices` is not int32.
+        TypeError: If dtype of `segment_ids` is not int32.
+        ValueError: If rank of `x` less than 1.
+        ValueError: If rank of `indices` or `segment_ids` is not 1.
+        ValueError: If the first dimension of `indices` is not equal to the first dimension of `segment_ids`.
+        ValueError: If `segment_ids` misses ids.
+        ValueError: If `segment_ids` is not sorted.
+        ValueError: If `indices` is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=ms.float32)
+        >>> indices = Tensor([0, 1, 2], dtype=ms.int32)
+        >>> segment_ids = Tensor([0, 1, 1]), dtype=ms.int32)
+        >>> sparse_segment_sum = ops.SparseSegmentSum()
+        >>> out = sparse_segment_sum(x, indices, segment_ids)
+        >>> print(out)
+        [[ 0. 1. 2.]
+         [ 4. 8. 10.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSum"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids'], outputs=['y'])
+        self.add_prim_attr("max_length", 1000000)
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
+class SparseSegmentSumWithNumSegments(Primitive):
+    """
+    Computes the sum along sparse segments of a tensor, but it is allowed to miss id in segment_ids.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor.
+        - **indices** (Tensor) - 1-D Tensor. Must be one of the following types: int32, int64.
+          Has same rank as segment_ids. The shape should be :math:`(N)`.
+        - **segment_ids** (Tensor) - segment_ids: 1-D Tensor. Must be one of the following types: int32, int64.
+          Values should be sorted and can be repeated. The shape should be :math:`(N)`.
+        - **num_segments** (Tensor) - Num_segments should equal the number of distinct segment_ids.
+
+    Outputs:
+        A Tensor. Has the same type as `x` .
+        Has same shape as `x`, except for dimension 0 which is the value of `num_segments`.
+
+    Raises:
+        TypeError: If `x` or `indices` or `segment_ids` or `num_segments` is not a tensor.
+        TypeError: If dtype of `indices` is not int32 or int64.
+        TypeError: If dtype of `segment_ids` and `indices` mismatch.
+        TypeError: If dtype of `num_segments` and `indices` mismatch.
+        ValueError: If rank of `x` less than 1.
+        ValueError: If rank of `indices` or `segment_ids` is not 1.
+        ValueError: If rank of `num_segments` is bigger than 1.
+        ValueError: If numelements of `num_segments` is not 1.
+        ValueError: If the first dimension of `indices` is not equal to the first dimension of `segment_ids`.
+        ValueError: If `segment_ids` is not sorted.
+        ValueError: If the last number of `segment_ids` is bigger than or equal to `num_segments`.
+        ValueError: If `indices` is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 0, 0], [0, 1, 1, 0], [1, 0, 1, 0]], dtype=ms.float16)
+        >>> indices = Tensor([0, 2, 1], dtype=ms.int32)
+        >>> segment_ids = Tensor([0, 0, 2], dtype=ms.int32)
+        >>> num_segments = Tensor([4], dtype=ms.int32)
+        >>> sparse_segment_sum_with_num_segments = ops.SparseSegmentSumWithNumSegments()
+        >>> output = sparse_segment_sum_with_num_segments(x, indices, segment_ids, num_segments)
+        >>> print(output)
+        [[1. 1. 1. 0.]
+         [0. 0. 0. 0.]
+         [0. 1. 1. 0.]
+         [0. 0. 0. 0.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSumWithNumSegments"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids', 'num_segments'], outputs=['y'])
+        self.add_prim_attr("max_length", 1000000)
+        self.add_prim_attr("cust_aicpu", self.name)

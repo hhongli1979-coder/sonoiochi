@@ -883,3 +883,44 @@ def get_bprop_cholesky_solve(self):
         return dx1, dx2
 
     return bprop
+
+
+@bprop_getters.register(P.SparseSegmentSum)
+def get_bprop_sparse_segment_sum(self):
+    """Grad definition for `SparseSegmentSum` operation."""
+    gather = P.Gather()
+    unsorted_segment_sum = P.UnsortedSegmentSum()
+    shape = P.Shape()
+
+    def bprop(x, indices, segment_ids, out, dout):
+        output_dim0 = shape(x)[0]
+        segment_ids = F.cast(segment_ids, mstype.int32)
+        input0 = gather(dout, segment_ids, 0)
+        input0 = F.cast(input0, mstype.float32)
+        indices = F.cast(indices, mstype.int32)
+        dx = unsorted_segment_sum(input0, indices, output_dim0)
+        dx = F.cast(dx, F.dtype(dout))
+        return dx, zeros_like(indices), zeros_like(segment_ids)
+
+    return bprop
+
+
+@bprop_getters.register(P.SparseSegmentSumWithNumSegments)
+def get_bprop_sparse_segment_sum_with_num_segments(self):
+    """Grad definition for `SparseSegmentSumWithNumSegments` operation."""
+    gather = P.Gather()
+    unsorted_segment_sum = P.UnsortedSegmentSum()
+    shape = P.Shape()
+
+    def bprop(x, indices, segment_ids, num_segments, out, dout):
+        output_dim0 = shape(x)[0]
+        segment_ids = F.cast(segment_ids, mstype.int32)
+        input0 = gather(dout, segment_ids, 0)
+        input0 = F.cast(input0, mstype.float32)
+        indices = F.cast(indices, mstype.int32)
+        dx = unsorted_segment_sum(input0, indices, output_dim0)
+        dx = F.cast(dx, F.dtype(dout))
+        all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
+        return all_d
+
+    return bprop

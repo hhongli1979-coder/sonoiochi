@@ -256,6 +256,9 @@ constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
 constexpr auto kSparseMatrixAdd = "SparseMatrixAdd";
 constexpr auto kSparseAdd = "SparseAdd";
 constexpr auto kSparseConcat = "SparseConcat";
+constexpr auto kSparseSegmentSum = "SparseSegmentSum";
+constexpr auto kSparseSegmentSumGrad = "SparseSegmentSumGrad";
+constexpr auto kSparseSegmentSumWithNumSegments = "SparseSegmentSumWithNumSegments";
 
 // Meta Function Graph
 constexpr auto kJ = "J";
@@ -834,6 +837,10 @@ GVAR_DEF(PrimitivePtr, kPrimSparseAdd, std::make_shared<Primitive>(kSparseAdd));
 GVAR_DEF(PrimitivePtr, kPrimDenseToCSRSparseMatrix, std::make_shared<Primitive>("DenseToCSRSparseMatrix"));
 GVAR_DEF(PrimitivePtr, kPrimCSRSparseMatrixToSparseTensor, std::make_shared<Primitive>(kCSRSparseMatrixToSparseTensor));
 GVAR_DEF(PrimitivePtr, kPrimSparseConcat, std::make_shared<Primitive>(kSparseConcat));
+GVAR_DEF(PrimitivePtr, kPrimSparseSegmentSum, std::make_shared<Primitive>("SparseSegmentSum"));
+GVAR_DEF(PrimitivePtr, kPrimSparseSegmentSumGrad, std::make_shared<Primitive>("SparseSegmentSumGrad"));
+GVAR_DEF(PrimitivePtr, kPrimSparseSegmentSumWithNumSegments,
+         std::make_shared<Primitive>("SparseSegmentSumWithNumSegments"));
 
 // TensorList
 GVAR_DEF(PrimitivePtr, kPrimTensorListFromTensor, std::make_shared<Primitive>("TensorListFromTensor"));

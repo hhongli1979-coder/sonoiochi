@@ -96,6 +96,9 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
   static const auto &kResizeLinear1D = prim::kPrimResizeLinear1D->name();
   static const auto &kSparseSegmentMean = prim::kPrimSparseSegmentMean->name();
+  static const auto &kSparseSegmentSum = prim::kPrimSparseSegmentSum->name();
+  static const auto &kSparseSegmentSumGrad = prim::kPrimSparseSegmentSumGrad->name();
+  static const auto &kSparseSegmentSumWithNumSegments = prim::kPrimSparseSegmentSumWithNumSegments->name();
   static const auto &kSegmentMax = prim::kPrimSegmentMax->name();
   static const auto &kSegmentMin = prim::kPrimSegmentMin->name();
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
@@ -154,6 +157,9 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kRaggedRange, ShapeSet{0, 1, 2}},
                                          {kTransposeNOD, ShapeSet{1}},
                                          {kSparseSegmentMean, ShapeSet{2}},
+                                         {kSparseSegmentSum, ShapeSet{0, 2}},
+                                         {kSparseSegmentSumGrad, ShapeSet{0, 3}},
+                                         {kSparseSegmentSumWithNumSegments, ShapeSet{0, 3}},
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kExpand, ShapeSet{1}},
