@@ -1070,6 +1070,14 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::KernelExec *> &kernels,
         auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
         ret = sub_graph->ReSize();
       }
+      // transfer output tensor shape to the next subgraph.
+      for (auto output : sub_graph_kernel->out_tensors()) {
+        auto iter =
+          std::find_if(isolate_input_map.begin(), isolate_input_map.end(),
+                       [&output](const std::pair<Tensor *, Tensor *> &pair) { return output == pair.second; });
+        auto next_subgraph_input = iter->first;
+        next_subgraph_input->set_shape(output->shape());
+      }
     }
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape is interrupted";
