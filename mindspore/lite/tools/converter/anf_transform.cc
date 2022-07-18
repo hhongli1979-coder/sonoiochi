@@ -94,6 +94,9 @@
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
 #include "tools/optimizer/fusion/mul_reduce_fusion.h"
 #include "tools/converter/import/cast_op_adjust.h"
+#include "tools/converter/quantizer/quant_helper/quant_type_determiner.h"
+#include "tools/converter/quantizer/quant_helper/propagete_quant_param_pass.h"
+#include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -370,6 +373,27 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const std::sha
   return RET_OK;
 }
 
+STATUS AnfTransform::QATTransform(const FuncGraphPtr &old_graph) {
+  auto propogate_pass = quant::PropagateQuantParamPass(old_graph);
+  auto ret = propogate_pass.Propagate();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Propagate quant param failed.";
+    return ret;
+  }
+  auto determiner = quant::QuantTypeDeterminer(old_graph);
+  ret = determiner.Determine();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run quant type determine failed.";
+    return ret;
+  }
+  auto quant_node_pass = quant::QuantNodePass(old_graph);
+  ret = quant_node_pass.quant();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run quant node pass failed.";
+    return ret;
+  }
+}
+
 int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   quant::QuantizationOptimizer optimizer(param);
   auto ret = optimizer.Run(old_graph);
@@ -480,6 +504,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
 
   if (!param->plugins_path.empty() && param->commonQuantParam.quant_type != schema::QuantType_QUANT_NONE) {
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
+    return nullptr;
+  }
+
+  status = QATTransform(old_graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "QAT model transform failed.";
     return nullptr;
   }
 
