@@ -93,7 +93,11 @@ class LambGPUOrigin(nn.Cell):
 
         if decay_flag:
             update = update + self.op_mul(weight_decay, param_fp32)
-
+        g_norm_tf = self.op_norm(update)
+        trust_ratio = self.op_select(
+            self.op_greater(w_norm, zeros),
+            self.op_select(self.op_greater(g_norm_tf, zeros), w_norm / g_norm_tf, ones),
+            ones)
         update_with_lr = self.op_mul(self.op_mul(trust_ratio, lr), update)
 
         next_param = param_fp32 - self.op_reshape(update_with_lr, self.op_shape(param_fp32))
