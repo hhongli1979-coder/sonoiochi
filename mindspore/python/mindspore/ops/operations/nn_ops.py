@@ -174,38 +174,38 @@ class AdaptiveAvgPool2D(PrimitiveWithInfer):
 
     Examples:
         >>> # case 1: output_size=(None, 2)
-        >>> input_x = Tensor(np.array([[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
-        ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
-        ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]), mindspore.float32)
+        >>> input_x = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+        ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+        ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]]), mindspore.float32)
         >>> adaptive_avg_pool_2d = ops.AdaptiveAvgPool2D((None, 2))
         >>> output = adaptive_avg_pool_2d(input_x)
         >>> print(output)
-        [[[1.5 2.5]
-          [4.5 5.5]
-          [7.5 8.5]]
-         [[1.5 2.5]
-          [4.5 5.5]
-          [7.5 8.5]]
-         [[1.5 2.5]
-          [4.5 5.5]
-          [7.5 8.5]]]
+        [[[[1.5 2.5]
+           [4.5 5.5]
+           [7.5 8.5]]
+          [[1.5 2.5]
+           [4.5 5.5]
+           [7.5 8.5]]
+          [[1.5 2.5]
+           [4.5 5.5]
+           [7.5 8.5]]]]
         >>> # case 2: output_size=2
         >>> adaptive_avg_pool_2d = ops.AdaptiveAvgPool2D(2)
         >>> output = adaptive_avg_pool_2d(input_x)
         >>> print(output)
-        [[[3. 4.]
-          [6. 7.]]
-         [[3. 4.]
-          [6. 7.]]
-         [[3. 4.]
-          [6. 7.]]]
+        [[[[3. 4.]
+           [6. 7.]]
+          [[3. 4.]
+           [6. 7.]]
+          [[3. 4.]
+           [6. 7.]]]]
         >>> # case 3: output_size=(1, 2)
         >>> adaptive_avg_pool_2d = ops.AdaptiveAvgPool2D((1, 2))
         >>> output = adaptive_avg_pool_2d(input_x)
         >>> print(output)
-        [[[4.5 5.5]]
-         [[4.5 5.5]]
-         [[4.5 5.5]]]
+        [[[[4.5 5.5]]
+          [[4.5 5.5]]
+          [[4.5 5.5]]]]
     """
 
     @prim_attr_register
@@ -2523,9 +2523,9 @@ class MaxPool3DWithArgmax(Primitive):
         >>> max_pool3d_with_arg_op = ops.MaxPool3DWithArgmax(ksize=2, strides=1, pads=1)
         >>> output_tensor, argmax = max_pool3d_with_arg_op(x)
         >>> print(output_tensor.shape)
-        [2, 1, 3, 3, 3]
+        (2, 1, 3, 3, 3)
         >>> print(argmax.shape)
-        [2, 1, 3, 3, 3]
+        (2, 1, 3, 3, 3)
     """
 
     @prim_attr_register
@@ -4926,7 +4926,7 @@ class AdamWeightDecay(PrimitiveWithInfer):
         - **v** (Tensor) - The same shape and data type as `v`.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -6503,7 +6503,7 @@ class ApplyAddSign(Primitive):
         RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> class Net(nn.Cell):

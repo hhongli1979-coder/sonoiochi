@@ -90,6 +90,36 @@ mindspore.Tensor
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
 
+    .. py:method:: arg_min_with_value(axis=0, keep_dims=False)
+
+        根据指定的索引计算最小值，并返回索引和值。
+
+        在给定轴上计算输入Tensor的最小值，并且返回最小值和索引。
+
+        .. note::
+            在auto_parallel和semi_auto_parallel模式下，不能使用第一个输出索引。
+
+        .. warning::
+            - 如果有多个最小值，则取第一个最小值的索引。
+            - `axis` 的取值范围为[-dims, dims - 1]。`dims` 为输入Tensor的维度长度。
+
+        **参数：**
+
+        - **axis** (int) - 指定计算维度。默认值：0。
+        - **keep_dims** (bool) - 表示是否减少维度。如果为True，则输出维度和输入维度相同。如果为False，则减少输出维度。默认值：False。
+
+        **返回：**
+
+        tuple (Tensor)，表示2个Tensor组成的tuple，包含对应的索引和输入Tensor的最小值。
+
+        - **index** (Tensor) - 输入Tensor最小值的索引。如果 `keep_dims` 为True，则输出Tensor的shape为 :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)` 。否则，shape为 :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` 。
+        - **output_x** (Tensor) - 输入Tensor的最小值，其shape与索引相同。
+
+        **异常：**
+
+        - **TypeError** - `keep_dims` 不是bool。
+        - **TypeError** - `axis` 不是int。
+
     .. py:method:: argmax(axis=None)
 
         返回指定轴上最大值的索引。
@@ -159,6 +189,28 @@ mindspore.Tensor
 
         - **TypeError** - 指定了无法解析的类型。
 
+    .. py:method:: atan2(y)
+
+        逐元素计算x/y的反正切值。
+
+        `x` 指的当前 Tensor。
+
+        返回 :math:`\theta\ \in\ [-\pi, \pi]` ，使得 :math:`x = r*\sin(\theta), y = r*\cos(\theta)` ， 其中 :math:`r = \sqrt{x^2 + y^2}` 。
+        输入 `x` 和 `y` 会通过隐式数据类型转换使数据类型保持一致。如果数据类型不同，低精度的数据类型会被转换到高精度的数据类型。
+
+        **参数：**
+
+        - **y** (Tensor) - 输入Tensor，shape应能在广播后与 `x` 相同，或 `x` 的shape在广播后与 `y` 相同。
+
+        **返回：**
+
+        Tensor，与广播后的输入shape相同，和 `x` 数据类型相同。
+
+        **异常：**
+
+        - **TypeError** - `x` 或 `y` 不是Tensor。
+        - **RuntimeError** - `x` 与 `y` 之间的数据类型转换不被支持
+
     .. py:method:: bernoulli(p=0.5, seed=-1)
 
         以p的概率随机将输出的元素设置为0或1，服从伯努利分布。
@@ -170,7 +222,7 @@ mindspore.Tensor
         **参数：**
 
         - **p** (Union[Tensor, float], 可选) - shape需要可以被广播到当前Tensor。其数据类型为float32或float64。`p` 中每个值代表输出Tensor中对应广播位置为1的概率，数值范围在0到1之间。默认值：0.5。
-        - **seed** (int, 可选) - 随机种子，用于生成随机数，数值范围是正数，默认取当前时间。默认值：-1。
+        - **seed** (int, 可选) - 随机种子，用于生成随机数，数值范围是-1或正整数。默认值：-1，代表取当前时间戳。
 
         **返回：**
 
@@ -179,9 +231,9 @@ mindspore.Tensor
         **异常：**
 
         - **TypeError** - 当前Tensor的数据类型不在int8, uint8, int16, int32，int64，bool, float32和float64中。
-        - **TypeError** - `p` 的数据类型既不是float16也不是float32。
+        - **TypeError** - `p` 的数据类型既不是float32也不是float64。
         - **TypeError** - `seed` 不是int。
-        - **ValueError** - `seed` 是负数。
+        - **ValueError** - `seed` 是负数且不为-1。
         - **ValueError** - `p` 数值范围不在0到1之间。
 
     .. py:method:: bitwise_and(x)
@@ -192,7 +244,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -206,7 +258,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -220,7 +272,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -686,7 +738,7 @@ mindspore.Tensor
 
         Tensor是否已经初始化。
 
-    .. py:method:: index_fill(dim, index, value):
+    .. py:method:: index_fill(dim, index, value)
 
         按 `index` 中给定的顺序选择索引，将输入 `value` 值填充到当前Tensor的所有 `dim` 维元素。
 
@@ -790,9 +842,6 @@ mindspore.Tensor
 
         返回一个布尔型Tensor，表示当前Tensor与 `x2` 的对应元素的差异是否在容忍度内相等。
 
-        .. note::
-            目前，Ascend后端不支持包含 inf 或 NaN 的输入数组。因此，当输入包含NaN或inf时，结果是不确定的。在Ascend后端上， `equal_nan` 必须为真。
-
         **参数：**
 
         - **x2** (Tensor) - 对比的第二个输入，支持的类型有float32，float16，int32。
@@ -813,7 +862,6 @@ mindspore.Tensor
         - **TypeError** - 当前Tensor和 `x2` 的数据类型不同。
         - **ValueError** - 当前Tensor和 `x2` 无法广播。
         - **ValueError** - `atol` 和 `rtol` 中的任何一个小于零。
-        - **ValueError** - Ascend平台上的 `equal_nan` 为False。
 
     .. py:method:: item(index=None)
 
@@ -885,6 +933,21 @@ mindspore.Tensor
         - **TypeError** - 如果 `weight` 为Tensor且 `end` 、 `weight` 和当前Tensor数据类型不一致。
         - **ValueError** - 如果 `end` 的维度信息无法相互广播到当前Tensor。
         - **ValueError** - 如果 `weight` 为Tensor且 `weight` 的维度信息无法广播到当前Tensor。
+
+    .. py:method:: log1p()
+        对当前Tensor逐元素加一后计算自然对数。
+
+        .. math::
+            out_i = {log_e}(x_i + 1)
+
+        **返回：**
+
+        Tensor，与 `x` 的shape相同。
+
+        **异常：**
+
+        - **TypeError** - `x` 不是Tensor。
+        - **TypeError** - `x` 的数据类型非float16或float32。
 
     .. py:method:: log_matrix_determinant()
 
@@ -1600,6 +1663,7 @@ mindspore.Tensor
     .. py:method:: tan()
 
         返回每个元素的正切值。
+
         .. math::
 
             out_i = tan(x_i)

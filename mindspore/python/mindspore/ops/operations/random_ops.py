@@ -356,6 +356,72 @@ class Gamma(PrimitiveWithInfer):
         return out
 
 
+class ParameterizedTruncatedNormal(Primitive):
+    """
+    Returns a tensor of the specified shape filled with truncated normal values.
+
+    When 'shape' is (batch_size, *), the shape of 'mean', 'stdevs', 'min', 'max' should be () or (batch_size, ).
+
+    Note:
+        The number in tensor minval must be strictly less than maxval at any position after broadcasting.
+
+    Args:
+        seed (int): An optional int. Defaults to 0. If either `seed` or `seed2` are set to be non-zero,
+            the seed is set by the given seed. Otherwise, it is seeded by a random seed.
+        seed2 (int): An optional int. Defaults to 0. A second seed to avoid seed collision.
+
+    Inputs:
+        - **shape** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
+          int32 and int64.
+        - **mean** (Tensor) - A Tensor. The parameter defines the mean of truncated normal distribution.
+          Its type must be one of the following types:float16, float32, float64.
+        - **stdevs** (Tensor) - A Tensor. The parameter defines the standard deviation for truncation of
+          the normal distribution. It must be greater than 0 and have the same type as means.
+        - **min** (Tensor) - The distribution parameter, a. The parameter defines the minimum of
+          truncated normal distribution. It must have the same type as means.
+        - **max** (Tensor) - The distribution parameter, b. The parameter defines the maximum of
+          truncated normal distribution. It must have the same type as means.
+
+    Outputs:
+        Tensor. Its shape is spcified by the input `shape` and it must have the same type as means.
+
+    Raises:
+        TypeError: If `shape`, `mean`, `stdevs`, `min`, `max` and input tensor type are not allowed.
+        TypeError: If `mean`, `stdevs`, `min`, `max` don't have the same type.
+        TypeError: If `mean` or `stdevs` or `minval` or `maxval` is not a Tensor.
+        ValueError: When 'shape' is (batch_size, *), if the shape of 'mean', 'stdevs', 'min', 'max'
+                    is not () or (batch_size, ).
+        ValueError: If `shape` elements are not positive.
+        ValueError: If `stdevs` elements are not positive.
+        ValueError: If `shape` has less than 2 elements.
+        ValueError: If `shape` is not a 1-D tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> shape = Tensor(np.array([2, 3]), mstype.int32)
+        >>> mean = Tensor(np.array([0], mstype.float32))
+        >>> stdevs = Tensor(np.array([1], mstype.float32))
+        >>> min = Tensor(np.array([-100], mstype.float32))
+        >>> max = Tensor(np.array([100],  mstype.float32))
+        >>> seed = 1
+        >>> seed2 = 2
+        >>> parameterized_truncated_normal = ops.ParameterizedTruncatedNormal(seed=seed, seed2=seed2)
+        >>> output = parameterized_truncated_normal(shape, mean, stdevs, min, max)
+        >>> print(output)
+        [[-0.54974616 -1.4028727   1.5827523 ]
+         [ 0.25759354 -1.9593946  -1.5078077 ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0):
+        """Initialize ParameterizedTruncatedNormal"""
+        self.init_prim_io_names(inputs=['shape', 'mean', 'stdevs', 'min', 'max'], outputs=['y'])
+        Validator.check_value_type('seed', seed, [int], self.name)
+        Validator.check_value_type('seed2', seed2, [int], self.name)
+
+
 class Poisson(PrimitiveWithInfer):
     r"""
     Produces random non-negative integer values i, distributed according to discrete probability function:
@@ -689,7 +755,7 @@ class RandomCategorical(PrimitiveWithInfer):
         self.add_prim_attr("side_effect_hidden", True)
 
 
-class Multinomial(PrimitiveWithInfer):
+class Multinomial(Primitive):
     r"""
     Returns a tensor sampled from the multinomial probability distribution located in the corresponding
     row of tensor input.
@@ -701,58 +767,43 @@ class Multinomial(PrimitiveWithInfer):
     Args:
         seed (int): Random seed, must be non-negative. Default: 0.
         seed2 (int): Random seed2, must be non-negative. Default: 0.
+        dtype(dtype): The type of output, must be int32 or int64. Default: int32.
 
     Inputs:
-        - **x** (Tensor[float32]) - the input tensor containing the cumsum of probabilities, must be 1 or 2
-          dimensions.
-        - **num_samples** (int32) - number of samples to draw.
+        - **x** (Tensor) - the input tensor containing the cumsum of probabilities, must be 1 or 2
+          dimensions. Must be one of the following types: float16, float32, float64. CPU and GPU
+          supports x 1 or 2 dimensions and Ascend only supports 2 dimensions.
+        - **num_samples** (int) - number of samples to draw, must be a nonnegative number.
 
     Outputs:
         Tensor with the same rows as `x`, each row has num_samples sampled indices.
 
     Raises:
         TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `input` is not a Tensor whose dtype is float32.
-        TypeError: If dtype of `num_samples` is not int32.
+        TypeError: If `x` is not a Tensor whose dtype is float16, float32, float64.
+        TypeError: If dtype of `num_samples` is not int.
+        TypeError: If dtype is not int32 or int64.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor([0., 9., 4., 0.], mstype.float32)
+        >>> x = Tensor([[0., 9., 4., 0.]], mstype.float32)
         >>> multinomial = ops.Multinomial(seed=10)
         >>> output = multinomial(x, 2)
-        >>> print(output)
-        [2 1]
+        >>> print(output) # run in CPU
+        [[1 1]]
     """
 
     @prim_attr_register
-    def __init__(self, seed=0, seed2=0):
+    def __init__(self, seed=0, seed2=0, dtype=mstype.int32):
         """Initialize Multinomial."""
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
-        self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
-
-    def __infer__(self, inputs, num_samples):
-        input_shape = inputs["shape"]
-        if len(input_shape) != 1 and len(input_shape) != 2:
-            raise ValueError(f"For '{self.name}', the dimension of 'inputs' must be 1 or 2, "
-                             f"but got {len(input_shape)}.")
-        Validator.check_tensor_dtype_valid('inputs', inputs['dtype'], [mstype.float32], self.name)
-        num_samples_value = num_samples["value"]
-        if num_samples_value is None:
-            raise ValueError(f"For '{self.name}', the 'num_samples' cannot be None.")
-        Validator.check_value_type("num_samples", num_samples_value, (int,), self.name)
-        Validator.check_positive_int(num_samples_value, "num_samples")
-        y_shape = (num_samples_value,)
-        if len(input_shape) == 2:
-            y_shape = (input_shape[0], num_samples_value)
-        out = {
-            "shape": y_shape,
-            "dtype": mstype.int32,
-            "value": None}
-        return out
+        self.init_prim_io_names(inputs=['x', 'num_samples'], outputs=['output'])
+        Validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.int64, mstype.int32)
+        Validator.check_type_name("dtype", dtype, valid_values, self.name)
 
 
 class UniformCandidateSampler(PrimitiveWithInfer):
@@ -795,8 +846,12 @@ class UniformCandidateSampler(PrimitiveWithInfer):
     Examples:
         >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4)
         >>> output1, output2, output3 = sampler(Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32)))
-        >>> print(output1, output2, output3)
-        [1, 1, 3], [[0.75], [0.75], [0.75], [0.75], [0.75]], [0.75, 0.75, 0.75]
+        >>> print(output1)
+        >>> print(output2)
+        >>> print(output3)
+        [1, 1, 3]
+        [[0.75], [0.75], [0.75], [0.75], [0.75]]
+        [0.75, 0.75, 0.75]
     """
 
     @prim_attr_register

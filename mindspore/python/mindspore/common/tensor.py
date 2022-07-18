@@ -682,6 +682,43 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
 
+    def atan2(self, y):
+        r"""
+        Returns arctangent of x/y element-wise.
+
+        It returns :math:`\theta\ \in\ [-\pi, \pi]`
+        such that :math:`x = r*\sin(\theta), y = r*\cos(\theta)`, where :math:`r = \sqrt{x^2 + y^2}`.
+
+        Args of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+        If they have different data types, the lower precision data type will be converted to
+        the relatively highest precision data type.
+
+        Args:
+            x (Tensor): The input tensor.
+                :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+            y (Tensor): The input tensor. It has the same shape with `x`.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting,and the data type is same as `x`.
+
+        Raises:
+            TypeError: If `x` or `y` is not a Tensor.
+            RuntimeError: If the data type of `x` and `y` conversion of Parameter is required
+                          when data type conversion of Parameter is not supported.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([0, 1]), mindspore.float32)
+            >>> y = Tensor(np.array([1, 1]), mindspore.float32)
+            >>> output = x.atan2(y)
+            >>> print(output)
+            [0.        0.7853982]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('atan2')(self, y)
+
     def view(self, *shape):
         """
         Reshape the tensor according to the input shape. It's the same as :func:`mindspore.Tensor.reshape`,
@@ -719,7 +756,7 @@ class Tensor(Tensor_):
         Refer to :func:`mindspore.ops.bitwise_and` for more detail.
 
         Args:
-            x (Tensor): The input tensor.
+            x (Tensor): The input tensor with int16, int32 or uint16 data type.
 
         Returns:
             Tensor, has the same type as the `x`.
@@ -746,7 +783,7 @@ class Tensor(Tensor_):
         Refer to :func:`mindspore.ops.bitwise_or` for more detail.
 
         Args:
-            x (Tensor): The input tensor.
+            x (Tensor): The input tensor with int16, int32 or uint16 data type.
 
         Returns:
             Tensor, has the same type as the `x`.
@@ -773,7 +810,7 @@ class Tensor(Tensor_):
         Refer to :func:`mindspore.ops.bitwise_xor` for more detail.
 
         Args:
-            x (Tensor): The input tensor.
+            x (Tensor): The input tensor with int16, int32 or uint16 data type.
 
         Returns:
             Tensor, has the same type as the `x`.
@@ -897,7 +934,10 @@ class Tensor(Tensor_):
         """
         Ger product of `self` and `x`. Calculate the outer product of two arrays. If `self` is a 1D
         Tensor of shape :math:`(m,)` and `x` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a Tensor of
-        shape :math:`(m * n)`.
+        shape :math:`(m, n)`.
+
+        Note:
+            Currently Ascend does not support float64 data input.
 
         Refer to :func:`mindspore.ops.ger` for more detail.
 
@@ -1230,8 +1270,8 @@ class Tensor(Tensor_):
             ``Ascend`` ``CPU``
 
         Examples:
-            >>> from mindspore.ops.function.math_func imsport approximate_equal
-            >>> ...
+            >>> from mindspore.ops.function.math_func import approximate_equal
+            >>> from mindspore.common.dtype as mstype
             >>> tol = 2.
             >>> x = Tensor(np.array([1, 2, 3]), mstype.float32)
             >>> y = Tensor(np.array([2, 4, 6]), mstype.float32)
@@ -1277,6 +1317,37 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('matrix_determinant')(self)
 
+    def log1p(self):
+        r"""
+        Returns the natural logarithm of one plus the input tensor element-wise.
+
+        .. math::
+            out_i = {log_e}(x_i + 1)
+
+        Args:
+            - **x** (Tensor) - The input tensor. With float16 or float32 data type.
+              The value must be greater than -1.
+              :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+
+        Returns:
+            Tensor, has the same shape as the `x`.
+
+        Raises:
+            TypeError: If `x` is not a Tensor.
+            TypeError: If dtype of `x` is neither float16 nor float32.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+            >>> output = x.log1p()
+            >>> print(output)
+            [0.6931472 1.0986123 1.609438 ]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('log1p')(self)
+
     def log_matrix_determinant(self):
         r"""
         Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
@@ -1313,10 +1384,6 @@ class Tensor(Tensor_):
         """
         Returns a boolean Tensor where two Tensors are element-wise equal within a tolerance.
 
-        Note:
-            On Ascend, input arrays containing inf or NaN are not supported. Therefore, when the input is NaN or inf,
-            the result is uncertain. And `equal_nan` must be True on Ascend.
-
         Args:
             x2 (Tensor): Second Tensor to compare, with data type belongs to float32, float16, int32.
             rtol (float, optional): Relative tolerance. Default: 1e-05.
@@ -1334,17 +1401,16 @@ class Tensor(Tensor_):
             TypeError: If the dtype of self Tensor is not same as the `x2`.
             ValueError: If self Tensor and `x2` can not be broadcast.
             ValueError: If either of `atol` and `rtol` is less than zero.
-            ValueError: If `equal_nan` is False on Ascend platform.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``CPU``
 
         Examples:
             >>> input = Tensor(np.array([1.3, 2.1, 3.2, 4.1, 5.1]), mindspore.float16)
             >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.1, 5.1]), mindspore.float16)
-            >>> output = ops.isclose(input, other)
+            >>> output = input.isclose(other)
             >>> print(output)
-                [True False False False True]
+            [ True False False False  True]
         """
         self._init_check()
         return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
@@ -3767,20 +3833,22 @@ class Tensor(Tensor_):
             out_{i} \sim Bernoulli(p_{i})
 
         Args:
-            p (Union[Tensor, float], optional): The shape of p need to be broadcast. The elements of p represent the
-                                                probability of setting 1 for the corresponding broadcast position of
-                                                the current Tensor. Default: 0.5.
-            seed (int, optional): The seed value for random generating. Default: -1.
+            p (Union[Tensor, float], optional): The shape of p need to be broadcast. Data type must be float32 or
+                                                float64. The elements of p represent the probability of setting 1 for
+                                                the corresponding broadcast position of the current Tensor. The value
+                                                of `p` must be in the range `[0, 1]`. Default: 0.5.
+            seed (int, optional): The seed value for random generating. The value of `seed` must be -1 or a positive
+                                  integer. Default: -1, which means using the current timestamp.
 
         Returns:
-            Tensor, with the same shape and type as x.
+            output (Tensor), with the same shape and type as x.
 
         Raises:
-            TypeError: If dtype of Tensor is not one of: int8, uint8, int16, int32，int64，bool, float32, float64.
+            TypeError: If dtype of Tensor is not one of: int8, uint8, int16, int32, int64, bool, float32, float64.
             TypeError: If dtype of `p` is not one of: float32, float64.
-            TypeError: If dtype of `seed` is not an int.
+            TypeError: If dtype of `seed` is not int.
             ValueError: If `p` is not in range [0, 1].
-            ValueError: If `seed` is less than 0.
+            ValueError: If `seed` is less than 0 and not -1.
 
         Supported Platforms:
             ``GPU``

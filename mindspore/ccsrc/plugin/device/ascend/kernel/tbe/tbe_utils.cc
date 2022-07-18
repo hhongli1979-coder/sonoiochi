@@ -37,11 +37,11 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
-#include "securec/include/securec.h"
 #include "include/common/utils/json_operation_utils.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
 #include "kernel/common_utils.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -49,7 +49,6 @@ namespace tbe {
 constexpr auto kCceKernelMeta = "kernel_meta/";
 constexpr auto kJsonSuffix = ".json";
 constexpr auto kInfoSuffix = ".info";
-constexpr auto kSOC_VERSION = "SOC_VERSION";
 constexpr auto kBuildRes = "build_result";
 constexpr auto kTUNE_BANK_PATH = "TUNE_BANK_PATH";
 constexpr auto kTUNE_DUMP_PATH = "TUNE_DUMP_PATH";
@@ -121,9 +120,10 @@ std::string GetOpDebugLevel() {
   auto env_level = common::GetEnv(kCOMPILER_OP_LEVEL);
   if (!env_level.empty()) {
     if (!TbeUtils::IsOneOf(value_ranges, std::stoul(env_level.c_str()))) {
-      MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
-                      << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
-                         "Get more detail info at https://www.mindspore.cn/docs/zh-CN/master/note/env_var_list.html";
+      MS_LOG(WARNING)
+        << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
+        << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
+           "Get more detail info at https://www.mindspore.cn/tutorials/experts/zh-CN/master/env/env_var_list.html";
     } else {
       op_debug_level = env_level;
     }
@@ -148,7 +148,7 @@ nlohmann::json TbeUtils::GenSocInfo() {
   soc_info_json["l1Fusion"] = "false";
   soc_info_json["l2Fusion"] = "false";
   soc_info_json["op_bank_update"] = false;
-  soc_info_json["socVersion"] = GetSocVersion();
+  soc_info_json["socVersion"] = device::ascend::GetSocVersion();
   soc_info_json["offlineTune"] = CheckOfflineTune();
   soc_info_json["op_debug_dir"] = GetOpDebugPath();
   soc_info_json["op_debug_level"] = GetOpDebugLevel();
@@ -472,40 +472,7 @@ bool TbeUtils::CheckOfflineTune() {
   return offline;
 }
 
-std::string TbeUtils::GetSocVersion() {
-  // Get default soc version.
-  static std::string version;
-  if (version.empty()) {
-    const int kSocVersionLen = 50;
-    char soc_version[kSocVersionLen] = {0};
-    auto ret = rtGetSocVersion(soc_version, kSocVersionLen);
-    if (ret != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "GetSocVersion failed.";
-    }
-    // Get soc version from env value.
-    const char *soc_version_env = nullptr;
-    std::string str_soc_version_env = common::GetEnv(kSOC_VERSION);
-    if (!str_soc_version_env.empty()) {
-      soc_version_env = common::SafeCStr(str_soc_version_env);
-    }
-    if (soc_version_env != nullptr) {
-      if (std::strcmp(soc_version, soc_version_env) != 0) {
-        MS_LOG(DEBUG) << "Detected the env SOC_VERSION, so the SocVersion will be changed to " << str_soc_version_env
-                      << ".";
-        ret = rtSetSocVersion(soc_version_env);
-        if (ret != RT_ERROR_NONE) {
-          MS_LOG(EXCEPTION) << "SetSocVersion failed, errorno: " << ret;
-        }
-        version = soc_version_env;
-        return soc_version_env;
-      }
-    }
-    version = soc_version;
-  }
-  return version;
-}
-
-KernelPackPtr KernelMeta::LoadFromFile(const std::string &kernel_name) {
+KernelPackPtr KernelMeta::LoadFromFile(const std::string &kernel_name) const {
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string cce_json = config_path + kCceKernelMeta + kernel_name + kJsonSuffix;
   auto ret = std::make_shared<KernelPack>();

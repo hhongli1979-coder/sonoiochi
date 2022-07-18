@@ -101,6 +101,7 @@ class UnravelIndex(Primitive):
         [[0 2]
          [1 2]]
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize Shape"""
@@ -848,33 +849,7 @@ class Squeeze(Primitive):
     """
     Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
 
-    If :math:`axis=()`, it will remove all the dimensions of size 1.
-    If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
-    For example, if the dimension is not specified :math:`axis=()`, input shape is (A, 1, B, C, 1, D),
-    then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
-    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will not be
-    changed when :math:`axis=0` , but when :math:`axis=1` , the shape of the input Tensor will be changed to (A, B).
-
-    Note:
-        - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
-    and there is no Tensor data copy process.
-        - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
-
-    Args:
-        axis (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will remove
-            all the dimensions of size 1 in the given axis parameter. If specified, it must be int32 or int64.
-            Default: (), an empty tuple.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Outputs:
-        Tensor, the shape of tensor is :math:`(x_1, x_2, ..., x_S)`.
-
-    Raises:
-        TypeError: If `axis` is neither an int nor tuple.
-        TypeError: If `axis` is a tuple whose elements are not all int.
-        ValueError: If the corresponding dimension of the specified axis isn't equal to 1.
+    Refer to :func:`mindspore.ops.squeeze` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2218,10 +2193,10 @@ class ArgMinWithValue(Primitive):
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
 
-        - index (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
+        - **index** (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
           output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
           :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - values (Tensor) - The minimum value of input tensor, with the same shape as index.
+        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
 
     Raises:
         TypeError: If `keep_dims` is not a bool.
@@ -2874,27 +2849,7 @@ class Stack(PrimitiveWithInfer):
     r"""
     Stacks a list of tensors in specified axis.
 
-    Stacks the list of input tensors with the same rank `R`, output is a tensor of rank `(R+1)`.
-
-    Given input tensors of shape :math:`(x_1, x_2, ..., x_R)`. Set the number of input tensors as `N`.
-    If :math:`0 \le axis`, the shape of the output tensor is
-    :math:`(x_1, x_2, ..., x_{axis}, N, x_{axis+1}, ..., x_R)`.
-
-    Args:
-        axis (int): Dimension to stack. Default: 0.
-                    Negative values wrap around. The range is [-(R+1), R+1).
-
-    Inputs:
-        - **input_x** (Union[tuple, list]) - A Tuple or list of Tensor objects with the same shape and type.
-
-    Outputs:
-        Tensor. A stacked Tensor with the same type as `input_x`.
-
-    Raises:
-        TypeError: If the data types of elements in `input_x` are not the same.
-        ValueError: If the length of `input_x` is not greater than 1;
-                    or if axis is out of the range [-(R+1), R+1);
-                    or if the shapes of elements in input_x are not the same.
+    Refer to :func:`mindspore.ops.stack` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3018,26 +2973,7 @@ class Unstack(Primitive):
     r"""
     Unstacks tensor in specified axis.
 
-    Unstacks a tensor of rank `R` along axis dimension, output tensors will have rank `(R-1)`.
-
-    Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
-    the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
-
-    This is the opposite of pack.
-
-    Args:
-        axis (int): Dimension along which to unpack. Default: 0.
-                    Negative values wrap around. The range is [-R, R).
-
-    Inputs:
-        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
-          A tensor to be unstacked and the rank of the tensor must be greater than 0.
-
-    Outputs:
-        A tuple of tensors, the shape of each objects is the same.
-
-    Raises:
-        ValueError: If axis is out of the range [-len(input_x.shape), len(input_x.shape)).
+    Refer to :func:`mindspore.ops.unstack` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5105,7 +5041,7 @@ class ScatterNdMul(_ScatterNdOp):
         >>> indices = Tensor(np.array([[0], [2]]), mindspore.int32)
         >>> updates = Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]]), mindspore.int32)
-        >>> scatter_nd_mul = ops.ScatterNdMul()
+        >>> scatter_nd_mul = ScatterNdMul()
         >>> output = scatter_nd_mul(input_x, indices, updates)
         >>> print(output)
         [[[1 1 1 1]
@@ -5189,10 +5125,11 @@ class ScatterNdMax(_ScatterNdOp):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops.operations.array_ops import ScatterNdMax
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
         >>> indices = Tensor(np.array([[2], [4], [1], [7]]), mindspore.int32)
         >>> updates = Tensor(np.array([6, 7, 8, 9]), mindspore.float32)
-        >>> scatter_nd_max = ops.ScatterNdMax()
+        >>> scatter_nd_max = ScatterNdMax()
         >>> output = scatter_nd_max(input_x, indices, updates)
         >>> print(output)
         [ 1. 8. 6.  4. 7.  6.  7. 9.]
@@ -5200,7 +5137,7 @@ class ScatterNdMax(_ScatterNdOp):
         >>> indices = Tensor(np.array([[0], [2]]), mindspore.int32)
         >>> updates = Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]]), mindspore.int32)
-        >>> scatter_nd_max = ops.ScatterNdMax()
+        >>> scatter_nd_max = ScatterNdMax()
         >>> output = scatter_nd_max(input_x, indices, updates)
         >>> print(output)
         [[[1 1 1 1]
@@ -5232,7 +5169,7 @@ class ScatterNdMin(_ScatterNdOp):
     Refer to :func:`mindspore.ops.scatter_nd_min` for more details.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.ones(8) * 10, mindspore.float32), name="x")
@@ -6280,6 +6217,7 @@ class IdentityN(Primitive):
         >>> print(output)
         (Tensor(shape=[4], dtype=Int64, value= [1, 2, 3, 4]), Tensor(shape=[4], dtype=Int64, value= [4, 3, 1, 1]))
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize IdentityN"""
@@ -6302,7 +6240,7 @@ class Range(PrimitiveWithCheck):
         >>> delta = Tensor(4, mstype.int32)
         >>> output = ops.Range()(start, limit, delta)
         >>> print(output)
-        [0, 4, 8]
+        [0 4 8]
     """
 
     @prim_attr_register
@@ -7522,9 +7460,26 @@ class IndexFill(Primitive):
     by selecting the indices in the order given in index.
 
     Refer to :func:`mindspore.ops.index_fill` for more detail.
+    Inputs:
+        - **x** (Tensor) - Input tensor.
+          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **dim** (Union[int, Tensor]) - Dimension along which to fill the input tensor. Only supports
+          a 0-D tensor or an int number.
+        - **index** (Tensor) - Indices of the input tensor to fill in. Only supports a 0-D or 1-D tensor.
+        - **value** (Tensor) - Value to fill the returned tensor. Only supports a 0-D tensor or a scalar.
+
+    Outputs:
+        Tensor, has the same type and shape as input tensor.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `dim` is neither a int number nor a tensor.
+        TypeError: If `index` is not a Tensor.
+        TypeError: If `value` is not a Tensor/Scalar.
+        TypeError: If dtype of `index` is not int32.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -7542,6 +7497,7 @@ class IndexFill(Primitive):
 
     @prim_attr_register
     def __init__(self):
+        """Initialize IndexFill"""
         self.init_prim_io_names(inputs=['x', 'dim', 'index', 'value'], outputs=['y'])
 
 
@@ -7816,6 +7772,78 @@ class FillDiagonal(Primitive):
         self.init_prim_io_names(inputs=['input_x'], outputs=['y'])
 
 
+class HammingWindow(Primitive):
+    r"""
+    Computes the hamming window function with input window length.
+
+    .. math::
+
+        w[n] = \alpha - \beta\ \cos \left( \frac{2 \pi n}{N - 1} \right),
+
+    where :math:`N` is the full window size.
+
+    Args:
+        periodic (bool): a flag determines whether the returned window trims off the last
+            duplicate value from the symmetric window. If True, returns a window to be used
+            as periodic function, in above formula, :math:`N = \text{length} + 1`.
+            If False, return a symmetric window, :math:`N = \text{length}`. Default: True.
+        alpha (float): The coefficient :math:`\alpha` in the equation above, default to 0.54.
+        beta (float): The coefficient :math:`\beta` in the equation above, default to 0.46.
+        dtype (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.float16`,
+            `mindspore.dtype.float32` and `mindspore.dtype.float64`. Default: `mindspore.dtype.float32`.
+
+    Inputs:
+        - **length** (Tensor) - a positive integer tensor controlling the returned window size, must be 1D.
+
+    Outputs:
+        Tensor, A 1-D tensor containing the window, whose shape is :math:`\text{length}`.
+
+    Raises:
+        TypeError: If `length` is not a Tensor.
+        TypeError: If dtype of `length` is not integer data type.
+        TypeError: If `periodic` is not a bool.
+        TypeError: If `alpha` is not a float.
+        TypeError: If `beta` is not a float.
+        TypeError: If `dtype` is not mindspore.float16, mindspore.float32 or mindspore.float64.
+        ValueError: If dimension of `length` is not 1.
+        ValueError: If data of `length` is negative.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> # case 1: periodic=True.
+        >>> length = Tensor(np.array([6]).astype(np.int32))
+        >>> hamming_window = HammingWindow(periodic=True)
+        >>> y = hamming_window(length)
+        >>> print(y)
+        [0.08000001 0.31       0.77000004 1.         0.77000004 0.31      ]
+        >>> # case 2: periodic=False.
+        >>> length = Tensor(np.array([7]).astype(np.int32))
+        >>> hamming_window = HammingWindow(periodic=False)
+        >>> y = hamming_window(length)
+        >>> print(y)
+        [0.08000001 0.31       0.77000004 1.         0.77000004 0.31       0.08000001]
+    """
+
+    @prim_attr_register
+    def __init__(self, periodic=True, alpha=0.54, beta=0.46, dtype=mstype.float32):
+        """Initialize HammingWindow"""
+        validator.check_value_type("periodic", periodic, [bool], self.name)
+        validator.check_value_type("alpha", alpha, [float], self.name)
+        validator.check_value_type("beta", beta, [float], self.name)
+        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
+        self.init_prim_io_names(inputs=['length'], outputs=['y'])
+        if dtype == mstype.float16:
+            self.add_prim_attr('dtype', 1)
+        elif dtype == mstype.float32:
+            self.add_prim_attr('dtype', 0)
+        else:
+            self.add_prim_attr('dtype', 11)
+
+
 class AffineGrid(Primitive):
     r"""
     Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
@@ -7828,7 +7856,7 @@ class AffineGrid(Primitive):
     Examples:
         >>> affinegrid = AffineGrid(align_corners=False)
         >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
-        >>> out_size = Tensor([1, 3, 2, 3], mindspore.int32)
+        >>> out_size = (1, 3, 2, 3)
         >>> output = affinegrid(theta, out_size)
         >>> print(output)
         [[[[-0.78333336 -0.06666666]
