@@ -75,8 +75,6 @@ class GraphExecutorRegistry {
   mindspore::HashMap<DeviceType,
                      mindspore::HashMap<std::string, std::function<std::shared_ptr<device::GraphExecutor>()>>>
     creator_map_;
-  // mindspore::HashMap<std::pair<const DeviceType &, const std::string &>,
-  // std::function<std::shared_ptr<device::GraphExecutor>()>> graph_executor_map_;
 };
 
 class GraphExecutorRegistrar {
