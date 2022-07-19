@@ -3703,7 +3703,6 @@ __all__ = [
     'scalar_cast',
     'scalar_to_array',
     'scalar_to_tensor',
-    'space_to_batch_nd',
     'tuple_to_array',
     'expand_dims',
     'transpose',

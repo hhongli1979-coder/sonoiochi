@@ -493,7 +493,6 @@ def get_scatter_nd_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.ScatterNdAdd)
 @vmap_rules_getters.register(P.ScatterNdSub)
 @vmap_rules_getters.register(P.ScatterNdMin)
-@vmap_rules_getters.register(P.ScatterNdMax)
 @vmap_rules_getters.register(P.array_ops.ScatterNdMul)
 @vmap_rules_getters.register(P.ScatterNdDiv)
 @vmap_rules_getters.register(P.ScatterNdUpdate)

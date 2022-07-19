@@ -1979,11 +1979,6 @@ test_case_math_ops = [
         'block': P.Cos(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
-    ('ReduceStd', {
-        'block': ReduceStd(axis=0, unbiased=True, keep_dims=True),
-        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.float32))],
-        'desc_bprop': [(Tensor(np.array([1]).astype(np.float32)),
-                        Tensor(np.array([1]).astype(np.float32)))]}),
     ('ReduceAll', {
         'block': P.ReduceAll(),
         'desc_const': [1],
@@ -2831,19 +2826,6 @@ test_case_nn_ops = [
                         Tensor(0.3, mstype.float32),
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32))],
         'desc_bprop': [],
-        'skip': ['backward']}),
-    ('SparseApplyCenteredRMSProp', {
-        'block': SparseApplyCenteredRMSPropNet(),
-        'desc_inputs': [Tensor(np.array([[0.6, 0.4], [0.1, 0.5]]).astype(np.float32)),
-                        Tensor(np.array([[0.1, 0.3], [0.1, 0.5]]).astype(np.float32)),
-                        Tensor(np.array([[0.2, 0.1], [0.1, 0.2]]).astype(np.float32)),
-                        Tensor(np.array([[0.2, 0.1], [0.1, 0.2]]).astype(np.float32)),
-                        Tensor(0.001, mstype.float32),
-                        Tensor(1e-10, mstype.float32),
-                        Tensor(0.001, mstype.float32),
-                        Tensor(0.01, mstype.float32),
-                        Tensor(np.array([[0.3, 0.4], [0.1, 0.2]]).astype(np.float32)),
-                        Tensor(np.array([0, 1]).astype(np.int32))],
         'skip': ['backward']}),
     ('SparseApplyRMSProp', {
         'block': SparseApplyRMSPropNet(0.2, 0.01, 1e-6),

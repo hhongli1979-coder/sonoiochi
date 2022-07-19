@@ -4470,7 +4470,6 @@ __all__ = [
     'tensor_pow',
     'pow',
     'pows',
-    'renorm',
     'tensor_mod',
     'floor_mod',
     'floormod',

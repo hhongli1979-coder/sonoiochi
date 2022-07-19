@@ -271,7 +271,6 @@ Reduction算子
     mindspore.ops.matmul
     mindspore.ops.matrix_solve
     mindspore.ops.ger
-    mindspore.ops.renorm
 
 Tensor操作算子
 ----------------

@@ -539,7 +539,6 @@ def get_lp_norm_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.Renorm)
 def get_renorm_rule(prim, axis_size):
     """VmapRule for Renorm"""
     pnorm = prim.p
