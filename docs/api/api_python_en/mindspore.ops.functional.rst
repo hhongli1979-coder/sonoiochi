@@ -140,15 +140,19 @@ Element-by-Element Operations
     mindspore.ops.invert
     mindspore.ops.lerp
     mindspore.ops.log
+    mindspore.ops.log1p
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
     mindspore.ops.log_matrix_determinant
+    mindspore.ops.lrn
     mindspore.ops.matrix_determinant
+    mindspore.ops.mish
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
     mindspore.ops.round
+    mindspore.ops.selu
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sub
@@ -329,6 +333,7 @@ Array Operation
     :template: classtemplate.rst
 
     mindspore.ops.adaptive_max_pool2d
+    mindspore.ops.affine_grid
     mindspore.ops.batch_to_space_nd
     mindspore.ops.broadcast_to
     mindspore.ops.col2im
@@ -340,6 +345,7 @@ Array Operation
     mindspore.ops.gather_d
     mindspore.ops.gather_elements
     mindspore.ops.gather_nd
+    mindspore.ops.gumbel_softmax
     mindspore.ops.index_fill
     mindspore.ops.intopk
     mindspore.ops.masked_fill
@@ -361,7 +367,9 @@ Array Operation
     mindspore.ops.size
     mindspore.ops.slice
     mindspore.ops.space_to_batch_nd
+    mindspore.ops.sparse_segment_mean
     mindspore.ops.split
+    mindspore.ops.stack
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_min
     mindspore.ops.tensor_scatter_max
@@ -377,8 +385,8 @@ Array Operation
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.unique_with_pad
-    mindspore.ops.gumbel_softmax
     mindspore.ops.unsorted_segment_sum
+    mindspore.ops.unstack
 
 .. list-table::
    :widths: 50 50
@@ -398,8 +406,6 @@ Array Operation
      - Refer to :class:`mindspore.ops.Sort`.
    * - mindspore.ops.squeeze
      - Refer to :class:`mindspore.ops.Squeeze`.
-   * - mindspore.ops.stack
-     - Refer to :class:`mindspore.ops.Stack`.
    * - mindspore.ops.strided_slice
      - Refer to :class:`mindspore.ops.StridedSlice`.
    * - mindspore.ops.tensor_scatter_update
@@ -562,6 +568,7 @@ Other Operators
     mindspore.ops.clip_by_value
     mindspore.ops.core
     mindspore.ops.count_nonzero
+    mindspore.ops.ctc_greedy_decoder
     mindspore.ops.derivative
     mindspore.ops.dot
     mindspore.ops.grad

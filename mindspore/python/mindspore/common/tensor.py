@@ -682,6 +682,43 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
 
+    def atan2(self, y):
+        r"""
+        Returns arctangent of x/y element-wise.
+
+        `x` refer to self tensor.
+
+        It returns :math:`\theta\ \in\ [-\pi, \pi]`
+        such that :math:`x = r*\sin(\theta), y = r*\cos(\theta)`, where :math:`r = \sqrt{x^2 + y^2}`.
+
+        Args of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+        If they have different data types, the lower precision data type will be converted to
+        the relatively highest precision data type.
+
+        Args:
+            y (Tensor): The input tensor. It has the same shape with `x`.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting,and the data type is same as `x`.
+
+        Raises:
+            TypeError: If `x` or `y` is not a Tensor.
+            RuntimeError: If the data type of `x` and `y` conversion of Parameter is required
+                          when data type conversion of Parameter is not supported.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([0, 1]), mindspore.float32)
+            >>> y = Tensor(np.array([1, 1]), mindspore.float32)
+            >>> output = x.atan2(y)
+            >>> print(output)
+            [0.        0.7853982]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('atan2')(self, y)
+
     def view(self, *shape):
         """
         Reshape the tensor according to the input shape. It's the same as :func:`mindspore.Tensor.reshape`,
@@ -1233,8 +1270,8 @@ class Tensor(Tensor_):
             ``Ascend`` ``CPU``
 
         Examples:
-            >>> from mindspore.ops.function.math_func imsport approximate_equal
-            >>> ...
+            >>> from mindspore.ops.function.math_func import approximate_equal
+            >>> from mindspore.common import dtype as mstype
             >>> tol = 2.
             >>> x = Tensor(np.array([1, 2, 3]), mstype.float32)
             >>> y = Tensor(np.array([2, 4, 6]), mstype.float32)
@@ -1280,6 +1317,34 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('matrix_determinant')(self)
 
+    def log1p(self):
+        r"""
+        Returns the natural logarithm of one plus the input tensor element-wise.
+
+        `x` refer to self tensor.
+
+        .. math::
+            out_i = {log_e}(x_i + 1)
+
+        Returns:
+            Tensor, has the same shape as the `x`.
+
+        Raises:
+            TypeError: If `x` is not a Tensor.
+            TypeError: If dtype of `x` is neither float16 nor float32.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+            >>> output = x.log1p()
+            >>> print(output)
+            [0.6931472 1.0986123 1.609438 ]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('log1p')(self)
+
     def log_matrix_determinant(self):
         r"""
         Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
@@ -1316,10 +1381,6 @@ class Tensor(Tensor_):
         """
         Returns a boolean Tensor where two Tensors are element-wise equal within a tolerance.
 
-        Note:
-            On Ascend, input arrays containing inf or NaN are not supported. Therefore, when the input is NaN or inf,
-            the result is uncertain. And `equal_nan` must be True on Ascend.
-
         Args:
             x2 (Tensor): Second Tensor to compare, with data type belongs to float32, float16, int32.
             rtol (float, optional): Relative tolerance. Default: 1e-05.
@@ -1337,17 +1398,16 @@ class Tensor(Tensor_):
             TypeError: If the dtype of self Tensor is not same as the `x2`.
             ValueError: If self Tensor and `x2` can not be broadcast.
             ValueError: If either of `atol` and `rtol` is less than zero.
-            ValueError: If `equal_nan` is False on Ascend platform.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``CPU``
 
         Examples:
             >>> input = Tensor(np.array([1.3, 2.1, 3.2, 4.1, 5.1]), mindspore.float16)
             >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.1, 5.1]), mindspore.float16)
-            >>> output = ops.isclose(input, other)
+            >>> output = input.isclose(other)
             >>> print(output)
-                [True False False False True]
+            [ True False False False  True]
         """
         self._init_check()
         return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)

@@ -140,15 +140,19 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.invert
     mindspore.ops.lerp
     mindspore.ops.log
+    mindspore.ops.log1p
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
     mindspore.ops.log_matrix_determinant
+    mindspore.ops.lrn
     mindspore.ops.matrix_determinant
+    mindspore.ops.mish
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
     mindspore.ops.round
+    mindspore.ops.selu
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sub
@@ -330,6 +334,7 @@ Array操作
     :template: classtemplate.rst
 
     mindspore.ops.adaptive_max_pool2d
+    mindspore.ops.affine_grid
     mindspore.ops.batch_to_space_nd
     mindspore.ops.broadcast_to
     mindspore.ops.col2im
@@ -350,7 +355,6 @@ Array操作
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
     mindspore.ops.meshgrid
-    mindspore.ops.affine_grid
     mindspore.ops.nonzero
     mindspore.ops.one_hot
     mindspore.ops.padding
@@ -363,7 +367,9 @@ Array操作
     mindspore.ops.size
     mindspore.ops.slice
     mindspore.ops.space_to_batch_nd
+    mindspore.ops.sparse_segment_mean
     mindspore.ops.split
+    mindspore.ops.stack
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_max
@@ -380,6 +386,7 @@ Array操作
     mindspore.ops.unique_consecutive
     mindspore.ops.unique_with_pad
     mindspore.ops.unsorted_segment_sum
+    mindspore.ops.unstack
 
 .. list-table::
    :widths: 50 50
@@ -399,8 +406,6 @@ Array操作
      - Refer to :class:`mindspore.ops.Sort`.
    * - mindspore.ops.squeeze
      - Refer to :class:`mindspore.ops.Squeeze`.
-   * - mindspore.ops.stack
-     - Refer to :class:`mindspore.ops.Stack`.
    * - mindspore.ops.strided_slice
      - Refer to :class:`mindspore.ops.StridedSlice`.
    * - mindspore.ops.tensor_scatter_update
@@ -563,6 +568,7 @@ Parameter操作算子
     mindspore.ops.clip_by_value
     mindspore.ops.core
     mindspore.ops.count_nonzero
+    mindspore.ops.ctc_greedy_decoder
     mindspore.ops.derivative
     mindspore.ops.dot
     mindspore.ops.grad

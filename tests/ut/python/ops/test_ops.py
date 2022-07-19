@@ -57,6 +57,7 @@ from mindspore.ops.operations.array_ops import SegmentMean
 from mindspore.ops.operations.array_ops import SegmentProd
 from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.ops.operations.random_ops import TruncatedNormal
+from mindspore.ops.operations.random_ops import ParameterizedTruncatedNormal
 from mindspore.ops.operations.image_ops import NonMaxSuppressionWithOverlaps
 from mindspore.ops.operations.other_ops import SampleDistortedBoundingBoxV2
 from mindspore.ops.operations.array_ops import Triu
@@ -101,15 +102,18 @@ from mindspore.ops.operations.nn_ops import MaxPoolV1
 from mindspore.ops.operations.array_ops import NonZero
 from mindspore.ops.operations._grad_ops import MaxPoolGradV1
 from mindspore.ops.operations.nn_ops import ReLUV3
+from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToDense
 from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix, Sspaddmm
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseMatmul
 from mindspore.ops.operations.sparse_ops import SparseMatrixNNZ
+from mindspore.ops.operations.sparse_ops import SparseTensorDenseAdd
 from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.ops.operations.nn_ops import SparseApplyCenteredRMSProp
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore.ops.operations.array_ops import LeftShift
 from mindspore.ops.operations.array_ops import Expand
+from mindspore.ops.operations.array_ops import HammingWindow
 from mindspore._c_expression import security
 from tests.security_utils import security_off_wrap
 from ..ut_filter import non_graph_engine
@@ -1696,6 +1700,14 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1.0, 0.0], [0.0, 1.0]]).astype(np.float32)),
                         Tensor(np.array([[5.0, 2.0], [3.0, 5.0]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[3.0, 5.0], [5.0, 7.0]]).astype(np.float32))]}),
+    ('CSRSparseMatrixToDense', {
+        'block': CSRSparseMatrixToDense(),
+        'desc_inputs': [Tensor(np.array([2, 2, 2]).astype(np.int64)),
+                        Tensor(np.array([0, 2, 4]).astype(np.int64)),
+                        Tensor(np.array([0, 1, 2, 0, 1, 2]).astype(np.int64)),
+                        Tensor(np.array([0, 1, 0, 1]).astype(np.int64)),
+                        Tensor(np.array([5, 2, 3, 5]).astype(np.float64))],
+        'skip': ['backward']}),
     ('DenseToCSRSparseMatrix', {
         'block': DenseToCSRSparseMatrix(),
         'desc_inputs': [Tensor(np.array([[1, 0], [0, 1]]).astype(np.float32)),
@@ -3465,6 +3477,11 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.random.rand(3, 8, 9), mstype.float32)],
         'desc_brop': [Tensor(np.random.rand(5, 6, 6), mstype.float32)]
     }),
+    ('HammingWindow', {
+        'block': HammingWindow(),
+        'desc_inputs': [Tensor(np.array([10]).astype(np.int64))],
+        'skip': ['backward']
+    }),
     ('SegmentMax', {
         'block': SegmentMax(),
         'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
@@ -3566,6 +3583,14 @@ test_case_other_ops = [
     ('TruncatedNormal', {
         'block': TruncatedNormal(dtype=mstype.float32, seed=1, seed2=1),
         'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
+        'skip': ['backward']}),
+    ('ParameterizedTruncatedNormal', {
+        'block': ParameterizedTruncatedNormal(seed=1, seed2=2),
+        'desc_inputs': [Tensor(np.array([2, 3]), mstype.int32),
+                        Tensor(np.array([0]), mstype.float32),
+                        Tensor(np.array([1]), mstype.float32),
+                        Tensor(np.array([-100]), mstype.float32),
+                        Tensor(np.array([100]), mstype.float32)],
         'skip': ['backward']}),
     ('ScalarLog', {
         'block': F.scalar_log,
@@ -3993,7 +4018,14 @@ test_case_sparse_ops = [
         'desc_inputs': [Tensor(np.array([[0, 0], [1, 1]]), mstype.int64),
                         Tensor(np.array([1, 1]), mstype.int64),
                         Tensor(np.array([[1, 2], [3, 4]]), mstype.int64)],
-        'skip': ['backward']})
+        'skip': ['backward']}),
+    ('SparseTensorDenseAdd', {
+        'block': SparseTensorDenseAdd(),
+        'desc_inputs': [Tensor([[0]], mstype.int32),
+                        Tensor([1], mstype.float32),
+                        Tensor([1], mstype.int32),
+                        Tensor([1], mstype.float32)],
+        'desc_bprop': [Tensor([1], mstype.float32)]}),
 ]
 
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
