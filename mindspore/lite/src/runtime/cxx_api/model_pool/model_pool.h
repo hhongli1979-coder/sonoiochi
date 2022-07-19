@@ -60,11 +60,11 @@ class ModelPool {
   Status SetDefaultOptimalModelNum(int thread_num);
 
   Status SetModelBindMode(std::vector<std::vector<int>> *all_worker_bind_list, std::vector<int> *numa_node_id,
-                          std::shared_ptr<Context> model_context);
+                          std::vector<int> *task_queue_id, std::shared_ptr<Context> model_context);
   Status SetNumaBindStrategy(std::vector<std::vector<int>> *all_worker_bind_list, std::vector<int> *numa_node_id,
-                             int thread_num);
+                             std::vector<int> *task_queue_id, int thread_num);
   Status SetBindStrategy(std::vector<std::vector<int>> *all_model_bind_list, std::vector<int> *numa_node_id,
-                         int thread_num);
+                         std::vector<int> *task_queue_id, int thread_num);
 
   std::shared_ptr<ModelWorker> GetMaxWaitWorkerNum(int *max_wait_worker_node_id, int *max_wait_worker_num);
 
@@ -79,9 +79,10 @@ class ModelPool {
   Status InitNumaParameter(const std::shared_ptr<RunnerConfig> &runner_config);
 
   Status InitModelPoolBindList(const std::shared_ptr<Context> &init_context,
-                               std::vector<std::vector<int>> *bind_core_list, std::vector<int> *bind_numa_list);
+                               std::vector<std::vector<int>> *bind_core_list, std::vector<int> *bind_numa_list,
+                               std::vector<int> *task_queue_id);
 
-  Status SetWorkersNumaId(std::vector<int> *numa_node_id);
+  Status SetWorkersNumaId(std::vector<int> *numa_node_id, std::vector<int> *task_queue_id);
 
   ModelPoolConfig CreateGpuModelPoolConfig(const std::shared_ptr<RunnerConfig> &runner_config,
                                            const std::shared_ptr<Context> &init_context);
@@ -89,7 +90,7 @@ class ModelPool {
   ModelPoolConfig CreateCpuModelPoolConfig(const std::shared_ptr<RunnerConfig> &runner_config,
                                            const std::shared_ptr<Context> &init_context,
                                            const std::vector<std::vector<int>> &all_worker_bind_list,
-                                           const std::vector<int> &numa_node_id);
+                                           const std::vector<int> &numa_node_id, const std::vector<int> &task_queue_id);
 
   Status CreateWorkers(char *graph_buf, size_t size, const ModelPoolConfig &model_pool_config);
 
@@ -107,20 +108,24 @@ class ModelPool {
   std::mutex predict_task_mutex_;
   std::vector<MSTensor> model_pool_inputs_;
   std::vector<MSTensor> model_pool_outputs_;
-  size_t workers_num_ = 1;
+  size_t all_workers_num_ = 1;
+  size_t mix_workers_num_ = 0;
+  size_t workers_num_ = 0;
 
   // create predict task
   std::shared_ptr<PredictTaskQueue> predict_task_queue_ = nullptr;
   PredictTask *tasks_ = nullptr;
   std::mutex task_id_mutex_;
   std::queue<size_t> free_tasks_id_;
+  int task_queue_num_;
 
   // bind core
   bool is_user_core_list_ = false;
 
   // use numa
   bool numa_available_ = false;
-  size_t numa_node_num_ = 1;
+  size_t numa_node_num_ = -1;
+  // numa id -> core id
   std::vector<std::vector<int>> numa_physical_cores_;
   std::vector<std::vector<int>> numa_logical_cores_;
   bool use_numa_bind_mode_ = false;
