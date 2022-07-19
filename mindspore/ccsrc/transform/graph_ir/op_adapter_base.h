@@ -151,8 +151,6 @@ class BaseOpAdapter {
   std::vector<std::string> attrs_vec_;
 };
 
-using OpAdapterPtr = std::shared_ptr<BaseOpAdapter>;
-
 enum AttrType {
   ATTR_INT = 0,
   ATTR_FLOAT,
