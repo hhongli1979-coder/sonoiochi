@@ -2313,6 +2313,40 @@ def filter_(fun, iter_):
 ##################
 
 
+def sparse_matrix_mul(a, b):
+    """
+    Element-wise multiplication of a sparse matrix with a dense tensor.
+
+    Args:
+        a (CSRTensor): Sparse CSR Tensor.
+        b (Tensor): Dense Tensor.
+
+    Returns:
+        CSRTensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore import Tensor, CSRTensor
+        >>> a_indptr = Tensor([0, 1, 2], dtype=mstype.int32)
+        >>> a_indices = Tensor([0, 1], dtype=mstype.int32)
+        >>> a_values = Tensor([1, 2], dtype=mstype.float32)
+        >>> shape = (2, 6)
+        >>> csra = CSRTensor(a_indptr, a_indices, a_values, shape)
+        >>> b = Tensor([1, 2], dtype=mstype.float32)
+        >>> out = csra.sparse_matrix_mul(b)
+        >>> print(out)
+        CSRTensor(shape=[2,6], dtype=Float32,
+                  indptr=Tensor(shape=[3], dtype=Int64, value = [0, 1, 2]),
+                  indices=Tensor(shape=[2], dtype=Int64, value = [0, 1]),
+                  values=Tensor(shape=[2], dtype=Float32, value = [2.0, 4.0]))
+    """
+
+    return F.sparse_matrix_mul(a, b)
+
+
 def csr_astype(x, dtype):
     """Implementation of `astype` for CSRTensor."""
     data = x.values.astype(dtype)
