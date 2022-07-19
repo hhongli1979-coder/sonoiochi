@@ -198,6 +198,7 @@ from .environ_get import _environ_get_aicpu
 from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
 from .check_numerics import _check_numerics_aicpu
+from .affine_grid import _affine_grid_aicpu
 from .cummax import _cummax_aicpu
 from .lcm import _lcm_aicpu
 from .round import _round_aicpu
@@ -266,3 +267,6 @@ from .sparse_tensor_dense_mat_mul import _sparse_tensor_dense_mat_mul_aicpu
 from .sparse_matrix_nnz import _sparse_matrix_nnz_aicpu
 from .multinomial import _multinomial_aicpu
 from .pow import _pow_aicpu
+from .depth_to_space import _depth_to_space_aicpu
+from .space_to_depth import _space_to_depth_aicpu
+from .csr_sparse_matrix_to_dense import _csr_sparse_matrix_to_dense_aicpu
