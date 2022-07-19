@@ -145,7 +145,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"keys", prim::kPrimDictGetKeys},         // P.dict_getkeys,
        {"values", prim::kPrimDictGetValues},     // P.dict_getvalues,
        {"items", prim::kPrimDictItems},          // P.dict_items
-       {"__bool__", std::string("dict_bool")}    // C.dict_bool
+       {"__bool__", std::string("dict_bool")},   // C.dict_bool
+       {"get", std::string("dict_get")}          // C.dict_get
      }},
     {kObjectTypeTensorType,
      {
@@ -276,14 +277,15 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeCSRTensorType,
      {
-       {"astype", std::string("csr_astype")},      // C.csr_astype
-       {"abs", std::string("csr_abs")},            // C.csr_abs
-       {"sum", std::string("csr_sum")},            // C.csr_sum
-       {"mv", std::string("csr_mv")},              // C.csr_mv
-       {"to_tuple", std::string("csr_to_tuple")},  // C.csr_to_tuple
-       {"to_coo", std::string("csr_to_coo")},      // C.csr_to_coo
-       {"to_dense", std::string("csr_to_dense")},  // C.csr_to_dense
-       {"mm", std::string("csr_mm")},              // C.csr_mm
+       {"astype", std::string("csr_astype")},                            // C.csr_astype
+       {"abs", std::string("csr_abs")},                                  // C.csr_abs
+       {"sum", std::string("csr_sum")},                                  // C.csr_sum
+       {"mv", std::string("csr_mv")},                                    // C.csr_mv
+       {"to_tuple", std::string("csr_to_tuple")},                        // C.csr_to_tuple
+       {"to_coo", std::string("csr_to_coo")},                            // C.csr_to_coo
+       {"to_dense", std::string("csr_to_dense")},                        // C.csr_to_dense
+       {"mm", std::string("csr_mm")},                                    // C.csr_mm
+       {"sparse_matrix_softmax", std::string("sparse_matrix_softmax")},  // C.sparse_matrix_softmax
      }},
     {kObjectTypeCOOTensorType,
      {

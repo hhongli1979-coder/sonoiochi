@@ -2549,8 +2549,10 @@ class Tensor(Tensor_):
         equal to the shape of `self[indices]`. For more details, see use cases.
 
         Note:
-            If some values of the `indices` are out of bound, instead of raising an index error,
-            the corresponding `updates` will not be updated to self tensor.
+            On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
+            the corresponding `updates` will not be updated to self tensor. On CPU, if some values of
+            the `indices` are out of bound, raising an index error. On Ascend, out of bound checking is
+            not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
 
         Args:
             indices (Tensor): The index of input tensor whose data type is int32 or int64.
@@ -2595,8 +2597,10 @@ class Tensor(Tensor_):
         equal to the shape of `self[indices]`. For more details, see use cases.
 
         Note:
-            If some values of the `indices` are out of bound, instead of raising an index error,
-            the corresponding `updates` will not be updated to `input_x`, the variable `input_x` refers to self tensor.
+            On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
+            the corresponding `updates` will not be updated to self tensor. On CPU, if some values of
+            the `indices` are out of bound, raising an index error. On Ascend, out of bound checking is
+            not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
 
         Args:
             indices (Tensor): The index of input tensor whose data type is int32 or int64.
@@ -5260,6 +5264,42 @@ class CSRTensor(CSRTensor_):
         """
         data = self.values.abs()
         return CSRTensor(self.indptr, self.indices, data, self.shape)
+
+    def sparse_matrix_softmax(self, dtype):
+        """
+        Calculates the softmax of a CSRTensorMatrix.
+
+        Args:
+            logits (CSRTensor): Sparse CSR Tensor.
+            dtype (dtype): Data type.
+
+        Returns:
+            CSRTensor. a csr_tensor containing:
+            indptr: indicates the start and end point for `values` in each row.
+            indices: the column positions of all non-zero values of the input.
+            values: the non-zero values of the dense tensor.
+            shape: the shape of the csr_tensor.
+
+        Supported Platforms:
+            ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore.common import dtype as mstype
+            >>> from mindspore import Tensor, CSRTensor
+            >>> from mindspore.ops.functional import sparse_matrix_softmax
+            >>> logits_indptr = Tensor([0, 1, 2], dtype=mstype.int32)
+            >>> logits_indices = Tensor([0, 1], dtype=mstype.int32)
+            >>> logits_values = Tensor([1, 2], dtype=mstype.float32)
+            >>> shape = (2, 6)
+            >>> logits = CSRTensor(logits_indptr, logits_indices, logits_values, shape)
+            >>> out = logits.sparse_matrix_softmax(dtype)
+            >>> print(out)
+            CSRTensor(shape=[2,6], dtype=Float32,
+                      indptr=Tensor(shape=[3], dtype=Int64, value = [0, 1, 2]),
+                      indices=Tensor(shape=[2], dtype=Int64, value = [0, 1]),
+                      values=Tensor(shape=[2], dtype=Float32, value = [2.0, 4.0]))
+        """
+        return tensor_operator_registry.get("sparse_matrix_softmax")(self, dtype)
 
 
 def _vm_compare(*args):
