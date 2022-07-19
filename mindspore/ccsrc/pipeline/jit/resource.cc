@@ -277,14 +277,15 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeCSRTensorType,
      {
-       {"astype", std::string("csr_astype")},      // C.csr_astype
-       {"abs", std::string("csr_abs")},            // C.csr_abs
-       {"sum", std::string("csr_sum")},            // C.csr_sum
-       {"mv", std::string("csr_mv")},              // C.csr_mv
-       {"to_tuple", std::string("csr_to_tuple")},  // C.csr_to_tuple
-       {"to_coo", std::string("csr_to_coo")},      // C.csr_to_coo
-       {"to_dense", std::string("csr_to_dense")},  // C.csr_to_dense
-       {"mm", std::string("csr_mm")},              // C.csr_mm
+       {"astype", std::string("csr_astype")},                            // C.csr_astype
+       {"abs", std::string("csr_abs")},                                  // C.csr_abs
+       {"sum", std::string("csr_sum")},                                  // C.csr_sum
+       {"mv", std::string("csr_mv")},                                    // C.csr_mv
+       {"to_tuple", std::string("csr_to_tuple")},                        // C.csr_to_tuple
+       {"to_coo", std::string("csr_to_coo")},                            // C.csr_to_coo
+       {"to_dense", std::string("csr_to_dense")},                        // C.csr_to_dense
+       {"mm", std::string("csr_mm")},                                    // C.csr_mm
+       {"sparse_matrix_softmax", std::string("sparse_matrix_softmax")},  // C.sparse_matrix_softmax
      }},
     {kObjectTypeCOOTensorType,
      {
