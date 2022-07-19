@@ -3345,7 +3345,7 @@ class Xdivy(Primitive):
                       but data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.float32)
@@ -3414,7 +3414,7 @@ class Xlogy(Primitive):
     Refer to :func:`mindspore.ops.xlogy` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.array([-5, 0, 4]), mindspore.float32)

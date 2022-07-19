@@ -146,7 +146,6 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.sinh
     mindspore.ops.sub
     mindspore.ops.tan
-    mindspore.ops.xlogy
 
 .. list-table::
    :widths: 50 50
@@ -353,7 +352,6 @@ Array操作
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.unsorted_segment_sum
-    mindspore.ops.unstack
 
 .. list-table::
    :widths: 50 50
@@ -373,8 +371,6 @@ Array操作
      - Refer to :class:`mindspore.ops.Squeeze`.
    * - mindspore.ops.strided_slice
      - Refer to :class:`mindspore.ops.StridedSlice`.
-   * - mindspore.ops.tensor_scatter_update
-     - Refer to :class:`mindspore.ops.TensorScatterUpdate`.
    * - mindspore.ops.tensor_slice
      - `tensor_slice` will be deprecated in the future. Please use `mindspore.ops.slice` instead.
 
