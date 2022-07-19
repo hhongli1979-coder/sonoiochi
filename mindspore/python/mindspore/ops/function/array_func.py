@@ -2001,7 +2001,7 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
                       is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
@@ -2311,8 +2311,10 @@ def tensor_scatter_add(input_x, indices, updates):
     equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
-        If some values of the `indices` are out of bound, instead of raising an index error,
-        the corresponding `updates` will not be updated to `input_x`.
+        On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
+        the corresponding `updates` will not be updated to self tensor. On CPU, if some values of
+        the `indices` are out of bound, raising an index error. On Ascend, out of bound checking is
+        not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
 
     Args:
         - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
@@ -2361,8 +2363,10 @@ def tensor_scatter_sub(input_x, indices, updates):
     equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
-        If some values of the `indices` are out of bound, instead of raising an index error,
-        the corresponding `updates` will not be updated to `input_x`.
+        On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
+        the corresponding `updates` will not be updated to self tensor. On CPU, if some values of
+        the `indices` are out of bound, raising an index error. On Ascend, out of bound checking is
+        not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
 
     Args:
         input_x (Tensor): The target tensor. The dimension of input_x must be no less than indices.shape[-1].
