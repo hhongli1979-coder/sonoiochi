@@ -190,6 +190,7 @@ mindspore.Tensor
         - **TypeError** - 指定了无法解析的类型。
 
     .. py:method:: atan2(y)
+
         逐元素计算x/y的反正切值。
 
         `x` 指的当前 Tensor。
@@ -841,9 +842,6 @@ mindspore.Tensor
 
         返回一个布尔型Tensor，表示当前Tensor与 `x2` 的对应元素的差异是否在容忍度内相等。
 
-        .. note::
-            目前，Ascend后端不支持包含 inf 或 NaN 的输入数组。因此，当输入包含NaN或inf时，结果是不确定的。在Ascend后端上， `equal_nan` 必须为真。
-
         **参数：**
 
         - **x2** (Tensor) - 对比的第二个输入，支持的类型有float32，float16，int32。
@@ -864,7 +862,6 @@ mindspore.Tensor
         - **TypeError** - 当前Tensor和 `x2` 的数据类型不同。
         - **ValueError** - 当前Tensor和 `x2` 无法广播。
         - **ValueError** - `atol` 和 `rtol` 中的任何一个小于零。
-        - **ValueError** - Ascend平台上的 `equal_nan` 为False。
 
     .. py:method:: item(index=None)
 
@@ -938,6 +935,7 @@ mindspore.Tensor
         - **ValueError** - 如果 `weight` 为Tensor且 `weight` 的维度信息无法广播到当前Tensor。
 
     .. py:method:: log1p()
+
         对当前Tensor逐元素加一后计算自然对数。
 
         .. math::
@@ -1325,7 +1323,7 @@ mindspore.Tensor
         `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
 
         .. note::
-            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
+            GPU平台上，如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误；CPU平台上直接抛出索引错误；Ascend平台不支持越界检查，若越界可能会造成未知错误。
 
         **参数：**
 
@@ -1418,7 +1416,7 @@ mindspore.Tensor
         `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
 
         .. note::
-            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
+            GPU平台上，如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误；CPU平台上直接抛出索引错误；Ascend平台不支持越界检查，若越界可能会造成未知错误。
 
         **参数：**
 
@@ -1666,6 +1664,7 @@ mindspore.Tensor
     .. py:method:: tan()
 
         返回每个元素的正切值。
+
         .. math::
 
             out_i = tan(x_i)

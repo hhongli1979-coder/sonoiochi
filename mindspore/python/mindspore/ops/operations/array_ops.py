@@ -849,33 +849,7 @@ class Squeeze(Primitive):
     """
     Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
 
-    If :math:`axis=()`, it will remove all the dimensions of size 1.
-    If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
-    For example, if the dimension is not specified :math:`axis=()`, input shape is (A, 1, B, C, 1, D),
-    then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
-    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will not be
-    changed when :math:`axis=0` , but when :math:`axis=1` , the shape of the input Tensor will be changed to (A, B).
-
-    Note:
-        - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
-    and there is no Tensor data copy process.
-        - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
-
-    Args:
-        axis (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will remove
-            all the dimensions of size 1 in the given axis parameter. If specified, it must be int32 or int64.
-            Default: (), an empty tuple.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Outputs:
-        Tensor, the shape of tensor is :math:`(x_1, x_2, ..., x_S)`.
-
-    Raises:
-        TypeError: If `axis` is neither an int nor tuple.
-        TypeError: If `axis` is a tuple whose elements are not all int.
-        ValueError: If the corresponding dimension of the specified axis isn't equal to 1.
+    Refer to :func:`mindspore.ops.squeeze` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5067,7 +5041,7 @@ class ScatterNdMul(_ScatterNdOp):
         >>> indices = Tensor(np.array([[0], [2]]), mindspore.int32)
         >>> updates = Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]]), mindspore.int32)
-        >>> scatter_nd_mul = ops.ScatterNdMul()
+        >>> scatter_nd_mul = ScatterNdMul()
         >>> output = scatter_nd_mul(input_x, indices, updates)
         >>> print(output)
         [[[1 1 1 1]
@@ -5148,13 +5122,14 @@ class ScatterNdMax(_ScatterNdOp):
     Refer to :func:`mindspore.ops.scatter_nd_max` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops.operations.array_ops import ScatterNdMax
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
         >>> indices = Tensor(np.array([[2], [4], [1], [7]]), mindspore.int32)
         >>> updates = Tensor(np.array([6, 7, 8, 9]), mindspore.float32)
-        >>> scatter_nd_max = ops.ScatterNdMax()
+        >>> scatter_nd_max = ScatterNdMax()
         >>> output = scatter_nd_max(input_x, indices, updates)
         >>> print(output)
         [ 1. 8. 6.  4. 7.  6.  7. 9.]
@@ -5162,7 +5137,7 @@ class ScatterNdMax(_ScatterNdOp):
         >>> indices = Tensor(np.array([[0], [2]]), mindspore.int32)
         >>> updates = Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]]), mindspore.int32)
-        >>> scatter_nd_max = ops.ScatterNdMax()
+        >>> scatter_nd_max = ScatterNdMax()
         >>> output = scatter_nd_max(input_x, indices, updates)
         >>> print(output)
         [[[1 1 1 1]
@@ -5285,7 +5260,7 @@ class ScatterNonAliasingAdd(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class SpaceToDepth(PrimitiveWithInfer):
+class SpaceToDepth(Primitive):
     r"""
     Rearrange blocks of spatial data into depth.
 
@@ -5328,30 +5303,11 @@ class SpaceToDepth(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, block_size):
         """Initialize SpaceToDepth"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type('block_size', block_size, [int], self.name)
         validator.check('block_size', block_size, self.name, 2, Rel.GE)
         self.block_size = block_size
         self.add_prim_attr("data_format", "NCHW")
-
-    def infer_shape(self, x_shape):
-        validator.check('x dimension', len(x_shape), self.name, 4, Rel.EQ)
-        out_shape = copy.deepcopy(x_shape)
-        for i in range(2):
-            if out_shape[i + 2] % self.block_size != 0:
-                msg_prefix = "2nd" if i + 2 == 2 else "3rd"
-                raise ValueError(f"For '{self.name}', the shape of output with index {i + 2} must be divided "
-                                 f"exactly by 'block_size', but got the {msg_prefix} dimension "
-                                 f"of output: {out_shape[i + 2]} and "
-                                 f"'block_size': {self.block_size}.")
-            out_shape[i + 2] //= self.block_size
-
-        out_shape[1] *= self.block_size * self.block_size
-        return out_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("x_dtype", x_dtype, mstype.tensor, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class DepthToSpace(Primitive):
@@ -5400,11 +5356,11 @@ class DepthToSpace(Primitive):
     @prim_attr_register
     def __init__(self, block_size):
         """Initialize DepthToSpace"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type('block_size', block_size, [int], self.name)
         validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
         self.block_size = block_size
         self.add_prim_attr("data_format", "NCHW")
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class SpaceToBatch(PrimitiveWithInfer):
@@ -7280,6 +7236,7 @@ class Cummax(Primitive):
         """Initialize Cummax"""
         validator.check_value_type("axis", axis, [int], self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
+        self.add_prim_attr("dim", axis)
 
 
 class RightShift(Primitive):
@@ -7797,6 +7754,78 @@ class FillDiagonal(Primitive):
         self.init_prim_io_names(inputs=['input_x'], outputs=['y'])
 
 
+class HammingWindow(Primitive):
+    r"""
+    Computes the hamming window function with input window length.
+
+    .. math::
+
+        w[n] = \alpha - \beta\ \cos \left( \frac{2 \pi n}{N - 1} \right),
+
+    where :math:`N` is the full window size.
+
+    Args:
+        periodic (bool): a flag determines whether the returned window trims off the last
+            duplicate value from the symmetric window. If True, returns a window to be used
+            as periodic function, in above formula, :math:`N = \text{length} + 1`.
+            If False, return a symmetric window, :math:`N = \text{length}`. Default: True.
+        alpha (float): The coefficient :math:`\alpha` in the equation above, default to 0.54.
+        beta (float): The coefficient :math:`\beta` in the equation above, default to 0.46.
+        dtype (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.float16`,
+            `mindspore.dtype.float32` and `mindspore.dtype.float64`. Default: `mindspore.dtype.float32`.
+
+    Inputs:
+        - **length** (Tensor) - a positive integer tensor controlling the returned window size, must be 1D.
+
+    Outputs:
+        Tensor, A 1-D tensor containing the window, whose shape is :math:`\text{length}`.
+
+    Raises:
+        TypeError: If `length` is not a Tensor.
+        TypeError: If dtype of `length` is not integer data type.
+        TypeError: If `periodic` is not a bool.
+        TypeError: If `alpha` is not a float.
+        TypeError: If `beta` is not a float.
+        TypeError: If `dtype` is not mindspore.float16, mindspore.float32 or mindspore.float64.
+        ValueError: If dimension of `length` is not 1.
+        ValueError: If data of `length` is negative.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> # case 1: periodic=True.
+        >>> length = Tensor(np.array([6]).astype(np.int32))
+        >>> hamming_window = HammingWindow(periodic=True)
+        >>> y = hamming_window(length)
+        >>> print(y)
+        [0.08000001 0.31       0.77000004 1.         0.77000004 0.31      ]
+        >>> # case 2: periodic=False.
+        >>> length = Tensor(np.array([7]).astype(np.int32))
+        >>> hamming_window = HammingWindow(periodic=False)
+        >>> y = hamming_window(length)
+        >>> print(y)
+        [0.08000001 0.31       0.77000004 1.         0.77000004 0.31       0.08000001]
+    """
+
+    @prim_attr_register
+    def __init__(self, periodic=True, alpha=0.54, beta=0.46, dtype=mstype.float32):
+        """Initialize HammingWindow"""
+        validator.check_value_type("periodic", periodic, [bool], self.name)
+        validator.check_value_type("alpha", alpha, [float], self.name)
+        validator.check_value_type("beta", beta, [float], self.name)
+        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
+        self.init_prim_io_names(inputs=['length'], outputs=['y'])
+        if dtype == mstype.float16:
+            self.add_prim_attr('dtype', 1)
+        elif dtype == mstype.float32:
+            self.add_prim_attr('dtype', 0)
+        else:
+            self.add_prim_attr('dtype', 11)
+
+
 class AffineGrid(Primitive):
     r"""
     Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
@@ -7804,12 +7833,12 @@ class AffineGrid(Primitive):
     Refer to :func:`mindspore.ops.affine_grid` for more detail.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> affinegrid = AffineGrid(align_corners=False)
         >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
-        >>> out_size = Tensor([1, 3, 2, 3], mindspore.int32)
+        >>> out_size = (1, 3, 2, 3)
         >>> output = affinegrid(theta, out_size)
         >>> print(output)
         [[[[-0.78333336 -0.06666666]

@@ -35,6 +35,7 @@ from .gather import _gather_aicpu
 from .gather_grad import _gather_grad_aicpu
 from .gather_d_grad_v2 import _gather_d_grad_v2_aicpu
 from .gather_d import _gather_d_aicpu
+from .hamming_window import _hamming_window_aicpu
 from .scatter import _scatter_aicpu
 from .exp import _exp_aicpu
 from .expm1 import _expm1_aicpu
@@ -103,6 +104,7 @@ from .reverse_sequence import _reverse_sequence_aicpu
 from .matrix_inverse import _matrix_inverse_aicpu
 from .matrix_determinant import _matrix_determinant_aicpu
 from .log_matrix_determinant import _log_matrix_determinant_aicpu
+from .sparse_tensor_dense_add import _sparse_tensor_dense_add_aicpu
 from .lstsq import _lstsq_aicpu
 from .crop_and_resize import _crop_and_resize_aicpu
 from .crop_and_resize_grad_boxes import _crop_and_resize_grad_boxes_aicpu
@@ -196,6 +198,7 @@ from .environ_get import _environ_get_aicpu
 from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
 from .check_numerics import _check_numerics_aicpu
+from .affine_grid import _affine_grid_aicpu
 from .cummax import _cummax_aicpu
 from .lcm import _lcm_aicpu
 from .round import _round_aicpu
@@ -218,6 +221,7 @@ from .equal import _equal_aicpu
 from .complex_abs import _complex_abs_aicpu
 from .priority_replay_buffer import _prb_destroy_op_cpu
 from .right_shift import _right_shift_aicpu
+from .parameterized_truncated_normal import _parameterized_truncated_normal_aicpu
 from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .eye import _eye_aicpu
@@ -262,3 +266,7 @@ from .unique_consecutive import _unique_consecutive_aicpu
 from .sparse_tensor_dense_mat_mul import _sparse_tensor_dense_mat_mul_aicpu
 from .sparse_matrix_nnz import _sparse_matrix_nnz_aicpu
 from .multinomial import _multinomial_aicpu
+from .pow import _pow_aicpu
+from .depth_to_space import _depth_to_space_aicpu
+from .space_to_depth import _space_to_depth_aicpu
+from .csr_sparse_matrix_to_dense import _csr_sparse_matrix_to_dense_aicpu

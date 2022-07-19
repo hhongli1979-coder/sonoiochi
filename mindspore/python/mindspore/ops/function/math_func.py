@@ -1870,7 +1870,7 @@ def bessel_j0(x):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = ops.bessel_j0(x)
         >>> print(output)
-        [1.8427168e+00 1.0000000e+00 1.5728319e-01 4.6912432e-03 2.2351742e-05]
+        [0.93846981  0.76519769  0.22389078  -0.39714981]
     """
     return bessel_j0_(x)
 
@@ -1924,7 +1924,7 @@ def bessel_i0(x):
         >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
         >>> output = ops.bessel_i0(x)
         >>> print(output)
-        [1.26606588 1.06348337 1.06348337 1.26606588]
+        [1.26606588  1.06348337  1.06348337  1.26606588]
     """
     return bessel_i0_(x)
 
@@ -1951,7 +1951,7 @@ def bessel_i0e(x):
         >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
         >>> output = ops.bessel_i0e(x)
         >>> print(output)
-        [0.46575961 0.64503527 0.64503527 0.46575961]
+        [0.46575961  0.64503527  0.64503527  0.46575961]
     """
     return bessel_i0e_(x)
 
@@ -1978,7 +1978,7 @@ def bessel_k0(x):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = ops.bessel_k0(x)
         >>> print(output)
-        [0.92441907 0.42102444 0.11389387 0.01115968]
+        [0.92441907  0.42102444  0.11389387  0.01115968]
     """
     return bessel_k0_(x)
 
@@ -2005,7 +2005,7 @@ def bessel_k0e(x):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = ops.bessel_k0e(x)
         >>> print(output)
-        [1.52410939 1.14446308 0.84156822 0.60929767]
+        [1.52410939  1.14446308  0.84156822  0.60929767]
     """
     return bessel_k0e_(x)
 
@@ -2750,10 +2750,6 @@ def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
 
             ∣x1−x2∣  ≤  atol + rtol × ∣x2∣
 
-    Note:
-        On Ascend, input arrays containing inf or NaN are not supported. Therefore, when the input is NaN or inf,
-        the result is uncertain. And `equal_nan` must be True on Ascend.
-
     Args:
         x1 (Tensor): First Tensor to compare, with data type belongs to float32, float16, int32.
         x2 (Tensor): Second Tensor to compare, with data type belongs to float32, float16, int32.
@@ -2772,17 +2768,16 @@ def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
         TypeError: If the dtype of `x1` is not same as the `x2`.
         ValueError: If `x1` and `x2` can not be broadcast.
         ValueError: If either of `atol` and `rtol` is less than zero.
-        ValueError: If `equal_nan` is False on Ascend platform.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> input = Tensor(np.array([1.3, 2.1, 3.2, 4.1, 5.1]), mindspore.float16)
         >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.1, 5.1]), mindspore.float16)
         >>> output = ops.isclose(input, other)
         >>> print(output)
-            [True False False False True]
+        [ True False False False  True]
     """
     is_close = _get_cache_prim(P.IsClose)(rtol=rtol, atol=atol, equal_nan=equal_nan)
     return is_close(x1, x2)
@@ -3436,7 +3431,7 @@ def bessel_i1(x):
         >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
         >>> output = ops.bessel_i1(x)
         >>> print(output)
-        [-0.5651591, -0.25789431, 0.25789431, 0.5651591]
+        [-0.5651591  -0.25789431  0.25789431  0.5651591]
     """
     return bessel_i1_(x)
 
@@ -3463,7 +3458,7 @@ def bessel_i1e(x):
         >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
         >>> output = ops.bessel_i1e(x)
         >>> print(output)
-        [-0.20791042, -0.15642083, 0.15642083, 0.20791042]
+        [-0.20791042  -0.15642083  0.15642083  0.20791042]
     """
     return bessel_i1e_(x)
 
@@ -3490,7 +3485,7 @@ def bessel_k1(x):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = ops.bessel_k1(x)
         >>> print(output)
-        [1.65644112, 0.60190723, 0.13986588, 0.0124835]
+        [1.65644112  0.60190723  0.13986588  0.0124835]
     """
     return bessel_k1_(x)
 
@@ -3517,7 +3512,7 @@ def bessel_k1e(x):
         >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
         >>> output = ops.bessel_k1e(x)
         >>> print(output)
-        [2.73100971, 1.63615349, 1.03347685, 0.68157595]
+        [2.73100971  1.63615349  1.03347685  0.68157595]
     """
     return bessel_k1e_(x)
 
@@ -3761,8 +3756,48 @@ def cummax(x, axis):
 
 
 def sparse_segment_mean(x, indices, segment_ids):
-    """
-    Computes the mean along sparse segments of a tensor.
+    r"""
+    Computes a Tensor such that :math:`output_i = \frac{\sum_j x_{indices[j]}}{N}` where mean is over :math:`j` such
+    that :math:`segment\_ids[j] == i` and :math:`N` is the total number of values summed. If the mean is empty for
+    a given segment ID :math:`i`, :math:`output[i] = 0`.
+
+    Note:
+        - On CPU, values in `segment_ids` are always validated to be sorted, and an error is thrown for indices that
+          are not increasing. Moreover, values in `indices` are validated to be bounded, and an error is thrown when
+          `indices` are out of range[0, x.shape[0]).
+        - On GPU, this does not throw an error for unsorted `segment_ids` and out-of-bound `indices`. Out-of-order
+          `segment_ids` result in safe but unspecified behavior, while out-of-range `indices` will be ignored.
+
+    Args:
+        x (Tensor): A Tensor, and its rank must be greater than or equal to 1.
+        indices (Tensor): A 1-D Tensor, with int32 or int64 data type.
+        segment_ids (Tensor): A 1-D Tensor, must have the same dtype as `indices`.
+            Values should be sorted and can be repeated.
+
+    Returns:
+        Tensor, whose dtype and rank is the same as `x`. The first dimension is equal to the value of the last element
+        of `segment_ids` plus one, and the other dimensions are the same as those of `x`.
+
+    Raises:
+        TypeError: If `x`, `indices` or `segment_ids` is not a Tensor.
+        TypeError: If the dtype of `x` is not one of the following dtype: float16, float32, float64.
+        TypeError: If the dtype of `indices` and `segment_ids` are not one of the following dtype: int32, int64.
+        TypeError: If the dtype of `indices` and `segment_ids` are not the same.
+        ValueError: If the shape of `x`, 'indices' or `segment_ids` don't meet the parameter description.
+        ValueError: If the size of 'indices' and `segment_ids` are not the same.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
+        >>> indices = Tensor([0, 1, 2], dtype=mindspore.int32)
+        >>> segment_ids = Tensor([1,2,2], dtype=mindspore.int32)
+        >>> out = ops.sparse_segment_mean(x, indices, segment_ids)
+        >>> print(out)
+        [[0. 0. 0.]
+         [0. 1. 2.]
+         [2. 4. 5.]]
     """
     return sparse_segment_mean_(x, indices, segment_ids)
 

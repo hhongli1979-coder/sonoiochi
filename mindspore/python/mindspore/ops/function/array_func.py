@@ -1209,6 +1209,52 @@ def expand_dims(input_x, axis):
     return expand_dims_(input_x, axis)
 
 
+def squeeze(input_x, axis=()):
+    """
+    Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
+
+    If :math:`axis=()`, it will remove all the dimensions of size 1.
+    If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
+    For example, if the dimension is not specified :math:`axis=()`, input shape is (A, 1, B, C, 1, D),
+    then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
+    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will not be
+    changed when :math:`axis=0` , but when :math:`axis=1` , the shape of the input Tensor will be changed to (A, B).
+
+    Note:
+        - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
+    and there is no Tensor data copy process.
+        - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
+
+    Args:
+        input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        axis (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will remove
+            all the dimensions of size 1 in the given axis parameter. If specified, it must be int32 or int64.
+            Default: (), an empty tuple.
+
+    Outputs:
+        Tensor, the shape of tensor is :math:`(x_1, x_2, ..., x_S)`.
+
+    Raises:
+        TypeError: If `axis` is neither an int nor tuple.
+        TypeError: If `axis` is a tuple whose elements are not all int.
+        ValueError: If the corresponding dimension of the specified axis isn't equal to 1.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
+        >>> squeeze = ops.Squeeze(2)
+        >>> output = squeeze(input_x)
+        >>> print(output)
+        [[1. 1.]
+         [1. 1.]
+         [1. 1.]]
+    """
+    squeeze_ = _get_cache_prim(P.Squeeze)(axis)
+    return squeeze_(input_x)
+
+
 def transpose(input_x, input_perm):
     """
     Permutes the dimensions of the input tensor according to input permutation.
@@ -1955,16 +2001,16 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
                       is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Parameter(Tensor(np.ones(8) * 10, mindspore.float32), name="x")
+        >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
         >>> indices = Tensor(np.array([[2], [4], [1], [7]]), mindspore.int32)
         >>> updates = Tensor(np.array([6, 7, 8, 9]), mindspore.float32)
         >>> output = ops.scatter_nd_max(input_x, indices, updates, False)
         >>> print(output)
-        [ 1. 8. 6.  4. 7.  6.  7. 9.]
-        >>> input_x = Parameter(Tensor(np.ones((4, 4, 4)) * 10, mindspore.int32))
+        [1. 8. 6. 4. 7. 6. 7. 9.]
+        >>> input_x = Parameter(Tensor(np.ones((4, 4, 4)), mindspore.int32))
         >>> indices = Tensor(np.array([[0], [2]]), mindspore.int32)
         >>> updates = Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]]), mindspore.int32)
@@ -2265,8 +2311,10 @@ def tensor_scatter_add(input_x, indices, updates):
     equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
-        If some values of the `indices` are out of bound, instead of raising an index error,
-        the corresponding `updates` will not be updated to `input_x`.
+        On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
+        the corresponding `updates` will not be updated to self tensor. On CPU, if some values of
+        the `indices` are out of bound, raising an index error. On Ascend, out of bound checking is
+        not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
 
     Args:
         - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
@@ -2315,8 +2363,10 @@ def tensor_scatter_sub(input_x, indices, updates):
     equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
-        If some values of the `indices` are out of bound, instead of raising an index error,
-        the corresponding `updates` will not be updated to `input_x`.
+        On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
+        the corresponding `updates` will not be updated to self tensor. On CPU, if some values of
+        the `indices` are out of bound, raising an index error. On Ascend, out of bound checking is
+        not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
 
     Args:
         input_x (Tensor): The target tensor. The dimension of input_x must be no less than indices.shape[-1].
@@ -2990,10 +3040,10 @@ def affine_grid(theta, output_size, align_corners=False):
     Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
 
     Args:
-        theta (Tensor) - The input tensor whose dtype is float16, float32.
-          Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
-        output_size (Tensor[int32]) - The target output image size. The input is a  1-dimensional Tensor.
-          The value of target output with format [N, C, H, W] for 2D grid or [N, C, D, H, W] for 3D grid.
+        theta (Tensor): The input tensor whose dtype is float16, float32.
+            Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
+        output_size (tuple[int]): The target output image size.
+            The value of target output with format [N, C, H, W] for 2D grid or [N, C, D, H, W] for 3D grid.
         align_corners (bool): If True, consider -1 and 1 to refer to the centers of the corner pixels rather
                               than the image corners. The default value is False.
 
@@ -3002,13 +3052,12 @@ def affine_grid(theta, output_size, align_corners=False):
         or [N, D, H, W, 3] for 3D grid.
 
     Raises:
-        TypeError: If `theta` or `output_size` is not a Tensor.
+        TypeError: If `theta` is not a Tensor or `output_size` is not a tuple.
         ValueError: If the shape of `theta` is not [N, 2, 3] or [N, 3, 4].
-        ValueError: the dimension of `output_size` is not 1;
-                    the size of `output_size` is not 4 or 5.
-        ValueError: If the shape of `theta` is [N, 2, 3], the dimension of `output_size` is not 4;
-                    If the shape of `theta` is [N, 3, 4], the dimension of `output_size` is not 5.
-                    If the output_size[0] is not equal to the shape[0] of theta.
+        ValueError: If the size of `output_size` is not 4 or 5.
+        ValueError: If the shape of `theta` is [N, 2, 3], the size of `output_size` is not 4;
+                    If the shape of `theta` is [N, 3, 4], the size of `output_size` is not 5.
+        ValueError: If the output_size[0] is not equal to the shape[0] of theta.
 
     Supported Platforms:
         ``GPU``
@@ -3018,7 +3067,7 @@ def affine_grid(theta, output_size, align_corners=False):
         >>> from mindspore import Tensor
         >>> import mindspore.ops as ops
         >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
-        >>> out_size = Tensor([1, 3, 2, 3], mindspore.int32)
+        >>> out_size = (1, 3, 2, 3)
         >>> output = op.affine_grid(theta, out_size, False)
         >>> print(output)
         [[[[-0.78333336 -0.06666666]
@@ -3986,6 +4035,7 @@ __all__ = [
     'batch_to_space_nd',
     'tuple_to_array',
     'expand_dims',
+    'squeeze',
     'transpose',
     'scatter_nd',
     'scatter_nd_add',
