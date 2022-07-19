@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <vector>
+#include <utility>
 #include "minddata/dataset/core/tensor.h"
 
 #include "minddata/dataset/engine/data_schema.h"
