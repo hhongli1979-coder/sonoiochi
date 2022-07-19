@@ -2101,12 +2101,33 @@ void DfGraphConvertor::DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pre
 void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input,
                                          uint64_t input_index) {
   MS_EXCEPTION_IF_NULL(adpt);
-  OperatorPtr src = Convert(node);
-  MS_EXCEPTION_IF_NULL(src);
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input);
   auto pred_adpt = FindAdapter(input, training_);
   MS_EXCEPTION_IF_NULL(pred_adpt);
   auto handles = pred_adpt->getOutputs(Convert(input));
-  adpt->setInput(src, input_index, std::make_shared<std::vector<OutHandler>>(handles));
+  auto ret = adpt->setInput(Convert(node), input_index, std::make_shared<std::vector<OutHandler>>(handles));
+  if (ret != SUCCESS) {
+    MS_LOG(ERROR) << "Set node input handle failed, node:" << node->fullname_with_scope()
+                  << ", input node: " << input->fullname_with_scope();
+  }
+}
+
+void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(adpt);
+  MS_EXCEPTION_IF_NULL(node);
+  auto inputs = node->inputs();
+  auto handles = std::make_shared<std::vector<OutHandler>>();
+  for (size_t i = 1; i < inputs.size(); i++) {
+    OutHandler handler = GetNormalOpInput(node, inputs[i]);
+    handles->emplace_back(handler);
+    // TODO(jiaorui): is_pred_handler?
+    AddGraphConstInput(handler.op);
+  }
+  auto ret = adpt->setInput(Convert(node), 0, handles);
+  if (ret != SUCCESS) {
+    MS_LOG(ERROR) << "Set node input handle failed, node:" << node->fullname_with_scope();
+  }
 }
 
 void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
@@ -2124,6 +2145,11 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     return;
   }
   MS_LOG(DEBUG) << "op:  " << src->GetName() << "'s input size is " << input_size - 1;
+
+  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    SetMakeTupleInput(adpt, node);
+    return;
+  }
 
   for (size_t i = 1; i < input_size; i++) {
     AnfNodePtr pred = (case_flag != 0) ? case_input_handle_cache_[node.get()]->at(i - 1) : inputs[i];
