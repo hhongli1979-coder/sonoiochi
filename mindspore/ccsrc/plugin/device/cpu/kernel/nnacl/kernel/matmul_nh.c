@@ -13,20 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_NNACL_EXPERIMENT_FP32_FUNCS_H_
-#define MINDSPORE_NNACL_EXPERIMENT_FP32_FUNCS_H_
 
-#include "nnacl/kernel.h"
+#include "nnacl/kernel/matmul_nh.h"
+#include "nnacl/experimental/ms_core.h"
+#include "nnacl/matmul_parameter.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+typedef struct NhMatmulStru {
+  KernelBase *base;
+  MatMulParameter *param;
+} NhMatmulStru;
 
-void InitFp32Funcs(CoreFuncs *funcs_);
-
-void GetPostParameters(ActType act, float *min, float *max);
-
-#ifdef __cplusplus
+void NhMatmul(uint8_t *a_ptr, uint8_t *b_ptr, uint8_t *bias, uint8_t *c_ptr, int row, int deep, int col,
+              ActType act_type, int thread_num, KernelBase *base) {
+  return;
 }
-#endif
-#endif  // MINDSPORE_NNACL_EXPERIMENT_FP32_FUNCS_H_

@@ -13,12 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_NNACL_EXPERIMENT_CORE_FUNCS_H_
-#define MINDSPORE_NNACL_EXPERIMENT_CORE_FUNCS_H_
+
+#ifndef MINDSPORE_NNACL_EXPERIMENT_MS_CORE_H_
+#define MINDSPORE_NNACL_EXPERIMENT_MS_CORE_H_
+
+#include <float.h>
+#include "nnacl/op_base.h"
+#include "nnacl/exp_parameter.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef struct CoreFuncs {
   int pack;
   int byte;
+  int (*ExpFusion)(const void *src_data, void *dst_data, const ExpParameter *param, int task_id);
+
+  /* ncx matmul */
   void (*InitMatmulTileCount)(int *row_tile, int *deep_tile, int *col_tile);
   void (*PackNcX)(const void *src, void *dst, int batch, int plane, int channel);
   void (*UnPackNcX)(const void *src, void *dst, int batch, int plane, int channel);
@@ -28,6 +40,35 @@ typedef struct CoreFuncs {
                  size_t dst_stride, float min, float max);
   void (*MatMulRes)(void *c_ptr, void *a_ptr, void *b_ptr, void *bias, size_t row, size_t deep, size_t col,
                     size_t dst_stride, float min, float max);
+  void (*PostParam)(ActType act, float *min, float *max);
+
+  /* nhwc matmul */
+  int row_tile;
+  int col_tile;
 } CoreFuncs;
 
-#endif  // MINDSPORE_NNACL_EXPERIMENT_CORE_FUNCS_H_
+/* x86 */
+void InitCore(CoreFuncs *funcs_);
+
+/* arm64 fp32 */
+void InitFp32Core(CoreFuncs *funcs_);
+
+/* arm64 fp16 */
+void InitFp16Core(CoreFuncs *funcs_);
+
+/* arm32 */
+void InitArm32Core(CoreFuncs *funcs_);
+
+/* avx */
+void InitAvxCore(CoreFuncs *funcs_);
+
+/* avx512 */
+void InitAvx512Core(CoreFuncs *funcs_);
+
+/* sse */
+void InitSseCore(CoreFuncs *funcs_);
+
+#ifdef __cplusplus
+}
+#endif
+#endif  // MINDSPORE_NNACL_EXPERIMENT_MS_CORE_H_

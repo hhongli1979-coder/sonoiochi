@@ -15,7 +15,7 @@
  */
 
 #include "nnacl/experimental/base_matmul.h"
-#include "nnacl/experimental/fp32_funcs.h"
+#include "nnacl/experimental/ms_core.h"
 
 typedef struct BaseMatmulStru {
   KernelBase *base;
@@ -81,7 +81,7 @@ void BaseMatmul(uint8_t *a_ptr, uint8_t *b_ptr, uint8_t *bias, uint8_t *c_ptr, i
   basemm.row_unit = row / row_tile;
 
   if (bias != NULL || act_type != ActType_No) {
-    GetPostParameters(act_type, &basemm.min, &basemm.max);
+    basemm.base->funcs->PostParam(act_type, &basemm.min, &basemm.max);
   }
 
   basemm.tmp_ptr = (uint8_t *)basemm.base->env->alloc(basemm.base->env->allocator,

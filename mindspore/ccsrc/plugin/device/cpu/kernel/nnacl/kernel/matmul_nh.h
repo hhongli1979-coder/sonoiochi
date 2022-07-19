@@ -13,12 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_NNACL_EXPERIMENT_MATMUL_NH_H_
+#define MINDSPORE_NNACL_EXPERIMENT_MATMUL_NH_H_
 
-#include "nnacl/experimental/fp16_funcs.h"
+#include "nnacl/kernel.h"
 
-void InitFp16Funcs(CoreFuncs *funcs_) {
-#ifdef ENABLE_ARM64
-  funcs_->pack = C8NUM;
-  funcs_->byte = sizeof(float16_t);
+#ifdef __cplusplus
+extern "C" {
 #endif
+void MatmulNh(uint8_t *a_ptr, uint8_t *b_ptr, uint8_t *bias, uint8_t *c_ptr, int row, int deep, int col,
+              ActType act_type, int thread_num, KernelBase *base);
+
+#ifdef __cplusplus
 }
+#endif
+#endif  // MINDSPORE_NNACL_EXPERIMENT_BASE_MATMUL_H_
