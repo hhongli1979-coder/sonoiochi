@@ -110,3 +110,4 @@ mindspore.COOTensor
         :property:
 
         返回COOTensor的非零元素值。
+

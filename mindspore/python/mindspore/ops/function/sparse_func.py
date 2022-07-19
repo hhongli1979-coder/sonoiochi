@@ -15,7 +15,11 @@
 
 """Defines sparse operators with functional form."""
 
-from ..operations.sparse_ops import DenseToCSRSparseMatrix, CSRSparseMatrixToSparseTensor
+from ..operations.sparse_ops import (
+    DenseToCSRSparseMatrix,
+    CSRSparseMatrixToSparseTensor,
+    SparseAdd
+)
 from ..operations.array_ops import GatherNd
 from ...common import CSRTensor, COOTensor, Tensor
 from ...common import dtype as mstype
@@ -146,10 +150,72 @@ def csr_to_coo(tensor):
                                                             tensor.indptr, tensor.indices, tensor.values)
     return COOTensor(indices, values, shape)
 
+
+def sparse_add(x1, x2, thresh):
+    """
+    sum the input SparseTensor(COO format).
+
+    Args:
+        x1 (COOTensor): the first SparseTensor to sum.
+        x2 (COOTensor): the second SparseTensor to sum.
+        thresh (Tensor): A 0-D Tensor, represents the magnitude threshold that determines
+            if an output value/index pair pair take space.
+
+    Returns:
+        output: A COOTensor, the result of sum the input SparseTensor.
+
+    Raises:
+        ValueError: If any input(x1/x2)'s indices's dim is not equal to 2.
+        ValueError: If any input(x1/x2)'s values's dim is not equal to 1.
+        ValueError: If any input(x1/x2)'s shape's dim is not equal to 1.
+        ValueError: If thresh's dim is not equal to 0.
+        TypeError: If any input(x1/x2)'s indices's type is not equal to int64.
+        TypeError: If any input(x1/x2)'s shape's type is not equal to int64.
+        ValueError: If any input(x1/x2)'s indices's length is not equal to
+            its values's length.
+        TypeError: If any input(x1/x2)'s values's type is not equal to anf of
+            (int8/int16/int32/int64/float32/float64/complex64/complex128).
+        TypeError: If thresh's type is not equal to anf of
+            (int8/int16/int32/int64/float32/float64).
+        TypeError: If x1's indices's type is not equal to x2's indices's type.
+        TypeError: If x1's values's type is not equal to x2's values's type.
+        TypeError: If x1's shape's type is not equal to x2's shape's type.
+        TypeError: If (x1/x2)'s value's type is not match to thresh's type.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int64)
+        >>> values0 = Tensor([1, 2], dtype=mstype.int32)
+        >>> shape0 = (3, 4)
+        >>> input0 = COOTensor(indics0, values0, shape0)
+        >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int64)
+        >>> values1 = Tensor([3, 4], dtype=mstype.int32)
+        >>> shape1 = (3, 4)
+        >>> input1 = COOTensor(indics1, values1, shape1)
+        >>> thres = Tensor(0, dtype=mstype.int32)
+        >>> out = F.sparse_add(input0, input1, thres)
+        >>> print(out)
+        COOTensor(shape = [3, 4], dtype = Int32, indices=Tensor(shape=[2,2],
+        dtype = Int64, value=[[0 1], [1 2]]),  values=Tensor(shape[2],
+        dtype=Int32, value=[4 6]))
+    """
+    x1_indices = x1.indices
+    x1_values = x1.values
+    x2_indices = x2.indices
+    x2_values = x2.values
+    den_shp = Tensor(x1.shape)
+    add_op = SparseAdd()
+    indices, values, _ = add_op(x1_indices, x1_values, den_shp, x2_indices, x2_values, den_shp, thresh)
+    return COOTensor(indices, values, x1.shape)
+
+
 __all__ = [
     'dense_to_sparse_coo',
     'dense_to_sparse_csr',
-    'csr_to_coo'
+    'csr_to_coo',
+    'sparse_add'
 ]
 
 __all__.sort()
