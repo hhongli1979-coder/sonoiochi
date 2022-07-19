@@ -789,9 +789,14 @@ class SparseMatrixSparseMatMul(Primitive):
         >>> x2_col_indices = Tensor([0, 0, 1], dtype=ms.int32)
         >>> x2_values = Tensor([2.0, 7.0, 8.0], dtype=ms.float32)
         >>> sparse_matrix_sparse_mat_mul = ops.SparseMatrixSparseMatMul()
+<<<<<<< HEAD
         >>> out = sparse_matrix_sparse_mat_mul( \
                 x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values, \
                 x2_dense_shape, x2_batch_pointers, x2_row_pointers, x2_col_indices, x2_values)
+=======
+        >>> out = sparse_matrix_sparse_mat_mul(x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values,
+        ...                                    x2_dense_shape, x2_batch_pointers, x2_row_pointers, x2_col_indices, x2_values)
+>>>>>>> fe8d52e86a0c71cd0263c62b402283046e769896
         >>> print(out)
         [1]
     """
@@ -873,5 +878,9 @@ class SparseTensorToCSRSparseMatrix(Primitive):
         self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(
             inputs=['x_indices', 'x_values', 'x_dense_shape'],
+<<<<<<< HEAD
             outputs=['y_dense_shape', 'y_batch_pointers', 'y_row_pointers', \
                 'y_col_indices', 'y_values'])
+=======
+            outputs=['y_dense_shape', 'y_batch_pointers', 'y_row_pointers', 'y_col_indices', 'y_values'])
+>>>>>>> fe8d52e86a0c71cd0263c62b402283046e769896
