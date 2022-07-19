@@ -749,3 +749,51 @@ class CSRSparseMatrixToDense(Primitive):
         self.init_prim_io_names(
             inputs=['x_dense_shape', 'x_batch_pointers', 'x_row_pointers', 'x_col_indices', 'x_values'],
             outputs=['y'])
+
+
+class RaggedTensorToSparse(PrimitiveWithInfer):
+    """
+    Converts a RaggedTensor into a SparseTensor with the same values . 
+
+    Args:
+        RAGGED_RANK: the dynamic of input rt_nested_splits with type int.
+        Tsplits: A required attribute, the type is int64 . 
+
+    Inputs:
+        **rt_nested_splits**(Tensor): A list of at least 1 Tensor objects with the same type 
+            in: int32, int64. The row_splits for the RaggedTensor. It's a dynamic input.
+        **rt_dense_values**(Tensor): A Tensor. The flat_values for the RaggedTensor Must be one of the following types: bool, int8, int16, uint16, int32, 
+            int64, double, float, float16 . 
+
+    Outputs:
+        sparse_indices: A Tensor of type int64.
+        sparse_values: A Tensor. Has the same type as rt_dense_values.
+        sparse_dense_shape: A Tensor of type int64 . 
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> rt_nested_splits = Tensor([0,3,3,5,6], dtype=ms.int64)
+        >>> rt_dense_values = Tensor([1, 2, 3, 4, 5, 6], dtype=ms.float32)
+        >>> tensor_sparse = ops.RaggedTensorToSparse()
+        >>> out = tensor_sparse(rt_nested_splits, rt_dense_values)
+        >>> print(out)
+            sparse_indices: [[0,0],[0,1],[0,2],[2,0],[2,1],[3,0]]
+            sparse_values: [1,2,3,4,5,6]
+            sparse_dense_shape: [3,4]
+"""
+@prim_attr_register
+def __init__(self, RAGGED_RANK=1, Tsplits):
+    validator.check_value_type('RAGGED_RANK', RAGGED_RANK, [int], self.name)
+    validator.check_value_type('Tsplits', Tsplits, [int64], self.name)
+    self.init_prim_io_names(inputs=['rt_nested_splits', 'rt_dense_values'], outputs=['sparse_indices',
+                                    'sparse_values', 'sparse_dense_shape'])
+
+def __infer__(self, rt_nested_splits, rt_dense_values):
+    validator.check_tensor_dtype_valid('rt_nested_splits', rt_nested_splits['dtype'], [mstype.int32, mstype.int64], self.name)
+    valid_types = (mstype.float16, mstype.float32, mstype.float64, mstype.int32, mstype.int64, 
+                   mstype.bool, mstype.int8, mstype.uint8, mstype.int16, mstype.uint16)
+    args = {'rt_dense_values': rt_dense_values['dtype'], 'sparse_values':sparse_values['dtype']}
+    validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
+    rt_nested_shape = rt_nested_splits['shape']

@@ -4026,6 +4026,11 @@ test_case_sparse_ops = [
                         Tensor([1], mstype.int32),
                         Tensor([1], mstype.float32)],
         'desc_bprop': [Tensor([1], mstype.float32)]}),
+    ('RaggedTensorToSparse',{
+        'block':RaggedTensorToSparse(RAGGED_RANK=1),
+        'desc_inputs':[Tensor(np.array([0,3,3,5,6]), mstype.int64),
+                    Tensor(np.array([1,2,3,4,5,6]), mstype.float32)],
+        'skip': ['backward']}), 
 ]
 
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
