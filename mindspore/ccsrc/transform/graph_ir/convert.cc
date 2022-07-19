@@ -1875,9 +1875,7 @@ void DfGraphConvertor::AutoMonadSetControlInput(const AnfNodePtr &node) {
   AutoMonadSetInput(node);
 }
 
-bool DfGraphConvertor::IsNoOpTypeNode(const AnfNodePtr &node) {
-  return (IsPrimitiveCNode(node, prim::kPrimUpdateState) || IsPrimitiveCNode(node, prim::kPrimReturn));
-}
+bool DfGraphConvertor::IsNoOpTypeNode(const AnfNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimUpdateState); }
 
 void DfGraphConvertor::SetControlInputForNoOp(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
@@ -2029,6 +2027,10 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
     MS_LOG(ERROR) << "Node or input is null.";
     return false;
   }
+  // UpdateState has no data input
+  if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+    return false;
+  }
 
   // skip input of UMonad, IOMonad
   if (IsValueNode<UMonad>(input) || IsValueNode<IOMonad>(input)) {
@@ -2044,7 +2046,7 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
   }
 
   const PrimitiveSet has_control_node = {prim::kPrimLoad, prim::kPrimDepend, prim::kPrimTupleGetItem};
-  if (input_index == 1 && IsOneOfPrimitiveCNode(node, has_control_node)) {
+  if (input_index != 0 && IsOneOfPrimitiveCNode(node, has_control_node)) {
     return false;
   }
 
@@ -2161,7 +2163,7 @@ void DfGraphConvertor::SetNodeInput(const AnfNodePtr node) {
   if (!node->isa<CNode>()) {
     return;
   }
-  if (op_cache_.find(node.get()) == op_cache_.end() || IsNoOpTypeNode(node)) {
+  if (op_cache_.find(node.get()) == op_cache_.end()) {
     return;
   }
   auto cnode = node->cast<CNodePtr>();
