@@ -39,7 +39,8 @@ class dataset:
         stddev_vec = np.array([0.229, 0.224, 0.225])
         norm_img = np.zeros(img_array.shape).astype('float32')
         for i in range(img_array.shape[0]):
-            # for each pixel in each channel, divide the value by 255 to get value between [0, 1] and then normalize
+            # for each pixel in each channel, divide the value by 255
+            # to get value between [0, 1] and then normalize
             norm_img[i, :, :] = (img_array[i, :, :]/255 -
                                  mean_vec[i]) / stddev_vec[i]
         return norm_img
@@ -80,27 +81,32 @@ def inference(inference_model, inference_data):
 
 
 def post_process(inference_data):
-    # Get the index of the maximum value of the output data, which is the prediction class
+    # Get the index of the maximum value of the output data ,which is the
+    # prediction class
     res_label = inference_data.argmax(axis=1)
     return res_label
 
 
 def get_args():
     parser = argparse.ArgumentParser(
-        description='Used to verify the inference accuracy of common models on ImageNet using Mindspore-Lite')
+        description='Used to verify the inference accuracy of common models\
+                     on ImageNet using Mindspore-Lite')
     parser.add_argument('--dataset_dir', '-d', type=str,
                         required=True,
                         help="Path to a directory containing ImageNet dataset.\n\
-                              This folder should conatin the val subfolder and the label file synsets.txt")
+                              This folder should conatin the val subfolder and\
+                              the label file synsets.txt")
     parser.add_argument('--model', '-m', type=str,
                         required=True,
                         help='The mindspore-lite model file for inference')
     parser.add_argument('--num_of_cls', '-c', type=int,
                         default=100,
-                        help='Number of classes to use ,Your input must between 1 to 1000')
+                        help='Number of classes to use ,\
+                              Your input must between 1 to 1000')
     parser.add_argument('--num_per_cls', '-n', type=int,
                         default=1,
-                        help='Number of samples to use per class,Your input must between 1 to 50')
+                        help='Number of samples to use per class,\
+                        Your input must between 1 to 50')
     return parser.parse_args()
 
 
@@ -118,7 +124,9 @@ if __name__ == '__main__':
         image_dir = path.join(imagnet_val_dir, cls_id)
         img_dataset = dataset(image_dir)
         # get the number of samples to use per class
-        cur_data_len = args.num_per_cls if args.num_per_cls < img_dataset.len() else img_dataset.len()
+        cur_data_len = args.num_per_cls \
+            if args.num_per_cls < img_dataset.len()else img_dataset.len()
+
         for idx in range(cur_data_len):
             inference_data = img_dataset.getitem(idx)
             res_data = inference(inference_model, inference_data)
@@ -126,5 +134,5 @@ if __name__ == '__main__':
             accuracy += (res_label == cls_label)
 
     accuracy = accuracy / (args.num_of_cls * args.num_per_cls)
-    print("When using {0} classes with {1} samples each,the inference accuracy is {2}".format(
-        args.num_of_cls, args.num_per_cls, accuracy))
+    print("When using {0} classes with {1} samples each,the inference accuracy \
+    is {2}".format(args.num_of_cls, args.num_per_cls, accuracy))
