@@ -17,6 +17,7 @@
 from ...common import dtype as mstype
 from .. import functional as F
 from .. import operations as P
+from .. import _grad as G
 from ..operations import _csr_ops
 from ..operations.sparse_ops import SparseAdd
 from ..operations._sparse_grad_ops import SparseAddGrad
@@ -298,4 +299,13 @@ def get_bprop_csr2coo(self):
 def get_bprop_coo2csr(self):
     def bprop(row_indices, height, out, dout):
         return zeros_like(row_indices), zeros_like(height)
+    return bprop
+
+
+@bprop_getters.register(P.sparse_ops.SparseMatrixSoftmax)
+def get_bprop_sparse_matrix_softmax(self):
+    grad_op = P.sparse_ops.SparseMatrixSoftmaxGrad(self.dtype)
+    def bprop(shape, batch_pointers, row_pointers, col_indices, values, out, dout):
+        values_grad = grad_op(shape, batch_pointers, row_pointers, col_indices, values, out, dout)
+        return (), zeros_like(batch_pointers), row_pointers, col_indices, values_grad
     return bprop
