@@ -156,6 +156,8 @@ from .addcdiv import _addcdiv_aicpu
 from .unique_consecutive import _unique_consecutive_aicpu
 from .sparse_tensor_to_csr_sparse_matrix import _sparse_tensor_to_csr_sparse_matrix_aicpu
 from .csr_sparse_matrix_to_sparse_tensor import _csr_sparse_matrix_to_sparse_tensor_aicpu
+from .sparse_fill_empty_rows import _sparse_fill_empty_rows_aicpu
+from .sparse_fill_empty_rows_grad import _sparse_fill_empty_rows_grad_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
 from .random_shuffle import _random_shuffle_aicpu
 from .reservoir_replay_buffer import _rrb_create_op_cpu

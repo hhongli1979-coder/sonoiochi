@@ -168,7 +168,9 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                 kNonZeroOpName,
                                                 kSparseSparseMinimumOpName,
                                                 kRpcRecvOpName,
-                                                kAdaptiveMaxPool3DGradOpName};
+                                                kAdaptiveMaxPool3DGradOpName,
+                                                kSparseFillEmptyRows,
+                                                kSparseFillEmptyRowsGrad};
 
   auto iter = kComputeDepend.find(name);
   return iter != kComputeDepend.end();
