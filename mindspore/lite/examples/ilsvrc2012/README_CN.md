@@ -1,5 +1,5 @@
 # 概述
-本文主要讲解如何通过Python api 来构建mindspore-lite的推理模型，同时在ILSVRC2012-ImageNet数据集来验证指定模型的推理精度。
+本文主要讲解如何通过Python api 来构建mindspore-lite的推理模型，同时在ILSVRC2012-ImageNet数据集上验证指定模型的推理精度。
 
 ## 数据集准备
 本例选用在计算机视觉分类任务中最常用的数据集[ImageNet](https://image-net.org/challenges/LSVRC/2012/)，因为本例只是验证MindSpore-Lite 模型的推理精度，所以仅需要对val验证集进行下载。另外，直接下载的验证集是没有对图像进行分类的，所以你需要使用形如[valprep.sh](https://raw.githubusercontent.com/soumith/imagenetloader.torch/master/valprep.sh)来将验证集中的文件结构与训练集保持一致，方便后续的验证工作。如下所示为分类后的验证集结构示意。
