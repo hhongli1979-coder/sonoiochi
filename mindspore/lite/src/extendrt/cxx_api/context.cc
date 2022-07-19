@@ -24,6 +24,7 @@ constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
 constexpr auto kModelOptionGPUEnableFP16 = "mindspore.option.gpu.enable_fp16";
 constexpr auto kModelOptionKirinNpuFrequency = "mindspore.option.kirin_npu.frequency";
 constexpr auto kModelOptionDeviceID = "mindspore.option.device_id";
+constexpr auto kModelOptionProvider = "mindspore.option.provider";
 constexpr auto kModelOptionGPUDeviceID = kModelOptionDeviceID;
 constexpr auto kModelOptionGPUPrecisionMode = "mindspore.option.gpu.precision_mode";
 constexpr auto kModelOptionAscend910DeviceID = kModelOptionDeviceID;
@@ -48,6 +49,7 @@ struct Context::Data {
   bool enable_parallel_ = false;
   std::vector<int32_t> affinity_core_list_;
   int affinity_mode_ = 2;
+  std::shared_ptr<Delegate> delegate = nullptr;
 };
 
 struct DeviceInfoContext::Data {
@@ -111,12 +113,29 @@ std::vector<int32_t> Context::GetThreadAffinityCoreList() const {
   return data_->affinity_core_list_;
 }
 
+std::shared_ptr<Delegate> Context::GetDelegate() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return nullptr;
+  }
+  return data_->delegate;
+}
+
 std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
   MS_EXCEPTION_IF_NULL(data_);
   return data_->device_info_list;
 }
 
 DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}
+
+std::vector<char> DeviceInfoContext::GetProviderChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionProvider);
+  return StringToChar(ref);
+}
 
 void CPUDeviceInfo::SetEnableFP16(bool is_fp16) {
   MS_EXCEPTION_IF_NULL(data_);
@@ -169,6 +188,15 @@ void GPUDeviceInfo::SetPrecisionMode(const std::vector<char> &precision_mode) {
   MS_EXCEPTION_IF_NULL(data_);
   data_->params[kModelOptionGPUPrecisionMode] = CharToString(precision_mode);
 }
+
+void DeviceInfoContext::SetProvider(const std::vector<char> &provider) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionProvider] = CharToString(provider);
+}
+
 std::vector<char> GPUDeviceInfo::GetPrecisionModeChar() const {
   MS_EXCEPTION_IF_NULL(data_);
   const std::string &ref = GetValue<std::string>(data_, kModelOptionGPUPrecisionMode);

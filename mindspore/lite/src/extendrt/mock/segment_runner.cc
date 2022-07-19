@@ -175,36 +175,36 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
 // Notes:
 //   This implementation will convert the nodes into a subgraph
 //   that will run using the MsVM.
-template <typename T>
-LinConvertResult Convert(const GraphSegmentPtr &segment, const std::string &) {
-  MS_EXCEPTION_IF_NULL(segment);
-  LinConvertResult result;
+// template <typename T>
+// LinConvertResult Convert(const GraphSegmentPtr &segment, const std::string &) {
+//   MS_EXCEPTION_IF_NULL(segment);
+//   LinConvertResult result;
 
-  FuncGraphPtr fg = nullptr;
-  AnfNodePtrList inputs;
-  AnfNodePtrList outputs;
+//   FuncGraphPtr fg = nullptr;
+//   AnfNodePtrList inputs;
+//   AnfNodePtrList outputs;
 
-  std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(segment->nodes_);
+//   std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(segment->nodes_);
 
-  // Clone in case g contains subgraphs that have a different manager
-  fg = BasicClone(fg);
+//   // Clone in case g contains subgraphs that have a different manager
+//   fg = BasicClone(fg);
 
-  std::shared_ptr<VMImpl> vm = std::make_shared<T>();
+//   std::shared_ptr<VMImpl> vm = std::make_shared<T>();
 
-  result.run =
-    std::make_shared<RunFunc>([fg, vm](const VectorRef &args) -> VectorRef { return vm->RunGraph(fg, args); });
-  result.inputs = inputs;
-  result.outputs = outputs;
-  result.graph_id = UINT32_MAX;
+//   result.run =
+//     std::make_shared<RunFunc>([fg, vm](const VectorRef &args) -> VectorRef { return vm->RunGraph(fg, args); });
+//   result.inputs = inputs;
+//   result.outputs = outputs;
+//   result.graph_id = UINT32_MAX;
 
-  return result;
-}
+//   return result;
+// }
 
-LinkFuncType MsVmConvert = Convert<VM>;
+// LinkFuncType MsVmConvert = Convert<VM>;
 
-std::set<std::string> backend_list = {
-  kMsConvert,
-  kMsVm,
-};
+// std::set<std::string> backend_list = {
+//   kMsConvert,
+//   kMsVm,
+// };
 }  // namespace compile
 }  // namespace mindspore
