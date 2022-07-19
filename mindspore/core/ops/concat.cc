@@ -109,6 +109,57 @@ TypePtr ConcatInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types_with_complex_and_bool, prim_name);
   return elements[0]->BuildType();
 }
+
+template <typename T>
+std::vector<T> TensorValueToVector(const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  std::vector<T> value;
+  auto element_size = tensor->data().size();
+  auto *data = static_cast<T *>(tensor->data_c());
+  for (auto i = 0; i < element_size; i++) {
+    value.push_back(data[i]);
+  }
+  return value;
+}
+
+bool ConcatInferSpecicalValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
+                              std::vector<int64_t> *ret_min_value, std::vector<int64_t> *ret_max_value) {
+  auto elements = input_args[0]->isa<abstract::AbstractTuple>()
+                    ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
+                    : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
+  auto element0 = elements[0]->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(element0);
+  auto element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kShape];
+  auto element0_rank = element0_shape.size();
+  bool has_special_value = false;
+
+  if (element0_rank == 1) {
+    for (size_t i = 0; i < elements.size(); ++i) {
+      auto ele = elements[i]->cast<abstract::AbstractTensorPtr>();
+      auto min_value = ele->get_min_value();
+      auto max_value = ele->get_max_value();
+      auto const_value = ele->BuildValue();
+      if (min_value != nullptr && max_value != nullptr) {
+        has_special_value = true;
+        auto min_value_vector = GetValue<std::vector<int64_t>>(min_value);
+        auto max_value_vector = GetValue<std::vector<int64_t>>(max_value);
+        ret_min_value->insert(ret_min_value->end(), min_value_vector.begin(), min_value_vector.end());
+        ret_max_value->insert(ret_max_value->end(), max_value_vector.begin(), max_value_vector.end());
+        continue;
+      }
+      if (const_value != nullptr) {
+        auto const_value_tensor = const_value->cast<tensor::TensorPtr>();
+        if (const_value_tensor == nullptr) {
+          continue;
+        }
+        std::vector<int64_t> const_value_vector = TensorValueToVector<int64_t>(const_value_tensor);
+        ret_min_value->insert(ret_min_value->end(), const_value_vector.begin(), const_value_vector.end());
+        ret_max_value->insert(ret_max_value->end(), const_value_vector.begin(), const_value_vector.end());
+      }
+    }
+  }
+  return has_special_value;
+}
 }  // namespace
 
 void Concat::Init(const int64_t axis) { this->set_axis(axis); }
@@ -122,12 +173,26 @@ MIND_API_OPERATOR_IMPL(Concat, BaseOperator);
 AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   const int64_t kInputNum = 1;
+  bool has_special_value = false;
+  std::vector<int64_t> ret_min_value;
+  std::vector<int64_t> ret_max_value;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
   auto infer_type = ConcatInferType(primitive, input_args);
   auto infer_shape = ConcatInferShape(primitive, input_args);
+  has_special_value = ConcatInferSpecicalValue(primitive, input_args, &ret_min_value, &ret_max_value);
+  if (has_special_value) {
+    auto tensor_type = infer_type->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_type);
+    auto elem = std::make_shared<abstract::AbstractScalar>(std::make_shared<AnyValue>(), tensor_type->element());
+    auto min_value = MakeValue(ret_min_value);
+    auto max_value = MakeValue(ret_max_value);
+    auto abs_tensor = std::make_shared<abstract::AbstractTensor>(elem, infer_shape);
+    abs_tensor->set_value_range(min_value, max_value);
+    return abs_tensor;
+  }
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Concat, prim::kPrimConcat, ConcatInfer, nullptr, true);

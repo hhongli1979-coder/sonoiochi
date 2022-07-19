@@ -50,6 +50,7 @@
 #include "utils/shape_utils.h"
 #include "utils/parallel_node_check.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -383,11 +384,13 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
   py::tuple max_value_tuple(len);
   py::tuple min_shape_tuple(len);
   py::tuple max_shape_tuple(len);
+  std::vector<py::dict> res;
   bool dyn_shape = false;
   bool dyn_value = false;
 
   for (size_t i = 0; i < len; i++) {
     py::dict out = ConvertAbstractToPython(arg_tuple->elements()[i]);
+    res.push_back(out);
     shape_tuple[i] = out[ATTR_SHAPE];
     dtype_tuple[i] = out[ATTR_DTYPE];
     value_tuple[i] = out[ATTR_VALUE];
@@ -397,9 +400,6 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
       min_value_tuple[i] = out[ATTR_MIN_VALUE];
       max_value_tuple[i] = out[ATTR_MAX_VALUE];
       dyn_value = true;
-    } else {
-      min_value_tuple[i] = out[ATTR_VALUE];
-      max_value_tuple[i] = out[ATTR_VALUE];
     }
 
     // Elements in tuple is tensor, which shape is dynamic.
@@ -421,13 +421,28 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
     dic[ATTR_VALUE] = value_tuple;
   }
 
-  if (dyn_value) {
-    dic[ATTR_MIN_VALUE] = min_value_tuple;
-    dic[ATTR_MAX_VALUE] = max_value_tuple;
-  }
   if (dyn_shape) {
     dic[ATTR_MIN_SHAPE] = min_shape_tuple;
     dic[ATTR_MAX_SHAPE] = max_shape_tuple;
+  }
+  if (dyn_value) {
+    for (size_t i = 0; i < len; i++) {
+      if (!res[i].contains(py::str(ATTR_MIN_VALUE)) && !res[i].contains(py::str(ATTR_MAX_VALUE))) {
+        auto const_abstract_value = arg_tuple->elements()[i]->cast<abstract::AbstractTensorPtr>();
+        MS_EXCEPTION_IF_NULL(const_abstract_value);
+        auto const_value = const_abstract_value->BuildValue();
+        MS_EXCEPTION_IF_NULL(const_value);
+        auto const_tensor = const_value->cast<tensor::TensorPtr>();
+        if (const_tensor == nullptr) {
+          return dic;
+        }
+        std::vector<int64_t> const_tensor_vector = TensorValueToVector<int64_t>(const_tensor);
+        min_value_tuple[i] = BuildValue(MakeValue(const_tensor_vector));
+        max_value_tuple[i] = BuildValue(MakeValue(const_tensor_vector));
+      }
+    }
+    dic[ATTR_MIN_VALUE] = min_value_tuple;
+    dic[ATTR_MAX_VALUE] = max_value_tuple;
   }
 
   return dic;
@@ -464,11 +479,13 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
   py::list max_value_list(len);
   py::list min_shape_list(len);
   py::list max_shape_list(len);
+  std::vector<py::dict> res;
   bool dyn_value = false;
   bool dyn_shape = false;
 
   for (size_t i = 0; i < len; i++) {
     py::dict out = ConvertAbstractToPython(arg_list->elements()[i]);
+    res.push_back(out);
     shape_list[i] = out[ATTR_SHAPE];
     dtype_list[i] = out[ATTR_DTYPE];
     value_list[i] = out[ATTR_VALUE];
@@ -478,9 +495,6 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
       min_value_list[i] = out[ATTR_MIN_VALUE];
       max_value_list[i] = out[ATTR_MAX_VALUE];
       dyn_value = true;
-    } else {
-      min_value_list[i] = out[ATTR_VALUE];
-      max_value_list[i] = out[ATTR_VALUE];
     }
 
     // Elements in list is tensor, which shape is dynamic.
@@ -503,13 +517,28 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
     dic[ATTR_VALUE] = value_list;
   }
 
-  if (dyn_value) {
-    dic[ATTR_MIN_VALUE] = min_value_list;
-    dic[ATTR_MAX_VALUE] = max_value_list;
-  }
   if (dyn_shape) {
     dic[ATTR_MIN_SHAPE] = min_shape_list;
     dic[ATTR_MAX_SHAPE] = max_shape_list;
+  }
+  if (dyn_value) {
+    for (size_t i = 0; i < len; i++) {
+      if (!res[i].contains(py::str(ATTR_MIN_VALUE)) && !res[i].contains(py::str(ATTR_MAX_VALUE))) {
+        auto const_abstract_value = arg_list->elements()[i]->cast<abstract::AbstractTensorPtr>();
+        MS_EXCEPTION_IF_NULL(const_abstract_value);
+        auto const_value = const_abstract_value->BuildValue();
+        MS_EXCEPTION_IF_NULL(const_value);
+        auto const_tensor = const_value->cast<tensor::TensorPtr>();
+        if (const_tensor == nullptr) {
+          return dic;
+        }
+        std::vector<int64_t> const_tensor_vector = TensorValueToVector<int64_t>(const_tensor);
+        min_value_list[i] = BuildValue(MakeValue(const_tensor_vector));
+        max_value_list[i] = BuildValue(MakeValue(const_tensor_vector));
+      }
+    }
+    dic[ATTR_MIN_VALUE] = min_value_list;
+    dic[ATTR_MAX_VALUE] = max_value_list;
   }
 
   return dic;
