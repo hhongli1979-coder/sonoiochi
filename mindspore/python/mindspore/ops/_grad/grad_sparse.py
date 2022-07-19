@@ -25,6 +25,7 @@ from ..composite.multitype_ops._constexpr_utils import infer_out_shape
 from .grad_base import bprops, bprop_getters
 from .._utils.utils import is_shape_unknown
 
+
 # Unused parameters are placeholders.
 
 
@@ -89,6 +90,7 @@ def get_bprop_sparse_tensor_dense_matmul(self):
         if is_half:
             values_grad = P.Cast()(values_grad, mstype.float16)
         return zeros_like(indices), values_grad, zeros_like(dense_shape), dense_grad
+
     return bprop
 
 
@@ -99,6 +101,7 @@ def get_bprop_sparse_add(self):
     shape_op = P.Shape()
     dyn_shape_op = P.TensorShape()
     reshape = P.Reshape()
+
     def bprop(x1_indices, x1_values, x1_shape, x2_indices, x2_values, x2_shape, thresh, out, dout):
         dx1, dx2 = sparse_add_grad(dout[1], x1_indices, x2_indices, out[0])
         shp = shape_op(x1_indices)
@@ -144,6 +147,7 @@ def get_bprop_sparse_add(self):
         ret6 = zeros_like(thresh_shape)
         ret = (ret0, ret1, ret2, ret3, ret4, ret5, ret6,)
         return ret
+
     return bprop
 
 
@@ -184,6 +188,7 @@ def bprop_csr_tensor_get_dense_shape(csr_tensor, out, dout):
 @bprop_getters.register(_csr_ops.CSRReduceSum)
 def get_bprop_csr_reduce_sum(self):
     "Back-propagation for CSRReduceSum."
+
     def bprop(indptr, indices, values, shape, axis, out, dout):
         output_shape_kept_dims = F.reduced_shape(shape, axis)
         tile_scaling = F.tuple_div(shape, output_shape_kept_dims)
@@ -191,12 +196,14 @@ def get_bprop_csr_reduce_sum(self):
         values_grad = F.csr_gather(indptr, indices, values_grad_dense, shape)
         res = (indptr, indices, values_grad, (), zeros_like(axis))
         return res
+
     return bprop
 
 
 @bprop_getters.register(_csr_ops.CSRMV)
 def get_bprop_csr_mv(self):
     "Back-propagation for CSRMV."
+
     def bprop(indptr, indices, values, dense_shape, dense, out, dout):
         rows = F.csr2coo(indptr, indices.shape[0])
         idx_dtype = rows.dtype
@@ -214,6 +221,7 @@ def get_bprop_csr_mv(self):
         values_grad = F.reduce_sum(parts_a * parts_b, 1)
         res = (indptr, indices, values_grad, (), dense_grad)
         return res
+
     return bprop
 
 
@@ -227,6 +235,7 @@ def get_bprop_csr_mul(self):
     could be used instead, which bypass the constraint by making use of the indices in the CSR input
     to index the dense input.
     """
+
     def bprop(indptr, indices, values, shape, dense, out, dout):
         csr_tensor_grad_value = F.csr_mul(F.make_csr_tensor(indptr, indices, dout, shape), dense)
         dense_grad_value = F.mul(dout, values)
@@ -242,6 +251,7 @@ def get_bprop_csr_mul(self):
             dense_grad = F.tensor_scatter_update(zeros_like(dense), coo_idx, dense_grad_value)
         res = (indptr, indices, csr_tensor_grad_value, (), dense_grad)
         return res
+
     return bprop
 
 
@@ -255,6 +265,7 @@ def get_bprop_csr_div(self):
     could be used instead, which bypass the constraint by making use of the indices in the CSR input
     to index the dense input.
     """
+
     def bprop(indptr, indices, values, shape, dense, out, dout):
         batch_dim_csr_start = 2
         batch_dim_dense_start = len(dense.shape) - (len(shape) - batch_dim_csr_start)
@@ -284,6 +295,7 @@ def get_bprop_csr_div(self):
             dense_grad = P.ReduceSum(True)(csr_tensor_grad_value, reduce_y)
         res = (indptr, indices, csr_tensor_grad_value, (), dense_grad)
         return res
+
     return bprop
 
 
@@ -291,6 +303,7 @@ def get_bprop_csr_div(self):
 def get_bprop_csr2coo(self):
     def bprop(indptr, nnz, out, dout):
         return zeros_like(indptr), zeros_like(nnz)
+
     return bprop
 
 
@@ -298,4 +311,16 @@ def get_bprop_csr2coo(self):
 def get_bprop_coo2csr(self):
     def bprop(row_indices, height, out, dout):
         return zeros_like(row_indices), zeros_like(height)
+
+    return bprop
+
+
+@bprop_getters.register(P.sparse_ops.SparseMatrixSoftmax)
+def get_bprop_sparse_matrix_softmax(self):
+    grad_op = P.sparse_ops.SparseMatrixSoftmaxGrad(self.dtype)
+
+    def bprop(shape, batch_pointers, row_pointers, col_indices, values, out, dout):
+        values_grad = grad_op(shape, batch_pointers, row_pointers, col_indices, values, out, dout)
+        return (), zeros_like(batch_pointers), row_pointers, col_indices, values_grad
+
     return bprop
