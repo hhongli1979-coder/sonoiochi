@@ -110,6 +110,7 @@ nvinfer1::ILayer *ActivationTensorRT::AddActivation(nvinfer1::INetworkDefinition
                                                     float min_value, float max_value, nvinfer1::ITensor *trt_in_tensor,
                                                     schema::QuantType quant_type) {
   std::unordered_set<schema::ActivationType> plugin_activation = {schema::ActivationType::ActivationType_SIGMOID,
+                                                                  schema::ActivationType::ActivationType_SWISH,
                                                                   schema::ActivationType::ActivationType_GELU};
   bool use_plugin = false;
   if (plugin_activation.find(activation_type) != plugin_activation.end()) {
