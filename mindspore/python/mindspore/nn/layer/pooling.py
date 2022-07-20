@@ -27,7 +27,7 @@ from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
 from mindspore.nn.cell import Cell
 
 __all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d', 'MaxPool1d', 'AdaptiveAvgPool1d', 'AdaptiveMaxPool1d',
-           'AdaptiveMaxPool2d', 'AdaptiveMaxPool3d', 'AdaptiveAvgPool2d']
+           'AdaptiveMaxPool2d', 'AdaptiveMaxPool3d', 'AdaptiveAvgPool2d', 'AdaptiveAvgPool3d']
 
 
 class _PoolNd(Cell):
@@ -568,6 +568,90 @@ class AdaptiveAvgPool2d(Cell):
 
     def construct(self, x):
         return self.adaptive_avgpool2d(x)
+
+
+import math
+@constexpr
+def compute_kernel_size(inp_shape, output_size):
+    if len(inp_shape) == 5:
+        input_d, input_h, input_w = inp_shape[2], inp_shape[3], inp_shape[4]
+    elif len(inp_shape) == 4:
+        input_d, input_h, input_w = inp_shape[1], inp_shape[2], inp_shape[3]
+    else:
+        raise ValueError("input must has 4 or 5 dim, but got {}.".format(len(inp_shape)))
+    output_size = [inp_shape[-3 + i] if output_size[i] == None else output_size[i] for i in range(3)]
+    stride_d = input_d // output_size[0]
+    stride_h = input_h // output_size[1]
+    stride_w = input_w // output_size[2]
+    kernel_d = input_d - (output_size[0]-1)*stride_d
+    kernel_h = input_h - (output_size[1]-1)*stride_h
+    kernel_w = input_w - (output_size[2]-1)*stride_w
+    return (kernel_d, kernel_h, kernel_w), (stride_d, stride_h, stride_w)
+
+
+class AdaptiveAvgPool3d(Cell):
+    r"""
+    3D adaptive average pooling for temporal data.
+
+    This operator applies a 3D adaptive average pooling to an input signal composed of multiple input planes.
+    That is, for any input size, the size of the specified output is D x H x W.
+    The number of output features is equal to the number of input features.
+
+    The input and output data format can be "NCDHW" and "CDHW". N is the batch size, C is the number of channels,
+    H is the feature height, and W is the feature width.
+
+    .. math::
+        \begin{align}
+        h_{start} &= floor(i * H_{in} / H_{out})\\
+        h_{end} &= ceil((i + 1) * H_{in} / H_{out})\\
+        w_{start} &= floor(j * W_{in} / W_{out})\\
+        w_{end} &= ceil((j + 1) * W_{in} / W_{out})\\
+        Output(i,j) &= \frac{\sum Input[h_{start}:h_{end}, w_{start}:w_{end}]}{(h_{end}- h_{start})
+        * (w_{end}- w_{start})}
+        \end{align}
+
+    Args:
+        output_size (Union[int, tuple]): The target output size is D x H x W.
+            `ouput_size` can be a tuple consisted of int type H and W, or a single H for H x H, or None.
+            If it is None, it means the output size is the same as the input size.
+
+    Inputs:
+        - **x** (Tensor) - The input of AdaptiveAvgPool3d, which is a 4D or 5D tensor,
+          with float16, float32 or float64 data type.
+
+    Outputs:
+        Tensor of shape :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+
+    Raises:
+        ValueError: If `output_size` is a tuple and the length of `output_size` is not 3.
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is not float16, float32 or float64.
+        ValueError: If the dimension of `input_x` is less than or equal to the dimension of `output_size`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> pool = nn.AdaptiveAvgPool3d(2)
+        >>> input_x = Tensor(np.random.randn(1, 32, 7, 9, 9), mindspore.float32)
+        >>> output = pool(input_x)
+        >>> result = output.shape
+        >>> print(result)
+        (1, 32, 2, 2, 2)
+    """
+
+    def __init__(self, output_size):
+        """Initialize AdaptiveAvgPool3d."""
+        super(AdaptiveAvgPool3d, self).__init__()
+        validator.check_value_type('output_size', output_size, [int, tuple, list], self.cls_name)
+        if isinstance(output_size, (tuple, list)):
+            validator.check_int(len(output_size), 3, Rel.EQ, 'length of output_size', self.cls_name)
+        self.output_size = (output_size, output_size, output_size) if isinstance(output_size, int) else output_size
+
+    def construct(self, x):
+        inp_shape = x.shape
+        kernel_size, stride = compute_kernel_size(inp_shape, self.output_size)
+        return P.AvgPool3D(kernel_size, stride)(x)
 
 
 class AdaptiveMaxPool1d(Cell):
