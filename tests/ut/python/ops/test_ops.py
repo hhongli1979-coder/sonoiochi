@@ -41,6 +41,7 @@ from mindspore.ops.operations.math_ops import Trace
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.math_ops import MatrixSolve
 from mindspore.ops.operations.math_ops import CholeskySolve
+from mindspore.ops.operations.math_ops import Eigh
 from mindspore.ops.operations.math_ops import ComplexAbs
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import STFT
@@ -1695,6 +1696,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1.0, 0.0], [0.0, 1.0]]).astype(np.float32)),
                         Tensor(np.array([[5.0, 2.0], [3.0, 5.0]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[3.0, 5.0], [5.0, 7.0]]).astype(np.float32))]}),
+    ('Eigh', {
+        'block': Eigh(uplo = "L"),
+        'desc_inputs': [[[1,2,3],[2,4,5],[3,5,6]]],
+        'desc_bprop': [[[1,2,3],[2,4,5],[3,5,6]]]
+    })
     ('DenseToCSRSparseMatrix', {
         'block': DenseToCSRSparseMatrix(),
         'desc_inputs': [Tensor(np.array([[1, 0], [0, 1]]).astype(np.float32)),
