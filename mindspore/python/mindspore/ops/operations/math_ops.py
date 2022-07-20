@@ -6276,9 +6276,13 @@ class STFT(Primitive):
         - **y** (Tensor) - A tensor containing the STFT result with shape described above.
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations.math_ops import STFT
+        >>> import numpy as np
         >>> x = Tensor(np.random.rand(2,7192), mindspore.float32)
         >>> window =  Tensor(np.random.rand(64), mindspore.float32)
-        >>> stft = ops.STFT(64, 16, 64, False, True, True)
+        >>> stft = STFT(64, 16, 64, False, True, True)
         >>> output = stft(x, window)
         >>> print(output.shape)
         (2, 33, 446)
