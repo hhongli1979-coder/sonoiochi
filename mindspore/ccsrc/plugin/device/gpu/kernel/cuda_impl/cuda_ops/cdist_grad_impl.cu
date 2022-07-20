@@ -24,10 +24,10 @@ __device__ __forceinline__ T sign(T val) {
 }
 
 template <typename T>
-__global__ void InitOutput(T *x_grad, const size_t x_size) {
+__global__ void InitOutput(T *grad, const size_t size) {
   T zero = 0.0;
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < x_size; pos += blockDim.x * gridDim.x) {
-    x_grad[pos] = zero;
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
+    grad[pos] = zero;
   }
   return;
 }
@@ -49,8 +49,6 @@ __global__ void CdistGradOne(T *grad, T *dist, T *t1, T *t2, T *res, double p, i
   int64_t i = k / r2;
   int64_t j = k % r2;
 
-  // const float grad_k = static_cast<float>(grad[k]);
-  // const float dist_k = static_cast<float>(dist[k]);
   const T grad_k = grad[k];
   const T dist_k = dist[k];
 
@@ -59,11 +57,10 @@ __global__ void CdistGradOne(T *grad, T *dist, T *t1, T *t2, T *res, double p, i
   const T * self_i = start + init;
   const T * self_j = t2 + l * l2_size + j * m + init;
 
-  T * res_i = res + l * l_size + (r1 * j + i) * m + init;
+  T * res_i = res + l * l_size + i * m + init;
 
   for (; self_i < end; self_i += stride, self_j += stride, res_i += stride) {
     T res = grad_k * sign(*self_i - *self_j);
-    res = res + res;
     MsAtomicAdd(res_i, res);
   }
 }
@@ -93,7 +90,7 @@ __global__ void CdistGradLessthanTwo(T *grad, T *dist, T *t1, T *t2, T *res, dou
   const T * self_i = start + init;
   const T * self_j = t2 + l * l2_size + j * m + init;
 
-  T * res_i = res + l * l_size + (r1 * j + i) * m + init;
+  T * res_i = res + l * l_size + i * m + init;
 
   for (; self_i < end; self_i += stride, self_j += stride, res_i += stride) {
     float res;
@@ -132,7 +129,7 @@ __global__ void CdistGradTwo(T *grad, T *dist, T *t1, T *t2, T *res, double p, i
   const T * self_i = start + init;
   const T * self_j = t2 + l * l2_size + j * m + init;
 
-  T * res_i = res + l * l_size + (r1 * j + i) * m + init;
+  T * res_i = res + l * l_size + i * m + init;
 
   for (; self_i < end; self_i += stride, self_j += stride, res_i += stride) {
     float res = 0;
@@ -168,7 +165,7 @@ __global__ void CdistGradP(T *grad, T *dist, T *t1, T *t2, T *res, double p, int
   const T * self_i = start + init;
   const T * self_j = t2 + l * l2_size + j * m + init;
 
-  T * res_i = res + l * l_size + (r1 * j + i) * m + init;
+  T * res_i = res + l * l_size + i * m + init;
 
   for (; self_i < end; self_i += stride, self_j += stride, res_i += stride) {
     float res = 0;
@@ -205,7 +202,7 @@ __global__ void CdistGradInf(T *grad, T *dist, T *t1, T *t2, T *res, double p, i
   const T * self_i = start + init;
   const T * self_j = t2 + l * l2_size + j * m + init;
 
-  T * res_i = res + l * l_size + (r1 * j + i) * m + init;
+  T * res_i = res + l * l_size + i * m + init;
 
   for (; self_i < end; self_i += stride, self_j += stride, res_i += stride) {
     float diff = static_cast<float>(*self_i - *self_j);
@@ -219,10 +216,11 @@ template <typename T>
 void CalCdistGrad(size_t out_size, int64_t l1_size, int64_t l2_size, T *grad_start, T *dist_start, T *t1_start,
                   T *t2_start, T *res_start, int64_t m, double p, int64_t r1, int64_t r2, int64_t batch, const uint32_t &device_id,
                   cudaStream_t cuda_stream) {
-  // if (p == 0.0 || grad_start->numel() == 0 || t1_start->numel() == 0 || t2_start->numel() == 0) {
-  //   res_start->fill_(0);
-  //   return;
-  // }
+  InitOutput<<<CUDA_BLOCKS(device_id, out_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(res_start, out_size);
+  
+  if (p == 0.0 || out_size == 0 || l1_size == 0 || l2_size == 0) {
+    return;
+  }
 
   const int block_x = 64;
   const int block_y = 16;
@@ -239,7 +237,6 @@ void CalCdistGrad(size_t out_size, int64_t l1_size, int64_t l2_size, T *grad_sta
 
   const int64_t r_size = r1 * r2;
   
-
   if (std::isinf(p)) {
     CdistGradInf<T><<<grid, block, 0, cuda_stream>>>(grad_start, dist_start, t1_start, t2_start, res_start, p, r1, r2, m, count, 
                                                      r_size, l1_size, l2_size);
