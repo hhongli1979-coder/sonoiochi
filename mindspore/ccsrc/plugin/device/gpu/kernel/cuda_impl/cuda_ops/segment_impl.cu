@@ -53,20 +53,11 @@ void max_val_init(DataType *init_val) {
   *init_val = std::numeric_limits<DataType>::max();
 }
 
-template <>
-void max_val_init(half *init_val) {
-  *init_val = __int2half_rd(65504);
-}
-
 template <typename DataType>
 void min_val_init(DataType *init_val) {
   *init_val = std::numeric_limits<DataType>::min();
 }
 
-template <>
-void min_val_init(half *init_val) {
-  *init_val = __int2half_rd(-65504);
-}
 
 template <typename IndexType>
 __global__ void CalSegmentPos(const IndexType *segment_ids_ptr, size_t *segment_pos_ptr, const size_t segment_size) {
