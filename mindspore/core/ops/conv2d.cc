@@ -50,15 +50,6 @@ void CheckShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   }
 }
 
-void CheckShapeAllPositive(const std::string &op, const ShapeVector &shape) {
-  for (size_t i = 0; i < shape.size(); ++i) {
-    if (shape[i] < 0) {
-      MS_LOG(EXCEPTION) << "For '" << op << "',  shape element [" << i
-                        << "] must be positive integer, but got: " << shape[i] << ".";
-    }
-  }
-}
-
 int64_t CheckAttrPositiveInt64(const std::string &op, const ValuePtr &attr, const std::string &attr_name) {
   MS_EXCEPTION_IF_NULL(attr);
   auto attr_value = attr->cast<Int64ImmPtr>();
@@ -201,10 +192,10 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   CheckAndConvertUtils::CheckMinMaxShape(w_shape, &w_min_shape, &w_max_shape);
   CheckShapeAnyAndPositive(prim_name + " x_shape", x_shape);
   CheckShapeAnyAndPositive(prim_name + " w_shape", w_shape);
-  CheckShapeAllPositive(prim_name + " x_min_shape", x_min_shape);
-  CheckShapeAllPositive(prim_name + " x_max_shape", x_max_shape);
-  CheckShapeAllPositive(prim_name + " w_min_shape", w_min_shape);
-  CheckShapeAllPositive(prim_name + " w_max_shape", w_max_shape);
+  CheckShapeAnyAndPositive(prim_name + " x_min_shape", x_min_shape);
+  CheckShapeAnyAndPositive(prim_name + " x_max_shape", x_max_shape);
+  CheckShapeAnyAndPositive(prim_name + " w_min_shape", w_min_shape);
+  CheckShapeAnyAndPositive(prim_name + " w_max_shape", w_max_shape);
   const uint64_t n_axis = 0;
   uint64_t c_axis = 1;
   uint64_t h_axis = 2;
@@ -279,10 +270,17 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
     output_shape_min = {x_min_shape[n_axis], out_channel, output_hw_min[0], output_hw_min[1]};
     output_shape_max = {x_max_shape[n_axis], out_channel, output_hw_max[0], output_hw_max[1]};
   }
+  abstract::ShapePtr shape;
   CheckShapeAnyAndPositive(prim_name + " output_shape", output_shape);
-  CheckShapeAllPositive(prim_name + " output_shape_min", output_shape_min);
-  CheckShapeAllPositive(prim_name + " output_shape_max", output_shape_max);
-  return std::make_shared<abstract::Shape>(output_shape, output_shape_min, output_shape_max);
+  CheckShapeAnyAndPositive(prim_name + " output_shape_min", output_shape_min);
+  CheckShapeAnyAndPositive(prim_name + " output_shape_max", output_shape_max);
+  if (output_hw_max[0] != -1 && output_hw_max[1] != -1) {
+    shape = std::make_shared<abstract::Shape>(output_shape, output_shape_min, output_shape_max);
+  } else {
+    shape = std::make_shared<abstract::Shape>(output_shape);
+  }
+
+  return shape;
 }
 
 TypePtr Conv2dInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
