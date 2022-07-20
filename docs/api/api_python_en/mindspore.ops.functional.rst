@@ -372,8 +372,6 @@ Array Operation
      - Refer to :class:`mindspore.ops.Squeeze`.
    * - mindspore.ops.strided_slice
      - Refer to :class:`mindspore.ops.StridedSlice`.
-   * - mindspore.ops.tensor_scatter_update
-     - Refer to :class:`mindspore.ops.TensorScatterUpdate`.
    * - mindspore.ops.tensor_slice
      - `tensor_slice` will be deprecated in the future. Please use `mindspore.ops.slice` instead.
 

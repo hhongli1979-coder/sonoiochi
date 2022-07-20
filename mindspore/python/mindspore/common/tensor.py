@@ -2304,49 +2304,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_sub')()(self, indices, updates)
 
-    def scatter_min(self, indices, updates):
-        """
-        By comparing the value at the position indicated by `indices` in self tensor with the value in the `updates`,
-        the value at the index will eventually be equal to the smallest one to create a new tensor.
-
-        The last axis of the index is the depth of each index vector. For each index vector,
-        there must be a corresponding value in `updates`. The shape of `updates` should be
-        equal to the shape of `input_x[indices]`. For more details, see case below.
-
-        Note:
-            If some values of the `indices` are out of range, instead of raising an index error,
-            the corresponding `updates` will not be updated to `input_x`.
-
-        Args:
-            indices (Tensor): The index of input tensor whose data type is int32 or int64.
-                The rank must be at least 2.
-            updates (Tensor): The tensor to update the input tensor, has the same type as input,
-                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
-
-        Returns:
-            Tensor, has the same shape and type as `input_x`.
-
-        Raises:
-            TypeError: If dtype of `indices` is neither int32 nor int64.
-            ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
-
-        Supported Platforms:
-            ``GPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]).astype('float32'))
-            >>> indices = Tensor(np.array([[0, 0], [0, 0]]).astype('int32'))
-            >>> updates = Tensor(np.array([1.0, 2.2]).astype('float32'))
-            >>> output = x.scatter_min(indices, updates)
-            >>> print(output)
-            [[ -0.1  0.3  3.6]
-            [ 0.4  0.5 -3.2]]
-        """
-        self._init_check()
-        return tensor_operator_registry.get('tensor_scatter_min')()(self, indices, updates)
-
     def scatter_max(self, indices, updates):
         """
         By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
@@ -3909,82 +3866,35 @@ class Tensor(Tensor_):
             return output, counts
         return output
 
-    def unique_with_pad(self, pad_num):
-        """
-        Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
+    def diag(self):
+        r"""
+        Constructs a diagonal tensor with a given diagonal values.
 
-        The basic function is the same as the Unique operator, but the UniqueWithPad operator adds a Pad function.
-        The returned tuple(`y`, `idx`) after the self tensor is processed by the unique operator,
-        in which the shapes of `y` and `idx` are mostly not equal. Therefore, in order to solve the above situation,
-        the UniqueWithPad operator will fill the `y` Tensor with the `pad_num` specified by the user
-        to make it have the same shape as the Tensor `idx`.
-
-        Args:
-            pad_num (int): Pad num. The data type is an int.
+        Assume self tensor has dimensions :math:`[D_1,... D_k]`, the output is a tensor of
+        rank 2k with dimensions :math:`[D_1,..., D_k, D_1,..., D_k]` where:
+        :math:`output[i_1,..., i_k, i_1,..., i_k] = self[i_1,..., i_k]` and 0 everywhere else.
 
         Returns:
-            tuple(Tensor), tuple of 2 tensors, `y` and `idx`.
-            - y (Tensor) - The unique elements filled with pad_num, the shape and data type same as self tensor.
-            - idx (Tensor) - The index of each value of self tensor in the unique output `y`,
-              the shape and data type same as self tensor.
+            Tensor, has the same dtype as self tensor.
 
         Raises:
-            TypeError: If dtype of self tensor is neither int32 nor int64.
-            ValueError: If length of shape of self tensor is not equal to 1.
+            ValueError: If rank of self tensor is less than 1.
 
         Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
+            ``Ascend`` ``GPU``
 
         Examples:
-            >>> import numpy as np
             >>> from mindspore import Tensor
-            >>> from mindspore import dtype as mstype
-            >>> x = Tensor(np.array([1, 1, 2, 2, 3, 1]), mstype.int32)
-            >>> output, idx = x.unique_with_pad(pad_num=0)
+            >>> x = Tensor([1, 2, 3, 4])
+            >>> output = x.diag()
             >>> print(output)
-            [1 2 3 0 0 0]
-            >>> print(idx)
-            [0 0 1 1 2 0]
+            [[1, 0, 0, 0],
+             [0, 2, 0, 0],
+             [0, 0, 3, 0],
+             [0, 0, 0, 4]]
         """
         self._init_check()
-        return tensor_operator_registry.get("unique_with_pad")()(self, pad_num)
-
-    def xdivy(self, y):
-        """
-        Divides self tensor by the input tensor element-wise. Returns zero when self is zero.
-
-        self and `y` comply with the implicit type conversion rules to make the data types consistent.
-        'y' must be tensor or scalar, When y is tensor, dtypes of self and y cannot be bool at the same time,
-        and the shapes of them could be broadcast. When y is scalar, the scalar could only be a constant.
-
-        Args:
-            - **y** (Union[Tensor, Number, bool]) - The second input is a number,
-              or a bool when the first input is a tensor, or a tensor whose data type is float16,
-              float32, float64, complex64, complex128 or bool.
-
-        Returns:
-            Tensor, the shape is the same as the one after broadcasting,
-            and the data type is the one with higher precision or higher digits among the two inputs.
-
-        Raises:
-            TypeError: If `y` is not one of the following: Tensor, Number, bool.
-            TypeError: If dtype of self and 'y' is not in [float16, float32, float64, complex64, complex128, bool].
-            ValueError: If self could not be broadcast to a tensor with shape of `y`.
-            RuntimeError: If the data type of `y` conversion of Parameter is given
-                          but data type conversion of Parameter is not supported.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> x = Tensor(np.array([2, 4, -1]), mindspore.float32)
-            >>> y = Tensor(np.array([2, 2, 2]), mindspore.float32)
-            >>> output = x.xdivy(y)
-            >>> print(output)
-            [ 1.   2.  -0.5]
-        """
-        self._init_check()
-        return tensor_operator_registry.get("xdivy")()(self, y)
+        return tensor_operator_registry.get('diag')()(self)
 
     def split(self, axis=0, output_num=1):
         """
@@ -4024,51 +3934,6 @@ class Tensor(Tensor_):
              [2, 2]]))
         """
         return tensor_operator_registry.get('split')(axis, output_num)(self)
-
-
-    def xlogy(self, y):
-        r"""
-        Computes the self tensor multiplied by the logarithm of input tensor element-wise.
-        Returns zero when self tensor is zero. The data type of the self tensor should be
-        `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
-        `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
-        To make it clear, the following content will use `x` to represent the self tensor.
-
-        .. math::
-
-            out_i = x_{i}\ln{y_{i}}
-
-        Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-        The inputs must be two tensors or one tensor and one scalar.
-        When the inputs are two tensors,
-        dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
-        When the inputs are one tensor and one scalar,
-        the scalar could only be a constant.
-
-        Args:
-            y (Union[Tensor, number.Number, bool]): The `y` input is a number.Number or
-              a bool or a tensor whose data type is number or bool.
-
-        Returns:
-            Tensor, the shape is the same as the one after broadcasting,
-            and the data type is the one with higher precision or higher digits among the two inputs.
-
-        Raises:
-            TypeError: If `y` is not a number.Number or a bool or a Tensor.
-            TypeError: If dtype of `x` and 'y' is not in [float16, float32, float64] .
-            ValueError: If `x` could not be broadcast to a tensor with shape of `y`.
-
-        Supported Platforms:
-            ``Ascend`` ``CPU``
-
-        Examples:
-            >>> x = Tensor(np.array([-5, 0, 4]), mindspore.float32)
-            >>> y = Tensor(np.array([2, 2, 2]), mindspore.float32)
-            >>> print(x.xlogy(y))
-            [-3.465736   0.        2.7725887]
-        """
-        return tensor_operator_registry.get("xlogy")()(self, y)
-
 
     def erf(self):
         r"""

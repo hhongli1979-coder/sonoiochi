@@ -4465,8 +4465,6 @@ __all__ = [
     'tensor_floordiv',
     'floor_div',
     'floordiv',
-    'tensor_xdivy',
-    'xdivy',
     'tensor_pow',
     'pow',
     'pows',
@@ -4539,8 +4537,6 @@ __all__ = [
     'deg2rad',
     'stft',
     'rad2deg',
-    'truncate_div',
-    'truncate_mod',
     'gumbel_softmax',
     'matmul',
     'baddbmm',
@@ -4550,6 +4546,6 @@ __all__ = [
     'prod',
     'log2',
     'approximate_equal',
-    'xlogy'
+    'approximate_equal'
 ]
 __all__.sort()

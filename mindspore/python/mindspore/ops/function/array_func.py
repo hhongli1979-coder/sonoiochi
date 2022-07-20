@@ -3717,7 +3717,6 @@ __all__ = [
     'tensor_scatter_sub',
     'tensor_scatter_mul',
     'tensor_scatter_div',
-    'tensor_scatter_min',
     'tensor_scatter_elements',
     'unsorted_segment_min',
     'unsorted_segment_max',
@@ -3742,7 +3741,6 @@ __all__ = [
     'broadcast_to',
     'col2im',
     'split',
-    'max',
-    'unsorted_segment_sum',
+    'max'
 ]
 __all__.sort()
