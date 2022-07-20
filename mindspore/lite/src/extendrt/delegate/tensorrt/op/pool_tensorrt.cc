@@ -96,7 +96,7 @@ int PoolTensorRT::AddInnerOp(TensorRTContext *ctx) {
     activation_layer->setName((op_name_ + "_activation").c_str());
   }
   nvinfer1::ITensor *out_trt_tensor = activation_layer->getOutput(0);
-  out_trt_tensor->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(out_trt_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{out_trt_tensor, Format::NCHW, false});
   MS_LOG(DEBUG) << "output " << GetTensorFormat(tensorrt_out_tensors_[0]);
   return RET_OK;

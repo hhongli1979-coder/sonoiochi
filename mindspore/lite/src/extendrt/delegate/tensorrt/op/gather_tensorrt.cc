@@ -100,7 +100,7 @@ int GatherTensorRT::AddInnerOp(TensorRTContext *ctx) {
     squeeze->setReshapeDimensions(ConvertCudaDims(old_shape));
     op_output = squeeze->getOutput(0);
   }
-  op_output->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(op_output, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{op_output, gather_input.format_, gather_input.same_format_});
   return RET_OK;
 }

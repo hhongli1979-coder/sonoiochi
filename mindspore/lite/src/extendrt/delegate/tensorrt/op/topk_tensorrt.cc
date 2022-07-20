@@ -74,8 +74,10 @@ int TopKTensorRT::AddInnerOp(TensorRTContext *ctx) {
     index_out_tensor->setName((op_name_ + "_index_output").c_str());
   }
   if (out_tensors_.size() == INPUT_SIZE2) {
+    ctx->RegisterTensor(value_out_tensor, out_tensors_[0].Name());
     AddInnerOutTensors(ITensorHelper{value_out_tensor, topk_input.format_, true});
   }
+  ctx->RegisterTensor(index_out_tensor, out_tensors_[out_tensors_.size() == INPUT_SIZE2].Name());
   AddInnerOutTensors(ITensorHelper{index_out_tensor, topk_input.format_, true});
   return RET_OK;
 }

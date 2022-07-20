@@ -69,7 +69,7 @@ int CastTensorRT::AddInnerOp(TensorRTContext *ctx) {
 #endif
   cast_layer->setName(op_name_.c_str());
   nvinfer1::ITensor *cast_out = cast_layer->getOutput(0);
-  cast_out->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(cast_out, out_tensors_[0].Name());
   this->AddInnerOutTensors(
     ITensorHelper{cast_out, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
   this->layer_ = cast_layer;

@@ -85,7 +85,7 @@ int ResizeTensorRT::AddInnerOp(TensorRTContext *ctx) {
     return RET_ERROR;
   }
 
-  resize_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(resize_layer->getOutput(0), out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{resize_layer->getOutput(0), Format::NCHW, false});
   MS_LOG(DEBUG) << "output " << GetTensorFormat(tensorrt_out_tensors_[0]);
   this->layer_ = resize_layer;

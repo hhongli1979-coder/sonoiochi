@@ -86,7 +86,7 @@ int ScatterNdTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
 
   nvinfer1::ITensor *out_tensor = scatter_layer->getOutput(0);
-  out_tensor->setName((op_name_ + "_0").c_str());
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{out_tensor, scatter_input.format_, scatter_input.same_format_});
   this->layer_ = scatter_layer;
   return RET_OK;

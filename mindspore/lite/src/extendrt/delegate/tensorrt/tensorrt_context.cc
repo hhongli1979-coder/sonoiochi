@@ -46,11 +46,40 @@ void TensorRTContext::RegisterLayer(nvinfer1::ILayer *layer, const std::string &
   layer->setName((basename + "_" + std::to_string(counter_++)).c_str());
 }
 
+void TensorRTContext::RegisterTensor(nvinfer1::ITensor *tensor) { trt_name2trt_tensor_[tensor->getName()] = tensor; }
+
+void TensorRTContext::RegisterOutputTensor(const std::string &out_name, const std::string &tensor_name) {
+  out_ms_name2trt_name_[out_name] = tensor_name;
+}
+
+std::string TensorRTContext::GetOutputTensorByName(const std::string &name) { return out_ms_name2trt_name_[name]; }
+
 void TensorRTContext::RegisterTensor(nvinfer1::ITensor *tensor, const std::string &basename) {
   if (tensor == nullptr) {
     MS_LOG(ERROR) << "Register null tensor!";
     return;
   }
-  tensor->setName((basename + "_" + std::to_string(counter_++)).c_str());
+  std::string trt_name = basename + "_" + std::to_string(counter_++);
+  MS_LOG(DEBUG) << "ms_tensor " << basename << " register to " << trt_name;
+  ms_name2trt_name_[basename] = trt_name;
+  trt_name2trt_tensor_[trt_name] = tensor;
+  tensor->setName(trt_name.c_str());
+}
+
+nvinfer1::ITensor *TensorRTContext::MsName2Tensor(const std::string &ms_name) {
+  auto trt_name_opt = MsName2TrtName(ms_name);
+  if (!trt_name_opt) {
+    MS_LOG(ERROR) << "Can not find ITensor for " << ms_name;
+    return nullptr;
+  }
+  return trt_name2trt_tensor_[ms_name2trt_name_[ms_name]];
+}
+
+std::experimental::optional<std::string> TensorRTContext::MsName2TrtName(const std::string &ms_name) {
+  auto it = ms_name2trt_name_.find(ms_name);
+  if (it == ms_name2trt_name_.end()) {
+    return std::experimental::nullopt;
+  }
+  return std::experimental::optional<std::string>(it->first);
 }
 }  // namespace mindspore::lite

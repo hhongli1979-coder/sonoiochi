@@ -57,7 +57,7 @@ int SoftMaxTensorRT::AddInnerOp(TensorRTContext *ctx) {
     MS_LOG(ERROR) << "softmax output tensor create failed for TensorRT.";
     return RET_ERROR;
   }
-  out_tensor->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(out_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(
     ITensorHelper{out_tensor, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
   return RET_OK;

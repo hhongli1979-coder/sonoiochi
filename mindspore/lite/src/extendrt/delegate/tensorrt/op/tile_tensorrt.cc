@@ -93,7 +93,7 @@ int TileTensorRT::RunAsConcat(TensorRTContext *ctx, const ITensorHelper &tile_in
   concat_layer->setName(op_name_.c_str());
   nvinfer1::ITensor *tile_out = concat_layer->getOutput(0);
   layer_ = concat_layer;
-  tile_out->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(tile_out, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{tile_out, tile_input.format_, true});
   return RET_OK;
 }

@@ -63,7 +63,7 @@ int GatherDTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
   nvinfer1::ITensor *gatherd_out = gatherd_layer->getOutput(0);
   gatherd_layer->setName(op_name_.c_str());
-  gatherd_out->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(gatherd_out, out_tensors_[0].Name());
   this->AddInnerOutTensors(
     ITensorHelper{gatherd_out, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
   this->layer_ = gatherd_layer;

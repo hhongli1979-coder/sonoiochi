@@ -80,7 +80,7 @@ int ScaleTensorRT::AddInnerOp(TensorRTContext *ctx) {
     op_out_tensor = activation_layer->getOutput(0);
   }
 
-  op_out_tensor->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(op_out_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{op_out_tensor, out_format_, out_same_format_});
   MS_LOG(DEBUG) << "output " << GetTensorFormat(tensorrt_out_tensors_[0]);
   return RET_OK;

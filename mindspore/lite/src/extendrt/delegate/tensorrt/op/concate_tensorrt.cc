@@ -105,7 +105,7 @@ int ConcateTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
   concate_layer->setName(op_name_.c_str());
   auto concat_output = concate_layer->getOutput(0);
-  concat_output->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(concat_output, out_tensors_[0].Name());
   this->AddInnerOutTensors(ITensorHelper{concat_output, out_format_, same_format_});
   this->layer_ = concate_layer;
   return RET_OK;

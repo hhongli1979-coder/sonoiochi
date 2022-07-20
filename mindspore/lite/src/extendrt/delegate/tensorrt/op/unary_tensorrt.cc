@@ -64,7 +64,7 @@ int UnaryTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
 
   nvinfer1::ITensor *op_out_tensor = cal_layer->getOutput(0);
-  op_out_tensor->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(op_out_tensor, out_tensors_[0].Name());
   this->AddInnerOutTensors(
     ITensorHelper{op_out_tensor, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
   return RET_OK;

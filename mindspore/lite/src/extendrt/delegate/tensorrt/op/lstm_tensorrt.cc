@@ -74,10 +74,12 @@ int LSTMTensorRT::AddInnerOp(TensorRTContext *ctx) {
     MS_LOG(ERROR) << "layers final output tensor is invalid for " << op_name_;
     return RET_ERROR;
   }
-  op_data_out_->setName((op_name_ + "_output").c_str());
   MS_LOG(DEBUG) << "lstm op_data_out_ " << GetTensorFormat(op_data_out_);
   MS_LOG(DEBUG) << "lstm op_hidden_out_ " << GetTensorFormat(op_hidden_out_);
   MS_LOG(DEBUG) << "lstm op_cell_out_ " << GetTensorFormat(op_cell_out_);
+  ctx->RegisterTensor(op_data_out_, out_tensors_[0].Name());
+  ctx->RegisterTensor(op_hidden_out_, out_tensors_[OUTPUT_HIDDEN_INDEX].Name());
+  ctx->RegisterTensor(op_cell_out_, out_tensors_[OUTPUT_CELL_INDEX].Name());
   this->AddInnerOutTensors(ITensorHelper{op_data_out_});
   this->AddInnerOutTensors(ITensorHelper{op_hidden_out_});
   this->AddInnerOutTensors(ITensorHelper{op_cell_out_});
@@ -186,13 +188,11 @@ int LSTMTensorRT::AddLSTMLayers() {
     MS_LOG(ERROR) << "concat hidden output failed for " << op_name_;
     return RET_ERROR;
   }
-  op_hidden_out_->setName(out_tensors_[OUTPUT_HIDDEN_INDEX].Name().c_str());
   op_cell_out_ = ConcateAll(cell_outputs);
   if (op_cell_out_ == nullptr) {
     MS_LOG(ERROR) << "concat cell output failed for " << op_name_;
     return RET_ERROR;
   }
-  op_cell_out_->setName(out_tensors_[OUTPUT_CELL_INDEX].Name().c_str());
   op_data_out_ = data_out;
   return RET_OK;
 }
