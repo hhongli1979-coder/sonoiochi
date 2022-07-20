@@ -38,7 +38,7 @@ class GetModelKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(INFO) << "Launching client GetModelKernelMod";
     if (!BuildGetModelReq(fbb_, inputs)) {
-      MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.";
+      MS_LOG(EXCEPTION) << "Building request for FusedPushWeight failed.  ";
       return false;
     }
 
