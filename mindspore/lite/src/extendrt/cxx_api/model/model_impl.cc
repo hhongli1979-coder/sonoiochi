@@ -18,6 +18,7 @@
 
 #include "extendrt/cxx_api/model/model_impl.h"
 #include "extendrt/cxx_api/dlutils.h"
+#include "extendrt/cxx_api/file_utils.h"
 #include "extendrt/utils/tensor_utils.h"
 
 namespace mindspore {
@@ -32,17 +33,13 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
   session_->Init(model_context);
   return session_->CompileGraph(graph_->graph_data_->GetFuncGraph());
 }
+
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
                         const std::shared_ptr<Context> &model_context) {
-  graph_ = std::make_shared<Graph>();
-  auto ret = Serialization::Load(model_path, model_type, graph_.get());
-  if (ret != kSuccess) {
-    return ret;
-  }
-  session_ = InferSession::CreateSession(model_context);
-  session_->Init(model_context);
-  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph());
+  auto buffer = ReadFile(model_path);
+  return this->Build(buffer.Data(), buffer.DataSize(), model_type, model_context);
 }
+
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
   return kSuccess;
 }

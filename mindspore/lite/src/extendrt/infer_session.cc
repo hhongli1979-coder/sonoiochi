@@ -39,7 +39,7 @@ class DefaultInferSession : public InferSession {
   DefaultInferSession() = default;
   virtual ~DefaultInferSession() = default;
   Status Init(const std::shared_ptr<Context> context) override;
-  Status CompileGraph(FuncGraphPtr graph) override;
+  Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0) override;
   Status RunGraph() override;
   Status RunGraph(const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) override;
   Status Resize(const std::vector<tensor::TensorPtr> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
@@ -63,7 +63,7 @@ Status DefaultInferSession::Init(const std::shared_ptr<Context> context) {
   partition_ = std::make_shared<compile::GraphPartition>(ms_infer_cut_list, "ms");
   return kSuccess;
 }
-Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
+Status DefaultInferSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size) {
   MS_LOG(INFO) << "DefaultInferSession::CompileGraph";
 
   return kSuccess;
