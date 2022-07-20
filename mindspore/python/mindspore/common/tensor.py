@@ -2032,42 +2032,6 @@ class Tensor(Tensor_):
             return tensor_operator_registry.get('cumsum')()(x, axis).astype(dtype, copy=False)
         return tensor_operator_registry.get('cumsum')()(x, axis)
 
-    def inplace_update(self, v, indices):
-        """
-        Update some rows of a tensor with values of v according to the specified indices.
-
-        Args:
-            v (Tensor): A tensor with the same type and same dimension size except the first dimension, which must be
-              the same as the size of indices.
-            indices (Union[int, tuple]): Indices into the left-most dimension determining which rows to be updated.
-
-        Returns:
-            Tensor, with updated values.
-
-        Raises:
-            TypeError: if indices is not int or tuple.
-            TypeError: if indices is tuple but any of its element is not int.
-            ValueError: the Tensor shape is different from that of v.
-
-        Supported Platforms:
-            ``Ascend`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> import mindspore
-            >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
-            >>> v = Tensor(np.array([[0.1, 0.2], [0.3, 0.4]]), mindspore.float32)
-            >>> indices = (0, 1)
-            >>> output = x.inplace_update(v, indices)
-            >>> print(output)
-            [[0.1 0.2]
-             [0.3 0.4]
-             [5.  6. ]]
-        """
-        self._init_check()
-        return tensor_operator_registry.get('inplace_update')(indices)(self, v)
-
     def copy(self):
         """
         Return a copy of the tensor.
@@ -2436,48 +2400,6 @@ class Tensor(Tensor_):
             raise TypeError("For 'Tensor.fill', the type of the argument 'value' must be int, float or bool, "
                             "but got {}.".format(type(value)))
         return tensor_operator_registry.get("fill")(self.dtype, self.shape, value)
-
-    def masked_fill(self, mask, value):
-        """
-        Fills elements of self tensor with value where mask is True.
-        The shapes of self tensor and `mask` need to be the same or broadcastable.
-
-        Args:
-            mask (Tensor[bool]): The boolean mask.
-            value (Union[float, Tensor]): The value to fill in with, which dtype is the same as self.
-
-        Returns:
-            Tensor, has the same type and shape as self.
-
-        Raises:
-            TypeError: If `mask` is not a Tensor.
-            TypeError: If dtype of `mask` is not bool.
-            ValueError: If the shapes of self tensor and `mask` could not be broadcast.
-            TypeError: If dtype of self tensor or `value` is not one of float16, float32, int8, int32.
-            TypeError: If dtype of `value` is different from that of self.
-            TypeError: If `value` is neither float number nor Tensor.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.arange(4)).astype('float32')
-            >>> print(a)
-            [0. 1. 2. 3.]
-            >>> mask = Tensor([False, False, True, True])
-            >>> print(a.masked_fill(mask, 0.0))
-            [0. 1. 0. 0.]
-        """
-        self._init_check()
-        if isinstance(value, (float, int)):
-            value = tensor_operator_registry.get("scalar_to_tensor")(value, self.dtype)
-        if not isinstance(mask, Tensor):
-            raise TypeError("For 'Tensor.masked_fill', the type of the argument 'mask' must be Tensor, but "
-                            "got {}.".format(type(mask)))
-        validator.check_type_name('mask', mask.dtype, [mstype.bool_], "Tensor")
-        return tensor_operator_registry.get("masked_fill")(self, mask, value)
 
     def ptp(self, axis=None, keepdims=False):
         """
@@ -3554,36 +3476,6 @@ class Tensor(Tensor_):
         self._init_check()
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
-
-    def masked_select(self, mask):
-        """
-        Returns a new 1-D Tensor which indexes the self tensor according to the boolean `mask`.
-        The shapes of the `mask` tensor and the self tensor don't need to match, but they must be broadcastable.
-
-        Args:
-            mask (Tensor[bool]): The boolean Tensor.
-
-        Returns:
-            A 1-D Tensor, with the same type as self.
-
-        Raises:
-            TypeError: If `mask` is not a bool Tensor.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> x = Tensor(np.array([1, 2, 3, 4]), mindspore.int64)
-            >>> mask = Tensor(np.array([1, 0, 1, 0]), mindspore.bool_)
-            >>> output = x.masked_select(mask)
-            >>> print(output)
-            [1 3]
-        """
-        self._init_check()
-        return tensor_operator_registry.get('masked_select')(self, mask)
-
 
     def nonzero(self):
         """

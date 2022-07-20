@@ -4481,7 +4481,6 @@ __all__ = [
     'equal',
     'not_equal',
     'ne',
-    'inplace_update',
     'inplace_add',
     'inplace_sub',
     'isfinite',

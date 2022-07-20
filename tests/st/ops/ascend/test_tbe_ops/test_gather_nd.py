@@ -36,10 +36,6 @@ class GatherNdNet(nn.Cell):
         return self.gather_nd(input_x, indices)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_tensor_graph_mode():
     """
     Feature: gather_nd tensor test on graph mode.
@@ -57,30 +53,6 @@ def test_tensor_graph_mode():
     assert np.allclose(output.asnumpy(), expect_np, rtol, atol, equal_nan=True)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_tensor_pynative_mode():
-    """
-    Feature: gather_nd tensor test on pynative mode.
-    Description: test gather_nd tensor's interface on pynative mode.
-    Expectation: the result equal to expect.
-    """
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-    indices = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
-    output = input_x.gather_nd(indices)
-    expect_np = np.array([-0.1, 0.5])
-    rtol = 1.e-4
-    atol = 1.e-4
-    assert np.allclose(output.asnumpy(), expect_np, rtol, atol, equal_nan=True)
-
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_functional_pynative_mode():
     """
     Feature: gather_nd functional test on pynative mode.

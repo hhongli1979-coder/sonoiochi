@@ -57,7 +57,6 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
 
     mindspore.ops.fast_gelu
     mindspore.ops.hardshrink
-    mindspore.ops.hardswish
     mindspore.ops.log_softmax
     mindspore.ops.soft_shrink
     mindspore.ops.softsign
@@ -71,7 +70,6 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.nll_loss
     mindspore.ops.smooth_l1_loss
 
 数学运算算子
@@ -126,7 +124,6 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.floor_mod
     mindspore.ops.inplace_add
     mindspore.ops.inplace_sub
-    mindspore.ops.inplace_update
     mindspore.ops.inv
     mindspore.ops.invert
     mindspore.ops.lerp
@@ -300,7 +297,6 @@ Tensor创建
     :template: classtemplate.rst
 
     mindspore.ops.gamma
-    mindspore.ops.random_gamma
     mindspore.ops.multinomial
     mindspore.ops.poisson
     mindspore.ops.standard_normal
@@ -323,12 +319,9 @@ Array操作
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
     mindspore.ops.gumbel_softmax
-    mindspore.ops.masked_fill
-    mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
     mindspore.ops.meshgrid
     mindspore.ops.nonzero
-    mindspore.ops.one_hot
     mindspore.ops.padding
     mindspore.ops.range
     mindspore.ops.rank

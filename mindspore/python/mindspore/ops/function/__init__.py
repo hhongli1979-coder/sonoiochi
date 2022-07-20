@@ -65,7 +65,6 @@ from .array_func import (
     gather_d,
     gather_nd,
     scalar_cast,
-    masked_fill,
     tensor_scatter_add,
     tensor_scatter_sub,
     tensor_scatter_mul,
@@ -85,9 +84,7 @@ from .array_func import (
     space_to_batch_nd,
     range,
     select,
-    one_hot,
     matrix_diag,
-    masked_select,
     meshgrid,
     broadcast_to,
     unsorted_segment_sum,
@@ -163,7 +160,6 @@ from .math_func import (
     mv,
     inplace_add,
     inplace_sub,
-    inplace_update,
     inv,
     invert,
     minimum,
@@ -237,13 +233,9 @@ from .nn_func import (
     log_softmax,
     lrn,
     mish,
-    hardswish,
     softsign,
     selu,
-    pad,
-    nll_loss,
     smooth_l1_loss,
-    cross_entropy,
     grid_sample,
     ctc_greedy_decoder,
 )
@@ -255,7 +247,6 @@ from .sparse_func import (
 from .random_func import (
     standard_laplace,
     standard_normal,
-    random_gamma,
 )
 
 __all__ = []
