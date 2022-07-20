@@ -49,22 +49,22 @@ struct ProdFunc {
 };
 
 template <typename DataType>
-__device__ __forceinline__ void max_val_init(DataType *init_val) {
+void max_val_init(DataType *init_val) {
   *init_val = std::numeric_limits<DataType>::max();
 }
 
 template <>
-__device__ __forceinline__ void max_val_init(half *init_val) {
+void max_val_init(half *init_val) {
   *init_val = __int2half_rd(65504);
 }
 
 template <typename DataType>
-__device__ __forceinline__ void min_val_init(DataType *init_val) {
+void min_val_init(DataType *init_val) {
   *init_val = std::numeric_limits<DataType>::min();
 }
 
 template <>
-__device__ __forceinline__ void min_val_init(half *init_val) {
+void min_val_init(half *init_val) {
   *init_val = __int2half_rd(-65504);
 }
 
@@ -106,15 +106,6 @@ __device__ DataType ReduceWithinBlock(const DataType &value) {
 template <typename DataType, typename Func>
 __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg_pos_ptr, const size_t inner_size,
                                const size_t outer_size, size_t op, DataType init_K) {
-  if (op == 0) {
-    min_val_init(&init_K);
-  } else if (op == 1) {
-    max_val_init(&init_K);
-  } else if (op == 4) {
-    init_K = 1;
-  } else {
-    init_K = 0;
-  }
   for (size_t thread_x = threadIdx.x + blockIdx.x * blockDim.x; thread_x < inner_size;
        thread_x += blockDim.x * gridDim.x) {
     for (size_t block_idx_y = blockIdx.y; block_idx_y < outer_size; block_idx_y += gridDim.y) {
@@ -204,18 +195,23 @@ CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr,
   // Reduce each segment along the indices of first dimension.
   switch (op) {
     case 0:
+      min_val_init(&init_K);
       return SegmentProcess<DataType, MaxFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
         inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 1:
+      max_val_init(&init_K);
       return SegmentProcess<DataType, MinFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
         inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 2:
+      init_K = 0.0;
       return SegmentProcess<DataType, SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
         inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 3:
+      init_K = 0.0;
       return SegmentProcess<DataType, SumFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
         inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     case 4:
+      init_K = 1.0;
       return SegmentProcess<DataType, ProdFunc<DataType>><<<grid, block, shared_memory_size, cuda_stream>>>(
         inp_ptr, out_ptr, seg_pos_ptr, inner_size, outer_size, op, init_K);
     default:
