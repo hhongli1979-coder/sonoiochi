@@ -1638,7 +1638,6 @@ __all__ = [
     'selu',
     'pad',
     'grid_sample',
-    'smooth_l1_loss',
     'nll_loss',
     'ctc_greedy_decoder'
 ]

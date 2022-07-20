@@ -2804,7 +2804,7 @@ class SmoothL1Loss(Primitive):
     Refer to :func:`mindspore.ops.smooth_l1_loss` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> loss = ops.SmoothL1Loss()
@@ -8990,7 +8990,7 @@ class SparseApplyCenteredRMSProp(Primitive):
         ValueError: If shape of `grad` is not same as shape of `var` except first dimension.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import numpy as np

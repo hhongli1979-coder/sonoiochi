@@ -5509,7 +5509,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
         ValueError: If the element of `paddings` is not an integer larger than 0.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> block_shape = [2, 2]
