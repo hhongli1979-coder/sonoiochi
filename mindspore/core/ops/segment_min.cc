@@ -66,6 +66,9 @@ abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive, const std
           break;
         }
       }
+      if (segment_ids_data[data_size - 1] >= segment_ids_shape[0]) {
+        MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
+      }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     } else if (segment_ids_type_id == kNumberTypeInt32) {
       int32_t *segment_ids_data = reinterpret_cast<int32_t *>(segment_ids_tensor->data_c());
@@ -78,6 +81,9 @@ abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive, const std
           MS_EXCEPTION(ValueError) << "segment_ids must be a tensor with element values sorted in ascending order.";
           break;
         }
+      }
+      if (segment_ids_data[data_size - 1] >= segment_ids_shape[0]) {
+        MS_EXCEPTION(ValueError) << "The values of segment_ids must be less than segment_ids_shape.";
       }
       out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
     }
@@ -120,7 +126,7 @@ TypePtr SegmentMinInferType(const PrimitivePtr &primitive, const std::vector<Abs
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(SegmentMin, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(SegmentMin, BaseOperator);
 AbstractBasePtr SegmentMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
