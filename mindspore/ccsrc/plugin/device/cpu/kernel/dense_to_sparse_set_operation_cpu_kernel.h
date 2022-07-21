@@ -47,8 +47,8 @@ class DenseToSparseSetOperationCpuKernelMod : public DeprecatedNativeCpuKernelMo
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
   template <typename T>
   bool OutputSparseTensor(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs,
-                          const std::vector<size_t> &output_shape, const size_t num_values,
-                          const std::map<std::vector<size_t>, std::set<T>> &sets);
+                          ShapeVector &output_shape, const int64_t num_values,
+                          const std::map<ShapeVector, std::set<T>> &sets);
   template <typename T>
   void ApplySetOperation(const std::set<T> &set1, const std::set<T> &set2, std::set<T> &result);
 

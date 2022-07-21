@@ -50,10 +50,10 @@ const uint32_t kOutput3 = 2;
 #define Disze_rank2 Eigen::DSizes<Eigen::DenseIndex, 2>
 #define Disze_rank1 Eigen::DSizes<Eigen::DenseIndex, 1>
 
-const std::vector<size_t> Strides(const ShapeVector &shape) {
-  std::vector<size_t> result(shape.size());
-  size_t product = 1;
-  for (size_t i = shape.size() - 1; i >= 0; --i) {
+const std::vector<int64_t> Strides(const ShapeVector &shape) {
+  std::vector<int64_t> result(shape.size());
+  int64_t product = 1;
+  for (int64_t i = shape.size() - 1; i >= 0; --i) {
     result[i] = product;
     product *= shape[i];
   }
@@ -72,7 +72,7 @@ bool CheckShapesMatch(const ShapeVector &shape1, const ShapeVector &shape2) {
   if (shape1.size() != shape2.size()) {
     return false;
   }
-  for (size_t i = 0; i < shape1.size(); i++) {
+  for (uint i = 0; i < shape1.size(); i++) {
     if (shape1[i] != shape2[i]) return false;
   }
   return true;
@@ -112,7 +112,7 @@ void PopulateGroupIndices(const int64_t flat_group_index, const ShapeVector &gro
                           ShapeVector &group_indices) {
   group_indices.clear();
   int64_t running_flat_group_index = flat_group_index;
-  for (size_t group_dim_index = group_shape.size() - 1; group_dim_index >= 0;
+  for (int64_t group_dim_index = group_shape.size() - 1; group_dim_index >= 0;
        --group_dim_index) {
     const auto group_dim = group_shape[group_dim_index];
     group_indices.insert(group_indices.begin(), running_flat_group_index % group_dim);
@@ -122,8 +122,8 @@ void PopulateGroupIndices(const int64_t flat_group_index, const ShapeVector &gro
 }  // namespace
 
 template <typename T>
-bool PopulateFromDenseGroup(kernel::AddressPtr input, const size_t last_dim, const std::vector<size_t> &input_strides,
-                            const std::vector<size_t> &group_indices, std::set<T> &result) {
+bool PopulateFromDenseGroup(kernel::AddressPtr input, const int64_t last_dim, const std::vector<int64_t> &input_strides,
+                            const ShapeVector &group_indices, std::set<T> &result) {
   if (group_indices.size() != input_strides.size() - 1) {
     MS_EXCEPTION(ValueError) << "For DenseToSparseSetOperation, "
                              << "the size of group_indices must be one less than input_strides"
@@ -137,41 +137,41 @@ bool PopulateFromDenseGroup(kernel::AddressPtr input, const size_t last_dim, con
   const auto start = std::inner_product(group_indices.begin(), group_indices.end(), input_strides.begin(), 0UL);
   // auto input_shape = input_tensor->GetTensorShape();
   const auto end = start + last_dim;
-  for (size_t i = start; i < end; ++i) {
+  for (uint i = start; i < end; ++i) {
     result.insert(input_flat(i));
   }
   return true;
 }
 
 template <typename T>
-bool PopulateFromSparse(kernel::AddressPtr input, const size_t start, 
-                            const size_t last_dim, std::set<T> &result) {
+bool PopulateFromSparse(kernel::AddressPtr input, const int64_t start, 
+                            const int64_t last_dim, std::set<T> &result) {
   result.clear();
   auto data_ptr = reinterpret_cast<T *>(input->addr);
   Disze_rank1 dsize(input->size);
   T_flat input_flat(data_ptr, dsize);
   const auto end = start + last_dim;
-  for (size_t i = start; i < end; ++i) {
+  for (uint i = start; i < end; ++i) {
     result.insert(input_flat(i));
   }
   return true;
 }
 
-bool pred(const size_t a, const int64_t b) {
-  if (a == static_cast<const size_t>(b) )
+bool pred(const int64_t a, const int64_t b) {
+  if (a == static_cast<const int64_t>(b) )
     return true;
   return false;
 }
 
 bool SparseStride(kernel::AddressPtr indices, int64_t num_elements, ShapeVector group_shape, 
-                  std::vector<size_t> &result, int64_t set2_nums, int64_t set2_dim) {
+                  std::vector<int64_t> &result, int64_t set2_nums, int64_t set2_dim) {
   ShapeVector group_indices;
   auto indices_ptr = reinterpret_cast<int64_t *>(indices->addr);
   Int64_matrix indices_flat(indices_ptr, set2_nums, set2_dim);
   result.clear();
   int64_t i = 0;
   int64_t j = 0;
-  size_t num = 0;
+  int64_t num = 0;
   while(i < num_elements && j < (static_cast<const int64_t>(indices_flat.size()))) {
     PopulateGroupIndices(i, group_shape, group_indices);
     if (std::equal(group_indices.begin(), group_indices.end(), &indices_flat(j,0), pred)){
@@ -234,17 +234,17 @@ template <typename T>
 bool DenseToSparseSetOperationCpuKernelMod::OutputSparseTensor(const std::vector<kernel::AddressPtr> &inputs,
                                                               const std::vector<kernel::AddressPtr> &outputs,
                                                               ShapeVector &output_shape,
-                                                              const size_t num_values,
-                                                              const std::map<std::vector<size_t>, std::set<T>> &sets) {
+                                                              const int64_t num_values,
+                                                              const std::map<ShapeVector, std::set<T>> &sets) {
   auto out_indices_ptr = reinterpret_cast<int64_t *>(outputs[kOutput1]->addr);
   auto out_values_ptr = reinterpret_cast<T *>(outputs[kOutput2]->addr);
   auto out_shape_ptr = reinterpret_cast<int64_t *>(outputs[kOutput3]->addr);
 
-  size_t output_shape_size = output_shape.size();
+  int64_t output_shape_size = output_shape.size();
 
   std::vector<ShapeVector> infer_shape = {{num_values, output_shape_size}, {num_values}, {output_shape_size}};
   std::vector<TypeId> infer_type(kOutputNum);
-  for (size_t i = 0; i < kOutputNum; i++) {
+  for (int64_t i = 0; i < kOutputNum; i++) {
     infer_type[i] = AnfAlgo::GetOutputDeviceDataType(node_ptr, i);
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(infer_type, infer_shape, node_ptr.get());
@@ -272,7 +272,7 @@ bool DenseToSparseSetOperationCpuKernelMod::OutputSparseTensor(const std::vector
     for (auto value = set.begin(); value != set.end(); ++value, ++value_index, ++group_value_index) {
       // First n-1 dimensions are the group, last dimension is the position in
       // the set.
-      for (size_t i = 0; i < group_indices.size(); ++i) {
+      for (uint i = 0; i < group_indices.size(); ++i) {
         out_indices_mat(value_index, i) = group_indices[i];
       }
       out_indices_mat(value_index, group_indices.size()) = group_value_index;
@@ -281,7 +281,7 @@ bool DenseToSparseSetOperationCpuKernelMod::OutputSparseTensor(const std::vector
     }
   }
 
-  for (size_t i = 0; i < output_shape_size; ++i) {
+  for (int64_t i = 0; i < output_shape_size; ++i) {
     out_shape_flat(i) = output_shape[i];
   }
 
@@ -302,18 +302,18 @@ bool DenseToSparseSetOperationCpuKernelMod::LaunchKernel(const std::vector<kerne
   MS_EXCEPTION_IF_CHECK_FAIL(GroupShapeFromInputs(shape1, shape2, group_shape), "Create group shape error.");
 
   const auto set1_strides = Strides(shape1);
-  std::map<std::vector<size_t>, std::set<T>> group_sets;
-  size_t num_result_values = 0;
-  size_t max_set_size = 0;
+  std::map<ShapeVector, std::set<T>> group_sets;
+  int64_t num_result_values = 0;
+  int64_t max_set_size = 0;
 
   int64_t num_elements = std::accumulate(group_shape.begin(), group_shape.end(), 1L, std::multiplies<int64_t>());
-  std::vector<size_t> set2_set_sizes;
+  std::vector<int64_t> set2_set_sizes;
   MS_EXCEPTION_IF_CHECK_FAIL(SparseStride(inputs[kInputX2Indices], num_elements, \
     group_shape, set2_set_sizes, set2_nums, set2_dim), "SparseStride compute failed");
   std::set<T> set1_group_set;
   std::set<T> set2_group_set;
-  size_t set2_start = 0;
-  std::vector<size_t> group_indices;
+  int64_t set2_start = 0;
+  ShapeVector group_indices;
   for (int64_t flat_group_index = 0; flat_group_index < num_elements; ++flat_group_index) {
     PopulateGroupIndices(flat_group_index, group_shape, group_indices);
     MS_EXCEPTION_IF_CHECK_FAIL(
@@ -327,7 +327,7 @@ bool DenseToSparseSetOperationCpuKernelMod::LaunchKernel(const std::vector<kerne
     ApplySetOperation(set1_group_set, set2_group_set, group_set);
     if (!group_set.empty()) {
       group_sets[group_indices] = group_set;
-      size_t set_size = group_set.size();
+      int64_t set_size = group_set.size();
       if (set_size > max_set_size) {
         max_set_size = set_size;
       }

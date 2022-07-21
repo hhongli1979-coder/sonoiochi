@@ -1131,6 +1131,7 @@ class SparseMatrixMatMul(Primitive):
                                         'x1_col_indices', 'x1_values', 'x2_dense'], outputs=['y_dense'])
 
                                         
+            
 class DenseToSparseSetOperation(Primitive):
     """
     Applies set operation along last dimension of `x1` and `x2`. 
