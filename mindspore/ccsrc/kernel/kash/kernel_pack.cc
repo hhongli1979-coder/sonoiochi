@@ -202,6 +202,12 @@ void KernelPack::ParseKernelJson(const nlohmann::json &js) {
       kernel_json_info_.workspaces.push_back(size);
     }
   }
+  if (js.find("globleworkspace_status") != js.end()) {
+    auto global_workspace_status = js.at("globleworkspace_status");
+    kernel_json_info_.global_workspace_status.size = global_workspace_status.at("size");
+    kernel_json_info_.global_workspace_status.type = global_workspace_status.at("type");
+    kernel_json_info_.global_workspace_status.is_overflow = true;
+  }
   kernel_json_info_.sha256 = js["sha256"];
   kernel_json_info_.has_kernel_list = js.find("kernelList") != js.end();
 }

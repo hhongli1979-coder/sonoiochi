@@ -21,6 +21,7 @@
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "runtime/device/kernel_runtime.h"
+#include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 
 namespace mindspore {
 namespace kernel {
@@ -77,12 +78,15 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
   const void *stubFunc = reinterpret_cast<void *>(func_stub);
   auto argsSize = static_cast<uint32_t>(UlongToUint(sizeof(void *)) * runtimeargs.size());
   auto lock = device::KernelRuntime::LockRuntime(stream_);
+  AddressPtr overflow_address_ptr = GetOverflowAddress();
+  if (overflow_address_ptr != nullptr) {
+    MS_LOG(INFO) << "TbeKernelMod Launch() kernel overflow Address: " << overflow_address_ptr.get()->addr;
+  }
   auto ret = rtKernelLaunch(stubFunc, blockdim, runtimeargs.data(), argsSize, l2ctrl, stream_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call runtime rtKernelLaunch error.";
     return false;
   }
-
   return true;
 }
 
@@ -109,6 +113,10 @@ std::vector<TaskInfoPtr> TbeKernelMod::GenTask(const std::vector<AddressPtr> &in
     (void)std::transform(std::begin(workspaces), std::end(workspaces), std::back_inserter(workspace_addrs),
                          [](const AddressPtr &workspace) -> void * { return workspace->addr; });
   }
+  AddressPtr overflow_address_ptr = GetOverflowAddress();
+  if (overflow_address_ptr != nullptr) {
+    MS_LOG(INFO) << "TbeKernelMod GenTask() overflow address is " << overflow_address_ptr;
+  }
 
   stream_id_ = stream_id;
   auto funcstub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim_);
@@ -129,6 +137,21 @@ std::vector<TaskInfoPtr> TbeKernelMod::GenTask(const std::vector<AddressPtr> &in
 vector<size_t> TbeKernelMod::GenParameters() {
   auto kernel_json_info = kernel_pack_->kernel_json_info();
   return kernel_json_info.parameters;
+}
+
+AddressPtr TbeKernelMod::GetOverflowAddress() {
+  AddressPtr overflow_address_ptr = nullptr;
+  auto is_overflow = kernel_pack_.get()->kernel_json_info().global_workspace_status.is_overflow;
+  if (is_overflow) {
+    auto size = kernel_pack_.get()->kernel_json_info().global_workspace_status.size;
+    auto overflow_memory_ptr =
+      device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem(size, anf_node_.lock()->cast<CNodePtr>());
+    MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
+    overflow_address_ptr = std::make_shared<kernel::Address>();
+    overflow_address_ptr->addr = overflow_memory_ptr;
+    overflow_address_ptr->size = size;
+  }
+  return overflow_address_ptr;
 }
 }  // namespace kernel
 }  // namespace mindspore
