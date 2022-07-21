@@ -5048,7 +5048,6 @@ __all__ = [
     'bessel_k1e',
     'exp2',
     'deg2rad',
-    'stft',
     'rad2deg',
     'truncate_div',
     'truncate_mod',
