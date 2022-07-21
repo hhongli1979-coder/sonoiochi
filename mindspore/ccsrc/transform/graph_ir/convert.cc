@@ -2124,7 +2124,7 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
     // TODO(jiaorui): is_pred_handler?
     AddGraphConstInput(handler.op);
   }
-  auto ret = adpt->setInput(Convert(node), 0, handles);
+  auto ret = adpt->setInput(Convert(node), 1, handles);
   if (ret != SUCCESS) {
     MS_LOG(ERROR) << "Set node input handle failed, node:" << node->fullname_with_scope();
   }
