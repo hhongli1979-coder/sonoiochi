@@ -228,6 +228,22 @@ class Executor:
                 # Evaluate the predicate along with the projection
                 result = self.project_with_pred(source, columns, pred)
         return result
+    def run_map(self, node_id, **kwargs):
+        child_ids = self.plan.children(node_id)
+        assert len(child_ids) == 1 
+        input_frame = self.plan.result(child_ids[0])
+        fn = kwargs.pop('fn')
+        return qc.map(input_frame, fn) 
+
+    def run_reduce(self, node_id, **kwargs):
+        child_ids = self.plan.children(node_id)
+        assert len(child_ids) == 1
+        input_frame = self.plan.result(child_ids[0])
+        fn = kwargs.pop('fn')
+        if fn is None:
+            raise error
+        return qc.reduce(input_frame, fn) 
+
 
     def run_select(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
@@ -238,6 +254,14 @@ class Executor:
         for p in child_ids[1:]:
             key = self.plan.result(p)
             result = qc.getitem_array(result, key)
+        return result
+
+    def run_node_reference(self, node_id, **kwargs):
+        _id = kwargs['_id']
+        _plan = kwargs['_parent_plan']
+        assert(_id)
+        result = _plan.result(_id)
+        nodes = _plan.postorder_nodes(_plan.root)
         return result
 
     def run(self):
@@ -256,6 +280,7 @@ class Executor:
             Function.PROJECT1: self.run_project1,
             Function.PROJECTN: self.run_projectn,
             Function.SELECT: self.run_select,
+            Function.NODE: self.run_node_reference,
         }
 
         order_of_exec = self.plan.postorder_nodes(self.root)
@@ -263,9 +288,11 @@ class Executor:
         for node_id in order_of_exec:
             func = self.graph.nodes[node_id]['func']
             node_id = self.graph.nodes[node_id]['id']
+            name = self.graph.nodes[node_id]['name']
 
             result = self.plan.result(node_id)
             if result is None:
+                print("in lazy mode, executing", func, node_id, self.graph.nodes[node_id]['name']) 
                 # This node has not yet processed. Process it.
                 args = self.graph.nodes[node_id]['args']
                 # Preserve the original plan
@@ -274,15 +301,40 @@ class Executor:
                 kwargs = copy.deepcopy(args)
 
                 try:
-                    func_call = func_map[func]
+                    if name == Operator.REGION or name == Operator.TASKCHAIN:
+                        ##run Region or taskchain
+                        temp_exec = Executor(self.ws,func, self.debug, self.pr_stats, self.pr_details)
+                        result = temp_exec.run()
+                        result.node_id = node_id
+                        self.plan.cache(node_id, result)
+                        continue
+
+
+                    elif func == Function.UDF:
+                        if self.graph.nodes[node_id]['name'] == Operator.MAP1:
+                            func_call = self.run_map
+                        elif self.graph.nodes[node_id]['name'] == Operator.REDUCE:
+                            func_call = self.run_reduce
+                        else:
+                            print("UDF function not supported", name)
+
+                    else: 
+                        func_call = func_map[func]
                 except KeyError:
                     raise NotImplementedError("Function not yet supported.")
                 else:
-                    self.snapshot.entry(func_call.__name__)
+                    if not isinstance(func_call, str):
+                        self.snapshot.entry(func_call.__name__)
+                    else:
+                        self.snapshot.entry(func_call)
+
                     result = func_call(node_id, **kwargs)
                     result.node_id = node_id
                     self.plan.cache(node_id, result)
-                    self.snapshot.exit(func_call.__name__)
+                    if not isinstance(func_call, str):
+                        self.snapshot.exit(func_call.__name__)
+                    else:
+                        self.snapshot.exit(func_call)
 
             if result is None:
                 raise RuntimeError("Result of an intermediate operator is None.")

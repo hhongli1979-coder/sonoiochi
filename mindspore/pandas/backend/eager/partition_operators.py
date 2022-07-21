@@ -102,9 +102,10 @@ class SinglethreadOperator:
         # elif isinstance(partitions[0, 0].get(), pandas.DataFrame):
         #     row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
         #     output_df = pandas.concat(row_dfs)
-        # else:
-        #     output_df = [part for row_parts in partitions for part in row_parts[0].get()]
-        # return output_df
+        else:
+            output_df = [part for row_parts in partitions for part in row_parts[0].get()]
+            return output_df
+        #return output_df
 
     @classmethod
     def axis_partition(cls, partitions, axis):

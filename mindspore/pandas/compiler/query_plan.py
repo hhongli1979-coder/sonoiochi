@@ -43,6 +43,10 @@ class Operator(Enum):
     WINDOWF = 10
     PROJECT = 11
     SELECT = 12
+    MAP1 = 13
+    REDUCE = 14
+    REGION = 15
+    TASKCHAIN = 16
 
     def __str__(self):
         str_map: dict = {
@@ -58,7 +62,11 @@ class Operator(Enum):
             Operator.AGGF: 'AggregateFn',
             Operator.WINDOWF: 'WindowFn',
             Operator.PROJECT: 'Project',
-            Operator.SELECT: 'Select'
+            Operator.SELECT: 'Select',
+            Operator.MAP1: 'Map',
+            Operator.REDUCE: 'Reduce',
+            Operator.REGION: 'Region',
+            Operator.TASKCHAIN: 'TaskChain'
         }
         try:
             str = str_map[self]
@@ -89,6 +97,8 @@ class Function(Enum):
     PROJECT1 = 60
     PROJECTN = 61
     SELECT = 62
+    UDF = 100
+    NODE = 200
 
     def __str__(self):
         str_map: dict = {
@@ -112,6 +122,8 @@ class Function(Enum):
             Function.PROJECT1: 'project-1',
             Function.PROJECTN: 'project-n',
             Function.SELECT: 'select',
+            Function.UDF: 'UDF',
+            Function.NODE: 'NODE_REFERENCE',
         }
         try:
             str = str_map[self]
@@ -142,6 +154,7 @@ fn_op_map: dict = {
     Function.PROJECT1: Operator.PROJECT,
     Function.PROJECTN: Operator.PROJECT,
     Function.SELECT: Operator.SELECT,
+    Function.NODE: Operator.SOURCE,
 }
 
 

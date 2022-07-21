@@ -32,6 +32,7 @@ from mindspore.pandas.util import *
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.backend.base_io import BaseIO
 from mindspore.pandas.backend.base_general import BaseGeneral
+import mindspore.pandas.compiler.list_factory as list_ff
 
 
 class QueryCompiler:
@@ -1645,6 +1646,18 @@ class QueryCompiler:
         fn = ff.invert()
         frame = input_dataframe.backend_frame.map(fn)
         return mpd.DataFrame(data=frame)
+
+    @classmethod
+    def map(cls, input_dataframe, fn):
+        frame = input_dataframe.backend_frame.map(fn)
+        df =  type(input_dataframe)(data=frame)
+        return df
+
+    @classmethod
+    def reduce(cls, input_dataframe, fn):
+        frame = input_dataframe.backend_frame.reduce(fn)
+        return type(input_dataframe)(data=frame)
+
 
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):

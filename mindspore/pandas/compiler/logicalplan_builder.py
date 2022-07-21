@@ -15,9 +15,10 @@
 import mindspore.pandas as mpd
 
 from pandas._libs.lib import no_default
-from .query_plan import Function, fn_op_map
+from .query_plan import Function, fn_op_map, Operator
 from .statistics import Statistics
 from .workspace import WorkSpace
+import ray
 
 
 class LogicalPlanBuilder:
@@ -264,3 +265,24 @@ class LogicalPlanBuilder:
 
         cls.cross_reference(node_id, new_obj)
         return new_obj
+
+    @classmethod
+    def map(cls, input_obj, fn):
+        kwargs: dict = {'fn': fn}
+        t = Function.UDF
+        node_id = cls.dag.add_1op_node(name=Operator.MAP1, func=t,
+                                       child=input_obj.node_id, **kwargs)
+        df = type(input_obj)()
+        cls.cross_reference(node_id, df)
+        return df
+
+    @classmethod
+    def reduce(cls, input_obj, fn):
+        kwargs: dict = {'fn': fn}
+        t = Function.UDF
+        node_id = cls.dag.add_1op_node(name=Operator.REDUCE, func=t,
+                                       child=input_obj.node_id, **kwargs)
+        df = type(input_obj)()
+        cls.cross_reference(node_id, df)
+        return df
+

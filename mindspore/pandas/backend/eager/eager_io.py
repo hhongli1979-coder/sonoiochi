@@ -190,6 +190,8 @@ def create_backend_frame(data, index, columns, dtype, copy, container_type=panda
             pandas_series = pandas.Series(data, index=index, dtype=dtype, copy=copy)
             return from_pandas(pandas_series, container_type=container_type)
     elif container_type == mpd.Parallel:
+        if data is None:
+            data = []
         if isinstance(data, list):
             partition = Partition.put(data, (0, 0), container_type=container_type)
             output_frame = EagerFrame(np.array([[partition]]))  # single partition

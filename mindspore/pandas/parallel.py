@@ -24,17 +24,17 @@ from .compiler.query_plan import PlanOpMixin
 import mindspore.pandas.compiler.list_factory as ff
 
 
-class Parallel(PlanOpMixin):
-    def __init__(self, backend_frame=None, index=None, dtype=None, copy=None):
-        if backend_frame is not None:
-            if type(backend_frame) in [BaseFrame, EagerFrame]:
-                self.backend_frame = backend_frame
-            else:
-                from .compiler.query_compiler import QueryCompiler as qc
-                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, dtype=dtype, copy=copy, container_type=mpd.Parallel)
+class Parallel():
+    def __init__(self, data=None, index=None, dtype=None, copy=None):
+        backend_frame = data
+        if type(backend_frame) in [BaseFrame, EagerFrame]:
+            self.backend_frame = backend_frame
+        else:
+            from .compiler.query_compiler import QueryCompiler as qc
+            self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, dtype=dtype, copy=copy, container_type=mpd.Parallel)
 
         if config.mode == 'lazy':
-            from .compiler.query_plan import LogicalPlanBuilder as qc
+            from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
             self._qc = qc
 
             if backend_frame is not None:
@@ -43,8 +43,15 @@ class Parallel(PlanOpMixin):
         else:
             from .compiler.query_compiler import QueryCompiler as qc
             self._qc = qc
-            if backend_frame is None:
-                self.backend_frame = BaseFrame.create()
+            #if backend_frame is None:
+            #    self.backend_frame = BaseFrame.create()
+    @property
+    def node_id(self):
+        return self._node_id
+
+    @node_id.setter
+    def node_id(self, node_id):
+        self._node_id = node_id
 
     def __repr__(self):
         #print partitions for debugging
@@ -60,7 +67,8 @@ class Parallel(PlanOpMixin):
 
     @property
     def _index(self):
-        return self.backend_frame.index
+        return range(20)
+        #return self.backend_frame.index
 
     @property
     def index(self):
@@ -78,18 +86,26 @@ class Parallel(PlanOpMixin):
 
     @property
     def values(self):
+        if config.mode == 'lazy':
+            self = mpd.run(self)
         return self.backend_frame.values()
 
     def map(self, fn, *kwargs):
+        if config.mode == 'lazy':
+            return self._qc.map(self, ff.map_fn(fn))
         return mpd.Parallel(backend_frame=self.backend_frame.map(ff.map_fn(fn)))
 
     def flat_map(self, fn, *kwargs):
+        if config.mode == 'lazy':
+            return self._qc.map(self, ff.flat_map_fn(fn))
         return mpd.Parallel(backend_frame=self.backend_frame.map(ff.flat_map_fn(fn)))
 
     def filter(self, fn, *kwargs):
         return mpd.Parallel(self.backend_frame.map(ff.filter_fn(fn)))
 
     def reduce(self, fn, *kwargs):
+        if config.mode == 'lazy':
+            return self._qc.reduce(self,ff.reduce_fn(fn))
         bf = self.backend_frame.map(ff.reduce_fn(fn))
         bf = bf.reduce(ff.reduce_fn(fn))
         return mpd.Parallel(bf)
@@ -141,3 +157,6 @@ class Parallel(PlanOpMixin):
         ff.create_dir(dir)
         write_one_chunk_fn = ff.saveAsTextFile(dir)
         self.backend_frame.map(write_one_chunk_fn, fuse=False, pass_coord=True).flush()
+    def run(self, debug=False):
+        if config.mode == 'lazy':
+            return mpd.run(self, debug=debug)

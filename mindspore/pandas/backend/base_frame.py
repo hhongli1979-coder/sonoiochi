@@ -1,7 +1,8 @@
 import mindspore.pandas as mpd
+from ..compiler.query_plan import PlanOpMixin
 from abc import ABC, abstractmethod
 
-class BaseFrame(ABC):
+class BaseFrame(ABC, PlanOpMixin):
     @classmethod
     def create(cls):
         if mpd.config.mode == 'eager':

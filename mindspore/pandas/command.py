@@ -32,9 +32,9 @@ def explain_full(node):
     print(ws.explain(node, pr_stats=True, pr_details=True))
 
 
-def run(node):
+def run(node, debug=False):
     if mpd.config.mode == 'lazy':
-        result = ws.run(node)
+        result = ws.run(node, debug=debug)
         return result
     else:
         # no-op

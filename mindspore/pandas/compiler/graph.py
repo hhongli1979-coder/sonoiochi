@@ -14,6 +14,7 @@
 # ============================================================================
 import networkx as nx
 
+from .query_plan import Function, Operator, fn_op_map
 
 class DirectedGraph:
     """
@@ -46,6 +47,9 @@ class DirectedGraph:
     def add_edge(self, src, dest):
         self._incr_edge_id()
         self.graph.add_edge(src, dest, id=self._edge_id, args={'from': src, 'to': dest})
+
+    def remove_edge(self, src, dest):
+        self.graph.remove_edge(src, dest)
 
     def add_source_node(self, name, func, stats=None, **kwargs):
         return self.add_node(name, func, stats, **kwargs)
@@ -80,7 +84,10 @@ class DirectedGraph:
         return list(nx.dfs_preorder_nodes(self.graph, node_id))
 
     def children(self, node_id):
-        return nx.dfs_successors(self.graph, source=node_id, depth_limit=1)[node_id]
+        try:
+            return nx.dfs_successors(self.graph, source=node_id, depth_limit=1)[node_id]
+        except:
+            return []
 
     def orphan(self, node_id):
         return self.graph.in_degree(node_id) == 0
@@ -94,8 +101,8 @@ class DirectedGraph:
             res.append(p[0])
         return res
 
-    def print(self, node_id, pr_stats=False, pr_details=False):
-        return self._print_op(node_id, pr_stats, pr_details, level=0)
+    def print(self, node_id, pr_stats=False, pr_details=False, level=0):
+        return self._print_op(node_id, pr_stats, pr_details, level)
 
     def _print_op(self, node_id, pr_stats, pr_details, level):
         # Walk the plan top-down from the input node and for each level,
@@ -105,6 +112,8 @@ class DirectedGraph:
         INDENT = '|  '
 
         out: str = ""
+        for i in range(level):
+            out += INDENT
 
         if self.cse(node_id):
             out += CSE_PREFIX
@@ -123,16 +132,29 @@ class DirectedGraph:
         if pr_details and len(pairs['args']) > 0:
             out += " args={0}".format(pairs['args'])
         out += '\n'
+        if pairs['name'] in [Operator.TASKCHAIN, Operator.REGION]:
+            plan = pairs['func']
+            #out += "before print task/region" 
+            out+=plan.print(plan.root,pr_details=pr_details, level=level+2)
+            for i in range(level):
+                out += INDENT
+            if self.cse(node_id):
+                out += CSE_PREFIX
+            else:
+                out += PREFIX
+            out += "[{0}] END {1}({2})".format(pairs['id'], pairs['name'], pairs['func'])
+            out += '\n'
         descendants = self.graph.successors(node_id)
         for child in descendants:
             level += 1
             # Add indentation
-            for i in range(level):
-                out += INDENT
+            #for i in range(level):
+            #    out += INDENT
             out += self._print_op(child, pr_stats, pr_details, level)
             level -= 1
 
         return out
+        
 
     def set_stats(self, node_id, stats):
         self.graph.nodes[node_id]['stats'] = stats
@@ -155,6 +177,47 @@ class DirectedGraph:
             return None
         else:
             return result
+    def copy_graph(self, plan, nodes=None):
+        if nodes == None:
+            nodes = plan.preorder_nodes(plan.root)
+
+        all_nodes = plan.preorder_nodes(plan.root)
+        self.graph = plan.graph.subgraph(nodes).copy()
+        self.root = nodes[0]
+
+    def replace_node(self, node_id, new_node_id):
+        for parent in self.parents(node_id):
+            self.add_edge(parent, new_node_id)
+            self.remove_edge(parent, node_id)
+        for child in self.children(node_id):
+            self.add_edge(new_node_id, child)
+            self.remove_edge(node_id, child)
+        if node_id == self.root:
+            self.root = new_node_id
+
+    def delete_node(self, node_id):
+        parents = self.parents(node_id)
+        children = self.children(node_id)
+        assert(len(parents) == len(children) or len(children) == 0) 
+        #assert(len(parents) <= len(children) or len(children) == 0)
+        for i in range(len(children)):
+            self.add_edge(parents[i], children[i])
+        for parent in parents:
+            self.remove_edge(parent, node_id)
+        for child in self.children(node_id):
+            self.remove_edge(node_id, child)
+
+
+    def move_node_to_plan_at_root(self, node_id, inner_plan):
+        node = self.graph.nodes[node_id] 
+        ##inner_plan.add_edge(node_id, inner_plan.root)
+        inner_plan.graph.add_node(node_id, id=node_id, name=node['name'], func=node['func'],
+                            stats=node['stats'], args=node['args'])
+
+        inner_plan.add_edge(node_id, inner_plan.root)
+        inner_plan.root = node_id
+        self.delete_node(node_id)
+        
 
 class ValidatedPlan(DirectedGraph):
     """

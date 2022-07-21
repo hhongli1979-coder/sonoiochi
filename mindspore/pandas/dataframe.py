@@ -32,7 +32,7 @@ from .compiler.query_plan import PlanOpMixin
 from .iterator import DataFrameIterator
 
 
-class DataFrame(PlanOpMixin):
+class DataFrame():
     def __init__(self, data=None, index=None, columns=None, dtype=None, copy=None):
         super(DataFrame, self).__init__()
         # Materialize the input data into a DataFrame
@@ -52,6 +52,14 @@ class DataFrame(PlanOpMixin):
         else:
             from .compiler.query_compiler import QueryCompiler as qc
             self._qc = qc
+
+    @property
+    def node_id(self):
+        return self.backend_frame._node_id
+
+    @node_id.setter
+    def node_id(self, node_id):
+        self.backend_frame._node_id = node_id
 
     @property
     def _index(self):
