@@ -36,8 +36,7 @@ from ..operations.math_ops import Hypot
 from ..operations.math_ops import ReduceStd
 from ..operations.math_ops import MatrixSolve
 from ..operations.math_ops import CholeskySolve
-from ..operations.math_ops import AddV2
-
+from ..operations.math_ops import AddV2, NextAfter
 transpose = P.Transpose()
 
 
@@ -885,7 +884,7 @@ def get_bprop_cholesky_solve(self):
     return bprop
 
 
-@bprop_getters.register(P.NextAfter)
+@bprop_getters.register(NextAfter)
 def get_bprop_nextafter(self):
     """Grad definition for 'NextAfter' operation"""
     shape = P.Shape()

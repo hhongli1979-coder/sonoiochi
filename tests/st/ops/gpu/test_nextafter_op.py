@@ -3,7 +3,7 @@ import pytest
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore.common.api import ms_function
-import mindspore.ops.operations as op
+import mindspore.ops.operations.math_ops as op
 import mindspore.nn as nn
 
 
