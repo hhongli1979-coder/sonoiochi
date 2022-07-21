@@ -33,6 +33,8 @@ from .operations import *
 from .function import *
 from .functional import *
 
+run_op_cnt = 0
+
 __primitive__ = [
     "prim_attr_register", "Primitive", "PrimitiveWithInfer", "PrimitiveWithCheck", "signature"
 ]

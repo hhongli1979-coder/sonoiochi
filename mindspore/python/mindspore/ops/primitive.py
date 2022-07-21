@@ -25,6 +25,7 @@ from mindspore.common.parameter import Parameter
 from .._c_expression import Primitive_, real_run_op, prim_type
 from .._checkparam import Validator
 from . import signature as sig
+from . import run_op_cnt
 
 
 class Primitive(Primitive_):
@@ -752,5 +753,7 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
 @_wrap_func
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
+    global run_op_cnt
+    run_op_cnt = run_op_cnt + 1
     output = real_run_op(obj, op_name, args)
     return output
