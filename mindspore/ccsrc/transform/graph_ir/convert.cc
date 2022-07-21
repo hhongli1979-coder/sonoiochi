@@ -2124,6 +2124,7 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
   auto inputs = node->inputs();
   auto handles = std::make_shared<std::vector<OutHandler>>();
   for (size_t i = 1; i < inputs.size(); i++) {
+    TransformConstOp(node, inputs[i]);
     OutHandler handler = GetNormalOpInput(node, inputs[i]);
     handles->emplace_back(handler);
     // TODO(jiaorui): is_pred_handler?
