@@ -2149,6 +2149,17 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
   }
 }
 
+void DfGraphConvertor::SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input);
+  auto dst = Convert(node);
+  MS_EXCEPTION_IF_NULL(dst);
+  auto src = Convert(input);
+  if (src != nullptr) {
+    dst->AddControlInput(*src);
+  }
+}
+
 void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
   OperatorPtr src = Convert(node);
   int case_flag = 0;
@@ -2173,6 +2184,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
   for (size_t i = 1; i < input_size; i++) {
     AnfNodePtr pred = (case_flag != 0) ? case_input_handle_cache_[node.get()]->at(i - 1) : inputs[i];
     if (!IsDataInput(node, pred, i - 1)) {
+      SetNodeControlInput(node, pred);
       continue;
     }
     pred = TransformConstOp(node, pred);

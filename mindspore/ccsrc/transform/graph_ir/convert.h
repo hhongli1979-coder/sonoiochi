@@ -231,6 +231,7 @@ class DfGraphConvertor {
   bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, uint32_t input_index);
   void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input, uint64_t input_index);
   void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node);
+  void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
   void SetGraphOutput();
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
