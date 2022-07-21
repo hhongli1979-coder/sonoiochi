@@ -1904,7 +1904,7 @@ void DfGraphConvertor::SetControlInputForNoOp(const AnfNodePtr &node) {
 
 void DfGraphConvertor::SetOpControlInput(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  AutoMonadSetControlInput(node);
+  // AutoMonadSetControlInput(node);
   SetControlInputForNoOp(node);
 
   if (control_edge_cache_.find(node.get()) == control_edge_cache_.end()) {
