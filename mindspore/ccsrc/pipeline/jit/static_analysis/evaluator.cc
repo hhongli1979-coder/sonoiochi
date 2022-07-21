@@ -479,7 +479,8 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
       for (size_t i = 0; i < args_abs_list.size(); ++i) {
         auto new_sequence = dyn_cast<AbstractSequence>(args_abs_list[i]);
         auto old_sequence = dyn_cast<AbstractSequence>(iter->first[i]);
-        if (old_sequence != nullptr && new_sequence != nullptr) {
+        if (old_sequence != nullptr && new_sequence != nullptr && IsPlainAbstractSequence(args_abs_list[i]) &&
+            IsPlainAbstractSequence(iter->first[i])) {
           MS_LOG(DEBUG) << "Before synchronize sequence nodes use flags for NodeConfig: " << out_conf->ToString()
                         << ", old_sequence: " << old_sequence->ToString()
                         << ", new_sequence: " << new_sequence->ToString();
